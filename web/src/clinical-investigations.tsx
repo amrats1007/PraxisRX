@@ -1,6 +1,6 @@
 import { emptyDataText } from "./i18n";
-import { useEffect, useId, useRef, useState } from "react";
-import { CalendarDays, FileText, FlaskConical, Plus } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { FileText, FlaskConical, Plus } from "lucide-react";
 import { api, field, type Row } from "./api";
 import { hasPermission } from "./workspace-model";
 import {
@@ -9,32 +9,30 @@ import {
   type ExternalResult,
 } from "./external-result-form";
 import { ClinicalTestOrder } from "./clinical-test-order";
+import { ClinicalVisitTestRequest } from "./clinical-visit-test-request";
 import { InvestigationPicker } from "./investigation-picker";
-import { investigationCategoryLabel } from "./investigation-categories";
+import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import {
-  Badge,
-  Card,
-  CommandForm,
-  Field,
-  State,
-  useApp,
-  useResource,
-} from "./ui";
-import { LocalizedDateTime } from "./localized-date-time";
-import { resultStatusLabel } from "./result-history-card";
-import { previousVisitTestOrders } from "./test-order-history";
+  groupTestOrdersByVisit,
+  previousVisitTestOrders,
+} from "./test-order-history";
+import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
+import { fileDate } from "./patient-file-date";
 import "./clinical-investigations.css";
+import "./visit-results.css";
 
 export function ClinicalInvestigations({
   patientId,
   visitId,
   orders,
+  visits,
 }: {
   patientId: string;
   visitId: string;
   orders: ReturnType<typeof useResource<Row[]>>;
+  visits: Row[];
 }) {
-  const { actor, lang, t } = useApp(),
+  const { actor, lang } = useApp(),
     ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
   const external = useResource<ExternalResult[]>(
@@ -53,19 +51,31 @@ export function ClinicalInvestigations({
     wasCreating.current = creating;
   }, [creating]);
   const captureId = useId();
+  const [activeRequests, setActiveRequests] = useState<Set<string>>(new Set());
+  const onRequestActionChange = useCallback((id: string, active: boolean) => {
+    setActiveRequests((previous) => {
+      if (previous.has(id) === active) return previous;
+      const next = new Set(previous);
+      if (active) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const currentOrders = (orders.data || []).filter(
-    (order) => visitId && field(order, "visitId") === visitId,
+    (order) =>
+      visitId &&
+      field(order, "visitId") === visitId &&
+      (order.status !== "cancelled" || activeRequests.has(order.id)),
   );
   const previousOrders = previousVisitTestOrders(orders.data || [], visitId);
+  const visitGroups = groupTestOrdersByVisit(previousOrders, visits);
   return (
     <div className="clinical-investigations">
       <TestRequestForm patientId={patientId} visitId={visitId} newTitle />
-      {currentOrders.length > 0 && !orders.loading && !orders.error && (
+      {currentOrders.length > 0 && (
         <section
           className="clinical-investigation-section"
-          aria-label={
-            ar ? "طلبات فحوصات الزيارة الحالية" : "Current visit test requests"
-          }
+          aria-label={ar ? "طلبات فحوصات الزيارة" : "Visit test requests"}
         >
           <header className="clinical-investigations-heading">
             <div className="clinical-investigations-title">
@@ -73,15 +83,16 @@ export function ClinicalInvestigations({
                 <FlaskConical size={22} aria-hidden="true" />
               </span>
               <div>
-                <h3>
+                <h3>{ar ? "طلبات فحوصات الزيارة" : "Visit test requests"}</h3>
+                <p>
                   {ar
-                    ? "طلبات فحوصات الزيارة الحالية"
-                    : "Current visit test requests"}
-                </h3>
+                    ? "الفحوصات المطلوبة خلال هذه الزيارة وملاحظاتها."
+                    : "Tests requested during this visit and their notes."}
+                </p>
               </div>
             </div>
           </header>
-          <div className="clinical-investigation-results">
+          <div className="clinical-investigation-results clinical-current-test-requests">
             {currentOrders.map((order) => (
               <div
                 className="clinical-investigation-order"
@@ -89,34 +100,12 @@ export function ClinicalInvestigations({
                 data-order-id={order.id}
                 data-status={order.status}
               >
-                <div className="clinical-investigation-context">
-                  <span
-                    className="clinical-investigation-visit"
-                    data-current="true"
-                  >
-                    <CalendarDays size={14} aria-hidden="true" />
-                    {ar ? "الزيارة الحالية" : "Current visit"}
-                  </span>
-                  {order.category && (
-                    <span>
-                      {investigationCategoryLabel(order.category, ar)}
-                    </span>
-                  )}
-                  {field(order, "createdAt") && (
-                    <LocalizedDateTime
-                      value={field(order, "createdAt")}
-                      lang={lang}
-                    />
-                  )}
-                </div>
-                <Card
-                  title={order.name}
-                  aside={<Badge>{resultStatusLabel(order.status, ar)}</Badge>}
-                >
-                  {order.instructions && (
-                    <p className="preserve-lines">{order.instructions}</p>
-                  )}
-                </Card>
+                <ClinicalVisitTestRequest
+                  order={order}
+                  stale={orders.fetching || !!orders.error}
+                  onSaved={orders.reload}
+                  onActionChange={onRequestActionChange}
+                />
               </div>
             ))}
           </div>
@@ -141,65 +130,79 @@ export function ClinicalInvestigations({
             </div>
           </div>
         </header>
+        <div className="clinical-investigation-results clinical-ordered-test-results visit-test-groups">
+          {!visitGroups.length && !orders.loading && !orders.error && (
+            <div
+              data-empty-state="true"
+              className="clinical-investigations-empty muted"
+            >
+              <p>
+                {emptyDataText(
+                  ar,
+                  visitId
+                    ? orders.hasMore
+                      ? "clinicalLoadedHistory"
+                      : "clinicalPriorVisitTestOrders"
+                    : "clinicalPatientTestOrders",
+                )}
+              </p>
+            </div>
+          )}
+          {visitGroups.map((group) => {
+            const status = group.orders.some(
+              (order) => order.status === "ordered",
+            )
+              ? "ordered"
+              : group.orders.every((order) => order.status === "cancelled")
+                ? "cancelled"
+                : "resulted";
+            return (
+              <div key={group.visitId} data-result-visit-id={group.visitId}>
+                <ResultHistoryCard
+                  title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
+                  status={resultStatusLabel(status, ar)}
+                  compact
+                  visitSymbol={ar ? "<" : ">"}
+                  meta={
+                    <span>
+                      {group.orders.length}{" "}
+                      {ar
+                        ? "فحوصات"
+                        : group.orders.length === 1
+                          ? "test"
+                          : "tests"}
+                    </span>
+                  }
+                >
+                  <div className="clinical-investigation-results clinical-ordered-test-results">
+                    {group.orders.map((order) => (
+                      <div
+                        key={order.id}
+                        className="clinical-investigation-order"
+                        data-order-id={order.id}
+                        data-status={order.status}
+                      >
+                        <ClinicalTestOrder
+                          test={order}
+                          patientId={patientId}
+                          compact
+                          showVisitDate={false}
+                          stale={orders.fetching || !!orders.error}
+                          onSaved={orders.reload}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </ResultHistoryCard>
+              </div>
+            );
+          })}
+        </div>
         <State
           resource={orders}
           moreLabel={ar ? "تحميل فحوصات أقدم" : "Load older tests"}
         >
-          <div className="clinical-investigation-results">
-            {!previousOrders.length && (
-              <div
-                data-empty-state="true"
-                className="clinical-investigations-empty muted"
-              >
-                <p>
-                  {emptyDataText(
-                    ar,
-                    visitId
-                      ? orders.hasMore
-                        ? "clinicalLoadedHistory"
-                        : "clinicalPriorVisitTestOrders"
-                      : "clinicalPatientTestOrders",
-                  )}
-                </p>
-              </div>
-            )}
-            {previousOrders.map((order) => (
-              <div
-                key={order.id}
-                className="clinical-investigation-order"
-                data-status={order.status}
-              >
-                <div className="clinical-investigation-context">
-                  <span
-                    className="clinical-investigation-visit"
-                    data-current={order.visitId === visitId}
-                  >
-                    <CalendarDays size={14} aria-hidden="true" />
-                    {order.visitId
-                      ? order.visitId === visitId
-                        ? ar
-                          ? "الزيارة الحالية"
-                          : "Current visit"
-                        : ar
-                          ? "زيارة سابقة"
-                          : "Previous visit"
-                      : ar
-                        ? "دون زيارة مرتبطة"
-                        : "No linked visit"}
-                  </span>
-                  {order.category && <span>{t(order.category)}</span>}
-                  {order.createdAt && (
-                    <LocalizedDateTime value={order.createdAt} lang={lang} />
-                  )}
-                </div>
-                <ClinicalTestOrder
-                  test={order}
-                  patientId={patientId}
-                  onSaved={orders.reload}
-                />
-              </div>
-            ))}
-          </div>
+          {null}
         </State>
       </section>
       <section
@@ -254,7 +257,7 @@ export function ClinicalInvestigations({
           </Card>
         )}
         <State resource={external}>
-          <div className="clinical-investigation-results">
+          <div className="clinical-investigation-results clinical-external-results visit-test-groups">
             {!external.data?.length && (
               <div
                 data-empty-state="true"
@@ -327,7 +330,12 @@ export function TestRequestForm({
           onQueryChange={() => setCategory("other")}
           onReset={() => setCategory("other")}
         />
-        <Field name="instructions" label={t("notes")} type="textarea" />
+        <Field
+          name="instructions"
+          label={t("notes")}
+          type="textarea"
+          rows={1}
+        />
       </CommandForm>
     </Card>
   );

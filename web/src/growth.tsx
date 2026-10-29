@@ -1,3 +1,5 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
@@ -472,7 +474,7 @@ function GrowthMeasurement({
   const gate = useApplicationGate();
   const key = `${patientId}|${visit?.id || ""}|growth|${metric}`;
   const [, render] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError, reportError, inlineError] = useOperationFeedback();
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<GrowthPoint | null>(null);
   const running = useRef(false);
@@ -623,7 +625,7 @@ function GrowthMeasurement({
     } catch (e) {
       if (e instanceof ApiError && e.code === "disconnected")
         draft.fields.uncertain = "true";
-      if (mounted.current) setError((e as Error).message);
+      if (mounted.current) reportError(e);
       if (e instanceof ApiError && e.httpStatus === 409) {
         changed();
         reload();
@@ -757,7 +759,9 @@ function GrowthMeasurement({
           )}
           <span className="growth-measured-at">{date(measuredAt, lang)}</span>
           <div className="growth-actions">
-            <button
+            <ActionButton
+              busy={busy}
+              action="save"
               className="primary"
               type="submit"
               disabled={!allowed || !draft || !valid || !postureValid || busy}
@@ -769,10 +773,15 @@ function GrowthMeasurement({
                 : ar
                   ? "حفظ القياس"
                   : "Save measurement"}
-            </button>
-            <button type="button" disabled={!draft || busy} onClick={cancel}>
+            </ActionButton>
+            <ActionButton
+              action="cancel"
+              type="button"
+              disabled={!draft || busy}
+              onClick={cancel}
+            >
               {ar ? "إلغاء" : "Cancel"}
-            </button>
+            </ActionButton>
           </div>
         </form>
       )}
@@ -799,7 +808,7 @@ function GrowthMeasurement({
           </button>
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {inlineError && <p role="alert">{inlineError}</p>}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -228,9 +229,9 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                     onChange={(e) => setKnownId(e.target.value)}
                   />
                 </label>
-                <button type="submit">
+                <ActionButton action="open" type="submit">
                   {ar ? "فتح الأقسام المخوّلة" : "Open authorized sections"}
-                </button>
+                </ActionButton>
               </form>
             )}
           </div>

@@ -774,7 +774,10 @@
   gap: 5px;
 }
 
-.reception-desk .reception-list-table .reception-row-actions button,
+.reception-desk
+  .reception-list-table
+  .reception-row-actions
+  button:not(.system-action),
 .reception-desk .reception-list-table .reception-action-menu > summary {
   display: inline-flex;
   align-items: center;
@@ -804,7 +807,10 @@
   padding: 0;
 }
 
-.reception-desk .reception-list-table .reception-row-actions button:disabled {
+.reception-desk
+  .reception-list-table
+  .reception-row-actions
+  button:not(.system-action):disabled {
   color: var(--muted);
   opacity: 0.5;
 }
@@ -841,7 +847,7 @@
 .reception-desk
   .reception-list-table
   .reception-row-actions
-  button:enabled:hover,
+  button:not(.system-action):enabled:hover,
 .reception-desk .reception-list-table .reception-action-menu > summary:hover {
   border-color: var(--teal);
   background: var(--teal-soft);
@@ -875,7 +881,9 @@
   display: none;
 }
 
-.reception-desk .reception-list-table :is(button, summary):focus-visible {
+.reception-desk
+  .reception-list-table
+  :is(button:not(.system-action), summary):focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 3px;
 }
@@ -895,7 +903,7 @@
   overflow: auto;
 }
 
-.reception-action-menu-items button {
+.reception-action-menu-items button:not(.system-action) {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -910,12 +918,12 @@
   text-align: start;
 }
 
-.reception-action-menu-items button:hover,
-.reception-action-menu-items button:focus-visible {
+.reception-action-menu-items button:not(.system-action):hover,
+.reception-action-menu-items button:not(.system-action):focus-visible {
   background: var(--teal-soft);
 }
 
-.reception-action-menu-items button:focus-visible {
+.reception-action-menu-items button:not(.system-action):focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: -2px;
 }
@@ -1645,7 +1653,10 @@
     border-inline-start: 0;
   }
 
-  .reception-desk .reception-list-table .reception-row-actions button,
+  .reception-desk
+    .reception-list-table
+    .reception-row-actions
+    button:not(.system-action),
   .reception-desk .reception-list-table .reception-action-menu > summary {
     min-width: 44px;
     min-height: 44px;
@@ -1850,15 +1861,18 @@
     flex-wrap: wrap;
   }
 
-  .reception-action-menu-items button {
+  .reception-action-menu-items button:not(.system-action) {
     min-height: 44px;
   }
 }
 
 @media (pointer: coarse) {
-  .reception-desk .reception-list-table .reception-row-actions button,
+  .reception-desk
+    .reception-list-table
+    .reception-row-actions
+    button:not(.system-action),
   .reception-desk .reception-list-table .reception-action-menu > summary,
-  .reception-action-menu-items button {
+  .reception-action-menu-items button:not(.system-action) {
     min-width: 44px;
     min-height: 44px;
   }

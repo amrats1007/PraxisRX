@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
@@ -464,7 +465,10 @@ export function ClinicHolidaySettings({
                     <fieldset disabled={!editable}>
                       <div className="holiday-entry-fields">
                         <label className="field">
-                          <span>{ar ? "اسم الأجازة" : "Holiday name"}</span>
+                          <span>
+                            {ar ? "اسم الأجازة" : "Holiday name"}
+                            <RequiredMark />
+                          </span>
                           <input
                             placeholder={fieldPlaceholder(
                               ar ? "اسم الأجازة" : "Holiday name",
@@ -534,6 +538,7 @@ export function ClinicHolidaySettings({
                                 : entry.kind === "range"
                                   ? "Start date"
                                   : "Holiday date"}
+                              <RequiredMark />
                             </span>
                             <input
                               type="date"
@@ -559,7 +564,10 @@ export function ClinicHolidaySettings({
                         )}
                         {entry.kind === "range" && (
                           <label className="field">
-                            <span>{ar ? "إلى تاريخ — شامل" : "End date"}</span>
+                            <span>
+                              {ar ? "إلى تاريخ — شامل" : "End date"}
+                              <RequiredMark />
+                            </span>
                             <input
                               type="date"
                               lang="en"
@@ -577,11 +585,14 @@ export function ClinicHolidaySettings({
                         )}
                       </div>
                       {entry.kind === "weekly" && (
-                        <div
+                        <fieldset
                           className="holiday-weekdays"
-                          role="group"
                           aria-label={ar ? "أيام الأسبوع" : "Weekdays"}
                         >
+                          <legend>
+                            {ar ? "أيام الأسبوع" : "Weekdays"}
+                            <RequiredMark />
+                          </legend>
                           {weekdays.map((label, index) => (
                             <label className="check" key={index}>
                               <input
@@ -604,7 +615,7 @@ export function ClinicHolidaySettings({
                               <span>{label[ar ? 0 : 1]}</span>
                             </label>
                           ))}
-                        </div>
+                        </fieldset>
                       )}
                       <div className="holiday-entry-toggles">
                         <label className="check system-toggle">

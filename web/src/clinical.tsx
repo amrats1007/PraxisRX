@@ -1,3 +1,5 @@
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
@@ -24,13 +26,11 @@ import { HolidayDateField } from "./holiday-availability";
 import {
   BarChart3,
   CalendarDays,
-  ClipboardCheck,
   ClipboardList,
   ClipboardPlus,
   FilePenLine,
   FileText,
   Pill,
-  Save,
   Stethoscope,
   Syringe,
 } from "lucide-react";
@@ -212,12 +212,12 @@ function ClinicalWorkspace({
         ...(!mayReadClinical && doctor
           ? ["medicalExamination", "diagnosis"]
           : []),
-        "prescription",
       ]
     : [];
   const followupTabs = [
     ...(mayWriteClinical ? ["vaccine"] : []),
     ...(mayReadTests ? ["test"] : []),
+    ...(mayWriteClinical ? ["prescription"] : []),
     ...(mayWriteClinical ? ["followup"] : []),
   ];
   const availableTabs = [...readTabs, ...documentationTabs, ...followupTabs];
@@ -1036,6 +1036,7 @@ function ClinicalWorkspace({
                         patientId={patientId}
                         visitId={visitId}
                         resource={tests}
+                        visits={visits}
                       />
                     )}{" "}
                     {!guardian &&
@@ -1253,7 +1254,6 @@ function RecordComposer({
       reset={false}
       className={kind === "note" ? "clinical-note-form" : ""}
       submitLabel={t("save")}
-      submitIcon={doctorNote ? <Save size={21} /> : undefined}
       draft={
         kind === "followup"
           ? { ...originalFields, ...saved?.fields }
@@ -1424,8 +1424,26 @@ function RecordComposer({
                         } as Row
                       )[k]
                     }
+                    <RequiredMark
+                      required={["name", "amount", "unit", "schedule"].includes(
+                        k,
+                      )}
+                    />
                   </span>
                   <input
+                    aria-label={
+                      (
+                        {
+                          name: t("name"),
+                          amount:
+                            lang === "ar" ? "الجرعة اليدوية" : "Manual dose",
+                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose unit",
+                          schedule:
+                            lang === "ar" ? "التكرار والجدول" : "Dose schedule",
+                          duration: lang === "ar" ? "المدة" : "Duration",
+                        } as Row
+                      )[k]
+                    }
                     placeholder={fieldPlaceholder(
                       (
                         {
@@ -1589,12 +1607,13 @@ function Record({
           {r.status === "saved" && (
             <>
               {can("clinical.write") && r.kind !== "test_result" && (
-                <button
+                <ActionButton
+                  action="edit"
                   disabled={!applicationWritable("clinical")}
                   onClick={() => setAmend(!amend)}
                 >
                   {t("edit")}
-                </button>
+                </ActionButton>
               )}
               {can("records.print") && (
                 <button
@@ -1678,11 +1697,13 @@ function Tests({
   patientId,
   visitId,
   resource,
+  visits,
 }: {
   guardian: boolean;
   patientId: string;
   visitId: string;
   resource: ReturnType<typeof useResource<Row[]>>;
+  visits: Row[];
 }) {
   const { t, lang, actor } = useApp();
   const can = (p: string) =>
@@ -1695,6 +1716,7 @@ function Tests({
         patientId={patientId}
         visitId={visitId}
         orders={resource}
+        visits={visits}
       />
     );
   return (
@@ -1722,7 +1744,11 @@ function Tests({
                 patientId={test.patientId || patientId}
                 testOrderId={test.id}
                 guardian={guardian}
-                readOnly={guardian || !can("attachments.upload")}
+                readOnly={
+                  guardian ||
+                  !can("attachments.upload") ||
+                  test.status === "resulted"
+                }
               />
             )}
             {test.result && (
@@ -1742,7 +1768,6 @@ function Tests({
                     api("/staff/test-orders/" + test.id + "/result", "POST", {
                       version: test.version,
                       result: { text: v.text },
-                      reason: v.reason || undefined,
                     })
                   }
                 >
@@ -1755,17 +1780,6 @@ function Tests({
                     type="textarea"
                     required
                   />
-                  {test.status !== "ordered" && (
-                    <Field
-                      name="reason"
-                      label={
-                        lang === "ar"
-                          ? "سبب تصحيح النتيجة"
-                          : "Result correction reason"
-                      }
-                      type="textarea"
-                    />
-                  )}
                 </CommandForm>
               )}
           </Card>

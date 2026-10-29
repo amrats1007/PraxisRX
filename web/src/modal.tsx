@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+
+import { ActionButton } from "./action-button";
 import "./modal.css";
 import { DataLoadingIndicator } from "./data-loading-indicator";
 import { useAdministrationDesign } from "./administration-design";
@@ -100,15 +101,15 @@ export default function Modal({
             {title}
           </h2>
         )}
-        <button
+        <ActionButton
+          action="close"
+          iconOnly
           type="button"
           className="modal-close"
           aria-label={closeLabel}
           onClick={onClose}
           autoFocus
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
+        />
       </div>
       <div className="modal-content" tabIndex={0}>
         {children}

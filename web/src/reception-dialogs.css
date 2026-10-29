@@ -18,8 +18,10 @@
 .app-modal:has(.reception-visit-refunds) .modal-content {
   padding: 18px;
 }
-.app-modal[id^="reception-"] :is(button, input, select, textarea),
-.app-modal:has(.reception-visit-refunds) :is(button, input, select, textarea) {
+.app-modal[id^="reception-"]
+  :is(button:not(.system-action), input, select, textarea),
+.app-modal:has(.reception-visit-refunds)
+  :is(button:not(.system-action), input, select, textarea) {
   font-size: var(--font-size-control);
 }
 .app-modal[id^="reception-"] :is(input, select, textarea),
@@ -105,7 +107,9 @@
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
-.app-modal[id^="reception-"] .registration-patient-heading > button {
+.app-modal[id^="reception-"]
+  .registration-patient-heading
+  > button:not(.system-action) {
   flex-shrink: 0;
   gap: 6px;
   padding: 6px 9px;
@@ -416,9 +420,17 @@
 }
 @media (pointer: coarse) {
   .app-modal[id^="reception-"]
-    :is(button, input:not([type="checkbox"]):not([type="radio"]), select),
+    :is(
+      button:not(.system-action),
+      input:not([type="checkbox"]):not([type="radio"]),
+      select
+    ),
   .app-modal:has(.reception-visit-refunds)
-    :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
+    :is(
+      button:not(.system-action),
+      input:not([type="checkbox"]):not([type="radio"]),
+      select
+    ) {
     min-height: var(--control-height);
   }
 }

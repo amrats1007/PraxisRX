@@ -1,0 +1,428 @@
+import { expect, test, type Page } from "@playwright/test";
+import { buildSync } from "esbuild";
+import { openApplicationStates } from "./helpers/application-access-fixture";
+import { readFileSync } from "node:fs";
+
+test.use({ serviceWorkers: "block" });
+const script = buildSync({
+  stdin: {
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{VisitResults}from'./src/visit-results';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';import Modal from './src/modal';
+const drafts={current:{}};window.notices=[];function Fixture(){const lang=document.documentElement.lang;const[refresh,setRefresh]=useState(0);window.reloadTests=()=>setRefresh(x=>x+1);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'operator',portal:'staff',permissions:window.testPermissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},notify:message=>window.notices.push(message),changed:()=>setRefresh(x=>x+1)}}><ApplicationAccessProvider><Modal title={lang==='ar'?'نتائج الفحوصات':'Test results'} closeLabel="Close" onClose={()=>{}}><VisitResults patientId="canonical" visitId="current" draftKey="results:canonical" compact/></Modal></ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    resolveDir: process.cwd(),
+    loader: "tsx",
+  },
+  bundle: true,
+  platform: "browser",
+  format: "iife",
+  jsx: "automatic",
+  loader: { ".css": "empty" },
+  write: false,
+}).outputFiles[0].text;
+const styles = [
+  "style.css",
+  "modal.css",
+  "clinical-investigations.css",
+  "visit-results.css",
+]
+  .map((file) =>
+    readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),
+  )
+  .join("\n");
+
+async function fixture(
+  page: Page,
+  lang = "en",
+  permissions = ["*"],
+  failUpload = false,
+  commitUploadBeforeFailure = false,
+) {
+  const base = {
+    patientId: "original",
+    status: "ordered",
+    version: 4,
+    category: "lab",
+    instructions: "Original notes",
+    result: "{}",
+    createdAt: "2026-10-29T10:00:00Z",
+  };
+  const orders: any[] = [
+    {
+      ...base,
+      id: "cbc",
+      visitId: "prior-a",
+      visitDate: "2026-10-20T08:00:00Z",
+      name: "CBC",
+    },
+    {
+      ...base,
+      id: "glucose",
+      visitId: "prior-a",
+      visitDate: "2026-10-20T08:00:00Z",
+      name: "Glucose",
+    },
+    {
+      ...base,
+      id: "scan",
+      visitId: "prior-b",
+      visitDate: "2026-10-18T08:00:00Z",
+      name: "Scan",
+    },
+    {
+      ...base,
+      id: "saved",
+      visitId: "saved-visit",
+      visitDate: "2026-10-21T08:00:00Z",
+      name: "Saved test",
+      status: "resulted",
+      result: '{"text":"Saved"}',
+    },
+    {
+      ...base,
+      id: "cancelled",
+      visitId: "prior-a",
+      name: "Cancelled test",
+      status: "cancelled",
+    },
+    { ...base, id: "current-test", visitId: "current", name: "Current test" },
+    { ...base, id: "unlinked", name: "Unlinked test" },
+  ];
+  const writes: any[] = [];
+  let failOrderRead = false;
+  const uploads = new Map<string, { id: string }>();
+  const permissionsStates = openApplicationStates(permissions);
+  await page.route(
+    "https://visit-groups.praxisrx.invalid/**",
+    async (route) => {
+      const req = route.request(),
+        url = new URL(req.url()),
+        pathname = url.pathname;
+      if (!pathname.startsWith("/api/"))
+        return route.fulfill({
+          contentType: "text/html",
+          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><style>${styles}</style></head><body><div id="root"></div><script>window.testPermissions=${JSON.stringify(permissions)}</script></body></html>`,
+        });
+      if (pathname.endsWith("/application-access"))
+        return route.fulfill({ json: { data: permissionsStates } });
+      if (
+        req.method() === "GET" &&
+        pathname.endsWith("/test-orders") &&
+        failOrderRead
+      ) {
+        failOrderRead = false;
+        return route.abort("failed");
+      }
+      if (req.method() === "GET")
+        return route.fulfill({
+          json: { data: pathname.endsWith("/test-orders") ? orders : [] },
+        });
+      if (pathname.endsWith("/attachments")) {
+        writes.push({
+          path: pathname,
+          body: req.postDataBuffer()!.toString(),
+          key: req.headers()["idempotency-key"],
+        });
+        const key = req.headers()["idempotency-key"];
+        if (uploads.has(key))
+          return route.fulfill({ json: { data: uploads.get(key) } });
+        if (failUpload && !commitUploadBeforeFailure) {
+          failUpload = false;
+          return route.abort("failed");
+        }
+        const id = writes
+          .at(-1)
+          .body.match(/name="testOrderId"\r\n\r\n([^\r\n]+)/)?.[1];
+        const order = orders.find((order) => order.id === id);
+        if (order)
+          Object.assign(order, {
+            status: "resulted",
+            version: order.version + 1,
+          });
+        uploads.set(key, { id: "file" });
+        if (failUpload) {
+          failUpload = false;
+          return route.abort("failed");
+        }
+        return route.fulfill({ json: { data: { id: "file" } } });
+      }
+      const body = req.postDataJSON();
+      writes.push({
+        path: pathname,
+        body,
+        key: req.headers()["idempotency-key"],
+      });
+      const order = orders.find((o) =>
+        pathname.endsWith(`/test-orders/${o.id}/result`),
+      );
+      if (order) {
+        Object.assign(order, {
+          status: "resulted",
+          version: order.version + 1,
+          result: JSON.stringify(body.result),
+        });
+        return route.fulfill({ json: { data: order } });
+      }
+      return route.fulfill({ json: { data: {} } });
+    },
+  );
+  await page.goto("https://visit-groups.praxisrx.invalid/");
+  await page.addScriptTag({ content: script });
+  return {
+    orders,
+    writes,
+    failNextOrderRead: () => {
+      failOrderRead = true;
+    },
+  };
+}
+
+for (const lang of ["ar", "en"])
+  test(`${lang} pending tests group by their original visit and reuse the doctor's entry layout`, async ({
+    page,
+  }) => {
+    await fixture(page, lang);
+    const groups = page.locator("[data-result-visit-id]");
+    await expect(groups).toHaveCount(2);
+    await expect(groups.first()).toHaveAttribute(
+      "data-result-visit-id",
+      "prior-a",
+    );
+    await expect(groups.first().locator("summary")).toContainText("20/10/2026");
+    await expect(groups.last().locator("summary")).toContainText("18/10/2026");
+    await expect(
+      page.getByText("فحوصات طلبها الطبيب", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "اختر فحصًا مطلوبًا من زيارة سابقة لإدخال نتيجته أو رفع تقريره.",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    await groups.first().locator("summary").click();
+    const forms = groups.first().locator(".clinical-ordered-test-result");
+    await expect(forms).toHaveCount(2);
+    await expect(forms.first().getByRole("textbox")).toBeEditable();
+    await expect(
+      forms.first().locator(".clinical-ordered-test-meta"),
+    ).toContainText("CBC");
+    await expect(
+      forms.first().locator(".clinical-ordered-test-meta"),
+    ).toContainText("Original notes");
+    await expect(
+      forms.first().locator(".clinical-ordered-test-meta"),
+    ).not.toContainText("20/10/2026");
+    for (const name of [
+      "Saved test",
+      "Cancelled test",
+      "Current test",
+      "Unlinked test",
+    ])
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toHaveCount(0);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.screenshot({
+        path: test.info().outputPath(`visit-groups-${lang}-${width}.png`),
+        fullPage: true,
+      });
+      const bounds = await page.locator(".app-modal").evaluate((node) => ({
+        width: node.clientWidth,
+        scroll: node.scrollWidth,
+        overflow: [...node.querySelectorAll<HTMLElement>("*")]
+          .filter(
+            (n) =>
+              n.getBoundingClientRect().right >
+                node.getBoundingClientRect().right + 1 ||
+              n.getBoundingClientRect().left <
+                node.getBoundingClientRect().left - 1,
+          )
+          .map((n) => ({
+            tag: n.tagName,
+            class: n.className,
+            width: n.getBoundingClientRect().width,
+          }))
+          .slice(0, 8),
+      }));
+      expect(
+        bounds.scroll,
+        JSON.stringify({ viewport: width, ...bounds }),
+      ).toBeLessThanOrEqual(bounds.width + 1);
+    }
+  });
+
+test("a failed report upload keeps the pending visit and retries the exact original order without saving its result twice", async ({
+  page,
+}) => {
+  const { writes, failNextOrderRead } = await fixture(page, "en", ["*"], true);
+  const group = page.locator('[data-result-visit-id="prior-a"]');
+  await group.locator("summary").click();
+  const order = group.locator('[data-order-id="cbc"]');
+  await order.getByLabel("Result", { exact: true }).fill("Hb 12");
+  await order.locator('input[type="file"]').setInputFiles({
+    name: "cbc.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 synthetic"),
+  });
+  failNextOrderRead();
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(2);
+  await expect(
+    page.getByRole("button", { name: "Retry", exact: true }),
+  ).toBeVisible();
+  await expect(order).toBeVisible();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(
+    order.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+  await expect(order).toBeVisible();
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(3);
+  await expect(order).toHaveCount(0);
+  expect(writes.filter((w) => w.path.endsWith("/result"))).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    path: "/api/v1/staff/test-orders/cbc/result",
+    body: { version: 4, result: { text: "Hb 12" } },
+  });
+  expect(writes[1].key).toBe(writes[2].key);
+  for (const upload of writes.slice(1)) {
+    expect(upload.body).toContain('name="patientId"\r\n\r\noriginal');
+    expect(upload.body).toContain('name="testOrderId"\r\n\r\ncbc');
+    expect(upload.body).not.toContain('name="visitId"');
+  }
+  const remaining = group.locator('[data-order-id="glucose"]');
+  await remaining.getByLabel("Result", { exact: true }).fill("Normal");
+  await remaining.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(group).toHaveCount(0);
+});
+
+test("folding a visit and switching tabs retain unsaved results and selected reports", async ({
+  page,
+}) => {
+  const { writes } = await fixture(page);
+  const group = page.locator('[data-result-visit-id="prior-a"]');
+  await group.locator("summary").click();
+  const order = group.locator('[data-order-id="cbc"]');
+  await order.getByLabel("Result", { exact: true }).fill("Draft result");
+  await order.locator('input[type="file"]').setInputFiles({
+    name: "draft.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 draft"),
+  });
+  await group.locator("summary").click();
+  await page.getByRole("tab", { name: /External test results/ }).click();
+  await page.getByRole("tab", { name: /Doctor-ordered tests/ }).click();
+  await group.locator("summary").click();
+  await expect(order.getByLabel("Result", { exact: true })).toHaveValue(
+    "Draft result",
+  );
+  expect(
+    await order
+      .locator('input[type="file"]')
+      .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
+  ).toBe("draft.pdf");
+  expect(writes).toEqual([]);
+});
+
+test("results readers can open pending visits without result or upload controls", async ({
+  page,
+}) => {
+  const { writes } = await fixture(page, "en", ["results.read"]);
+  const group = page.locator('[data-result-visit-id="prior-a"]');
+  await group.locator("summary").click();
+  await expect(
+    group.getByRole("heading", { name: "CBC", exact: true }),
+  ).toBeVisible();
+  await expect(
+    group.locator('textarea,input[type="file"],button[type="submit"]'),
+  ).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("create-only result operators get an explanation before a combined save writes any data", async ({
+  page,
+}) => {
+  const { writes } = await fixture(page, "en", [
+    "results.create",
+    "attachments.upload",
+  ]);
+  const group = page.locator('[data-result-visit-id="prior-a"]');
+  await group.locator("summary").click();
+  const order = group.locator('[data-order-id="cbc"]');
+  await order.getByLabel("Result", { exact: true }).fill("Draft result");
+  await order.locator('input[type="file"]').setInputFiles({
+    name: "draft.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 draft"),
+  });
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).notices.join(" ")))
+    .toContain("permission to edit test results");
+  expect(writes).toEqual([]);
+  await expect(order.getByLabel("Result", { exact: true })).toHaveValue(
+    "Draft result",
+  );
+  expect(
+    await order
+      .locator('input[type="file"]')
+      .evaluate((node: HTMLInputElement) => node.files?.[0]?.name),
+  ).toBe("draft.pdf");
+  await order.getByLabel("Result", { exact: true }).fill("");
+  await order.locator('input[type="file"]').setInputFiles([
+    {
+      name: "one.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 one"),
+    },
+    {
+      name: "two.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 two"),
+    },
+  ]);
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).notices.length))
+    .toBe(2);
+  expect(writes).toEqual([]);
+  await order
+    .getByRole("button", { name: "Remove selected attachments", exact: true })
+    .click();
+  await order.getByLabel("Result", { exact: true }).fill("Draft result");
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(order).toHaveCount(0);
+});
+
+test("create-only operators can save one report without text and replay a lost response", async ({
+  page,
+}) => {
+  const { writes } = await fixture(
+    page,
+    "en",
+    ["results.create", "attachments.upload"],
+    true,
+    true,
+  );
+  const group = page.locator('[data-result-visit-id="prior-a"]');
+  await group.locator("summary").click();
+  const order = group.locator('[data-order-id="cbc"]');
+  await order.locator('input[type="file"]').setInputFiles({
+    name: "report.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 report"),
+  });
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  await page.evaluate(() => (window as any).reloadTests());
+  await expect(
+    order.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(2);
+  await expect(order).toHaveCount(0);
+  expect(writes.every((write) => write.path.endsWith("/attachments"))).toBe(
+    true,
+  );
+  expect(writes[1].key).toBe(writes[0].key);
+});

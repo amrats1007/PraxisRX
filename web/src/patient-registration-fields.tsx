@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import type { Row } from "./api";
 import { Plus, Trash2, UserRound, UsersRound } from "lucide-react";
 import { useApp } from "./ui";
@@ -40,10 +41,7 @@ export function PatientRegistrationFields({
         />
         <label className="field registration-name-field">
           <span>
-            {t("name")}{" "}
-            <span className="registration-required" aria-hidden="true">
-              *
-            </span>
+            {t("name")} <RequiredMark />
           </span>
           <input
             name="name"
@@ -67,12 +65,7 @@ export function PatientRegistrationFields({
         />
         <label className="field registration-phone-field">
           <span>
-            {t("phone")}{" "}
-            {requiredIdentity && (
-              <span className="registration-required" aria-hidden="true">
-                *
-              </span>
-            )}
+            {t("phone")} <RequiredMark required={requiredIdentity} />
           </span>
           <input
             name="phone"
@@ -107,10 +100,7 @@ export function PatientRegistrationFields({
             aria-label={t("gender")}
           >
             <legend>
-              {t("gender")}{" "}
-              <span className="registration-required" aria-hidden="true">
-                *
-              </span>
+              {t("gender")} <RequiredMark />
             </legend>
             <div className="registration-gender-choice">
               {(["male", "female"] as const).map((value) => {
@@ -134,10 +124,7 @@ export function PatientRegistrationFields({
         ) : (
           <label className="field registration-gender-field">
             <span>
-              {t("gender")}{" "}
-              <span className="registration-required" aria-hidden="true">
-                *
-              </span>
+              {t("gender")} <RequiredMark />
             </span>
             <select
               name="gender"
@@ -201,7 +188,15 @@ export function PatientRegistrationFields({
               <div className="reception-dialog-fields registration-contact-fields">
                 {["name", "phone", "relationship", "address"].map((name) => (
                   <label className="field" key={name}>
-                    <span>{t(name)}</span>
+                    <span>
+                      {t(name)}
+                      <RequiredMark
+                        required={
+                          (name === "name" || name === "relationship") &&
+                          contactHasDetails(contact)
+                        }
+                      />
+                    </span>
                     <input
                       required={
                         (name === "name" || name === "relationship") &&

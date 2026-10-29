@@ -31,6 +31,7 @@ export function VisitPaymentMethod({
   };
   return (
     <PreparationForm
+      submitAction="save"
       editFirst
       formId={"reception-payment-" + visit.visitId}
       submitTarget={submitTarget}

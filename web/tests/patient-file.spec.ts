@@ -746,9 +746,9 @@ test("horizontal main tabs retain vertical medical sections and all diagnosis vi
     "Diagnosis",
     "Treatment plan",
     "Growth",
-    "Prescription",
     "Vaccination",
     "Tests",
+    "Prescription",
     "Follow-up",
   ]);
   await openMedicalTab(page, "Diagnosis");

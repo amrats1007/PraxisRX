@@ -6,6 +6,123 @@ import {
 } from "../src/vaccination-model";
 import * as vaccinationModel from "../src/vaccination-model";
 
+test("latest recorded vaccination uses registration time, saved snapshots and actual answers", () => {
+  const records = [
+    {
+      id: "older",
+      kind: "vaccination_administration",
+      status: "saved",
+      createdAt: "2026-10-16T09:00:00Z",
+      body: {
+        administeredDate: "2026-10-16",
+        vaccineName: "Older registration",
+      },
+    },
+    {
+      id: "latest",
+      kind: "vaccination_history",
+      status: "saved",
+      createdAt: "2026-10-17T09:00:00Z",
+      body: JSON.stringify({
+        administeredDate: "2026-01-01",
+        scheduleDoseId: "retired",
+        scheduleDose: {
+          id: "retired",
+          nameAr: "اسم محفوظ",
+          nameEn: "Saved name",
+          doseAr: "أولى",
+          doseEn: "First",
+          age: 2,
+          ageUnit: "months",
+          doseAmount: 0.5,
+          doseUnit: "ml",
+          site: "Original site",
+          enabled: false,
+        },
+        answers: { doseAmount: 0, site: "Recorded site" },
+      }),
+    },
+    {
+      id: "future",
+      kind: "vaccination_recommendation",
+      status: "saved",
+      createdAt: "2026-10-18T09:00:00Z",
+      body: {},
+    },
+    {
+      id: "draft",
+      kind: "vaccination_administration",
+      status: "draft",
+      createdAt: "2026-10-19T09:00:00Z",
+      body: {},
+    },
+  ];
+  const before = structuredClone(records);
+  const dose = vaccinationModel.latestRecordedVaccination(
+    records,
+    [{ id: "retired", nameEn: "Later catalog name", age: 5, ageUnit: "years" }],
+    "2025-11-01",
+  );
+  expect(dose?.record.id).toBe("latest");
+  expect(dose?.nameEn).toBe("Saved name");
+  expect(dose?.doseAmount).toBe(0);
+  expect(dose?.site).toBe("Recorded site");
+  expect(dose?.targetDate).toBe("2026-01-01");
+  expect(dose?.hasTargetAge).toBe(true);
+  expect(records).toEqual(before);
+});
+
+test("latest recorded vaccination excludes replaced rows and supports legacy records without a birth date", () => {
+  const old = {
+    id: "old",
+    kind: "vaccination",
+    status: "saved",
+    createdAt: "2026-10-20T09:00:00Z",
+    body: { vaccineName: "Replaced vaccine" },
+  };
+  const revised = {
+    id: "revision",
+    sourceId: "old",
+    kind: "vaccination",
+    status: "saved",
+    createdAt: "2026-10-19T09:00:00Z",
+    body: {
+      answers: {
+        vaccineName: "Retained legacy vaccine",
+        doseLabel: "Booster",
+        doseAmount: 5,
+        doseUnit: "mg",
+        site: "Left arm",
+      },
+    },
+  };
+  const dose = vaccinationModel.latestRecordedVaccination(
+    [old, revised],
+    [],
+    "",
+  );
+  expect(dose?.record.id).toBe("revision");
+  expect(dose?.nameAr).toBe("Retained legacy vaccine");
+  expect(dose?.doseEn).toBe("Booster");
+  expect(dose?.doseAmount).toBe(5);
+  expect(dose?.hasTargetAge).toBe(false);
+  expect(dose?.targetDate).toBe("");
+  expect(
+    vaccinationModel.latestRecordedVaccination(
+      [{ ...old, kind: "vaccine_plan" }],
+      [],
+      "",
+    ),
+  ).toBeUndefined();
+  expect(
+    vaccinationModel.latestRecordedVaccination(
+      [{ ...old, status: "superseded" }],
+      [],
+      "",
+    ),
+  ).toBeUndefined();
+});
+
 test("vaccination dose units match the administration labels and preserve custom units", () => {
   for (const [code, arabic] of [
     ["ml", "ملليلتر"],

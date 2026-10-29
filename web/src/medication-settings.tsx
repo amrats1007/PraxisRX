@@ -1,3 +1,6 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   AdministrationEditorLayout,
@@ -14,15 +17,7 @@ import {
   useApplicationOperation,
 } from "./application-access";
 import { useState, useRef, type FormEvent } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Plus,
-  Trash2,
-  Save,
-  Search,
-  Pill,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, Search, Pill } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
@@ -82,7 +77,7 @@ export function MedicationSettings({ values }: { values: Row }) {
     [search, setSearch] = useState(""),
     [announcement, setAnnouncement] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError, reportError, inlineError] = useOperationFeedback();
   const saving = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
   const savedMedicine = original.find((m) => m.id === selected);
@@ -203,7 +198,7 @@ export function MedicationSettings({ values }: { values: Row }) {
       notify(ar ? "تم حفظ الأدوية والجرعات" : "Medicines and doses saved");
       changed();
     } catch (e) {
-      setError((e as Error).message);
+      reportError(e);
     } finally {
       saving.current = false;
       setBusy(false);
@@ -246,9 +241,9 @@ export function MedicationSettings({ values }: { values: Row }) {
       <p role="status" className="medication-order-announcement">
         {announcement}
       </p>
-      {error && (
+      {inlineError && (
         <p role="alert" className="callout">
-          {error}
+          {inlineError}
         </p>
       )}
       <form className="admin-form" onSubmit={submit}>
@@ -419,7 +414,10 @@ export function MedicationSettings({ values }: { values: Row }) {
                 <div className="examination-definition-grid">
                   {["nameAr", "nameEn"].map((key) => (
                     <label className="field" key={key}>
-                      <span>{labels[key][ar ? 0 : 1]}</span>
+                      <span>
+                        {labels[key][ar ? 0 : 1]}
+                        <RequiredMark />
+                      </span>
                       <input
                         placeholder={fieldPlaceholder(
                           labels[key][ar ? 0 : 1],
@@ -492,7 +490,10 @@ export function MedicationSettings({ values }: { values: Row }) {
                       <div className="examination-definition-grid">
                         {Object.keys(labels).map((key) => (
                           <label className="field" key={key}>
-                            <span>{labels[key][ar ? 0 : 1]}</span>
+                            <span>
+                              {labels[key][ar ? 0 : 1]}
+                              <RequiredMark />
+                            </span>
                             <input
                               placeholder={fieldPlaceholder(
                                 labels[key][ar ? 0 : 1] + " " + (index + 1),
@@ -619,12 +620,17 @@ export function MedicationSettings({ values }: { values: Row }) {
               />
             ) : (
               <>
-                <button className="primary" disabled={disabled} type="submit">
-                  <Save size={17} />
+                <ActionButton
+                  action="save"
+                  className="primary"
+                  disabled={disabled}
+                  type="submit"
+                >
                   {ar ? "حفظ" : "Save"}
-                </button>
+                </ActionButton>
                 {edit.saved && (
-                  <button
+                  <ActionButton
+                    action="cancel"
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -637,7 +643,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                     }}
                   >
                     {ar ? "إلغاء" : "Cancel"}
-                  </button>
+                  </ActionButton>
                 )}
               </>
             )}

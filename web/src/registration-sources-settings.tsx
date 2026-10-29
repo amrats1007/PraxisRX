@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -155,6 +156,7 @@ export function RegistrationSourcesSettings({
                   : ar
                     ? "مصدر الحجز الافتراضي"
                     : "Default booking source"}
+                <RequiredMark />
               </span>
               <select
                 aria-label={
@@ -231,8 +233,18 @@ export function RegistrationSourcesSettings({
                         : ar
                           ? "الاسم بالإنجليزية"
                           : "English name"}
+                      <RequiredMark />
                     </span>
                     <input
+                      aria-label={
+                        key === "nameAr"
+                          ? ar
+                            ? "الاسم بالعربية"
+                            : "Arabic name"
+                          : ar
+                            ? "الاسم بالإنجليزية"
+                            : "English name"
+                      }
                       placeholder={fieldPlaceholder(
                         key === "nameAr"
                           ? ar

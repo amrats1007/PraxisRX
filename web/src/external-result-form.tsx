@@ -1,6 +1,11 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { useState, useRef, useEffect } from "react";
 import { Upload } from "lucide-react";
 import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
+import { ResultAttachment } from "./result-attachment";
+import { fileDate } from "./patient-file-date";
 import { useApplicationGate } from "./application-access";
 import { api, download, field, parse, type Row } from "./api";
 import {
@@ -59,7 +64,8 @@ export function ExternalResultForm({
   const { lang, actor, receptionAccessPending } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationGate();
-  const [file, setFile] = useState<File>();
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploadIndex, setUploadIndex] = useState(0);
   const [captured, setCaptured] = useState<ExternalResult | null>(null);
   const mayAttach =
     captureAttachment &&
@@ -68,7 +74,7 @@ export function ExternalResultForm({
     !receptionAccessPending &&
     receptionCommandPermissions(actor)["external.upload"];
   const saved = (value: Row) => {
-    if (file && captureAttachment && !result)
+    if (files.length && captureAttachment && !result)
       setCaptured(value as ExternalResult);
     else onSaved();
   };
@@ -81,23 +87,29 @@ export function ExternalResultForm({
       >
         <p role="status">
           {ar
-            ? "تم حفظ بيانات النتيجة. المرفق المحدد لم يكتمل رفعه بعد."
-            : "The result details are saved. The selected document upload is not complete yet."}
+            ? "تم حفظ بيانات النتيجة. لم يكتمل رفع كل المرفقات المحددة بعد."
+            : "The result details are saved. The selected attachments are not all uploaded yet."}
         </p>
         <ResultUpload
+          key={uploadIndex}
           compact
           patientId={patientId}
           visitId={visitId}
           externalResultId={captured.id}
-          initialFile={file}
+          initialFile={files[uploadIndex]}
           saveLabel={saveLabel}
           onCancel={onSaved}
-          onSaved={onSaved}
+          onSaved={() => {
+            if (uploadIndex + 1 < files.length)
+              setUploadIndex((index) => index + 1);
+            else onSaved();
+          }}
         />
       </div>
     );
   return (
     <PreparationForm
+      submitAction="save"
       editFirst={!!result}
       draftKey={"external:" + (result?.id || patientId + ":" + (visitId || ""))}
       stage={result ? "result.correct" : "result.capture"}
@@ -142,11 +154,17 @@ export function ExternalResultForm({
       onCancel={onCancel}
       cancelCreate={!!onCancel}
       beforeSubmit={async () => {
-        if (file && (!mayAttach || !applicationWritable("attachments")))
+        if (files.length && (!mayAttach || !applicationWritable("attachments")))
           throw new Error(
             ar
-              ? "رفع المرفق غير متاح حاليًا لهذا الحساب."
-              : "Document upload is not currently available to this account.",
+              ? "رفع المرفقات غير متاح حاليًا لهذا الحساب."
+              : "Attachment upload is not currently available to this account.",
+          );
+        if (files.some((file) => !file.size || file.size > 25 * 1024 * 1024))
+          throw new Error(
+            ar
+              ? "اختر ملفات غير فارغة لا يتجاوز حجم كل منها 25 ميجابايت."
+              : "Choose non-empty files no larger than 25 MB each.",
           );
       }}
       body={(v) => ({
@@ -197,30 +215,32 @@ export function ExternalResultForm({
           <label className="field">
             <span>
               <Upload size={17} aria-hidden="true" />{" "}
-              {ar ? "مرفق" : "Attachment"}
+              {ar ? "مرفقات" : "Attachments"}
             </span>
             <input
               type="file"
+              multiple
               accept="application/pdf,image/jpeg,image/png,image/webp"
               disabled={!applicationWritable("attachments")}
               onChange={(event) => {
-                const selected = event.currentTarget.files?.[0];
+                const selected = Array.from(event.currentTarget.files || []);
                 event.currentTarget.setCustomValidity(
-                  selected &&
-                    (!selected.size || selected.size > 25 * 1024 * 1024)
+                  selected.some(
+                    (file) => !file.size || file.size > 25 * 1024 * 1024,
+                  )
                     ? ar
-                      ? "اختر ملفًا غير فارغ لا يتجاوز 25 ميجابايت."
-                      : "Choose a non-empty file no larger than 25 MB."
+                      ? "اختر ملفات غير فارغة لا يتجاوز حجم كل منها 25 ميجابايت."
+                      : "Choose non-empty files no larger than 25 MB each."
                     : "",
                 );
-                setFile(selected);
+                setFiles(selected);
               }}
             />
           </label>
           <small>
             {ar
-              ? "ملف PDF أو صورة، بحد أقصى 25 ميجابايت."
-              : "PDF or image, up to 25 MB."}
+              ? "ملفات PDF أو صور، بحد أقصى 25 ميجابايت لكل ملف. يمكنك اختيار أكثر من مرفق."
+              : "PDF files or images, up to 25 MB each. You can select multiple attachments."}
           </small>
         </div>
       )}
@@ -260,6 +280,8 @@ export function ExternalResultCard({
     [correct, setCorrect] = useState(false);
   if (!allowed) return null;
   const x = r.data;
+  const mayCorrect =
+    !guardian && can("results.capture") && x?.status !== "superseded";
   const correctionRecovery =
     !!receptionDrafts.current["external:" + id]?.versions[
       "reviewRequired:result.correct"
@@ -268,14 +290,24 @@ export function ExternalResultCard({
     !!receptionDrafts.current["external-upload:" + id]?.versions[
       "reviewRequired:external.upload"
     ];
+  const strip = compact || clinical;
+  const value = parse(x?.result);
+  const resultText =
+    typeof value?.text === "string"
+      ? value.text
+      : value && Object.keys(value).length
+        ? JSON.stringify(value, null, 2)
+        : "";
   return (
     <State resource={r}>
       {x && (
         <ResultHistoryCard
           title={x.name}
-          compact={compact}
+          compact={strip}
           clinical={clinical}
           external
+          visitSymbol={strip ? ">" : undefined}
+          defaultOpen={correctionRecovery || uploadRecovery}
           status={
             compact || clinical
               ? resultStatusLabel(x.status, ar)
@@ -288,12 +320,71 @@ export function ExternalResultCard({
                   )[x.status] || x.status
                 : x.status
           }
-          meta={[x.testDate, x.source, x.provider].filter(Boolean).join(" · ")}
+          meta={
+            strip ? (
+              <span className="external-result-summary">
+                <span>{investigationCategoryLabel(x.category, ar)}</span>
+                {x.testDate && <span>{fileDate(x.testDate)}</span>}
+                {x.source && (
+                  <span>
+                    {ar ? "المصدر: " : "Source: "}
+                    {x.source}
+                  </span>
+                )}
+                {x.provider && (
+                  <span>
+                    {ar ? "جهة الفحص: " : "Provider: "}
+                    {x.provider}
+                  </span>
+                )}
+                <span className="external-result-preview">
+                  <strong>{ar ? "النتيجة: " : "Result: "}</strong>
+                  {resultText || "—"}
+                </span>
+                {x.attachmentIds.length > 0 && (
+                  <span>
+                    {ar ? "المرفقات: " : "Attachments: "}
+                    {x.attachmentIds.length}
+                  </span>
+                )}
+              </span>
+            ) : (
+              [x.testDate, x.source, x.provider].filter(Boolean).join(" · ")
+            )
+          }
         >
-          <p className={clinical ? "clinical-result-origin" : undefined}>
-            {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
-            {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
-          </p>
+          {strip ? (
+            <dl className="external-result-data">
+              {[
+                [ar ? "اسم الفحص" : "Test name", x.name],
+                [
+                  ar ? "فئة الفحص" : "Test category",
+                  investigationCategoryLabel(x.category, ar),
+                ],
+                [
+                  ar ? "تاريخ الفحص" : "Test date",
+                  x.testDate ? fileDate(x.testDate) : "—",
+                ],
+                [ar ? "مصدر النتيجة" : "Result source", x.source || "—"],
+                [ar ? "جهة الفحص" : "Provider", x.provider || "—"],
+                [
+                  ar ? "هوية المصدر الأصلية" : "Original source identity",
+                  receptionPatientReference(x) +
+                    (x.sourceId ? " · " + x.sourceId : ""),
+                ],
+              ].map(([label, detail]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd dir="auto">{detail}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className={clinical ? "clinical-result-origin" : undefined}>
+              {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
+              {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
+            </p>
+          )}
           <pre
             className={
               clinical
@@ -301,11 +392,32 @@ export function ExternalResultCard({
                 : "preserve-lines"
             }
           >
-            {typeof x.result?.text === "string"
-              ? x.result.text
-              : JSON.stringify(x.result, null, 2)}
+            {resultText}
           </pre>
-          {(!clinical || x.attachmentIds.length > 0) && (
+          {strip && x.attachmentIds.length > 0 && (
+            <section
+              className="external-result-attachments"
+              aria-label={ar ? "المرفقات" : "Attachments"}
+            >
+              <h5>{ar ? "المرفقات" : "Attachments"}</h5>
+              <ul>
+                {x.attachmentIds.map((file, index) => (
+                  <li key={file}>
+                    <ResultAttachment
+                      path={
+                        (guardian ? "/guardian" : "/staff") +
+                        "/attachments/" +
+                        encodeURIComponent(file)
+                      }
+                      label={(ar ? "مرفق " : "Attachment ") + (index + 1)}
+                      filename={"PraxisRX-result-" + file}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!strip && (!clinical || x.attachmentIds.length > 0) && (
             <p
               className={clinical ? "clinical-result-document-hint" : undefined}
             >
@@ -314,45 +426,45 @@ export function ExternalResultCard({
                 : "The uploaded document is the result report"}
             </p>
           )}
-          {(guardian ||
-            can("results.read") ||
-            can("results.create") ||
-            can("clinical.read") ||
-            can("results.capture")) &&
-            x.attachmentIds.map((file) => (
-              <button
-                key={file}
-                onClick={() =>
-                  download(
-                    (guardian ? "/guardian" : "/staff") +
-                      "/attachments/" +
-                      file,
-                    "PraxisRX-result-" + file,
-                  ).catch((e) => notify(e.message, true))
-                }
-              >
-                {ar
-                  ? "عرض / تنزيل المستند الأصلي"
-                  : "View / download original document"}{" "}
-                · {file}
-              </button>
-            ))}
-          {!guardian && can("results.capture") && x.status !== "superseded" && (
-            <button
-              className={clinical ? "clinical-result-correct" : undefined}
-              aria-expanded={correct || correctionRecovery}
-              onClick={() => setCorrect((v) => !v)}
-            >
-              {clinical &&
-              !String(x.result?.text || "").trim() &&
-              !Object.keys(x.result || {}).some((key) => key !== "text")
-                ? ar
-                  ? "إدخال النتيجة"
-                  : "Enter result"
-                : ar
-                  ? "تصحيح النتيجة"
-                  : "Correct external result"}
-            </button>
+          {((!strip && x.attachmentIds.length > 0) || mayCorrect) && (
+            <div className="form-actions">
+              {!strip &&
+                x.attachmentIds.map((file) => (
+                  <button
+                    key={file}
+                    onClick={() =>
+                      download(
+                        (guardian ? "/guardian" : "/staff") +
+                          "/attachments/" +
+                          file,
+                        "PraxisRX-result-" + file,
+                      ).catch((e) => notify(e.message, true))
+                    }
+                  >
+                    {ar
+                      ? "عرض / تنزيل المستند الأصلي"
+                      : "View / download original document"}{" "}
+                    · {file}
+                  </button>
+                ))}
+              {mayCorrect && (
+                <button
+                  className={clinical ? "clinical-result-correct" : undefined}
+                  aria-expanded={correct || correctionRecovery}
+                  onClick={() => setCorrect((v) => !v)}
+                >
+                  {clinical &&
+                  !String(x.result?.text || "").trim() &&
+                  !Object.keys(x.result || {}).some((key) => key !== "text")
+                    ? ar
+                      ? "إدخال النتيجة"
+                      : "Enter result"
+                    : ar
+                      ? "تصحيح النتيجة"
+                      : "Correct external result"}
+                </button>
+              )}
+            </div>
           )}
           {(correct || correctionRecovery) &&
             !guardian &&
@@ -417,7 +529,7 @@ export function ResultUpload({
     }),
     [busy, setBusy] = useState(false),
     [selectedFileName, setSelectedFileName] = useState(initialFile?.name || ""),
-    [error, setError] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
     [, render] = useState(0),
     owner = useRef(actor?.id).current,
     live = useRef(app),
@@ -486,7 +598,7 @@ export function ResultUpload({
       changed();
       render((x) => x + 1);
     } catch (e) {
-      if (owns()) setError((e as Error).message);
+      if (owns()) reportError(e);
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -501,7 +613,9 @@ export function ResultUpload({
     void submit(initialFile);
   }, [initialFile, writableUpload, actor?.id, receptionAccessPending]);
   const uploadButton = (
-    <button
+    <ActionButton
+      busy={busy}
+      action="save"
       disabled={
         busy ||
         !!unresolved ||
@@ -512,7 +626,7 @@ export function ResultUpload({
       type="submit"
     >
       {saveLabel || (ar ? "رفع المستند" : "Upload result document")}
-    </button>
+    </ActionButton>
   );
   if (
     !actor ||
@@ -520,9 +634,9 @@ export function ResultUpload({
     !receptionCommandPermissions(actor)[stage]
   )
     return onCancel ? (
-      <button type="button" onClick={onCancel}>
+      <ActionButton action="cancel" type="button" onClick={onCancel}>
         {ar ? "إلغاء" : "Cancel"}
-      </button>
+      </ActionButton>
     ) : null;
   if (draft.versions["reviewRequired:" + stage])
     return (
@@ -575,9 +689,9 @@ export function ResultUpload({
           }}
         />
         {onCancel && (
-          <button type="button" onClick={onCancel}>
+          <ActionButton action="cancel" type="button" onClick={onCancel}>
             {ar ? "إلغاء" : "Cancel"}
-          </button>
+          </ActionButton>
         )}
       </div>
     );
@@ -615,7 +729,10 @@ export function ResultUpload({
                   : "Attach the test report or its image"}
               </p>
               <label className="result-upload-file-control">
-                <span>{ar ? "اختيار ملف" : "Choose file"}</span>
+                <span>
+                  {ar ? "اختيار ملف" : "Choose file"}
+                  <RequiredMark required={!initialFile} />
+                </span>
                 <input
                   name="file"
                   type="file"
@@ -674,9 +791,9 @@ export function ResultUpload({
           {onCancel ? (
             <div className="form-actions result-upload-actions">
               {uploadButton}
-              <button type="button" onClick={onCancel}>
+              <ActionButton action="cancel" type="button" onClick={onCancel}>
                 {ar ? "إلغاء" : "Cancel"}
-              </button>
+              </ActionButton>
             </div>
           ) : (
             uploadButton
@@ -695,7 +812,7 @@ export function ResultUpload({
           {ar ? "إعادة رفع نفس المستند" : "Retry same upload"}
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {inlineError && <p role="alert">{inlineError}</p>}
     </div>
   );
 }

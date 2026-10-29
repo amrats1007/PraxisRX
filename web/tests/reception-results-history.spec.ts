@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { preparationFixture } from "./reception-preparation-fixture";
 import { readFile, readdir } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 
 test.use({ serviceWorkers: "block" });
 
@@ -39,6 +41,7 @@ for (const lang of ["ar", "en"] as const)
       name: lang === "ar" ? /فحوصات الطبيب/ : /Doctor-ordered tests/,
     });
     await expect(doctor.locator(".visit-results-count")).toHaveText("2");
+    await page.locator('[data-result-visit-id="older-visit"] summary').click();
     for (const name of ["Previous CBC", "Older visit glucose"])
       await expect(
         page.getByRole("heading", { name, exact: true }),
@@ -61,8 +64,8 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       page.getByText(
         lang === "ar"
-          ? "لا توجد فحوصات مطلوبة من زيارات سابقة."
-          : "No test orders from previous visits.",
+          ? "لا توجد فحوصات بانتظار تسجيل النتيجة من زيارات سابقة."
+          : "No tests from previous visits are awaiting results.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -76,21 +79,15 @@ test("switching result tabs and folding an order preserves unsaved text and the 
   const doctorTab = page.getByRole("tab", { name: /Doctor-ordered tests/ });
   const externalTab = page.getByRole("tab", { name: /External test results/ });
   await expect(doctorTab).toHaveAttribute("aria-selected", "true");
-  const order = page.getByRole("article").filter({
-    has: page.getByRole("heading", { name: "Previous CBC", exact: true }),
-  });
-  await order
-    .getByLabel("Received result", { exact: true })
-    .fill("Draft Hb 12");
-  await order.getByLabel("Result document", { exact: true }).setInputFiles({
+  const order = page.locator('[data-order-id="old-order"]');
+  await order.getByLabel("Result", { exact: true }).fill("Draft Hb 12");
+  await order.locator('input[type="file"]').setInputFiles({
     name: "unsaved-report.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 unsaved"),
   });
-  await order.locator("summary").first().click();
-  await expect(
-    order.getByLabel("Received result", { exact: true }),
-  ).toBeHidden();
+  await page.locator('[data-result-visit-id="previous-visit"] summary').click();
+  await expect(order.getByLabel("Result", { exact: true })).toBeHidden();
   await externalTab.click();
   await expect(doctorTab).toHaveAttribute("aria-selected", "false");
   await page
@@ -102,13 +99,13 @@ test("switching result tabs and folding an order preserves unsaved text and the 
   await externalTab.focus();
   await externalTab.press("ArrowLeft");
   await expect(doctorTab).toBeFocused();
-  await order.locator("summary").first().click();
-  await expect(
-    order.getByLabel("Received result", { exact: true }),
-  ).toHaveValue("Draft Hb 12");
+  await page.locator('[data-result-visit-id="previous-visit"] summary').click();
+  await expect(order.getByLabel("Result", { exact: true })).toHaveValue(
+    "Draft Hb 12",
+  );
   expect(
     await order
-      .getByLabel("Result document", { exact: true })
+      .locator('input[type="file"]')
       .evaluate((node: HTMLInputElement) => node.files?.[0]?.name),
   ).toBe("unsaved-report.pdf");
   await externalTab.click();
@@ -133,6 +130,7 @@ async function resultsFixture(
       status: "ordered",
       version: 4,
       createdAt: "2029-12-10T08:00:00Z",
+      visitDate: "2029-12-10T08:00:00Z",
       instructions: "Original doctor request",
       result: "{}",
     },
@@ -268,6 +266,7 @@ async function resultsFixture(
     .first()
     .click();
   await page.getByRole("button", { name: "Test results", exact: true }).click();
+  await page.locator('[data-result-visit-id="previous-visit"] summary').click();
   return {
     orders,
     reads,
@@ -278,17 +277,12 @@ async function resultsFixture(
   };
 }
 
-test("previous visit orders retain their original identity through capture and upload retry", async ({
+test("previous visit orders retain their original identity through combined capture and upload retry", async ({
   page,
 }) => {
   const { reads, writes, failNextUpload } = await resultsFixture(page);
-  const order = page.getByRole("article").filter({
-    has: page.getByRole("heading", { name: "Previous CBC", exact: true }),
-  });
+  const order = page.locator('[data-order-id="old-order"]');
   await expect(order).toBeVisible();
-  await expect(
-    order.getByText("Previous visit", { exact: true }),
-  ).toBeVisible();
   expect(
     reads.every(
       (url) =>
@@ -296,32 +290,27 @@ test("previous visit orders retain their original identity through capture and u
         !url.searchParams.has("visitId"),
     ),
   ).toBe(true);
-  await order.getByLabel("Received result", { exact: true }).fill("Hb 12 g/dL");
-  await order
-    .getByRole("button", { name: "Save received result", exact: true })
-    .click();
-  await expect
-    .poll(() => writes.filter((x) => x.path.endsWith("/result")).length)
-    .toBe(1);
-  expect(writes.find((x) => x.path.endsWith("/result"))!.body).toEqual({
-    version: 4,
-    result: { text: "Hb 12 g/dL" },
-  });
-  failNextUpload();
-  await order.getByLabel("Result document", { exact: true }).setInputFiles({
+  await order.getByLabel("Result", { exact: true }).fill("Hb 12 g/dL");
+  await order.locator('input[type="file"]').setInputFiles({
     name: "cbc.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 synthetic CBC"),
   });
-  await order
-    .getByRole("button", { name: "Upload result document", exact: true })
-    .click();
-  await order
-    .getByRole("button", { name: "Retry same upload", exact: true })
-    .click();
+  failNextUpload();
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => writes.filter((x) => x.path.endsWith("/attachments")).length)
+    .toBe(1);
+  await order.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(() => writes.filter((x) => x.path.endsWith("/attachments")).length)
     .toBe(2);
+  const captures = writes.filter((x) => x.path.endsWith("/result"));
+  expect(captures).toHaveLength(1);
+  expect(captures[0].body).toEqual({
+    version: 4,
+    result: { text: "Hb 12 g/dL" },
+  });
   const uploads = writes.filter((x) => x.path.endsWith("/attachments"));
   expect(uploads[0].key).toBeTruthy();
   expect(uploads[1].key).toBe(uploads[0].key);
@@ -330,7 +319,7 @@ test("previous visit orders retain their original identity through capture and u
     expect(upload.body).toContain('name="testOrderId"\r\n\r\nold-order');
     expect(upload.body).not.toContain("visit-a");
   }
-  expect(writes.filter((x) => x.path.endsWith("/result"))).toHaveLength(1);
+  await expect(order).toHaveCount(0);
 });
 
 test("external result creation permits document upload and keeps earlier external reports visible", async ({
@@ -416,7 +405,7 @@ test("results readers can inspect patient history without capture or upload cont
   await dialog.getByRole("article").locator("summary").first().click();
   await expect(
     dialog.getByRole("button", {
-      name: /Save received result|Capture external result|Upload result document|Correct external result/,
+      name: /Save$|Capture external result|Upload result document|Correct external result/,
     }),
   ).toHaveCount(0);
   await expect(
@@ -425,77 +414,13 @@ test("results readers can inspect patient history without capture or upload cont
   expect(writes).toEqual([]);
 });
 
-test("upload recovery retains the previous visit order and rejects another order's document", async ({
-  page,
-}) => {
-  const { writes } = await resultsFixture(page);
-  await page.route("**/api/v1/staff/attachments?**", (route) =>
-    route.fulfill({
-      json: {
-        data: [
-          {
-            id: "wrong-document",
-            patientId: "merged-child",
-            uploadedBy: "synthetic",
-            testOrderId: "another-order",
-          },
-          {
-            id: "original-document",
-            patientId: "merged-child",
-            uploadedBy: "synthetic",
-            testOrderId: "old-order",
-          },
-        ],
-      },
-    }),
-  );
-  const card = page.getByRole("article").filter({
-    has: page.getByRole("heading", { name: "Previous CBC", exact: true }),
-  });
-  await expect(card).toBeVisible();
-  await page.evaluate(() => {
-    (window as any).preparationDrafts.current["test-upload:old-order"].versions[
-      "reviewRequired:result.upload"
-    ] = true;
-    (window as any).preparationRefresh();
-  });
-  const id = card.getByRole("textbox", {
-    name: "Existing record ID",
-    exact: true,
-  });
-  await id.fill("wrong-document");
-  await card
-    .getByRole("button", { name: "Check existing record", exact: true })
-    .click();
-  await expect(
-    card.getByText(
-      /Existing record does not match the original operation context/,
-    ),
-  ).toBeVisible();
-  await expect(
-    card.getByRole("button", {
-      name: "Use checked existing record",
-      exact: true,
-    }),
-  ).toHaveCount(0);
-  await id.fill("original-document");
-  await card
-    .getByRole("button", { name: "Check existing record", exact: true })
-    .click();
-  await card
-    .getByRole("button", { name: "Use checked existing record", exact: true })
-    .click();
-  await expect(
-    card.getByLabel("Result document", { exact: true }),
-  ).toBeVisible();
-  expect(writes).toEqual([]);
-});
-
 test("Arabic result history and capture fields fit desktop and phone dialogs", async ({
   page,
 }, testInfo) => {
   await resultsFixture(page, ["*"], true);
-  const assets = new URL("../dist/assets/", import.meta.url);
+  const assets = process.env.PRAXISRX_E2E_BUILD_DIR
+    ? pathToFileURL(resolve(process.env.PRAXISRX_E2E_BUILD_DIR, "assets") + "/")
+    : new URL("../dist/assets/", import.meta.url);
   const css = (await readdir(assets)).find(
     (name) => name.startsWith("index-") && name.endsWith(".css"),
   )!;

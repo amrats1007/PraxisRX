@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { hasOperation } from "./permissions";
 import { useApplicationMutation } from "./application-access";
 import { useState } from "react";
@@ -508,10 +509,22 @@ export function PrintLayouts() {
                   {!selected.testedAt && (
                     <>
                       <label className="check wide">
-                        <input name="printed" type="checkbox" required />
-                        {ar
-                          ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
-                          : "I printed a test and checked medicine and instruction positions"}
+                        <input
+                          aria-label={
+                            ar
+                              ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
+                              : "I printed a test and checked medicine and instruction positions"
+                          }
+                          name="printed"
+                          type="checkbox"
+                          required
+                        />
+                        <span>
+                          {ar
+                            ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
+                            : "I printed a test and checked medicine and instruction positions"}
+                          <RequiredMark />
+                        </span>
                       </label>
                       <Field
                         name="reason"

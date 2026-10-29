@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { useEffect, useState } from "react";
 import { CalendarDays, Download, RefreshCw } from "lucide-react";
 import { download, list, type Row } from "./api";
@@ -194,8 +195,12 @@ export function Reports({ view }: { view?: ReportView }) {
           }}
         >
           <label className="field">
-            <span>{text("من", "From")}</span>
+            <span>
+              {text("من", "From")}
+              <RequiredMark />
+            </span>
             <input
+              aria-label={text("من", "From")}
               type="date"
               lang="en"
               required
@@ -206,8 +211,12 @@ export function Reports({ view }: { view?: ReportView }) {
             />
           </label>
           <label className="field">
-            <span>{text("إلى", "To")}</span>
+            <span>
+              {text("إلى", "To")}
+              <RequiredMark />
+            </span>
             <input
+              aria-label={text("إلى", "To")}
               type="date"
               lang="en"
               required

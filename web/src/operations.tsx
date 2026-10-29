@@ -1,3 +1,5 @@
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
@@ -33,7 +35,6 @@ import {
 import {
   CalendarDays,
   DoorOpen,
-  Stethoscope,
   Users,
   Search,
   FileText,
@@ -248,10 +249,22 @@ export function VerifyBinding({
         required
       />
       <label className="check wide">
-        <input type="checkbox" name="inPerson" required />
-        {lang === "ar"
-          ? "راجعت هوية ولي الأمر وصلة القرابة حضورياً في هذه الزيارة"
-          : "I verified guardian identity and relationship in person during this visit"}
+        <input
+          aria-label={
+            lang === "ar"
+              ? "راجعت هوية ولي الأمر وصلة القرابة حضورياً في هذه الزيارة"
+              : "I verified guardian identity and relationship in person during this visit"
+          }
+          type="checkbox"
+          name="inPerson"
+          required
+        />
+        <span>
+          {lang === "ar"
+            ? "راجعت هوية ولي الأمر وصلة القرابة حضورياً في هذه الزيارة"
+            : "I verified guardian identity and relationship in person during this visit"}
+          <RequiredMark />
+        </span>
       </label>
     </CommandForm>
   );
@@ -518,13 +531,14 @@ export function Patients({ clinic }: { clinic: Row }) {
     ? [...list(parse(patient.contacts)), ...list(parse(patient.guardians))]
     : [];
   const editPatientButton = can("patients.register") ? (
-    <button
+    <ActionButton
+      action="edit"
       type="button"
       className="patient-edit-button"
       onClick={() => setEditingPatient(patient)}
     >
       {lang === "ar" ? "تعديل" : "Edit"}
-    </button>
+    </ActionButton>
   ) : null;
   const searchControls = (
     <div className="toolbar">
@@ -1299,7 +1313,10 @@ function LegacyAppointments({
                 )}
               </div>
               <label className="field">
-                <span>{t("visitType")}</span>
+                <span>
+                  {t("visitType")}
+                  <RequiredMark />
+                </span>
                 <select
                   required
                   value={visitType}
@@ -1335,7 +1352,11 @@ function LegacyAppointments({
                   <option value="urgent">{t("urgent")}</option>
                 </select>
               </label>
-              <div className="wide">
+              <fieldset className="wide booking-slot-field">
+                <legend>
+                  {lang === "ar" ? "وقت الحجز" : "Booking time"}
+                  <RequiredMark />
+                </legend>
                 <State resource={slots}>
                   {!guardian &&
                     slots.data?.some((entry) => entry.capacityReached) && (
@@ -1365,7 +1386,7 @@ function LegacyAppointments({
                     <Empty context="selectedDayAppointmentSlots" />
                   )}
                 </State>
-              </div>
+              </fieldset>
               {visitType && (
                 <p className="wide muted">
                   {money(
@@ -1379,7 +1400,10 @@ function LegacyAppointments({
               )}
               {!guardian && (
                 <label className="field">
-                  <span>{lang === "ar" ? "مصدر الحجز" : "Booking source"}</span>
+                  <span>
+                    {lang === "ar" ? "مصدر الحجز" : "Booking source"}
+                    <RequiredMark />
+                  </span>
                   <RegistrationSourceSelect
                     label={lang === "ar" ? "مصدر الحجز" : "Booking source"}
                     value={bookingSource}
@@ -1413,7 +1437,9 @@ function CancelAppointment({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(!open)}>{t("cancel")}</button>
+      <ActionButton action="cancel" onClick={() => setOpen(!open)}>
+        {t("cancel")}
+      </ActionButton>
       {open && (
         <CommandForm
           onSubmit={(v) =>
@@ -1618,7 +1644,8 @@ export function Queue({ clinic }: { clinic: Row }) {
           <PatientNationalIdBadge patient={visit} />
           <div className="row-actions">
             {can("clinical.read") && (
-              <button
+              <ActionButton
+                action="open"
                 onClick={() =>
                   navigate?.("clinical", {
                     patientId: visit.patientId,
@@ -1628,7 +1655,7 @@ export function Queue({ clinic }: { clinic: Row }) {
                 }
               >
                 {lang === "ar" ? "فتح الزيارة عند الطبيب" : "Open doctor visit"}
-              </button>
+              </ActionButton>
             )}
             {can("results.capture") && (
               <button

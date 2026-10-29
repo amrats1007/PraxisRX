@@ -38,8 +38,8 @@
   gap: 16px;
 }
 .clinical-test-request-form > fieldset {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
 }
 .clinical-test-request-form > fieldset > .field {
   grid-column: auto;
@@ -47,9 +47,18 @@
 .clinical-investigations textarea {
   min-height: 90px;
 }
+.clinical-test-request-form textarea[name="instructions"] {
+  min-height: var(--control-height);
+  height: var(--control-height);
+}
 .clinical-investigations .form-actions {
   border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   padding-top: 14px;
+}
+.clinical-test-request-form > fieldset > .form-actions {
+  grid-column: auto;
+  border-top: 0;
+  padding-top: 0;
 }
 .clinical-investigation-section {
   display: grid;
@@ -111,9 +120,243 @@
 .clinical-investigation-results > :only-child {
   grid-column: 1 / -1;
 }
-.clinical-investigation-order
+.clinical-investigation-results.clinical-ordered-test-results {
+  grid-template-columns: minmax(0, 1fr);
+}
+.clinical-ordered-test-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.clinical-ordered-test-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-end: 16px;
+}
+.clinical-ordered-test-heading > .clinical-ordered-test-meta {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.clinical-test-result-actions {
+  margin-inline-start: auto;
+  min-width: 0;
+}
+.clinical-test-result-actions:empty {
+  display: none;
+}
+.clinical-ordered-test-heading .clinical-test-result-actions .form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.clinical-ordered-test-meta > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+}
+.clinical-ordered-test-meta > div + div::before {
+  content: "|";
+  margin-inline-end: 6px;
+  color: var(--muted);
+}
+.clinical-ordered-test-meta dt {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.clinical-ordered-test-meta dd,
+.clinical-ordered-test-meta h4 {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.clinical-ordered-test-meta dd {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.clinical-current-test-meta {
+  margin-bottom: 0;
+}
+.clinical-current-test-meta dd {
+  white-space: normal;
+}
+.clinical-current-test-request-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.clinical-test-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.clinical-test-request-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.clinical-test-request-edit {
+  padding-block-start: 16px;
+}
+.clinical-test-request-edit > .form-actions {
+  border-top: 0;
+}
+.clinical-ordered-test-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: start;
+  gap: 16px;
+}
+.clinical-ordered-test-result-content {
+  width: 100%;
+  min-width: 0;
+}
+.clinical-saved-test-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.clinical-saved-test-value {
+  min-width: 0;
+}
+.clinical-saved-test-attachments {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
+.clinical-saved-test-attachments > strong {
+  font-size: var(--font-size-label);
+}
+.clinical-saved-test-attachments p {
+  margin: 0;
+}
+@media (min-width: 900px) {
+  .clinical-saved-test-layout[data-saved-result="true"]:has(
+      > .clinical-saved-test-attachments
+    ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.clinical-test-attachments {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.clinical-test-attachment-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clinical-test-attachment-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.clinical-test-attachment-queue {
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+.clinical-ordered-test-preview,
+.clinical-ordered-test-result
+  .clinical-test-result-form
+  .field:has(> textarea[name="text"]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.clinical-ordered-test-preview > strong {
+  align-self: center;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+@media (min-width: 700px) {
+  .clinical-ordered-test-result
+    .clinical-test-result-form
+    .field:has(> textarea[name="text"])
+    > span {
+    align-self: center;
+  }
+}
+.clinical-ordered-test-result
+  .clinical-ordered-test-preview
+  > .clinical-result-text {
+  min-height: var(--control-height);
+  margin: 0;
+  padding: 10px 12px;
+}
+.clinical-ordered-test-result .clinical-test-result-form {
+  margin: 0;
+}
+.clinical-ordered-test-result .clinical-test-result-form .form-actions {
+  border-top: 0;
+  padding-top: 12px;
+}
+@media (min-width: 900px) {
+  .clinical-ordered-test-result
+    .clinical-test-result-form:not([data-edit-locked="true"])
+    > fieldset:has(> .clinical-test-attachments) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    align-items: stretch;
+  }
+  .clinical-ordered-test-result
+    .clinical-test-result-form:not([data-edit-locked="true"])
+    > fieldset:has(> .clinical-test-attachments)
+    > .field:has(> textarea[name="text"]) {
+    grid-column: 1;
+    grid-row: 1;
+    align-items: stretch;
+  }
+  .clinical-ordered-test-result
+    .clinical-test-result-form:not([data-edit-locked="true"])
+    > fieldset
+    > .clinical-test-attachments {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+.clinical-ordered-test-result textarea[name="text"] {
+  height: auto;
+  min-height: 120px;
+}
+.card.clinical-ordered-test-result
   .clinical-test-result-form[data-edit-locked="true"]
-  > fieldset {
+  > fieldset
+  > .field {
   display: none;
 }
 .clinical-investigations-empty {
@@ -128,30 +371,6 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
-}
-.clinical-investigation-context {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 16px 18px 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.clinical-investigation-context time {
-  margin-inline-start: auto;
-}
-.clinical-investigation-visit {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--bg);
-}
-.clinical-investigation-visit[data-current="true"] {
-  background: var(--teal-soft);
-  color: var(--teal);
 }
 .clinical-investigation-order > .card {
   padding: 18px;
@@ -180,7 +399,8 @@
   background: var(--teal-soft);
   color: var(--teal);
 }
-.clinical-investigations .clinical-result-text {
+.clinical-investigations .clinical-result-text,
+.clinical-ordered-test-result .clinical-result-text {
   margin: 12px 0 16px;
   padding: 14px;
   border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
@@ -235,7 +455,8 @@
   padding: 18px;
   border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--border));
 }
-.clinical-external-capture .external-result-attachment {
+.clinical-external-capture .external-result-attachment,
+.clinical-test-attachments .external-result-attachment {
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -317,12 +538,32 @@
 .clinical-investigation-results > .pagination {
   grid-column: 1 / -1;
 }
+.clinical-investigations .clinical-external-results {
+  grid-template-columns: minmax(0, 1fr);
+}
+.clinical-investigations .visit-result-card.clinical-external-result {
+  padding: 0;
+}
 @media (min-width: 1200px) {
   .clinical-investigation-results {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 699px) {
+  .clinical-ordered-test-preview {
+    display: grid;
+    gap: 8px;
+  }
+  .clinical-ordered-test-result
+    .clinical-test-result-form
+    .field:has(> textarea[name="text"]) {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .clinical-investigations .clinical-ordered-test-result .clinical-result-text {
+    margin-block-start: 0;
+  }
   .clinical-investigations {
     gap: 18px;
   }
@@ -336,9 +577,6 @@
   .clinical-investigations-icon {
     flex-basis: 36px;
     height: 36px;
-  }
-  .clinical-investigation-context {
-    padding: 14px 14px 0;
   }
   .clinical-investigation-order > .card,
   .clinical-investigations .clinical-external-result,

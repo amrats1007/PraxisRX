@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -637,7 +638,10 @@ export function HolidayDateTimeField({
         required={required || !!selected.split("T")[1]}
       />
       <label className="field">
-        <span>{label}</span>
+        <span>
+          {label}
+          <RequiredMark required={required || !!selected.slice(0, 10)} />
+        </span>
         <input
           type="time"
           lang="en"

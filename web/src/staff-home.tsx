@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { emptyDataText } from "./i18n";
 import {
   ArrowLeft,
@@ -97,10 +98,9 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
             </span>
           )}
           {availablePages.has(page) && (
-            <button onClick={() => open(page, visit)}>
+            <ActionButton action="open" onClick={() => open(page, visit)}>
               {action}
-              <ArrowLeft size={16} />
-            </button>
+            </ActionButton>
           )}
         </div>
       ))}
@@ -247,11 +247,14 @@ function StaffWorkday({ clinic: _clinic }: { clinic: Row }) {
                         </button>
                       )}
                       {can("visits.manage") && !doctor && (
-                        <button onClick={() => open("queue", room)}>
+                        <ActionButton
+                          action="open"
+                          onClick={() => open("queue", room)}
+                        >
                           {lang === "ar"
                             ? "فتح إجراءات الغرفة"
                             : "Open room actions"}
-                        </button>
+                        </ActionButton>
                       )}
                       {can("visits.manage") && doctor && roomVisit && (
                         <RoomExitAction

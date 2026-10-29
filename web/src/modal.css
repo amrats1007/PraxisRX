@@ -42,15 +42,6 @@
   font-size: var(--font-size-section);
   overflow-wrap: anywhere;
 }
-.modal-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-}
 .modal-content {
   min-height: 0;
   padding: 20px;

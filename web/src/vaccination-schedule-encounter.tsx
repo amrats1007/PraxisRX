@@ -1,3 +1,5 @@
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { useEffect, useRef, useState } from "react";
 import { Check, Printer, Syringe } from "lucide-react";
 import { api, type Row } from "./api";
@@ -6,6 +8,7 @@ import { hasPermission } from "./workspace-model";
 import {
   vaccinationAgeLabel,
   vaccinationDoseUnitLabel,
+  vaccinationLocation,
   vaccinationLocationLabel,
   vaccinationScheduleRows,
   vaccinationStatusLabel,
@@ -50,6 +53,9 @@ export function VaccinationScheduleEncounter({
     [selected, setSelected] = useState<Row | null>(null),
     [detail, setDetail] = useState<Row | null>(null);
   const [saving, setSaving] = useState(false);
+  const [printScope, setPrintScope] = useState<
+    "all" | "clinic" | "outside" | null
+  >(null);
   const [administrationLocation, setAdministrationLocation] = useState("");
   const reload = useRef(catalog.reload);
   reload.current = catalog.reload;
@@ -88,13 +94,19 @@ export function VaccinationScheduleEncounter({
     !records.hasMore &&
     !records.loadingMore &&
     !records.error;
+  const printEntries =
+    printScope === "all"
+      ? entries
+      : entries.filter(
+          (entry) => vaccinationLocation(entry.record) === printScope,
+        );
   const print = () => {
-    if (!printReady) return;
+    if (!printReady || !printScope || !printEntries.length) return;
     const clinic = publicClinic.data?.clinic || {};
     if (
       !printVaccinationSchedule({
         ar,
-        entries,
+        entries: printEntries,
         birthDate,
         today,
         patientName,
@@ -112,6 +124,7 @@ export function VaccinationScheduleEncounter({
           : "Could not open the print window. Allow pop-ups for this application and try again.",
         true,
       );
+    else setPrintScope(null);
   };
   const draftPrefix = `${actor?.id}|${patientId}|${visitId}|schedule-vaccination|`;
   const draftKey = draftPrefix + (selected?.id || "");
@@ -155,7 +168,11 @@ export function VaccinationScheduleEncounter({
     <div className="vaccination-documentation vaccination-patient-schedule">
       {mayPrint && (
         <div className="vaccination-print-actions">
-          <button type="button" disabled={!printReady} onClick={print}>
+          <button
+            type="button"
+            disabled={!printReady}
+            onClick={() => setPrintScope("clinic")}
+          >
             <Printer size={17} aria-hidden="true" />
             {ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule"}
           </button>
@@ -287,6 +304,78 @@ export function VaccinationScheduleEncounter({
           )}
         </State>
       </State>
+      {mayPrint && printScope && (
+        <Modal
+          title={ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule"}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => setPrintScope(null)}
+          className="vaccination-print-dialog"
+        >
+          <form
+            className="vaccination-print-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              print();
+            }}
+          >
+            <fieldset
+              className="vaccination-location-options"
+              aria-label={ar ? "خيارات الطباعة" : "Print options"}
+            >
+              {(
+                [
+                  { value: "all", label: ar ? "الكل" : "All" },
+                  {
+                    value: "clinic",
+                    label: ar ? "داخل العيادة فقط" : "Inside clinic only",
+                  },
+                  {
+                    value: "outside",
+                    label: ar ? "خارج العيادة فقط" : "Outside clinic only",
+                  },
+                ] as const
+              ).map((option) => (
+                <label
+                  key={option.value}
+                  className="vaccination-location-choice"
+                >
+                  <input
+                    type="radio"
+                    name="vaccinationPrintScope"
+                    value={option.value}
+                    checked={printScope === option.value}
+                    onChange={() => setPrintScope(option.value)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+            {!printEntries.length && (
+              <p role="status" className="notice">
+                {ar
+                  ? "لا توجد تطعيمات مطابقة لهذا الاختيار."
+                  : "No vaccinations match this selection."}
+              </p>
+            )}
+            <div className="form-actions">
+              <button
+                type="submit"
+                disabled={!printReady || !printEntries.length}
+              >
+                <Printer size={17} aria-hidden="true" />
+                {ar ? "طباعة" : "Print"}
+              </button>
+              <ActionButton
+                action="cancel"
+                type="button"
+                onClick={() => setPrintScope(null)}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </ActionButton>
+            </div>
+          </form>
+        </Modal>
+      )}
       {selected && (
         <Modal
           title={ar ? "تسجيل التطعيم" : "Register vaccination"}
@@ -408,6 +497,7 @@ export function VaccinationScheduleEncounter({
             <fieldset className="vaccination-location-options wide">
               <legend>
                 {ar ? "مكان أخذ التطعيم" : "Vaccination location"}
+                <RequiredMark />
               </legend>
               {[
                 {

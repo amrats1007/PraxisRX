@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useRef, useState } from "react";
@@ -308,7 +309,10 @@ function EncounterEditor({
             {findings.map((finding, index) => (
               <div className="encounter-finding" key={index}>
                 <label className="field">
-                  <span>{ar ? "البند" : "Item"}</span>
+                  <span>
+                    {ar ? "البند" : "Item"}
+                    <RequiredMark />
+                  </span>
                   <input
                     placeholder={fieldPlaceholder(
                       ar ? "البند" : "Item",
@@ -328,7 +332,10 @@ function EncounterEditor({
                   />
                 </label>
                 <label className="field">
-                  <span>{ar ? "نتيجة الفحص" : "Examination finding"}</span>
+                  <span>
+                    {ar ? "نتيجة الفحص" : "Examination finding"}
+                    <RequiredMark />
+                  </span>
                   <textarea
                     placeholder={fieldPlaceholder(
                       ar ? "نتيجة الفحص" : "Examination finding",

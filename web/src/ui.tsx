@@ -1,3 +1,6 @@
+import { RequiredMark } from "./required-mark";
+import { notifyOperationError } from "./operation-errors";
+import { ActionButton } from "./action-button";
 import { emptyDataText, type EmptyMessageContext } from "./i18n";
 import { useFormActionControls } from "./form-action-controls";
 import { FormEditingContext, useFormRecordState } from "./form-record-state";
@@ -16,13 +19,7 @@ import {
   type FormEvent,
   type MutableRefObject,
 } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  LoaderCircle,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { AlertCircle, LoaderCircle, RefreshCw, Search } from "lucide-react";
 import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
@@ -757,7 +754,7 @@ export function CommandForm({
       edit.end();
       changed();
     } catch (e) {
-      notify((e as Error).message, true);
+      notifyOperationError(notify, e);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -788,28 +785,26 @@ export function CommandForm({
             disabled={busy || !online || disabled}
           />
         ) : (
-          <button
-            className="primary"
+          <ActionButton
+            action="save"
+            busy={busy}
+            icon={submitIcon}
             type="submit"
             form={formId}
             disabled={busy || !online || disabled}
           >
-            {busy ? (
-              <LoaderCircle size={18} className="spin" />
-            ) : (
-              submitIcon || <CheckCircle2 size={17} />
-            )}{" "}
             {submitLabel || t("save")}
-          </button>
+          </ActionButton>
         )}
         {saved && !closed && !edit.locked && (
-          <button
+          <ActionButton
+            action="cancel"
             type="button"
             onClick={cancel}
             disabled={busy || !online || disabled}
           >
             {t("cancel")}
-          </button>
+          </ActionButton>
         )}
       </div>
     </FormEditingContext.Provider>
@@ -895,7 +890,7 @@ export function Action({
           changed();
           onDone?.(data);
         } catch (e) {
-          notify((e as Error).message, true);
+          notifyOperationError(notify, e);
         } finally {
           setBusy(false);
         }
@@ -979,6 +974,7 @@ export function SelectPatient({
               ? "اختر مريض"
               : "Select a patient"
             : t("patient")}
+          <RequiredMark required={required} />
         </span>
         <span className="patient-picker-selection">
           {value && choices.some((p) => p.id === value) && <PatientNameIcon />}

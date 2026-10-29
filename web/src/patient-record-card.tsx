@@ -242,20 +242,24 @@ export function PatientRecordCard({
       )}
       {(hasPermission(actor, "clinical.read") ||
         hasPermission(actor, "records.read")) &&
-        documents.map((item) => (
-          <button
-            key={item.id}
-            onClick={() =>
-              download(
-                `/staff/print-artifacts/${item.id}`,
-                `PraxisRX-record-${item.id}.pdf`,
-              ).catch((e) => notify(e.message, true))
-            }
-          >
-            {ar ? "تنزيل نسخة PDF صادرة" : "Download issued PDF"} ·{" "}
-            {date(item.createdAt, lang)}
-          </button>
-        ))}
+        documents.length > 0 && (
+          <div className="form-actions">
+            {documents.map((item) => (
+              <button
+                key={item.id}
+                onClick={() =>
+                  download(
+                    `/staff/print-artifacts/${item.id}`,
+                    `PraxisRX-record-${item.id}.pdf`,
+                  ).catch((e) => notify(e.message, true))
+                }
+              >
+                {ar ? "تنزيل نسخة PDF صادرة" : "Download issued PDF"} ·{" "}
+                {date(item.createdAt, lang)}
+              </button>
+            ))}
+          </div>
+        )}
       {!artifacts && <More resource={issued} />}
       {(footer || lockTarget) && (
         <div className="file-record-actions form-actions">
@@ -310,19 +314,23 @@ export function PatientExternalResult({
               </pre>
             </>
           )}
-          {(x.attachmentIds || []).map((file: string) => (
-            <button
-              key={file}
-              onClick={() =>
-                download(
-                  `/staff/attachments/${file}`,
-                  `PraxisRX-upload-${file}`,
-                ).catch((e) => notify(e.message, true))
-              }
-            >
-              {ar ? "تنزيل الفحص المرفوع" : "Download uploaded result"}
-            </button>
-          ))}
+          {x.attachmentIds?.length > 0 && (
+            <div className="form-actions">
+              {x.attachmentIds.map((file: string) => (
+                <button
+                  key={file}
+                  onClick={() =>
+                    download(
+                      `/staff/attachments/${file}`,
+                      `PraxisRX-upload-${file}`,
+                    ).catch((e) => notify(e.message, true))
+                  }
+                >
+                  {ar ? "تنزيل الفحص المرفوع" : "Download uploaded result"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </State>

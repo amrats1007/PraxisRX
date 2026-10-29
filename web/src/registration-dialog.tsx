@@ -1,3 +1,6 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { westernDigits } from "./i18n";
@@ -7,9 +10,7 @@ import {
   CalendarDays,
   CalendarClock,
   CheckCircle2,
-  ClipboardPlus,
   Eraser,
-  Pencil,
   Search,
   UserRound,
   UsersRound,
@@ -146,6 +147,7 @@ function RegularRegistrationDialog({
       changed,
       online,
       accessRevision,
+      notify,
     } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor);
@@ -272,7 +274,7 @@ function RegularRegistrationDialog({
     ),
     [editing, setEditing] = useState<Row | null>(null),
     [editReview, setEditReview] = useState<Row | null>(null),
-    [error, setError] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
     [busy, setBusy] = useState(false),
     [revision, setRevision] = useState(0),
     [review, setReview] = useState<Row | null>(null),
@@ -287,13 +289,13 @@ function RegularRegistrationDialog({
     null,
   );
   useEffect(() => {
-    if (!error || busy) return;
+    if (!inlineError || busy) return;
     const target = invalidField.current?.matches(":invalid")
       ? invalidField.current
       : feedback.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
-  }, [error, busy]);
+  }, [inlineError, busy]);
   const patientFields = draft.sections.patient || {};
   const duplicate = usePatientDuplicateReview();
   const patientContacts =
@@ -646,6 +648,19 @@ function RegularRegistrationDialog({
       for (const [name, current] of related)
         if (receptionDrafts.current[name] === current)
           delete receptionDrafts.current[name];
+    notify(
+      patientOnly
+        ? ar
+          ? "تم حفظ بيانات المريض"
+          : "Patient details saved"
+        : mode === "booking"
+          ? ar
+            ? "تم حفظ الموعد"
+            : "Appointment saved"
+          : ar
+            ? "تم تسجيل الحضور"
+            : "Arrival saved",
+    );
     onSaved({ ...draft.context });
   };
   const loadEdit = async () => {
@@ -1158,7 +1173,7 @@ function RegularRegistrationDialog({
       }
       return result;
     } catch (e) {
-      if (draft.attempts[stage] === attempt) setError((e as Error).message);
+      if (draft.attempts[stage] === attempt) reportError(e);
       if (
         stage === "appointment.update" &&
         e instanceof ApiError &&
@@ -1583,7 +1598,7 @@ function RegularRegistrationDialog({
       bookingEdit.end();
       complete();
     } catch (e) {
-      if (mounted.current) setError((e as Error).message);
+      if (mounted.current) reportError(e);
     } finally {
       flow.current = false;
       if (mounted.current) setBusy(false);
@@ -1694,14 +1709,14 @@ function RegularRegistrationDialog({
   const errorFeedback = duplicate.review ? (
     <PatientDuplicateNotice matches={duplicate.review.matches} />
   ) : (
-    error && (
+    inlineError && (
       <p
         ref={feedback}
         className="registration-feedback"
         role="alert"
         tabIndex={-1}
       >
-        {error}
+        {inlineError}
       </p>
     )
   );
@@ -1735,7 +1750,8 @@ function RegularRegistrationDialog({
           c.registryCreate &&
           !showPatientLookup &&
           (editing ? (
-            <button
+            <ActionButton
+              action="cancel"
               type="button"
               onClick={() => {
                 setEditing(null);
@@ -1746,12 +1762,15 @@ function RegularRegistrationDialog({
               }}
             >
               {ar ? "إلغاء التعديل" : "Cancel edit"}
-            </button>
+            </ActionButton>
           ) : (
-            <button type="button" onClick={() => void loadEdit()}>
-              <Pencil size={14} aria-hidden="true" />
+            <ActionButton
+              action="edit"
+              type="button"
+              onClick={() => void loadEdit()}
+            >
               {ar ? "تعديل بيانات المريض" : "Edit patient details"}
-            </button>
+            </ActionButton>
           ))}
       </div>
       {!registered && draft.completedStages.includes("patient.create") && (
@@ -1868,13 +1887,14 @@ function RegularRegistrationDialog({
       )}
       <div className="registration-footer-actions">
         {editingBooking && !registered && (
-          <button
+          <ActionButton
+            action="cancel"
             type="button"
             disabled={busy || receptionAccessPending}
             onClick={onClose}
           >
             {ar ? "إلغاء" : "Cancel"}
-          </button>
+          </ActionButton>
         )}
         {registered && !error && !uncertain && (
           <button
@@ -1908,7 +1928,9 @@ function RegularRegistrationDialog({
             }
           />
         ) : (
-          <button
+          <ActionButton
+            busy={busy}
+            action="save"
             className="primary registration-save"
             type="button"
             disabled={
@@ -1933,11 +1955,6 @@ function RegularRegistrationDialog({
             }
             onClick={() => void save()}
           >
-            {editingBooking ? (
-              <CheckCircle2 size={17} aria-hidden="true" />
-            ) : (
-              <ClipboardPlus size={17} aria-hidden="true" />
-            )}
             {patientOnly
               ? ar
                 ? "حفظ"
@@ -1961,7 +1978,7 @@ function RegularRegistrationDialog({
                     : ar
                       ? "حفظ"
                       : "Save"}
-          </button>
+          </ActionButton>
         )}
         {!followupRequest && !registered && !pinned && (
           <button
@@ -1975,13 +1992,14 @@ function RegularRegistrationDialog({
           </button>
         )}
         {!registered && !editingBooking && (
-          <button
+          <ActionButton
+            action="cancel"
             type="button"
             disabled={busy || receptionAccessPending}
             onClick={onClose}
           >
             {ar ? "إلغاء" : "Cancel"}
-          </button>
+          </ActionButton>
         )}
       </div>
     </div>
@@ -2280,9 +2298,13 @@ function RegularRegistrationDialog({
                   }
                 >
                   <label>
-                    {t("visitType")}
+                    <span>
+                      {t("visitType")}
+                      <RequiredMark />
+                    </span>
                     <select
                       aria-label={t("visitType")}
+                      aria-required="true"
                       value={visitType}
                       disabled={!!pinned && !editingBooking}
                       onChange={(e) => edited({ visitType: e.target.value })}
@@ -2337,6 +2359,7 @@ function RegularRegistrationDialog({
                       {ar
                         ? "مصدر التسجيل / الحجز"
                         : "Registration / booking source"}
+                      <RequiredMark />
                     </span>
                     <RegistrationSourceSelect
                       showPlaceholder={false}
@@ -2427,10 +2450,23 @@ function RegularRegistrationDialog({
                 disabled={!applicationWritable("intake")}
               >
                 <label className="field wide registration-complaint-field">
-                  <span>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</span>
+                  <span>
+                    {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                    <RequiredMark
+                      required={
+                        mode === "arrival" &&
+                        requiredMeasurements.has("chiefComplaint")
+                      }
+                    />
+                  </span>
                   <textarea
                     rows={3}
                     aria-label={ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                    aria-required={
+                      (mode === "arrival" &&
+                        requiredMeasurements.has("chiefComplaint")) ||
+                      undefined
+                    }
                     placeholder={
                       ar
                         ? "الشكوى كما أفاد بها ولي الأمر"
@@ -2473,6 +2509,9 @@ function RegularRegistrationDialog({
                       >
                         <MeasurementFieldInput
                           field={measurement}
+                          requiredIndicator={requiredMeasurements.has(
+                            measurement.key,
+                          )}
                           value={intakeFields[measurement.key] ?? ""}
                           onValueChange={(value) =>
                             intakeEdited({
@@ -2536,18 +2575,6 @@ function RegularRegistrationDialog({
             </details>
           )}
       </fieldset>
-      {registered && (
-        <p className="registration-saved-state" role="status">
-          <CheckCircle2 size={17} aria-hidden="true" />
-          {mode === "booking"
-            ? ar
-              ? "تم حفظ الموعد"
-              : "Appointment saved"
-            : ar
-              ? "تم تسجيل الحضور"
-              : "Arrival saved"}
-        </p>
-      )}
       {registered && mode === "arrival" && (c.intakeRead || c.clinicalRead) && (
         <details className="registration-intake-details">
           <summary>

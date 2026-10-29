@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useApplicationOperation } from "./application-access";
 import { useState } from "react";
@@ -289,8 +290,28 @@ export function MasterDataSettings({
                               : lang === "ar"
                                 ? "التصنيف الاختياري"
                                 : "Optional category"}
+                        <RequiredMark
+                          required={key === "nameAr" || key === "nameEn"}
+                        />
                       </span>
                       <input
+                        aria-label={
+                          key === "nameAr"
+                            ? lang === "ar"
+                              ? "الاسم بالعربية"
+                              : "Arabic name"
+                            : key === "nameEn"
+                              ? lang === "ar"
+                                ? "الاسم بالإنجليزية"
+                                : "English name"
+                              : key === "code"
+                                ? lang === "ar"
+                                  ? "الرمز الاختياري"
+                                  : "Optional code"
+                                : lang === "ar"
+                                  ? "التصنيف الاختياري"
+                                  : "Optional category"
+                        }
                         placeholder={fieldPlaceholder(
                           key === "nameAr"
                             ? lang === "ar"

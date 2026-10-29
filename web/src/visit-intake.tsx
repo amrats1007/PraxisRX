@@ -274,6 +274,9 @@ export function VisitIntake({
         value={currentValues.chiefComplaint}
         disabled={!canWriteValue(intake.chiefComplaint)}
         onValueChange={(value) => updateValue("chiefComplaint", value)}
+        requiredIndicator={
+          !clinical && required.includes("chiefComplaint" as any)
+        }
         help={
           !clinical && required.includes("chiefComplaint" as any)
             ? ar
@@ -340,6 +343,7 @@ export function VisitIntake({
       >
         <MeasurementFieldInput
           field={f}
+          requiredIndicator={!clinical && required.includes(f.key)}
           value={currentValues[f.key]}
           onValueChange={(value) => updateValue(f.key, value)}
           disabled={!canWriteValue(observations[f.key]?.value)}
@@ -422,6 +426,7 @@ export function VisitIntake({
       {canMutate ? (
         <>
           <PreparationForm
+            submitAction="save"
             actionControls={canLock && <DataLockControl lock={lock} />}
             disabled={!lock.writable}
             recordClosed={lock.state?.closed}

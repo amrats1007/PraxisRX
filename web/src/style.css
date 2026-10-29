@@ -250,6 +250,9 @@ fieldset {
 }
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   justify-content: flex-start;
   padding-top: 7px;
 }
@@ -786,6 +789,9 @@ tbody tr:last-child td {
 }
 .row-actions button {
   font-size: var(--font-size-action);
+}
+.booking-slot-field {
+  display: block;
 }
 .slots {
   display: flex;
@@ -2022,6 +2028,9 @@ html[lang="ar"] .footer-brand {
 }
 .pagination {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   justify-content: center;
   margin-top: 18px;
   padding-top: 12px;

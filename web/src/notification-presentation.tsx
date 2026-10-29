@@ -1,6 +1,7 @@
+import { ActionButton } from "./action-button";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BellRing, Volume2, X } from "lucide-react";
+import { BellRing, Volume2 } from "lucide-react";
 import { api } from "./api";
 import { date, useApp } from "./ui";
 import {
@@ -80,11 +81,10 @@ export function NotificationPresentation({
   feed: NotificationFeed;
   ready: boolean;
 }) {
-  const { actor, lang, online } = useApp();
+  const { actor, lang, online, notify } = useApp();
   const ar = lang === "ar";
   const [alerts, setAlerts] = useState<NotificationItem[]>([]);
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const [audioError, setAudioError] = useState(false);
   const [enabling, setEnabling] = useState(false);
   const baseline = useRef<number | null>(null);
   const alive = useRef(false);
@@ -216,13 +216,13 @@ export function NotificationPresentation({
             <strong>{notificationTitle(event, lang)}</strong>
             <small>{date(event.createdAt, lang)}</small>
           </div>
-          <button
+          <ActionButton
+            action="close"
+            iconOnly
             type="button"
             onClick={() => dismiss(event.id)}
             aria-label={ar ? "إخفاء التنبيه" : "Dismiss alert"}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          ></ActionButton>
         </article>
       ))}
       {soundBlocked && (
@@ -244,28 +244,27 @@ export function NotificationPresentation({
                 );
                 if (alive.current) {
                   setEnabling(false);
-                  setAudioError(!enabled);
+                  if (!enabled)
+                    notify(
+                      ar
+                        ? "تعذر تشغيل الصوت في هذا المتصفح. يمكنك المحاولة مجددًا."
+                        : "This browser could not play sound. You can try again.",
+                      true,
+                    );
                   setSoundBlocked(!enabled);
                 }
               }}
             >
               {ar ? "تفعيل صوت الإشعارات" : "Enable notification sound"}
             </button>
-            {audioError && (
-              <p role="status">
-                {ar
-                  ? "تعذر تشغيل الصوت في هذا المتصفح. يمكنك المحاولة مجددًا."
-                  : "This browser could not play sound. You can try again."}
-              </p>
-            )}
           </div>
-          <button
+          <ActionButton
+            action="close"
+            iconOnly
             type="button"
             onClick={() => setSoundBlocked(false)}
             aria-label={ar ? "إخفاء طلب تفعيل الصوت" : "Dismiss sound prompt"}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          ></ActionButton>
         </div>
       )}
     </div>,

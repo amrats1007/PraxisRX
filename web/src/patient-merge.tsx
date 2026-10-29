@@ -1,3 +1,4 @@
+import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
@@ -45,8 +46,8 @@ export function PatientMerge() {
     ),
     [target, setTarget] = useState<Row | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
+    setNotice = useOperationNotice(),
     [, render] = useState(0);
   const owner = useRef(actor?.id).current,
     mounted = useRef(true),
@@ -220,7 +221,7 @@ export function PatientMerge() {
       if (owns()) {
         if (e instanceof ApiError && e.httpStatus === 409)
           draft.versions["reviewRequired:patient.merge"] = 1;
-        setError((e as Error).message);
+        reportError(e);
       }
     } finally {
       if (mounted.current) {
@@ -587,17 +588,13 @@ export function PatientMerge() {
             </p>
           </div>
         </form>
-        {error && (
+        {inlineError && (
           <p className="merge-alert" role="alert">
-            {error}
+            {inlineError}
           </p>
         )}
-        {(notice || completed) && (
+        {completed && (
           <p className="merge-notice" role="status">
-            {notice ||
-              (ar
-                ? "تم تأكيد الدمج مع الاحتفاظ بأصل السجلات وروابط الأسرة"
-                : "Merge confirmed; original records and family links retained")}
             {completed && (
               <span className="merge-result-reference">
                 {ar ? "الملف" : "File"}{" "}

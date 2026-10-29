@@ -1,3 +1,5 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   AdministrationEditorLayout,
@@ -8,7 +10,7 @@ import {
 } from "./administration-design";
 import "./administration-catalogs.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Plus, Save, Trash2 } from "lucide-react";
+import { Copy, Plus, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
@@ -88,7 +90,7 @@ export function GrowthStandardsSettings({
   const [selectedId, setSelectedId] = useState("who");
   const [selectedTableId, setSelectedTableId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError, reportError, inlineError] = useOperationFeedback();
   const [stale, setStale] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const submitting = useRef(false);
@@ -243,7 +245,7 @@ export function GrowthStandardsSettings({
       );
       changed();
     } catch (caught) {
-      setError((caught as Error).message);
+      reportError(caught);
       if (caught instanceof ApiError && caught.code === "conflict")
         setStale(true);
       if (
@@ -292,7 +294,7 @@ export function GrowthStandardsSettings({
         : [];
   const officialDefinition = official ? previewTables[0] : undefined;
   const displayError =
-    error ||
+    inlineError ||
     readError ||
     (stale
       ? ar
@@ -686,9 +688,12 @@ export function GrowthStandardsSettings({
             )}
           </section>
         </AdministrationEditorLayout>
-        {displayError && (
-          <div className="growth-standards-error" role="alert">
-            <p>{displayError}</p>
+        {(displayError || uncertain) && (
+          <div
+            className="growth-standards-error"
+            role={displayError ? "alert" : undefined}
+          >
+            {displayError && <p>{displayError}</p>}
             {(stale || uncertain || readError) && (
               <button
                 type="button"
@@ -711,18 +716,23 @@ export function GrowthStandardsSettings({
           )}
           {maySave && !edit.closed && editing && (
             <>
-              <button
+              <ActionButton
+                action="save"
                 type="submit"
                 className="primary"
                 disabled={blocked || !dirty}
               >
-                <Save size={17} />
                 {ar ? "حفظ" : "Save"}
-              </button>
+              </ActionButton>
               {edit.saved && (
-                <button type="button" disabled={busy} onClick={cancel}>
+                <ActionButton
+                  action="cancel"
+                  type="button"
+                  disabled={busy}
+                  onClick={cancel}
+                >
                   {ar ? "إلغاء" : "Cancel"}
-                </button>
+                </ActionButton>
               )}
             </>
           )}

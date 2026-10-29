@@ -1,8 +1,10 @@
+import { RequiredMark } from "./required-mark";
 import { type ReactNode, type ChangeEvent } from "react";
 import { type Row } from "./api";
 import { useApp } from "./ui";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
+  hasMeasurementValue,
   linkedMeasurementFields,
   linkedMeasurementName,
   measurementLabel,
@@ -19,6 +21,7 @@ export function MeasurementFieldInput({
   defaultValue,
   onValueChange,
   required = false,
+  requiredIndicator = required,
   label,
   help,
   disabled,
@@ -29,6 +32,7 @@ export function MeasurementFieldInput({
   defaultValue?: unknown;
   onValueChange?: (value: string) => void;
   required?: boolean;
+  requiredIndicator?: boolean;
   label?: string;
   help?: string;
   disabled?: boolean;
@@ -54,6 +58,7 @@ export function MeasurementFieldInput({
     name,
     "aria-label": label || measurementLabel(field, lang),
     required,
+    "aria-required": requiredIndicator || undefined,
     disabled,
     ...(onValueChange
       ? {
@@ -70,12 +75,7 @@ export function MeasurementFieldInput({
     <label className="field measurement-field">
       <span>
         {title}
-        {required && (
-          <b className="required" aria-hidden="true">
-            {" "}
-            *
-          </b>
-        )}
+        <RequiredMark required={requiredIndicator} />
       </span>
       {type === "select" || type === "boolean" ? (
         <select {...props}>
@@ -196,7 +196,10 @@ export function MeasurementInputGroup({
       {children}
       {height && (
         <label className="field height-posture-field">
-          <span>{ar ? "وضع قياس الطول" : "Height posture"}</span>
+          <span>
+            {ar ? "وضع قياس الطول" : "Height posture"}
+            <RequiredMark required={postureRequired} />
+          </span>
           <select
             name="posture"
             aria-label={ar ? "وضع قياس الطول" : "Height posture"}
@@ -228,6 +231,10 @@ export function MeasurementInputGroup({
             <MeasurementFieldInput
               field={linked}
               name={name}
+              requiredIndicator={
+                !!linked.required &&
+                hasMeasurementValue(linkedValues[measurement.key])
+              }
               disabled={linkedDisabled?.(linked)}
               defaultValue={linkedValues[name] ?? linked.defaultValue}
               {...(onLinkedValueChange

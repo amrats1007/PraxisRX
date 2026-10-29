@@ -130,11 +130,10 @@ export function vaccinationStatusLabel(
     return ar ? "قادمة" : "Upcoming";
   return ar ? "غير مسجّلة" : "Unrecorded";
 }
-export function vaccinationLocationLabel(
+export function vaccinationLocation(
   record: Row | undefined,
-  ar: boolean,
-): string {
-  if (!record) return "—";
+): "clinic" | "outside" | undefined {
+  if (!record) return undefined;
   const body = parse(record.body) || {};
   const location =
     body.administrationLocation || body.answers?.administrationLocation;
@@ -142,7 +141,16 @@ export function vaccinationLocationLabel(
     location === "clinic" ||
     (!location && record.kind === "vaccination_administration")
   )
-    return ar ? "داخل العيادة" : "Inside clinic";
+    return "clinic";
+  if (location === "outside") return "outside";
+  return undefined;
+}
+export function vaccinationLocationLabel(
+  record: Row | undefined,
+  ar: boolean,
+): string {
+  const location = vaccinationLocation(record);
+  if (location === "clinic") return ar ? "داخل العيادة" : "Inside clinic";
   if (location === "outside") return ar ? "خارج العيادة" : "Outside clinic";
   return "—";
 }
@@ -195,6 +203,69 @@ export function vaccinationScheduleRows(
 }
 
 export type VaccinationMode = "history" | "administration" | "recommendation";
+export function latestRecordedVaccination(
+  records: Row[],
+  rows: Row[],
+  birthDate: string,
+):
+  | (VaccinationScheduleEntry & { record: Row; hasTargetAge: boolean })
+  | undefined {
+  const saved = records.filter((record) => record.status === "saved");
+  const replaced = new Set(
+    saved.map((record) => record.sourceId).filter(Boolean),
+  );
+  const recordedAt = (record: Row) => {
+    const time = Date.parse(record.createdAt || record.signedAt || "");
+    return Number.isFinite(time) ? time : 0;
+  };
+  const record = saved
+    .filter(
+      (record) =>
+        !replaced.has(record.id) &&
+        [
+          "vaccination_administration",
+          "vaccination_history",
+          "vaccination",
+        ].includes(record.kind),
+    )
+    .sort(
+      (a, b) =>
+        recordedAt(b) - recordedAt(a) ||
+        String(b.id || "").localeCompare(String(a.id || "")),
+    )[0];
+  if (!record) return undefined;
+  const body = parse(record.body) || {};
+  const value = (key: string) => body.answers?.[key] ?? body[key];
+  // Prefer the saved dose even when its catalog row was renamed or retired.
+  const snapshot =
+    body.scheduleDose ||
+    rows.find((row) => row.id === body.scheduleDoseId) ||
+    {};
+  const name =
+    value("vaccineName") || body.productName || record.productName || body.name;
+  const stage = value("doseLabel");
+  const amount = value("doseAmount") ?? snapshot.doseAmount;
+  const hasTargetAge =
+    !!snapshot.targetAge ||
+    (snapshot.age != null && !!vaccinationAgeUnits[snapshot.ageUnit]);
+  return {
+    ...snapshot,
+    record,
+    current: false,
+    hasTargetAge,
+    nameAr: snapshot.nameAr || name || snapshot.nameEn,
+    nameEn: snapshot.nameEn || name || snapshot.nameAr,
+    doseAr: snapshot.doseAr || stage || snapshot.doseEn,
+    doseEn: snapshot.doseEn || stage || snapshot.doseAr,
+    doseAmount: amount === "" ? undefined : amount,
+    doseUnit: value("doseUnit") ?? snapshot.doseUnit,
+    site: value("site") ?? snapshot.site,
+    targetDate:
+      value("targetDate") ||
+      (hasTargetAge ? vaccinationTargetDate(birthDate, snapshot) : ""),
+  };
+}
+
 export function nextScheduledVaccination(
   rows: Row[],
   birthDate: string,

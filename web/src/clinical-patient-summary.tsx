@@ -25,7 +25,7 @@ import { ClinicalChronicConditions } from "./clinical-chronic-conditions";
 import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
 import type { SummaryHistoryResource } from "./clinical-summary-history";
 import { summaryMeasurements } from "./clinical-summary-history-model";
-import Modal from "./modal";
+import { ClinicalDetailsModal } from "./clinical-details-modal";
 import {
   formattedMeasurementResult,
   measurementLabel,
@@ -342,7 +342,7 @@ export function ClinicalPatientSummary({
         onOpenOrder={setOrder}
       />
       {order && (
-        <Modal
+        <ClinicalDetailsModal
           title={order.name}
           titleIcon={<FlaskConical size={22} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
@@ -378,7 +378,7 @@ export function ClinicalPatientSummary({
             onSaved={() => setOrder(null)}
             stale={orderStale}
           />
-        </Modal>
+        </ClinicalDetailsModal>
       )}
     </section>
   );

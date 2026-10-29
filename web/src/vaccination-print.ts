@@ -2,9 +2,7 @@ import { parse } from "./api";
 import { fileDate } from "./patient-file-date";
 import {
   vaccinationAgeLabel,
-  vaccinationDoseUnitLabel,
   vaccinationLocationLabel,
-  vaccinationStatusLabel,
   type VaccinationScheduleEntry,
 } from "./vaccination-model";
 
@@ -49,22 +47,18 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
     ? [
         "التطعيم",
         "الجرعة / المرحلة",
-        "مقدار الجرعة",
         "ملاحظات الجرعة",
         "العمر المستهدف",
-        "الموعد المستهدف",
-        "الحالة",
+        "التاريخ المستهدف",
         "داخل/خارج العيادة",
         "بيانات الإعطاء",
       ]
     : [
         "Vaccine",
         "Dose / stage",
-        "Dose amount",
         "Dose notes",
         "Target age",
         "Target date",
-        "Status",
         "Inside/outside clinic",
         "Administration details",
       ];
@@ -101,18 +95,12 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
             .map((line) => `<div>${escape(line)}</div>`)
             .join("")
         : "—";
-      const amount =
-        entry.doseAmount != null
-          ? `<bdi dir="auto">${escape(entry.doseAmount)} ${escape(vaccinationDoseUnitLabel(entry.doseUnit, ar))}</bdi>`
-          : "—";
       return `<tr data-dose-id="${escape(entry.id)}"${entry.current ? ' data-current="true"' : ""}>
       <td><strong>${escape(entry[ar ? "nameAr" : "nameEn"] || entry.nameAr || entry.nameEn)}</strong></td>
       <td>${escape(entry[ar ? "doseAr" : "doseEn"] || entry.doseAr || entry.doseEn)}</td>
-      <td>${amount}</td>
       <td class="notes">${escape(entry.notes || "—")}</td>
       <td>${escape(vaccinationAgeLabel(entry, ar, true))}</td>
       <td class="target-date"><bdi dir="ltr">${escape(fileDate(entry.targetDate))}</bdi></td>
-      <td>${escape(vaccinationStatusLabel(entry, today, ar))}</td>
       <td data-column="location">${escape(vaccinationLocationLabel(entry.record, ar))}</td>
       <td>${administration}</td>
     </tr>`;
@@ -135,7 +123,7 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
     ${patientNumber ? `<p><strong>${text("رقم الملف", "Record number")}:</strong> <bdi>${escape(patientNumber)}</bdi></p>` : ""}
     <p><strong>${text("تاريخ الميلاد", "Birth date")}:</strong> <bdi dir="ltr">${escape(fileDate(birthDate))}</bdi></p>
   </div></header>${ageUnavailable ? `<p class="notice">${text("تعذّر تحديد مواعيد التطعيمات؛ راجع تاريخ ميلاد المريض.", "Vaccination dates could not be determined; review the patient's birth date.")}</p>` : ""}
-  <table><colgroup><col style="width:14%"><col style="width:8%"><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:12%"><col style="width:8%"><col style="width:12%"><col style="width:16%"></colgroup><thead><tr>${heads.map((head) => `<th scope="col">${escape(head)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+  <table><colgroup><col style="width:16%"><col style="width:10%"><col style="width:18%"><col style="width:10%"><col style="width:14%"><col style="width:12%"><col style="width:20%"></colgroup><thead><tr>${heads.map((head) => `<th scope="col">${escape(head)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
   <footer>${text("تاريخ الطباعة", "Printed on")}: <bdi dir="ltr">${escape(fileDate(today))}</bdi></footer></main></body></html>`;
   try {
     popup.opener = null;

@@ -332,6 +332,7 @@ export function Attachments({
   threadId,
   guardian = false,
   readOnly = false,
+  expanded = false,
 }: {
   patientId: string;
   recordId?: string;
@@ -339,6 +340,7 @@ export function Attachments({
   threadId?: string;
   guardian?: boolean;
   readOnly?: boolean;
+  expanded?: boolean;
 }) {
   const applicationWritable = useApplicationMutation("attachments");
   const { t, lang } = useApp();
@@ -357,7 +359,7 @@ export function Attachments({
   );
   if (!patientId) return null;
   return (
-    <details>
+    <details open={expanded || undefined}>
       <summary>
         {readOnly ? (lang === "ar" ? "المرفقات" : "Attachments") : t("upload")}
       </summary>

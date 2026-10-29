@@ -1,94 +1,323 @@
-import { api, parse, type Row } from "./api";
+import { useRef, useState } from "react";
+import { api, ApiError, parse, type Row } from "./api";
 import { Attachments } from "./communication";
 import { hasPermission } from "./workspace-model";
 import { Badge, Card, CommandForm, Field, useApp } from "./ui";
 import { resultStatusLabel } from "./result-history-card";
+import { investigationCategoryLabel } from "./investigation-categories";
+import { fileDate } from "./patient-file-date";
+import { useClinicalTestAttachments } from "./clinical-test-attachments";
+import { makeReceptionAttempt, runReceptionAttempt } from "./reception-command";
+import type { CommandAttempt } from "./reception-state";
+
+type TestSaveProgress = {
+  actorId?: string;
+  version: number;
+  initialVersion: number;
+  resultAttempt?: CommandAttempt;
+  signature?: string;
+};
 
 export function ClinicalTestOrder({
   test,
   patientId,
   guardian = false,
+  compact = false,
+  visitDate = "",
+  showVisitDate = true,
   onSaved,
+  onSavePendingChange,
   stale = false,
 }: {
   test: Row;
   patientId: string;
   guardian?: boolean;
+  compact?: boolean;
+  visitDate?: string;
+  showVisitDate?: boolean;
   onSaved?: () => void;
+  onSavePendingChange?: (pending: boolean) => void;
   stale?: boolean;
 }) {
   const { actor, lang } = useApp(),
     ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
-  const result = parse(test.result);
+  const canCorrect = can("results.capture") || can("clinical.write");
+  const [incompleteSave, setIncompleteSave] = useState(false);
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const progress = useRef<TestSaveProgress | null>(null);
+  const startedWithPendingResult = useRef(test.status === "ordered").current;
+  const liveActor = useRef(actor?.id);
+  liveActor.current = actor?.id;
+  const canReadAttachments =
+    guardian ||
+    [
+      "results.read",
+      "results.create",
+      "attachments.upload",
+      "clinical.read",
+      "results.capture",
+    ].some(can);
+  const result = test.status === "ordered" ? null : parse(test.result);
+  const savedResult = test.status === "resulted";
   const text = result?.text || (result ? JSON.stringify(result, null, 2) : "");
   const capture =
     !guardian &&
     (test.status === "ordered"
       ? can("clinical.create") || can("results.create")
-      : can("clinical.write") || can("results.capture")) &&
+      : can("clinical.write") || can("results.capture") || incompleteSave) &&
     test.status !== "cancelled";
+  const testAttachments = useClinicalTestAttachments({
+    patientId: test.patientId || patientId,
+    testOrderId: test.id,
+    enabled: (compact || savedResult) && canReadAttachments,
+    guardian,
+    readOnly:
+      guardian ||
+      !can("attachments.upload") ||
+      !capture ||
+      (savedResult && !incompleteSave),
+  });
+  const resultForm = capture && (
+    <CommandForm
+      className="clinical-test-result-form"
+      // A document-only save must not lock text already entered in this form.
+      editFirst={
+        (!!result || (savedResult && !startedWithPendingResult)) &&
+        !incompleteSave
+      }
+      editKey={test.id + ":" + test.version}
+      disabled={stale}
+      reset={false}
+      actionsTarget={compact ? actionsTarget : undefined}
+      onCancel={testAttachments.clear}
+      onSubmit={async (values) => {
+        if (!compact) {
+          await api(
+            "/staff/test-orders/" + encodeURIComponent(test.id) + "/result",
+            "POST",
+            {
+              version: test.version,
+              result: { text: values.text },
+            },
+          );
+          onSaved?.();
+          return;
+        }
+        testAttachments.validate();
+        const documentOnly =
+          !canCorrect &&
+          testAttachments.hasPendingFiles &&
+          !values.text?.trim();
+        if (
+          testAttachments.hasPendingFiles &&
+          !canCorrect &&
+          (!documentOnly || testAttachments.pendingFileCount !== 1)
+        )
+          throw new Error(
+            ar
+              ? "حفظ النص مع المرفقات أو أكثر من تقرير يتطلب صلاحية تعديل نتائج الفحوصات. يمكنك حفظ النص وحده أو تقرير واحد دون نص."
+              : "Saving text with attachments or multiple reports requires permission to edit test results. You can save text alone or one report without text.",
+          );
+        const current: TestSaveProgress = (progress.current ??= {
+          actorId: actor?.id,
+          version: test.version,
+          initialVersion: test.version,
+        });
+        const signature = JSON.stringify([values.text || ""]);
+        setIncompleteSave(true);
+        onSavePendingChange?.(true);
+        try {
+          const checkActor = () => {
+            if (current.actorId !== liveActor.current)
+              throw new Error(
+                ar
+                  ? "تغيرت جلسة المستخدم. أعد فتح الفحص."
+                  : "The user session changed. Reopen the test.",
+              );
+          };
+          checkActor();
+          if (documentOnly) {
+            await testAttachments.upload(() => {
+              current.version += 1;
+            });
+          } else {
+            if (current.signature !== signature)
+              await testAttachments.reconcile(() => {
+                current.version += 1;
+              });
+            checkActor();
+            if (
+              current.resultAttempt?.status === "uncertain" &&
+              current.signature !== signature
+            ) {
+              await runReceptionAttempt(current.resultAttempt);
+              current.version += 1;
+            }
+            checkActor();
+            if (!current.resultAttempt || current.signature !== signature) {
+              current.resultAttempt = makeReceptionAttempt(
+                "/staff/test-orders/" + encodeURIComponent(test.id) + "/result",
+                "POST",
+                {
+                  version: current.version,
+                  result: { text: values.text },
+                },
+              );
+              current.signature = signature;
+            }
+            if (current.resultAttempt.status !== "confirmed") {
+              await runReceptionAttempt(current.resultAttempt);
+              current.version += 1;
+            }
+            await testAttachments.upload(() => {
+              current.version += 1;
+            });
+          }
+          progress.current = null;
+          setIncompleteSave(false);
+          onSavePendingChange?.(false);
+          onSaved?.();
+        } catch (failure) {
+          if (
+            failure instanceof ApiError &&
+            failure.httpStatus === 409 &&
+            current.resultAttempt?.status === "pending"
+          ) {
+            progress.current = null;
+            onSaved?.();
+          } else if (current.version > current.initialVersion) onSaved?.();
+          throw failure;
+        }
+      }}
+    >
+      <Field
+        name="text"
+        label={ar ? "النتيجة" : "Result"}
+        type="textarea"
+        rows={compact ? 4 : 3}
+        defaultValue={result?.text || ""}
+        required={!(compact && !canCorrect && testAttachments.hasPendingFiles)}
+      />
+      {compact &&
+        (!savedResult || testAttachments.hasPendingFiles) &&
+        testAttachments.picker}
+      {compact &&
+        testAttachments.hasPendingFiles &&
+        !can("results.capture") &&
+        !can("clinical.write") && (
+          <button type="button" onClick={testAttachments.clear}>
+            {ar ? "إزالة المرفقات المحددة" : "Remove selected attachments"}
+          </button>
+        )}
+    </CommandForm>
+  );
+  const attachments = (
+    <Attachments
+      patientId={test.patientId || patientId}
+      testOrderId={test.id}
+      guardian={guardian}
+      readOnly={guardian || !can("attachments.upload") || savedResult}
+    />
+  );
+  const resultText = (
+    <p className="preserve-lines clinical-result-text">{text || "—"}</p>
+  );
+  const preview =
+    (text || savedResult || (compact && !capture)) &&
+    (compact || savedResult ? (
+      <div className="clinical-ordered-test-preview">
+        <strong>{ar ? "النتيجة" : "Result"}</strong>
+        {resultText}
+      </div>
+    ) : (
+      resultText
+    ));
   return (
     <Card
-      title={test.name}
+      className={compact || savedResult ? "clinical-ordered-test-result" : ""}
+      title={compact ? undefined : test.name}
       aside={
-        test.status !== "ordered" ? (
+        !compact && test.status !== "ordered" ? (
           <Badge>{resultStatusLabel(test.status, ar)}</Badge>
         ) : undefined
       }
     >
-      {test.instructions && <p>{test.instructions}</p>}
-      {text && <p className="preserve-lines clinical-result-text">{text}</p>}
-      {(guardian ||
-        can("results.read") ||
-        can("results.create") ||
-        can("attachments.upload") ||
-        can("clinical.read") ||
-        can("results.capture")) && (
-        <Attachments
-          patientId={test.patientId || patientId}
-          testOrderId={test.id}
-          guardian={guardian}
-          readOnly={guardian || !can("attachments.upload")}
-        />
-      )}
-      {capture && (
-        <CommandForm
-          className="clinical-test-result-form"
-          editFirst={!!result}
-          editKey={test.id + ":" + test.version}
-          disabled={stale}
-          reset={false}
-          submitLabel={ar ? "حفظ النتيجة" : "Save result"}
-          onSubmit={async (values) => {
-            await api(
-              "/staff/test-orders/" + encodeURIComponent(test.id) + "/result",
-              "POST",
-              {
-                version: test.version,
-                result: { text: values.text },
-                ...(values.reason ? { reason: values.reason } : {}),
-              },
-            );
-            onSaved?.();
-          }}
-        >
-          <Field
-            name="text"
-            label={ar ? "النتيجة المستلمة" : "Received result"}
-            type="textarea"
-            defaultValue={result?.text || ""}
-            required
+      {compact ? (
+        <div className="clinical-ordered-test-heading">
+          <dl className="clinical-ordered-test-meta">
+            {showVisitDate && (
+              <div>
+                <dt>{ar ? "تاريخ الزيارة:" : "Visit date:"}</dt>
+                <dd>
+                  <bdi dir="ltr">{fileDate(visitDate)}</bdi>
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>{ar ? "فئة الفحص:" : "Test category:"}</dt>
+              <dd>
+                <bdi dir="auto">
+                  {investigationCategoryLabel(
+                    test.category?.trim() || "other",
+                    ar,
+                  )}
+                </bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{ar ? "اسم الفحص:" : "Test name:"}</dt>
+              <dd>
+                <h4 dir="auto">{test.name}</h4>
+              </dd>
+            </div>
+            <div>
+              <dt>{ar ? "ملاحظات:" : "Notes:"}</dt>
+              <dd>
+                <bdi dir="auto">{test.instructions || "—"}</bdi>
+              </dd>
+            </div>
+          </dl>
+          <div
+            className="clinical-test-result-actions"
+            ref={setActionsTarget}
           />
-          {test.status !== "ordered" && (
-            <Field
-              name="reason"
-              label={ar ? "سبب تصحيح النتيجة" : "Result correction reason"}
-              type="textarea"
-            />
-          )}
-        </CommandForm>
-      )}
+        </div>
+      ) : test.instructions ? (
+        <p>{test.instructions}</p>
+      ) : null}
+      <div
+        className={
+          compact || savedResult ? "clinical-ordered-test-body" : undefined
+        }
+      >
+        <div className="clinical-ordered-test-result-content">
+          <div
+            className="clinical-saved-test-layout"
+            data-saved-result={savedResult || undefined}
+          >
+            <div className="clinical-saved-test-value">
+              {preview}
+              {!savedResult &&
+                (compact
+                  ? testAttachments.list
+                  : canReadAttachments && attachments)}
+              {resultForm}
+            </div>
+            {savedResult && canReadAttachments && (
+              <section
+                className="clinical-saved-test-attachments"
+                aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+              >
+                <strong>{ar ? "المرفقات" : "Attachments"}</strong>
+                {testAttachments.list}
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
     </Card>
   );
 }

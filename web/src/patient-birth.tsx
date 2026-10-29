@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { useId } from "react";
 import type { Row } from "./api";
 import { day, useApp } from "./ui";
@@ -103,13 +104,27 @@ export function PatientBirthFields({
                 )
               }
             />
-            <span>{value === "dob" ? t("dob") : ar ? "السن" : "Age"}</span>
+            <span>
+              {value === "dob" ? t("dob") : ar ? "السن" : "Age"}
+              <RequiredMark
+                required={
+                  required &&
+                  mode === value &&
+                  (mode === "age" || hideDateLabel)
+                }
+              />
+            </span>
           </label>
         ))}
       </div>
       {mode === "dob" ? (
         <label className="field">
-          {!hideDateLabel && <span>{t("dob")}</span>}
+          {!hideDateLabel && (
+            <span>
+              {t("dob")}
+              <RequiredMark required={required} />
+            </span>
+          )}
           <input
             id={id + "-dob"}
             name="dob"

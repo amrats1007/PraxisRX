@@ -1,3 +1,4 @@
+import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import { PatientName } from "./patient-name";
@@ -18,7 +19,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
   const [status, setStatus] = useState("pending"),
     [selectedDay, setDay] = useState(""),
     [selected, setSelected] = useState<BookingRequest | null>(null),
-    [notice, setNotice] = useState("");
+    setNotice = useOperationNotice();
   const requests = useResource<BookingRequest[]>(
     canReadRequests && !receptionAccessPending
       ? `/staff/booking-requests?status=${status}&limit=25${selectedDay ? "&day=" + selectedDay : ""}`
@@ -70,11 +71,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
           {ar ? "تحديث الطلبات" : "Refresh requests"}
         </button>
       </div>
-      {notice && (
-        <p className="callout" role="status">
-          {notice}
-        </p>
-      )}
+
       <p className="callout">
         {ar
           ? "الطلب المنتظر لا يحجز الوقت أو السعة. يتأكد الموعد عند موافقة الاستقبال فقط."

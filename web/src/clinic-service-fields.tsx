@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { Plus, Trash2 } from "lucide-react";
 import { useApp } from "./ui";
@@ -34,8 +35,12 @@ export function ClinicServiceFields({
           key={service.id}
         >
           <label className="field">
-            <span>{ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}</span>
+            <span>
+              {ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}
+              <RequiredMark />
+            </span>
             <input
+              aria-label={ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}
               placeholder={fieldPlaceholder(
                 ar ? "اسم الخدمة بالعربية" : "Service name in Arabic",
                 "text",
@@ -52,8 +57,12 @@ export function ClinicServiceFields({
           <label className="field">
             <span>
               {ar ? "اسم الخدمة بالإنجليزية" : "Service name in English"}
+              <RequiredMark />
             </span>
             <input
+              aria-label={
+                ar ? "اسم الخدمة بالإنجليزية" : "Service name in English"
+              }
               placeholder={fieldPlaceholder(
                 ar ? "اسم الخدمة بالإنجليزية" : "Service name in English",
                 "text",

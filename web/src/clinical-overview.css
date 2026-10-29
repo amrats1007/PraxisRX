@@ -636,6 +636,7 @@
 }
 .clinical-summary-vaccination-details {
   display: grid;
+  min-inline-size: 0;
   gap: 12px;
   padding: 14px 16px;
   border: 1px solid var(--border);
@@ -645,6 +646,7 @@
 }
 .clinical-summary-vaccination-details > dl {
   display: flex;
+  min-inline-size: 0;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 16px;
@@ -652,6 +654,7 @@
 }
 .clinical-summary-vaccination-details > dl > div {
   display: block;
+  flex: 0 1 max-content;
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: 0;
@@ -669,10 +672,24 @@
   font-weight: 600;
 }
 .clinical-summary-vaccination-details dd {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   white-space: pre-wrap;
 }
-.clinical-summary-vaccination-details > dl:last-child > div {
-  flex: 1;
+.clinical-summary-vaccination-details
+  > .clinical-summary-vaccination-notes
+  > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 6px;
+}
+.clinical-summary-vaccination-notes dt {
+  margin-inline-end: 0;
+}
+.clinical-summary-vaccination-notes dd,
+.clinical-summary-vaccination-notes bdi {
+  display: block;
 }
 .clinical-history-detail-groups {
   gap: 24px;

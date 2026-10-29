@@ -5,7 +5,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Modal, { type ModalProps } from "./modal";
+import type { ModalProps } from "./modal";
+import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { useApp } from "./ui";
 import { isEmptyDataText } from "./i18n";
 
@@ -91,27 +92,15 @@ export function ClinicalSummaryValue({
         </div>
       )}
       {opened && (
-        <Modal
+        <ClinicalDetailsModal
           id={id}
           title={title}
           titleIcon={detailsDialog?.titleIcon}
           subtitle={detailsDialog?.subtitle}
           closeLabel={lang === "ar" ? "إغلاق" : "Close"}
-          className={`clinical-summary-dialog${detailsDialog?.className ? ` ${detailsDialog.className}` : ""}`}
+          className={detailsDialog?.className}
           onClose={() => setOpened(false)}
-          footer={
-            detailsDialog?.closeAction && (
-              <footer className="clinical-summary-dialog-footer">
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => setOpened(false)}
-                >
-                  {lang === "ar" ? "تم" : "Done"}
-                </button>
-              </footer>
-            )
-          }
+          closeAction={detailsDialog?.closeAction}
         >
           {details || (
             <p
@@ -122,7 +111,7 @@ export function ClinicalSummaryValue({
               {text}
             </p>
           )}
-        </Modal>
+        </ClinicalDetailsModal>
       )}
     </div>
   );

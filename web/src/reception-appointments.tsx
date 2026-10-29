@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useRegistrationSources } from "./registration-sources";
@@ -18,8 +19,6 @@ import { visitPaymentLabel } from "./visit-payment-choice";
 import {
   UserCheck,
   RotateCcw,
-  Pencil,
-  CalendarX2,
   Clock3,
   DoorOpen,
   Folder,
@@ -565,7 +564,8 @@ export function AppointmentsPanel({
           </fieldset>
         )}
       <ReceptionActionMenu label={ar ? "مزيد من الإجراءات" : "More actions"}>
-        <button
+        <ActionButton
+          action="edit"
           type="button"
           className="reception-menu-action"
           disabled={
@@ -573,9 +573,8 @@ export function AppointmentsPanel({
           }
           onClick={() => select(row)}
         >
-          <Pencil size={18} aria-hidden="true" />
           <span>{ar ? "تعديل الزيارة" : "Edit visit"}</span>
-        </button>
+        </ActionButton>
         {canRefund &&
           ["scheduled", "confirmed", "cancelled"].includes(row.status) && (
             <button
@@ -594,7 +593,8 @@ export function AppointmentsPanel({
             </button>
           )}
         {c.bookingDelete && !row.visitId && row.status !== "no_show" && (
-          <button
+          <ActionButton
+            action="cancel"
             type="button"
             className="reception-menu-action reception-icon-action-danger"
             disabled={
@@ -605,9 +605,8 @@ export function AppointmentsPanel({
             }
             onClick={() => setCancelling(row)}
           >
-            <CalendarX2 size={18} aria-hidden="true" />
             <span>{ar ? "إلغاء الزيارة" : "Cancel visit"}</span>
-          </button>
+          </ActionButton>
         )}
       </ReceptionActionMenu>
     </div>

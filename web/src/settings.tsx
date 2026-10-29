@@ -1,3 +1,5 @@
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { hasOperation, resourceAccess } from "./permissions";
 import {
@@ -1006,8 +1008,14 @@ function EditRow({
     <div className="edit-row">
       {fields.map((k) => (
         <label className="field" key={k}>
-          <span>{labels[k] || k}</span>
+          <span>
+            {labels[k] || k}
+            <RequiredMark
+              required={["id", "key", "nameAr", "nameEn"].includes(k)}
+            />
+          </span>
           <input
+            aria-label={labels[k] || k}
             placeholder={fieldPlaceholder(
               labels[k] || k,
               [
@@ -1133,9 +1141,13 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
                   key: "actions",
                   title: t("actions"),
                   render: (row) => (
-                    <button type="button" onClick={() => setEditing(row)}>
+                    <ActionButton
+                      action="edit"
+                      type="button"
+                      onClick={() => setEditing(row)}
+                    >
                       {lang === "ar" ? "تعديل" : "Edit"}
-                    </button>
+                    </ActionButton>
                   ),
                 },
               ]}

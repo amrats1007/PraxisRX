@@ -95,7 +95,15 @@ function EncounterSummaryCard({
             }}
           >
             <ClinicalSummaryValue
-              title={title}
+              title={
+                diagnosis
+                  ? ar
+                    ? "آخر تشخيص مسجل للمريض"
+                    : "Latest recorded diagnosis for this patient"
+                  : ar
+                    ? "آخر خطة علاج مسجلة للمريض"
+                    : "Latest recorded treatment plan for this patient"
+              }
               detailsDialog={{
                 titleIcon: <Icon size={22} aria-hidden="true" />,
               }}

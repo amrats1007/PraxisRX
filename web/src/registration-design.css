@@ -56,14 +56,6 @@
   line-height: var(--line-label);
 }
 
-#reception-registration-dialog.registration-design .modal-close {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  border-radius: 8px;
-  color: var(--muted);
-}
-
 #reception-registration-dialog.registration-design .modal-content {
   padding: 20px 22px;
   scrollbar-gutter: stable;
@@ -919,7 +911,7 @@
 #reception-registration-dialog.registration-design
   .registration-identity-compact
   .registration-patient-heading
-  > button {
+  > button:not(.system-action) {
   min-height: 34px;
   margin: 0;
   padding: 4px 9px;
@@ -930,7 +922,7 @@
 #reception-registration-dialog.registration-design
   .registration-identity-compact
   .registration-patient-heading
-  > button:focus-visible {
+  > button:not(.system-action):focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
@@ -968,7 +960,7 @@
 
 #reception-registration-dialog.registration-design
   .registration-footer-actions
-  button {
+  button:not(.system-action) {
   min-height: 44px;
   padding-inline: 18px;
   font-size: var(--font-size-action);
@@ -1086,7 +1078,7 @@
 
   #reception-registration-dialog.registration-design
     .registration-footer-actions
-    button {
+    button:not(.system-action) {
     padding-inline: 14px;
   }
 }
@@ -1166,7 +1158,7 @@
   #reception-registration-dialog.registration-design
     .registration-identity-compact
     .registration-patient-heading
-    > button {
+    > button:not(.system-action) {
     min-height: 40px;
   }
 
@@ -1221,7 +1213,7 @@
   #reception-registration-dialog.registration-design
     .registration-identity-compact
     .registration-patient-heading
-    > button {
+    > button:not(.system-action) {
     min-height: 44px;
   }
 

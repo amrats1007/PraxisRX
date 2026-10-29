@@ -633,7 +633,8 @@ test("conflicts preserve the original rows and explain that the list needs revie
     panel.getByRole("button", { name: "Reorder Nour", exact: true }),
     "ArrowDown",
   );
-  await expect(panel.getByRole("alert")).toContainText("The list changed");
+  await expect(page.locator(".toast")).toContainText("The list changed");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
   await expect(panel.locator(".reception-child").first()).toHaveText("Nour");
   await expect(
     panel.getByRole("button", { name: "Reorder Nour", exact: true }),

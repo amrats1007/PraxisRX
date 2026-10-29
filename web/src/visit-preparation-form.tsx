@@ -1,5 +1,14 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton, type SystemAction } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
@@ -21,6 +30,18 @@ import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
+
+function PreparationSubmitButton({
+  action,
+  busy,
+  ...props
+}: ComponentProps<"button"> & { action?: SystemAction; busy: boolean }) {
+  return action ? (
+    <ActionButton action={action} busy={busy} {...props} />
+  ) : (
+    <button {...props} />
+  );
+}
 export function usePreparationDraft(key: string, context: Row = {}) {
   const { receptionDrafts } = useApp();
   const draft = receptionDrafts.current[key] || {
@@ -53,6 +74,7 @@ export function PreparationForm({
   submitTarget,
   submitClassName,
   submitLabel,
+  submitAction,
   confirmation,
   editFirst = false,
   disabled = false,
@@ -84,6 +106,7 @@ export function PreparationForm({
   submitTarget?: HTMLElement | null;
   submitClassName?: string;
   submitLabel?: string;
+  submitAction?: SystemAction;
   confirmation?: {
     title: string;
     message: string;
@@ -128,7 +151,7 @@ export function PreparationForm({
   const draft = usePreparationDraft(draftKey),
     [revision, render] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
     [confirming, setConfirming] = useState(false);
   const submitting = useRef(false);
   const owner = useRef(actor?.id).current,
@@ -194,13 +217,14 @@ export function PreparationForm({
     !edit.locked &&
     !unresolved &&
     !recordClosed && (
-      <button
+      <ActionButton
+        action="cancel"
         type="button"
         disabled={busy || !online || !applicationWritable}
         onClick={cancelEdit}
       >
         {ar ? "إلغاء" : "Cancel"}
-      </button>
+      </ActionButton>
     );
   useEffect(() => {
     if (!allowed || !form.current) return;
@@ -268,7 +292,7 @@ export function PreparationForm({
       changed();
       render((x) => x + 1);
     } catch (e) {
-      if (owns() && !onError?.(e)) setError((e as Error).message);
+      if (owns() && !onError?.(e)) reportError(e);
     } finally {
       submitting.current = false;
       if (mounted.current) setBusy(false);
@@ -289,9 +313,13 @@ export function PreparationForm({
               onClose={() => setConfirming(false)}
               footer={
                 <div className="reception-dialog-footer">
-                  <button type="button" onClick={() => setConfirming(false)}>
+                  <ActionButton
+                    action="cancel"
+                    type="button"
+                    onClick={() => setConfirming(false)}
+                  >
                     {ar ? "إلغاء" : "Cancel"}
-                  </button>
+                  </ActionButton>
                   <button
                     type="button"
                     className="primary"
@@ -404,7 +432,9 @@ export function PreparationForm({
                         }
                       />
                     ) : (
-                      <button
+                      <PreparationSubmitButton
+                        busy={busy}
+                        action={submitAction}
                         type="submit"
                         form={formId}
                         className={submitClassName}
@@ -428,7 +458,7 @@ export function PreparationForm({
                         }
                       >
                         {label}
-                      </button>
+                      </PreparationSubmitButton>
                     )}
                     {cancelAction}
                   </FormEditingContext.Provider>,
@@ -453,7 +483,9 @@ export function PreparationForm({
                         }
                       />
                     ) : (
-                      <button
+                      <PreparationSubmitButton
+                        busy={busy}
+                        action={submitAction}
                         type="submit"
                         className={submitClassName}
                         aria-label={submitLabel}
@@ -476,7 +508,7 @@ export function PreparationForm({
                         }
                       >
                         {label}
-                      </button>
+                      </PreparationSubmitButton>
                     )}
                     {cancelAction}
                   </FormEditingContext.Provider>
@@ -545,7 +577,7 @@ export function PreparationForm({
             )}
           </>
         )}
-        {error && <p role="alert">{error}</p>}
+        {inlineError && <p role="alert">{inlineError}</p>}
       </div>
     </ApplicationScope>
   );

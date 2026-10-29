@@ -414,7 +414,7 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     const current = panel.getByRole("region", {
-      name: ar ? "طلبات فحوصات الزيارة الحالية" : "Current visit test requests",
+      name: ar ? "طلبات فحوصات الزيارة" : "Visit test requests",
       exact: true,
     });
     for (const name of ["Current pending test", "Current saved test"])
@@ -422,10 +422,13 @@ for (const lang of ["ar", "en"] as const)
         current.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
     await expect(
-      current.getByLabel(ar ? "النتيجة المستلمة" : "Received result", {
+      current.getByLabel(ar ? "النتيجة" : "Result", {
         exact: true,
       }),
     ).toHaveCount(0);
+    await expect(results.locator("[data-result-visit-id]")).toHaveCount(2);
+    for (const summary of await results.locator("summary").all())
+      await summary.click();
     for (const name of ["CBC", "CRP", "Older visit test"])
       await expect(
         results.getByRole("heading", { name, exact: true }),
@@ -478,7 +481,7 @@ for (const lang of ["ar", "en"] as const)
       });
     await expect(savedRequest).toBeVisible();
     await expect(savedRequest).toContainText(ar ? "أخرى" : "Other");
-    await expect(savedRequest).toContainText(
+    await expect(savedRequest).not.toContainText(
       ar ? "بانتظار النتيجة" : "Awaiting result",
     );
     await expect(savedRequest.getByText(notes, { exact: true })).toBeVisible();
@@ -505,7 +508,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await testsTab.click();
     await expect(savedRequest.getByText(notes, { exact: true })).toBeVisible();
-    await expect(savedRequest).toContainText(
+    await expect(savedRequest).not.toContainText(
       ar ? "بانتظار النتيجة" : "Awaiting result",
     );
     expect(f.writes).toHaveLength(1);
@@ -531,6 +534,22 @@ for (const lang of ["ar", "en"] as const)
           "attachments.upload",
           "visits.finish",
         ],
+        previousVisits: [
+          {
+            id: "old-visit",
+            patientId: "p1",
+            arrivedAt: "2026-10-08T08:00:00Z",
+            status: "completed",
+          },
+        ],
+      });
+      Object.assign(f.orders[0], {
+        category: "imaging",
+        instructions: "Saved test notes",
+      });
+      Object.assign(f.orders[1], {
+        category: "laboratory",
+        instructions: "Requested test notes",
       });
       const external = {
         id: "workspace-external",
@@ -582,9 +601,59 @@ for (const lang of ["ar", "en"] as const)
       await expect(panel).toContainText(
         "Synthetic secretary-entered CBC result",
       );
+      const orderedResults = panel.getByRole("region", {
+        name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+        exact: true,
+      });
+      await expect(orderedResults.locator("details")).toHaveCount(1);
+      await expect(orderedResults.locator("summary")).toContainText(
+        "08/10/2026",
+      );
+      await orderedResults.locator("summary").click();
+      await expect(orderedResults.locator('input[type="file"]')).toHaveCount(1);
+      await expect(
+        orderedResults.locator(".clinical-test-attachments:visible"),
+      ).toHaveCount(1);
+      const meta = orderedResults
+        .locator(".clinical-ordered-test-meta")
+        .first();
+      await expect(meta.locator("dt")).toHaveText(
+        ar
+          ? ["فئة الفحص:", "اسم الفحص:", "ملاحظات:"]
+          : ["Test category:", "Test name:", "Notes:"],
+      );
+      await expect(meta.locator("dd")).toHaveText([
+        ar ? "أشعة" : "Imaging",
+        "CBC",
+        "Saved test notes",
+      ]);
+      if (width === 1440) {
+        const tops = await meta
+          .locator(":scope > div")
+          .evaluateAll((fields) =>
+            fields.map((element) => element.getBoundingClientRect().top),
+          );
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+      }
+      const pendingResult = orderedResults.locator(".card").filter({
+        has: page.getByRole("heading", { name: "CRP", exact: true }),
+      });
+      const received = pendingResult.getByLabel(ar ? "النتيجة" : "Result", {
+        exact: true,
+      });
+      await received.fill("Entered test result");
+      const testAttachments = pendingResult.locator(
+        ".clinical-test-attachments",
+      );
+      await expect(
+        testAttachments.locator('input[type="file"]'),
+      ).toHaveAttribute("multiple", "");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(received).toHaveValue("Entered test result");
       const externalCard = panel.locator("article").filter({
         has: page.getByRole("heading", { name: external.name, exact: true }),
       });
+      await externalCard.locator("summary").click();
       await externalCard
         .getByLabel(ar ? "ملف النتيجة" : "Result document", { exact: true })
         .setInputFiles({
@@ -602,10 +671,9 @@ for (const lang of ["ar", "en"] as const)
           has: page.getByRole("heading", { name: "CBC", exact: true }),
         })
         .first();
-      const savedText = savedResult.getByLabel(
-        ar ? "النتيجة المستلمة" : "Received result",
-        { exact: true },
-      );
+      const savedText = savedResult.getByLabel(ar ? "النتيجة" : "Result", {
+        exact: true,
+      });
       await expect(savedText).toBeHidden();
       await savedResult
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
@@ -756,10 +824,11 @@ async function externalCaptureFixture(
           },
         },
       });
-    results[0].attachmentIds = ["captured-document"];
+    const id = "captured-document-" + (results[0].attachmentIds.length + 1);
+    results[0].attachmentIds.push(id);
     return route.fulfill({
       json: {
-        data: { id: "captured-document", patientId: "p1", name: "report.pdf" },
+        data: { id, patientId: "p1", name: "report.pdf" },
       },
     });
   });
@@ -789,7 +858,7 @@ async function externalCaptureFixture(
 }
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} doctor external result saves its selected attachment from the capture form`, async ({
+  test(`${lang} doctor external result saves multiple selected attachments from the capture form`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -799,11 +868,39 @@ for (const lang of ["ar", "en"] as const)
     await form
       .getByLabel(ar ? "اسم الفحص" : "Test name", { exact: true })
       .fill("External document result");
-    await form.locator('input[type="file"]').setInputFiles({
-      name: "external-report.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.4 synthetic external report"),
+    const attachments = form.getByLabel(ar ? "مرفقات" : "Attachments", {
+      exact: true,
     });
+    await expect(attachments).toHaveAttribute("multiple", "");
+    await attachments.setInputFiles([
+      {
+        name: "external-report.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 synthetic external report"),
+      },
+      {
+        name: "empty.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.alloc(0),
+      },
+    ]);
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    expect(f.creates).toHaveLength(0);
+    expect(f.uploads).toHaveLength(0);
+    await attachments.setInputFiles([
+      {
+        name: "external-report.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 synthetic external report"),
+      },
+      {
+        name: "external-image.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("synthetic external image"),
+      },
+    ]);
     expect(f.creates).toHaveLength(0);
     expect(f.uploads).toHaveLength(0);
     const save = form.getByRole("button", {
@@ -832,15 +929,23 @@ for (const lang of ["ar", "en"] as const)
       name: "External document result",
       result: { text: "" },
     });
-    expect(f.uploads).toHaveLength(1);
-    expect(f.uploads[0].body).toContain(
-      'name="externalResultId"\r\n\r\ncaptured-external',
-    );
-    expect(f.uploads[0].body).toContain('name="patientId"\r\n\r\np1');
+    expect(f.uploads).toHaveLength(2);
+    for (const upload of f.uploads) {
+      expect(upload.body).toContain(
+        'name="externalResultId"\r\n\r\ncaptured-external',
+      );
+      expect(upload.body).toContain('name="patientId"\r\n\r\np1');
+    }
     expect(f.uploads[0].body).toContain("synthetic external report");
+    expect(f.uploads[1].body).toContain("synthetic external image");
+    expect(f.uploads[0].key).not.toBe(f.uploads[1].key);
+    await f.section.locator(".external-result-card summary").click();
     await expect(
-      f.section.getByRole("button", { name: /captured-document/ }),
-    ).toBeVisible();
+      f.section.locator(".external-result-attachments li"),
+    ).toHaveCount(2);
+    await expect(
+      f.section.getByRole("button", { name: ar ? "عرض" : "View", exact: true }),
+    ).toHaveCount(2);
     expect(f.runtimeErrors).toEqual([]);
   });
 
@@ -858,9 +963,10 @@ test("doctor external result retries a failed attachment without creating anothe
     buffer: Buffer.from("%PDF-1.4 retained bytes"),
   });
   await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(form.getByRole("alert")).toHaveText(
+  await expect(page.locator(".toast")).toContainText(
     "Synthetic document upload failure",
   );
+  await expect(form.getByRole("alert")).toHaveCount(0);
   await expect(form.getByRole("status")).toContainText(
     "The result details are saved",
   );
@@ -873,6 +979,78 @@ test("doctor external result retries a failed attachment without creating anothe
   expect(f.uploads).toHaveLength(2);
   expect(f.uploads[0].key).toBe(f.uploads[1].key);
   expect(f.uploads[1].body).toContain("retained bytes");
+  expect(f.runtimeErrors).toEqual([]);
+});
+
+test("doctor external result resumes remaining attachments without repeating a successful upload", async ({
+  page,
+}) => {
+  const f = await externalCaptureFixture(page, "en");
+  const requests: { name: string; key: string }[] = [];
+  let failed = false;
+  await page.route("**/api/v1/staff/attachments", async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.fallback();
+    const name = request
+      .postDataBuffer()!
+      .toString()
+      .match(/filename="([^"]+)"/)![1];
+    requests.push({ name, key: request.headers()["idempotency-key"] });
+    if (name === "second.png" && !failed) {
+      failed = true;
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: { code: "unavailable", message: "Second attachment failed" },
+        },
+      });
+    }
+    return route.fallback();
+  });
+  const form = f.section.locator(".clinical-external-capture");
+  await form
+    .getByLabel("Test name", { exact: true })
+    .fill("Multiple document result");
+  await form.getByLabel("Attachments", { exact: true }).setInputFiles([
+    {
+      name: "first.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 first"),
+    },
+    {
+      name: "second.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("second image"),
+    },
+    {
+      name: "third.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 third"),
+    },
+  ]);
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText(
+    "Second attachment failed",
+  );
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  expect(f.creates).toHaveLength(1);
+  expect(requests.map((request) => request.name)).toEqual([
+    "first.pdf",
+    "second.png",
+  ]);
+  await form
+    .getByRole("button", { name: "Retry same upload", exact: true })
+    .click();
+  await expect(form).toHaveCount(0);
+  expect(f.creates).toHaveLength(1);
+  expect(requests.map((request) => request.name)).toEqual([
+    "first.pdf",
+    "second.png",
+    "second.png",
+    "third.pdf",
+  ]);
+  expect(requests[1].key).toBe(requests[2].key);
+  expect(f.uploads).toHaveLength(3);
   expect(f.runtimeErrors).toEqual([]);
 });
 
@@ -897,11 +1075,18 @@ test("doctor external result upload stays bound to its patient when the selected
   await form
     .getByLabel("Test name", { exact: true })
     .fill("First patient result");
-  await form.locator('input[type="file"]').setInputFiles({
-    name: "first-patient.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4 first patient"),
-  });
+  await form.locator('input[type="file"]').setInputFiles([
+    {
+      name: "first-patient.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 first patient"),
+    },
+    {
+      name: "first-patient-second-file.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 first patient's queued document"),
+    },
+  ]);
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await requested;
   try {
@@ -1168,18 +1353,25 @@ for (const lang of ["ar", "en"] as const)
       await expect(
         menu
           .getByRole("option")
-          .filter({ hasText: ar ? "صورة دم كاملة" : "Complete blood count" }),
-      ).toContainText(ar ? "الفئة: وظائف القلب" : "Category: وظائف القلب");
+          .filter({ hasText: ar ? "صورة دم كاملة" : "Complete blood count" })
+          .locator(".investigation-picker-category"),
+      ).toHaveText("وظائف القلب");
       await expect(menu).not.toContainText("CBC-5005");
       await expect(menu.locator(".investigation-picker-code")).toHaveCount(0);
       await expect(
-        menu.getByRole("option").filter({
-          hasText: ar ? "بروتين سي التفاعلي" : "C-reactive protein",
-        }),
-      ).toContainText(ar ? "الفئة: معمل" : "Category: Laboratory");
-      await expect(menu.getByRole("option").last()).toContainText(
-        ar ? "الفئة: أخرى" : "Category: Other",
-      );
+        menu
+          .getByRole("option")
+          .filter({
+            hasText: ar ? "بروتين سي التفاعلي" : "C-reactive protein",
+          })
+          .locator(".investigation-picker-category"),
+      ).toHaveText(ar ? "معمل" : "Laboratory");
+      await expect(
+        menu
+          .getByRole("option")
+          .last()
+          .locator(".investigation-picker-category"),
+      ).toHaveText(ar ? "أخرى" : "Other");
       const centers = await menu
         .getByRole("option")
         .first()
@@ -1556,8 +1748,9 @@ test("single recorded tests and vaccines have no all-history button", async ({
           {
             id: "only",
             patientId: "p1",
-            kind: "vaccination_recommendation",
+            kind: "vaccination_administration",
             status: "saved",
+            createdAt: "2026-10-17T09:00:00Z",
             body: { productName: "Only vaccine", targetDate: "2026-10-24" },
           },
         ],
@@ -1567,7 +1760,7 @@ test("single recorded tests and vaccines have no all-history button", async ({
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).toHaveText("Only vaccine · 24/10/2026");
+  ).toHaveText("Only vaccine · — · — · 24/10/2026 · — · —");
   await expect(page.locator(".clinical-overview-tests")).toContainText("CBC");
   for (const section of [
     ".clinical-overview-tests",
@@ -1578,7 +1771,7 @@ test("single recorded tests and vaccines have no all-history button", async ({
     ).toHaveCount(0);
 });
 
-test("followup summaries scan later pages before choosing a previous visit or next vaccine", async ({
+test("followup summaries scan later pages before choosing a previous visit or latest recorded vaccine", async ({
   page,
 }) => {
   const f = await fixture(page, { lang: "en" });
@@ -1630,11 +1823,12 @@ test("followup summaries scan later pages before choosing a previous visit or ne
         data: [
           {
             id: later ? "near" : "far",
-            kind: "vaccination_recommendation",
+            kind: "vaccination_history",
             status: "saved",
+            createdAt: later ? "2026-10-17T09:00:00Z" : "2026-10-16T09:00:00Z",
             body: {
-              vaccineName: later ? "True next vaccine" : "Later vaccine",
-              targetDate: later ? "2026-10-24" : "2026-11-24",
+              vaccineName: later ? "Latest recorded vaccine" : "Older vaccine",
+              administeredDate: later ? "2026-01-01" : "2026-10-16",
             },
           },
         ],
@@ -1650,10 +1844,10 @@ test("followup summaries scan later pages before choosing a previous visit or ne
   ).not.toContainText("CBC");
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).toContainText("True next vaccine");
+  ).toContainText("Latest recorded vaccine");
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).not.toContainText("Later vaccine");
+  ).not.toContainText("Older vaccine");
 });
 
 for (const permission of ["results.read", "results.create"])
@@ -1720,7 +1914,7 @@ test("doctor tests tab keeps external and ordered results read only without muta
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
-    test(`${lang} next vaccine and immediate previous visit tests use one line and keep test history available at ${width}px`, async ({
+    test(`${lang} latest recorded vaccine and immediate previous visit tests use one line and keep test history available at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 1000 });
@@ -1790,11 +1984,11 @@ for (const lang of ["ar", "en"] as const)
         tests.locator(".clinical-summary-preview"),
       ).not.toContainText(ar ? "بانتظار النتيجة" : "Awaiting result");
       await expect(vaccines.locator(".clinical-summary-preview")).toContainText(
-        "Influenza",
+        "MMR",
       );
       await expect(
         vaccines.locator(".clinical-summary-preview"),
-      ).not.toContainText("MMR");
+      ).not.toContainText("Influenza");
       await expect(
         vaccines.locator(".clinical-summary-preview"),
       ).not.toContainText("Hepatitis A");
@@ -1831,17 +2025,23 @@ for (const lang of ["ar", "en"] as const)
         name: ar ? "عرض" : "View",
         exact: true,
       });
-      const vaccineNeedsMoreSpace = await vaccines
-        .locator(".clinical-summary-preview")
-        .evaluate((node) => node.scrollWidth > node.clientWidth + 1);
-      await expect(vaccineView).toHaveCount(vaccineNeedsMoreSpace ? 1 : 0);
-      if (vaccineNeedsMoreSpace) {
-        await vaccineView.click();
-        await expect(page.getByRole("dialog")).toContainText(
-          "Synthetic physician recommendation",
-        );
-        await page.keyboard.press("Escape");
-      }
+      await expect(vaccineView).toBeVisible();
+      await vaccineView.click();
+      await expect(page.getByRole("dialog")).toHaveAccessibleName(
+        ar
+          ? "آخر تطعيم مسجل للمريض"
+          : "Latest recorded vaccination for this patient",
+      );
+      await expect(page.getByRole("dialog")).toContainText("MMR");
+      await expect(
+        page
+          .getByRole("dialog")
+          .locator(".clinical-summary-vaccination-details > dl"),
+      ).toHaveCount(4);
+      await expect(page.getByRole("dialog")).not.toContainText(
+        "Synthetic physician recommendation",
+      );
+      await page.keyboard.press("Escape");
       await tests
         .getByRole("button", { name: ar ? "الكل" : "All", exact: true })
         .click();
@@ -1871,7 +2071,7 @@ for (const lang of ["ar", "en"] as const)
         currentOrder.getByText(ar ? "بانتظار النتيجة" : "Awaiting result", {
           exact: true,
         }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -1985,6 +2185,7 @@ for (const hasExternalText of [true, false])
       .first();
     if (hasExternalText)
       await expect(externalCard).toContainText("Secretary result");
+    await externalCard.locator("summary").click();
     await externalCard
       .getByRole("button", {
         name: hasExternalText ? "Correct external result" : "Enter result",
@@ -2011,16 +2212,19 @@ for (const hasExternalText of [true, false])
         result: { text: "Doctor corrected external result" },
       },
     });
+    await panel
+      .locator(
+        '[data-result-visit-id="old-visit"] > article > details > summary',
+      )
+      .click();
     const order = panel
       .locator(".card")
       .filter({ has: page.getByRole("heading", { name: "CRP", exact: true }) })
       .first();
     await order
-      .getByLabel("Received result", { exact: true })
+      .getByLabel("Result", { exact: true })
       .fill("Doctor entered previous order result");
-    await order
-      .getByRole("button", { name: "Save result", exact: true })
-      .click();
+    await order.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(2);
     expect(f.writes[1]).toMatchObject({
       path: "/staff/test-orders/order-missing/result",
@@ -4021,9 +4225,9 @@ for (const lang of ["ar", "en"] as const)
             "التشخيص",
             "خطة العلاج",
             "النمو",
-            "الروشتة",
             "التطعيم",
             "الفحوصات",
+            "الروشتة",
             "متابعة",
           ]
         : [
@@ -4033,9 +4237,9 @@ for (const lang of ["ar", "en"] as const)
             "Diagnosis",
             "Treatment plan",
             "Growth",
-            "Prescription",
             "Vaccination",
             "Tests",
+            "Prescription",
             "Follow-up",
           ],
     );
@@ -8019,9 +8223,8 @@ for (const lang of ["ar", "en"] as const)
               .evaluateAll((fields) =>
                 fields.map((field) => field.getBoundingClientRect().top),
               );
-            expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(
-              1,
-            );
+            expect(Math.abs(tops[0] - tops[1])).toBeLessThanOrEqual(1);
+            expect(tops[2]).toBeGreaterThan(Math.max(tops[0], tops[1]));
           }
           await expect(entries.last()).toContainText(
             "Custom recorded severity",
@@ -8058,6 +8261,18 @@ for (const lang of ["ar", "en"] as const)
               detailsTop: entry
                 .querySelector(".clinical-history-condition-secondary")!
                 .getBoundingClientRect().top,
+              headingStart: entry
+                .querySelector("header dl")!
+                .getBoundingClientRect().x,
+              headingEnd: entry
+                .querySelector("header dl")!
+                .getBoundingClientRect().right,
+              detailsStart: entry
+                .querySelector(".clinical-history-condition-secondary")!
+                .getBoundingClientRect().x,
+              detailsEnd: entry
+                .querySelector(".clinical-history-condition-secondary")!
+                .getBoundingClientRect().right,
               firstLine: Array.from(
                 entry.querySelectorAll("header dl > div"),
                 (field) => field.getBoundingClientRect().top,
@@ -8072,10 +8287,19 @@ for (const lang of ["ar", "en"] as const)
             expect(positions.detailsTop).toBeGreaterThan(
               positions.headingBottom,
             );
-            for (const line of [positions.firstLine, positions.secondLine])
-              expect(Math.max(...line) - Math.min(...line)).toBeLessThanOrEqual(
-                1,
-              );
+            expect(
+              Math.max(...positions.firstLine) -
+                Math.min(...positions.firstLine),
+            ).toBeLessThanOrEqual(1);
+            expect(positions.firstLine).toHaveLength(3);
+            expect(positions.secondLine).toHaveLength(1);
+            expect(
+              Math.abs(
+                ar
+                  ? positions.detailsEnd - positions.headingEnd
+                  : positions.detailsStart - positions.headingStart,
+              ),
+            ).toBeLessThanOrEqual(1);
           }
           await expect(
             entries.first().locator(".clinical-history-detail-date dd"),
@@ -8087,7 +8311,11 @@ for (const lang of ["ar", "en"] as const)
               .textContent(),
           ).toBe("Full condition notes 1\nRecorded follow-up details.");
           await expect(
-            entries.nth(6).locator(".clinical-history-condition-secondary dd"),
+            entries
+              .nth(6)
+              .locator(
+                ".clinical-history-detail-date dd, .clinical-history-detail-notes dd",
+              ),
           ).toHaveText(["—", "—"]);
           await expect(
             entries.nth(6).locator(".clinical-history-detail-notes dd"),
@@ -8340,7 +8568,11 @@ for (const lang of ["ar", "en"] as const)
       });
       await view.click();
       const dialog = page.getByRole("dialog");
-      await expect(dialog).toHaveAccessibleName(ar ? "التشخيص" : "Diagnosis");
+      await expect(dialog).toHaveAccessibleName(
+        ar
+          ? "آخر تشخيص مسجل للمريض"
+          : "Latest recorded diagnosis for this patient",
+      );
       await expect(dialog.locator("dt")).toHaveText(
         ar
           ? ["نوع التشخيص:", "التشخيص المسجل:", "الوصف التفصيلي:"]
@@ -9815,11 +10047,11 @@ for (const lang of ["ar", "en"] as const)
     await expect(overview).toContainText("108");
     await expect(
       overview.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-    ).not.toContainText("MMR");
-    await expect(overview).toContainText("Influenza");
+    ).not.toContainText("Influenza");
+    await expect(overview).toContainText("MMR");
     await expect(
       overview.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-    ).toContainText("24/10/2026");
+    ).toHaveText("MMR · — · — · — · — · —");
     const box = await page.locator(".clinical-overview").boundingBox();
     expect(box?.height).toBeLessThanOrEqual(540);
     await page.locator(".clinical-overview").screenshot({
@@ -9844,14 +10076,14 @@ for (const lang of ["ar", "en"] as const)
     );
     await page
       .getByRole("dialog")
-      .getByLabel(lang === "ar" ? "النتيجة المستلمة" : "Received result", {
+      .getByLabel(lang === "ar" ? "النتيجة" : "Result", {
         exact: true,
       })
       .fill("Physician-entered historical result");
     await page
       .getByRole("dialog")
       .getByRole("button", {
-        name: lang === "ar" ? "حفظ النتيجة" : "Save result",
+        name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
       })
       .click();
@@ -10755,11 +10987,11 @@ test("historical result conflict preserves entered text and does not switch to t
   await openSummaryOrder(page, "إدخال النتيجة CRP");
   const result = page
     .getByRole("dialog")
-    .getByLabel("النتيجة المستلمة", { exact: true });
+    .getByLabel("النتيجة", { exact: true });
   await result.fill("Preserved after conflict");
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "حفظ النتيجة", exact: true })
+    .getByRole("button", { name: "حفظ", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText(
     "Synthetic order changed",
@@ -10790,10 +11022,304 @@ test("read-only doctor can open an attachment-only result", async ({
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await openSummaryOrder(page, "عرض النتيجة CBC");
-  await page.getByRole("dialog").locator("summary").click();
   await expect(page.getByRole("dialog")).toContainText("CBC-report.pdf");
   await expect(page.getByRole("dialog").locator("form")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "الفحوصات", exact: true }).click();
+  await page
+    .locator(
+      '#clinical-tab-panel [data-result-visit-id="old-visit"] > article > details > summary',
+    )
+    .click();
+  const saved = page.locator(
+    '#clinical-tab-panel .clinical-investigation-order[data-order-id="order-result"]',
+  );
+  await expect(saved.locator(".clinical-test-result-form")).toHaveCount(0);
+  const attachments = saved.locator(".clinical-test-attachment-list");
+  await expect(attachments).toContainText("CBC-report.pdf");
+  await expect(attachments.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+for (const lang of ["ar", "en"] as const)
+  for (const behavior of [
+    "success",
+    "retry",
+    "committed-edit",
+    "conflict",
+  ] as const)
+    test(`${lang} single Save saves the result and uploads multiple test attachments (${behavior})`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      const failSecond = behavior === "retry" || behavior === "committed-edit";
+      const committedFailure = behavior === "committed-edit";
+      const f = await fixture(page, {
+        lang,
+        permissions: [
+          "patients.read",
+          "clinical.read",
+          "clinical.create",
+          "clinical.write",
+          "attachments.upload",
+        ],
+      });
+      const uploads: { name: string; key: string }[] = [];
+      const uploaded: Record<string, string>[] = [];
+      let failOrderRefresh = false;
+      let orderReads = 0;
+      let conflictSent = false;
+      await page.route(
+        "**/api/v1/staff/test-orders/order-missing/result",
+        (route) => {
+          const record = f.orders.find(
+            (value) => value.id === "order-missing",
+          )!;
+          const values = route.request().postDataJSON();
+          if (behavior === "conflict" && !conflictSent) {
+            conflictSent = true;
+            record.version += 1;
+            return route.fulfill({
+              status: 409,
+              json: { error: { code: "conflict", message: "Order changed" } },
+            });
+          }
+          if (values.version !== record.version)
+            return route.fulfill({
+              status: 409,
+              json: { error: { code: "conflict", message: "Order changed" } },
+            });
+          return route.fallback();
+        },
+      );
+      await page.route("**/api/v1/staff/test-orders?**", (route) => {
+        if (!new URL(route.request().url()).searchParams.has("visitId"))
+          orderReads += 1;
+        return failOrderRefresh
+          ? route.fulfill({
+              status: 503,
+              json: {
+                error: {
+                  code: "temporary_failure",
+                  message: "Order refresh failed",
+                },
+              },
+            })
+          : route.fallback();
+      });
+      await page.route("**/api/v1/staff/attachments?**", (route) =>
+        route.fulfill({ json: { data: uploaded } }),
+      );
+      await page.route("**/api/v1/staff/attachments", async (route) => {
+        const request = route.request();
+        const body = request.postDataBuffer()!.toString("utf8");
+        const name = /filename="([^"]+)"/.exec(body)![1];
+        expect(body).toContain('name="patientId"\r\n\r\np1');
+        expect(body).toContain('name="testOrderId"\r\n\r\norder-missing');
+        uploads.push({ name, key: request.headers()["idempotency-key"] });
+        const existing = uploaded.find((file) => file.name === name);
+        if (existing) return route.fulfill({ json: { data: existing } });
+        if (
+          failSecond &&
+          !committedFailure &&
+          name === "second-report.png" &&
+          uploads.length === 2
+        ) {
+          failOrderRefresh = true;
+          return route.fulfill({
+            status: 503,
+            json: {
+              error: {
+                code: "temporary_failure",
+                message: "Second upload failed",
+              },
+            },
+          });
+        }
+        const record = f.orders.find((value) => value.id === "order-missing")!;
+        record.version += 1;
+        record.status = "resulted";
+        const document = {
+          id: name,
+          name,
+          patientId: "p1",
+          testOrderId: record.id,
+        };
+        uploaded.push(document);
+        if (
+          committedFailure &&
+          name === "second-report.png" &&
+          uploads.length === 2
+        ) {
+          failOrderRefresh = true;
+          return route.fulfill({
+            status: 503,
+            json: {
+              error: {
+                code: "temporary_failure",
+                message: "Second upload failed",
+              },
+            },
+          });
+        }
+        await route.fulfill({ json: { data: document } });
+      });
+      await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+      await page
+        .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
+        .click();
+      const order = page.locator(
+        '#clinical-tab-panel .clinical-investigation-order[data-order-id="order-missing"]',
+      );
+      await page
+        .locator(
+          '#clinical-tab-panel [data-result-visit-id="old-visit"] > article > details > summary',
+        )
+        .click();
+      await expect(
+        order.locator(".clinical-ordered-test-meta"),
+      ).not.toContainText(ar ? "تاريخ الزيارة:" : "Visit date:");
+      const received = order.getByLabel(ar ? "النتيجة" : "Result", {
+        exact: true,
+      });
+      await received.fill("Result entered in the tests tab");
+      const panel = order.locator(".clinical-test-attachments");
+      const input = panel.locator('input[type="file"]');
+      await expect(input).toBeVisible();
+      await expect(input).toHaveAttribute("multiple", "");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(
+        order.getByRole("button", {
+          name: ar ? "مرفقات" : "Attachments",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        order.getByRole("button", {
+          name: ar ? "رفع المرفقات" : "Upload attachments",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      const save = order.getByRole("button", {
+        name: ar ? "حفظ" : "Save",
+        exact: true,
+      });
+      await input.setInputFiles([
+        {
+          name: "first-report.pdf",
+          mimeType: "application/pdf",
+          buffer: Buffer.from("%PDF-1.4 synthetic report"),
+        },
+        {
+          name: "empty-report.pdf",
+          mimeType: "application/pdf",
+          buffer: Buffer.alloc(0),
+        },
+      ]);
+      await expect(panel.getByRole("alert")).toBeVisible();
+      await save.click();
+      expect(uploads).toHaveLength(0);
+      expect(f.writes).toHaveLength(0);
+      await input.setInputFiles([
+        {
+          name: "first-report.pdf",
+          mimeType: "application/pdf",
+          buffer: Buffer.from("%PDF-1.4 synthetic report"),
+        },
+        {
+          name: "second-report.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+            "base64",
+          ),
+        },
+      ]);
+      expect(
+        await input.evaluate((node: HTMLInputElement) => node.files?.length),
+      ).toBe(2);
+      const readsBeforeSave = orderReads;
+      await save.click();
+      if (failSecond) {
+        const refreshError = page
+          .locator("#clinical-tab-panel")
+          .getByRole("region", {
+            name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+            exact: true,
+          })
+          .getByRole("alert")
+          .filter({ hasText: "Order refresh failed" });
+        await expect(refreshError).toBeVisible();
+        await expect(received).toHaveValue("Result entered in the tests tab");
+        await expect(
+          order.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
+        ).toBeDisabled();
+        failOrderRefresh = false;
+        await refreshError
+          .getByRole("button", {
+            name: ar ? "إعادة المحاولة" : "Retry",
+            exact: true,
+          })
+          .click();
+        await expect(refreshError).toHaveCount(0);
+        await expect(page.locator(".toast")).toContainText(
+          "Second upload failed",
+        );
+        await expect(order).toContainText("first-report.pdf");
+        if (committedFailure)
+          await received.fill("Edited result after uncertain upload");
+        await save.click();
+      }
+      if (behavior === "conflict") {
+        await expect.poll(() => orderReads).toBeGreaterThan(readsBeforeSave);
+        await expect(received).toHaveValue("Result entered in the tests tab");
+        await expect(save).toBeEnabled();
+        await save.click();
+      }
+      await expect.poll(() => uploaded.length).toBe(2);
+      await expect.poll(() => f.writes.length).toBe(committedFailure ? 2 : 1);
+      await expect(
+        order.locator(".clinical-test-attachment-list"),
+      ).toContainText("second-report.png");
+      expect(
+        uploads.filter((value) => value.name === "first-report.pdf"),
+      ).toHaveLength(1);
+      const secondAttempts = uploads.filter(
+        (value) => value.name === "second-report.png",
+      );
+      expect(secondAttempts).toHaveLength(failSecond ? 2 : 1);
+      if (failSecond) expect(secondAttempts[0].key).toBe(secondAttempts[1].key);
+      if (!failSecond)
+        await order.screenshot({
+          path: test.info().outputPath(`inline-test-attachments-${lang}.png`),
+        });
+      expect(f.writes[0]).toMatchObject({
+        path: "/staff/test-orders/order-missing/result",
+        body: {
+          version: behavior === "conflict" ? 5 : 4,
+          result: { text: "Result entered in the tests tab" },
+        },
+      });
+      if (committedFailure)
+        expect(f.writes[1]).toMatchObject({
+          path: "/staff/test-orders/order-missing/result",
+          body: {
+            version: 7,
+            result: { text: "Edited result after uncertain upload" },
+          },
+        });
+      await expect(
+        order.locator(".clinical-ordered-test-preview"),
+      ).toContainText(
+        committedFailure
+          ? "Edited result after uncertain upload"
+          : "Result entered in the tests tab",
+      );
+      expect(
+        f.orders.find((value) => value.id === "order-missing")!.version,
+      ).toBe(committedFailure || behavior === "conflict" ? 8 : 7);
+      expect(f.runtimeErrors).toEqual([]);
+    });
 
 for (const failLatestDetail of [false, true])
   test(`document upload reconciles the original order without losing entered result text${failLatestDetail ? " when detail refresh fails" : ""}`, async ({
@@ -10813,7 +11339,7 @@ for (const failLatestDetail of [false, true])
     await openSummaryOrder(page, "إدخال النتيجة CRP");
     const dialog = page.getByRole("dialog");
     await dialog
-      .getByLabel("النتيجة المستلمة", { exact: true })
+      .getByLabel("النتيجة", { exact: true })
       .fill("Typed before uploading report");
     await dialog.locator("summary").click();
     await dialog.locator('input[type="file"]').setInputFiles({
@@ -10823,7 +11349,7 @@ for (const failLatestDetail of [false, true])
     });
     await dialog.locator("details form button[type=submit]").click();
     await expect(
-      dialog.getByRole("button", { name: "حفظ النتيجة", exact: true }),
+      dialog.getByRole("button", { name: "حفظ", exact: true }),
     ).toBeDisabled();
     if (failLatestDetail)
       await expect(
@@ -10835,15 +11361,11 @@ for (const failLatestDetail of [false, true])
     await dialog
       .getByRole("button", { name: "تحميل أحدث بيانات الفحص", exact: true })
       .click();
-    await expect(
-      dialog.getByLabel("النتيجة المستلمة", { exact: true }),
-    ).toHaveValue("Typed before uploading report");
-    await dialog
-      .getByLabel("سبب تصحيح النتيجة", { exact: true })
-      .fill("Add text to uploaded report");
-    await dialog
-      .getByRole("button", { name: "حفظ النتيجة", exact: true })
-      .click();
+    await expect(dialog.getByLabel("النتيجة", { exact: true })).toHaveValue(
+      "Typed before uploading report",
+    );
+    await expect(dialog.locator('[name="reason"]')).toHaveCount(0);
+    await dialog.getByRole("button", { name: "حفظ", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(
       f.writes.find((w) => w.path === "/staff/test-orders/order-missing/result")
@@ -10851,7 +11373,6 @@ for (const failLatestDetail of [false, true])
     ).toEqual({
       version: 5,
       result: { text: "Typed before uploading report" },
-      reason: "Add text to uploaded report",
     });
   });
 
@@ -10877,7 +11398,7 @@ for (const width of [390, 768, 1440])
       ).toBeGreaterThanOrEqual(80);
     }
     const summary = page.locator(".clinical-patient-summary");
-    await expect(summary).toContainText("Influenza");
+    await expect(summary).toContainText("MMR");
     const summaryLayout = await summary.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
       const content = element.querySelector(".clinical-overview-history-grid")!;

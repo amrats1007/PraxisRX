@@ -1,3 +1,5 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
 import { useState, useRef } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { api, type Row } from "./api";
@@ -20,7 +22,7 @@ export function FinishConsultation({
   const [open, setOpen] = useState(false),
     [version, setVersion] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError, reportError, inlineError] = useOperationFeedback();
   const running = useRef(false),
     allowed = hasPermission(actor, "visits.finish");
   if (!allowed || visit.status !== "in_room" || visit.lifecycle === "closed")
@@ -53,7 +55,7 @@ export function FinishConsultation({
       );
       changed();
     } catch (e) {
-      setError((e as Error).message);
+      reportError(e);
     } finally {
       running.current = false;
       setBusy(false);
@@ -105,19 +107,20 @@ export function FinishConsultation({
                 : "This visit changed. Close this dialog and review the current visit before trying again."}
             </p>
           )}
-          {error && (
+          {inlineError && (
             <p className="callout" role="alert">
-              {error}
+              {inlineError}
             </p>
           )}
           <div className="reception-dialog-footer">
-            <button
+            <ActionButton
+              action="cancel"
               type="button"
               disabled={busy}
               onClick={() => setOpen(false)}
             >
               {ar ? "إلغاء" : "Cancel"}
-            </button>
+            </ActionButton>
             <button
               type="button"
               className="primary"

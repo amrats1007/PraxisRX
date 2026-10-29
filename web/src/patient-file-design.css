@@ -367,11 +367,6 @@
   border-top: 1px solid var(--border);
   padding-top: 10px;
 }
-.file-record-actions button {
-  min-height: 40px;
-  padding: 6px 12px;
-  font-size: var(--font-size-small);
-}
 
 /* Shared presentation for the remaining patient file sections. */
 .patient-file[data-design="visits"]

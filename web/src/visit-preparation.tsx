@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { useState } from "react";
 import { ClipboardList, CreditCard } from "lucide-react";
 import { list, type Row } from "./api";
@@ -113,9 +114,9 @@ export function VisitPreparation({
   const footer = (
     <div className="reception-dialog-footer reception-preparation-footer">
       {(entryOnly || cancelOnly || exitOnly) && (
-        <button type="button" onClick={onClose}>
+        <ActionButton action="cancel" type="button" onClick={onClose}>
           {ar ? "إلغاء" : "Cancel"}
-        </button>
+        </ActionButton>
       )}
       {!fixedFooter && (
         <div
@@ -167,6 +168,7 @@ export function VisitPreparation({
               submitClassName="primary"
               draftKey={key}
               stage="visit.registration"
+              submitAction="save"
               section="registration"
               version={current.version}
               initial={{
@@ -298,6 +300,7 @@ export function VisitPreparation({
                 submitClassName="primary"
                 draftKey={key}
                 stage="visit.cancel"
+                submitAction="save"
                 section="cancel"
                 version={current.version}
                 path={"/staff/visits/" + current.visitId + "/cancel"}

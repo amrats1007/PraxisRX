@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { emptyDataText } from "./i18n";
 import { type Row } from "./api";
 import { Badge, Card, State, date, useApp, useResource } from "./ui";
@@ -33,12 +34,13 @@ export function PatientVisitHistory({
               ? "الزيارة محفوظة لهوية المريض الأصلية"
               : "This visit retains its original patient identity"}
           </p>
-          <button
+          <ActionButton
+            action="open"
             onClick={() => onVisit(visit)}
             disabled={receptionAccessPending}
           >
             {ar ? "فتح الزيارة" : "Open visit"}
-          </button>
+          </ActionButton>
         </Card>
       ))}
       {visits.data?.length === 0 && (

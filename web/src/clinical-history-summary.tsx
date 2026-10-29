@@ -182,17 +182,19 @@ export function ClinicalHistorySummary({
                                       </bdi>
                                     </dd>
                                   </div>
+                                  <div className="clinical-history-detail-date">
+                                    <dt>
+                                      {ar ? "تاريخ البداية:" : "Start date:"}
+                                    </dt>
+                                    <dd>
+                                      <bdi dir="ltr">
+                                        {date(entry.sinceDate)}
+                                      </bdi>
+                                    </dd>
+                                  </div>
                                 </dl>
                               </header>
                               <dl className="clinical-history-condition-fields clinical-history-condition-secondary">
-                                <div className="clinical-history-detail-date">
-                                  <dt>
-                                    {ar ? "تاريخ البداية:" : "Start date:"}
-                                  </dt>
-                                  <dd>
-                                    <bdi dir="ltr">{date(entry.sinceDate)}</bdi>
-                                  </dd>
-                                </div>
                                 <div className="clinical-history-detail-notes">
                                   <dt>{t("notes")}:</dt>
                                   <dd dir={entry.notes ? "auto" : undefined}>

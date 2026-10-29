@@ -1,7 +1,10 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, Eye, History, Settings2, Users, Volume2, X } from "lucide-react";
+import { Bell, Eye, History, Settings2, Users, Volume2 } from "lucide-react";
 import { api, ApiError } from "./api";
 import {
   administrationApplication,
@@ -111,14 +114,19 @@ function Control({
   label,
   children,
   help,
+  required = false,
 }: {
   label: string;
   children: ReactNode;
   help?: string;
+  required?: boolean;
 }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>
+        {label}
+        <RequiredMark required={required} />
+      </span>
       {children}
       {help && <small>{help}</small>}
     </label>
@@ -185,7 +193,6 @@ function NotificationSettingsEditor({
   const [tab, setTab] = useState<Tab>("general");
   const [editEpoch, setEditEpoch] = useState(0);
   const [conflict, setConflict] = useState(false);
-  const [soundState, setSoundState] = useState("");
   const [soundBusy, setSoundBusy] = useState(false);
   const [localPreview, setLocalPreview] = useState(false);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -237,7 +244,7 @@ function NotificationSettingsEditor({
     setSoundBusy(true);
     try {
       const played = await previewNotificationSound(draft.presentation.volume);
-      setSoundState(
+      notify(
         played
           ? ar
             ? "تم تشغيل الصوت على هذا الجهاز فقط."
@@ -245,12 +252,14 @@ function NotificationSettingsEditor({
           : ar
             ? "لم يسمح المتصفح بتشغيل الصوت. فعّل الصوت في المتصفح ثم أعد المحاولة."
             : "The browser did not allow sound. Enable browser audio and try again.",
+        !played,
       );
     } catch {
-      setSoundState(
+      notify(
         ar
           ? "تعذر تشغيل الصوت في هذا المتصفح."
           : "Sound could not be played in this browser.",
+        true,
       );
     } finally {
       setSoundBusy(false);
@@ -470,7 +479,6 @@ function NotificationSettingsEditor({
                 ? "معاينة الصوت على هذا الجهاز"
                 : "Preview sound on this device"}
             </button>
-            <p role="status">{soundState}</p>
           </div>
         )}
         {tab === "preview" && (
@@ -480,7 +488,6 @@ function NotificationSettingsEditor({
             ar={ar}
             previewSound={previewSound}
             soundBusy={soundBusy}
-            soundState={soundState}
             showLocalPreview={showLocalPreview}
           />
         )}
@@ -497,10 +504,13 @@ function NotificationSettingsEditor({
               ? "محتوى تجريبي اصطناعي يظهر لك فقط؛ لم يُرسل إشعار لأي حساب."
               : "Synthetic sample content shown only to you. No account received a notification."}
           </p>
-          <button type="button" onClick={() => setLocalPreview(false)}>
-            <X size={16} aria-hidden="true" />
+          <ActionButton
+            action="close"
+            type="button"
+            onClick={() => setLocalPreview(false)}
+          >
             {ar ? "إغلاق المعاينة" : "Dismiss preview"}
-          </button>
+          </ActionButton>
         </aside>
       )}
     </Card>
@@ -582,7 +592,10 @@ function GeneralSettings({
             }
           />
           <div className="notification-settings-fields">
-            <Control label={ar ? "بداية الهدوء" : "Quiet hours start"}>
+            <Control
+              label={ar ? "بداية الهدوء" : "Quiet hours start"}
+              required={draft.quiet.enabled}
+            >
               <input
                 aria-label={ar ? "بداية الهدوء" : "Quiet hours start"}
                 type="time"
@@ -598,7 +611,10 @@ function GeneralSettings({
                 }
               />
             </Control>
-            <Control label={ar ? "نهاية الهدوء" : "Quiet hours end"}>
+            <Control
+              label={ar ? "نهاية الهدوء" : "Quiet hours end"}
+              required={draft.quiet.enabled}
+            >
               <input
                 aria-label={ar ? "نهاية الهدوء" : "Quiet hours end"}
                 type="time"
@@ -679,6 +695,7 @@ function GeneralSettings({
           <h3>{ar ? "طريقة العرض والصوت" : "Presentation & sound"}</h3>
           <Control
             label={ar ? "مدة التنبيه بالثواني" : "Alert duration in seconds"}
+            required
           >
             <input
               placeholder={fieldPlaceholder(
@@ -1498,7 +1515,6 @@ function PolicyPreview({
   ar,
   previewSound,
   soundBusy,
-  soundState,
   showLocalPreview,
 }: {
   draft: NotificationPolicy;
@@ -1506,7 +1522,6 @@ function PolicyPreview({
   ar: boolean;
   previewSound: () => Promise<void>;
   soundBusy: boolean;
-  soundState: string;
   showLocalPreview: () => void;
 }) {
   const { online } = useApp();
@@ -1520,7 +1535,7 @@ function PolicyPreview({
   }>();
   const [evaluated, setEvaluated] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError, reportError, inlineError] = useOperationFeedback();
   const key = JSON.stringify([draft, action, recipient?.id]);
   return (
     <section className="notification-settings-block">
@@ -1560,7 +1575,7 @@ function PolicyPreview({
             setResult(response);
             setEvaluated(key);
           } catch (error) {
-            setError((error as Error).message);
+            reportError(error);
           } finally {
             setBusy(false);
           }
@@ -1569,7 +1584,7 @@ function PolicyPreview({
         {ar ? "تقييم المسودة" : "Evaluate draft"}
       </button>
       {busy && <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>}
-      {error && <p role="alert">{error}</p>}
+      {inlineError && <p role="alert">{inlineError}</p>}
       {result && evaluated === key && (
         <div className="notification-settings-rule" aria-live="polite">
           <ChannelSummary channels={result.delivery} ar={ar} />
@@ -1593,7 +1608,6 @@ function PolicyPreview({
           {ar ? "معاينة الصوت على هذا الجهاز" : "Preview sound on this device"}
         </button>
       </div>
-      <p role="status">{soundState}</p>
     </section>
   );
 }

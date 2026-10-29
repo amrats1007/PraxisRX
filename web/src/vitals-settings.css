@@ -518,16 +518,6 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   line-height: 1.7;
   color: var(--muted);
 }
-.vitals-system-dialog .modal-close {
-  border-radius: 50%;
-  border-color: transparent;
-  background: color-mix(in srgb, var(--bg) 65%, var(--surface));
-  color: var(--muted);
-}
-.vitals-system-dialog .modal-close:hover {
-  color: var(--teal);
-  background: var(--teal-soft);
-}
 .vitals-system-dialog .modal-content {
   display: grid;
   gap: 18px;

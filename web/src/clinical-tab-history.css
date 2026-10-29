@@ -195,18 +195,6 @@
   background: var(--teal-soft);
   color: var(--teal);
 }
-.clinical-history-dialog .modal-close {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border-color: transparent;
-  background: color-mix(in srgb, var(--bg) 65%, var(--surface));
-  color: var(--muted);
-}
-.clinical-history-dialog .modal-close:hover {
-  color: var(--navy);
-  background: var(--teal-soft);
-}
 .clinical-history-dialog .modal-subtitle {
   display: flex;
   align-items: center;
@@ -649,10 +637,6 @@
   .clinical-history-dialog .modal-subtitle {
     margin-inline-start: 45px;
     font-size: 0.76rem;
-  }
-  .clinical-history-dialog .modal-close {
-    width: 44px;
-    height: 44px;
   }
   .clinical-history-details .encounter-diagnosis-read dl,
   .clinical-history-details .record-body-fields,

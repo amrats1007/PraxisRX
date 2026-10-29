@@ -245,7 +245,6 @@
 .app-shell[data-doctor="true"] .clinical-note-form .form-actions > .primary {
   min-height: 44px;
   width: clamp(210px, 21vw, 300px);
-  font-size: var(--font-size-body);
 }
 @media (min-width: 1200px) {
   .app-shell[data-doctor="true"] .clinical-workspace {

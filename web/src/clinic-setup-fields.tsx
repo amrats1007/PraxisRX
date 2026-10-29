@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   MessageCircle,
@@ -562,6 +563,7 @@ export function WeeklyHoursEditor({
         {lang === "ar"
           ? "أيام وساعات عمل العيادة"
           : "Clinic working days and hours"}
+        <RequiredMark />
       </h3>
       <p className="muted small">
         {lang === "ar"
@@ -602,7 +604,10 @@ export function WeeklyHoursEditor({
                 </small>
               </label>
               <label className="field">
-                <span>{lang === "ar" ? "يفتح" : "Opens"}</span>
+                <span>
+                  {lang === "ar" ? "يفتح" : "Opens"}
+                  <RequiredMark required={row.enabled} />
+                </span>
                 <input
                   type="time"
                   lang="en"
@@ -620,7 +625,10 @@ export function WeeklyHoursEditor({
                 />
               </label>
               <label className="field">
-                <span>{lang === "ar" ? "يغلق" : "Closes"}</span>
+                <span>
+                  {lang === "ar" ? "يغلق" : "Closes"}
+                  <RequiredMark required={row.enabled} />
+                </span>
                 <input
                   type="time"
                   lang="en"

@@ -183,6 +183,10 @@ export const clinicalEmptyMessages = {
     "لم يُسجل تطعيم قادم.",
     "No next vaccination has been recorded.",
   ],
+  clinicalLatestVaccination: [
+    "لم تُسجّل تطعيمات للمريض.",
+    "No vaccinations have been recorded for this patient.",
+  ],
   clinicalNoUnrecordedNextVaccination: [
     "لا يوجد تطعيم قادم غير مسجّل الإعطاء.",
     "No upcoming vaccination remains unrecorded.",

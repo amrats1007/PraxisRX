@@ -1,3 +1,6 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   AdministrationEditorLayout,
@@ -13,14 +16,7 @@ import {
   useApplicationOperation,
 } from "./application-access";
 import { useRef, useState, type FormEvent } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Plus,
-  Save,
-  Trash2,
-  Stethoscope,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, Stethoscope } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
@@ -114,7 +110,7 @@ export function ExaminationSettings({
   const [fields, setFields] = useState<Row[]>(original),
     [selected, setSelected] = useState(original[0]?.id),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
   const edit = useFormEditMode(
@@ -209,7 +205,7 @@ export function ExaminationSettings({
       );
       changed();
     } catch (e) {
-      setError((e as Error).message);
+      reportError(e);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -237,9 +233,9 @@ export function ExaminationSettings({
             : "Configure the fields physicians complete during examination. Enabled fields appear in this order; saved visits retain their original definitions."}
         </p>
       )}
-      {error && (
+      {inlineError && (
         <div className="callout" role="alert">
-          {error}
+          {inlineError}
         </div>
       )}
       <AdministrationSummary>
@@ -371,7 +367,10 @@ export function ExaminationSettings({
                     ],
                   ].map(([key, label]) => (
                     <label className="field" key={key}>
-                      <span>{label}</span>
+                      <span>
+                        {label}
+                        <RequiredMark />
+                      </span>
                       <input
                         placeholder={fieldPlaceholder(label, "text")}
                         disabled={disabled || !mayEditField}
@@ -474,6 +473,7 @@ export function ExaminationSettings({
                           <label className="field" key={key}>
                             <span>
                               {label} {index + 1}
+                              <RequiredMark />
                             </span>
                             <input
                               placeholder={fieldPlaceholder(
@@ -615,12 +615,17 @@ export function ExaminationSettings({
             />
           ) : (
             <>
-              <button className="primary" type="submit" disabled={disabled}>
-                <Save size={17} />
+              <ActionButton
+                action="save"
+                className="primary"
+                type="submit"
+                disabled={disabled}
+              >
                 {ar ? "حفظ" : "Save"}
-              </button>
+              </ActionButton>
               {edit.saved && (
-                <button
+                <ActionButton
+                  action="cancel"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -631,7 +636,7 @@ export function ExaminationSettings({
                   }}
                 >
                   {ar ? "إلغاء" : "Cancel"}
-                </button>
+                </ActionButton>
               )}
             </>
           )}

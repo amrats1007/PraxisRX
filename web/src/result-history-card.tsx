@@ -21,6 +21,7 @@ export function ResultHistoryCard({
   defaultOpen = false,
   compact = true,
   clinical = false,
+  visitSymbol,
 }: {
   title: string;
   status: string;
@@ -30,6 +31,7 @@ export function ResultHistoryCard({
   defaultOpen?: boolean;
   compact?: boolean;
   clinical?: boolean;
+  visitSymbol?: ">" | "<";
 }) {
   if (!compact)
     return (
@@ -58,12 +60,20 @@ export function ResultHistoryCard({
     );
   const Icon = external ? FileText : FlaskConical;
   return (
-    <article className="visit-result-card">
+    <article
+      className={`visit-result-card${external ? " external-result-card" : ""}${clinical ? " clinical-external-result" : ""}`}
+    >
       <details className="visit-result-details" open={defaultOpen}>
         <summary className="visit-result-heading">
-          <span className="visit-result-icon">
-            <Icon size={20} aria-hidden="true" />
-          </span>
+          {visitSymbol ? (
+            <bdi className="visit-result-symbol" dir="ltr" aria-hidden="true">
+              {visitSymbol}
+            </bdi>
+          ) : (
+            <span className="visit-result-icon">
+              <Icon size={20} aria-hidden="true" />
+            </span>
+          )}
           <span className="visit-result-name">
             <h4>{title}</h4>
             <span className="visit-results-meta">{meta}</span>

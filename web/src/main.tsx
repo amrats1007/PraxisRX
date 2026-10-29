@@ -1,4 +1,6 @@
+import { ActionButton } from "./action-button";
 import React, { useEffect, useState, useRef } from "react";
+import { Toast } from "./toast";
 import { useLive, Notifications } from "./live";
 import { createRoot } from "react-dom/client";
 import { SystemTooltips } from "./system-tooltips";
@@ -15,7 +17,6 @@ import {
   Sun,
   Wifi,
   WifiOff,
-  X,
   Globe,
   ArrowLeftRight,
   UserRound,
@@ -939,7 +940,9 @@ function App() {
                             {surfaceTitle}
                           </span>
                         </div>
-                        <button
+                        <ActionButton
+                          action="close"
+                          iconOnly
                           className="mobile-close"
                           data-tooltip={
                             lang === "ar" ? "إغلاق القائمة" : "Close menu"
@@ -951,9 +954,7 @@ function App() {
                             lang === "ar" ? "إغلاق القائمة" : "Close menu"
                           }
                           onClick={() => setMobile(false)}
-                        >
-                          <X size={18} aria-hidden="true" />
-                        </button>
+                        ></ActionButton>
                       </div>
                       <span className="sidebar-nav-label">
                         {lang === "ar"
@@ -1147,16 +1148,11 @@ function App() {
             </Modal>
           )}
           {toast && (
-            <div
-              className={"toast " + (toast.error ? "error" : "")}
-              role={toast.error ? "alert" : "status"}
-            >
-              {toast.error ? <ShieldCheck size={20} /> : <Check size={20} />}
-              <span>{toast.message}</span>
-              <button onClick={() => setToast(null)} aria-label="Close">
-                <X size={16} />
-              </button>
-            </div>
+            <Toast
+              message={toast.message}
+              error={toast.error}
+              onClose={() => setToast(null)}
+            />
           )}
         </ApplicationAccessProvider>
       </RegistrationSourcesProvider>

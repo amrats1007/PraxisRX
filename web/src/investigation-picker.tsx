@@ -16,15 +16,17 @@ export function InvestigationPicker({
   onSelect,
   onQueryChange,
   onReset,
+  defaultValue = "",
 }: {
   onSelect?: (item: Row) => void;
   onQueryChange?: (value: string) => void;
   onReset?: () => void;
+  defaultValue?: string;
 }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
   const catalog = useResource<Row>("/staff/clinical-master-data");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(defaultValue);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -102,13 +104,13 @@ export function InvestigationPicker({
     const reset = () => {
       onReset?.();
       setSelectedId(null);
-      setQuery("");
+      setQuery(defaultValue);
       setOpen(false);
       setActive(-1);
     };
     form?.addEventListener("reset", reset);
     return () => form?.removeEventListener("reset", reset);
-  }, [onReset]);
+  }, [onReset, defaultValue]);
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
@@ -295,7 +297,6 @@ export function InvestigationPicker({
                       ar,
                     )}
                   >
-                    {ar ? "الفئة" : "Category"}:{" "}
                     <bdi dir="auto">
                       {investigationCategoryLabel(
                         item.category?.trim() || "other",

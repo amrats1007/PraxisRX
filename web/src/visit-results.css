@@ -64,6 +64,9 @@
 .visit-results-group-heading > p {
   flex-basis: 100%;
 }
+.visit-results-group-heading-actions {
+  justify-content: flex-end;
+}
 .visit-results-group-heading h4,
 .visit-results-external-heading h4 {
   margin: 0;
@@ -80,7 +83,7 @@
 .visit-results-group-heading div > p {
   margin-block-start: 6px;
 }
-.visit-results .visit-result-card,
+:is(.visit-results, .visit-test-groups) .visit-result-card,
 .visit-results-external-form,
 .visit-results-empty {
   min-width: 0;
@@ -91,16 +94,61 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.visit-results .visit-result-card:has(.visit-result-details[open]) {
+:is(.visit-results, .visit-test-groups)
+  .visit-result-card:has(.visit-result-details[open]) {
   border-color: color-mix(in srgb, var(--teal) 40%, var(--border));
 }
-:root .visit-results .visit-result-details {
+:root :is(.visit-results, .visit-test-groups) .visit-result-details {
   border: 0;
   padding: 0;
   margin: 0;
   border-radius: inherit;
 }
-:root .visit-results .visit-result-heading {
+:root
+  :is(.visit-results, .visit-test-groups)
+  [data-result-visit-id]
+  .visit-result-heading {
+  min-height: 44px;
+  padding: 6px 10px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+:is(.visit-results, .visit-test-groups)
+  [data-result-visit-id]
+  .visit-result-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+:is(.visit-results, .visit-test-groups)
+  [data-result-visit-id]
+  .visit-result-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+:is(.visit-results, .visit-test-groups)
+  [data-result-visit-id]
+  .visit-result-name
+  > h4 {
+  margin: 0;
+  font-size: var(--font-size-label);
+}
+:is(.visit-results, .visit-test-groups)
+  [data-result-visit-id]
+  .visit-results-meta {
+  line-height: 1.4;
+}
+:is(.visit-results, .visit-test-groups)
+  [data-result-visit-id]
+  .visit-result-status {
+  padding: 2px 8px;
+  margin-inline-start: 0;
+  order: 0;
+  white-space: nowrap;
+}
+:root :is(.visit-results, .visit-test-groups) .visit-result-heading {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -129,6 +177,75 @@
   border-radius: 9px;
   background: var(--bg);
   color: var(--teal);
+}
+.visit-result-symbol {
+  flex-shrink: 0;
+  color: var(--teal);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+.visit-result-card.external-result-card
+  > .visit-result-details
+  > .visit-result-heading {
+  padding: 10px 12px;
+}
+.external-result-card .visit-result-name > h4 {
+  margin-block-end: 3px;
+}
+.external-result-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  min-width: 0;
+}
+.external-result-summary > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.external-result-summary .external-result-preview {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.external-result-data {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0 0 16px;
+}
+.external-result-data dt {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.external-result-data dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.external-result-attachments h5 {
+  margin: 0 0 10px;
+  font-size: var(--font-size-label);
+}
+.external-result-attachments ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.external-result-attachments li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 699px) {
+  .external-result-data {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .visit-result-name {
   flex: 1;
@@ -170,7 +287,10 @@
 .visit-result-details[open] > summary .visit-result-chevron {
   transform: rotate(180deg);
 }
-:root .visit-results .visit-result-details[open] > .visit-result-content {
+:root
+  :is(.visit-results, .visit-test-groups)
+  .visit-result-details[open]
+  > .visit-result-content {
   margin: 0;
   padding: 20px;
   border-top: 1px solid var(--border);
@@ -351,7 +471,7 @@
     gap: 5px;
     font-size: var(--font-size-small);
   }
-  :root .visit-results .visit-result-heading {
+  :root :is(.visit-results, .visit-test-groups) .visit-result-heading {
     padding: 14px 12px;
     gap: 9px;
     flex-wrap: wrap;

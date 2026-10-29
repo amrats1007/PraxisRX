@@ -1,3 +1,5 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import type { Row } from "./api";
@@ -51,7 +53,7 @@ export function ReceptionAppointmentCancel({
     draft.sections.appointmentCancel?.reason || "",
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError, reportError, inlineError] = useOperationFeedback();
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -123,7 +125,7 @@ export function ReceptionAppointmentCancel({
                 onSaved();
               }
             } catch (failure) {
-              if (mounted.current) setError((failure as Error).message);
+              if (mounted.current) reportError(failure);
             } finally {
               if (mounted.current) setBusy(false);
             }
@@ -172,13 +174,20 @@ export function ReceptionAppointmentCancel({
               : "Cancellation is in progress. Continue waits for the same request."}
           </p>
         )}
-        {error && <p role="alert">{error}</p>}
+        {inlineError && <p role="alert">{inlineError}</p>}
         <div className="reception-dialog-footer reception-preparation-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
+          <ActionButton
+            action="cancel"
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+          >
             {ar ? "إلغاء" : "Cancel"}
-          </button>
+          </ActionButton>
           <div className="reception-preparation-save-action">
-            <button
+            <ActionButton
+              busy={busy}
+              action="save"
               type="submit"
               form="reception-cancel-booking-form"
               className="primary"
@@ -199,7 +208,7 @@ export function ReceptionAppointmentCancel({
                     : ar
                       ? "حفظ"
                       : "Save"}
-            </button>
+            </ActionButton>
           </div>
         </div>
       </div>

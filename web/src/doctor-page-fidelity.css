@@ -135,16 +135,16 @@
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .staff-home-current
-  > button {
+  > button:not(.system-action) {
   align-self: end;
   min-height: 50px;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .staff-home-current
-  > button:not(.primary),
+  > button:not(.primary):not(.system-action),
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .staff-home-person
-  > button {
+  > button:not(.system-action) {
   color: var(--teal);
   border-color: var(--teal);
   font-weight: 600;

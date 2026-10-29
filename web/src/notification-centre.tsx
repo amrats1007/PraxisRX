@@ -1,5 +1,7 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Check, CheckCheck, X } from "lucide-react";
+import { Bell, Check, CheckCheck } from "lucide-react";
 import { api } from "./api";
 import { date, Empty, State, useApp, useResource } from "./ui";
 import {
@@ -21,7 +23,7 @@ function NotificationCentre() {
   const [open, setOpen] = useState(false);
   const [cursors, setCursors] = useState([""]);
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError, reportError, inlineError] = useOperationFeedback();
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const path = `/${actor!.portal}/notifications`;
@@ -81,7 +83,7 @@ function NotificationCentre() {
       latest.reload();
       older.reload();
     } catch (failure) {
-      setError((failure as Error).message);
+      reportError(failure);
     } finally {
       setBusy("");
     }
@@ -115,16 +117,16 @@ function NotificationCentre() {
               <h2 id="notification-panel-title">
                 {ar ? "الإشعارات" : "Notifications"}
               </h2>
-              <button
+              <ActionButton
+                action="close"
+                iconOnly
                 type="button"
                 onClick={() => {
                   close();
                   trigger.current?.focus();
                 }}
                 aria-label={ar ? "إغلاق الإشعارات" : "Close notifications"}
-              >
-                <X size={15} aria-hidden="true" />
-              </button>
+              ></ActionButton>
             </div>
             <div className="notification-panel-actions">
               <span>
@@ -139,9 +141,9 @@ function NotificationCentre() {
                 {ar ? "قراءة الكل" : "Mark all read"}
               </button>
             </div>
-            {error && (
+            {inlineError && (
               <p className="notification-inline-error" role="alert">
-                {error}
+                {inlineError}
               </p>
             )}
             <State

@@ -182,6 +182,17 @@
   justify-content: flex-end;
   margin-block-end: 12px;
 }
+.vaccination-print-dialog {
+  width: min(480px, calc(100vw - 24px));
+}
+.vaccination-print-form {
+  display: grid;
+  gap: 16px;
+}
+.vaccination-print-form .form-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .vaccination-schedule-table {
   width: 100%;
   border-collapse: collapse;

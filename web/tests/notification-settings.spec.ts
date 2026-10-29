@@ -684,7 +684,10 @@ test("browser audio denial explains local playback failure without sending or sa
   await editor
     .getByRole("button", { name: "Preview sound on this device", exact: true })
     .click();
-  await expect(editor).toContainText("The browser did not allow sound");
+  await expect(page.locator(".toast")).toContainText(
+    "The browser did not allow sound",
+  );
+  await expect(editor).not.toContainText("The browser did not allow sound");
   expect(f.writes).toHaveLength(0);
   expect(f.previews).toHaveLength(0);
   expect(f.unexpected).toEqual([]);

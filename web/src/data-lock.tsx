@@ -1,4 +1,5 @@
 import { loadingDataText } from "./i18n";
+import { ActionButton } from "./action-button";
 import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { FormEditingContext } from "./form-record-state";
@@ -141,7 +142,8 @@ export function DataLockControl({
     >
       {scopeLabel && <span className="data-lock-label">{scopeLabel}</span>}
       {(state.closed ? state.canOpen : state.canClose) && (
-        <button
+        <ActionButton
+          action={state.closed ? "open" : "close"}
           type="button"
           aria-label={
             scopeLabel
@@ -158,7 +160,7 @@ export function DataLockControl({
           }}
         >
           {state.closed ? (ar ? "فتح" : "Reopen") : ar ? "إغلاق" : "Close"}
-        </button>
+        </ActionButton>
       )}
     </div>
   );

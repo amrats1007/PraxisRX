@@ -1,3 +1,5 @@
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   AdministrationEditorLayout,
@@ -8,7 +10,7 @@ import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
 import { FormActionControls } from "./form-action-controls";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, Trash2, Save } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
@@ -493,7 +495,10 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                       ] as const
                     ).map(([part, arabic, english, max]) => (
                       <label className="field" key={part}>
-                        <span>{ar ? arabic : english}</span>
+                        <span>
+                          {ar ? arabic : english}
+                          <RequiredMark />
+                        </span>
                         <input
                           aria-label={ar ? arabic : english}
                           placeholder={fieldPlaceholder(
@@ -533,7 +538,14 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     />
                   </label>
                   <label className="field">
-                    <span>{ar ? "وحدة الجرعة" : "Dose unit"}</span>
+                    <span>
+                      {ar ? "وحدة الجرعة" : "Dose unit"}
+                      <RequiredMark
+                        required={
+                          row.doseAmount !== "" && row.doseAmount != null
+                        }
+                      />
+                    </span>
                     <select
                       aria-label={ar ? "وحدة الجرعة" : "Dose unit"}
                       value={row.doseUnit || ""}
@@ -606,21 +618,22 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     />
                   ) : (
                     <>
-                      <button
+                      <ActionButton
+                        action="save"
                         className="primary"
                         type="submit"
                         disabled={doseDisabled}
                       >
-                        <Save size={17} />
                         {ar ? "حفظ" : "Save"}
-                      </button>
-                      <button
+                      </ActionButton>
+                      <ActionButton
+                        action="cancel"
                         type="button"
                         disabled={busy}
                         onClick={cancelDose}
                       >
                         {ar ? "إلغاء" : "Cancel"}
-                      </button>
+                      </ActionButton>
                     </>
                   )}
                   <button

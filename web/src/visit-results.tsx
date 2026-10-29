@@ -1,25 +1,19 @@
+import { ActionButton } from "./action-button";
 import { emptyDataText } from "./i18n";
 import { useId, useState } from "react";
-import {
-  CalendarDays,
-  FileText,
-  FlaskConical,
-  Plus,
-  ShieldCheck,
-  Upload,
-} from "lucide-react";
-import { api, field, parse, type Row } from "./api";
-import { Field, State, useApp, useResource } from "./ui";
-import { PreparationForm } from "./visit-preparation-form";
+import { FileText, FlaskConical, Plus, ShieldCheck } from "lucide-react";
+import { type Row } from "./api";
+import { State, useApp, useResource } from "./ui";
 import {
   ExternalResultForm,
   ExternalResultCard,
-  ResultUpload,
   type ExternalResult,
 } from "./external-result-form";
-import { Attachments } from "./communication";
-import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
-import { previousVisitTestOrders } from "./test-order-history";
+import { ResultHistoryCard } from "./result-history-card";
+import { ClinicalTestOrder } from "./clinical-test-order";
+import { fileDate } from "./patient-file-date";
+import { pendingVisitTestGroups } from "./test-order-history";
+import "./clinical-investigations.css";
 import "./visit-results.css";
 export function VisitResults({
   patientId,
@@ -61,7 +55,16 @@ export function VisitResults({
     [create, setCreate] = useState(false),
     [tab, setTab] = useState<"doctor" | "external">("doctor"),
     tabsId = useId();
-  const doctorOrders = previousVisitTestOrders(tests.data || [], visitId);
+  const [pendingSaves, setPendingSaves] = useState<Set<string>>(new Set());
+  const visitGroups = pendingVisitTestGroups(
+    tests.data || [],
+    visitId,
+    pendingSaves,
+  );
+  const doctorOrderCount = visitGroups.reduce(
+    (count, group) => count + group.orders.length,
+    0,
+  );
   if (!allowed) return null;
   return (
     <section className="visit-results">
@@ -76,7 +79,7 @@ export function VisitResults({
             const count =
               key === "doctor"
                 ? tests.data
-                  ? doctorOrders.length
+                  ? doctorOrderCount
                   : undefined
                 : external.data?.length;
             return (
@@ -133,205 +136,63 @@ export function VisitResults({
         id={tabsId + "-doctor-panel"}
         aria-labelledby={compact ? tabsId + "-doctor-tab" : undefined}
         aria-label={
-          compact
-            ? undefined
-            : ar
-              ? "فحوصات طلبها الطبيب"
-              : "Doctor-ordered tests"
+          compact ? undefined : ar ? "فحوصات الطبيب" : "Doctor-ordered tests"
         }
         hidden={compact && tab !== "doctor"}
       >
-        <div className="visit-results-group-heading">
-          <h4>{ar ? "فحوصات طلبها الطبيب" : "Doctor-ordered tests"}</h4>
-          {compact && (
-            <p>
-              {ar
-                ? "اختر فحصًا مطلوبًا من زيارة سابقة لإدخال نتيجته أو رفع تقريره."
-                : "Choose a test from a previous visit to enter its result or upload its report."}
-            </p>
-          )}
-        </div>
-        <State resource={tests}>
-          {!doctorOrders.length && (
-            <p data-empty-state="true" className="visit-results-empty">
-              {emptyDataText(
-                ar,
-                visitId
-                  ? tests.hasMore
-                    ? "clinicalLoadedHistory"
-                    : "clinicalPriorVisitTestOrders"
-                  : "clinicalPatientTestOrders",
-              )}
-            </p>
-          )}
-          {doctorOrders.map((test, index) => (
+        {!visitGroups.length && !tests.loading && !tests.error && (
+          <p data-empty-state="true" className="visit-results-empty">
+            {tests.hasMore
+              ? emptyDataText(ar, "clinicalLoadedHistory")
+              : ar
+                ? "لا توجد فحوصات بانتظار تسجيل النتيجة من زيارات سابقة."
+                : "No tests from previous visits are awaiting results."}
+          </p>
+        )}
+        {visitGroups.map((group) => (
+          <div key={group.visitId} data-result-visit-id={group.visitId}>
             <ResultHistoryCard
-              key={test.id}
-              title={test.name}
-              compact={compact}
-              status={
-                compact || ar ? resultStatusLabel(test.status, ar) : test.status
-              }
-              defaultOpen={index === 0}
+              title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
+              status={ar ? "بانتظار النتيجة" : "Awaiting result"}
+              compact
+              visitSymbol={ar ? "<" : ">"}
               meta={
-                <>
-                  {test.createdAt &&
-                    Number.isFinite(Date.parse(test.createdAt)) && (
-                      <span className="visit-result-date">
-                        <CalendarDays size={14} aria-hidden="true" />
-                        <time dateTime={test.createdAt} dir="ltr">
-                          {new Intl.DateTimeFormat("en-GB", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                            timeZone: "Africa/Cairo",
-                          }).format(new Date(test.createdAt))}
-                        </time>
-                      </span>
-                    )}
-                  <span>
-                    {test.visitId
-                      ? test.visitId === visitId
-                        ? ar
-                          ? "الزيارة الحالية"
-                          : "Current visit"
-                        : ar
-                          ? "زيارة سابقة"
-                          : "Previous visit"
-                      : ar
-                        ? "دون زيارة مرتبطة"
-                        : "No linked visit"}
-                  </span>
-                </>
+                <span>
+                  {group.orders.length}{" "}
+                  {ar ? "فحوصات" : group.orders.length === 1 ? "test" : "tests"}
+                </span>
               }
             >
-              {test.instructions && (
-                <p className="visit-result-instructions">{test.instructions}</p>
-              )}
-              {parse(test.result)?.text && (
-                <p className="preserve-lines">{parse(test.result).text}</p>
-              )}
-              <div className="visit-result-entry-grid">
-                {(test.status === "ordered"
-                  ? can("results.create") || can("clinical.create")
-                  : can("results.capture") || can("clinical.write")) &&
-                  test.status !== "cancelled" && (
-                    <section className="visit-result-entry">
-                      <h5>
-                        <FileText size={17} aria-hidden="true" />
-                        {ar ? "إدخال النتيجة" : "Enter result"}
-                      </h5>
-                      <PreparationForm
-                        editFirst={test.status !== "ordered"}
-                        draftKey={draftKey + ":test:" + test.id}
-                        stage={
-                          test.status === "ordered"
-                            ? "result.capture"
-                            : "result.correct"
-                        }
-                        recoveryReview={{
-                          scope: [
-                            patientId,
-                            test.id,
-                            test.patientId,
-                            test.visitId,
-                          ].join("|"),
-                          read: async (id) => {
-                            if (id !== test.id)
-                              throw new Error(
-                                "Result must retain its exact original order",
-                              );
-                            const current = await api<Row>(
-                              "/staff/test-orders/" + encodeURIComponent(id),
-                            );
-                            if (
-                              current.id !== test.id ||
-                              field(current, "patientId") !==
-                                (test.patientId || patientId) ||
-                              (field(current, "visitId") || "") !==
-                                (field(test, "visitId") || "") ||
-                              !(Number(current.version) > 0)
-                            )
-                              throw new Error(
-                                "Original order context/version mismatch",
-                              );
-                            return current;
-                          },
-                          onAdopt: () => tests.reload(),
-                        }}
-                        section="results"
-                        version={test.version}
-                        initial={{ text: parse(test.result)?.text || "" }}
-                        path={"/staff/test-orders/" + test.id + "/result"}
-                        label={
-                          ar ? "حفظ النتيجة المستلمة" : "Save received result"
-                        }
-                        submitClassName="primary"
-                        body={(v) => ({
-                          version: v.__version,
-                          result: { text: v.text },
-                          reason: v.reason || undefined,
-                        })}
-                        onSaved={() => tests.reload()}
-                      >
-                        <Field
-                          name="text"
-                          label={ar ? "النتيجة المستلمة" : "Received result"}
-                          type="textarea"
-                          placeholder={
-                            ar
-                              ? "اكتب نتيجة الفحص هنا..."
-                              : "Enter the test result..."
-                          }
-                          required
-                        />
-                        {test.status !== "ordered" && (
-                          <Field
-                            name="reason"
-                            label={
-                              ar
-                                ? "سبب تصحيح النتيجة"
-                                : "Result correction reason"
-                            }
-                          />
-                        )}
-                      </PreparationForm>
-                    </section>
-                  )}
-                {can("attachments.upload") &&
-                  test.status !== "cancelled" &&
-                  (test.status === "ordered"
-                    ? can("results.create") || can("clinical.create")
-                    : can("results.capture") || can("clinical.write")) && (
-                    <section className="visit-result-entry">
-                      <h5>
-                        <Upload size={17} aria-hidden="true" />
-                        {ar ? "رفع تقرير الفحص" : "Upload test report"}
-                      </h5>
-                      <ResultUpload
-                        compact={compact}
-                        patientId={test.patientId || patientId}
-                        visitId={field(test, "visitId") || undefined}
-                        testOrderId={test.id}
-                        onSaved={() => tests.reload()}
-                      />
-                    </section>
-                  )}
+              <div className="clinical-investigations visit-result-orders">
+                {group.orders.map((test) => (
+                  <div
+                    className="clinical-investigation-order"
+                    data-order-id={test.id}
+                    key={test.id}
+                  >
+                    <ClinicalTestOrder
+                      test={test}
+                      patientId={patientId}
+                      compact
+                      showVisitDate={false}
+                      stale={tests.fetching || !!tests.error}
+                      onSavePendingChange={(pending) =>
+                        setPendingSaves((prior) => {
+                          const next = new Set(prior);
+                          if (pending) next.add(test.id);
+                          else next.delete(test.id);
+                          return next;
+                        })
+                      }
+                      onSaved={tests.reload}
+                    />
+                  </div>
+                ))}
               </div>
-              {(can("attachments.upload") ||
-                can("results.read") ||
-                can("results.create") ||
-                can("results.capture") ||
-                can("clinical.read")) && (
-                <Attachments
-                  patientId={test.patientId || patientId}
-                  testOrderId={test.id}
-                  readOnly
-                />
-              )}
             </ResultHistoryCard>
-          ))}
-        </State>
+          </div>
+        ))}
+        <State resource={tests}>{null}</State>
       </section>
       <section
         className="visit-results-group"
@@ -347,29 +208,28 @@ export function VisitResults({
         }
         hidden={compact && tab !== "external"}
       >
-        <div className="visit-results-group-heading">
-          <div>
-            <h4>{ar ? "نتائج فحوصات خارجية" : "External test results"}</h4>
-            {compact && (
-              <p>
-                {ar
-                  ? "نتائج وتقارير أُجريت خارج العيادة."
-                  : "Results and reports from outside the clinic."}
-              </p>
+        {(!compact || can("results.create")) && (
+          <div
+            className={`visit-results-group-heading${compact ? " visit-results-group-heading-actions" : ""}`}
+          >
+            {!compact && (
+              <div>
+                <h4>{ar ? "نتائج فحوصات خارجية" : "External test results"}</h4>
+              </div>
+            )}
+            {can("results.create") && (
+              <button
+                type="button"
+                className={compact ? "primary" : undefined}
+                aria-expanded={create}
+                onClick={() => setCreate((v) => !v)}
+              >
+                {compact && <Plus size={18} aria-hidden="true" />}
+                {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
+              </button>
             )}
           </div>
-          {can("results.create") && (
-            <button
-              type="button"
-              className={compact ? "primary" : undefined}
-              aria-expanded={create}
-              onClick={() => setCreate((v) => !v)}
-            >
-              {compact && <Plus size={18} aria-hidden="true" />}
-              {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
-            </button>
-          )}
-        </div>
+        )}
         {create && can("results.create") && (
           <div className="visit-results-external-form">
             {compact && (
@@ -378,9 +238,13 @@ export function VisitResults({
                   <FileText size={20} aria-hidden="true" />
                   {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
                 </h4>
-                <button type="button" onClick={() => setCreate(false)}>
+                <ActionButton
+                  action="cancel"
+                  type="button"
+                  onClick={() => setCreate(false)}
+                >
                   {ar ? "إلغاء" : "Cancel"}
-                </button>
+                </ActionButton>
               </div>
             )}
             {can("attachments.upload") && (

@@ -1,3 +1,5 @@
+import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
+import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
@@ -77,8 +79,8 @@ export function BookingRequestDialog({
     return stored;
   });
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
+    setNotice = useOperationNotice(),
     [, render] = useState(0);
   const mounted = useRef(false),
     live = useRef({ actor, receptionAccessPending });
@@ -285,7 +287,7 @@ export function BookingRequestDialog({
       setNotice(ar ? "تم تسجيل قرار المراجعة" : "Review decision recorded");
     } catch (e) {
       if (!allowed()) return;
-      setError((e as Error).message);
+      reportError(e);
       if (
         e instanceof ApiError &&
         [
@@ -395,12 +397,8 @@ export function BookingRequestDialog({
           <LinkedAppointmentSchedule appointment={snapshot} lang={lang} />
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      {notice && (
-        <p className="callout" role="status">
-          {notice}
-        </p>
-      )}
+      {inlineError && <p role="alert">{inlineError}</p>}
+
       {reviewRequired && (
         <section className="callout">
           <p>
@@ -632,7 +630,8 @@ export function BookingRequestDialog({
             >
               {ar ? "رفض الطلب" : "Reject request"}
             </button>
-            <button
+            <ActionButton
+              action="cancel"
               disabled={
                 !c.bookingDelete ||
                 reviewRequired ||
@@ -641,7 +640,7 @@ export function BookingRequestDialog({
               onClick={() => void execute("cancel")}
             >
               {ar ? "إلغاء الطلب" : "Cancel request"}
-            </button>
+            </ActionButton>
           </div>
         </fieldset>
       )}

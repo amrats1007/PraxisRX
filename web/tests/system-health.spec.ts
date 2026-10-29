@@ -744,7 +744,7 @@ for (const lang of ["en", "ar"] as const) {
     expect(f.writes).toEqual([]);
   });
 
-  test(`${lang} certificate renewal shows completed dates and independently reports refresh failure`, async ({
+  test(`${lang} certificate renewal toasts the completed date and independently reports refresh failure`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -780,16 +780,15 @@ for (const lang of ["en", "ar"] as const) {
       })
       .click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator(".certificate-renewal-result")).toContainText(
+    await expect(page.locator(".toast")).toContainText(
       ar ? "تم تجديد الشهادة" : "Certificate renewed",
     );
-    await expect(
-      page.locator(".certificate-renewal-result time"),
-    ).toHaveAttribute("datetime", renewedCertificate.notAfter);
+    await expect(page.locator(".toast")).toContainText("2028");
+    await expect(page.locator(".certificate-renewal-result")).toHaveCount(0);
     await expect(page.locator(".system-health")).toContainText(
       ar ? "فشل التحديث" : "Refresh failed",
     );
-    await expect(page.locator(".certificate-renewal-result")).not.toContainText(
+    await expect(page.locator(".toast")).not.toContainText(
       ar ? "فشل التجديد" : "Renewal failed",
     );
     expect(writes).toBe(1);
@@ -1004,8 +1003,9 @@ test("successful renewal refreshes the certificate card with the completed statu
       .filter({ hasText: "Renewal required" }),
   ).toContainText("No");
   await expect(
-    card.locator(".certificate-renewal-result time"),
-  ).toHaveAttribute("datetime", renewedCertificate.notAfter);
+    card.locator(".health-details > div").filter({ hasText: "Expires at" }),
+  ).toContainText("2028");
+  await expect(card.locator(".certificate-renewal-result")).toHaveCount(0);
   await expect.poll(f.reads).toBeGreaterThan(1);
 });
 
@@ -1041,8 +1041,10 @@ test("a newer certificate from the post-renewal health read replaces the complet
     card.locator(".health-details > div").filter({ hasText: "Days remaining" }),
   ).toContainText("800");
   await expect(
-    card.locator(".certificate-renewal-result time"),
-  ).toHaveAttribute("datetime", renewedCertificate.notAfter);
+    card.locator(".health-details > div").filter({ hasText: "Expires at" }),
+  ).toContainText("2029");
+  await expect(page.locator(".toast")).toContainText("2028");
+  await expect(card.locator(".certificate-renewal-result")).toHaveCount(0);
 });
 
 test("an old in-flight health read cannot replace a completed renewal before the new read settles", async ({

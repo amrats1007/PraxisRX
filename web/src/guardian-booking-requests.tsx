@@ -1,3 +1,6 @@
+import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { children, field, list, type Row } from "./api";
@@ -45,7 +48,7 @@ function GuardianBookingCancellation({
     owner = useRef(actor?.id).current;
   const [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
     [uncertain, setUncertain] = useState(false);
   const attempt = useRef<CommandAttempt | undefined>(undefined),
     mounted = useRef(false),
@@ -90,7 +93,7 @@ function GuardianBookingCancellation({
         return;
       changed();
       if (result.outcome === "expired")
-        setError(
+        reportError(
           ar
             ? "انتهى الطلب؛ لم ينشأ موعد"
             : "The request expired; no appointment was created",
@@ -98,7 +101,7 @@ function GuardianBookingCancellation({
       onSaved();
     } catch (e) {
       if (mounted.current && live.current?.id === owner) {
-        setError((e as Error).message);
+        reportError(e);
         setUncertain(next.status === "uncertain");
       }
     } finally {
@@ -128,12 +131,16 @@ function GuardianBookingCancellation({
           <AppointmentSchedule appointment={row} lang={lang} />
         )}
       </p>
-      {error && <p role="alert">{error}</p>}
+      {inlineError && <p role="alert">{inlineError}</p>}
       <label className="field">
-        <span>{t("reason")}</span>
+        <span>
+          {t("reason")}
+          <RequiredMark />
+        </span>
         <textarea
           placeholder={fieldPlaceholder(t("reason"), "textarea")}
           aria-label={t("reason")}
+          aria-required="true"
           value={reason}
           disabled={busy || uncertain}
           onChange={(e) => setReason(e.target.value)}
@@ -146,8 +153,9 @@ function GuardianBookingCancellation({
             : "Cancellation outcome is uncertain; replay the same request"}
         </p>
       )}
-      <button
-        className="primary"
+      <ActionButton
+        action="cancel"
+        busy={busy}
         disabled={busy || !online || !reason.trim()}
         onClick={() => void save()}
       >
@@ -158,7 +166,7 @@ function GuardianBookingCancellation({
           : ar
             ? "تأكيد الإلغاء"
             : "Confirm cancellation"}
-      </button>
+      </ActionButton>
     </Modal>
   );
 }
@@ -192,8 +200,8 @@ export function GuardianBookingRequests({
     [notes, setNotes] = useState(""),
     [busy, setBusy] = useState(false),
     [uncertain, setUncertain] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
+    setNotice = useOperationNotice(),
     [cancel, setCancel] = useState<{ row: Row; request: boolean } | null>(null);
   const attempt = useRef<CommandAttempt | undefined>(undefined),
     mounted = useRef(false),
@@ -295,14 +303,11 @@ export function GuardianBookingRequests({
           ? "أُرسل الطلب للمراجعة؛ الموعد لم يتأكد بعد"
           : "Request sent for review; the appointment is not confirmed yet",
       );
-      notify(
-        ar ? "أُرسل طلب الحجز للمراجعة" : "Booking request sent for review",
-      );
       changed();
       requests.reload();
     } catch (e) {
       if (canContinue() && attempt.current === next) {
-        setError((e as Error).message);
+        reportError(e);
         setUncertain(next.status === "uncertain");
       }
     } finally {
@@ -322,12 +327,8 @@ export function GuardianBookingRequests({
           ? "طلب حجز بانتظار مراجعة العيادة؛ الوقت غير مؤكد"
           : "Booking request awaiting clinic review; the time is unconfirmed"}
       </p>
-      {error && <p role="alert">{error}</p>}
-      {notice && (
-        <p className="callout" role="status">
-          {notice}
-        </p>
-      )}
+      {inlineError && <p role="alert">{inlineError}</p>}
+
       {uncertain && (
         <div className="callout">
           <p>
@@ -381,7 +382,10 @@ export function GuardianBookingRequests({
                 required
               />
               <label className="field">
-                <span>{t("visitType")}</span>
+                <span>
+                  {t("visitType")}
+                  <RequiredMark />
+                </span>
                 <select
                   aria-label={t("visitType")}
                   required
@@ -417,7 +421,11 @@ export function GuardianBookingRequests({
                   <option value="urgent">{t("urgent")}</option>
                 </select>
               </label>
-              <div className="wide">
+              <fieldset className="wide booking-slot-field">
+                <legend>
+                  {ar ? "وقت الحجز" : "Booking time"}
+                  <RequiredMark />
+                </legend>
                 <State resource={slots}>
                   <div className="slots">
                     {(slots.data || []).map((item) => (
@@ -447,7 +455,7 @@ export function GuardianBookingRequests({
                     )}
                   </p>
                 )}
-              </div>
+              </fieldset>
               <label className="field wide">
                 <span>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</span>
                 <textarea
@@ -528,11 +536,12 @@ export function GuardianBookingRequests({
                   title: t("actions"),
                   render: (r) =>
                     r.effectiveStatus === "pending" ? (
-                      <button
+                      <ActionButton
+                        action="cancel"
                         onClick={() => setCancel({ row: r, request: true })}
                       >
                         {ar ? "إلغاء طلب الحجز" : "Cancel booking request"}
-                      </button>
+                      </ActionButton>
                     ) : null,
                 },
               ]}
@@ -580,11 +589,12 @@ export function GuardianBookingRequests({
                   title: t("actions"),
                   render: (r) =>
                     r.status === "scheduled" ? (
-                      <button
+                      <ActionButton
+                        action="cancel"
                         onClick={() => setCancel({ row: r, request: false })}
                       >
                         {ar ? "إلغاء الموعد" : "Cancel appointment"}
-                      </button>
+                      </ActionButton>
                     ) : null,
                 },
               ]}

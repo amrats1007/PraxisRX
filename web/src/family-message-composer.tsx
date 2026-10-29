@@ -1,3 +1,5 @@
+import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
+import { RequiredMark } from "./required-mark";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
@@ -39,8 +41,8 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
       }),
   );
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
+    setNotice = useOperationNotice(),
     [, render] = useState(0),
     mounted = useRef(true),
     live = useRef({ actor, c, receptionAccessPending });
@@ -147,7 +149,7 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
           delete draft.attempts["chat.message"];
           draft.versions["reviewRequired:chat.message"] = 1;
         }
-        setError((e as Error).message);
+        reportError(e);
       }
     } finally {
       if (mounted.current) {
@@ -223,7 +225,10 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
           </select>
         </label>
         <label>
-          {ar ? `رسالة إلى ${contact}` : `Message to ${contact}`}
+          <span>
+            {ar ? `رسالة إلى ${contact}` : `Message to ${contact}`}
+            <RequiredMark />
+          </span>
           <textarea
             aria-label={ar ? `رسالة إلى ${contact}` : `Message to ${contact}`}
             maxLength={20000}
@@ -257,12 +262,7 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
             ? "إرسال الرسالة بعد المراجعة"
             : "Send reviewed message"}
       </button>
-      {error && <p role="alert">{error}</p>}
-      {notice && (
-        <p className="callout" role="status">
-          {notice}
-        </p>
-      )}
+      {inlineError && <p role="alert">{inlineError}</p>}
     </form>
   );
 }

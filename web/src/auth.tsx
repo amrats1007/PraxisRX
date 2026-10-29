@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RequiredMark } from "./required-mark";
 import { ClinicPhones } from "./clinic-presentation";
 import { ArrowRight } from "lucide-react";
 import { api, withSessionRotation, type Row } from "./api";
@@ -182,6 +183,8 @@ function Register({
                   <label className="check">
                     <input
                       type="checkbox"
+                      aria-required="true"
+                      aria-label={t("policyAccept")}
                       checked={accepted.includes(p.id)}
                       onChange={(e) =>
                         setAccepted(
@@ -191,7 +194,10 @@ function Register({
                         )
                       }
                     />
-                    {t("policyAccept")}
+                    <span>
+                      {t("policyAccept")}
+                      <RequiredMark />
+                    </span>
                   </label>
                 </div>
               ))}
@@ -358,6 +364,8 @@ export function PolicyAcknowledgement({
               <label className="check">
                 <input
                   type="checkbox"
+                  aria-required="true"
+                  aria-label={t("policyAccept")}
                   checked={accepted.includes(policy.id)}
                   onChange={(event) =>
                     setAccepted(
@@ -367,7 +375,10 @@ export function PolicyAcknowledgement({
                     )
                   }
                 />
-                {t("policyAccept")}
+                <span>
+                  {t("policyAccept")}
+                  <RequiredMark />
+                </span>
               </label>
             </div>
           ))}

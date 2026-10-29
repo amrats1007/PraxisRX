@@ -105,6 +105,7 @@ export function ReceptionDesk({
     workflowContext,
     updateWorkflowContext,
     receptionAccessPending,
+    notify: appNotify,
   } = useApp();
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
@@ -174,7 +175,17 @@ export function ReceptionDesk({
   const preferenceSnapshot = useRef<ReceptionPreferences | null>(null);
   const savingArrangement = useRef(false);
   const [layoutSaving, setLayoutSaving] = useState(false);
-  const [layoutSaveError, setLayoutSaveError] = useState(false);
+  const [layoutSaveError, setLayoutSaveErrorState] = useState(false);
+  const setLayoutSaveError = (failed: boolean) => {
+    setLayoutSaveErrorState(failed);
+    if (failed)
+      appNotify(
+        ar
+          ? "تم تغيير العرض، لكن تعذر حفظه للحساب."
+          : "The view changed, but it could not be saved to your account.",
+        true,
+      );
+  };
   const arrangementAuthority = useRef({ actor, receptionAccessPending });
   arrangementAuthority.current = { actor, receptionAccessPending };
   const arrangementMounted = useRef(false);
@@ -615,10 +626,7 @@ export function ReceptionDesk({
           </div>
         )}
         {layoutSaveError && (
-          <span className="reception-arrangement-error" role="alert">
-            {ar
-              ? "تم تغيير العرض، لكن تعذر حفظه للحساب."
-              : "The view changed, but it could not be saved to your account."}
+          <span className="reception-arrangement-retry">
             <button
               type="button"
               disabled={layoutSaving || receptionAccessPending}

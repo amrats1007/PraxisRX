@@ -545,8 +545,15 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     await expect(button).toBeEnabled();
-    const opened = page.waitForEvent("popup");
     await button.click();
+    const printDialog = page.getByRole("dialog");
+    await printDialog
+      .getByRole("radio", { name: ar ? "الكل" : "All", exact: true })
+      .check();
+    const opened = page.waitForEvent("popup");
+    await printDialog
+      .getByRole("button", { name: ar ? "طباعة" : "Print", exact: true })
+      .click();
     const popup = await opened;
     await expect(popup.locator("html")).toHaveAttribute(
       "dir",
@@ -563,7 +570,28 @@ for (const lang of ["ar", "en"] as const) {
     await expect(popup.locator("body")).toContainText("31/08/2026");
     await expect(popup.locator("tbody tr")).toHaveCount(4);
     const printedCells = popup.locator("tbody tr").first().locator("td");
-    await expect(printedCells).toHaveCount(9);
+    await expect(printedCells).toHaveCount(7);
+    await expect(popup.getByRole("columnheader")).toHaveText(
+      ar
+        ? [
+            "التطعيم",
+            "الجرعة / المرحلة",
+            "ملاحظات الجرعة",
+            "العمر المستهدف",
+            "التاريخ المستهدف",
+            "داخل/خارج العيادة",
+            "بيانات الإعطاء",
+          ]
+        : [
+            "Vaccine",
+            "Dose / stage",
+            "Dose notes",
+            "Target age",
+            "Target date",
+            "Inside/outside clinic",
+            "Administration details",
+          ],
+    );
     await expect(
       popup.getByRole("columnheader", { name: locationHeading, exact: true }),
     ).toBeVisible();
@@ -576,8 +604,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       popup.locator('tr[data-dose-id="two"] td[data-column="location"]'),
     ).toHaveText("—");
-    await expect(printedCells.nth(2)).toHaveText(ar ? "5 مليجرام" : "5 mg");
-    await expect(printedCells.nth(3)).toHaveText(
+    await expect(printedCells.nth(2)).toHaveText(
       "Notes <script>alert(1)</script>",
     );
     expect(
@@ -601,22 +628,13 @@ for (const lang of ["ar", "en"] as const) {
       ar ? "تاريخ الإعطاء" : "Given on",
     );
     await expect(outsideDetails).not.toContainText("02/10/2026");
-    await expect(popup.locator("tbody tr").first()).toContainText(
-      ar ? "مسجّلة" : "Recorded",
-    );
-    await expect(popup.locator('tr[data-dose-id="six-a"]')).toContainText(
-      ar ? "مناسبة للعمر الحالي" : "Current age stage",
-    );
-    await expect(popup.locator('tr[data-dose-id="two"]')).toContainText(
-      ar ? "قادمة" : "Upcoming",
-    );
     await expect(popup.locator("script,img,button")).toHaveCount(0);
     await expect(popup.locator("html")).toHaveAttribute("data-printed", "true");
     await popup.emulateMedia({ media: "print" });
     await popup.setViewportSize({ width: 794, height: 1123 });
     expect(
       await popup
-        .locator("tbody tr td:nth-child(6) bdi")
+        .locator("tbody tr td.target-date bdi")
         .evaluateAll((dates) =>
           dates.every((date) => date.getClientRects().length === 1),
         ),
@@ -654,149 +672,173 @@ for (const lang of ["ar", "en"] as const) {
     await expect(button).toBeEnabled();
   });
 
-  test(`${lang} next vaccination summary uses the first upcoming dose when earlier doses are recorded and advances after confirmation`, async ({
+  test(`${lang} latest recorded vaccination summary preserves saved dose details and updates after confirmation`, async ({
     page,
   }) => {
     const f = await fixture(page, lang),
       ar = lang === "ar";
-    f.settings.clinicalMasterData.vaccinationSchedule.rows.push({
-      id: "three",
-      nameAr: "تطعيم ثلاثة شهور",
-      nameEn: "Three month vaccine",
+    const snapshot = {
+      id: "retired-dose",
+      nameAr: "تطعيم محفوظ",
+      nameEn: "Saved vaccine",
       doseAr: "الجرعة الثالثة",
       doseEn: "Third dose",
       targetAge: { years: 0, months: 3, days: 0 },
       doseAmount: 0.5,
       doseUnit: "ml",
-      notes: "Schedule dose notes\nSecond notes line",
-      enabled: true,
-    });
-    f.records.push({
-      id: "given-two",
-      patientId: "p1",
-      visitId: "older",
-      kind: "vaccination_administration",
-      status: "saved",
-      body: { scheduleDoseId: "two" },
-    });
-    for (const id of ["birth", "six-a", "six-b"])
-      f.records.push({
-        id: "given-" + id,
-        patientId: "p1",
-        kind: "vaccination_history",
+      site: ar ? "الفخذ الأيسر" : "Left thigh",
+      notes: "Saved dose notes\nSecond dose note",
+      enabled: false,
+    };
+    f.records.push(
+      {
+        id: "older",
+        kind: "vaccination_administration",
         status: "saved",
-        body: { scheduleDoseId: id },
-      });
-    f.records.push({
-      id: "legacy-plan",
-      patientId: "p1",
-      kind: "vaccination_recommendation",
-      status: "saved",
-      body: {
-        vaccineName: "Old recommended vaccine",
-        targetDate: "2026-10-18",
+        createdAt: "2026-10-15T09:00:00Z",
+        body: {
+          vaccineName: "Older registration",
+          administeredDate: "2026-10-15",
+        },
       },
-    });
+      {
+        id: "latest-saved",
+        patientId: "p1",
+        kind: "vaccination_administration",
+        status: "saved",
+        createdAt: "2026-10-16T09:00:00Z",
+        body: {
+          scheduleDoseId: snapshot.id,
+          scheduleDose: snapshot,
+          fields: [
+            {
+              id: "vaccineName",
+              type: "text",
+              nameAr: "التطعيم",
+              nameEn: "Vaccine",
+            },
+            {
+              id: "vaccineType",
+              type: "text",
+              nameAr: "نوع التطعيم",
+              nameEn: "Vaccine type",
+            },
+            {
+              id: "lotNumber",
+              type: "text",
+              nameAr: "رقم التشغيلة",
+              nameEn: "Lot number",
+            },
+            {
+              id: "administeredDate",
+              type: "date",
+              nameAr: "تاريخ الإعطاء",
+              nameEn: "Administration date",
+            },
+            {
+              id: "notes",
+              type: "textarea",
+              nameAr: "ملاحظات",
+              nameEn: "Notes",
+            },
+          ],
+          answers: {
+            administrationLocation: "clinic",
+            vaccineType: "Original product",
+            lotNumber: "SAVED-LOT",
+            administeredDate: "2026-01-01",
+            notes: "Saved administration notes",
+          },
+        },
+      },
+      {
+        id: "future-plan",
+        kind: "vaccination_recommendation",
+        status: "saved",
+        createdAt: "2026-10-18T09:00:00Z",
+        body: {
+          vaccineName: "Upcoming recommendation",
+          targetDate: "2026-10-18",
+        },
+      },
+    );
     await f.openClinical();
-    const summary = page.locator(".clinical-overview-vaccines");
-    await expect(summary.locator(".clinical-summary-preview")).toContainText(
-      ar ? "تطعيم ثلاثة شهور" : "Three month vaccine",
+    const summary = page.locator(".clinical-overview-vaccines"),
+      preview = summary.locator(".clinical-summary-preview");
+    await expect(preview).toHaveText(
+      ar
+        ? "تطعيم محفوظ · الجرعة الثالثة · 3 شهور · 30/11/2026 · 0.5 ملليلتر · الفخذ الأيسر"
+        : "Saved vaccine · Third dose · 3 months · 30/11/2026 · 0.5 ml · Left thigh",
     );
-    await expect(summary.locator(".clinical-summary-preview")).toContainText(
-      "30/11/2026",
-    );
-    await expect(summary.locator(".clinical-summary-preview")).toContainText(
-      ar ? "0.5 ملليلتر" : "0.5 ml",
-    );
-    await expect(
-      summary.locator(".clinical-summary-preview"),
-    ).not.toContainText("Old recommended vaccine");
-    const nextDose = page.locator(".vaccination-next-dose");
-    await expect(nextDose).toHaveCount(0);
+    await expect(preview).not.toContainText("Upcoming recommendation");
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-      await summary.screenshot({
-        path: test.info().outputPath(`next-vaccination-${lang}-${width}.png`),
-      });
       await summary
         .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
         .click();
       const details = page.getByRole("dialog");
       await expect(details).toHaveAccessibleName(
-        ar ? "التطعيم القادم" : "Next vaccination",
+        ar
+          ? "آخر تطعيم مسجل للمريض"
+          : "Latest recorded vaccination for this patient",
       );
       await expect(details.locator("dt")).toHaveText(
         ar
           ? [
               "التطعيم:",
               "الجرعة / المرحلة:",
-              "مقدار الجرعة:",
               "العمر المستهدف:",
               "التاريخ المستهدف:",
+              "مقدار الجرعة:",
               "مكان الجرعة:",
               "ملاحظات الجرعة:",
             ]
           : [
               "Vaccine:",
               "Dose / stage:",
-              "Dose amount:",
               "Target age:",
               "Target date:",
+              "Dose amount:",
               "Dose site:",
               "Dose notes:",
             ],
       );
       await expect(details.locator("dd")).toHaveText([
-        ar ? "تطعيم ثلاثة شهور" : "Three month vaccine",
+        ar ? "تطعيم محفوظ" : "Saved vaccine",
         ar ? "الجرعة الثالثة" : "Third dose",
-        ar ? "0.5 ملليلتر" : "0.5 ml",
         ar ? "3 شهور" : "3 months",
         "30/11/2026",
-        "—",
-        "Schedule dose notes\nSecond notes line",
+        ar ? "0.5 ملليلتر" : "0.5 ml",
+        ar ? "الفخذ الأيسر" : "Left thigh",
+        "Saved dose notes\nSecond dose note",
       ]);
-      expect(await details.locator("dd").last().textContent()).toBe(
-        "Schedule dose notes\nSecond notes line",
-      );
-      const lines = details.locator(
+      const rows = details.locator(
         ".clinical-summary-vaccination-details > dl",
       );
-      await expect(lines).toHaveCount(3);
-      for (const [index, count] of [3, 2, 2].entries())
-        await expect(lines.nth(index).locator("dt")).toHaveCount(count);
-      if (width === 1440) {
-        for (const line of await lines.all()) {
-          const tops = await line
+      await expect(rows).toHaveCount(4);
+      for (const [index, count] of [2, 2, 2, 1].entries())
+        await expect(rows.nth(index).locator("dt")).toHaveCount(count);
+      if (width === 1440)
+        for (const row of await rows.all()) {
+          const tops = await row
             .locator(":scope > div")
             .evaluateAll((fields) =>
               fields.map((field) => field.getBoundingClientRect().top),
             );
           expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
         }
-      }
       expect(
         await details.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
-      await details.screenshot({
-        path: test
-          .info()
-          .outputPath(`next-vaccination-details-${lang}-${width}.png`),
+      await page.screenshot({
+        path: test.info().outputPath(`latest-vaccination-${lang}-${width}.png`),
       });
-      await details
-        .getByRole("button", { name: ar ? "إغلاق" : "Close", exact: true })
-        .click();
+      await page.keyboard.press("Escape");
     }
+    expect(f.writes).toHaveLength(0);
     await page
-      .locator('tr[data-dose-id="three"]')
-      .getByRole("button", {
-        name: ar ? "تسجيل" : "Register",
-        exact: true,
-      })
+      .locator('tr[data-dose-id="two"]')
+      .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
     await dialog
@@ -810,170 +852,99 @@ for (const lang of ["ar", "en"] as const) {
         ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine type / trade name",
         { exact: true },
       )
-      .fill("Actual product");
+      .fill("New product");
     await dialog
       .getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true })
-      .fill("LOT-THREE");
+      .fill("NEW-LOT");
     await dialog
-      .getByRole("button", {
-        name: ar ? "تسجيل" : "Register",
-        exact: true,
-      })
+      .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
-    await expect(nextDose).toHaveCount(0);
-    await expect(summary.locator(".clinical-summary-preview")).toContainText(
-      ar
-        ? "لا يوجد تطعيم قادم غير مسجّل الإعطاء"
-        : "No upcoming vaccination remains unrecorded",
-    );
+    const expected = ar
+      ? "تطعيم شهرين · ثانية · شهران · 31/10/2026 · — · —"
+      : "Two month vaccine · Second · 2 months · 31/10/2026 · — · —";
+    await expect(preview).toHaveText(expected);
+    await summary
+      .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+      .click();
+    await expect(dialog.locator("dd")).toHaveText([
+      ar ? "تطعيم شهرين" : "Two month vaccine",
+      ar ? "ثانية" : "Second",
+      ar ? "شهران" : "2 months",
+      "31/10/2026",
+      "—",
+      "—",
+      "—",
+    ]);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await f.openClinical();
+    await expect(preview).toHaveText(expected);
+    expect(f.writes).toHaveLength(1);
   });
 
-  test(`${lang} vaccination summary shows the nearest upcoming dose while overdue doses remain unrecorded`, async ({
+  test(`${lang} latest vaccination summary ignores recommendations and supports outside records without a birth date`, async ({
     page,
   }) => {
     const f = await fixture(page, lang),
       ar = lang === "ar";
-    f.patient.dob = "2023-07-15";
-    const rows = [
-      { id: "later", nameAr: "قققققققققق", nameEn: "Later vaccine", age: 5 },
-      {
-        id: "following",
-        nameAr: "غفت غفت",
-        nameEn: "Following vaccine",
-        age: 4,
+    f.patient.dob = "";
+    f.records.push({
+      id: "plan",
+      kind: "vaccination_recommendation",
+      status: "saved",
+      body: {
+        vaccineName: "Upcoming recommendation",
+        targetDate: "2026-10-18",
       },
-      {
-        id: "given-earlier",
-        nameAr: "تطعيم سابق",
-        nameEn: "Earlier vaccine",
-        age: 0,
-      },
-      {
-        id: "disabled",
-        nameAr: "متوقف",
-        nameEn: "Disabled vaccine",
-        age: 1,
-        enabled: false,
-      },
-      {
-        id: "overdue",
-        nameAr: "ثقفث4قف43",
-        nameEn: "Oldest due vaccine",
-        age: 3,
-      },
-      {
-        id: "given-history",
-        nameAr: "تطعيم خارج العيادة",
-        nameEn: "Outside vaccine",
-        age: 2,
-      },
-    ].map((row) => ({
-      ageUnit: "years",
-      enabled: true,
-      doseAr: "أولى",
-      doseEn: "First",
-      ...row,
-    }));
-    f.settings.clinicalMasterData.vaccinationSchedule.rows = rows;
-    f.records.push(
-      {
-        id: "given-birth",
-        patientId: "p1",
-        kind: "vaccination_administration",
-        status: "saved",
-        body: { scheduleDoseId: "given-earlier" },
-      },
-      {
-        id: "outside-history",
-        patientId: "p1",
-        kind: "vaccination_history",
-        status: "saved",
-        body: JSON.stringify({
-          scheduleDose: { id: "given-history" },
-          administrationLocation: "outside",
-        }),
-      },
-    );
+    });
     await f.openClinical();
     const summary = page.locator(".clinical-overview-vaccines"),
       preview = summary.locator(".clinical-summary-preview");
-    const overdue = page.locator('tr[data-dose-id="overdue"]');
-    const overdueRegistration = overdue.getByRole("button", {
-      name: ar ? "تسجيل" : "Register",
-      exact: true,
-    });
-    await expect(overdueRegistration).toBeVisible();
-    await expect(preview).not.toContainText(
-      ar ? "ثقفث4قف43" : "Oldest due vaccine",
-    );
-    for (const [index, id] of ["following", "later"].entries()) {
-      const row = rows.find((row) => row.id === id)!;
-      await expect(preview).toContainText(ar ? row.nameAr : row.nameEn);
-      await expect(preview).toContainText(`15/07/${2027 + index}`);
-      await summary
-        .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
-        .click();
-      await expect(
-        page.getByRole("dialog").getByRole("heading", {
-          name: ar ? "التطعيم القادم" : "Next vaccination",
-          exact: true,
-        }),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await page
-        .locator(`tr[data-dose-id="${id}"]`)
-        .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
-        .click();
-      const dialog = page.getByRole("dialog");
-      await dialog
-        .getByRole("radio", {
-          name:
-            index === 1
-              ? ar
-                ? "تم أخذ التطعيم داخل العيادة"
-                : "Taken inside the clinic"
-              : ar
-                ? "تم أخذ التطعيم خارج العيادة"
-                : "Taken outside the clinic",
-          exact: true,
-        })
-        .check();
-      if (index === 1) {
-        await dialog
-          .getByLabel(
-            ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine type / trade name",
-            { exact: true },
-          )
-          .fill("Actual product");
-        await dialog
-          .getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true })
-          .fill("LOT-NEXT");
-      }
-      await dialog
-        .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
-        .click();
-      await expect(dialog).toHaveCount(0);
-      await expect(page.locator(`tr[data-dose-id="${id}"]`)).toHaveAttribute(
-        "data-recorded",
-        "true",
-      );
-    }
-    await expect(preview).toContainText(
+    await expect(preview).toHaveText(
       ar
-        ? "لا يوجد تطعيم قادم غير مسجّل الإعطاء"
-        : "No upcoming vaccination remains unrecorded",
+        ? "لم تُسجّل تطعيمات للمريض."
+        : "No vaccinations have been recorded for this patient.",
     );
-    await expect(overdueRegistration).toBeVisible();
-    expect(f.writes).toHaveLength(2);
-    await page.reload();
-    await f.openClinical();
-    await expect(preview).toContainText(
+    await page
+      .locator('tr[data-dose-id="six-a"]')
+      .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("radio", {
+        name: ar ? "تم أخذ التطعيم خارج العيادة" : "Taken outside the clinic",
+        exact: true,
+      })
+      .check();
+    await dialog
+      .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await expect(preview).toHaveText(
       ar
-        ? "لا يوجد تطعيم قادم غير مسجّل الإعطاء"
-        : "No upcoming vaccination remains unrecorded",
+        ? "تطعيم ستة أسابيع أ · أولى · 42 يوم · — · — · —"
+        : "Six week A · First · 42 days · — · — · —",
     );
-    await expect(overdueRegistration).toBeVisible();
+    await summary
+      .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+      .click();
+    await expect(dialog).toHaveAccessibleName(
+      ar
+        ? "آخر تطعيم مسجل للمريض"
+        : "Latest recorded vaccination for this patient",
+    );
+    await expect(dialog.locator("dd")).toHaveText([
+      ar ? "تطعيم ستة أسابيع أ" : "Six week A",
+      ar ? "أولى" : "First",
+      ar ? "42 يوم" : "42 days",
+      "—",
+      "—",
+      "—",
+      "—",
+    ]);
+    await expect(dialog).not.toContainText("Upcoming recommendation");
+    expect(f.writes).toHaveLength(1);
   });
 
   test(`${lang} vaccine enable switch supports keyboard input, cancel and independent save`, async ({
@@ -2350,7 +2321,7 @@ test("vaccination visit history and historical review panels are removed without
   expect(f.writes).toHaveLength(0);
 });
 
-test("next vaccination summary waits for all history pages and hides its candidate on read failure", async ({
+test("latest vaccination summary waits for all history pages and hides its record on read failure", async ({
   page,
 }) => {
   const f = await fixture(page, "en");
@@ -2394,6 +2365,7 @@ test("next vaccination summary waits for all history pages and hides its candida
                 id: "given-two",
                 kind: "vaccination_administration",
                 status: "saved",
+                createdAt: "2026-10-17T09:00:00Z",
                 body: { scheduleDoseId: "two" },
               },
             ]
@@ -2402,6 +2374,7 @@ test("next vaccination summary waits for all history pages and hides its candida
                 id: "old",
                 kind: "vaccination_history",
                 status: "saved",
+                createdAt: "2026-10-16T09:00:00Z",
                 body: { scheduleDoseId: "birth" },
               },
             ],
@@ -2417,7 +2390,7 @@ test("next vaccination summary waits for all history pages and hides its candida
     releasePage();
   }
   await expect(summary.locator(".clinical-summary-preview")).toContainText(
-    "No upcoming vaccination remains unrecorded",
+    "Two month vaccine",
   );
   expect(f.writes).toHaveLength(0);
   fail = true;
@@ -2425,6 +2398,150 @@ test("next vaccination summary waits for all history pages and hides its candida
   await f.openClinical();
   await expect(summary).toContainText("Vaccination history unavailable");
   await expect(summary.locator(".clinical-summary-preview")).toHaveCount(0);
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} vaccination printing filters recorded locations and resets the default on every opening`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({
+      width: lang === "ar" ? 390 : 1440,
+      height: 1000,
+    });
+    const f = await fixture(page, lang),
+      ar = lang === "ar";
+    f.records.push(
+      {
+        id: "clinic-birth",
+        kind: "vaccination_administration",
+        status: "saved",
+        body: { scheduleDoseId: "birth", administrationLocation: "clinic" },
+      },
+      {
+        id: "legacy-clinic",
+        kind: "vaccination_administration",
+        status: "saved",
+        body: JSON.stringify({ scheduleDoseId: "six-a" }),
+      },
+      {
+        id: "outside-dose",
+        kind: "vaccination_history",
+        status: "saved",
+        body: {
+          scheduleDoseId: "six-b",
+          answers: { administrationLocation: "outside" },
+        },
+      },
+    );
+    await f.openClinical();
+    await page.evaluate(() => {
+      const open = window.open;
+      window.open = (...args) => {
+        const popup = open.apply(window, args);
+        if (popup)
+          popup.print = () => {
+            popup.document.documentElement.dataset.printed = "true";
+          };
+        return popup;
+      };
+    });
+    const trigger = page.getByRole("button", {
+      name: ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule",
+      exact: true,
+    });
+    const dialog = page.getByRole("dialog");
+    const clinicOnly = ar ? "داخل العيادة فقط" : "Inside clinic only";
+    const outsideOnly = ar ? "خارج العيادة فقط" : "Outside clinic only";
+    for (const [choice, expectedIds] of [
+      [clinicOnly, ["birth", "six-a"]],
+      [ar ? "الكل" : "All", ["birth", "six-a", "six-b", "two"]],
+      [outsideOnly, ["six-b"]],
+    ] as const) {
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("radio", { name: clinicOnly, exact: true }),
+      ).toBeChecked();
+      if (choice === clinicOnly) {
+        expect(
+          await dialog.evaluate(
+            (element) => element.scrollWidth <= element.clientWidth + 1,
+          ),
+        ).toBe(true);
+        await page.screenshot({
+          path: test.info().outputPath("print-options.png"),
+        });
+      }
+      expect(page.context().pages()).toHaveLength(1);
+      await dialog.getByRole("radio", { name: choice, exact: true }).check();
+      const opened = page.waitForEvent("popup");
+      await dialog
+        .getByRole("button", { name: ar ? "طباعة" : "Print", exact: true })
+        .click();
+      const popup = await opened;
+      await expect(popup.locator("html")).toHaveAttribute(
+        "data-printed",
+        "true",
+      );
+      expect(
+        await popup
+          .locator("tbody tr")
+          .evaluateAll((rows) =>
+            rows.map((row) => row.getAttribute("data-dose-id")),
+          ),
+      ).toEqual(expectedIds);
+      await expect(dialog).toHaveCount(0);
+      await popup.close();
+    }
+    await trigger.click();
+    await dialog.getByRole("radio", { name: outsideOnly, exact: true }).check();
+    await dialog
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(page.context().pages()).toHaveLength(1);
+    await trigger.click();
+    await expect(
+      dialog.getByRole("radio", { name: clinicOnly, exact: true }),
+    ).toBeChecked();
+    expect(f.writes).toHaveLength(0);
+  });
+}
+
+test("vaccination printing prevents empty location selections", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en");
+  f.records.push({
+    id: "unknown-location",
+    kind: "vaccination_history",
+    status: "saved",
+    body: { scheduleDoseId: "birth" },
+  });
+  await f.openClinical();
+  await page
+    .getByRole("button", { name: "Print vaccination schedule", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("status")).toContainText(
+    "No vaccinations match this selection",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Print", exact: true }),
+  ).toBeDisabled();
+  await dialog
+    .getByRole("radio", { name: "Outside clinic only", exact: true })
+    .check();
+  await expect(
+    dialog.getByRole("button", { name: "Print", exact: true }),
+  ).toBeDisabled();
+  await dialog.getByRole("radio", { name: "All", exact: true }).check();
+  await expect(dialog.getByRole("status")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Print", exact: true }),
+  ).toBeEnabled();
+  expect(page.context().pages()).toHaveLength(1);
+  expect(f.writes).toHaveLength(0);
 });
 
 test("vaccination printing handles blocked popups without changing records", async ({
@@ -2438,9 +2555,13 @@ test("vaccination printing handles blocked popups without changing records", asy
   await page
     .getByRole("button", { name: "Print vaccination schedule", exact: true })
     .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "All", exact: true }).check();
+  await dialog.getByRole("button", { name: "Print", exact: true }).click();
   await expect(page.locator('.toast.error[role="alert"]')).toContainText(
     "Allow pop-ups",
   );
+  await expect(dialog).toBeVisible();
   expect(f.writes).toHaveLength(0);
 });
 
@@ -2546,7 +2667,7 @@ test("missing birth date leaves ages unmatched while explicit administration rem
   await f.openClinical();
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).toContainText("review the patient's birth date");
+  ).toContainText("No vaccinations have been recorded");
   const panel = page.locator("#clinical-tab-panel");
   await expect(panel).toContainText("Age matching is unavailable");
   await expect(panel.locator("tr[data-current]")).toHaveCount(0);

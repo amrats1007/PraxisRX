@@ -1,3 +1,5 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import { useApplicationGate } from "./application-access";
@@ -52,7 +54,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
       saved.sections.familyThread?.thread || null,
     ),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
     [, render] = useState(0),
     mounted = useRef(true),
     live = useRef({ actor, c, patient, receptionAccessPending });
@@ -175,7 +177,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
       threads.reload();
       changed();
     } catch (e) {
-      if (owns()) setError((e as Error).message);
+      if (owns()) reportError(e);
     } finally {
       if (mounted.current) {
         setBusy(false);
@@ -246,7 +248,10 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                 }
               >
                 <label>
-                  {ar ? "جهة اتصال أسرة متحققة" : "Verified family recipient"}
+                  <span>
+                    {ar ? "جهة اتصال أسرة متحققة" : "Verified family recipient"}
+                    <RequiredMark />
+                  </span>
                   <select
                     aria-label={
                       ar ? "جهة اتصال أسرة متحققة" : "Verified family recipient"
@@ -266,8 +271,12 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                   </select>
                 </label>
                 <label>
-                  {ar ? "عنوان المحادثة" : "Conversation title"}
+                  <span>
+                    {ar ? "عنوان المحادثة" : "Conversation title"}
+                    <RequiredMark />
+                  </span>
                   <input
+                    aria-label={ar ? "عنوان المحادثة" : "Conversation title"}
                     placeholder={fieldPlaceholder(
                       ar ? "عنوان المحادثة" : "Conversation title",
                       "text",
@@ -356,7 +365,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
           </Card>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {inlineError && <p role="alert">{inlineError}</p>}
     </section>
   );
 }

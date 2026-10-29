@@ -1,3 +1,4 @@
+import { useOperationFeedback } from "./operation-feedback";
 import { useEffect, useId, useRef, useState } from "react";
 import { GripVertical, LoaderCircle, RefreshCw } from "lucide-react";
 import { ApiError } from "./api";
@@ -126,7 +127,7 @@ export function useReceptionListReorder(options: Options) {
     recovery = !!draft?.versions[`reviewRequired:${stage}`],
     uncertain = attempt?.status === "uncertain";
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError, reportError, inlineError] = useOperationFeedback(),
     [message, setMessage] = useState(""),
     [selection, setSelection] = useState<Selection | null>(null),
     [, render] = useState(0);
@@ -277,7 +278,7 @@ export function useReceptionListReorder(options: Options) {
       delete now.draft!.sections[section];
       now.options.onReload();
       now.app.changed();
-      setMessage(
+      now.app.notify(
         queue
           ? ar
             ? "تم حفظ ترتيب الانتظار."
@@ -292,7 +293,7 @@ export function useReceptionListReorder(options: Options) {
       );
     } catch (failure) {
       if (!owns(current)) return;
-      setError(failureMessage(failure, ar, bookingOrder));
+      reportError(failureMessage(failure, ar, bookingOrder));
       if (current.status !== "uncertain") {
         delete live.current.draft!.attempts[stage];
         delete live.current.draft!.sections[section];
@@ -623,7 +624,7 @@ export function useReceptionListReorder(options: Options) {
                   description
                 )}
               </p>
-              {error && <p role="alert">{error}</p>}
+              {inlineError && <p role="alert">{inlineError}</p>}
               {uncertain && (
                 <button
                   type="button"

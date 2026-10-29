@@ -1,3 +1,4 @@
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useState, useEffect } from "react";
 import { field, list, parse, type Row } from "./api";
@@ -5,7 +6,7 @@ import { CommandForm, Field, useApp } from "./ui";
 import { usePatientMatches, PatientIdentity } from "./patient-search";
 import { PatientBirthFields, patientBirthPayload } from "./patient-birth";
 import { PatientNationalIdField } from "./patient-national-id";
-import { Pencil } from "lucide-react";
+
 import {
   PatientRegistrationFields,
   contactHasDetails,
@@ -97,9 +98,6 @@ export function PatientDemographics({
         onCancel?.();
       }}
       className={registrationLayout ? "patient-demographics-registration" : ""}
-      submitIcon={
-        registrationLayout ? <Pencil size={17} aria-hidden="true" /> : undefined
-      }
       editFirst={editFirst}
       editKey={patient?.id + ":" + patient?.version}
       key={`${patient?.id}:${cancelEpoch}`}
@@ -265,8 +263,12 @@ export function PatientDemographics({
               <div className="clinical-history-row" key={index}>
                 {["name", "phone", "relationship", "address"].map((key) => (
                   <label className="field" key={key}>
-                    <span>{t(key)}</span>
+                    <span>
+                      {t(key)}
+                      <RequiredMark required={key === "name"} />
+                    </span>
                     <input
+                      aria-label={t(key)}
                       placeholder={fieldPlaceholder(
                         t(key),
                         key === "phone" ? "tel" : "text",

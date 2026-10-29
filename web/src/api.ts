@@ -146,9 +146,10 @@ export function backgroundRead<T = any>(path: string): Promise<T> {
     background: true,
   });
 }
-export async function download(path: string, filename: string) {
+export async function fileBlob(path: string, signal?: AbortSignal) {
   return withDataLoading(async () => {
     const res = await fetch("/api/v1" + path, {
+      signal,
       credentials: "include",
       cache: "no-store",
       headers: { "Accept-Language": language },
@@ -171,13 +172,16 @@ export async function download(path: string, filename: string) {
         data.error?.requestId,
       );
     }
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return res.blob();
   });
+}
+export async function download(path: string, filename: string) {
+  const url = URL.createObjectURL(await fileBlob(path));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function preview(path: string, body: unknown) {
   return withDataLoading(async () => {

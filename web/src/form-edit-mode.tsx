@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { ActionButton } from "./action-button";
 import {
   useApplicationMutation,
   useApplicationMinimum,
@@ -58,13 +58,14 @@ export function FormEditButton({
   const record = useFormRecordState();
   if (record?.closed || application.state?.closed) return null;
   return (
-    <button
+    <ActionButton
+      action="edit"
       type="button"
       className={className}
       disabled={disabled || !applicationWritable}
       onClick={onClick}
     >
-      <Pencil size={17} aria-hidden="true" /> {lang === "ar" ? "تعديل" : "Edit"}
-    </button>
+      {lang === "ar" ? "تعديل" : "Edit"}
+    </ActionButton>
   );
 }

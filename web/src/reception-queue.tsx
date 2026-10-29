@@ -1,4 +1,5 @@
 import { emptyDataText } from "./i18n";
+import { ActionButton } from "./action-button";
 import { useRegistrationSources } from "./registration-sources";
 import {
   receptionLabel,
@@ -401,24 +402,27 @@ export function QueuePanel({
     const actionButton = (item: (typeof visitActions)[number]) => {
       const { action, ar, en, Icon } = item;
       const label = lang === "ar" ? ar : en;
-      return (
-        <button
-          key={action}
-          type="button"
-          className={`reception-menu-action${action === "cancel" ? " reception-icon-action-danger" : ""}`}
-          aria-label={label}
-          data-tooltip={label}
-          disabled={
-            receptionAccessPending ||
-            (row.status === "cancelled" &&
-              action !== "edit" &&
-              action !== "refund") ||
-            (action === "refund" && !receptionRefundPaid(row)) ||
-            (row.status === "post_consultation" && action === "measurements") ||
-            (action === "cancel" && row.status !== "waiting")
-          }
-          onClick={() => onAction?.(row, action)}
-        >
+      const props = {
+        type: "button" as const,
+        className: `reception-menu-action${action === "cancel" ? " reception-icon-action-danger" : ""}`,
+        "aria-label": label,
+        "data-tooltip": label,
+        disabled:
+          receptionAccessPending ||
+          (row.status === "cancelled" &&
+            action !== "edit" &&
+            action !== "refund") ||
+          (action === "refund" && !receptionRefundPaid(row)) ||
+          (row.status === "post_consultation" && action === "measurements") ||
+          (action === "cancel" && row.status !== "waiting"),
+        onClick: () => onAction?.(row, action),
+      };
+      return action === "edit" || action === "cancel" ? (
+        <ActionButton key={action} action={action} {...props}>
+          <span>{label}</span>
+        </ActionButton>
+      ) : (
+        <button key={action} {...props}>
           <Icon size={18} aria-hidden="true" />
           <span>{label}</span>
         </button>

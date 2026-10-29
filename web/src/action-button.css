@@ -1,0 +1,52 @@
+/* One visual contract for record actions in every workspace and dialog. */
+:root button.system-action {
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--action-height);
+  padding: 8px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-action);
+  font-weight: 600;
+  line-height: var(--line-control);
+  text-decoration: none;
+  box-shadow: none;
+  filter: none;
+}
+:root button.system-action.primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-primary);
+}
+:root button.system-action:hover:not(:disabled) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+:root button.system-action.primary:hover:not(:disabled) {
+  background: var(--teal);
+  filter: brightness(0.95);
+}
+:root button.system-action:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+:root button.system-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+:root button.system-action > svg {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  color: currentColor;
+}
+:root button.system-action-icon {
+  flex-shrink: 0;
+  width: var(--action-height);
+  height: var(--action-height);
+  padding: 0;
+}

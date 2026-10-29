@@ -265,7 +265,11 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 				where += " AND visit_id=?"
 				args = append(args, visit)
 			}
-			out, err := pageRows(w, r, s.E.DB, "SELECT "+orderCols+" FROM test_orders WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
+			columns := orderCols
+			if !guardian {
+				columns += ",COALESCE((SELECT COALESCE(NULLIF(v.arrived_at,''),v.created_at) FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_date"
+			}
+			out, err := pageRows(w, r, s.E.DB, "SELECT "+columns+" FROM test_orders WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {
 				for _, x := range out {
 					delete(x, "restricted")
@@ -480,10 +484,14 @@ func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action str
 				return nil, err
 			}
 		case "cancel":
-			if status != "ordered" || !required(in.Reason) {
+			if status != "ordered" {
 				return nil, core.E("conflict", 409)
 			}
-			if _, err := tx.ExecContext(ctx, "UPDATE test_orders SET status='cancelled',instructions=instructions||?,version=version+1 WHERE id=?", "\nCancellation: "+in.Reason, id); err != nil {
+			note := ""
+			if required(in.Reason) {
+				note = "\nCancellation: " + in.Reason
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE test_orders SET status='cancelled',instructions=instructions||?,version=version+1 WHERE id=?", note, id); err != nil {
 				return nil, err
 			}
 		}

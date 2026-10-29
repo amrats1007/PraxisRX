@@ -1,3 +1,6 @@
+import { useOperationFeedback } from "./operation-feedback";
+import { ActionButton } from "./action-button";
+import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   AdministrationEditorLayout,
@@ -14,11 +17,9 @@ import {
   ClipboardList,
   DoorOpen,
   HeartPulse,
-  LoaderCircle,
   Link2,
   Plus,
   Ruler,
-  Save,
   ScanFace,
   SlidersHorizontal,
   Trash2,
@@ -115,7 +116,7 @@ export function VitalsSettings({
   );
   const [fixedDetailKey, setFixedDetailKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false);
   const edit = useFormEditMode(
     version > 0 || original.length > 0,
@@ -300,9 +301,7 @@ export function VitalsSettings({
       notify(ar ? "تم حفظ القياسات" : "Measurements saved");
       changed();
     } catch (failure) {
-      const message = (failure as Error).message;
-      setError(message);
-      notify(message, true);
+      reportError(failure);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -535,8 +534,12 @@ export function VitalsSettings({
           return (
             <div className="vitals-settings-choice" key={option.value}>
               <label className="field">
-                <span>{ar ? "الخيار بالعربية" : "Arabic option"}</span>
+                <span>
+                  {ar ? "الخيار بالعربية" : "Arabic option"}
+                  <RequiredMark />
+                </span>
                 <input
+                  aria-label={ar ? "الخيار بالعربية" : "Arabic option"}
                   placeholder={fieldPlaceholder(
                     ar ? "الخيار بالعربية" : "Arabic option",
                     "text",
@@ -558,8 +561,12 @@ export function VitalsSettings({
                 />
               </label>
               <label className="field">
-                <span>{ar ? "الخيار بالإنجليزية" : "English option"}</span>
+                <span>
+                  {ar ? "الخيار بالإنجليزية" : "English option"}
+                  <RequiredMark />
+                </span>
                 <input
+                  aria-label={ar ? "الخيار بالإنجليزية" : "English option"}
                   placeholder={fieldPlaceholder(
                     ar ? "الخيار بالإنجليزية" : "English option",
                     "text",
@@ -908,8 +915,12 @@ export function VitalsSettings({
                     ],
                   ].map(([key, label, direction]) => (
                     <label className="field" key={key}>
-                      <span>{label}</span>
+                      <span>
+                        {label}
+                        <RequiredMark />
+                      </span>
                       <input
+                        aria-label={label}
                         placeholder={fieldPlaceholder(label, "text")}
                         name={key}
                         dir={direction}
@@ -1112,8 +1123,12 @@ export function VitalsSettings({
                               ],
                             ].map(([key, label, direction]) => (
                               <label className="field" key={key}>
-                                <span>{label}</span>
+                                <span>
+                                  {label}
+                                  <RequiredMark />
+                                </span>
                                 <input
+                                  aria-label={label}
                                   placeholder={fieldPlaceholder(label, "text")}
                                   name={"linked-" + index + "-" + key}
                                   dir={direction}
@@ -1231,9 +1246,9 @@ export function VitalsSettings({
             )}
           </section>
         </AdministrationEditorLayout>
-        {error && (
+        {inlineError && (
           <p className="vitals-settings-error" role="alert">
-            {error}
+            {inlineError}
           </p>
         )}
         <footer className="form-actions admin-form-actions vitals-settings-actions">
@@ -1250,26 +1265,24 @@ export function VitalsSettings({
           ) : (
             (dirty || !edit.locked) && (
               <>
-                <button
+                <ActionButton
+                  action="save"
+                  busy={busy}
                   type="submit"
                   className="primary"
                   disabled={unavailable || !dirty}
                 >
-                  {busy ? (
-                    <LoaderCircle
-                      size={18}
-                      className="spin"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Save size={18} aria-hidden="true" />
-                  )}
                   {ar ? "حفظ" : "Save"}
-                </button>
+                </ActionButton>
                 {edit.saved && (
-                  <button type="button" onClick={cancel} disabled={busy}>
+                  <ActionButton
+                    action="cancel"
+                    type="button"
+                    onClick={cancel}
+                    disabled={busy}
+                  >
                     {ar ? "إلغاء" : "Cancel"}
-                  </button>
+                  </ActionButton>
                 )}
               </>
             )

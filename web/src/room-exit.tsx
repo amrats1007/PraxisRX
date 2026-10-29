@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { useState, type ReactNode } from "react";
 import type { Row } from "./api";
 import Modal from "./modal";
@@ -108,9 +109,13 @@ export function RoomExitAction({
             }}
           />
           <div className="reception-dialog-footer">
-            <button type="button" onClick={() => setOpen(false)}>
+            <ActionButton
+              action="cancel"
+              type="button"
+              onClick={() => setOpen(false)}
+            >
               {ar ? "إلغاء" : "Cancel"}
-            </button>
+            </ActionButton>
             <div ref={setSubmitTarget} />
           </div>
         </Modal>

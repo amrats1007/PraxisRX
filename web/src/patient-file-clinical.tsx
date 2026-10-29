@@ -40,9 +40,9 @@ export const patientClinicalTabs = (
     icon: FilePenLine,
   },
   { id: "growth", label: ar ? "النمو" : "Growth", icon: BarChart3 },
-  { id: "prescription", label: ar ? "الروشتة" : "Prescription", icon: Pill },
   { id: "vaccine", label: t("vaccine"), icon: Syringe },
   { id: "test", label: ar ? "الفحوصات" : "Tests", icon: Stethoscope },
+  { id: "prescription", label: ar ? "الروشتة" : "Prescription", icon: Pill },
   { id: "followup", label: t("followup"), icon: CalendarDays },
 ];
 

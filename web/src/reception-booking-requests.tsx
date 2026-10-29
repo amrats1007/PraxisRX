@@ -1,3 +1,4 @@
+import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import {
@@ -30,7 +31,7 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
     [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<ReceptionBookingRequest | null>(null),
-    [notice, setNotice] = useState("");
+    setNotice = useOperationNotice();
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
@@ -123,12 +124,7 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
           />
         </label>
       </div>
-      {notice && (
-        <p role="status" className="reception-request-notice">
-          <CheckCircle2 size={18} aria-hidden="true" />
-          {notice}
-        </p>
-      )}
+
       <State
         resource={{
           error: requests.error,

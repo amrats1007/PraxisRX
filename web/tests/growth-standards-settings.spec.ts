@@ -435,9 +435,14 @@ test("an unconfirmed save retains the entered table and requires review before r
   await cell.fill("12.2");
   f.failSave();
   await f.panel.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(f.panel.getByRole("alert")).toContainText(
-    "could not be confirmed",
-  );
+  await expect(page.locator(".toast")).toContainText("could not be confirmed");
+  await expect(f.panel.getByRole("alert")).toHaveCount(0);
+  await expect(
+    f.panel.getByRole("button", {
+      name: "Reload current settings",
+      exact: true,
+    }),
+  ).toBeEnabled();
   await expect(cell).toHaveValue("12.2");
   await expect(
     f.panel.getByRole("button", { name: "Save", exact: true }),

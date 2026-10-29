@@ -1,3 +1,4 @@
+import { ActionButton } from "./action-button";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -32,7 +33,6 @@ export function CertificateRenewal({
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [completed, setCompleted] = useState<HealthCertificate | null>(null);
   const inFlight = useRef(false);
   const command = useRef<{ revision: string; key: string } | null>(null);
   const active = useRef(true);
@@ -98,6 +98,9 @@ export function CertificateRenewal({
         ]);
     }
   };
+  useEffect(() => {
+    if (changed && !error) notify(errorText("certificate_changed"), true);
+  }, [changed, error]);
   const close = () => {
     if (!inFlight.current) setConfirmation(null);
   };
@@ -137,12 +140,14 @@ export function CertificateRenewal({
       )
         throw new ApiError("invalid_response", "");
     } catch (failure) {
-      if (active.current)
-        setError(
+      if (active.current) {
+        const code =
           failure instanceof ApiError
             ? failure.code
-            : "certificate_renewal_failed",
-        );
+            : "certificate_renewal_failed";
+        setError(code);
+        notify(errorText(code), true);
+      }
       return;
     } finally {
       inFlight.current = false;
@@ -150,7 +155,6 @@ export function CertificateRenewal({
     }
     if (!active.current) return;
     // The command is complete. A later status-read failure cannot undo this result.
-    setCompleted(result);
     setConfirmation(null);
     notify(
       `${text(["تم تجديد الشهادة. تنتهي في", "Certificate renewed. Expires at"])} ${date(result.notAfter)}`,
@@ -184,20 +188,6 @@ export function CertificateRenewal({
           ])}
         </p>
       )}
-      {completed && (
-        <div className="certificate-renewal-result" role="status">
-          <CheckCircle2 size={18} aria-hidden="true" />
-          <p>
-            <strong>{text(["تم تجديد الشهادة", "Certificate renewed"])}</strong>
-            <span>
-              {text(["تاريخ الانتهاء", "Expires at"])}:{" "}
-              <time dateTime={completed.notAfter}>
-                {date(completed.notAfter)}
-              </time>
-            </span>
-          </p>
-        </div>
-      )}
       {allowed && confirmation && (
         <Modal
           title={text(["تجديد شهادة الاتصال الآمن", "Renew TLS certificate"])}
@@ -206,10 +196,15 @@ export function CertificateRenewal({
           className="certificate-renewal-dialog"
           footer={
             <div className="certificate-renewal-footer">
-              <button type="button" onClick={close} disabled={pending}>
+              <ActionButton
+                action="cancel"
+                type="button"
+                onClick={close}
+                disabled={pending}
+              >
                 {text(["إلغاء", "Cancel"])}
-              </button>
-              {!!error && (
+              </ActionButton>
+              {!!(error || changed) && (
                 <button
                   type="button"
                   onClick={onRefresh}
@@ -271,12 +266,6 @@ export function CertificateRenewal({
                 "You are offline. Reconnect to the server before confirming renewal.",
               ])}
             </p>
-          )}
-          {(error || changed) && (
-            <div className="certificate-renewal-error" role="alert">
-              <AlertCircle size={18} aria-hidden="true" />
-              <p>{errorText(requiresReview ? "certificate_changed" : error)}</p>
-            </div>
           )}
           {pending && (
             <p role="status">

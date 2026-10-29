@@ -1,3 +1,4 @@
+import { useOperationFeedback } from "./operation-feedback";
 import { useEffect, useId, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { api, parse, download, type Row } from "./api";
@@ -108,7 +109,7 @@ function PrescriptionEditor({
   const [templateId, setTemplateId] = useState(body.templateId || ""),
     [ready, setReady] = useState("");
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError, reportError, inlineError] = useOperationFeedback();
   const [artifact, setArtifact] = useState<Row | null>(null),
     [printURL, setPrintURL] = useState("");
   const [editing, setEditing] = useState<boolean>(!current || !!cached),
@@ -199,7 +200,7 @@ function PrescriptionEditor({
       });
       setPrintURL(printURL);
     } catch (e) {
-      setError((e as Error).message);
+      reportError(e);
     } finally {
       printing.current = false;
       setBusy(false);
@@ -208,9 +209,9 @@ function PrescriptionEditor({
   return (
     <div className="prescription-workspace">
       <div className="prescription-editor">
-        {error && (
+        {inlineError && (
           <p role="alert" className="callout">
-            {error}
+            {inlineError}
           </p>
         )}
         <State resource={catalog}>{null}</State>

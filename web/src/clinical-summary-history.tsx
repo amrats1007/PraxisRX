@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { type Row } from "./api";
 import { LocalizedDateTime } from "./localized-date-time";
 import { State, useApp, type useResource } from "./ui";
-import Modal from "./modal";
+import { ClinicalDetailsModal } from "./clinical-details-modal";
 
 export type SummaryHistoryResource = ReturnType<typeof useResource<Row[]>>;
 
@@ -80,12 +80,12 @@ export function ClinicalSummaryHistory({
         </button>
       )}
       {opened && (
-        <Modal
+        <ClinicalDetailsModal
           id={id}
           title={label}
           titleIcon={titleIcon}
           closeLabel={ar ? "إغلاق" : "Close"}
-          className="clinical-summary-dialog clinical-summary-history-dialog"
+          className="clinical-summary-history-dialog"
           onClose={() => setOpened(false)}
         >
           <State
@@ -111,7 +111,7 @@ export function ClinicalSummaryHistory({
               ))}
             </div>
           </State>
-        </Modal>
+        </ClinicalDetailsModal>
       )}
     </>
   );

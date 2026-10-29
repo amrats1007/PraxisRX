@@ -115,14 +115,13 @@ for (const lang of ["ar", "en"] as const) {
       permissions: ["results.create", "results.capture", "clinical.read"],
       restricted: true,
     });
-    const text = page.getByLabel(
-      lang === "ar" ? "النتيجة المستلمة" : "Received result",
-      { exact: true },
-    );
+    const text = page.getByLabel(lang === "ar" ? "النتيجة" : "Result", {
+      exact: true,
+    });
     await text.fill("Initial result");
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "حفظ النتيجة" : "Save result",
+        name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
       })
       .click();
@@ -137,7 +136,7 @@ for (const lang of ["ar", "en"] as const) {
     await text.fill("Corrected result");
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "حفظ النتيجة" : "Save result",
+        name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
       })
       .click();

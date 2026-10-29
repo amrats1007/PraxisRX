@@ -313,7 +313,11 @@
 }
 @media (pointer: coarse) {
   .reception-app-panel
-    :is(button, input:not([type="checkbox"]):not([type="radio"]), select) {
+    :is(
+      button:not(.system-action),
+      input:not([type="checkbox"]):not([type="radio"]),
+      select
+    ) {
     min-height: var(--control-height);
   }
 }
