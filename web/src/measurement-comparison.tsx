@@ -7,12 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  PersonStanding,
-  Table2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
 import { useApp, useResource } from "./ui";
@@ -29,6 +24,7 @@ import {
   comparisonVisits,
 } from "./measurement-comparison-model";
 import { useMeasurementComparisonData } from "./measurement-comparison-data";
+import { MeasurementPostureIcon } from "./measurement-posture-icon";
 import "./measurement-comparison.css";
 import {
   measurementUnitLabel,
@@ -294,24 +290,6 @@ function ComparisonContent({
                             field.key === "height" && cell.text !== "—"
                               ? comparisonObservations(row).height?.posture
                               : undefined;
-                          const posture =
-                            savedPosture === "standing"
-                              ? "standing"
-                              : savedPosture === "recumbent" ||
-                                  savedPosture === "lying"
-                                ? "recumbent"
-                                : undefined;
-                          const postureLabel =
-                            (ar
-                              ? "وضع قياس الطول: "
-                              : "Height measurement position: ") +
-                            (posture === "standing"
-                              ? ar
-                                ? "واقف"
-                                : "Standing"
-                              : ar
-                                ? "مستلقي"
-                                : "Lying");
                           return (
                             <td key={field.key}>
                               <span className="measurement-comparison-value">
@@ -320,21 +298,9 @@ function ComparisonContent({
                                   {cell.unit &&
                                     " " + measurementUnitLabel(cell.unit, lang)}
                                 </span>
-                                {posture && (
-                                  <span
-                                    className="measurement-posture-icon"
-                                    data-posture={posture}
-                                    data-tooltip={postureLabel}
-                                    role="img"
-                                    aria-label={postureLabel}
-                                    tabIndex={0}
-                                  >
-                                    <PersonStanding
-                                      size={16}
-                                      aria-hidden="true"
-                                    />
-                                  </span>
-                                )}
+                                <MeasurementPostureIcon
+                                  posture={savedPosture}
+                                />
                               </span>
                             </td>
                           );

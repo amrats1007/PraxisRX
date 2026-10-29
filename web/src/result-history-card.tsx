@@ -22,6 +22,7 @@ export function ResultHistoryCard({
   compact = true,
   clinical = false,
   visitSymbol,
+  headingActions,
 }: {
   title: string;
   status?: string;
@@ -32,6 +33,7 @@ export function ResultHistoryCard({
   compact?: boolean;
   clinical?: boolean;
   visitSymbol?: ">" | "<";
+  headingActions?: ReactNode;
 }) {
   if (!compact)
     return (
@@ -82,6 +84,7 @@ export function ResultHistoryCard({
             <span className="visit-results-meta">{meta}</span>
           </span>
           {status && <span className="visit-result-status">{status}</span>}
+          {headingActions}
           <ChevronDown
             className="visit-result-chevron"
             size={18}

@@ -230,11 +230,12 @@ func (p *clientPresentation) paint(dc uintptr) {
 		versionBounds.Left = titleBounds.Right + int32(p.px(12))
 	}
 	p.drawText(dc, title, titleBounds, p.titleFont(), p.colors.Navy, flags)
-	if versionInk, err := installerui.MeasureInk(platform.ProductVersion, p.latinSmall, int(versionBounds.Right-versionBounds.Left), flags&^0x20000); err == nil && titleErr == nil {
+	versionText := clientText(p.lang, "versionLabel") + " " + platform.ProductVersion
+	if versionInk, err := installerui.MeasureInk(versionText, p.smallFont(), int(versionBounds.Right-versionBounds.Left), flags); err == nil && titleErr == nil {
 		r := installerui.TextRect(int(versionBounds.Left), p.px(112)+(titleInk.VisibleHeight()-versionInk.VisibleHeight())/2, int(versionBounds.Right-versionBounds.Left), versionInk)
 		versionBounds = clientRect(r)
 	}
-	p.drawText(dc, platform.ProductVersion, versionBounds, p.latinSmall, p.colors.Muted, flags&^0x20000)
+	p.drawText(dc, versionText, versionBounds, p.smallFont(), p.colors.Muted, flags)
 	subtitle := clientText(p.lang, "subtitle")
 	subtitleBounds := p.measuredLineRect(dc, subtitle, p.box(24, 142, 802, 25), p.smallFont())
 	if ink, err := installerui.MeasureInk(subtitle, p.smallFont(), int(subtitleBounds.Right-subtitleBounds.Left), flags); err == nil && titleErr == nil {
@@ -250,7 +251,18 @@ func (p *clientPresentation) paint(dc uintptr) {
 		shadow.Bottom += int32(p.px(2))
 		shadowColor := clientBlend(p.colors.Background, p.colors.Navy, 14)
 		p.rounded(dc, shadow, 12, shadowColor, shadowColor)
-		p.rounded(dc, card, 12, p.colors.Surface, p.colors.Border)
+		p.rounded(dc, card, 14, p.colors.Surface, clientBlend(p.colors.Surface, p.colors.Border, 170))
+	}
+	for _, section := range []struct {
+		x, y   int
+		symbol string
+	}{{770, 192, "host"}, {384, 192, "shield"}, {770, 332, "network"}} {
+		icon := p.box(section.x, section.y, 32, 32)
+		p.rounded(dc, icon, 10, p.colors.Soft, p.colors.Soft)
+		p.drawSymbol(dc, icon, section.symbol, p.colors.Teal)
+	}
+	for _, value := range []clientRect{p.box(442, 232, 360, 54), p.box(48, 232, 368, 54)} {
+		p.rounded(dc, value, 9, p.colors.Disabled, clientBlend(p.colors.Surface, p.colors.Border, 100))
 	}
 	for _, heading := range []struct {
 		key    string
@@ -258,9 +270,9 @@ func (p *clientPresentation) paint(dc uintptr) {
 		font   uintptr
 		color  uint32
 	}{
-		{"host", p.box(442, 194, 360, 30), p.headingFont(), p.colors.Navy},
-		{"fingerprint", p.box(48, 194, 368, 30), p.labelFont(), p.colors.Muted},
-		{"network", p.box(48, 334, 754, 28), p.headingFont(), p.colors.Navy},
+		{"host", p.box(442, 194, 322, 30), p.labelFont(), p.colors.Navy},
+		{"fingerprint", p.box(48, 194, 330, 30), p.labelFont(), p.colors.Navy},
+		{"network", p.box(48, 334, 714, 28), p.headingFont(), p.colors.Navy},
 	} {
 		text := clientText(p.lang, heading.key)
 		p.drawText(dc, text, p.measuredLineRect(dc, text, heading.bounds, heading.font), heading.font, heading.color, flags)
@@ -278,6 +290,17 @@ func (p *clientPresentation) paint(dc uintptr) {
 		p.drawText(dc, text, p.networkLabelRect(dc, text, 48, 400, 754, 432), p.labelFont(), p.colors.Muted, flags)
 	}
 	p.rounded(dc, p.box(24, 616, 802, 40), 10, p.colors.Soft, p.colors.Border)
+	statusKind := "info"
+	if p.statusKey == "complete" || p.statusKey == "removeComplete" {
+		statusKind = "success"
+	} else if p.statusKey == "failed" {
+		statusKind = "error"
+	}
+	accent, symbol := p.noticeAppearance(statusKind, false)
+	p.drawSymbol(dc, p.box(782, 620, 28, 28), symbol, accent)
+	footer := clientRect{Top: p.px32(660), Right: bounds.Right, Bottom: bounds.Bottom}
+	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&footer)), p.surface)
+	p.line(dc, 0, p.px(660), p.px(clientWidth), p.px(660), p.colors.Border, 1)
 }
 
 func (p *clientPresentation) drawBrand(dc uintptr) {

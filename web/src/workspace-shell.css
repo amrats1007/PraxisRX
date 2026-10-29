@@ -540,15 +540,13 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
 .clinical-workflow-tabs.tabs {
   display: flex;
   align-items: stretch;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
+  overflow: visible;
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   background: color-mix(in srgb, var(--bg) 48%, var(--surface));
   padding: 8px;
-  scroll-padding-inline: 8px;
   margin: 0;
 }
 .guardian-record-tabs > div {
@@ -562,13 +560,14 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   justify-content: center;
   gap: 8px;
   min-height: 46px;
+  max-width: 100%;
   border: 1px solid transparent;
   border-radius: 10px;
   padding: 8px 12px;
   font-size: var(--font-size-action);
   font-weight: 600;
   line-height: var(--line-label);
-  white-space: nowrap;
+  white-space: normal;
   color: var(--muted);
   background: transparent;
   flex: 1 0 auto;
@@ -705,7 +704,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
 }
 @media (max-width: 700px) {
   .clinical-workflow-tabs.tabs button {
-    flex: 0 0 auto;
     min-height: 48px;
     padding: 8px 10px;
   }

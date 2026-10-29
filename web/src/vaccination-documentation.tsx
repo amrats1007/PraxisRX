@@ -349,7 +349,7 @@ export function VaccinationFields({
               disabled={body.scheduleConfirmation === true}
               onChange={(e) => template(e.target.value)}
             >
-              <option value="">
+              <option value="" data-field-placeholder="true">
                 {fieldPlaceholder(
                   ar
                     ? "اختر من جدول التطعيمات"

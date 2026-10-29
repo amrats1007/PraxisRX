@@ -453,7 +453,7 @@ export function PatientMerge() {
                           })
                         }
                       >
-                        <option value="">
+                        <option value="" data-field-placeholder="true">
                           {ar ? "اختر القرار" : "Choose decision"}
                         </option>
                         <option value="retain-source">

@@ -141,7 +141,7 @@
   font-weight: 400;
   line-height: var(--line-label);
 }
-[dir="ltr"] .staff-home button > svg:last-child {
+[dir="ltr"] .staff-home button > svg.lucide-arrow-left:last-child {
   transform: scaleX(-1);
 }
 @media (max-width: 850px) {

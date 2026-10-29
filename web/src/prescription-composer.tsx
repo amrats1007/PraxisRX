@@ -362,7 +362,9 @@ function PrescriptionEditor({
                   setPrintURL("");
                 }}
               >
-                <option value="">{ar ? "اختر القالب" : "Choose layout"}</option>
+                <option value="" data-field-placeholder="true">
+                  {ar ? "اختر القالب" : "Choose layout"}
+                </option>
                 {published.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}

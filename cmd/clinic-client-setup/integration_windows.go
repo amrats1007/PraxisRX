@@ -49,7 +49,7 @@ func (w *wizard) language() string {
 
 func (w *wizard) confirm(owner uintptr, body, details string, destructive bool) error {
 	accepted, err := showClientDialog(owner, w.presentation, clientDialogRequest{
-		Title: clientText(w.language(), "confirmHeading"), Body: clientText(w.language(), body), Details: details,
+		Title: clientText(w.language(), clientConfirmationHeading(body)), Body: clientText(w.language(), body), Details: details,
 		Action: clientText(w.language(), "confirm"), Cancel: clientText(w.language(), "cancel"), Kind: "confirm", Destructive: destructive,
 	})
 	if err != nil {
@@ -123,6 +123,12 @@ func (w *wizard) readyStatus() string {
 
 func (w *wizard) setStatus(key string) {
 	w.statusKey = key
+	if w.presentation != nil {
+		w.presentation.statusKey = key
+		if w.window != 0 {
+			user.NewProc("InvalidateRect").Call(w.window, 0, 0)
+		}
+	}
 	if w.status != 0 {
 		setText.Call(w.status, uintptr(unsafe.Pointer(wide(clientText(w.language(), key)))))
 	}
@@ -372,7 +378,7 @@ func (w *wizard) attempt(removing bool) {
 		w.showError(err)
 		return
 	}
-	_, dialogErr := showClientDialog(w.window, w.presentation, clientDialogRequest{Title: clientText(w.language(), "infoHeading"), Body: clientText(w.language(), clientOperationStatus(nil, removing)), Action: clientText(w.language(), "ok"), Kind: "info"})
+	_, dialogErr := showClientDialog(w.window, w.presentation, clientDialogRequest{Title: clientText(w.language(), "successHeading"), Body: clientText(w.language(), clientOperationStatus(nil, removing)), Action: clientText(w.language(), "ok"), Kind: "success"})
 	if dialogErr != nil {
 		w.showError(dialogErr)
 	}
@@ -401,13 +407,14 @@ func (w *wizard) changeDPI(hwnd uintptr, requested int, suggested uintptr) error
 	w.presentation = p
 	w.rebuildPresentation()
 	old.close()
-	rect := clientRect{Left: work.Left + 16, Top: work.Top + 16}
-	if suggested != 0 {
-		clientMoveMemory.Call(uintptr(unsafe.Pointer(&rect)), suggested, unsafe.Sizeof(rect))
-	}
 	width, height := p.px(clientWidth)+fw, p.px(clientHeight)+fh
-	x := max(int(work.Left), min(int(rect.Left), int(work.Right)-width))
-	y := max(int(work.Top), min(int(rect.Top), int(work.Bottom)-height))
+	x, y := clientCenteredWindowPosition(work, width, height)
+	if suggested != 0 {
+		var rect clientRect
+		clientMoveMemory.Call(uintptr(unsafe.Pointer(&rect)), suggested, unsafe.Sizeof(rect))
+		x = max(int(work.Left), min(int(rect.Left), int(work.Right)-width))
+		y = max(int(work.Top), min(int(rect.Top), int(work.Bottom)-height))
+	}
 	user.NewProc("SetWindowPos").Call(hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0x0014)
 	return p.controlError
 }

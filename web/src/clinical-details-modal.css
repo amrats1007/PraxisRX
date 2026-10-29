@@ -9,7 +9,6 @@
   align-items: flex-start;
   gap: 16px;
   padding: 20px 24px 18px;
-  border-block-start: 3px solid var(--teal);
   border-block-end-color: color-mix(in srgb, var(--border) 60%, transparent);
 }
 .clinical-details-dialog .modal-title-meta {

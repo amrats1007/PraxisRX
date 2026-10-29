@@ -1,3 +1,5 @@
+import { observeNativePlaceholders } from "./native-placeholder";
+
 const placeholderControls = "input[placeholder], textarea[placeholder]";
 
 function alignPlaceholder(element: Element) {
@@ -17,6 +19,7 @@ function alignPlaceholder(element: Element) {
 // Cover every workspace and portal, including dialogs mounted outside the root.
 // Observe only new controls and hint changes, never typing or stored form values.
 export function observePlaceholderAlignment(page: Document = document) {
+  const stopNativeHints = observeNativePlaceholders(page);
   page.querySelectorAll(placeholderControls).forEach(alignPlaceholder);
   const observer = new MutationObserver((changes) => {
     for (const change of changes) {
@@ -37,5 +40,8 @@ export function observePlaceholderAlignment(page: Document = document) {
     attributes: true,
     attributeFilter: ["placeholder"],
   });
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    stopNativeHints();
+  };
 }

@@ -19,8 +19,8 @@ func clientFieldsFor(lang string) []clientField {
 	fields := []clientField{
 		{3, "BUTTON", "language", 0x10000, 24, 23, 42, 42},
 		{4, "BUTTON", "theme", 0x10000, 78, 23, 42, 42},
-		{101, "EDIT", "", 0x800 | 0x80, 442, 238, 360, 32},
-		{102, "EDIT", "", 0x800 | 4, 48, 234, 368, 48},
+		{101, "EDIT", "", 0x800 | 0x80, 456, 247, 332, 24},
+		{102, "EDIT", "", 0x800 | 4, 62, 240, 340, 38},
 		{9, "BUTTON", "manual", 3 | 0x10000 | 0x0220, 48, 368, 754, 32},
 		{10, "COMBOBOX", "", 0x10000 | 0x3 | 0x10 | 0x200 | 0x200000, 442, 428, 360, 48},
 		{11, "EDIT", "", 0x80 | 0x10000, 48, 428, 232, 48},
@@ -28,7 +28,7 @@ func clientFieldsFor(lang string) []clientField {
 		{13, "EDIT", "", 0x80 | 0x10000, 442, 510, 360, 48},
 		{14, "EDIT", "", 0x80 | 0x10000, 48, 510, 368, 48},
 		{107, "EDIT", "", 0x800 | 4 | 0x40, 48, 566, 754, 30},
-		{99, "EDIT", "ready", 0x800 | 4 | 0x40, 48, 619, 754, 34},
+		{99, "EDIT", "ready", 0x800 | 4 | 0x40, 48, 619, 722, 34},
 		{1, "BUTTON", "install", 0x10000, 648, 664, 178, 42},
 		{2, "BUTTON", "remove", 0x10000, 24, 664, 178, 42},
 	}
@@ -77,6 +77,7 @@ func clientFieldsForState(lang string, manual bool, actions clientActionModel) [
 func clientText(lang, key string) string {
 	texts := map[string][2]string{
 		"title":              {"إعداد جهاز العيادة", "Clinic device setup"},
+		"versionLabel":       {"إصدار", "Version"},
 		"subtitle":           {"اربط هذا الجهاز بمضيف العيادة للوصول إلى PraxisRX.", "Connect this device to the clinic host to use PraxisRX."},
 		"tagline":            {"رعاية منظّمة، وسجل آمن.", "Organized care, a secure record."},
 		"badge":              {"جهاز إضافي", "Additional device"},
@@ -111,6 +112,14 @@ func clientText(lang, key string) string {
 		"errorHeading":       {"تعذّر إكمال العملية", "Operation could not finish"},
 		"infoHeading":        {"إعداد جهاز العيادة", "Clinic device setup"},
 		"confirmHeading":     {"تأكيد العملية", "Confirm operation"},
+		"trustHeading":       {"تأكيد هوية العيادة", "Confirm clinic identity"},
+		"staticHeading":      {"تأكيد عنوان الجهاز", "Confirm device address"},
+		"removeHeading":      {"إزالة إعداد جهاز العيادة", "Remove clinic device setup"},
+		"adoptHeading":       {"مراجعة المكونات الموجودة", "Review existing components"},
+		"successHeading":     {"اكتملت العملية بنجاح", "Operation completed successfully"},
+		"detailsHeading":     {"التفاصيل للمراجعة", "Details to review"},
+		"diagnosticHeading":  {"تفاصيل المشكلة", "Problem details"},
+		"close":              {"إغلاق", "Close"},
 		"ok":                 {"حسنًا", "OK"},
 		"cancel":             {"إلغاء", "Cancel"},
 		"confirm":            {"متابعة", "Continue"},
@@ -137,6 +146,13 @@ func clientFingerprintText(value string) string {
 		return value[:32] + "\r\n" + value[32:]
 	}
 	return value
+}
+
+func clientConfirmationHeading(body string) string {
+	if heading := map[string]string{"trustConfirm": "trustHeading", "staticConfirm": "staticHeading", "removeConfirm": "removeHeading", "adoptConfirm": "adoptHeading"}[body]; heading != "" {
+		return heading
+	}
+	return "confirmHeading"
 }
 
 func clientAdapterText(adapters []string, lang string) string {

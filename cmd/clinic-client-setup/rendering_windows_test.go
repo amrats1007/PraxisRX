@@ -241,8 +241,8 @@ func TestClientRenderingArabicLabelsFitMeasuredSlotsAtEveryScale(t *testing.T) {
 				font       uintptr
 				minY, maxY int
 			}{
-				{"host", p.box(442, 194, 360, 30), p.headingFont(), 180, 234},
-				{"fingerprint", p.box(48, 194, 368, 30), p.labelFont(), 180, 234},
+				{"host", p.box(442, 194, 322, 30), p.labelFont(), 180, 232},
+				{"fingerprint", p.box(48, 194, 330, 30), p.labelFont(), 180, 232},
 				{"network", p.box(48, 334, 754, 28), p.headingFont(), 322, 368},
 				{"subtitle", p.box(24, 142, 802, 25), p.smallFont(), 138, 180},
 			} {

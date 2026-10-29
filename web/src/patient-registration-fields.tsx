@@ -135,7 +135,7 @@ export function PatientRegistrationFields({
               }
               onChange={(e) => onChange({ gender: e.target.value })}
             >
-              <option value="" disabled>
+              <option value="" data-field-placeholder="true" disabled>
                 {ar ? "اختر النوع" : "Select gender"}
               </option>
               {["male", "female"].map((value) => (

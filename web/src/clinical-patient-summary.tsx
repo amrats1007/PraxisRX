@@ -7,13 +7,10 @@ import {
   FlaskConical,
   HeartPulse,
   Ruler,
-  Scale,
   ShieldAlert,
-  Stethoscope,
   Syringe,
-  Thermometer,
 } from "lucide-react";
-import { list, parse, type Row } from "./api";
+import { list, type Row } from "./api";
 import { ReceptionPill } from "./reception-record";
 import { hasPermission } from "./workspace-model";
 import { useApp, useResource } from "./ui";
@@ -26,11 +23,11 @@ import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
 import type { SummaryHistoryResource } from "./clinical-summary-history";
 import { summaryMeasurements } from "./clinical-summary-history-model";
 import { ClinicalDetailsModal } from "./clinical-details-modal";
+import { MeasurementPostureIcon } from "./measurement-posture-icon";
 import {
-  formattedMeasurementResult,
-  measurementLabel,
-  measurementLinkedDetails,
-} from "./intake-measurements";
+  clinicalMeasurement,
+  ClinicalMeasurementDetails,
+} from "./clinical-measurement-details";
 
 export function EmptyClinicalPatientSummary() {
   const { lang, t } = useApp();
@@ -163,70 +160,12 @@ export function ClinicalPatientSummary({
     refreshedOrder &&
     refreshedOrder.version > order.version
   );
+  const measurementFields = list(intakeDefinitions.data?.fields);
   const observations = intakeRead
-    ? summaryMeasurements(currentVisit, list(intakeDefinitions.data?.fields))
+    ? summaryMeasurements(currentVisit, measurementFields)
     : [];
-  const measurement = (key: string, value: any) => {
-    const labels: Record<string, [string, string]> = {
-      weight: ["الوزن", "Weight"],
-      height: ["الطول", "Height"],
-      temperature: ["الحرارة", "Temperature"],
-    };
-    const observation =
-      typeof value === "object" && value !== null ? value : { value };
-    const configured = list(intakeDefinitions.data?.fields).find(
-      (field) => field.key === key,
-    );
-    const definition = {
-      key,
-      nameAr: labels[key]?.[0] || t(key),
-      nameEn: labels[key]?.[1] || t(key),
-      ...configured,
-      ...observation,
-    };
-    const linked = measurementLinkedDetails(definition, observation, lang);
-    const valueText = formattedMeasurementResult(
-      definition,
-      observation.value,
-      observation.unit,
-      lang,
-    );
-    return {
-      label: measurementLabel(definition, lang),
-      detail: [valueText, ...linked].join(" · "),
-      text: [
-        valueText,
-        ...measurementLinkedDetails(definition, observation, lang, false),
-      ].join(" · "),
-      title: `${measurementLabel(definition, lang)}: ${valueText}${linked.length ? ` · ${linked.join(" · ")}` : ""}`,
-      Icon:
-        key === "temperature"
-          ? Thermometer
-          : key === "height"
-            ? Ruler
-            : key === "weight"
-              ? Scale
-              : Stethoscope,
-    };
-  };
-  const measurementDetails = (entries: [string, Row][]) => (
-    <dl className="clinical-measurement-details">
-      {entries.map(([key, value]) => {
-        const badge = measurement(key, value);
-        return (
-          <div className="clinical-measurement-detail" key={key}>
-            <dt>
-              <badge.Icon size={17} aria-hidden="true" />
-              {badge.label}
-            </dt>
-            <dd>
-              <bdi dir="auto">{badge.detail}</bdi>
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
+  const measurement = (key: string, value: Row) =>
+    clinicalMeasurement(key, value, measurementFields, lang, t);
   const doctorNote =
     typeof currentVisit?.doctorNote === "string" ? currentVisit.doctorNote : "";
   return (
@@ -311,7 +250,12 @@ export function ClinicalPatientSummary({
                   : emptyDataText(ar, "clinicalVisitMeasurements")
             }
             details={
-              observations.length ? measurementDetails(observations) : undefined
+              observations.length ? (
+                <ClinicalMeasurementDetails
+                  entries={observations}
+                  fields={measurementFields}
+                />
+              ) : undefined
             }
           >
             {observations.length > 0 && (
@@ -324,7 +268,10 @@ export function ClinicalPatientSummary({
                       Icon={badge.Icon}
                       title={badge.title}
                     >
-                      <bdi dir="auto">{badge.text}</bdi>
+                      <span className="measurement-posture-value">
+                        <bdi dir="auto">{badge.text}</bdi>
+                        <MeasurementPostureIcon posture={badge.posture} />
+                      </span>
                     </ReceptionPill>
                   );
                 })}

@@ -144,7 +144,13 @@ export function ClinicalProfile({
     </Card>
   );
 }
-export function ProfileSummary({ profile: p }: { profile: Row }) {
+export function ProfileSummary({
+  profile: p,
+  separateHistoryLabels = false,
+}: {
+  profile: Row;
+  separateHistoryLabels?: boolean;
+}) {
   const { lang, t } = useApp();
   const sectionLabel = (type: "allergies" | "chronic_conditions") =>
     examinationLabel(
@@ -168,6 +174,27 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         : lang === "ar"
           ? "غير معلوم"
           : "Unknown";
+  const historyFields = (p.historyFields || defaultMedicalHistoryFields)
+    .filter((field: Row) => !historySection(field))
+    .map((field: Row) => {
+      const label = examinationLabel(field, lang === "ar");
+      const answer = examinationAnswer(
+        field,
+        historyAnswers(p)[field.id],
+        lang === "ar",
+      );
+      return separateHistoryLabels ? (
+        <div className="medical-history-summary-field" key={field.id}>
+          <strong>{label}</strong>
+          <p dir="auto">{answer}</p>
+        </div>
+      ) : (
+        <p key={field.id}>
+          <strong>{label}: </strong>
+          {answer}
+        </p>
+      );
+    });
   return (
     <>
       <h3 className="medical-history-assessment-heading">
@@ -202,7 +229,7 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         <HeartPulse size={22} aria-hidden="true" />
         {sectionLabel("chronic_conditions")}
       </h4>
-      {p.conditionAssessment !== "recorded" && (
+      {p.conditionAssessment === "none" && (
         <p>
           {sectionLabel("chronic_conditions")}: {status(p.conditionAssessment)}
         </p>
@@ -222,18 +249,11 @@ export function ProfileSummary({ profile: p }: { profile: Row }) {
         <ClipboardList size={22} aria-hidden="true" />
         {lang === "ar" ? "التاريخ المرضي" : "Medical history"}
       </h3>
-      {(p.historyFields || defaultMedicalHistoryFields)
-        .filter((field: Row) => !historySection(field))
-        .map((field: Row) => (
-          <p key={field.id}>
-            <strong>{examinationLabel(field, lang === "ar")}: </strong>
-            {examinationAnswer(
-              field,
-              historyAnswers(p)[field.id],
-              lang === "ar",
-            )}
-          </p>
-        ))}
+      {separateHistoryLabels ? (
+        <div className="medical-history-summary-fields">{historyFields}</div>
+      ) : (
+        historyFields
+      )}
       <HistoryArchive entries={p.historyArchive || []} ar={lang === "ar"} />
       <HistoryArchive
         entries={p.retainedHistoryEntries || []}

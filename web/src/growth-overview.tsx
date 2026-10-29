@@ -1,7 +1,7 @@
 import type { Row } from "./api";
 import { growthMetrics, type GrowthMetric } from "./growth-model";
 import { growthAgeText, growthOverview } from "./growth-overview-model";
-import { date } from "./ui";
+import { measurementUnitLabel } from "./measurement-units";
 import "./growth-overview.css";
 
 export function GrowthOverview({
@@ -32,6 +32,7 @@ export function GrowthOverview({
     >
       {growthOverview(visits, dob, visit).map((item) => {
         const measurement = growthMetrics[item.metric];
+        const unit = measurementUnitLabel(measurement.unit, lang);
         return (
           <button
             key={item.metric}
@@ -43,15 +44,11 @@ export function GrowthOverview({
           >
             <span className="growth-overview-card-heading">
               <strong>{measurement[lang]}</strong>
-              <span className="growth-overview-source">
-                {visit
-                  ? ar
-                    ? "الزيارة المختارة"
-                    : "Selected visit"
-                  : ar
-                    ? "آخر قياس محفوظ"
-                    : "Latest saved"}
-              </span>
+              {!visit && (
+                <span className="growth-overview-source">
+                  {ar ? "آخر قياس محفوظ" : "Latest saved"}
+                </span>
+              )}
             </span>
             {item.current ? (
               <>
@@ -59,12 +56,9 @@ export function GrowthOverview({
                   <span className="growth-saved-value">
                     {item.current.value}
                   </span>
-                  <span className="growth-overview-unit">
-                    {measurement.unit}
-                  </span>
+                  <span className="growth-overview-unit">{unit}</span>
                 </bdi>
                 <span className="growth-overview-metadata">
-                  <span>{date(item.current.measuredAt, lang)}</span>
                   <span>
                     {ar ? "العمر" : "Age"}:{" "}
                     {growthAgeText(item.current.age, lang)}
@@ -76,12 +70,13 @@ export function GrowthOverview({
                 {item.previous && item.difference !== null ? (
                   <span className="growth-overview-comparison">
                     <span>
-                      {ar ? "التغير عن القياس السابق" : "Change since previous"}
-                    </span>
+                      {ar
+                        ? "التغير عن القياس السابق:"
+                        : "Change since previous:"}
+                    </span>{" "}
                     <span>
-                      <bdi>
-                        {signedValue.format(item.difference)} {measurement.unit}
-                      </bdi>
+                      <bdi dir="ltr">{signedValue.format(item.difference)}</bdi>{" "}
+                      {unit}
                       {" · "}
                       <bdi>{item.elapsedDays}</bdi> {ar ? "يومًا" : "days"}
                     </span>

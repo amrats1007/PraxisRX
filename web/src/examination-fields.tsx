@@ -124,7 +124,9 @@ export function ExaminationInput({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         >
-          <option value="">{fieldPlaceholder(label, "select", lang)}</option>
+          <option value="" data-field-placeholder="true">
+            {fieldPlaceholder(label, "select", lang)}
+          </option>
           {(field.options || []).map((option: Row) => (
             <option key={option.id} value={option.id}>
               {choice(option)}

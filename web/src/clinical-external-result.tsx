@@ -12,10 +12,12 @@ export function ClinicalExternalResult({
   result,
   guardian,
   onSaved,
+  editActionsTarget,
 }: {
   result: ExternalResult;
   guardian: boolean;
   onSaved: (saved: ExternalResult) => void;
+  editActionsTarget?: HTMLDivElement | null;
 }) {
   const { actor, lang, receptionAccessPending } = useApp();
   const ar = lang === "ar";
@@ -79,6 +81,7 @@ export function ClinicalExternalResult({
                 editKey={result.id + ":" + result.version}
                 reset={false}
                 actionsTarget={actionsTarget}
+                editActionsTarget={editActionsTarget}
                 cancelDisabled={savePending}
                 onEditingChange={setEditing}
                 onCancel={() => {

@@ -60,6 +60,17 @@ func TestClientDialogNativeLayoutAndDetails(t *testing.T) {
 					if got := clientDialogTestText(d.details); got != r.Details {
 						t.Fatal("technical diagnostic was truncated")
 					}
+					if d.detailsPanel.Top <= int32(d.headerBottom) || d.detailsPanel.Bottom > int32(d.footerTop) || d.heading.Bottom > int32(d.headerBottom) {
+						t.Fatalf("dialog sections overlap: title %+v, panel %+v, header %d, footer %d", d.heading, d.detailsPanel, d.headerBottom, d.footerTop)
+					}
+					for _, action := range []uintptr{d.action, d.cancel} {
+						var rect clientRect
+						user.NewProc("GetWindowRect").Call(action, uintptr(unsafe.Pointer(&rect)))
+						user.NewProc("MapWindowPoints").Call(0, d.window, uintptr(unsafe.Pointer(&rect)), 2)
+						if rect.Top < int32(d.footerTop) {
+							t.Fatal("dialog action leaves its fixed footer")
+						}
+					}
 					font, _, _ := send.Call(d.details, 0x31, 0, 0)
 					if font != p.latinSmall {
 						t.Fatal("technical details lost Latin font")
@@ -263,13 +274,16 @@ func TestClientDialogLocalizedCopyCaptures(t *testing.T) {
 							request := clientDialogRequest{Title: clientText(lang, "infoHeading"), Body: clientText(lang, key), Action: clientText(lang, "ok"), Kind: "info"}
 							switch key {
 							case "trustConfirm", "staticConfirm", "removeConfirm", "adoptConfirm":
-								request.Title = clientText(lang, "confirmHeading")
+								request.Title = clientText(lang, clientConfirmationHeading(key))
 								request.Action = clientText(lang, "confirm")
 								request.Cancel = clientText(lang, "cancel")
 								request.Kind = "confirm"
 							case "failed", "missingPackage":
 								request.Title = clientText(lang, "errorHeading")
 								request.Kind = "error"
+							case "complete", "removeComplete":
+								request.Title = clientText(lang, "successHeading")
+								request.Kind = "success"
 							}
 							switch key {
 							case "trustConfirm":

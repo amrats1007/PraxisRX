@@ -14,11 +14,15 @@ export function PatientRecordBody({
   legacy = false,
   compact = false,
   hideLabels = [],
+  separateHistoryLabels = false,
+  fullTextValues = false,
 }: {
   record: Row;
   legacy?: boolean;
   compact?: boolean;
   hideLabels?: readonly string[];
+  separateHistoryLabels?: boolean;
+  fullTextValues?: boolean;
 }) {
   const { t, lang } = useApp();
   if (record.kind === "diagnosis" || record.kind === "medical_examination")
@@ -115,7 +119,10 @@ export function PatientRecordBody({
               </strong>
             )}
             {key === "profile" ? (
-              <ProfileSummary profile={value as Row} />
+              <ProfileSummary
+                profile={value as Row}
+                separateHistoryLabels={separateHistoryLabels}
+              />
             ) : Array.isArray(value) ? (
               <Rows
                 emptyContext="patientRecordEntries"
@@ -155,7 +162,12 @@ export function PatientRecordBody({
                 </time>
               </p>
             ) : (
-              <p>
+              <p
+                className={
+                  fullTextValues ? "clinical-summary-full-text" : undefined
+                }
+                dir={fullTextValues ? "auto" : undefined}
+              >
                 {vaccination && key === "doseUnit"
                   ? vaccinationDoseUnitLabel(value as string, lang === "ar") ||
                     "—"

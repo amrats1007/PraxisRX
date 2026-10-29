@@ -36,6 +36,7 @@ type clientPresentation struct {
 	title, brand, latinHeading, latinLabel, latinTitle uintptr
 	background, surface, soft, disabled, header        uintptr
 	lang                                               string
+	statusKey                                          string
 	dark, manual                                       bool
 	colors                                             clientColors
 	resources                                          []uintptr
@@ -135,6 +136,9 @@ func (p *clientPresentation) color(msg uint32, dc, detail uintptr) (uintptr, boo
 	}
 	color, brush, fill := p.colors.Text, p.surface, p.colors.Surface
 	id, _, _ := user.NewProc("GetDlgCtrlID").Call(detail)
+	if id == 101 || id == 102 {
+		brush, fill = p.disabled, p.colors.Disabled
+	}
 	if id == 99 {
 		color, brush, fill = p.colors.Teal, p.soft, p.colors.Soft
 	}
@@ -217,6 +221,9 @@ func (p *clientPresentation) drawControl(address uintptr) bool {
 	if d.ControlType == 5 {
 		background = p.surface
 	}
+	if d.ControlType == 4 && (d.ControlID == 1 || d.ControlID == 2) {
+		background = p.surface
+	}
 	if d.ControlType == 4 && (d.ControlID == 3 || d.ControlID == 4) {
 		background = p.header
 	}
@@ -242,13 +249,14 @@ func (p *clientPresentation) drawControl(address uintptr) bool {
 			clientGDI.NewProc("SetTextColor").Call(d.DC, text)
 			user.NewProc("DrawTextW").Call(d.DC, uintptr(unsafe.Pointer(&buffer[0])), ^uintptr(0), uintptr(unsafe.Pointer(&d.Rect)), 0x825)
 		}
-		if d.ItemState&0x10 != 0 {
-			r := d.Rect
-			r.Left += int32(p.px(4))
-			r.Right -= int32(p.px(4))
-			r.Top += int32(p.px(4))
-			r.Bottom -= int32(p.px(4))
-			user.NewProc("DrawFocusRect").Call(d.DC, uintptr(unsafe.Pointer(&r)))
+		if d.ItemState&0x10 != 0 && d.ItemState&(0x200|4) == 0 && clientKeyboardFocus(d.Window) {
+			color := p.colors.Teal
+			if d.ControlID == 3 || d.ControlID == 4 {
+				color = p.colors.HeaderAccent
+			} else if d.ControlID == 1 {
+				color = p.colors.PrimaryText
+			}
+			p.drawFocusRing(d.DC, clientRect(d.Rect), color)
 		}
 	}
 	return true
@@ -287,6 +295,9 @@ func (w *wizard) control(parent uintptr, class, text string, style uintptr, x, y
 	font := p.labelFont()
 	if class == "EDIT" {
 		font = p.latinSmall
+	}
+	if id == 101 {
+		font = p.latin
 	}
 	if class == "COMBOBOX" && id == 10 {
 		style = (style &^ 0x43) | 3 | 0x10 | 0x200 // DROPDOWNLIST, OWNERDRAWFIXED, HASSTRINGS.
@@ -370,10 +381,21 @@ var clientNativeControls = struct {
 func init() { clientNativeControls.callback = windows.NewCallback(clientNativeControlProc) }
 
 var clientComctl = windows.NewLazySystemDLL("comctl32.dll")
+var clientSetWindowTheme = windows.NewLazySystemDLL("uxtheme.dll").NewProc("SetWindowTheme")
 
 func (p *clientPresentation) styleNativeControl(h uintptr) error {
 	if h == 0 {
 		return fmt.Errorf("style client setup native control")
+	}
+	if id, _, _ := user.NewProc("GetDlgCtrlID").Call(h); id == 9 {
+		// We paint this checkbox ourselves. Native theme transitions would
+		// compete with that painting and flash the caption during hover.
+		empty := wide("")
+		result, _, _ := clientSetWindowTheme.Call(h, uintptr(unsafe.Pointer(empty)), uintptr(unsafe.Pointer(empty)))
+		runtime.KeepAlive(empty)
+		if int32(result) < 0 {
+			return fmt.Errorf("disable client checkbox theme transitions: %#x", result)
+		}
 	}
 	if ok, _, _ := clientComctl.NewProc("SetWindowSubclass").Call(h, clientNativeControls.callback, clientNativeSubclassID, 0); ok == 0 {
 		return fmt.Errorf("style client setup native control")
@@ -440,7 +462,7 @@ func clientNativeControlProc(h uintptr, msg uint32, wp, lp, subclass, reference 
 		switch msg {
 		case 7, 8, 10, 12, 0x30, 0xf1, 0xf5, 0x14e, 0x100, 0x101, 0x128, 0x201, 0x202:
 			repaint = true
-		case 0xf3, 0x1f, 0x200, 0x215, 0x2a1, 0x2a3:
+		case 0xf3, 0x1f, 0x215:
 			repaint = checkbox
 		}
 		if repaint {
@@ -470,6 +492,9 @@ func clientComboCaption(h, index uintptr) string {
 }
 
 func clientKeyboardFocus(h uintptr) bool {
+	if h == 0 {
+		return false
+	}
 	focus, _, _ := user.NewProc("GetFocus").Call()
 	state, _, _ := send.Call(h, 0x129, 0, 0)
 	return focus == h && state&1 == 0

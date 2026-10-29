@@ -76,15 +76,48 @@ input[type="file"]::file-selector-button {
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--muted);
+  color: var(--placeholder);
+  -webkit-text-fill-color: var(--placeholder);
   font-size: min(1em, var(--font-size-small));
   font-weight: 400;
   opacity: 1;
 }
 
-/* Empty single-select prompts follow the same typography as native hints. */
-select:not([multiple]):not([size]):has(> option[value=""]:checked) {
+/* Explicit prompts differ from real empty-valued choices such as All/No unit. */
+select:not([multiple]):not([size]):has(
+    > option[data-field-placeholder]:checked
+  ) {
+  color: var(--placeholder) !important;
+  -webkit-text-fill-color: var(--placeholder) !important;
   font-size: min(1em, var(--font-size-small)) !important;
+  font-weight: 400 !important;
+}
+
+/* Opening an empty select must show actual choices in their normal appearance. */
+select:has(> option[data-field-placeholder]) > option {
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
+  font-size: var(--font-size-control);
+  font-weight: 400;
+}
+
+select:has(> option[data-field-placeholder])
+  > option:disabled:not([data-field-placeholder]) {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
+}
+
+select > option[data-field-placeholder] {
+  color: var(--placeholder);
+  -webkit-text-fill-color: var(--placeholder);
+  font-size: var(--font-size-small);
+}
+
+/* Native date/time masks have no ::placeholder. Keep partially typed segments
+   in the normal value style while the field is being edited. */
+input[data-native-placeholder]:not(:focus) {
+  color: var(--placeholder) !important;
+  -webkit-text-fill-color: var(--placeholder) !important;
   font-weight: 400 !important;
 }
 

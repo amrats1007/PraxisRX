@@ -277,7 +277,10 @@ export function ExternalResultCard({
             encodeURIComponent(id)
         : null,
     ),
-    [correct, setCorrect] = useState(false);
+    [correct, setCorrect] = useState(false),
+    [editActionsTarget, setEditActionsTarget] = useState<HTMLDivElement | null>(
+      null,
+    );
   if (!allowed) return null;
   const x = r.data;
   const mayCorrect =
@@ -314,6 +317,12 @@ export function ExternalResultCard({
                 : undefined
             }
             defaultOpen={correctionRecovery || uploadRecovery}
+            headingActions={
+              <div
+                className="external-result-heading-actions"
+                ref={setEditActionsTarget}
+              />
+            }
             meta={
               <span className="external-result-summary">
                 <span>
@@ -341,6 +350,7 @@ export function ExternalResultCard({
               key={x.id}
               result={x}
               guardian={guardian}
+              editActionsTarget={editActionsTarget}
               onSaved={() => r.reload()}
             />
           </ResultHistoryCard>

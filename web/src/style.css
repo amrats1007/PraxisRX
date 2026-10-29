@@ -8,6 +8,7 @@ html {
   --surface: #fff;
   --text: #17334e;
   --muted: #41586e;
+  --placeholder: #6b7785;
   --border: #9bafc0;
   --control-border: #71899f;
   --input-bg: #fff;
@@ -51,6 +52,7 @@ html[data-theme="dark"] {
   --surface: #172b3d;
   --text: #f0f5fa;
   --muted: #c3ceda;
+  --placeholder: #8b9baa;
   --border: #48657d;
   --control-border: #64849e;
   --input-bg: #102335;

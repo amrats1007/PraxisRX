@@ -44,8 +44,18 @@ for (const lang of ["ar", "en"] as const)
     await expect.poll(() => side(phone)).toBe("left");
     await phone.clear();
     await expect.poll(() => side(phone)).toBe(ar ? "right" : "left");
+    const birthDate = dialog.locator('input[type="date"]').first();
+    await expect(birthDate).toHaveValue("");
+    await expect(birthDate).toHaveAttribute("data-native-placeholder", "");
+    await expect(birthDate).toHaveCSS("font-weight", "400");
     await page.screenshot({
       path: test.info().outputPath(`registration-placeholder-${lang}-390.png`),
+    });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "dark";
+    });
+    await page.screenshot({
+      path: test.info().outputPath(`registration-placeholder-${lang}-390-dark.png`),
     });
   });
 

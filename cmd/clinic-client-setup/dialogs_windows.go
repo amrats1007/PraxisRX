@@ -36,6 +36,8 @@ type clientDialog struct {
 	request                                                   clientDialogRequest
 	width, height                                             int
 	heading                                                   clientRect
+	icon, detailsPanel, detailsHeading                        clientRect
+	footerTop, headerBottom                                   int
 	ownPresentation, modal, ownerWasEnabled, closed, accepted bool
 	previousFocus                                             uintptr
 }
@@ -127,13 +129,18 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 		d.request = request
 	}
 	work := clientDialogWorkArea(owner)
-	d.width = min(p.px(620), int(work.Right-work.Left)-32)
-	padding, gap := p.px(28), p.px(12)
-	contentWidth := d.width - 2*padding
-	bodyX, bodyWidth := padding, contentWidth-p.px(36)
-	if p.lang == "ar" {
-		bodyX += p.px(36)
+	d.width = min(p.px(640), int(work.Right-work.Left)-32)
+	padding, gap := p.px(24), p.px(12)
+	headerMinimum, contentPadding, sectionGap := p.px(84), p.px(20), p.px(16)
+	footerPadding, detailInset, captionHeight, captionGap := p.px(20), p.px(16), p.px(22), p.px(8)
+	// Preserve the shared font scale on short or highly scaled displays; let
+	// surrounding chrome yield space before the native text viewports shrink.
+	if int(work.Bottom-work.Top)-32 < p.px(600) {
+		padding, headerMinimum, contentPadding, sectionGap = p.px(20), p.px(72), p.px(12), p.px(12)
+		footerPadding, detailInset, captionGap = p.px(12), p.px(12), p.px(6)
 	}
+	contentWidth := d.width - 2*padding
+	bodyX, bodyWidth := padding, contentWidth
 	if contentWidth < p.px(220) {
 		return nil, fmt.Errorf("no usable work area for client dialog")
 	}
@@ -175,7 +182,8 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 	if p.lang == "ar" {
 		textFlags |= 0x20002
 	}
-	headingInk, err := installerui.MeasureInk(request.Title, p.headingFont(), contentWidth-p.px(36), textFlags)
+	titleWidth := contentWidth - p.px(104)
+	headingInk, err := installerui.MeasureInk(request.Title, p.headingFont(), titleWidth, textFlags)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +192,8 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 		return nil, err
 	}
 	headingHeight := headingInk.VisibleHeight()
-	headingGap := p.px(4)
+	headerHeight := max(headerMinimum, headingHeight+padding*2)
+	d.headerBottom = headerHeight
 	buttonWidth := func(text string) int { return max(p.px(112), int(p.textWidth(dc, text, p.labelFont()))+p.px(32)) }
 	actionWidth, cancelWidth := buttonWidth(request.Action), buttonWidth(request.Cancel)
 	buttonHeight := max(p.px(44), measure(request.Action, p.labelFont(), min(actionWidth, contentWidth)-p.px(20))+p.px(12))
@@ -200,10 +209,13 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 	}
 	actionWidth = min(actionWidth, contentWidth)
 	// Only content yields space on short displays. Actions always remain visible.
-	fixed := padding*2 + headingHeight + headingGap + gap + buttonRows
+	footerHeight := footerPadding*2 + buttonRows
+	fixed := headerHeight + contentPadding*2 + footerHeight
 	available := int(work.Bottom-work.Top) - 32 - fixed
+	detailsChrome := detailInset*2 + captionHeight + captionGap
 	if request.Details != "" {
-		available -= gap
+		fixed += sectionGap + detailsChrome
+		available -= sectionGap + detailsChrome
 	}
 	minimum := p.px(32)
 	if available < minimum || (request.Details != "" && available < minimum*2) {
@@ -212,21 +224,20 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 	bodyHeight := min(max(p.px(44), measure(request.Body, bodyFont, bodyWidth)), p.px(240), available)
 	detailHeight := 0
 	if request.Details != "" {
-		detailHeight = min(max(p.px(70), measure(request.Details, detailsFont, contentWidth-p.px(24))), p.px(200))
+		detailHeight = min(max(p.px(48), measure(request.Details, detailsFont, contentWidth-detailInset*2)), p.px(200))
 		if bodyHeight+detailHeight > available {
 			bodyHeight = min(bodyHeight, max(minimum, available/2))
 			detailHeight = available - bodyHeight
 		}
 	}
 	d.height = fixed + bodyHeight + detailHeight
-	if request.Details != "" {
-		d.height += gap
-	}
-	d.heading = clientRect(installerui.TextRect(padding, padding, contentWidth-p.px(36), headingInk))
+	d.footerTop = d.height - footerHeight
+	titleX, iconX := padding+p.px(56), padding
 	if p.lang == "ar" {
-		d.heading.Left += int32(p.px(36))
-		d.heading.Right += int32(p.px(36))
+		titleX, iconX = padding+p.px(48), d.width-padding-p.px(40)
 	}
+	d.heading = clientRect(installerui.TextRect(titleX, (headerHeight-headingHeight)/2, titleWidth, headingInk))
+	d.icon = clientRect{int32(iconX), int32((headerHeight - p.px(40)) / 2), int32(iconX + p.px(40)), int32((headerHeight + p.px(40)) / 2)}
 	instance, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	class := wide("PraxisRXClinicClientThemedDialog")
 	clientDialogClassOnce.Do(func() {
@@ -290,7 +301,7 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 	if p.lang == "ar" {
 		editStyle |= 2
 	}
-	yBody := padding + headingHeight + headingGap
+	yBody := headerHeight + contentPadding
 	d.body, err = control(3001, "EDIT", request.Body, editStyle, bodyX, yBody, bodyWidth, bodyHeight, bodyFont)
 	if err != nil {
 		return nil, err
@@ -300,26 +311,28 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 	bodyRect := clientRect{Top: -int32(bodyInk.Top), Right: int32(bodyWidth), Bottom: int32(bodyHeight - bodyInk.Top)}
 	send.Call(d.body, 0xb3, 0, uintptr(unsafe.Pointer(&bodyRect)))
 	if request.Details != "" {
+		panelTop := yBody + bodyHeight + sectionGap
+		d.detailsPanel = clientRect{int32(padding), int32(panelTop), int32(d.width - padding), int32(panelTop + detailsChrome + detailHeight)}
+		d.detailsHeading = clientRect{int32(padding + detailInset), int32(panelTop + detailInset), int32(d.width - padding - detailInset), int32(panelTop + detailInset + captionHeight)}
 		detailsStyle := uintptr(0x10000 | 0x4 | 0x40 | 0x800)
 		if detailsRTL {
 			detailsStyle |= 2
 		}
-		d.details, err = control(3002, "EDIT", request.Details, detailsStyle, padding+p.px(12), yBody+bodyHeight+gap, contentWidth-p.px(24), detailHeight, detailsFont)
+		d.details, err = control(3002, "EDIT", request.Details, detailsStyle, padding+detailInset, panelTop+detailInset+captionHeight+captionGap, contentWidth-detailInset*2, detailHeight, detailsFont)
 		if err != nil {
 			return nil, err
 		}
 	}
-	buttonY := d.height - padding - buttonHeight
+	buttonY := d.footerTop + footerPadding
 	actionX := d.width - padding - actionWidth
-	cancelX := padding
+	cancelX := actionX - gap - cancelWidth
 	if p.lang == "ar" {
 		actionX = padding
-		cancelX = d.width - padding - cancelWidth
+		cancelX = actionX + actionWidth + gap
 	}
 	if stacked {
 		actionX = padding
 		cancelX = padding
-		buttonY -= buttonHeight + gap
 	}
 	d.action, err = control(1, "BUTTON", request.Action, 0x10000|11, actionX, buttonY, actionWidth, buttonHeight, p.labelFont())
 	if err != nil {
@@ -339,7 +352,7 @@ func newClientDialog(owner uintptr, p *clientPresentation, request clientDialogR
 	if p.lang == "ar" {
 		closeX = padding
 	}
-	if _, err = control(3003, "BUTTON", "×", 0x10000|11, closeX, padding, p.px(28), p.px(32), p.latin); err != nil {
+	if _, err = control(3003, "BUTTON", clientText(p.lang, "close"), 0x10000|11, closeX, (headerHeight-p.px(32))/2, p.px(28), p.px(32), p.latin); err != nil {
 		return nil, err
 	}
 	return d, nil
@@ -414,18 +427,32 @@ func (d *clientDialog) paint(dc uintptr) {
 	r := clientRect{Right: int32(d.width), Bottom: int32(d.height)}
 	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&r)), p.background)
 	p.rounded(dc, clientRect{Left: 1, Top: 1, Right: r.Right - 1, Bottom: r.Bottom - 1}, 12, p.colors.Surface, p.colors.Border)
+	footer := clientRect{Left: p.px32(1), Top: int32(d.footerTop), Right: r.Right - p.px32(1), Bottom: r.Bottom - p.px32(12)}
+	user.NewProc("FillRect").Call(dc, uintptr(unsafe.Pointer(&footer)), p.background)
+	p.rounded(dc, clientRect{Left: p.px32(1), Top: int32(d.footerTop), Right: r.Right - p.px32(1), Bottom: r.Bottom - p.px32(1)}, 12, p.colors.Background, p.colors.Background)
+	p.line(dc, int(footer.Left), d.footerTop, int(footer.Right), d.footerTop, p.colors.Border, 1)
+	p.line(dc, p.px(1), d.headerBottom, d.width-p.px(1), d.headerBottom, clientBlend(p.colors.Surface, p.colors.Border, 128), 1)
+	if d.details != 0 {
+		p.rounded(dc, d.detailsPanel, 12, p.colors.Background, clientBlend(p.colors.Surface, p.colors.Border, 128))
+		caption := "detailsHeading"
+		if d.request.Kind == "error" {
+			caption = "diagnosticHeading"
+		}
+		flags := uint32(0x24)
+		if p.lang == "ar" {
+			flags |= 0x20002
+		}
+		p.drawText(dc, clientText(p.lang, caption), d.detailsHeading, p.labelFont(), p.colors.Muted, flags)
+	}
 	flags := uint32(0x10)
 	if p.lang == "ar" {
 		flags |= 0x20002
 	}
-	titleColor := p.colors.Text
-	if d.request.Kind == "error" {
-		titleColor = 0x004444b9
-		if p.dark {
-			titleColor = 0x007777ff
-		}
-	}
-	p.drawText(dc, d.request.Title, d.heading, p.headingFont(), titleColor, flags)
+	accent, symbol := p.noticeAppearance(d.request.Kind, d.request.Destructive)
+	p.rounded(dc, d.icon, 12, clientBlend(p.colors.Surface, accent, 24), clientBlend(p.colors.Surface, accent, 24))
+	p.drawSymbol(dc, d.icon, symbol, accent)
+	p.drawText(dc, d.request.Title, d.heading, p.headingFont(), p.colors.Text, flags)
+	p.outline(dc, clientRect{Left: 1, Top: 1, Right: r.Right - 1, Bottom: r.Bottom - 1}, 12, p.colors.Border)
 }
 
 func (d *clientDialog) drawButton(address uintptr) bool {
@@ -436,6 +463,9 @@ func (d *clientDialog) drawButton(address uintptr) bool {
 	}
 	p := d.p
 	fill, border, text := p.colors.Surface, p.colors.Border, p.colors.Text
+	if item.ControlID == 3003 {
+		border, text = p.colors.Surface, p.colors.Muted
+	}
 	if item.ControlID == 1 {
 		fill, border, text = p.colors.Teal, p.colors.Teal, p.colors.PrimaryText
 		if d.request.Destructive {
@@ -446,7 +476,11 @@ func (d *clientDialog) drawButton(address uintptr) bool {
 		fill = clientBlend(fill, p.colors.Text, 28)
 	}
 	r := clientRect{item.Rect.Left, item.Rect.Top, item.Rect.Right, item.Rect.Bottom}
-	user.NewProc("FillRect").Call(item.DC, uintptr(unsafe.Pointer(&r)), p.surface)
+	background := p.background
+	if item.ControlID == 3003 {
+		background = p.surface
+	}
+	user.NewProc("FillRect").Call(item.DC, uintptr(unsafe.Pointer(&r)), background)
 	p.rounded(item.DC, r, 8, fill, border)
 	textValue := d.request.Cancel
 	if item.ControlID == 1 {
@@ -485,12 +519,14 @@ func clientDialogProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		switch msg {
 		case 0x133, 0x138:
 			color := d.p.colors.Text
+			fill, brush := d.p.colors.Surface, d.p.surface
 			if lp == d.details {
 				color = d.p.colors.Muted
+				fill, brush = d.p.colors.Background, d.p.background
 			}
 			clientGDI.NewProc("SetTextColor").Call(wp, uintptr(color))
-			clientGDI.NewProc("SetBkColor").Call(wp, uintptr(d.p.colors.Surface))
-			return d.p.surface
+			clientGDI.NewProc("SetBkColor").Call(wp, uintptr(fill))
+			return brush
 		case 0x2B:
 			if lp != 0 && d.drawButton(lp) {
 				return 1

@@ -15,6 +15,7 @@ import { api, ApiError, parse, type Row } from "./api";
 import { useApp, useResource, date } from "./ui";
 import { useApplicationGate } from "./application-access";
 import { measurementAccess } from "./intake-measurements";
+import { measurementUnitLabel } from "./measurement-units";
 import { GrowthOverview } from "./growth-overview";
 import { growthAgeText } from "./growth-overview-model";
 import { GrowthHistory } from "./growth-history";
@@ -660,6 +661,7 @@ function GrowthMeasurement({
       : undefined;
   const observation = parse(visit?.observations)?.[metric];
   const m = growthMetrics[metric];
+  const unitLabel = measurementUnitLabel(m.unit, lang);
   const unitCompatible = !observation || observation.unit === m.unit;
   const measuredAt = observation?.measuredAt || visit?.arrivedAt;
   const age = ageMonths(dob, measuredAt || "");
@@ -926,7 +928,7 @@ function GrowthMeasurement({
         <p className="growth-point-details" role="status">
           {date(detail.measuredAt, lang)} ·{" "}
           <bdi>
-            {detail.value} {m.unit}
+            {detail.value} {unitLabel}
           </bdi>
           {" · "}
           {ar ? "العمر" : "Age"}: {growthAgeText(detail.age, lang)}
@@ -952,7 +954,7 @@ function GrowthMeasurement({
               {ar ? "المحفوظ" : "Saved"}:{" "}
               {observation ? (
                 <bdi>
-                  {observation.value} {m.unit}
+                  {observation.value} {unitLabel}
                 </bdi>
               ) : ar ? (
                 "غير مسجل"
@@ -975,7 +977,7 @@ function GrowthMeasurement({
           >
             <label className="field">
               <span>
-                {m[ar ? "ar" : "en"]} · {m.unit}
+                {m[ar ? "ar" : "en"]} · {unitLabel}
               </span>
               <input
                 placeholder={fieldPlaceholder(m[ar ? "ar" : "en"], "number")}
@@ -1006,7 +1008,7 @@ function GrowthMeasurement({
                   disabled={!allowed || busy}
                   onChange={(e) => setValue(value, e.target.value)}
                 >
-                  <option value="" disabled>
+                  <option value="" data-field-placeholder="true" disabled>
                     {ar ? "اختر طريقة القياس" : "Choose measurement posture"}
                   </option>
                   <option value="recumbent">{ar ? "مستلقي" : "Lying"}</option>

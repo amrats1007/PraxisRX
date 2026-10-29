@@ -32,8 +32,7 @@
   outline-offset: 3px;
 }
 .growth-overview-card-heading,
-.growth-overview-metadata,
-.growth-overview-comparison {
+.growth-overview-metadata {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -57,12 +56,15 @@
   align-self: flex-start;
 }
 .growth-saved-value {
+  flex-shrink: 0;
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;
   color: var(--text, #24384b);
+  white-space: nowrap;
 }
 .growth-overview-unit {
+  min-width: 0;
   font-size: 0.75rem;
   color: var(--muted, #657685);
 }
@@ -74,6 +76,9 @@
 }
 .growth-overview-comparison > span:last-child {
   color: var(--text, #24384b);
+}
+.growth-overview-comparison {
+  display: block;
 }
 .growth-overview-missing {
   padding-block: 10px;

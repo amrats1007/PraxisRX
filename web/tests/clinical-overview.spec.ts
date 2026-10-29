@@ -19,23 +19,37 @@ for (const lang of ["ar", "en"] as const)
     page,
   }) => {
     const ar = lang === "ar";
-    const f = await fixture(page, { lang, fullIntake: true });
+    const f = await fixture(page, {
+      lang,
+      fullIntake: true,
+      defaultHeightPosture: "recumbent",
+    });
     Object.assign(f.visits[0].observations, {
-      height: { value: 50, unit: "cm" },
+      height: { value: 50, unit: "cm", posture: "standing" },
       weight: { value: 20, unit: "kg" },
       bmi: { value: 20, unit: "kg/m²" },
       headCircumference: { value: 20, unit: "cm" },
       customScore: { value: 0, unit: "points" },
       retiredMetric: { value: "retained", unit: "legacy-unit" },
     });
+    await page.waitForLoadState("networkidle");
     await page.reload();
     const summary = page.locator(".clinical-measurements");
+    const standingLabel = ar
+      ? "وضع قياس الطول: واقف"
+      : "Height measurement position: Standing";
+    await expect(summary.getByRole("img", { name: standingLabel })).toHaveCount(
+      1,
+    );
     await summary
       .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName(
       ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs",
+    );
+    await expect(dialog.getByRole("img", { name: standingLabel })).toHaveCount(
+      1,
     );
     const readings = dialog.locator(".clinical-measurement-detail dd > bdi");
     for (const [index, expected] of (ar
@@ -54,6 +68,33 @@ for (const lang of ["ar", "en"] as const)
       await dialog.screenshot({
         path: test.info().outputPath(`measurement-units-${lang}-${width}.png`),
       });
+    }
+    await page.keyboard.press("Escape");
+    for (const posture of ["recumbent", "lying", undefined]) {
+      f.visits[0].observations.height.posture = posture;
+      await page.waitForLoadState("networkidle");
+      await page.reload();
+      const label = ar
+        ? "وضع قياس الطول: مستلقي"
+        : "Height measurement position: Lying";
+      await expect(summary.getByRole("img", { name: label })).toHaveCount(
+        posture ? 1 : 0,
+      );
+      await summary
+        .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+        .click();
+      await expect(dialog.getByRole("img", { name: label })).toHaveCount(
+        posture ? 1 : 0,
+      );
+      if (posture)
+        await expect(
+          dialog.getByRole("img", { name: label }).locator("svg"),
+        ).toHaveCSS("transform", "matrix(0, 1, -1, 0, 0, 0)");
+      else {
+        await expect(summary.getByRole("img")).toHaveCount(0);
+        await expect(dialog.getByRole("img")).toHaveCount(0);
+      }
+      await page.keyboard.press("Escape");
     }
     expect(f.visits[0].observations.weight).toEqual({ value: 20, unit: "kg" });
     expect(f.writes).toEqual([]);
@@ -6019,6 +6060,7 @@ for (const lang of ["ar", "en"] as const)
     page,
   }) => {
     const ar = lang === "ar";
+    const arabicHistory = "أعراض سابقة مسجلة\nتفاصيل محفوظة بالعربية";
     await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
     const f = await fixture(page, {
       lang,
@@ -6055,8 +6097,8 @@ for (const lang of ["ar", "en"] as const)
           createdAt: "2026-10-18T10:00:00Z",
           body: {
             profile: {
-              medicalHistory: "Saved previous illness",
-              surgicalHistory: "Saved previous surgery",
+              medicalHistory: "Saved previous illness\nSecond history line",
+              surgicalHistory: arabicHistory,
               allergyAssessment: "recorded",
               conditionAssessment: "recorded",
               allergies: [
@@ -6099,11 +6141,18 @@ for (const lang of ["ar", "en"] as const)
                   nameEn: "Previous exposure",
                   type: "checkbox",
                 },
+                {
+                  id: "arabicNotes",
+                  nameAr: "ملاحظات بالعربية",
+                  nameEn: "Arabic notes",
+                  type: "textarea",
+                },
               ],
               historyAnswers: {
-                symptoms: "Saved configured illness",
+                symptoms: "Saved configured illness\nSecond configured line",
                 count: 0,
                 exposure: false,
+                arabicNotes: arabicHistory,
               },
             },
           },
@@ -6130,7 +6179,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(history).not.toContainText("Current visit history");
     const narrative = history.locator('[data-visit-id="narrative-visit"]');
     await expect(narrative).not.toContainText("Saved previous illness");
-    await expect(narrative).not.toContainText("Saved previous surgery");
+    await expect(narrative).not.toContainText(arabicHistory);
     await expect(narrative.locator("time")).toHaveText("10/09/2026");
     const configured = history.locator('[data-visit-id="configured-visit"]');
     await expect(configured).not.toContainText("Saved configured illness");
@@ -6203,13 +6252,54 @@ for (const lang of ["ar", "en"] as const)
       await expect(
         dialog.locator("form,input,textarea,select,[contenteditable=true]"),
       ).toHaveCount(0);
-      await dialog.screenshot({
-        path: test
-          .info()
-          .outputPath(
-            `medical-history-detail-${lang}-${strip === narrative ? "narrative" : "configured"}.png`,
-          ),
-      });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        const fields = dialog.locator(".medical-history-summary-field");
+        await expect(fields).toHaveCount(4);
+        const englishValue = fields
+          .locator(":scope > p")
+          .filter({ hasText: expected });
+        const arabicValue = fields
+          .locator(":scope > p")
+          .filter({ hasText: "أعراض سابقة مسجلة" });
+        await expect(englishValue).toHaveAttribute("dir", "auto");
+        await expect(englishValue).toHaveCSS("direction", "ltr");
+        await expect(arabicValue).toHaveAttribute("dir", "auto");
+        await expect(arabicValue).toHaveCSS("direction", "rtl");
+        for (const value of [englishValue, arabicValue]) {
+          await expect(value).toHaveCSS("text-align", "start");
+          await expect(value).toHaveCSS("white-space", "pre-wrap");
+          await expect(value.locator("strong")).toHaveCount(0);
+        }
+        const layout = await fields.evaluateAll((nodes) =>
+          nodes.map((field) => {
+            const label = field.querySelector(":scope > strong")!;
+            const value = field.querySelector(":scope > p")!;
+            return {
+              labelBottom: label.getBoundingClientRect().bottom,
+              valueTop: value.getBoundingClientRect().top,
+              fieldBorder: getComputedStyle(field).borderTopWidth,
+              valueBorder: getComputedStyle(value).borderTopWidth,
+            };
+          }),
+        );
+        for (const field of layout) {
+          expect(field.labelBottom).toBeLessThanOrEqual(field.valueTop);
+          expect(field.fieldBorder).toBe("0px");
+          expect(field.valueBorder).toBe("1px");
+        }
+        expect(
+          await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        ).toBe(true);
+        await englishValue.scrollIntoViewIfNeeded();
+        await dialog.screenshot({
+          path: test
+            .info()
+            .outputPath(
+              `medical-history-detail-${lang}-${strip === narrative ? "narrative" : "configured"}-${width}.png`,
+            ),
+        });
+      }
       await page.keyboard.press("Escape");
     }
     await expect(current).toHaveValue("Current visit history");
@@ -6386,7 +6476,7 @@ for (const lang of ["ar", "en"] as const)
     );
     const identityOrder = await page
       .getByRole("dialog")
-      .locator(".encounter-diagnosis-read dd")
+      .locator(".clinical-summary-diagnosis-details dd")
       .nth(1)
       .evaluate((element) => {
         const bounds = (text: string) => {
@@ -6536,22 +6626,130 @@ test("previous visit diagnosis strips group visits and open immutable full detai
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
-    test(`${lang} historical detail dates and times follow display direction at ${width}px`, async ({
+    test(`${lang} previous diagnosis details include only the selected visit complaint at ${width}px`, async ({
       page,
     }) => {
       const ar = lang === "ar";
-      const measuredAt = "2026-09-10T09:45:00Z";
+      const complaint = ar
+        ? "حرارة وسعال\nمنذ ثلاثة أيام"
+        : "Fever and cough\nFor three days";
       await page.setViewportSize({ width, height: 900 });
       const f = await fixture(page, {
         lang,
+        chiefComplaint: "Current visit complaint must stay separate",
+        previousVisits: [
+          {
+            id: "previous-diagnosis",
+            patientId: "p1",
+            arrivedAt: "2026-09-10T08:00:00Z",
+            chiefComplaint: complaint,
+            status: "completed",
+          },
+          {
+            id: "previous-empty-complaint",
+            patientId: "p1",
+            arrivedAt: "2026-08-10T08:00:00Z",
+            chiefComplaint: "",
+            status: "completed",
+          },
+        ],
+        summaryRecords: ["previous-diagnosis", "previous-empty-complaint"].map(
+          (visitId) => ({
+            id: `diagnosis-${visitId}`,
+            patientId: "p1",
+            visitId,
+            kind: "diagnosis",
+            status: "saved",
+            createdAt: "2026-09-11T09:00:00Z",
+            body: {
+              diagnosisType: "final",
+              diagnosisNameAr: "تشخيص سابق",
+              diagnosisNameEn: "Previous diagnosis",
+              description: "Recorded diagnosis details\nSecond line",
+            },
+          }),
+        ),
+      });
+      await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+      await page
+        .locator(".clinical-workflow-tabs")
+        .getByRole("button", {
+          name: ar ? "التشخيص" : "Diagnosis",
+          exact: true,
+        })
+        .click();
+      const history = page.getByRole("region", {
+        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      });
+      await history
+        .locator('[data-visit-id="previous-diagnosis"]')
+        .getByRole("button")
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(complaint);
+      await expect(dialog).not.toContainText(
+        "Current visit complaint must stay separate",
+      );
+      await expect(dialog.locator("dt")).toHaveText(
+        ar
+          ? ["نوع التشخيص:", "التشخيص المسجل:", "الوصف التفصيلي:"]
+          : ["Diagnosis type:", "Recorded diagnosis:", "Detailed description:"],
+      );
+      await expect(dialog.locator("dd")).toHaveText([
+        ar ? "نهائى" : "Final",
+        ar ? "تشخيص سابق" : "Previous diagnosis",
+        "Recorded diagnosis details\nSecond line",
+      ]);
+      await expect(dialog.locator(".clinical-summary-full-text")).toHaveCSS(
+        "white-space",
+        "pre-wrap",
+      );
+      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog.locator("form, input, textarea, select")).toHaveCount(
+        0,
+      );
+      expect(
+        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await dialog.screenshot({
+        path: test.info().outputPath(`previous-diagnosis-${lang}-${width}.png`),
+      });
+      await page.keyboard.press("Escape");
+      await history
+        .locator('[data-visit-id="previous-empty-complaint"]')
+        .getByRole("button")
+        .click();
+      await expect(dialog).toContainText(
+        ar
+          ? "لم تُسجل شكوى لهذه الزيارة."
+          : "A complaint has not been recorded for this visit.",
+      );
+      await expect(dialog).not.toContainText(complaint);
+      expect(f.writes).toEqual([]);
+      expect(f.runtimeErrors).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} historical measurement details match the current dialog without a date badge at ${width}px`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      const visitDate = "2026-09-10T09:45:00Z";
+      const measuredAt = "2026-09-11T09:45:00Z";
+      await page.setViewportSize({ width, height: 900 });
+      const f = await fixture(page, {
+        lang,
+        fullIntake: true,
         previousVisits: [
           {
             id: "previous",
             patientId: "p1",
-            arrivedAt: measuredAt,
+            arrivedAt: visitDate,
             status: "completed",
             observations: {
               weight: { value: 20, unit: "kg", measuredAt },
+              height: { value: 80, unit: "cm", posture: "recumbent" },
               note: {
                 value: "Line A\nLine B",
                 type: "textarea",
@@ -6564,22 +6762,44 @@ for (const lang of ["ar", "en"] as const)
       });
       await page.locator('.clinical-room-list [data-visit-id="v1"]').focus();
       await page.keyboard.press("Enter");
+      const dialogPresentation = () =>
+        page.getByRole("dialog").evaluate((element) => {
+          const properties = (selector: string, keys: string[]) => {
+            const css = getComputedStyle(element.querySelector(selector)!);
+            return keys.map((key) => css.getPropertyValue(key));
+          };
+          return {
+            width: element.getBoundingClientRect().width,
+            radius: getComputedStyle(element).borderRadius,
+            heading: properties(".modal-heading", [
+              "padding",
+              "border-top-width",
+            ]),
+            title: properties(".modal-heading h2", [
+              "font-size",
+              "line-height",
+            ]),
+            content: properties(".modal-content", [
+              "padding",
+              "background-color",
+            ]),
+            card: properties(".clinical-measurement-detail", [
+              "padding",
+              "border-radius",
+              "background-color",
+            ]),
+          };
+        });
+      await page
+        .locator(".clinical-measurements")
+        .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+        .click();
+      const reference = await dialogPresentation();
+      await page.keyboard.press("Escape");
       const history = page.getByRole("region", {
         name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
       });
       const strip = history.locator('[data-visit-id="previous"]');
-      const checkTimestamp = async (timestamp: ReturnType<Page["locator"]>) => {
-        await expect(timestamp).toContainText("10/09/2026");
-        await expect(timestamp).toContainText("12:45");
-        const parts = timestamp.locator("bdi");
-        await expect(parts).toHaveCount(2);
-        const date = (await parts.nth(0).boundingBox())!;
-        const time = (await parts.nth(1).boundingBox())!;
-        expect(ar ? date.x > time.x : date.x < time.x).toBe(true);
-        await expect(timestamp).toHaveAttribute("dir", ar ? "rtl" : "ltr");
-        await expect(parts.nth(0)).toHaveCSS("direction", "ltr");
-        await expect(parts.nth(1)).toHaveCSS("direction", ar ? "rtl" : "ltr");
-      };
       await expect(strip.locator("time")).toHaveText("10/09/2026");
       await expect(strip).not.toContainText("12:45");
       const timestampBox = (await strip.locator("time").boundingBox())!;
@@ -6598,12 +6818,22 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
         .click();
       const dialog = page.getByRole("dialog");
-      await checkTimestamp(
-        dialog.locator(".modal-subtitle .localized-date-time"),
+      await expect(dialog.locator(".clinical-measurement-detail")).toHaveCount(
+        3,
       );
+      expect(await dialogPresentation()).toEqual(reference);
+      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(
+        dialog.getByRole("img", {
+          name: ar
+            ? "وضع قياس الطول: مستلقي"
+            : "Height measurement position: Lying",
+          exact: true,
+        }),
+      ).toHaveCount(1);
       await expect(dialog.locator("dd .localized-date-time")).toHaveCount(0);
       const note = dialog
-        .locator(".clinical-history-measurements dd > p")
+        .locator(".clinical-measurement-details dd > bdi")
         .filter({ hasText: "Line A" });
       const renderedLines = await note.evaluate((el) => {
         const range = document.createRange();
@@ -6628,7 +6858,7 @@ for (const lang of ["ar", "en"] as const)
     });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} historical record times distinguish section saves and revisions`, async ({
+  test(`${lang} historical record strips keep the visit date after section saves and revisions`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -6659,7 +6889,7 @@ for (const lang of ["ar", "en"] as const)
           visitId: "previous",
           kind: "treatment_plan",
           status: "saved",
-          createdAt: "2026-09-10T10:12:00Z",
+          createdAt: "2026-09-11T10:12:00Z",
           body: { instructions: "Updated plan\nSecond line" },
         },
         {
@@ -6668,16 +6898,16 @@ for (const lang of ["ar", "en"] as const)
           visitId: "previous",
           kind: "followup",
           status: "saved",
-          createdAt: "2026-09-10T10:20:00Z",
+          createdAt: "2026-09-12T10:20:00Z",
           body: { type: "review", targetDate: "2026-09-17" },
         },
       ],
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').focus();
     await page.keyboard.press("Enter");
-    for (const [tab, timestamp] of [
-      [ar ? "خطة العلاج" : "Treatment plan", "2026-09-10T10:12:00Z"],
-      [ar ? "متابعة" : "Follow-up", "2026-09-10T10:20:00Z"],
+    for (const tab of [
+      ar ? "خطة العلاج" : "Treatment plan",
+      ar ? "متابعة" : "Follow-up",
     ]) {
       await page
         .locator(".clinical-workflow-tabs")
@@ -6694,9 +6924,10 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
         .click();
       const dialog = page.getByRole("dialog");
-      await expect(
-        dialog.locator(".modal-subtitle .localized-date-time"),
-      ).toHaveAttribute("datetime", timestamp);
+      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog).not.toContainText(
+        ar ? "بيانات الزيارة السابقة" : "Previous visit data",
+      );
       await expect(
         dialog.getByText(ar ? "المرفقات" : "Attachments", { exact: true }),
       ).toHaveCount(0);
@@ -6714,10 +6945,15 @@ for (const lang of ["ar", "en"] as const)
         await expect(
           dialog.locator("[data-record-field=instructions] > strong"),
         ).toHaveCount(0);
-        await expect(dialog.locator("time")).toHaveCount(1);
-        await dialog.screenshot({
-          path: test.info().outputPath(`latest-treatment-plan-${lang}.png`),
-        });
+        await expect(dialog.locator("time")).toHaveCount(0);
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 1000 });
+          await dialog.screenshot({
+            path: test
+              .info()
+              .outputPath(`latest-treatment-plan-${lang}-${width}.png`),
+          });
+        }
       }
       await page.keyboard.press("Escape");
     }
@@ -6726,7 +6962,7 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} historical test result time follows result saves without duplicating its content`, async ({
+  test(`${lang} historical test result retains its strip date after corrections without duplicating its content`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -6760,7 +6996,7 @@ for (const lang of ["ar", "en"] as const)
           visitId: "previous",
           kind: "test_result",
           status: "saved",
-          createdAt: "2026-09-10T10:25:00Z",
+          createdAt: "2026-09-11T10:25:00Z",
           body: {
             testOrderId: "historical-order",
             result: { text: "Corrected result" },
@@ -6797,9 +7033,10 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.locator(".modal-subtitle .localized-date-time"),
-    ).toHaveAttribute("datetime", "2026-09-10T10:25:00Z");
+    await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+    await expect(dialog).not.toContainText(
+      ar ? "بيانات الزيارة السابقة" : "Previous visit data",
+    );
     await expect(
       dialog.getByText("Corrected result", { exact: true }),
     ).toHaveCount(1);
@@ -6817,7 +7054,7 @@ for (const lang of ["ar", "en"] as const)
         .locator("p")
         .filter({ hasText: ar ? "وقت تسجيل النتيجة:" : "Result recorded at:" })
         .locator("time"),
-    ).toHaveAttribute("datetime", "2026-09-10T10:25:00Z");
+    ).toHaveAttribute("datetime", "2026-09-11T10:25:00Z");
     await expect(
       dialog.getByText(ar ? "المرفقات" : "Attachments", { exact: true }),
     ).toHaveCount(1);
@@ -7024,7 +7261,23 @@ for (const width of [390, 1440])
           },
         }),
         make("medical_examination", {
-          findings: [{ item: "الصدر", finding: "فحص سابق" }],
+          fields: [
+            { id: "chest", nameAr: "الصدر", nameEn: "Chest", type: "textarea" },
+            { id: "heart", nameAr: "القلب", nameEn: "Heart", type: "checkbox" },
+            { id: "score", nameAr: "التقييم", nameEn: "Score", type: "number" },
+            {
+              id: "notes",
+              nameAr: "الملاحظات",
+              nameEn: "Notes",
+              type: "textarea",
+            },
+          ],
+          answers: {
+            chest: "فحص سابق\nتفاصيل الفحص المسجلة",
+            heart: false,
+            score: 0,
+            notes: "Previous examination\nSaved notes",
+          },
         }),
         make("diagnosis", {
           diagnosisNameAr: "تشخيص سابق",
@@ -7056,17 +7309,17 @@ for (const width of [390, 1440])
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     let detailIndex = 0;
-    for (const [tab, detail, time] of [
-      ["القياسات والعلامات الحيوية", "16 كيلوجرام", "12:04"],
-      ["التاريخ المرضى", "حساسية سابقة", "12:05"],
-      ["الفحص الطبى", "فحص سابق", "12:10"],
-      ["التشخيص", "تفاصيل التشخيص السابق", "12:15"],
-      ["خطة العلاج", "خطة سابقة", "12:20"],
-      ["النمو", "16 كيلوجرام", "12:01"],
-      ["الروشتة", "دواء سابق", "12:25"],
-      ["التطعيم", "تطعيم سابق", "12:30"],
-      ["متابعة", "متابعة سابقة", "12:35"],
-      ["الفحوصات", "نتيجة سابقة", "12:40"],
+    for (const [tab, detail] of [
+      ["القياسات والعلامات الحيوية", "16 كيلوجرام"],
+      ["التاريخ المرضى", "حساسية سابقة"],
+      ["الفحص الطبى", "فحص سابق"],
+      ["التشخيص", "تفاصيل التشخيص السابق"],
+      ["خطة العلاج", "خطة سابقة"],
+      ["النمو", "16 كيلوجرام"],
+      ["الروشتة", "دواء سابق"],
+      ["التطعيم", "تطعيم سابق"],
+      ["متابعة", "متابعة سابقة"],
+      ["الفحوصات", "نتيجة سابقة"],
     ]) {
       await page
         .getByRole("navigation", { name: "أقسام رعاية المريض" })
@@ -7111,9 +7364,8 @@ for (const width of [390, 1440])
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(detail);
-      await expect(
-        dialog.locator(".modal-subtitle .localized-date-time"),
-      ).toContainText(time);
+      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog).not.toContainText("بيانات الزيارة السابقة");
       await expect(dialog.getByText("المرفقات", { exact: true })).toHaveCount(
         tab === "الفحوصات" ? 1 : 0,
       );

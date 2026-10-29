@@ -9,14 +9,19 @@ import {
   ClipboardList,
   Eye,
   FilePenLine,
+  FileText,
   FlaskConical,
   History,
   Pill,
+  Ruler,
   Stethoscope,
   Syringe,
 } from "lucide-react";
 import { api, parse, type Row } from "./api";
 import Modal from "./modal";
+import { ClinicalDetailsModal } from "./clinical-details-modal";
+import { EncounterRecordBody } from "./encounter-record-body";
+import { ClinicalMeasurementDetails } from "./clinical-measurement-details";
 import {
   PatientExternalResult,
   PatientRecordBody,
@@ -44,7 +49,7 @@ import { resultStatusLabel } from "./result-history-card";
 
 type HistoryResource = ReturnType<typeof useResource<Row[]>>;
 const historyDetailIcons: Record<string, typeof History> = {
-  visitIntake: Stethoscope,
+  visitIntake: Ruler,
   growth: BarChart3,
   clinicalProfile: ClipboardList,
   medicalExamination: Stethoscope,
@@ -373,11 +378,6 @@ function HistoryDetails({
       record.kind !== "test_result" ||
       !allOrders.some((order) => order.id === parse(record.body)?.testOrderId),
   );
-  const recordedAt =
-    clinicalHistoryRecordedAt(
-      { ...entry, visit, records: allRecords, orders: allOrders },
-      tab,
-    ) || clinicalHistoryRecordedAt(entry, tab);
   const DetailIcon = historyDetailIcons[tab] || History;
   const sectionTitle =
     tab === "visitIntake"
@@ -403,11 +403,22 @@ function HistoryDetails({
         {visitBased && (
           <State resource={intakeFields}>
             {visit ? (
-              <HistoricalMeasurements
-                visit={visit}
-                fields={fields || intakeFields.data?.fields || []}
-                tab={tab}
-              />
+              tab === "visitIntake" && !inline ? (
+                <ClinicalMeasurementDetails
+                  entries={historyMeasurements(
+                    visit,
+                    tab,
+                    fields || intakeFields.data?.fields || [],
+                  )}
+                  fields={fields || intakeFields.data?.fields || []}
+                />
+              ) : (
+                <HistoricalMeasurements
+                  visit={visit}
+                  fields={fields || intakeFields.data?.fields || []}
+                  tab={tab}
+                />
+              )
             ) : (
               <p data-empty-state="true" className="muted">
                 {emptyDataText(ar, "clinicalHistoricalVisitUnavailable")}
@@ -416,6 +427,37 @@ function HistoryDetails({
           </State>
         )}
       </State>
+      {tab === "diagnosis" && !inline && (
+        <>
+          {entry.visitId && (
+            <>
+              <State resource={exactVisit}>
+                <section className="clinical-history-complaint-details">
+                  <h3>
+                    <FileText size={18} aria-hidden="true" />
+                    {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                  </h3>
+                  <p
+                    className="clinical-summary-full-text"
+                    dir="auto"
+                    data-empty-state={!visit?.chiefComplaint || undefined}
+                  >
+                    {visit
+                      ? visit.chiefComplaint ||
+                        emptyDataText(ar, "clinicalChiefComplaint")
+                      : emptyDataText(ar, "clinicalHistoricalVisitUnavailable")}
+                  </p>
+                </section>
+              </State>
+              <hr className="clinical-history-diagnosis-divider" />
+            </>
+          )}
+          <h3 className="clinical-history-diagnosis-heading">
+            <ClipboardCheck size={18} aria-hidden="true" />
+            {ar ? "التشخيص" : "Diagnosis"}
+          </h3>
+        </>
+      )}
       <State
         resource={records}
         moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
@@ -463,9 +505,13 @@ function HistoryDetails({
                   attachmentsOnly
                 />
               </>
+            ) : tab === "diagnosis" && !inline ? (
+              <EncounterRecordBody record={record} summaryDiagnosis />
             ) : (
               <PatientRecordBody
                 record={record}
+                separateHistoryLabels={tab === "clinicalProfile" && !inline}
+                fullTextValues={tab === "treatmentPlan" && !inline}
                 hideLabels={
                   record.kind === "treatment_plan" ? ["instructions"] : []
                 }
@@ -571,44 +617,48 @@ function HistoryDetails({
         {content}
       </article>
     );
+  const summaryDialog =
+    tab === "visitIntake" || tab === "diagnosis" || tab === "treatmentPlan";
+  const DetailsModal = summaryDialog ? ClinicalDetailsModal : Modal;
   return (
-    <Modal
+    <DetailsModal
       title={sectionTitle}
       titleIcon={<DetailIcon size={22} aria-hidden="true" />}
-      subtitle={
-        <span className="clinical-history-dialog-date">
-          {!recordedAt && <span>{ar ? "وقت الزيارة" : "Visit time"}</span>}
-          <CalendarDays size={15} aria-hidden="true" />
-          <LocalizedDateTime value={recordedAt || entry.date} lang={lang} />
-        </span>
-      }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
-      className={`clinical-history-dialog clinical-history-details clinical-history-dialog-${tab}`}
+      className={
+        tab === "visitIntake"
+          ? "clinical-history-measurement-dialog"
+          : tab === "diagnosis"
+            ? "clinical-history-diagnosis-dialog clinical-history-dialog-diagnosis"
+            : tab === "treatmentPlan"
+              ? "clinical-history-treatment-plan-dialog clinical-history-dialog-treatmentPlan"
+              : `clinical-history-dialog clinical-history-details clinical-history-dialog-${tab}`
+      }
       footer={
-        <footer className="clinical-history-dialog-footer">
-          <span>
-            {entry.visitId
-              ? ar
-                ? allVisits
-                  ? "بيانات الزيارة"
-                  : "بيانات الزيارة السابقة"
-                : allVisits
-                  ? "Visit data"
-                  : "Previous visit data"
-              : ar
-                ? "سجل سابق غير مرتبط بزيارة"
-                : "Previous record without a linked visit"}
-          </span>
-          <button type="button" className="primary" onClick={onClose}>
-            <Check size={16} aria-hidden="true" />
-            {ar ? "تم" : "Done"}
-          </button>
-        </footer>
+        summaryDialog ? undefined : (
+          <footer className="clinical-history-dialog-footer">
+            {(!entry.visitId || allVisits) && (
+              <span>
+                {entry.visitId
+                  ? ar
+                    ? "بيانات الزيارة"
+                    : "Visit data"
+                  : ar
+                    ? "سجل سابق غير مرتبط بزيارة"
+                    : "Previous record without a linked visit"}
+              </span>
+            )}
+            <button type="button" className="primary" onClick={onClose}>
+              <Check size={16} aria-hidden="true" />
+              {ar ? "تم" : "Done"}
+            </button>
+          </footer>
+        )
       }
     >
       {content}
-    </Modal>
+    </DetailsModal>
   );
 }
 

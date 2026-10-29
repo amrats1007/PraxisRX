@@ -189,27 +189,82 @@ async function growthFixture(
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} growth overview compares saved measurements while keeping draft previews separate`, async ({
-    page,
-  }) => {
-    const f = await growthFixture(page, lang);
-    const panel = page.locator(".growth-panel");
-    const weight = panel.locator('[data-growth-metric="weight"]');
-    await expect(weight.locator(".growth-saved-value")).toHaveText("12");
-    await expect(weight.locator(".growth-overview-unit")).toHaveText("kg");
-    await expect(weight).toContainText(/\+2\s*kg/);
-    await expect(weight).toContainText("181");
+  for (const width of [390, 1440])
+    test(`${lang} ${width}px growth overview compares saved measurements while keeping draft previews separate`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await growthFixture(page, lang);
+      const panel = page.locator(".growth-panel");
+      const overview = panel.locator(".growth-overview");
+      const weight = panel.locator('[data-growth-metric="weight"]');
+      await expect(weight.locator(".growth-saved-value")).toHaveText("12");
+      await expect(weight.locator(".growth-overview-unit")).toHaveText(
+        lang === "ar" ? "كيلوجرام" : "kg",
+      );
+      await expect(overview.locator(".growth-overview-source")).toHaveCount(0);
+      await expect(weight.locator(".growth-overview-metadata")).toHaveText(
+        /^(العمر|Age): /,
+      );
+      await expect(
+        weight.locator(".growth-overview-metadata > span"),
+      ).toHaveCount(1);
+      await expect(weight.locator(".growth-overview-comparison")).toContainText(
+        lang === "ar"
+          ? "التغير عن القياس السابق: +2 كيلوجرام"
+          : "Change since previous: +2 kg",
+      );
+      await expect(
+        overview.locator('[data-growth-metric="height"] .growth-overview-unit'),
+      ).toHaveText(lang === "ar" ? "سنتيمتر" : "cm");
+      await expect(
+        overview.locator('[data-growth-metric="bmi"] .growth-overview-unit'),
+      ).toHaveText(lang === "ar" ? "كيلوجرام/متر مربع" : "kg/m²");
+      await expect(weight).toContainText("181");
+      const valueLines = await overview
+        .locator(".growth-saved-value")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            height: node.getBoundingClientRect().height,
+            lineHeight: parseFloat(getComputedStyle(node).lineHeight),
+          })),
+        );
+      for (const value of valueLines)
+        expect(value.height).toBeLessThanOrEqual(value.lineHeight + 1);
+      await overview.screenshot({
+        path: test.info().outputPath(`growth-overview-${lang}-${width}.png`),
+      });
+      await expect(panel.locator(".growth-editor-heading bdi")).toHaveText(
+        lang === "ar" ? "12 كيلوجرام" : "12 kg",
+      );
+      await expect(
+        panel.locator(".growth-editor .field > span").first(),
+      ).toHaveText(lang === "ar" ? "الوزن · كيلوجرام" : "Weight · kg");
 
-    await panel.locator('input[name="growthValue"]').fill("12.5");
-    await expect(weight.locator(".growth-saved-value")).toHaveText("12");
-    await expect(panel.locator(".growth-editor-heading")).toContainText(
-      lang === "ar" ? "معاينة غير محفوظة" : "Unsaved preview",
-    );
-    await expect(
-      panel.locator('[data-growth-point="growth-now"]'),
-    ).toHaveAttribute("data-value", "12.5");
-    expect(f.saved).toHaveLength(0);
-  });
+      await panel.locator('input[name="growthValue"]').fill("12.5");
+      await expect(weight.locator(".growth-saved-value")).toHaveText("12");
+      await expect(panel.locator(".growth-editor-heading")).toContainText(
+        lang === "ar" ? "معاينة غير محفوظة" : "Unsaved preview",
+      );
+      await expect(
+        panel.locator('[data-growth-point="growth-now"]'),
+      ).toHaveAttribute("data-value", "12.5");
+      await panel.locator('select[name="growthMetric"]').selectOption("bmi");
+      await expect(panel.locator(".growth-editor-heading bdi")).toHaveText(
+        lang === "ar" ? "17.4 كيلوجرام/متر مربع" : "17.4 kg/m²",
+      );
+      await expect(
+        panel.locator(".growth-editor .field > span").first(),
+      ).toHaveText(
+        lang === "ar" ? "مؤشر كتلة الجسم · كيلوجرام/متر مربع" : "BMI · kg/m²",
+      );
+      await panel.locator(".growth-encounter-editor").screenshot({
+        path: test
+          .info()
+          .outputPath(`growth-editor-units-${lang}-${width}.png`),
+      });
+      expect(f.saved).toHaveLength(0);
+    });
 
   test(`${lang} growth overview does not borrow an older value when the current visit has no measurement`, async ({
     page,

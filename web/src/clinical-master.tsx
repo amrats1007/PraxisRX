@@ -370,7 +370,7 @@ export function MasterDataSettings({
                             update(index, "category", event.target.value)
                           }
                         >
-                          <option value="">
+                          <option value="" data-field-placeholder="true">
                             {lang === "ar" ? "اختر الفئة" : "Select category"}
                           </option>
                           {investigationCategories(catalog, item.category).map(

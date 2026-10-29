@@ -193,6 +193,21 @@
 .external-result-card .visit-result-name > h4 {
   margin-block-end: 3px;
 }
+.external-result-heading-actions {
+  flex-shrink: 0;
+}
+.external-result-heading-actions:empty,
+.visit-result-details:not([open])
+  > .visit-result-heading
+  .external-result-heading-actions {
+  display: none;
+}
+.external-result-heading-actions > .form-actions {
+  justify-content: flex-end;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .external-result-summary {
   display: flex;
   align-items: baseline;

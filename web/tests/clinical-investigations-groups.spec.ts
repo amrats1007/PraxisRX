@@ -46,6 +46,7 @@ async function fixture(
     savedAttachments?: boolean;
     emptySavedResult?: boolean;
     failResultOnce?: boolean;
+    externalResult?: boolean;
   } = {},
 ) {
   const permissions =
@@ -152,6 +153,31 @@ async function fixture(
       ) {
         failOrderRead = false;
         return route.abort("failed");
+      }
+      if (
+        req.method() === "GET" &&
+        access.externalResult &&
+        path.includes("/external-results")
+      ) {
+        const external = {
+          id: "external-header",
+          patientId: "p",
+          visitId: "older",
+          name: "External report",
+          category: "lab",
+          status: "captured",
+          testDate: "2026-10-29",
+          provider: "Outside laboratory",
+          source: "Original report",
+          result: { text: "Recorded external result" },
+          version: 1,
+          attachmentIds: [],
+        };
+        return route.fulfill({
+          json: {
+            data: path.endsWith("/external-results") ? [external] : external,
+          },
+        });
       }
       if (req.method() === "GET")
         if (
@@ -263,6 +289,51 @@ async function fixture(
     },
   };
 }
+
+for (const lang of ["ar", "en"])
+  for (const width of [390, 1440])
+    test(`${lang} ${width}px external result edit appears in the expanded heading and keeps the result open`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, lang, false, false, undefined, {
+        externalResult: true,
+      });
+      const card = page.locator(".external-result-card");
+      const details = card.locator("details").first();
+      const heading = details.locator(":scope > summary");
+      const edit = heading.getByRole("button", {
+        name: ar ? "تعديل" : "Edit",
+        exact: true,
+      });
+      await expect(card).toBeVisible();
+      await expect(edit).toBeHidden();
+      await heading.locator("h4").click();
+      await expect(edit).toBeVisible();
+      await expect(
+        card
+          .locator(".visit-result-content")
+          .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+      ).toHaveCount(0);
+      await edit.focus();
+      await page.keyboard.press("Enter");
+      await expect(details).toHaveAttribute("open", "");
+      await expect(
+        card.getByLabel(ar ? "النتيجة" : "Result", { exact: true }),
+      ).toBeEditable();
+      await card
+        .locator(".visit-result-content")
+        .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+        .click();
+      await expect(edit).toBeVisible();
+      await card.screenshot({
+        path: test.info().outputPath(`external-header-${lang}-${width}.png`),
+      });
+      await heading.locator("h4").click();
+      await expect(edit).toBeHidden();
+      expect(f.writes).toEqual([]);
+    });
 
 for (const lang of ["ar", "en"])
   test(`${lang} doctor results group by original visits and keep saved and cancelled history`, async ({

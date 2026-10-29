@@ -818,15 +818,16 @@ for (const lang of ["ar", "en"] as const) {
       await expect(rows).toHaveCount(4);
       for (const [index, count] of [2, 2, 2, 1].entries())
         await expect(rows.nth(index).locator("dt")).toHaveCount(count);
-      if (width === 1440)
-        for (const row of await rows.all()) {
-          const tops = await row
-            .locator(":scope > div")
-            .evaluateAll((fields) =>
-              fields.map((field) => field.getBoundingClientRect().top),
-            );
-          expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
-        }
+      const fields = await rows.locator(":scope > div").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const bounds = node.getBoundingClientRect();
+          return { top: bounds.top, bottom: bounds.bottom };
+        }),
+      );
+      for (let index = 1; index < fields.length; index++)
+        expect(fields[index].top).toBeGreaterThanOrEqual(
+          fields[index - 1].bottom,
+        );
       expect(
         await details.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);

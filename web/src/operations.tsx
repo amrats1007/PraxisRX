@@ -1327,7 +1327,7 @@ function LegacyAppointments({
                     setSlot("");
                   }}
                 >
-                  <option value="">
+                  <option value="" data-field-placeholder="true">
                     {fieldPlaceholder(t("visitType"), "select")}
                   </option>
                   {types

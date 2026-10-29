@@ -93,7 +93,9 @@ export function RegistrationSourceSelect({
         onChange={(event) => onChange(event.target.value)}
       >
         {showPlaceholder && (
-          <option value="">{fieldPlaceholder(label, "select")}</option>
+          <option value="" data-field-placeholder="true">
+            {fieldPlaceholder(label, "select")}
+          </option>
         )}
         {source.options(current).map((option) => (
           <option key={option.id} value={option.id}>

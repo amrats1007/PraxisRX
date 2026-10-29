@@ -13,7 +13,7 @@ import (
 	"unsafe"
 )
 
-func TestClientDialogHeadingBodyVisibleGapIsCompact(t *testing.T) {
+func TestClientDialogHeadingAndBodyHaveSeparateVisualSections(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	for _, dpi := range []int{96, 192} {
@@ -81,11 +81,11 @@ func TestClientDialogHeadingBodyVisibleGapIsCompact(t *testing.T) {
 					}
 					return out
 				}
-				heading := ink(image.Rect(int(d.heading.Left), 0, int(d.heading.Right), int(body.Top)))
+				heading := ink(image.Rect(int(d.heading.Left), int(d.heading.Top), int(d.heading.Right), int(d.heading.Bottom)))
 				content := ink(image.Rect(int(body.Left), int(body.Top), int(body.Right), int(body.Bottom)))
 				gap := content.Min.Y - heading.Max.Y
-				if gap < p.px(2) || gap > p.px(6)+1 {
-					t.Errorf("%s/%d native title/body gap %dpx, want about%dpx; title%v body%v", lang, dpi, gap, p.px(4), heading, content)
+				if gap < p.px(20) || gap > p.px(64)+1 {
+					t.Errorf("%s/%d native title/body gap %dpx leaves no clear section separation; title%v body%v", lang, dpi, gap, heading, content)
 				}
 			}()
 		}

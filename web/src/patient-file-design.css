@@ -164,7 +164,7 @@
 .patient-file[data-design="visits"] .patient-file-tabs {
   display: flex;
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
   max-width: 100%;
@@ -183,8 +183,13 @@
   padding: 10px 16px;
   color: var(--muted);
   min-height: 50px;
-  flex: 1 0 auto;
-  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: normal;
+}
+.patient-file[data-design="visits"] .patient-file-tabs > button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .patient-file[data-design="visits"]
   .patient-file-tabs
@@ -1034,6 +1039,16 @@
   }
 }
 @media (max-width: 700px) {
+  .patient-file[data-design="visits"] .patient-file-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .patient-file[data-design="visits"] .patient-file-tabs > button {
+    padding-inline: 8px;
+  }
+  .patient-file[data-design="visits"] .patient-file-tabs > button:only-child {
+    grid-column: 1 / -1;
+  }
   .file-workspace-layout {
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 10px;

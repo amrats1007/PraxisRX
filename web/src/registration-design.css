@@ -69,12 +69,6 @@
   font-size: var(--font-size-control);
 }
 
-#reception-registration-dialog.registration-design input::placeholder,
-#reception-registration-dialog.registration-design textarea::placeholder {
-  color: var(--muted);
-  opacity: 0.8;
-}
-
 #reception-registration-dialog.registration-design button {
   min-height: 44px;
 }

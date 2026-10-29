@@ -571,6 +571,7 @@ export function Field({
           {!defaultValue && (
             <option
               value=""
+              data-field-placeholder="true"
               hidden={hidePlaceholderOption}
               disabled={hidePlaceholderOption}
             >
@@ -648,6 +649,7 @@ export function CommandForm({
   editKey = "",
   formId,
   actionsTarget,
+  editActionsTarget,
   minimumLevel,
   actionControls,
   recordClosed = false,
@@ -673,6 +675,7 @@ export function CommandForm({
   editKey?: string;
   formId?: string;
   actionsTarget?: HTMLElement | null;
+  editActionsTarget?: HTMLElement | null;
   minimumLevel?: number;
   actionControls?: ReactNode;
   recordClosed?: boolean;
@@ -687,7 +690,10 @@ export function CommandForm({
     recordClosed || !!record?.closed || !!application.state?.closed;
   const inheritedActionControls = useFormActionControls();
   const generatedFormId = useId();
-  formId ??= actionsTarget !== undefined ? generatedFormId : undefined;
+  formId ??=
+    actionsTarget !== undefined || editActionsTarget !== undefined
+      ? generatedFormId
+      : undefined;
   const hasActionControls = !!inheritedActionControls || !!actionControls;
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
   const applicationWritable = useApplicationMinimum(
@@ -782,6 +788,8 @@ export function CommandForm({
       setBusy(false);
     }
   }
+  const externalActionsTarget =
+    saved && edit.locked ? (editActionsTarget ?? actionsTarget) : actionsTarget;
   const actions = (
     <FormEditingContext.Provider value={!saved || !edit.locked}>
       <div
@@ -853,12 +861,14 @@ export function CommandForm({
           {children}
           {!saved &&
             !hasActionControls &&
-            actionsTarget === undefined &&
+            externalActionsTarget === undefined &&
             actions}
         </fieldset>
-        {(saved || hasActionControls) && actionsTarget === undefined && actions}
+        {(saved || hasActionControls) &&
+          externalActionsTarget === undefined &&
+          actions}
       </form>
-      {actionsTarget && createPortal(actions, actionsTarget)}
+      {externalActionsTarget && createPortal(actions, externalActionsTarget)}
     </>
   );
 }
@@ -1009,7 +1019,9 @@ export function SelectPatient({
             value={value}
             onChange={(e) => onChange(e.target.value)}
           >
-            <option value="">{t("patient")}</option>
+            <option value="" data-field-placeholder="true">
+              {t("patient")}
+            </option>
             {choices.map((p) => (
               <option key={p.id} value={p.id}>
                 {field(p, "name")}

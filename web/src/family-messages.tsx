@@ -260,7 +260,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
                     value={fields.guardianId || ""}
                     onChange={(e) => update("guardianId", e.target.value)}
                   >
-                    <option value="">
+                    <option value="" data-field-placeholder="true">
                       {ar ? "اختر المتلقي" : "Choose recipient"}
                     </option>
                     {recipients.data?.map((g) => (

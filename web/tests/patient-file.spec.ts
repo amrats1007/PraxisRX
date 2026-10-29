@@ -1038,6 +1038,7 @@ for (const lang of ["ar", "en"] as const)
   test(`${lang} main file tabs use horizontal keyboard navigation and retain the medical selection`, async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 390, height: 1000 });
     const f = await fixture(page, { lang });
     await page.getByRole("combobox").fill(f.patient.name);
     await page.getByRole("option").filter({ hasText: f.patient.name }).click();
@@ -1061,6 +1062,9 @@ for (const lang of ["ar", "en"] as const)
     await expect(main.getByRole("tab", { selected: true })).toHaveText(
       lang === "ar" ? "البيانات الطبية" : "Medical data",
     );
+    await page.setViewportSize({ width: 320, height: 1000 });
+    for (const tab of await main.getByRole("tab").all())
+      await expect(tab).toBeInViewport({ ratio: 1 });
     await main
       .getByRole("tab", { selected: true })
       .press(lang === "ar" ? "ArrowRight" : "ArrowLeft");
@@ -3250,6 +3254,8 @@ for (const { width, lang, theme } of [
   { width: 768, lang: "ar", theme: "light" },
   { width: 390, lang: "ar", theme: "light" },
   { width: 320, lang: "ar", theme: "light" },
+  { width: 320, lang: "en", theme: "light" },
+  { width: 390, lang: "en", theme: "light" },
   { width: 1487, lang: "en", theme: "dark" },
   { width: 390, lang: "ar", theme: "dark" },
 ] as const)
@@ -3291,18 +3297,24 @@ for (const { width, lang, theme } of [
       "address",
     ])
       await expect(context.locator(`[data-field="${field}"]`)).toBeVisible();
-    const tabPositions = await page.getByRole("tab").evaluateAll((tabs) =>
+    const mainTabs = page.locator(".patient-file-tabs");
+    await mainTabs.scrollIntoViewIfNeeded();
+    const strip = (await mainTabs.boundingBox())!;
+    const tabPositions = await mainTabs.getByRole("tab").evaluateAll((tabs) =>
       tabs.map((tab) => {
         const rect = tab.getBoundingClientRect();
-        return { x: rect.x, y: rect.y, bottom: rect.bottom };
+        return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom };
       }),
     );
-    for (let i = 1; i < tabPositions.length; i++) {
-      expect(Math.abs(tabPositions[i].y - tabPositions[0].y)).toBeLessThan(1);
-      expect(
-        Math.abs(tabPositions[i].x - tabPositions[i - 1].x),
-      ).toBeGreaterThan(1);
+    for (const tab of tabPositions) {
+      expect(tab.x).toBeGreaterThanOrEqual(strip.x);
+      expect(tab.y).toBeGreaterThanOrEqual(strip.y);
+      expect(tab.right).toBeLessThanOrEqual(strip.x + strip.width);
+      expect(tab.bottom).toBeLessThanOrEqual(strip.y + strip.height);
     }
+    await mainTabs.screenshot({
+      path: testInfo.outputPath(`tabs-${width}-${lang}-${theme}.png`),
+    });
     await testInfo.attach("patient-context-geometry", {
       body: JSON.stringify(await context.boundingBox()),
       contentType: "application/json",

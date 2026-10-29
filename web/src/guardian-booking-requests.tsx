@@ -395,7 +395,7 @@ export function GuardianBookingRequests({
                     setSlot("");
                   }}
                 >
-                  <option value="">
+                  <option value="" data-field-placeholder="true">
                     {fieldPlaceholder(t("visitType"), "select")}
                   </option>
                   {types

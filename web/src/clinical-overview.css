@@ -645,16 +645,14 @@
   line-height: var(--line-body);
 }
 .clinical-summary-vaccination-details > dl {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 12px;
   margin: 0;
 }
 .clinical-summary-vaccination-details > dl > div {
   display: block;
-  flex: 0 1 max-content;
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: 0;

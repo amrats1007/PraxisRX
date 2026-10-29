@@ -42,7 +42,7 @@ export function ReceptionBookingEditFields({
               value={values.visitType}
               onChange={(event) => onChange({ visitType: event.target.value })}
             >
-              <option value="">
+              <option value="" data-field-placeholder="true">
                 {fieldPlaceholder(t("visitType"), "select")}
               </option>
               {types

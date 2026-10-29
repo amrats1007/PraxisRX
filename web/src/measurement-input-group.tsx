@@ -79,7 +79,9 @@ export function MeasurementFieldInput({
       </span>
       {type === "select" || type === "boolean" ? (
         <select {...props}>
-          <option value="">{fieldPlaceholder(title, "select", lang)}</option>
+          <option value="" data-field-placeholder="true">
+            {fieldPlaceholder(title, "select", lang)}
+          </option>
           {(type === "select" ||
             (type === "boolean" &&
               !["true", "false"].includes(displayedValue))) &&
@@ -213,7 +215,7 @@ export function MeasurementInputGroup({
                 }
               : { defaultValue: fallback })}
           >
-            <option value="" hidden disabled>
+            <option value="" data-field-placeholder="true" hidden disabled>
               {fieldPlaceholder(
                 ar ? "وضع قياس الطول" : "Height posture",
                 "select",

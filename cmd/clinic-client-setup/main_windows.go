@@ -112,7 +112,7 @@ func run(args []string) (result error) {
 	if o.remove {
 		err := w.remove(0)
 		if err == nil && !w.stagedRemoval {
-			_, err = showClientDialog(0, nil, clientDialogRequest{Title: clientText("ar", "infoHeading"), Body: clientText("ar", "removeComplete"), Action: clientText("ar", "ok"), Kind: "info"})
+			_, err = showClientDialog(0, nil, clientDialogRequest{Title: clientText("ar", "successHeading"), Body: clientText("ar", "removeComplete"), Action: clientText("ar", "ok"), Kind: "success"})
 		}
 		return err
 	}
@@ -308,7 +308,7 @@ func (w *wizard) show() error {
 	}
 	w.adaptors()
 	w.initializeNetworkState()
-	var work struct{ Left, Top, Right, Bottom int32 }
+	var work clientRect
 	if ok, _, _ := user.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&work)), 0); ok == 0 {
 		return errors.New("read client setup work area")
 	}
@@ -417,11 +417,14 @@ func (w *wizard) show() error {
 	if v, _, err := user.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc))); v == 0 {
 		return err
 	}
-	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(wide("PraxisRX — "+clientText(w.presentation.lang, "title")))), 0x12CA0000, uintptr(work.Left+16), uintptr(work.Top+16), uintptr(px(clientWidth)+frameWidth), uintptr(px(clientHeight)+frameHeight), 0, 0, uintptr(instance), 0)
+	width, height := px(clientWidth)+frameWidth, px(clientHeight)+frameHeight
+	x, y := clientCenteredWindowPosition(work, width, height)
+	h, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(wide("PraxisRX — "+clientText(w.presentation.lang, "title")))), 0x12CA0000, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0, 0, uintptr(instance), 0)
 	if h == 0 {
 		return err
 	}
 	w.window = h
+	clientSetFocusCues(h, false)
 	defer func() {
 		if w.window != 0 {
 			user.NewProc("DestroyWindow").Call(w.window)
@@ -450,6 +453,7 @@ func (w *wizard) show() error {
 		if int32(v) <= 0 {
 			break
 		}
+		clientTrackFocusInput(h, m.Window, m.Message, m.WParam)
 		if w.handleMainKey(m.Message, m.WParam) {
 			continue
 		}

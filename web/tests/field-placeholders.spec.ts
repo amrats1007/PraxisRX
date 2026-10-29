@@ -19,11 +19,19 @@ const script = buildSync({
       import {observePlaceholderAlignment} from './src/placeholder-alignment';
       function Fixture(){
         const [lang,setLang]=useState(location.hash.slice(1));
+        const [nativeDate,setNativeDate]=useState('');
+        window.setNativeHintDate=setNativeDate;
         window.switchHintLanguage=()=>setLang(l=>l==='ar'?'en':'ar');
         const ar=lang==='ar',label=(a,e)=>ar?a:e;
         return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{portal:'staff',permissions:['patients.read']},epochs:{patients:0}}}><form id="hints">
           <PatientSearch value="" onSelect={()=>{}} onNew={()=>{}} showNew={false}/>
           <Field name="name" label={label('الاسم','Name')}/>
+          <Field name="readonly-hint" label={label('للقراءة فقط','Read only')} readOnly/>
+          <Field name="disabled-hint" label={label('غير متاح','Unavailable')} disabled/>
+          <div id="reception-registration-dialog" className="registration-design">
+            <Field name="registration-hint" label={label('العنوان','Address')}/>
+          </div>
+          <select name="all-filter" aria-label="All filter"><option value="">{label('الكل','All')}</option><option value="active">{label('نشط','Active')}</option></select>
           <Field name="mixed-label" label={label('سبب القرار لـ Alex','Decision reason for أحمد')}/>
           <Field name="latin-label" label="LDL"/>
           <Field name="notes" type="textarea" label={label('ملاحظات','Notes')}/>
@@ -32,6 +40,10 @@ const script = buildSync({
           <Field name="blank-custom" label={label('رقم الهاتف','Phone number')} placeholder="   " type="tel"/>
           <Field name="amount" type="number" label={label('المبلغ','Amount')} defaultValue={0}/>
           <Field name="date" type="date" label={label('التاريخ','Date')} defaultValue="2026-10-27"/>
+          <Field name="empty-date" type="date" label={label('تاريخ فارغ','Empty date')}/>
+          <Field name="empty-time" type="time" label={label('وقت فارغ','Empty time')}/>
+          <Field name="readonly-date" type="date" label="Read-only date" readOnly/>
+          <Field name="controlled-date" type="date" label="Controlled date" value={nativeDate} onValue={setNativeDate}/>
           <Field name="choice" label={label('الحالة','Status')} options={[{value:'active',label:label('نشط','Active')}]} required/>
           <Field name="saved-choice" label={label('الحالة المحفوظة','Saved status')} options={[{value:'active',label:label('نشط','Active')}]} defaultValue="active"/>
           <ClinicalNoteField name="doctor-note" label={label('ملاحظة للطبيب','Note for the doctor')} placeholder="" Icon={FileText}/>
@@ -55,7 +67,13 @@ const script = buildSync({
   loader: { ".css": "empty" },
   write: false,
 }).outputFiles[0].text;
-const styles = ["style.css", "placeholder-alignment.css"]
+const styles = [
+  "style.css",
+  "design-system.css",
+  "registration-design.css",
+  "system-theme.css",
+  "placeholder-alignment.css",
+]
   .map((name) =>
     readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8"),
   )
@@ -155,7 +173,7 @@ for (const lang of ["ar", "en"] as const)
         name: ar ? "الوزن" : "Weight",
         exact: true,
       }),
-    ).toHaveAttribute("placeholder", "kg");
+    ).toHaveAttribute("placeholder", ar ? "كيلوجرام" : "kg");
     await name.fill("Saved draft");
     await name.focus();
     await page.evaluate(() => (window as any).switchHintLanguage());
@@ -178,6 +196,123 @@ for (const lang of ["ar", "en"] as const)
       date: "2026-10-27",
       "saved-choice": "active",
     });
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} placeholders stay visually distinct across themes and return to value styling on entry`, async ({
+    page,
+  }) => {
+    await page.route("https://field-appearance.praxisrx.invalid/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><style>${styles}</style></head><body><div id="root"></div></body></html>`,
+      }),
+    );
+    await page.goto(`https://field-appearance.praxisrx.invalid/#${lang}`);
+    await page.addScriptTag({ content: script });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      const colors = await page.evaluate(() => {
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        probe.style.color = "var(--placeholder)";
+        const hint = getComputedStyle(probe).color;
+        probe.style.color = "var(--text)";
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return { hint, value };
+      });
+      expect(colors.hint).not.toBe(colors.value);
+      for (const name of [
+        "name",
+        "readonly-hint",
+        "disabled-hint",
+        "registration-hint",
+        "notes",
+        "custom",
+        "blank-custom",
+        "weight",
+      ]) {
+        const appearance = await page
+          .locator(`[name="${name}"]`)
+          .evaluate((element) => {
+            const hint = getComputedStyle(element, "::placeholder");
+            return {
+              color: hint.color,
+              weight: hint.fontWeight,
+              fill: hint.getPropertyValue("-webkit-text-fill-color"),
+              opacity: hint.opacity,
+            };
+          });
+        expect(appearance.color, `${theme} ${name}`).toBe(colors.hint);
+        expect(appearance.weight).toBe("400");
+        expect(appearance.opacity).toBe("1");
+        if (appearance.fill) expect(appearance.fill).toBe(colors.hint);
+      }
+      const choice = page.locator('[name="choice"]');
+      await choice.selectOption("");
+      await expect(choice).toHaveCSS("color", colors.hint);
+      await expect(choice.locator('option[value="active"]')).toHaveCSS(
+        "color",
+        colors.value,
+      );
+      await choice.selectOption("active");
+      await expect(choice).toHaveCSS("color", colors.value);
+      await expect(choice).toHaveCSS("font-size", "16px");
+      await expect(page.locator('[name="all-filter"]')).toHaveCSS(
+        "color",
+        colors.value,
+      );
+      await expect(page.locator('[name="all-filter"]')).toHaveCSS(
+        "font-size",
+        "16px",
+      );
+      const name = page.locator('[name="name"]');
+      await name.fill(lang === "ar" ? "قيمة مكتوبة" : "Entered value");
+      await expect(name).toHaveCSS("color", colors.value);
+      await expect(name).toHaveCSS("font-weight", "600");
+      await expect(name).toHaveCSS("font-size", "16px");
+      await name.clear();
+      await expect(name).toHaveValue("");
+      for (const key of [
+        "empty-date",
+        "empty-time",
+        "readonly-date",
+        "controlled-date",
+      ]) {
+        const control = page.locator(`[name="${key}"]`);
+        await expect(control).toHaveAttribute("data-native-placeholder", "");
+        await expect(control).toHaveCSS("color", colors.hint);
+        await expect(control).toHaveCSS("font-weight", "400");
+      }
+      await expect(page.locator('[name="date"]')).toHaveCSS(
+        "color",
+        colors.value,
+      );
+      const date = page.locator('[name="empty-date"]');
+      await date.focus();
+      await expect(date).toHaveCSS("color", colors.value);
+      await date.fill("2026-10-29");
+      await date.blur();
+      await expect(date).not.toHaveAttribute("data-native-placeholder");
+      await expect(date).toHaveCSS("color", colors.value);
+      await expect(date).toHaveCSS("font-weight", "600");
+      await page
+        .locator("#hints")
+        .evaluate((form) => (form as HTMLFormElement).reset());
+      await expect(date).toHaveValue("");
+      await expect(date).toHaveCSS("color", colors.hint);
+      const controlledDate = page.locator('[name="controlled-date"]');
+      await page.evaluate(() =>
+        (window as any).setNativeHintDate("2026-10-29"),
+      );
+      await expect(controlledDate).toHaveValue("2026-10-29");
+      await expect(controlledDate).toHaveCSS("color", colors.value);
+      await page.evaluate(() => (window as any).setNativeHintDate(""));
+      await expect(controlledDate).toHaveCSS("color", colors.hint);
+    }
   });
 
 test("hint generation respects native types and existing instruction labels", () => {

@@ -555,7 +555,12 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                         update("doseUnit", event.target.value)
                       }
                     >
-                      <option value="" hidden />
+                      <option value="" data-field-placeholder="true" hidden>
+                        {fieldPlaceholder(
+                          ar ? "وحدة الجرعة" : "Dose unit",
+                          "select",
+                        )}
+                      </option>
                       {row.doseUnit &&
                         !vaccinationDoseUnits.some(
                           ([value]) => value === row.doseUnit,

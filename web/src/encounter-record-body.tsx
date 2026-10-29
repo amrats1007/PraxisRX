@@ -8,7 +8,13 @@ import {
 import { hasPermission } from "./workspace-model";
 import "./encounter-documentation.css";
 
-export function EncounterRecordBody({ record }: { record: Row }) {
+export function EncounterRecordBody({
+  record,
+  summaryDiagnosis = false,
+}: {
+  record: Row;
+  summaryDiagnosis?: boolean;
+}) {
   const { lang, actor } = useApp(),
     ar = lang === "ar",
     body = parse(record.body) || {};
@@ -30,12 +36,43 @@ export function EncounterRecordBody({ record }: { record: Row }) {
         : [],
     ),
   ).filter(([, value]) => value);
+  const diagnosisIdentity = (
+    <span className="diagnosis-identity" dir={ar ? "rtl" : "ltr"}>
+      {diagnosisParts.length
+        ? diagnosisParts.map(([key, value], index) => (
+            <span key={key} className="diagnosis-identity-part">
+              {index > 0 && <span aria-hidden="true">·</span>}
+              <bdi dir={key === "code" ? "ltr" : "auto"}>{value}</bdi>
+            </span>
+          ))
+        : "—"}
+    </span>
+  );
+  if (record.kind === "diagnosis" && summaryDiagnosis)
+    return (
+      <dl className="clinical-summary-diagnosis-details">
+        <div>
+          <dt>{ar ? "نوع التشخيص:" : "Diagnosis type:"}</dt>
+          <dd dir="auto">{diagnosisTypeLabel(body.diagnosisType, ar)}</dd>
+        </div>
+        <div>
+          <dt>{ar ? "التشخيص المسجل:" : "Recorded diagnosis:"}</dt>
+          <dd dir="auto">{diagnosisIdentity}</dd>
+        </div>
+        <div>
+          <dt>{ar ? "الوصف التفصيلي:" : "Detailed description:"}</dt>
+          <dd dir="auto">{body.description || "—"}</dd>
+        </div>
+      </dl>
+    );
   return record.kind === "medical_examination" && Array.isArray(body.fields) ? (
     <div className="examination-saved-fields">
       {body.fields.map((field: Row) => (
         <div key={field.id} data-field-type={field.type}>
           <strong>{examinationLabel(field, ar)}</strong>
-          <p>{examinationAnswer(field, body.answers?.[field.id], ar)}</p>
+          <p dir="auto">
+            {examinationAnswer(field, body.answers?.[field.id], ar)}
+          </p>
         </div>
       ))}
     </div>
@@ -57,18 +94,7 @@ export function EncounterRecordBody({ record }: { record: Row }) {
         </div>
         <div>
           <dt>{ar ? "التشخيص" : "Diagnosis"}</dt>
-          <dd>
-            <span className="diagnosis-identity" dir={ar ? "rtl" : "ltr"}>
-              {diagnosisParts.length
-                ? diagnosisParts.map(([key, value], index) => (
-                    <span key={key} className="diagnosis-identity-part">
-                      {index > 0 && <span aria-hidden="true">·</span>}
-                      <bdi dir={key === "code" ? "ltr" : "auto"}>{value}</bdi>
-                    </span>
-                  ))
-                : "—"}
-            </span>
-          </dd>
+          <dd>{diagnosisIdentity}</dd>
         </div>
       </dl>
       <div className="encounter-diagnosis-description">

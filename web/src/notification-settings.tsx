@@ -1144,7 +1144,9 @@ function AccountPicker({
               onChange(choices.find((item) => item.id === event.target.value))
             }
           >
-            <option value="">{ar ? "اختر حسابًا" : "Choose an account"}</option>
+            <option value="" data-field-placeholder="true">
+              {ar ? "اختر حسابًا" : "Choose an account"}
+            </option>
             {choices.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name} · {item.username}
@@ -1222,7 +1224,9 @@ function ScopeFields({
             value={target}
             onChange={(event) => onTarget(event.target.value)}
           >
-            <option value="">{ar ? "اختر" : "Choose"}</option>
+            <option value="" data-field-placeholder="true">
+              {ar ? "اختر" : "Choose"}
+            </option>
             {(scope === "event" ? data.catalog : data.categories).map(
               (item) => (
                 <option key={item.id} value={item.id}>
@@ -1430,7 +1434,7 @@ function RecipientRules({
                 ))
               ) : (
                 <>
-                  <option value="">
+                  <option value="" data-field-placeholder="true">
                     {ar ? "اختر الدور" : "Choose a role"}
                   </option>
                   {data.roles.map((item) => (

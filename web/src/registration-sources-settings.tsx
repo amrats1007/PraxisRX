@@ -175,7 +175,7 @@ export function RegistrationSourcesSettings({
                   setDraft({ ...draft, [key]: event.target.value })
                 }
               >
-                <option value="">
+                <option value="" data-field-placeholder="true">
                   {fieldPlaceholder(
                     key === "defaultRegistration"
                       ? ar
