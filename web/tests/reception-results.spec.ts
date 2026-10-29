@@ -130,9 +130,7 @@ test("external correction saves immediately using its current version and preser
     .getByRole("button", { name: "Correct external result", exact: true })
     .click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByLabel("Result text (optional for document)")
-    .fill("Corrected result");
+  await page.getByLabel("Result text").fill("Corrected result");
   // Ordinary corrections do not need a formal amendment reason.
   await page
     .getByRole("button", { name: "Save correction", exact: true })
@@ -226,15 +224,15 @@ test("external upload lost response reuses file and key and reloads version", as
   });
   expect(observed[1].key).toBe(uploads[1].key);
 });
-test("external guardian visibility saves independently without a review transition", async ({
+test("external guardian visibility controls remain retired and preserve historical restrictions", async ({
   page,
 }) => {
   const calls = await preparationFixture(
     page,
-    ["results.read", "clinical.restrict"],
+    ["*", "clinical.restrict"],
     true,
   );
-  let current = { ...external, recordVersion: 2 };
+  const current = { ...external, restricted: true, recordVersion: 2 };
   await page.route("**/api/v1/staff/external-results**", (route) =>
     route.fulfill({
       json: {
@@ -246,43 +244,20 @@ test("external guardian visibility saves independently without a review transiti
       },
     }),
   );
-  await page.route("**/api/v1/staff/records/record-a/restrict", (route) => {
-    const body = route.request().postDataJSON();
-    calls.push({
-      path: new URL(route.request().url()).pathname,
-      method: "POST",
-      body,
-    });
-    current = { ...current, restricted: body.restricted, recordVersion: 3 };
-    return route.fulfill({
-      json: {
-        data: {
-          id: "record-a",
-          version: 3,
-          status: "saved",
-          restricted: body.restricted,
-        },
-      },
-    });
-  });
   await page.evaluate(() => (window as any).preparationRefresh());
-  await page
-    .locator("summary")
-    .filter({ hasText: "Guardian visibility" })
-    .click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Visibility", { exact: true }).selectOption("true");
-  await page
-    .getByRole("button", { name: "Save visibility", exact: true })
-    .click();
-  await expect.poll(() => current.restricted).toBe(true);
-  expect(calls.filter((call) => call.method !== "GET")).toEqual([
-    {
-      path: "/api/v1/staff/records/record-a/restrict",
-      method: "POST",
-      body: { version: 2, restricted: true, reason: "" },
-    },
-  ]);
+  await expect(
+    page.getByRole("heading", { name: current.name, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Guardian visibility", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Visibility", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Save visibility", exact: true }),
+  ).toHaveCount(0);
+  expect(current.restricted).toBe(true);
+  expect(current.recordVersion).toBe(2);
+  expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
   await expect(
     page.getByRole("button", {
       name: "Review and approve result",
@@ -417,14 +392,12 @@ for (const category of ["laboratory", "lab"]) {
     await page
       .getByRole("button", { name: "Correct external result", exact: true })
       .click();
-    await expect(
-      page.getByLabel("Result text (optional for document)"),
-    ).toBeDisabled();
+    await expect(page.getByLabel("Result text")).toBeDisabled();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByLabel("Category", { exact: true })).toHaveValue(
       category,
     );
-    await page.getByLabel("Result text (optional for document)").fill("");
+    await page.getByLabel("Result text").fill("");
     await page
       .getByLabel("Correction reason", { exact: true })
       .fill("Remove incorrect transcription");
@@ -445,7 +418,6 @@ for (const category of ["laboratory", "lab"]) {
 const recoveryCases = [
   ["result.capture", "external:source-child:visit-a", "external-a"],
   ["result.correct", "external:external-a", "child"],
-  ["result.restrict", "external-restrict:external-a", "external-a"],
   ["external.upload", "external-upload:external-a", "file-a"],
   ["result.upload", "test-upload:order-a", "ordered-file"],
   ["result.correct", "results:source-child:test:order-a", "order-a"],
@@ -560,11 +532,6 @@ for (const [stage, key, id] of recoveryCases) {
     if (key.startsWith("external:source"))
       await page
         .getByRole("button", { name: "Capture external result", exact: true })
-        .click();
-    if (stage === "result.restrict")
-      await page
-        .locator("summary")
-        .filter({ hasText: "Guardian visibility" })
         .click();
     await page.getByLabel("Existing record ID", { exact: true }).fill(id);
     await page

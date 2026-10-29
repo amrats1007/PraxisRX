@@ -183,7 +183,7 @@ export const dictionary = {
     prescription: "الوصفة الطبية",
     followup: "متابعة",
     test: "فحص",
-    vaccine: "تطعيم",
+    vaccine: "التطعيم",
     temperature: "الحرارة °م",
     weight: "الوزن كجم",
     height: "الطول سم",

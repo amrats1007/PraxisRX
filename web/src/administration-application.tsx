@@ -10,13 +10,17 @@ import { ApplicationScope } from "./application-access";
 import { AccessRoles } from "./access-roles";
 import { PageHeading, PageHeadingScope } from "./page-heading";
 import { AdministrationDesignScope } from "./administration-design";
+import { DoctorCollections } from "./doctor-collections";
+import type { Row } from "./api";
 
 export function AdministrationApplication({
   id,
   section,
+  clinic,
 }: {
   id: string;
   section?: string;
+  clinic: Row;
 }) {
   const { actor, lang, navigate } = useApp();
   const application = administrationApplication(id);
@@ -37,6 +41,8 @@ export function AdministrationApplication({
   );
   const home = application.sections.length > 0 && !selected;
   const view = () => {
+    if (id === "collections")
+      return <DoctorCollections clinic={clinic} showHeading={false} />;
     if (id === "roles") return <AccessRoles />;
     const reports: Record<string, "visits" | "queue" | "clinical"> = {
       "report-visits": "visits",

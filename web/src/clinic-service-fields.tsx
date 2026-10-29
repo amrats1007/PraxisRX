@@ -68,7 +68,7 @@ export function ClinicServiceFields({
             />
           </label>
           <div className="wide clinic-service-actions">
-            <label className="check">
+            <label className="check system-toggle">
               <input
                 type="checkbox"
                 checked={service.enabled}

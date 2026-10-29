@@ -266,7 +266,7 @@ export function PrintFormattingControls({
             : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
         </p>
         <div className="print-format-switches">
-          <label className="check">
+          <label className="check system-toggle">
             <input
               type="checkbox"
               checked={!!style.detailsOnNewLine}
@@ -276,7 +276,7 @@ export function PrintFormattingControls({
             />
             {ar ? "الجرعة في سطر مستقل" : "Dose on a separate line"}
           </label>
-          <label className="check">
+          <label className="check system-toggle">
             <input
               type="checkbox"
               checked={!!content("medicines").rtl}

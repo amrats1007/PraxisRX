@@ -37,6 +37,13 @@
 .clinical-investigations .form-grid > fieldset {
   gap: 16px;
 }
+.clinical-test-request-form > fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.clinical-test-request-form > fieldset > .field {
+  grid-column: auto;
+}
 .clinical-investigations textarea {
   min-height: 90px;
 }
@@ -228,6 +235,51 @@
   padding: 18px;
   border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--border));
 }
+.clinical-external-capture .external-result-attachment {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px dashed var(--teal);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
+.clinical-external-capture .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.external-result-attachment .field > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.external-result-attachment input[type="file"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.external-result-attachment small {
+  color: var(--muted);
+}
+.clinical-external-capture .result-upload fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.clinical-external-capture .result-upload-picker {
+  min-width: 0;
+}
+.clinical-external-capture .result-upload-file-control input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
 .clinical-external-result .result-upload {
   margin-top: 16px;
   padding-top: 16px;
@@ -293,7 +345,8 @@
   .clinical-investigations .clinical-external-capture {
     padding: 14px;
   }
-  .clinical-investigations .form-grid > fieldset {
+  .clinical-investigations .form-grid > fieldset,
+  .clinical-test-request-form > fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
   .clinical-investigation-order > .card > .card-title {

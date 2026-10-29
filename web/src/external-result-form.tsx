@@ -44,15 +44,58 @@ export function ExternalResultForm({
   visitId,
   result,
   onSaved,
+  onCancel,
+  captureAttachment = false,
+  saveLabel,
 }: {
   patientId: string;
   visitId?: string;
   result?: ExternalResult;
   onSaved: () => void;
+  onCancel?: () => void;
+  captureAttachment?: boolean;
+  saveLabel?: string;
 }) {
-  const { lang } = useApp(),
+  const { lang, actor, receptionAccessPending } = useApp(),
     ar = lang === "ar";
+  const applicationWritable = useApplicationGate();
+  const [file, setFile] = useState<File>();
+  const [captured, setCaptured] = useState<ExternalResult | null>(null);
+  const mayAttach =
+    captureAttachment &&
+    !result &&
+    !!actor &&
+    !receptionAccessPending &&
+    receptionCommandPermissions(actor)["external.upload"];
+  const saved = (value: Row) => {
+    if (file && captureAttachment && !result)
+      setCaptured(value as ExternalResult);
+    else onSaved();
+  };
   const catalog = useResource<Row>("/staff/clinical-master-data");
+  if (captured)
+    return (
+      <div
+        className="external-result-pending-upload"
+        data-result-id={captured.id}
+      >
+        <p role="status">
+          {ar
+            ? "تم حفظ بيانات النتيجة. المرفق المحدد لم يكتمل رفعه بعد."
+            : "The result details are saved. The selected document upload is not complete yet."}
+        </p>
+        <ResultUpload
+          compact
+          patientId={patientId}
+          visitId={visitId}
+          externalResultId={captured.id}
+          initialFile={file}
+          saveLabel={saveLabel}
+          onCancel={onSaved}
+          onSaved={onSaved}
+        />
+      </div>
+    );
   return (
     <PreparationForm
       editFirst={!!result}
@@ -69,7 +112,7 @@ export function ExternalResultForm({
             );
           return x;
         },
-        onAdopt: () => onSaved(),
+        onAdopt: saved,
       }}
       version={result?.version}
       initial={{
@@ -86,15 +129,26 @@ export function ExternalResultForm({
           : "/staff/external-results"
       }
       label={
-        result
+        saveLabel ||
+        (result
           ? ar
             ? "حفظ التصحيح"
             : "Save correction"
           : ar
             ? "حفظ نتيجة خارجية"
-            : "Save external result"
+            : "Save external result")
       }
-      onSaved={onSaved}
+      onSaved={saved}
+      onCancel={onCancel}
+      cancelCreate={!!onCancel}
+      beforeSubmit={async () => {
+        if (file && (!mayAttach || !applicationWritable("attachments")))
+          throw new Error(
+            ar
+              ? "رفع المرفق غير متاح حاليًا لهذا الحساب."
+              : "Document upload is not currently available to this account.",
+          );
+      }}
       body={(v) => ({
         ...(!result
           ? { patientId, visitId: visitId || undefined }
@@ -132,15 +186,43 @@ export function ExternalResultForm({
       <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} />
       <Field
         name="text"
-        label={
-          ar
-            ? "نص النتيجة (اختياري للمستند)"
-            : "Result text (optional for document)"
-        }
+        label={ar ? "نص النتيجة" : "Result text"}
         type="textarea"
       />
       {result && (
         <Field name="reason" label={ar ? "سبب التصحيح" : "Correction reason"} />
+      )}
+      {mayAttach && (
+        <div className="external-result-attachment wide">
+          <label className="field">
+            <span>
+              <Upload size={17} aria-hidden="true" />{" "}
+              {ar ? "مرفق" : "Attachment"}
+            </span>
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              disabled={!applicationWritable("attachments")}
+              onChange={(event) => {
+                const selected = event.currentTarget.files?.[0];
+                event.currentTarget.setCustomValidity(
+                  selected &&
+                    (!selected.size || selected.size > 25 * 1024 * 1024)
+                    ? ar
+                      ? "اختر ملفًا غير فارغ لا يتجاوز 25 ميجابايت."
+                      : "Choose a non-empty file no larger than 25 MB."
+                    : "",
+                );
+                setFile(selected);
+              }}
+            />
+          </label>
+          <small>
+            {ar
+              ? "ملف PDF أو صورة، بحد أقصى 25 ميجابايت."
+              : "PDF or image, up to 25 MB."}
+          </small>
+        </div>
       )}
     </PreparationForm>
   );
@@ -148,13 +230,11 @@ export function ExternalResultForm({
 export function ExternalResultCard({
   id,
   guardian = false,
-  record,
   compact = false,
   clinical = false,
 }: {
   id: string;
   guardian?: boolean;
-  record?: Row;
   compact?: boolean;
   clinical?: boolean;
 }) {
@@ -187,10 +267,6 @@ export function ExternalResultCard({
   const uploadRecovery =
     !!receptionDrafts.current["external-upload:" + id]?.versions[
       "reviewRequired:external.upload"
-    ];
-  const restrictionRecovery =
-    !!receptionDrafts.current["external-restrict:" + id]?.versions[
-      "reviewRequired:result.restrict"
     ];
   return (
     <State resource={r}>
@@ -292,60 +368,6 @@ export function ExternalResultCard({
               />
             )}
           {!guardian &&
-            (x.recordId || restrictionRecovery) &&
-            can("clinical.restrict") && (
-              <details>
-                <summary>
-                  {ar ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
-                </summary>
-                <PreparationForm
-                  editFirst
-                  draftKey={"external-restrict:" + x.id}
-                  stage="result.restrict"
-                  recoveryReview={{
-                    scope: [x.patientId, x.visitId, x.id, x.recordId].join("|"),
-                    read: async (checkedId) => {
-                      if (checkedId !== x.id)
-                        throw new Error(
-                          "Visibility must retain the exact original result",
-                        );
-                      const current = await checkedExternalResult(
-                        checkedId,
-                        x.patientId,
-                        x.visitId,
-                      );
-                      if (current.recordId !== x.recordId)
-                        throw new Error("Linked record identity changed");
-                      return current;
-                    },
-                    onAdopt: () => r.reload(),
-                  }}
-                  section="resultRestriction"
-                  version={x.recordVersion ?? record?.version}
-                  initial={{ restricted: String(x.restricted) }}
-                  path={"/staff/records/" + x.recordId + "/restrict"}
-                  label={ar ? "حفظ الرؤية" : "Save visibility"}
-                  body={(v) => ({
-                    version: v.__version,
-                    restricted: v.restricted === "true",
-                    reason: v.reason,
-                  })}
-                  onSaved={() => r.reload()}
-                >
-                  <Field
-                    name="restricted"
-                    label={ar ? "الرؤية" : "Visibility"}
-                    options={[
-                      { value: "true", label: ar ? "مقيدة" : "Restricted" },
-                      { value: "false", label: ar ? "متاحة" : "Visible" },
-                    ]}
-                    required
-                  />
-                  <Field name="reason" label={ar ? "السبب" : "Reason"} />
-                </PreparationForm>
-              </details>
-            )}
-          {!guardian &&
             can("attachments.upload") &&
             (can("results.capture") || can("results.create")) &&
             (x.status === "captured" || uploadRecovery) && (
@@ -369,6 +391,9 @@ export function ResultUpload({
   visitId,
   onSaved,
   compact = false,
+  initialFile,
+  saveLabel,
+  onCancel,
 }: {
   patientId: string;
   externalResultId?: string;
@@ -376,6 +401,9 @@ export function ResultUpload({
   visitId?: string;
   onSaved: () => void;
   compact?: boolean;
+  initialFile?: File;
+  saveLabel?: string;
+  onCancel?: () => void;
 }) {
   const applicationWritable = useApplicationGate();
   const app = useApp(),
@@ -388,7 +416,7 @@ export function ResultUpload({
       patientId,
     }),
     [busy, setBusy] = useState(false),
-    [selectedFileName, setSelectedFileName] = useState(""),
+    [selectedFileName, setSelectedFileName] = useState(initialFile?.name || ""),
     [error, setError] = useState(""),
     [, render] = useState(0),
     owner = useRef(actor?.id).current,
@@ -463,12 +491,39 @@ export function ResultUpload({
       if (mounted.current) setBusy(false);
     }
   };
+  const autoStarted = useRef(false);
+  const writableUpload =
+    applicationWritable("results") && applicationWritable("attachments");
+  useEffect(() => {
+    if (!initialFile || autoStarted.current || !writableUpload || !owns())
+      return;
+    autoStarted.current = true;
+    void submit(initialFile);
+  }, [initialFile, writableUpload, actor?.id, receptionAccessPending]);
+  const uploadButton = (
+    <button
+      disabled={
+        busy ||
+        !!unresolved ||
+        receptionAccessPending ||
+        !applicationWritable("results") ||
+        !applicationWritable("attachments")
+      }
+      type="submit"
+    >
+      {saveLabel || (ar ? "رفع المستند" : "Upload result document")}
+    </button>
+  );
   if (
     !actor ||
     receptionAccessPending ||
     !receptionCommandPermissions(actor)[stage]
   )
-    return null;
+    return onCancel ? (
+      <button type="button" onClick={onCancel}>
+        {ar ? "إلغاء" : "Cancel"}
+      </button>
+    ) : null;
   if (draft.versions["reviewRequired:" + stage])
     return (
       <div role="alert">
@@ -519,6 +574,11 @@ export function ResultUpload({
             onAdopt: () => onSaved(),
           }}
         />
+        {onCancel && (
+          <button type="button" onClick={onCancel}>
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+        )}
       </div>
     );
   return (
@@ -534,7 +594,7 @@ export function ResultUpload({
               "reason",
             ) as HTMLInputElement | null
           )?.value;
-          void submit(file, reason);
+          void submit(file || initialFile, reason);
         }}
       >
         <fieldset
@@ -559,11 +619,13 @@ export function ResultUpload({
                 <input
                   name="file"
                   type="file"
-                  required
+                  required={!initialFile}
                   aria-label={ar ? "ملف النتيجة" : "Result document"}
                   onChange={(event) =>
                     setSelectedFileName(
-                      event.currentTarget.files?.[0]?.name || "",
+                      event.currentTarget.files?.[0]?.name ||
+                        initialFile?.name ||
+                        "",
                     )
                   }
                 />
@@ -579,7 +641,7 @@ export function ResultUpload({
               name="file"
               type="file"
               label={ar ? "ملف النتيجة" : "Result document"}
-              required
+              required={!initialFile}
             />
           )}
           {testOrderId &&
@@ -609,18 +671,16 @@ export function ResultUpload({
                 }
               />
             ))}
-          <button
-            disabled={
-              busy ||
-              !!unresolved ||
-              receptionAccessPending ||
-              !applicationWritable("results") ||
-              !applicationWritable("attachments")
-            }
-            type="submit"
-          >
-            {ar ? "رفع المستند" : "Upload result document"}
-          </button>
+          {onCancel ? (
+            <div className="form-actions result-upload-actions">
+              {uploadButton}
+              <button type="button" onClick={onCancel}>
+                {ar ? "إلغاء" : "Cancel"}
+              </button>
+            </div>
+          ) : (
+            uploadButton
+          )}
         </fieldset>
       </form>
       {unresolved && !busy && (

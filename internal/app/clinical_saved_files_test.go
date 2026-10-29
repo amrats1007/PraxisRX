@@ -67,16 +67,12 @@ func TestResultAttachmentAfterTextSaveNeedsNoReasonAndRetainsPrivateSource(t *te
 	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 404)
 }
 
-func TestTestRestrictionChangesSendOnlyBoundPatientInvalidations(t *testing.T) {
+func TestHistoricalTestRestrictionEventsSendOnlyBoundPatientInvalidations(t *testing.T) {
 	a, doctor, _ := fileFixture(t)
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/result", "initial-result", `{"version":1,"result":{"text":"private result"}}`), 200)
-	for index, restricted := range []bool{true, false} {
-		out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/restrict", core.ID(), core.JSON(map[string]any{"version": 2 + index, "restricted": restricted}))
-		fileStatus(t, out, 200)
-		var seq int64
-		if err := a.Engine.DB.QueryRow(`SELECT MAX(seq) FROM outbox WHERE action='test.restrict'`).Scan(&seq); err != nil {
-			t.Fatal(err)
-		}
+	for _, restricted := range []bool{true, false} {
+		seedLegacyOrderVisibility(t, a, "order", restricted)
+		seq := seedLegacyVisibilityEvent(t, a, "test.restrict", "order")
 		events, _, err := a.eventList(t.Context(), core.Actor{ID: "guardian", Portal: "guardian"}, seq-1)
 		if err != nil || len(events) != 1 || events[0].Action != "test.visibility.changed" || events[0].Resource != "child" {
 			t.Fatalf("restricted=%v events=%+v err=%v", restricted, events, err)

@@ -142,7 +142,7 @@ func TestExternalResultEventsAndCachedUploadUseCurrentAuthority(t *testing.T) {
 	}
 }
 
-func TestExternalResultPrintReplayAndCapturedRestrictionInvalidation(t *testing.T) {
+func TestExternalResultPrintReplayAndHistoricalRestrictionInvalidation(t *testing.T) {
 	a, doctor, guardian := fileFixture(t)
 	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
 	fileStatus(t, out, 200)
@@ -157,9 +157,8 @@ func TestExternalResultPrintReplayAndCapturedRestrictionInvalidation(t *testing.
 	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":1,"result":{},"reason":"correction"}`)
 	fileStatus(t, out, 200)
 	childRecord := fileData(t, out)["recordId"].(string)
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+childRecord+"/restrict", "restrict", `{"version":1,"restricted":true,"reason":"private"}`), 200)
-	var seq int64
-	a.Engine.DB.QueryRow("SELECT seq FROM outbox WHERE action='record.restrict' AND resource=?", childRecord).Scan(&seq)
+	seedLegacyPrivateRecord(t, a, childRecord, "private")
+	seq := seedLegacyVisibilityEvent(t, a, "record.restrict", childRecord)
 	events, _, err := a.eventList(t.Context(), core.Actor{ID: "guardian", Portal: "guardian"}, seq-1)
 	if err != nil || len(events) != 1 || events[0].Action != "record.visibility.changed" || events[0].Resource != "child" {
 		t.Fatal("captured restriction invalidation", events, err)

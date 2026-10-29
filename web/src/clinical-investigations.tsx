@@ -1,7 +1,7 @@
 import { emptyDataText } from "./i18n";
-import { useId, useState } from "react";
-import { CalendarDays, FileText, FlaskConical, Plus, X } from "lucide-react";
-import { api, type Row } from "./api";
+import { useEffect, useId, useRef, useState } from "react";
+import { CalendarDays, FileText, FlaskConical, Plus } from "lucide-react";
+import { api, field, type Row } from "./api";
 import { hasPermission } from "./workspace-model";
 import {
   ExternalResultCard,
@@ -10,12 +10,18 @@ import {
 } from "./external-result-form";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { InvestigationPicker } from "./investigation-picker";
+import { investigationCategoryLabel } from "./investigation-categories";
 import {
-  investigationCategories,
-  investigationCategoryLabel,
-} from "./investigation-categories";
-import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
+  Badge,
+  Card,
+  CommandForm,
+  Field,
+  State,
+  useApp,
+  useResource,
+} from "./ui";
 import { LocalizedDateTime } from "./localized-date-time";
+import { resultStatusLabel } from "./result-history-card";
 import { previousVisitTestOrders } from "./test-order-history";
 import "./clinical-investigations.css";
 
@@ -39,11 +45,83 @@ export function ClinicalInvestigations({
       : null,
   );
   const [creating, setCreating] = useState(false);
+  const captureButton = useRef<HTMLButtonElement>(null);
+  const wasCreating = useRef(false);
+  useEffect(() => {
+    if (!creating && wasCreating.current)
+      captureButton.current?.focus({ preventScroll: true });
+    wasCreating.current = creating;
+  }, [creating]);
   const captureId = useId();
+  const currentOrders = (orders.data || []).filter(
+    (order) => visitId && field(order, "visitId") === visitId,
+  );
   const previousOrders = previousVisitTestOrders(orders.data || [], visitId);
   return (
     <div className="clinical-investigations">
       <TestRequestForm patientId={patientId} visitId={visitId} newTitle />
+      {currentOrders.length > 0 && !orders.loading && !orders.error && (
+        <section
+          className="clinical-investigation-section"
+          aria-label={
+            ar ? "طلبات فحوصات الزيارة الحالية" : "Current visit test requests"
+          }
+        >
+          <header className="clinical-investigations-heading">
+            <div className="clinical-investigations-title">
+              <span className="clinical-investigations-icon">
+                <FlaskConical size={22} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>
+                  {ar
+                    ? "طلبات فحوصات الزيارة الحالية"
+                    : "Current visit test requests"}
+                </h3>
+              </div>
+            </div>
+          </header>
+          <div className="clinical-investigation-results">
+            {currentOrders.map((order) => (
+              <div
+                className="clinical-investigation-order"
+                key={order.id}
+                data-order-id={order.id}
+                data-status={order.status}
+              >
+                <div className="clinical-investigation-context">
+                  <span
+                    className="clinical-investigation-visit"
+                    data-current="true"
+                  >
+                    <CalendarDays size={14} aria-hidden="true" />
+                    {ar ? "الزيارة الحالية" : "Current visit"}
+                  </span>
+                  {order.category && (
+                    <span>
+                      {investigationCategoryLabel(order.category, ar)}
+                    </span>
+                  )}
+                  {field(order, "createdAt") && (
+                    <LocalizedDateTime
+                      value={field(order, "createdAt")}
+                      lang={lang}
+                    />
+                  )}
+                </div>
+                <Card
+                  title={order.name}
+                  aside={<Badge>{resultStatusLabel(order.status, ar)}</Badge>}
+                >
+                  {order.instructions && (
+                    <p className="preserve-lines">{order.instructions}</p>
+                  )}
+                </Card>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <section
         className="clinical-investigation-section"
         aria-label={ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results"}
@@ -144,25 +222,16 @@ export function ClinicalInvestigations({
               </p>
             </div>
           </div>
-          {can("results.create") && (
+          {can("results.create") && !creating && (
             <button
+              ref={captureButton}
               type="button"
               aria-expanded={creating}
               aria-controls={captureId}
-              onClick={() => setCreating(!creating)}
+              onClick={() => setCreating(true)}
             >
-              {creating ? (
-                <X size={16} aria-hidden="true" />
-              ) : (
-                <Plus size={16} aria-hidden="true" />
-              )}
-              {creating
-                ? ar
-                  ? "إغلاق النموذج"
-                  : "Close form"
-                : ar
-                  ? "تسجيل نتيجة خارجية"
-                  : "Capture external result"}
+              <Plus size={16} aria-hidden="true" />
+              {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
             </button>
           )}
         </header>
@@ -170,8 +239,12 @@ export function ClinicalInvestigations({
           <Card className="clinical-external-capture">
             <div id={captureId}>
               <ExternalResultForm
+                key={actor?.id + "|" + patientId + "|" + visitId}
                 patientId={patientId}
                 visitId={visitId}
+                captureAttachment
+                saveLabel={ar ? "حفظ" : "Save"}
+                onCancel={() => setCreating(false)}
                 onSaved={() => {
                   setCreating(false);
                   external.reload();
@@ -211,12 +284,7 @@ export function TestRequestForm({
 }) {
   const { actor, lang, t } = useApp(),
     ar = lang === "ar";
-  const [category, setCategory] = useState("");
-  const catalog = useResource<Row>(
-    hasPermission(actor, "clinical.create")
-      ? "/staff/clinical-master-data"
-      : null,
-  );
+  const [category, setCategory] = useState("other");
   if (!hasPermission(actor, "clinical.create")) return null;
   return (
     <Card
@@ -237,49 +305,28 @@ export function TestRequestForm({
       {newTitle && (
         <p className="clinical-investigation-request-hint">
           {ar
-            ? "اختر الفحص من القائمة أو أدخل اسمه، ثم حدّد الفئة وأضف الملاحظات."
-            : "Choose a test or enter its name, then select a category and add notes."}
+            ? "اختر الفحص من القائمة أو أدخل اسمه، ثم أضف الملاحظات."
+            : "Choose a test or enter its name, then add notes."}
         </p>
       )}
       <CommandForm
+        className="clinical-test-request-form"
         autoComplete="off"
         onSubmit={({ investigationName, ...values }) =>
           api("/staff/test-orders", "POST", {
             ...values,
             name: investigationName.trim(),
+            category,
             patientId,
             visitId: visitId || undefined,
           })
         }
       >
         <InvestigationPicker
-          onSelect={(item) => setCategory(item.category || "")}
-          onReset={() => setCategory("")}
+          onSelect={(item) => setCategory(item.category?.trim() || "other")}
+          onQueryChange={() => setCategory("other")}
+          onReset={() => setCategory("other")}
         />
-        <label className="field">
-          <span>
-            {ar ? "الفئة" : "Category"}{" "}
-            <b className="required" aria-hidden="true">
-              *
-            </b>
-          </span>
-          <select
-            name="category"
-            aria-label={ar ? "الفئة" : "Category"}
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            required
-          >
-            <option value="">{ar ? "اختر الفئة" : "Select category"}</option>
-            {investigationCategories(catalog.data?.value, category).map(
-              (value) => (
-                <option key={value} value={value}>
-                  {investigationCategoryLabel(value, ar)}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
         <Field name="instructions" label={t("notes")} type="textarea" />
       </CommandForm>
     </Card>

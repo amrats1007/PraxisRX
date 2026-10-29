@@ -6,7 +6,71 @@ import {
 } from "../src/vaccination-model";
 import * as vaccinationModel from "../src/vaccination-model";
 
-test("the next schedule vaccination skips administered, disabled and previous doses and includes today", () => {
+test("vaccination dose units match the administration labels and preserve custom units", () => {
+  for (const [code, arabic] of [
+    ["ml", "ملليلتر"],
+    ["mg", "مليجرام"],
+    ["mcg", "ميكروجرام"],
+    ["IU", "وحدة دولية"],
+    ["unit", "وحدة"],
+    ["drop", "نقطة"],
+    ["dose", "جرعة"],
+    ["cm", "سنتيمتر"],
+    ["Legacy custom unit", "Legacy custom unit"],
+  ]) {
+    expect(vaccinationModel.vaccinationDoseUnitLabel(code, true)).toBe(arabic);
+    expect(vaccinationModel.vaccinationDoseUnitLabel(code, false)).toBe(code);
+  }
+  expect(vaccinationModel.vaccinationDoseUnitLabel(" MG ", true)).toBe(
+    "مليجرام",
+  );
+  expect(vaccinationModel.vaccinationDoseUnitLabel(undefined, true)).toBe("");
+});
+
+test("vaccination location uses recorded answers and keeps unknown places unspecified", () => {
+  const cases = [
+    [undefined, "—", "—"],
+    [
+      { body: { administrationLocation: "clinic" } },
+      "داخل العيادة",
+      "Inside clinic",
+    ],
+    [
+      {
+        kind: "vaccination_administration",
+        body: JSON.stringify({
+          answers: { administrationLocation: "outside" },
+        }),
+      },
+      "خارج العيادة",
+      "Outside clinic",
+    ],
+    [
+      { kind: "vaccination_administration", body: {} },
+      "داخل العيادة",
+      "Inside clinic",
+    ],
+    [{ kind: "vaccination_history", body: {} }, "—", "—"],
+    [
+      {
+        kind: "vaccination_administration",
+        body: { administrationLocation: "unknown" },
+      },
+      "—",
+      "—",
+    ],
+  ] as const;
+  for (const [record, arabic, english] of cases) {
+    expect(vaccinationModel.vaccinationLocationLabel(record, true)).toBe(
+      arabic,
+    );
+    expect(vaccinationModel.vaccinationLocationLabel(record, false)).toBe(
+      english,
+    );
+  }
+});
+
+test("the next schedule vaccination starts today or later and skips overdue unrecorded doses", () => {
   const rows = [
     { id: "past", age: 0, ageUnit: "days" },
     { id: "off", age: 1, ageUnit: "days", enabled: false },
@@ -33,6 +97,14 @@ test("the next schedule vaccination skips administered, disabled and previous do
       rows,
       "2026-10-01",
       "2026-10-17",
+      [given("today")],
+    )?.id,
+  ).toBe("future-a");
+  expect(
+    vaccinationModel.nextScheduledVaccination(
+      rows,
+      "2026-10-01",
+      "2026-10-17",
       [given("today"), given("future-a")],
     )?.id,
   ).toBe("future-b");
@@ -42,6 +114,14 @@ test("the next schedule vaccination skips administered, disabled and previous do
       "2026-10-01",
       "2026-10-17",
       [given("today"), given("future-a"), given("future-b")],
+    ),
+  ).toBeUndefined();
+  expect(
+    vaccinationModel.nextScheduledVaccination(
+      rows,
+      "2026-10-01",
+      "2026-11-02",
+      [],
     ),
   ).toBeUndefined();
   for (const birth of ["", "2026-02-30", "2027-01-01"])

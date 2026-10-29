@@ -33,7 +33,7 @@ func (s *Service) projectLegacyClinicalReceipt(ctx context.Context, action, reso
 	}
 	var kind string
 	switch action {
-	case "record.create", "record.restrict", "profile.create", "record.vaccination_history", "record.vaccination_recommendation", "chat.save_clinical":
+	case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_recommendation", "chat.save_clinical":
 		kind = "record"
 	case "test.create", "test.update", "test.result", "test.cancel":
 		kind = "order"
@@ -58,11 +58,7 @@ func (s *Service) projectLegacyClinicalReceipt(ctx context.Context, action, reso
 	defer tx.Rollback()
 	switch kind {
 	case "record":
-		if action == "record.restrict" {
-			if textField(row, "id") != resource {
-				return nil, core.E("not_found", 404)
-			}
-		} else if action != "chat.save_clinical" && textField(row, "patientId") != resource {
+		if action != "chat.save_clinical" && textField(row, "patientId") != resource {
 			return nil, core.E("not_found", 404)
 		}
 		return reloadLegacyRecord(ctx, tx, row)

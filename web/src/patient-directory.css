@@ -274,6 +274,11 @@
   white-space: nowrap;
 }
 
+.reception-patients .patient-directory td:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .reception-patients .patient-directory .row-select {
   font-weight: 600;
 }

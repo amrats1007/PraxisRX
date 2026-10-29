@@ -3,7 +3,17 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
-async function fixture(page: Page, lang = "ar", reports = true, many = false) {
+async function fixture(
+  page: Page,
+  lang = "ar",
+  reports = true,
+  many = false,
+  options: {
+    role?: "admin" | "doctor";
+    applicationLevels?: Record<string, number>;
+  } = {},
+) {
+  const role = options.role || "admin";
   await serveRegistrationBuild(page);
   await page.clock.setFixedTime(new Date("2026-10-21T09:00:00Z"));
   await page.addInitScript(
@@ -89,7 +99,10 @@ async function fixture(page: Page, lang = "ar", reports = true, many = false) {
           id: "doctor",
           name: "Doctor",
           portal: "staff",
-          workspaceRole: "doctor",
+          workspaceRole: role,
+          ...(options.applicationLevels
+            ? { applicationLevels: options.applicationLevels }
+            : {}),
           permissions,
           mustChangePassword: false,
         },
@@ -126,7 +139,7 @@ async function fixture(page: Page, lang = "ar", reports = true, many = false) {
       body: JSON.stringify({ data }),
     });
   });
-  await page.goto("/staff/dashboard");
+  await page.goto(role === "admin" ? "/staff/admin" : "/staff/dashboard");
   return {
     requests,
     writes,
@@ -137,17 +150,52 @@ async function fixture(page: Page, lang = "ar", reports = true, many = false) {
   };
 }
 for (const lang of ["ar", "en"]) {
-  test(`${lang} doctor collections app shows snapshot and drills into unpaid and refunds`, async ({
+  test(`${lang} collections moves from doctor cards to administration and preserves old links`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang, true, false, {
+      role: "doctor",
+      applicationLevels: { clinical: 1, patients: 1, "report-visits": 1 },
+    });
+    const name = lang === "ar" ? "التحصيل والزيارات" : "Collections and visits";
+    await expect(page.locator(".doctor-app-cards")).toBeVisible();
+    await expect(
+      page
+        .locator(".doctor-app-cards")
+        .getByRole("button", { name, exact: true }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("button", {
+        name:
+          lang === "ar" ? "فتح مساحة الإدارة" : "Open administration workspace",
+        exact: true,
+      })
+      .click();
+    const card = page.locator(
+      '.administration-home [data-application-id="collections"]',
+    );
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(page).toHaveURL(/\/staff\/admin\/collections$/);
+    await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(
+      1,
+    );
+    await expect(page.getByTestId("collections-net")).toContainText("350");
+    await page.reload();
+    await expect(page.getByTestId("collections-net")).toContainText("350");
+    await page.goto("/staff/collections");
+    await expect(page).toHaveURL(/\/staff\/admin\/collections$/);
+    await expect(page.getByTestId("collections-net")).toContainText("350");
+    expect(f.writes).toEqual([]);
+  });
+  test(`${lang} administration collections app shows snapshot and drills into unpaid and refunds`, async ({
     page,
   }) => {
     const f = await fixture(page, lang);
     await page
-      .getByRole("button", {
-        name: lang === "ar" ? "التحصيل والزيارات" : "Collections and visits",
-        exact: true,
-      })
+      .locator('.administration-home [data-application-id="collections"]')
       .click();
-    await expect(page).toHaveURL(/\/staff\/collections$/);
+    await expect(page).toHaveURL(/\/staff\/admin\/collections$/);
     await expect(page.getByTestId("collections-net")).toContainText("350");
     const typeFilter = page.locator(".collections-types").getByRole("button", {
       name: lang === "ar" ? "كشف" : "Examination",
@@ -199,7 +247,7 @@ test("collections filters affect totals and exports cover all matching rows rath
 }) => {
   const f = await fixture(page, "ar", true, true);
   await page
-    .getByRole("button", { name: "التحصيل والزيارات", exact: true })
+    .locator('.administration-home [data-application-id="collections"]')
     .click();
   await expect(page.locator(".collections-visit-row")).toHaveCount(12);
   await page.getByRole("searchbox", { name: "البحث في التقرير" }).fill("آدم");
@@ -219,7 +267,7 @@ test("date presets and invalid periods never silently load another range", async
 }) => {
   const f = await fixture(page);
   await page
-    .getByRole("button", { name: "التحصيل والزيارات", exact: true })
+    .locator('.administration-home [data-application-id="collections"]')
     .click();
   await page.getByRole("button", { name: "آخر 7 أيام", exact: true }).click();
   await expect
@@ -236,22 +284,39 @@ test("date presets and invalid periods never silently load another range", async
 test("doctor without reports permission cannot enter the report", async ({
   page,
 }) => {
-  const f = await fixture(page, "ar", false);
+  const f = await fixture(page, "ar", false, false, { role: "doctor" });
   await expect(
     page.getByRole("button", { name: "التحصيل والزيارات", exact: true }),
   ).toHaveCount(0);
   await page.goto("/staff/collections");
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
+  await page.goto("/staff/admin/collections");
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
   expect(
     f.requests.some((p) => p.startsWith("/staff/reports/collections")),
   ).toBe(false);
 });
+test("administrator without reports permission cannot open collections", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en", false);
+  await expect(page.locator(".administration-home")).toBeVisible();
+  await expect(
+    page.locator('.administration-home [data-application-id="collections"]'),
+  ).toHaveCount(0);
+  await page.goto("/staff/admin/collections");
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  expect(
+    f.requests.some((path) => path.startsWith("/staff/reports/collections")),
+  ).toBe(false);
+});
+
 for (const width of [390, 1440])
   test(`collections stays readable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await fixture(page);
     await page
-      .getByRole("button", { name: "التحصيل والزيارات", exact: true })
+      .locator('.administration-home [data-application-id="collections"]')
       .click();
     await expect(page.getByTestId("collections-net")).toBeVisible();
     const actions = await page.locator(".collections-actions").boundingBox();
@@ -273,7 +338,7 @@ test("print includes all matching rows and uses the active movement totals", asy
 }) => {
   await fixture(page, "en", true, true);
   await page
-    .getByRole("button", { name: "Collections and visits", exact: true })
+    .locator('.administration-home [data-application-id="collections"]')
     .click();
   const opened = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Print report", exact: true }).click();
@@ -296,7 +361,7 @@ test("Arabic file-number search and live identity changes match report filters",
 }) => {
   const f = await fixture(page);
   await page
-    .getByRole("button", { name: "التحصيل والزيارات", exact: true })
+    .locator('.administration-home [data-application-id="collections"]')
     .click();
   const search = page.getByRole("searchbox", { name: "البحث في التقرير" });
   await search.fill("١٠١");
@@ -326,7 +391,7 @@ test("paid drill-down includes a partial payment and agrees with the Excel filte
     paymentStatus: "partial",
   });
   await page
-    .getByRole("button", { name: "Collections and visits", exact: true })
+    .locator('.administration-home [data-application-id="collections"]')
     .click();
   await page.getByRole("tab", { name: /^Paid/ }).click();
   await expect(page.locator(".collections-visit-row")).toHaveCount(2);

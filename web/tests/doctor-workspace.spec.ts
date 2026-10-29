@@ -971,7 +971,7 @@ for (const lang of ["ar", "en"] as const) {
         rooms: roomVisits.map((visit) => ({ ...visit, visitId: visit.id })),
       },
     });
-    await expect(page.locator(".doctor-app-cards button")).toHaveCount(4);
+    await expect(page.locator(".doctor-app-cards button")).toHaveCount(3);
     await expect(page.locator(".doctor-home-room-row")).toHaveCount(2);
     await expect(page.locator(".doctor-home-waiting-row")).toHaveCount(4);
     await page.screenshot({

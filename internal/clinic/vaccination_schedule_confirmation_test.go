@@ -21,9 +21,14 @@ func scheduledConfirmation(t *testing.T) *harness {
 
 func TestScheduleConfirmationRevisionsRetainOriginalDoseAndAdministrationTime(t *testing.T) {
 	h := scheduledConfirmation(t)
+	siteCatalog := strings.Replace(scheduleConfirmationCatalog, `"age":2`, `"site":"الفخذ","age":2`, 1)
+	if _, err := h.db.Exec(`UPDATE settings SET value=? WHERE key='clinicalMasterData'`, siteCatalog); err != nil {
+		t.Fatal(err)
+	}
 	id := createScheduledConfirmation(t, h, confirmationBody("Brand", "LOT-1"), "confirm")
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC) }
-	changed := strings.ReplaceAll(scheduleConfirmationCatalog, "Synthetic vaccine", "Renamed vaccine")
+	changed := strings.ReplaceAll(siteCatalog, "Synthetic vaccine", "Renamed vaccine")
+	changed = strings.ReplaceAll(changed, "الفخذ", "الفم")
 	if _, err := h.db.Exec(`UPDATE settings SET value=?,version=4 WHERE key='clinicalMasterData'`, changed); err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +41,9 @@ func TestScheduleConfirmationRevisionsRetainOriginalDoseAndAdministrationTime(t 
 	json.Unmarshal([]byte(raw), &body)
 	if body["scheduleDose"].(map[string]any)["nameEn"] != "Synthetic vaccine" || body["administeredDate"] != "2026-10-06" || body["administeredAt"] != "2026-10-06T09:00:00Z" || body["lotNumber"] != "LOT-2" {
 		t.Fatal("revision changed the original schedule or administration instant", body)
+	}
+	if body["scheduleDose"].(map[string]any)["site"] != "الفخذ" {
+		t.Fatal("revision changed the originally configured vaccination site", body)
 	}
 	code, out := h.call("staff", "POST", "vaccination-encounters", confirmationBody("Brand", "LOT-3"), "stale-settings")
 	if code != 409 {

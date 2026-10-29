@@ -7,7 +7,6 @@ import { hasPermission } from "./workspace-model";
 import { useReceptionToday } from "./reception-day-clock";
 import {
   vaccinationKinds,
-  vaccinationEntries,
   vaccinationPreview,
   previousClinicalVisit,
 } from "./clinical-overview-model";
@@ -22,12 +21,12 @@ import {
 } from "./patient-record-card";
 import { clinicalHistorySummary } from "./clinical-tab-history-model";
 import { fileDate } from "./patient-file-date";
-import { LocalizedDateTime } from "./localized-date-time";
 import { resultStatusLabel } from "./result-history-card";
 import Modal from "./modal";
 import {
   nextScheduledVaccination,
   vaccinationAgeLabel,
+  vaccinationDoseUnitLabel,
   vaccinationTargetDate,
 } from "./vaccination-model";
 
@@ -66,11 +65,11 @@ export function ClinicalFollowupSummary({
   tests: SummaryHistoryResource;
   onOpenOrder: (order: Row) => void;
 }) {
-  const { actor, lang } = useApp(),
+  const { actor, lang, t } = useApp(),
     ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
   const clinicalRead = can("clinical.read");
-  const [history, setHistory] = useState<"tests" | "vaccines" | null>(null);
+  const [history, setHistory] = useState<"tests" | null>(null);
   const today = useReceptionToday();
   const vaccines = useResource<Row[]>(
     clinicalRead
@@ -124,7 +123,6 @@ export function ClinicalFollowupSummary({
   useSummaryHistoryScan(external, testCount);
   useCompletePages(tests, history === "tests");
   useCompletePages(external, history === "tests");
-  const allVaccines = vaccinationEntries(vaccines.data || [], today);
   const schedule = vaccinationCatalog.data?.value?.vaccinationSchedule;
   const hasSchedule = schedule !== undefined && schedule !== null;
   const scheduleToday = vaccinationCatalog.data?.today || today;
@@ -139,18 +137,22 @@ export function ClinicalFollowupSummary({
   const next = !hasSchedule
     ? vaccinationPreview(vaccines.data || [], today)[0]
     : undefined;
+  const nextDoseName =
+    nextDose &&
+    (nextDose[ar ? "nameAr" : "nameEn"] || nextDose.nameAr || nextDose.nameEn);
+  const nextDoseStage =
+    nextDose &&
+    (nextDose[ar ? "doseAr" : "doseEn"] || nextDose.doseAr || nextDose.doseEn);
+  const nextDoseAmount =
+    nextDose?.doseAmount != null
+      ? `${nextDose.doseAmount}${nextDose.doseUnit ? ` ${vaccinationDoseUnitLabel(nextDose.doseUnit, ar)}` : ""}`
+      : "—";
   const nextDoseText = nextDose
     ? [
-        nextDose[ar ? "nameAr" : "nameEn"] ||
-          nextDose.nameAr ||
-          nextDose.nameEn,
-        nextDose[ar ? "doseAr" : "doseEn"] ||
-          nextDose.doseAr ||
-          nextDose.doseEn,
+        nextDoseName,
+        nextDoseStage,
         vaccinationAgeLabel(nextDose, ar, true),
-        nextDose.doseAmount != null && nextDose.doseUnit
-          ? `${nextDose.doseAmount} ${nextDose.doseUnit}`
-          : "",
+        nextDose.doseAmount != null && nextDose.doseUnit ? nextDoseAmount : "",
         fileDate(nextDose.targetDate),
       ]
         .filter(Boolean)
@@ -289,6 +291,9 @@ export function ClinicalFollowupSummary({
         <State resource={testsState}>
           <ClinicalSummaryValue
             title={ar ? "فحوصات الزيارة السابقة" : "Previous visit tests"}
+            detailsDialog={{
+              titleIcon: <FlaskConical size={22} aria-hidden="true" />,
+            }}
             text={
               previousTests.length
                 ? previousTests.map(orderText).join(" | ")
@@ -336,14 +341,11 @@ export function ClinicalFollowupSummary({
           </button>
         )}
       </section>
-      <section
-        className="clinical-overview-vaccines"
-        aria-label={ar ? "التطعيمات" : "Vaccinations"}
-      >
+      <section className="clinical-overview-vaccines" aria-label={t("vaccine")}>
         <header>
           <h3>
             <Syringe size={17} aria-hidden="true" />
-            {ar ? "التطعيمات" : "Vaccinations"}
+            {t("vaccine")}
           </h3>
         </header>
         {!clinicalRead ? (
@@ -356,40 +358,68 @@ export function ClinicalFollowupSummary({
           <State resource={vaccinesState}>
             <ClinicalSummaryValue
               title={ar ? "التطعيم القادم" : "Next vaccination"}
+              detailsDialog={{
+                titleIcon: <Syringe size={22} aria-hidden="true" />,
+              }}
               text={nextText}
               forceDetails={!!nextDose}
               details={
                 nextDose ? (
-                  <>
-                    <p className="clinical-summary-full-text">{nextDoseText}</p>
-                    {nextDose.notes && (
-                      <p className="clinical-summary-full-text preserve-lines">
-                        {nextDose.notes}
-                      </p>
-                    )}
-                  </>
+                  <div className="clinical-summary-vaccination-details">
+                    <dl>
+                      <div>
+                        <dt>{ar ? "التطعيم:" : "Vaccine:"}</dt>
+                        <dd>
+                          <bdi dir="auto">{nextDoseName || "—"}</bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "الجرعة / المرحلة:" : "Dose / stage:"}</dt>
+                        <dd>
+                          <bdi dir="auto">{nextDoseStage || "—"}</bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "مقدار الجرعة:" : "Dose amount:"}</dt>
+                        <dd>
+                          <bdi dir="auto">{nextDoseAmount}</bdi>
+                        </dd>
+                      </div>
+                    </dl>
+                    <dl>
+                      <div>
+                        <dt>{ar ? "العمر المستهدف:" : "Target age:"}</dt>
+                        <dd>
+                          <bdi dir="auto">
+                            {vaccinationAgeLabel(nextDose, ar, true)}
+                          </bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "التاريخ المستهدف:" : "Target date:"}</dt>
+                        <dd>
+                          <bdi dir="ltr">{fileDate(nextDose.targetDate)}</bdi>
+                        </dd>
+                      </div>
+                    </dl>
+                    <dl>
+                      <div>
+                        <dt>{ar ? "مكان الجرعة:" : "Dose site:"}</dt>
+                        <dd>
+                          <bdi dir="auto">{nextDose.site || "—"}</bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{ar ? "ملاحظات الجرعة:" : "Dose notes:"}</dt>
+                        <dd dir="auto">{nextDose.notes || "—"}</dd>
+                      </div>
+                    </dl>
+                  </div>
                 ) : next ? (
                   <>
                     <p className="clinical-summary-full-text">{nextText}</p>
                     <PatientRecordBody record={next.record} />
                   </>
-                ) : undefined
-              }
-              actions={
-                allVaccines.length > 1 ? (
-                  <button
-                    type="button"
-                    className="clinical-overview-link clinical-summary-history-trigger"
-                    data-tooltip={ar ? "كل التطعيمات" : "All vaccinations"}
-                    aria-description={ar ? "كل التطعيمات" : "All vaccinations"}
-                    aria-haspopup="dialog"
-                    onClick={(event) => {
-                      event.currentTarget.focus({ preventScroll: true });
-                      setHistory("vaccines");
-                    }}
-                  >
-                    {ar ? "الكل" : "All"}
-                  </button>
                 ) : undefined
               }
             />
@@ -398,58 +428,21 @@ export function ClinicalFollowupSummary({
       </section>
       {history && (
         <Modal
-          title={
-            history === "tests"
-              ? ar
-                ? "كل الفحوصات"
-                : "All tests"
-              : ar
-                ? "كل التطعيمات"
-                : "All vaccinations"
-          }
+          title={ar ? "كل الفحوصات" : "All tests"}
+          titleIcon={<FlaskConical size={22} aria-hidden="true" />}
           subtitle={ar ? "سجل المريض" : "Patient history"}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setHistory(null)}
           className="clinical-summary-dialog clinical-summary-history-dialog"
         >
-          {history === "tests" ? (
-            <>
-              <State resource={tests}>{orderDetails(allOrders)}</State>
-              <State resource={external}>
-                {externalRows.map((row) => (
-                  <article
-                    key={row.id}
-                    className="clinical-summary-history-entry"
-                  >
-                    <PatientExternalResult id={row.id} />
-                  </article>
-                ))}
-              </State>
-            </>
-          ) : (
-            <State resource={vaccines}>
-              <div className="clinical-summary-history-list">
-                {allVaccines.map((entry) => (
-                  <article
-                    className="clinical-summary-history-entry"
-                    key={entry.record.id}
-                  >
-                    <header>
-                      <h3>
-                        {entry.name ||
-                          (ar ? "تطعيم مسجل" : "Recorded vaccination")}
-                      </h3>
-                      <LocalizedDateTime
-                        value={entry.date || entry.record.createdAt}
-                        lang={lang}
-                      />
-                    </header>
-                    <PatientRecordBody record={entry.record} />
-                  </article>
-                ))}
-              </div>
-            </State>
-          )}
+          <State resource={tests}>{orderDetails(allOrders)}</State>
+          <State resource={external}>
+            {externalRows.map((row) => (
+              <article key={row.id} className="clinical-summary-history-entry">
+                <PatientExternalResult id={row.id} />
+              </article>
+            ))}
+          </State>
         </Modal>
       )}
     </div>

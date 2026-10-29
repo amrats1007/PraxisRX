@@ -581,7 +581,7 @@ export function WeeklyHoursEditor({
               className={`clinic-hours-row ${row.enabled ? "is-open" : "is-closed"}`}
               key={row.day}
             >
-              <label className="check clinic-hours-toggle">
+              <label className="check system-toggle clinic-hours-toggle">
                 <input
                   type="checkbox"
                   aria-label={day}

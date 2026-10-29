@@ -1,0 +1,120 @@
+:is(label, button).system-toggle {
+  --toggle-track-width: 44px;
+  --toggle-track-height: 26px;
+  --toggle-thumb-size: 20px;
+  --toggle-inset: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  flex-grow: 0;
+  gap: 10px;
+  inline-size: fit-content;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  line-height: var(--line-label);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+:is(label, button).system-toggle:has(> input:checked),
+button.system-toggle[aria-checked="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+:is(label, button).system-toggle:not(:disabled):not(
+    :has(> input:disabled)
+  ):hover {
+  border-color: var(--teal);
+}
+
+:is(label, button).system-toggle:disabled,
+label.system-toggle:has(> input:disabled) {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+label.system-toggle:has(> input:focus-visible),
+button.system-toggle:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.system-toggle > input[type="checkbox"],
+.system-toggle > .system-toggle-track {
+  position: relative;
+  display: block;
+  flex: 0 0 var(--toggle-track-width);
+  inline-size: var(--toggle-track-width);
+  min-inline-size: var(--toggle-track-width);
+  max-inline-size: var(--toggle-track-width);
+  block-size: var(--toggle-track-height);
+  min-block-size: var(--toggle-track-height);
+  max-block-size: var(--toggle-track-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  appearance: none;
+  box-shadow: none;
+  cursor: inherit;
+  transition: background-color 160ms ease;
+}
+
+.system-toggle > input[type="checkbox"]::after,
+.system-toggle > .system-toggle-track::after {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--toggle-inset);
+  inset-inline-start: var(--toggle-inset);
+  inline-size: var(--toggle-thumb-size);
+  block-size: var(--toggle-thumb-size);
+  border-radius: 50%;
+  background: var(--on-primary);
+  box-shadow: 0 1px 3px #0003;
+  transition: inset-inline-start 160ms ease;
+}
+
+.system-toggle > input[type="checkbox"]:checked,
+.system-toggle[aria-checked="true"] > .system-toggle-track {
+  background: var(--teal);
+}
+
+.system-toggle > input[type="checkbox"]:checked::after,
+.system-toggle[aria-checked="true"] > .system-toggle-track::after {
+  inset-inline-start: calc(
+    100% - var(--toggle-thumb-size) - var(--toggle-inset)
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .system-toggle > input[type="checkbox"],
+  .system-toggle > .system-toggle-track,
+  .system-toggle > input[type="checkbox"]::after,
+  .system-toggle > .system-toggle-track::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :is(label, button).system-toggle,
+  .system-toggle > input[type="checkbox"],
+  .system-toggle > .system-toggle-track {
+    border: 1px solid ButtonText;
+  }
+  .system-toggle > input[type="checkbox"]::after,
+  .system-toggle > .system-toggle-track::after {
+    background: ButtonText;
+  }
+}

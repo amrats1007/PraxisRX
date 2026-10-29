@@ -42,7 +42,7 @@ func TestExternalResultCorrectionRetainsSavedOriginalAndRestrictionChain(t *test
 		t.Fatal(body, status, signed)
 	}
 	h.expectUpdate("records/"+childRec, `{"version":1,"body":{}}`, "generic-edit", 409)
-	h.expect("staff", "records/"+childRec+"/restrict", `{"version":1,"restricted":true,"reason":"private"}`, "restrict", 200)
+	h.legacyPrivateRecord(childRec, "private")
 	for _, path := range []string{"external-results/" + id, "external-results/" + child, "records/" + childRec} {
 		code, out := h.call("guardian", "GET", path, "", "")
 		if code != 404 {
@@ -60,7 +60,7 @@ func TestExternalResultGenericWorkflowCannotBypassDedicatedSave(t *testing.T) {
 	h.expectUpdate("records/"+rec, `{"version":1,"body":{},"reason":"bypass"}`, "generic-edit", 409)
 	h.savedRecord(rec)
 	code, out := h.actorCall([]string{"results.capture"}, "records/"+rec+"/restrict", core.JSON(map[string]any{"version": 1, "restricted": true, "reason": "private"}), "restrict-capture")
-	if code != 403 {
+	if code != 404 && code != 405 {
 		t.Fatal(code, out)
 	}
 }
@@ -88,7 +88,7 @@ func TestExternalResultProjectsCurrentRestrictionForResultReader(t *testing.T) {
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{}}`, "capture")
 	_, out := h.call("staff", "GET", "external-results/"+id, "", "")
 	rec := out["data"].(map[string]any)["recordId"].(string)
-	h.expect("staff", "records/"+rec+"/restrict", `{"version":1,"restricted":true,"reason":"sensitive"}`, "restrict", 200)
+	h.legacyPrivateRecord(rec, "sensitive")
 	code, out := recoveryRead(h, []string{"results.read"}, "external-results/"+id)
 	if code != 200 || out["data"].(map[string]any)["restricted"] != true {
 		t.Fatal(code, out)

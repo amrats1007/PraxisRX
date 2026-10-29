@@ -39,7 +39,6 @@ export type ReceptionCommandStage =
   | "register.manage"
   | "payment.allocate"
   | "transfer.report"
-  | "result.restrict"
   | "result.correct"
   | "result.upload"
   | "external.upload"
@@ -86,7 +85,6 @@ export function receptionCommandPermissions(
     "register.manage": c.recordPayment,
     "payment.allocate": c.recordPayment,
     "transfer.report": c.paymentCreate,
-    "result.restrict": can("clinical.restrict") && c.resultsRead,
     "result.correct": c.captureResults,
     "result.upload":
       c.uploadAttachments &&
@@ -185,7 +183,6 @@ export function sanitizeReceptionDrafts(
     register: commands["register.manage"],
     allocation: commands["payment.allocate"],
     transferReport: commands["transfer.report"],
-    resultRestriction: commands["result.restrict"],
     externalUpload: commands["external.upload"],
     intake: commands["visit.intake"],
     intakeManual: commands["visit.intake.manual"],

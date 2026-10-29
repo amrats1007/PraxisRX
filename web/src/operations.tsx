@@ -5,7 +5,7 @@ import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useState } from "react";
 import { VisitIntake } from "./visit-intake";
 import {
-  formattedMeasurementValue,
+  formattedMeasurementResult,
   measurementLinkedDetails,
 } from "./intake-measurements";
 import { GuardianBookingRequests } from "./guardian-booking-requests";
@@ -1662,12 +1662,14 @@ export function Queue({ clinic }: { clinic: Row }) {
                 ).map(([key, observation]) => (
                   <p key={key}>
                     {t(key)}:{" "}
-                    {formattedMeasurementValue(
-                      {},
-                      (observation as Row)?.value,
-                      lang,
-                    )}{" "}
-                    {(observation as Row)?.unit}
+                    <bdi>
+                      {formattedMeasurementResult(
+                        vitalFields.find((item) => item.key === key) || { key },
+                        (observation as Row)?.value,
+                        (observation as Row)?.unit,
+                        lang,
+                      )}
+                    </bdi>
                     {measurementLinkedDetails(
                       vitalFields.find((item) => item.key === key) || { key },
                       observation as Row,

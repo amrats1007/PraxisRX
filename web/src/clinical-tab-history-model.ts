@@ -2,7 +2,7 @@ import { parse, type Row } from "./api";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { examinationAnswer, examinationLabel } from "./examination-values";
 import { diagnosisDisplay, diagnosisTypeLabel } from "./diagnosis-display";
-import { formattedMeasurementValue } from "./intake-measurements";
+import { formattedMeasurementResult } from "./intake-measurements";
 
 export const clinicalHistoryKinds: Record<string, string[]> = {
   clinicalProfile: ["longitudinal_history"],
@@ -263,7 +263,12 @@ export function clinicalHistorySummaryFields(
       };
       add(
         key,
-        `${formattedMeasurementValue(field, measurement.value, ar ? "ar" : "en")} ${measurement.unit || ""}`,
+        formattedMeasurementResult(
+          field,
+          measurement.value,
+          measurement.unit,
+          ar ? "ar" : "en",
+        ),
         field[ar ? "nameAr" : "nameEn"] ||
           field.nameAr ||
           field.nameEn ||

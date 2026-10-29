@@ -248,17 +248,17 @@ function ClinicalWorkspace({
     () => setTransitionHeight(undefined),
     [],
   );
-  useLayoutEffect(() => {
-    // Cancelling back to the committed tab keeps its transition key unchanged.
-    // Release its height when that selection commits, even without new reads.
-    if (doctor && !resourceTransition.pending && transitionHeight !== undefined)
-      setTransitionHeight(undefined);
-  }, [doctor, resourceTransition.pending, transitionHeight]);
   const selectTab = (key: string) => {
     if (key === tab && !resourceTransition.pending) return;
     // Prevent the page collapsing to a loading message between tab contents.
+    // Paginated reads may finish after the Suspense transition commits; let
+    // ResourceLoadingBoundary release the height once those reads settle too.
     resourceTransition.run(() => {
-      setTransitionHeight(tabPanel.current?.getBoundingClientRect().height);
+      setTransitionHeight(
+        key === tab
+          ? undefined
+          : tabPanel.current?.getBoundingClientRect().height,
+      );
       setTab(key);
     });
   };
@@ -283,7 +283,8 @@ function ClinicalWorkspace({
     if (offset) nav.scrollBy({ left: offset, behavior: "instant" });
   }, [guardian, patientId, availableTabs.join("|"), tab]);
   useEffect(() => {
-    // Live room context never selects a patient for the doctor.
+    // Explicit workflow selection takes precedence over live dashboard context.
+    // The doctor's default selection comes from the displayed room list below.
     const context =
       workflowContext != null
         ? workflowContext
@@ -387,6 +388,30 @@ function ClinicalWorkspace({
     (!selectedActiveVisit || roomVisit.version > selectedActiveVisit.version)
       ? roomVisit
       : selectedActiveVisit;
+  const observedVisit = useRef<{ id: string; closed: boolean } | null>(null);
+  // Older room reads must not restore a visit whose closure was already seen.
+  const closedRoomVisits = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    const previous = observedVisit.current;
+    observedVisit.current =
+      doctor && activeVisit
+        ? { id: activeVisit.id, closed: activeVisit.lifecycle === "closed" }
+        : null;
+    // Clear an examination when its open visit closes. A closed visit opened
+    // explicitly from history has no prior open selection and remains available.
+    if (
+      !doctor ||
+      activeVisit?.lifecycle !== "closed" ||
+      (!closedRoomVisits.current.has(activeVisit.id) &&
+        (!previous || previous.id !== activeVisit.id || previous.closed))
+    )
+      return;
+    closedRoomVisits.current.add(activeVisit.id);
+    setPatient("");
+    setVisit("");
+    setTransitionHeight(undefined);
+    updateWorkflowContext?.(null);
+  }, [doctor, activeVisit?.id, activeVisit?.lifecycle, updateWorkflowContext]);
   const measurementDefinitions = useResource<Row>(
     !guardian &&
       !doctor &&
@@ -395,24 +420,91 @@ function ClinicalWorkspace({
       ? "/staff/reception/intake-settings"
       : null,
   );
-  const selectRoomVisit = (visit: Row) => {
+  const roomWasEmpty = useRef(false);
+  const selectRoomVisit = useCallback(
+    (visit: Row) => {
+      if (closedRoomVisits.current.has(visit.id)) return;
+      if (
+        visit.patientId === patientId &&
+        visit.id === visitId &&
+        !resourceTransition.pending
+      )
+        return;
+      resourceTransition.run(() => {
+        // Returning to the committed patient cancels the pending selection and
+        // keeps the loading boundary's key unchanged, so release here instead.
+        setTransitionHeight(
+          visit.patientId === patientId && visit.id === visitId
+            ? undefined
+            : tabPanel.current?.getBoundingClientRect().height,
+        );
+        setPatient(visit.patientId);
+        setVisit(visit.id);
+        updateWorkflowContext?.({
+          patientId: visit.patientId,
+          patientName: visit.patientName,
+          visitId: visit.id,
+        });
+      });
+    },
+    [
+      patientId,
+      visitId,
+      resourceTransition.pending,
+      resourceTransition.run,
+      updateWorkflowContext,
+    ],
+  );
+  useEffect(() => {
     if (
-      visit.patientId === patientId &&
-      visit.id === visitId &&
-      !resourceTransition.pending
+      !doctor ||
+      !mayReadVisits ||
+      resourceTransition.pending ||
+      roomVisits.loading ||
+      roomVisits.fetching ||
+      roomVisits.error ||
+      !roomVisits.data ||
+      (workflowContext?.patientId &&
+        (workflowContext.patientId !== patientId ||
+          workflowContext.visitId !== visitId))
     )
       return;
-    resourceTransition.run(() => {
-      setTransitionHeight(tabPanel.current?.getBoundingClientRect().height);
-      setPatient(visit.patientId);
-      setVisit(visit.id);
-      updateWorkflowContext?.({
-        patientId: visit.patientId,
-        patientName: visit.patientName,
-        visitId: visit.id,
-      });
-    });
-  };
+    const available = roomVisits.data.filter(
+      (visit) =>
+        visit.status === "in_room" &&
+        visit.lifecycle !== "closed" &&
+        !closedRoomVisits.current.has(visit.id) &&
+        visit.id &&
+        visit.patientId,
+    );
+    const first = available[0];
+    if (!first) {
+      roomWasEmpty.current = true;
+      return;
+    }
+    const unselected =
+      !patientId &&
+      !visitId &&
+      !workflowContext?.patientId &&
+      !workflowContext?.visitId;
+    const arrivedAfterEmpty =
+      roomWasEmpty.current && !available.some((visit) => visit.id === visitId);
+    roomWasEmpty.current = false;
+    if (unselected || arrivedAfterEmpty) selectRoomVisit(first);
+  }, [
+    doctor,
+    mayReadVisits,
+    patientId,
+    visitId,
+    workflowContext?.patientId,
+    workflowContext?.visitId,
+    resourceTransition.pending,
+    roomVisits.data,
+    roomVisits.loading,
+    roomVisits.fetching,
+    roomVisits.error,
+    selectRoomVisit,
+  ]);
   const intakeDraftKey = "clinical-intake:" + patientId + "|" + visitId;
   const [comparisonRevision, setComparisonRevision] = useState(0);
   const hasUnsavedVisitDrafts = (patient = patientId, visit = visitId) => {
@@ -1458,17 +1550,12 @@ function Record({
   const can = (permission: string) =>
     actor?.permissions.some((p) => p === "*" || p === permission);
   const [amend, setAmend] = useState(false);
-  const [restrict, setRestrict] = useState(false);
   const [print, setPrint] = useState(false);
   const templates = useResource<Row[]>(print ? "/staff/print-templates" : null);
   const body = parse(r.body) || {};
   if (r.kind === "external_test_result")
     return body.externalResultId ? (
-      <ExternalResultCard
-        id={body.externalResultId}
-        guardian={guardian}
-        record={r}
-      />
+      <ExternalResultCard id={body.externalResultId} guardian={guardian} />
     ) : (
       <p role="alert">
         {lang === "ar" ? "النتيجة غير متاحة" : "External result unavailable"}
@@ -1519,14 +1606,6 @@ function Record({
               )}
             </>
           )}
-          {can("clinical.restrict") && (
-            <button
-              disabled={!applicationWritable("clinical")}
-              onClick={() => setRestrict(!restrict)}
-            >
-              {lang === "ar" ? "إدارة رؤية ولي الأمر" : "Guardian visibility"}
-            </button>
-          )}
         </div>
       )}
       {amend &&
@@ -1561,41 +1640,6 @@ function Record({
             visitId={field(r, "visitId")}
           />
         ))}{" "}
-      {restrict && (
-        <CommandForm
-          editFirst
-          editKey={r.id + ":" + r.version}
-          onSubmit={(v) =>
-            api("/staff/records/" + r.id + "/restrict", "POST", {
-              version: r.version,
-              restricted: v.restricted === "true",
-              reason: v.reason,
-            })
-          }
-        >
-          <Field
-            name="restricted"
-            defaultValue={String(!!r.restricted)}
-            label={lang === "ar" ? "الرؤية" : "Visibility"}
-            options={[
-              {
-                value: "true",
-                label:
-                  lang === "ar" ? "مقيد بقرار الطبيب" : "Restricted by doctor",
-              },
-              {
-                value: "false",
-                label:
-                  lang === "ar"
-                    ? "متاح لولي الأمر المتحقق"
-                    : "Visible to verified guardian",
-              },
-            ]}
-            required
-          />
-          <Field name="reason" label={t("reason")} />
-        </CommandForm>
-      )}
       {print && (
         <ApplicationScope id="documents">
           <CommandForm
@@ -1722,37 +1766,6 @@ function Tests({
                       type="textarea"
                     />
                   )}
-                </CommandForm>
-              )}
-            {!guardian &&
-              can("clinical.restrict") &&
-              test.status === "resulted" && (
-                <CommandForm
-                  editFirst
-                  editKey={test.id + ":" + test.version}
-                  submitLabel={lang === "ar" ? "حفظ الرؤية" : "Save visibility"}
-                  onSubmit={(v) =>
-                    api("/staff/test-orders/" + test.id + "/restrict", "POST", {
-                      version: test.version,
-                      restricted: v.restricted === "true",
-                    })
-                  }
-                >
-                  <Field
-                    name="restricted"
-                    label={lang === "ar" ? "رؤية النتيجة" : "Result visibility"}
-                    defaultValue={String(!!test.restricted)}
-                    options={[
-                      {
-                        value: "false",
-                        label: lang === "ar" ? "متاحة" : "Visible",
-                      },
-                      {
-                        value: "true",
-                        label: lang === "ar" ? "مقيدة" : "Restricted",
-                      },
-                    ]}
-                  />
                 </CommandForm>
               )}
           </Card>

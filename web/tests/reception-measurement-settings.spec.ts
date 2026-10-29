@@ -286,10 +286,10 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toHaveCount(0);
     const head = dialog.getByLabel(
-      (ar ? "محيط الرأس" : "Head circumference") + " · cm",
+      ar ? "محيط الرأس · سنتيمتر" : "Head circumference · cm",
       { exact: true },
     );
-    const pulse = dialog.getByLabel((ar ? "النبض" : "Pulse") + " · bpm", {
+    const pulse = dialog.getByLabel(ar ? "النبض · نبضة/دقيقة" : "Pulse · bpm", {
       exact: true,
     });
     await expect(head).toBeVisible();
@@ -316,9 +316,12 @@ for (const lang of ["ar", "en"] as const) {
     ];
     await page.evaluate(() => (window as any).preparationRefresh());
     await expect(
-      dialog.getByLabel((ar ? "تشبع الأكسجين" : "Oxygen saturation") + " · %", {
-        exact: true,
-      }),
+      dialog.getByLabel(
+        ar ? "تشبع الأكسجين · بالمائة" : "Oxygen saturation · %",
+        {
+          exact: true,
+        },
+      ),
     ).toBeVisible();
     await head.fill("49");
     await dialog

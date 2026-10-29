@@ -165,11 +165,14 @@
 }
 .clinic-hours-toggle {
   display: grid;
-  grid-template-columns: 17px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   gap: 0 9px;
   font-size: var(--font-size-small);
   font-weight: 600;
   cursor: pointer;
+}
+.clinic-hours-toggle.system-toggle {
+  display: grid;
 }
 .clinic-hours-toggle input {
   grid-row: 1 / 3;

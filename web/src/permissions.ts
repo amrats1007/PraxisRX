@@ -98,6 +98,7 @@ for (const application of [
   "stock-movements",
   "expiry-alerts",
   "report-visits",
+  "collections",
   "report-queue",
   "report-finance",
   "report-clinical",
@@ -126,7 +127,6 @@ applicationMutationPermissions.refunds = mutations(
 );
 applicationMutationPermissions.clinical = mutations(
   "clinical.write",
-  "clinical.restrict",
   "results.capture",
   "vaccinations.administer",
   "attachments.upload",
@@ -175,7 +175,6 @@ applicationMutationPermissions.intake = mutations(
 applicationMutationPermissions.results = mutations(
   "results.capture",
   "clinical.write",
-  "clinical.restrict",
 );
 applicationMutationPermissions.attachments = ["attachments.upload"];
 applicationMutationPermissions.documents = ["records.print"];

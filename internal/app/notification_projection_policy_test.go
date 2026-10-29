@@ -6,13 +6,16 @@ import (
 	"testing"
 )
 
-func TestNotificationSourceRuleControlsSanitizedGuardianDelivery(t *testing.T) {
+func TestHistoricalNotificationSourceRuleControlsSanitizedGuardianDelivery(t *testing.T) {
 	a, admin, guardian := fileFixture(t)
 	execFixture(t, a, `INSERT INTO records(id,patient_id,kind,body,status,restricted,created_by,created_at) VALUES('private-record','child','note','{"text":"private"}','saved',1,'doctor',?)`, core.Now())
 	p := notifications.DefaultPolicy()
 	off := false
 	p.Rules = []notifications.Rule{{ID: "restriction-rule", Scope: "event", Target: "record.restrict", Recipient: "workspaceRole", RecipientID: "guardian", Enabled: &off}}
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "suppress-source", core.JSON(map[string]any{"version": 1, "policy": p})), 200)
+	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "retired-source", core.JSON(map[string]any{"version": 1, "policy": p})), 400)
+	// Existing policy decisions must still apply to retained source events.
+	execFixture(t, a, `UPDATE notification_policy_versions SET policy=? WHERE version=1`, core.JSON(p))
+	execFixture(t, a, `UPDATE settings SET value=? WHERE key='notifications'`, core.JSON(p))
 	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('suppressed-source','doctor','record.restrict','private-record',?)`, core.Now())
 	feed := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/notifications?limit=40", "", "")
 	for _, raw := range notificationFeedItems(t, feed) {
@@ -25,7 +28,7 @@ func TestNotificationSourceRuleControlsSanitizedGuardianDelivery(t *testing.T) {
 		t.Fatal(decision, err)
 	}
 	p.Rules = nil
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "deliver-source", core.JSON(map[string]any{"version": 2, "policy": p})), 200)
+	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "deliver-source", core.JSON(map[string]any{"version": 1, "policy": p})), 200)
 	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('delivered-source','doctor','record.restrict','private-record',?)`, core.Now())
 	feed = fileJSON(t, a, guardian, "GET", "/api/v1/guardian/notifications?limit=40", "", "")
 	found := false
@@ -43,5 +46,5 @@ func TestNotificationSourceRuleControlsSanitizedGuardianDelivery(t *testing.T) {
 		t.Fatal("eligible projected source not delivered")
 	}
 	p.Rules = []notifications.Rule{{ID: "invalid-projection", Scope: "event", Target: "record.visibility.changed", Recipient: "everyone"}}
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "invalid-projection", core.JSON(map[string]any{"version": 3, "policy": p})), 400)
+	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "invalid-projection", core.JSON(map[string]any{"version": 2, "policy": p})), 400)
 }

@@ -19,8 +19,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 1.12rem;
-  line-height: 1.65;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   color: var(--navy);
 }
 .clinical-history-summary-dialog .modal-title-icon {
@@ -46,29 +46,6 @@
 .clinical-history-summary-dialog .modal-close:hover {
   color: var(--navy);
   background: var(--teal-soft);
-}
-.clinical-history-summary-dialog .modal-subtitle {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0 0;
-  margin-inline-start: 54px;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-.clinical-history-detail-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  min-height: 26px;
-  padding: 1px 7px;
-  border-radius: 8px;
-  color: var(--teal);
-  background: var(--teal-soft);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .clinical-history-summary-dialog .modal-content {
   padding: 18px 22px;
@@ -100,15 +77,15 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--bg) 70%, var(--surface));
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .clinical-history-summary-dialog .clinical-history-detail-card h3 {
   min-width: 0;
   margin: 0;
   color: var(--navy);
-  font-size: 1rem;
-  line-height: 1.7;
+  font-size: var(--font-size-body);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 .clinical-history-summary-dialog .clinical-history-detail-status {
@@ -121,8 +98,8 @@
   border-color: transparent;
   border-radius: 8px;
   background: color-mix(in srgb, var(--bg) 70%, var(--surface));
-  font-size: 0.78rem;
-  line-height: 1.7;
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
   overflow-wrap: anywhere;
 }
 .clinical-history-summary-dialog .clinical-history-detail-status > span {
@@ -152,11 +129,11 @@
 }
 .clinical-history-summary-dialog .clinical-history-detail-fields dt {
   margin-bottom: 4px;
-  font-size: 0.78rem;
+  font-size: var(--font-size-label);
 }
 .clinical-history-summary-dialog .clinical-history-detail-fields dd {
-  font-size: 0.9rem;
-  line-height: 1.85;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
 }
 .clinical-history-summary-dialog .clinical-history-detail-date {
   display: flex;
@@ -182,6 +159,85 @@
 .clinical-history-summary-dialog .clinical-summary-dialog-footer button {
   min-width: 104px;
 }
+.clinical-history-summary-dialog .clinical-history-allergy-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 12px;
+  min-inline-size: 0;
+}
+.clinical-history-allergy-row > .clinical-history-detail-number {
+  flex-shrink: 0;
+}
+.clinical-history-allergy-fields,
+.clinical-history-condition-fields {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  min-inline-size: 0;
+}
+.clinical-history-allergy-fields > div,
+.clinical-history-condition-fields > div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+}
+.clinical-history-allergy-fields dt,
+.clinical-history-condition-fields dt {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+.clinical-history-allergy-fields dd,
+.clinical-history-condition-fields dd {
+  margin: 0;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-body);
+}
+.clinical-history-allergy-fields > div:first-child dd,
+.clinical-history-condition-card header dd,
+.clinical-history-allergy-severity {
+  font-weight: 600;
+}
+.clinical-history-allergy-severity[data-severe="true"] {
+  color: var(--danger);
+}
+.clinical-history-summary-dialog .clinical-history-condition-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  min-inline-size: 0;
+}
+.clinical-history-summary-dialog .clinical-history-condition-card > header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  min-inline-size: 0;
+}
+.clinical-history-condition-card .clinical-history-detail-number {
+  flex-shrink: 0;
+}
+.clinical-history-condition-fields dt {
+  margin: 0;
+}
+.clinical-history-condition-secondary > .clinical-history-detail-notes {
+  flex: 1 1 auto;
+}
+.clinical-history-condition-fields .clinical-history-detail-notes dd {
+  white-space: pre-wrap;
+}
+.clinical-history-condition-status[data-status="active"] {
+  color: var(--teal);
+}
 @media (max-width: 599px) {
   .clinical-summary-dialog.clinical-history-summary-dialog {
     width: calc(100% - 24px);
@@ -194,16 +250,11 @@
   }
   .clinical-history-summary-dialog .modal-heading h2 {
     gap: 9px;
-    font-size: 1rem;
   }
   .clinical-history-summary-dialog .modal-title-icon {
     flex-basis: 36px;
     height: 36px;
     border-radius: 10px;
-  }
-  .clinical-history-summary-dialog .modal-subtitle {
-    margin-inline-start: 45px;
-    font-size: 0.75rem;
   }
   .clinical-history-summary-dialog .modal-content {
     padding: 14px;

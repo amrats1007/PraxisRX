@@ -6,16 +6,17 @@ export function investigationCategories(catalog?: Row, current = "") {
       [
         "laboratory",
         "imaging",
-        "other",
         ...(Array.isArray(catalog?.investigationCategories)
           ? catalog.investigationCategories
           : []),
         ...list(catalog?.investigations).map((item) => item.category),
         current,
       ].filter(
-        (value): value is string => typeof value === "string" && !!value.trim(),
+        (value): value is string =>
+          typeof value === "string" && !!value.trim() && value !== "other",
       ),
     ),
+    "other",
   ];
 }
 

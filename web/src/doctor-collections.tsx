@@ -35,7 +35,13 @@ import {
 import { printCollections } from "./doctor-collections-print";
 import "./doctor-collections.css";
 
-export function DoctorCollections({ clinic }: { clinic: Row }) {
+export function DoctorCollections({
+  clinic,
+  showHeading = true,
+}: {
+  clinic: Row;
+  showHeading?: boolean;
+}) {
   const { actor, lang, notify } = useApp(),
     ar = lang === "ar",
     text = (a: string, b: string) => (ar ? a : b);
@@ -368,15 +374,17 @@ export function DoctorCollections({ clinic }: { clinic: Row }) {
         "Collections and visits report",
       )}
     >
-      <PageHeading
-        className="collections-heading"
-        Icon={ChartNoAxesCombined}
-        title={text("التحصيل والزيارات", "Collections and visits")}
-        description={text(
-          "نظرة شاملة على زيارات العيادة والمدفوعات والمبالغ المستردة.",
-          "A clear overview of clinic visits, payments and refunds.",
-        )}
-      />
+      {showHeading && (
+        <PageHeading
+          className="collections-heading"
+          Icon={ChartNoAxesCombined}
+          title={text("التحصيل والزيارات", "Collections and visits")}
+          description={text(
+            "نظرة شاملة على زيارات العيادة والمدفوعات والمبالغ المستردة.",
+            "A clear overview of clinic visits, payments and refunds.",
+          )}
+        />
+      )}
       <div className="collections-actions">
         <button disabled={!ready} onClick={printReport}>
           <Printer size={17} />

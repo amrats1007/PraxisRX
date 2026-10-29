@@ -13,7 +13,7 @@ const bundle = buildSync({
   write: false,
 });
 
-test("result visibility needs independent restriction authority and result access without editing grants", async ({
+test("retired visibility grants never enable a mutation stage", async ({
   page,
 }) => {
   await page.goto("about:blank");
@@ -26,6 +26,7 @@ test("result visibility needs independent restriction authority and result acces
       ["results.capture"],
       ["clinical.read", "clinical.restrict"],
       ["results.capture", "clinical.restrict"],
+      ["*"],
     ].map((permissions) =>
       (window as any).receptionCommandPermissions({
         id: "staff",
@@ -35,19 +36,20 @@ test("result visibility needs independent restriction authority and result acces
     ),
   );
   expect(cases.map((value) => value["result.restrict"])).toEqual([
-    true,
-    false,
-    false,
-    false,
-    true,
-    true,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
   ]);
   expect(cases[0]["result.correct"]).toBe(false);
   expect(cases[0]["result.capture"]).toBe(false);
   const mutationGrants = await page.evaluate(
     () => (window as any).applicationMutationPermissions.results,
   );
-  expect(mutationGrants).toContain("clinical.restrict");
+  expect(mutationGrants).not.toContain("clinical.restrict");
   expect(mutationGrants).not.toContain("results.read");
 });
 test("revoked attempts lose all status payloads while authorized stages and completion metadata survive", async ({
@@ -299,7 +301,9 @@ test("money, result and file stages sanitize outcomes and discard retired approv
   for (const { stage, draft } of output) {
     expect(JSON.stringify(draft)).not.toMatch(/secret-|\/private/);
     expect(draft.versions["reviewRequired:" + stage]).toBe(
-      ["result.review", "result.review.visibility"].includes(stage)
+      ["result.review", "result.review.visibility", "result.restrict"].includes(
+        stage,
+      )
         ? undefined
         : 1,
     );

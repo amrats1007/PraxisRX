@@ -27,6 +27,7 @@ const applicationIds = [
   "policies",
   "notifications",
   "report-visits",
+  "collections",
   "report-queue",
   "report-clinical",
   "print-templates",
@@ -660,17 +661,151 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
-test("the authorized administration directory contains exactly 29 applications in six groups", async ({
+for (const scenario of [
+  { lang: "ar", width: 1440, theme: "light" },
+  { lang: "en", width: 1440, theme: "dark" },
+  { lang: "ar", width: 390, theme: "dark" },
+  { lang: "en", width: 320, theme: "light" },
+] as const)
+  test(`shared toggle styling across settings: ${scenario.lang} ${scenario.width}px ${scenario.theme}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: scenario.width, height: 950 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("praxisrx-theme", theme),
+      scenario.theme,
+    );
+    const f = await administration(page, {
+      lang: scenario.lang,
+      medicationCatalog: true,
+      vitalsCatalog: true,
+    });
+    f.settings.clinicalMasterData.investigations = [
+      {
+        id: "test-cbc",
+        nameAr: "سي بي سي",
+        nameEn: "CBC",
+        category: "laboratory",
+        enabled: true,
+      },
+    ];
+    f.settings.clinicalMasterData.diagnoses = [
+      {
+        id: "test-diagnosis",
+        nameAr: "تشخيص الاختبار",
+        nameEn: "Test diagnosis",
+        enabled: true,
+      },
+    ];
+    for (const path of [
+      "visit-types",
+      "clinic?section=services",
+      "hours?section=booking-hours",
+      "medications",
+      "investigations",
+      "diagnoses",
+      "notifications",
+      "vitals?section=complaint",
+    ]) {
+      await page.goto(`/staff/admin/${path}`);
+      const toggle = page.locator('input[type="checkbox"]').first();
+      await expect(toggle).toBeVisible({ timeout: 20000 });
+      const style = await toggle.evaluate((input: HTMLInputElement) => {
+        const track = getComputedStyle(input);
+        const thumb = getComputedStyle(input, "::after");
+        const label = getComputedStyle(input.parentElement!);
+        return {
+          width: input.getBoundingClientRect().width,
+          height: input.getBoundingClientRect().height,
+          appearance: track.appearance,
+          thumbWidth: parseFloat(thumb.width),
+          thumbHeight: parseFloat(thumb.height),
+          labelWidth: input.parentElement!.getBoundingClientRect().width,
+          labelHeight: input.parentElement!.getBoundingClientRect().height,
+          borderStyle: label.borderStyle,
+          radius: parseFloat(label.borderRadius),
+        };
+      });
+      expect(style, path).toMatchObject({
+        width: 44,
+        height: 26,
+        appearance: "none",
+        thumbWidth: 20,
+        thumbHeight: 20,
+        borderStyle: "solid",
+      });
+      expect(style.labelHeight, path).toBeGreaterThanOrEqual(44);
+      expect(style.radius, path).toBeGreaterThan(0);
+      if (["visit-types", "investigations", "diagnoses"].includes(path))
+        expect(style.labelWidth, path).toBeLessThan(180);
+      if (path === "visit-types") {
+        await expect(toggle).toBeDisabled();
+        await page
+          .getByRole("button", {
+            name: scenario.lang === "ar" ? "تعديل" : "Edit",
+            exact: true,
+          })
+          .first()
+          .click();
+        await expect(toggle).toBeEnabled();
+        const original = await toggle.isChecked();
+        const originalBackground = await toggle.evaluate(
+          (input) => getComputedStyle(input.parentElement!).backgroundColor,
+        );
+        await toggle.focus();
+        await toggle.press("Space");
+        await expect(toggle).toBeChecked({ checked: !original });
+        await expect
+          .poll(() =>
+            toggle.evaluate(
+              (input) => getComputedStyle(input.parentElement!).backgroundColor,
+            ),
+          )
+          .not.toBe(originalBackground);
+        expect(
+          await toggle.evaluate((input) =>
+            parseFloat(getComputedStyle(input.parentElement!).outlineWidth),
+          ),
+        ).toBeGreaterThanOrEqual(2);
+        await toggle.press("Space");
+        await expect(toggle).toBeChecked({ checked: original });
+        await expect
+          .poll(() =>
+            toggle.evaluate(
+              (input) => getComputedStyle(input.parentElement!).backgroundColor,
+            ),
+          )
+          .toBe(originalBackground);
+      }
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        path,
+      ).toBe(true);
+      await toggle.locator("..").screenshot({
+        path: test
+          .info()
+          .outputPath(`toggle-${path.split("?")[0]}-${scenario.lang}.png`),
+      });
+    }
+    expect(f.requests.filter((request) => request.method !== "GET")).toEqual(
+      [],
+    );
+  });
+
+test("the authorized administration directory contains exactly 30 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(29);
+  await expect(cards(page)).toHaveCount(30);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(29);
+  expect(new Set(ids).size).toBe(30);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration workspace",
@@ -695,12 +830,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(29);
+  expect(await cards(page).count()).toBeLessThan(30);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(29);
+  await expect(cards(page)).toHaveCount(30);
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -734,12 +869,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(29);
+      await expect(cards(page)).toHaveCount(30);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(29);
+    await expect(cards(page)).toHaveCount(30);
   });
 }
 
@@ -771,7 +906,7 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(29);
+    await expect(cards(page)).toHaveCount(30);
   }
 });
 
@@ -805,12 +940,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(29);
+      await expect(cards(page)).toHaveCount(30);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(29);
+    await expect(cards(page)).toHaveCount(30);
   });
 }
 
@@ -849,7 +984,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(29);
+  await expect(cards(page)).toHaveCount(30);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -1122,7 +1257,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(29);
+      await expect(cards(page)).toHaveCount(30);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&
@@ -1218,6 +1353,10 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     await expect(category).toHaveValue("Legacy category");
+    await expect(category.locator("option").last()).toHaveAttribute(
+      "value",
+      "other",
+    );
     await page
       .getByRole("button", {
         name: ar ? "إضافة فئة" : "Add category",
@@ -1233,6 +1372,10 @@ for (const lang of ["ar", "en"] as const)
       .click();
     await expect(dialog).toHaveCount(0);
     await expect(category).toHaveValue("وظائف القلب");
+    await expect(category.locator("option").last()).toHaveAttribute(
+      "value",
+      "other",
+    );
     await page
       .getByRole("button", {
         name: ar ? "إضافة فئة" : "Add category",
@@ -1263,6 +1406,22 @@ for (const lang of ["ar", "en"] as const)
     expect(saved.diagnoses).toEqual(retainedDiagnoses);
     await page.reload();
     await expect(category).toHaveValue("وظائف القلب");
+    await expect(category.locator("option").last()).toHaveAttribute(
+      "value",
+      "other",
+    );
+    const search = page.getByLabel(ar ? "البحث في القائمة" : "Search catalog", {
+      exact: true,
+    });
+    await search.fill("OLD-CBC");
+    await expect(
+      page.locator(".administration-catalog-entries > div:not([hidden])"),
+    ).toHaveCount(0);
+    await search.fill("وظائف القلب");
+    await expect(
+      page.locator(".administration-catalog-entry:visible"),
+    ).toHaveCount(1);
+    await search.clear();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -1270,6 +1429,136 @@ for (const lang of ["ar", "en"] as const)
     ).toBe(true);
     await page.locator(".administration-application").screenshot({
       path: test.info().outputPath(`investigation-categories-${lang}.png`),
+    });
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} choosing Other lets an investigation category be named, cancelled and saved`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
+    const f = await administration(page, { lang });
+    f.settings.clinicalMasterData = {
+      investigations: [
+        {
+          id: "cbc",
+          nameAr: "صورة دم",
+          nameEn: "Blood count",
+          code: "OLD-CBC",
+          category: "laboratory",
+          enabled: true,
+        },
+        {
+          id: "legacy",
+          nameAr: "فحص قديم",
+          nameEn: "Legacy test",
+          category: "other",
+          enabled: true,
+        },
+      ],
+      diagnoses: [
+        { id: "d", nameAr: "تشخيص", nameEn: "Diagnosis", enabled: true },
+      ],
+    };
+    f.settings._versions.clinicalMasterData = 2;
+    const retained = structuredClone(f.settings.clinicalMasterData);
+    await page.goto("/staff/admin/investigations");
+    const entry = page.locator(".administration-catalog-entry").first();
+    const category = entry.getByLabel(ar ? "الفئة" : "Category", {
+      exact: true,
+    });
+    const name = entry.getByLabel(ar ? "اسم الفئة" : "Category name", {
+      exact: true,
+    });
+    const edit = page.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    const save = page.getByRole("button", {
+      name: ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    await edit.click();
+    await category.selectOption("other");
+    await expect(name).toBeVisible();
+    await name.fill("Unsaved category");
+    await page
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(category).toHaveValue("laboratory");
+    await expect(name).toHaveCount(0);
+    expect(
+      f.requests.filter((request) => request.method === "PUT"),
+    ).toHaveLength(0);
+    await edit.click();
+    await category.selectOption("other");
+    const custom = ar ? "وظائف التنفس" : "Respiratory function";
+    await name.fill("  " + custom + "  ");
+    await expect(category).toHaveValue("other");
+    await entry.screenshot({
+      path: test.info().outputPath(`other-category-edit-${lang}.png`),
+    });
+    await category.selectOption("imaging");
+    await expect(name).toHaveCount(0);
+    await category.selectOption("other");
+    await expect(name).toHaveValue("  " + custom + "  ");
+    let fail = true;
+    await page.route(
+      "**/api/v1/staff/settings/clinicalMasterData",
+      async (route) => {
+        if (route.request().method() === "PUT" && fail) {
+          fail = false;
+          await route.fulfill({
+            status: 503,
+            json: {
+              error: { code: "unavailable", message: "Synthetic save failure" },
+            },
+          });
+        } else await route.fallback();
+      },
+    );
+    await save.click();
+    await expect.poll(() => fail).toBe(false);
+    await expect(name).toBeEnabled();
+    await expect(name).toHaveValue("  " + custom + "  ");
+    await save.click();
+    await expect
+      .poll(
+        () => f.requests.filter((request) => request.method === "PUT").length,
+      )
+      .toBe(1);
+    const saved = f.requests.find((request) => request.method === "PUT")!.body
+      .value;
+    expect(saved.investigations[0]).toEqual({
+      ...retained.investigations[0],
+      category: custom,
+    });
+    expect(saved.investigations[1]).toEqual(retained.investigations[1]);
+    expect(saved.diagnoses).toEqual(retained.diagnoses);
+    await expect(category).toHaveValue(custom);
+    await expect(name).toHaveCount(0);
+    await page.reload();
+    await expect(category).toHaveValue(custom);
+    await expect(category.locator("option").last()).toHaveAttribute(
+      "value",
+      "other",
+    );
+    await expect(
+      page
+        .locator(".administration-catalog-entry")
+        .last()
+        .getByLabel(ar ? "الفئة" : "Category", { exact: true })
+        .locator("option")
+        .filter({ hasText: custom }),
+    ).toHaveCount(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.locator(".administration-application").screenshot({
+      path: test.info().outputPath(`other-category-${lang}.png`),
     });
   });
 

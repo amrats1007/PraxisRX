@@ -63,6 +63,7 @@ export function PreparationForm({
   actionControls,
   recordClosed = false,
   onCancel,
+  cancelCreate = false,
 }: {
   draftKey: string;
   stage: ReceptionCommandStage;
@@ -101,6 +102,7 @@ export function PreparationForm({
   actionControls?: ReactNode;
   recordClosed?: boolean;
   onCancel?: () => void;
+  cancelCreate?: boolean;
 }) {
   const app = useApp(),
     { actor, receptionDrafts, receptionAccessPending, online, lang, changed } =
@@ -188,7 +190,7 @@ export function PreparationForm({
     setCancelEpoch((value) => value + 1);
     onCancel?.();
   };
-  const cancelAction = editFirst &&
+  const cancelAction = (editFirst || cancelCreate) &&
     !edit.locked &&
     !unresolved &&
     !recordClosed && (

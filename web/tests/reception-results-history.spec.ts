@@ -358,7 +358,7 @@ test("external result creation permits document upload and keeps earlier externa
     .getByLabel("Provider", { exact: true })
     .fill("External laboratory");
   await page
-    .getByLabel("Result text (optional for document)", { exact: true })
+    .getByLabel("Result text", { exact: true })
     .fill("External result text");
   await page
     .getByRole("button", { name: "Save external result", exact: true })

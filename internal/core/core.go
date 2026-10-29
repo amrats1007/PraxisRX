@@ -158,6 +158,9 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if strings.HasPrefix(action, "task.") {
 		return nil, E("not_found", 404)
 	}
+	if action == "record.restrict" || action == "test.restrict" {
+		return nil, E("clinical_visibility_retired", 410)
+	}
 	if strings.TrimSpace(key) == "" || len(key) > 128 {
 		return nil, E("idempotency_required", 400)
 	}

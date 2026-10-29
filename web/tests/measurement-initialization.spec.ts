@@ -259,12 +259,10 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
       .click();
     await expect(
-      page
-        .locator(".administration-app-navigation")
-        .getByRole("button", {
-          name: ar ? "الشكوى" : "Complaint",
-          exact: true,
-        }),
+      page.locator(".administration-app-navigation").getByRole("button", {
+        name: ar ? "الشكوى" : "Complaint",
+        exact: true,
+      }),
     ).toHaveAttribute("aria-current", "page");
     await expect(form.locator('[name="nameAr"]')).toHaveValue(
       "الشكوى الرئيسية",
@@ -311,7 +309,7 @@ for (const lang of ["ar", "en"] as const) {
     const details = page.locator(".vitals-settings-details");
     await details.locator('[name="nameAr"]').fill("درجة إضافية");
     await details.locator('[name="nameEn"]').fill("Additional score");
-    await details.locator('[name="unit"]').fill("points");
+    await details.locator('[name="unit"]').selectOption("points");
     await page.getByRole("button", { name: save, exact: true }).click();
     await expect(
       page.getByRole("button", { name: edit, exact: true }),

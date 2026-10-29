@@ -554,7 +554,7 @@ export function GrowthStandardsSettings({
                     />
                   </label>
                 </div>
-                <label className="growth-standards-enabled">
+                <label className="system-toggle growth-standards-enabled">
                   <input
                     type="checkbox"
                     checked={custom.enabled}

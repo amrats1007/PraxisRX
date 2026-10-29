@@ -861,7 +861,7 @@ function ProfileForm({
                       "severity",
                     ])}
                     {field.required && !allergies.some(meaningful) && (
-                      <label className="check">
+                      <label className="check system-toggle">
                         <input
                           type="checkbox"
                           checked={allergy === "none"}
@@ -884,7 +884,7 @@ function ProfileForm({
                       "notes",
                     ])}
                     {field.required && !conditions.some(meaningful) && (
-                      <label className="check">
+                      <label className="check system-toggle">
                         <input
                           type="checkbox"
                           checked={condition === "none"}

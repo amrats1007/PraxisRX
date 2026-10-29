@@ -55,6 +55,7 @@ var labelOnlyEvents = map[string]bool{
 	"record.changed": true, "record.visibility.changed": true, "test.visibility.changed": true,
 	"external.visibility.changed": true, "attachment.changed": true, "other.update": true,
 	"visit.finalize": true, "visit.queue_reorder": true, "visit.preferences": true, "test.review": true, "external.review": true,
+	"record.restrict": true, "test.restrict": true,
 }
 
 func Catalog() []CatalogEvent {

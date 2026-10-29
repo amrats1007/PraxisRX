@@ -5,10 +5,12 @@ import { CommandForm, Field, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import {
   vaccinationAgeLabel,
+  vaccinationDoseUnitLabel,
+  vaccinationLocationLabel,
   vaccinationScheduleRows,
   vaccinationStatusLabel,
 } from "./vaccination-model";
-import { PatientRecordBody } from "./patient-record-card";
+import { VaccinationRecordDetails } from "./vaccination-record-details";
 import { fileDate } from "./patient-file-date";
 import Modal from "./modal";
 import "./vaccination.css";
@@ -118,20 +120,24 @@ export function VaccinationScheduleEncounter({
         "التطعيم",
         "الجرعة / المرحلة",
         "مقدار الجرعة",
+        "مكان الجرعة",
         "ملاحظات الجرعة",
         "العمر المستهدف",
         "التاريخ المستهدف",
         "الحالة",
+        "داخل/خارج العيادة",
         "الإجراء",
       ]
     : [
         "Vaccine",
         "Dose / stage",
         "Dose amount",
+        "Dose site",
         "Dose notes",
         "Target age",
         "Target date",
         "Status",
+        "Inside/outside clinic",
         "Action",
       ];
   const close = () => {
@@ -206,25 +212,29 @@ export function VaccinationScheduleEncounter({
                       <td data-label={labels[2]}>
                         {entry.doseAmount != null ? (
                           <bdi dir="auto">
-                            {entry.doseAmount} {entry.doseUnit}
+                            {entry.doseAmount}{" "}
+                            {vaccinationDoseUnitLabel(entry.doseUnit, ar)}
                           </bdi>
                         ) : (
                           "—"
                         )}
                       </td>
+                      <td data-label={labels[3]} data-column="site">
+                        <bdi dir="auto">{entry.site || "—"}</bdi>
+                      </td>
                       <td
-                        data-label={labels[3]}
+                        data-label={labels[4]}
                         className="vaccination-dose-notes"
                       >
                         {entry.notes || "—"}
                       </td>
-                      <td data-label={labels[4]}>
+                      <td data-label={labels[5]}>
                         {vaccinationAgeLabel(entry, ar)}
                       </td>
-                      <td data-label={labels[5]}>
+                      <td data-label={labels[6]}>
                         <bdi dir="ltr">{fileDate(entry.targetDate) || "—"}</bdi>
                       </td>
-                      <td data-label={labels[6]}>
+                      <td data-label={labels[7]}>
                         <span className="vaccination-dose-status">
                           {entry.record && (
                             <Check size={15} aria-hidden="true" />
@@ -232,7 +242,10 @@ export function VaccinationScheduleEncounter({
                           {vaccinationStatusLabel(entry, today, ar)}
                         </span>
                       </td>
-                      <td data-label={labels[7]}>
+                      <td data-label={labels[8]} data-column="location">
+                        {vaccinationLocationLabel(entry.record, ar)}
+                      </td>
+                      <td data-label={labels[9]}>
                         {entry.record ? (
                           <button
                             type="button"
@@ -307,7 +320,7 @@ export function VaccinationScheduleEncounter({
                 <dd>
                   <bdi dir="auto">
                     {selected.doseAmount != null
-                      ? `${selected.doseAmount}${selected.doseUnit ? ` ${selected.doseUnit}` : ""}`
+                      ? `${selected.doseAmount}${selected.doseUnit ? ` ${vaccinationDoseUnitLabel(selected.doseUnit, ar)}` : ""}`
                       : "—"}
                   </bdi>
                 </dd>
@@ -403,7 +416,12 @@ export function VaccinationScheduleEncounter({
                     ? "تم أخذ التطعيم خارج العيادة"
                     : "Taken outside the clinic",
                 },
-                { value: "clinic", label: ar ? "بالعيادة" : "In clinic" },
+                {
+                  value: "clinic",
+                  label: ar
+                    ? "تم أخذ التطعيم داخل العيادة"
+                    : "Taken inside the clinic",
+                },
               ].map((option) => (
                 <label
                   key={option.value}
@@ -460,7 +478,7 @@ export function VaccinationScheduleEncounter({
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setDetail(null)}
         >
-          <PatientRecordBody record={detail} />
+          <VaccinationRecordDetails record={detail} />
         </Modal>
       )}
     </div>

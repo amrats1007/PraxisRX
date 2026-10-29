@@ -834,7 +834,9 @@ for (const lang of ["ar", "en"] as const)
         const card = page.locator(
           `.clinical-history-visit[data-visit-id="${id}"]`,
         );
-        await expect(card).toContainText(`${101 + index} cm`);
+        await expect(card).toContainText(
+          `${101 + index} ${ar ? "سنتيمتر" : "cm"}`,
+        );
         await expect(card).toContainText(ar ? "واقف" : "Standing");
         await expect(card).toContainText(
           ar ? "علامة مرتبطة: لا" : "Linked flag: No",
@@ -902,7 +904,7 @@ for (const lang of ["ar", "en"] as const)
           expected: "Complete medicine instructions",
         },
         {
-          label: ar ? "تطعيم" : "Vaccination",
+          label: ar ? "التطعيم" : "Vaccination",
           kind: "vaccination_history",
           body: { text: "Complete vaccination history" },
           expected: "Complete vaccination history",
@@ -1284,7 +1286,9 @@ for (const lang of ["ar", "en"] as const)
       await expect(value(ar ? "وقت الكشف" : "Examination time")).toHaveText(
         "00:50:00",
       );
-      await expect(value(ar ? "الوزن" : "Weight")).toHaveText("0 kg");
+      await expect(value(ar ? "الوزن" : "Weight")).toHaveText(
+        ar ? "0 كيلوجرام" : "0 kg",
+      );
       await expect(value(ar ? "الشكوى" : "Complaint")).toHaveText("A");
       await expect(value(ar ? "ملاحظات الزيارة" : "Visit notes")).toHaveText(
         "B",

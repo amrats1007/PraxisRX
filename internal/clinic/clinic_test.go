@@ -94,7 +94,7 @@ func TestSavedVisibilityAndRestrictedAncestry(t *testing.T) {
 	if code != 200 || len(out["data"].([]any)) != 1 {
 		t.Fatal(out)
 	}
-	h.expect("staff", "records/"+id+"/restrict", `{"version":1,"restricted":true,"reason":"doctor restriction"}`, "restrict", 200)
+	h.legacyPrivateRecord(id, "doctor restriction")
 	child := h.update("records/"+id, `{"version":2,"body":{"text":"new"}}`, "edit")
 	h.savedRecord(child)
 	_, out = h.call("guardian", "GET", "records?patientId=p", "", "")
@@ -119,7 +119,7 @@ func TestRestrictedResultInvisible(t *testing.T) {
 	h := setup(t)
 	id := h.create("test-orders", `{"patientId":"p","name":"CBC","category":"lab"}`, "o")
 	h.expect("staff", "test-orders/"+id+"/result", `{"version":1,"result":{"value":"normal"}}`, "result", 200)
-	h.expect("staff", "test-orders/"+id+"/restrict", `{"version":2,"restricted":true}`, "restrict", 200)
+	h.legacyPrivateOrder(id)
 	_, out := h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if len(out["data"].([]any)) != 0 {
 		t.Fatal(out)

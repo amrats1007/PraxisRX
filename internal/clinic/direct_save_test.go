@@ -12,7 +12,7 @@ func TestDirectSaveAndUniformEditRetainCurrentSourceAndRestrictions(t *testing.T
 	if code != 200 || out["data"].(map[string]any)["status"] != "saved" {
 		t.Fatal("ordinary save unavailable", code, out)
 	}
-	h.expect("staff", "records/"+id+"/restrict", `{"version":1,"restricted":true,"reason":"Private"}`, "restrict", 200)
+	h.legacyPrivateRecord(id, "Private")
 	code, out = h.call("staff", "PUT", "records/"+id, `{"version":2,"body":{"instructions":"Updated plan"}}`, "edit")
 	if code != 200 {
 		t.Fatal(code, out)
@@ -67,7 +67,7 @@ func TestCreateOnlyCanCopyPrivateProfileToNewVisitWithRestrictedLineage(t *testi
 	h := setup(t)
 	profile := `"profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"none","chronicConditions":[],"medicalHistory":"Private retained history"}`
 	source := h.create("clinical-profiles", `{"patientId":"p","visitId":"v",`+profile+`}`, "source-profile")
-	h.expect("staff", "records/"+source+"/restrict", `{"version":1,"restricted":true,"reason":"Legacy private history"}`, "private-source", 200)
+	h.legacyPrivateRecord(source, "Legacy private history")
 	var before string
 	if err := h.db.QueryRow(`SELECT body FROM records WHERE id=?`, source).Scan(&before); err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestDirectResultAndCorrectionNeedNoReviewOrReason(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	h.expect("staff", "test-orders/"+order+"/result", `{"version":2,"result":{"value":5}}`, "correct", 200)
-	h.expect("staff", "test-orders/"+order+"/restrict", `{"version":3,"restricted":true}`, "restrict", 200)
+	h.legacyPrivateOrder(order)
 	code, out = h.call("guardian", "GET", "test-orders/"+order, "", "")
 	if code != 404 {
 		t.Fatal(code, out)
@@ -148,7 +148,7 @@ func TestDirectResultAndCorrectionNeedNoReviewOrReason(t *testing.T) {
 func TestFirstResultInheritsExistingOrderRestriction(t *testing.T) {
 	h := setup(t)
 	order := h.create("test-orders", `{"patientId":"p","name":"Private result","category":"lab"}`, "order")
-	h.expect("staff", "test-orders/"+order+"/restrict", `{"version":1,"restricted":true}`, "restrict", 200)
+	h.legacyPrivateOrder(order)
 	h.expect("staff", "test-orders/"+order+"/result", `{"version":2,"result":{"value":4}}`, "result", 200)
 	var restricted bool
 	h.db.QueryRow(`SELECT restricted FROM records WHERE kind='test_result'`).Scan(&restricted)

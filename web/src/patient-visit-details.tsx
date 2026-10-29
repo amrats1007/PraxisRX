@@ -17,7 +17,7 @@ import {
   type VisitDetail,
 } from "./visit-detail-body";
 import {
-  formattedMeasurementValue,
+  formattedMeasurementResult,
   measurementLabel,
   measurementLinkedDetails,
 } from "./intake-measurements";
@@ -200,16 +200,12 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
             measurementLabel(definition, lang),
             <>
               <bdi>
-                {[
-                  formattedMeasurementValue(
-                    definition,
-                    observation.value,
-                    lang,
-                  ),
+                {formattedMeasurementResult(
+                  definition,
+                  observation.value,
                   observation.unit,
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
+                  lang,
+                )}
               </bdi>
               {[
                 posture,

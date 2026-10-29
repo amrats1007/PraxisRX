@@ -23,10 +23,6 @@ export function DoctorApplications() {
       "بحث وتسجيل وإدارة بيانات المرضى",
       "Find, register and manage patients",
     ],
-    collections: [
-      "ملخص الزيارات والمدفوعات والاستردادات",
-      "Visits, payments and refunds at a glance",
-    ],
     "patient-file": [
       "بحث واستعراض ملف المريض",
       "Find and review patient files",

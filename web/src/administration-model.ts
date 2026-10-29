@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarDays,
   ChartLine,
+  ChartNoAxesCombined,
   ClipboardCheck,
   ClipboardList,
   Clock,
@@ -383,6 +384,17 @@ export const administrationApplications: AdministrationApplication[] = [
     ["قواعد واضحة للجميع", "Clear rules for everyone"],
   ),
   app(
+    "collections",
+    "reports",
+    ["التحصيل والزيارات", "Collections and visits"],
+    [
+      "ملخص الزيارات والمدفوعات والاستردادات",
+      "Visits, payments and refunds at a glance",
+    ],
+    ChartNoAxesCombined,
+    ["reports.read"],
+  ),
+  app(
     "report-visits",
     "reports",
     ["تقارير الزيارات والحضور", "Visits & attendance reports"],
@@ -463,7 +475,9 @@ export function administrationApplicationAllowed(
   actor: Actor | null,
   application: AdministrationApplication,
 ) {
-  if (actor?.applicationLevels)
+  // Moving collections into administration retains its existing reports.read
+  // access; it does not introduce a new application-level grant.
+  if (actor?.applicationLevels && application.id !== "collections")
     return (
       actor.portal === "staff" &&
       (actor.applicationLevels[application.id] || 0) >= 1

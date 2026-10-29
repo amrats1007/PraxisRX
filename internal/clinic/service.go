@@ -275,18 +275,14 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 		})
 	}
 	s.route(mux, mw, "POST", "staff/records", "clinical.write", false, s.createRecord)
-	s.route(mux, mw, "POST", "staff/records/{id}/restrict", "clinical.restrict", false, s.restrictRecord)
 	s.route(mux, mw, "POST", "staff/visits/{id}/finish", "visits.finish", false, s.finish)
 	s.route(mux, mw, "POST", "staff/test-orders", "clinical.write", false, s.createOrder)
 	s.route(mux, mw, "POST", "staff/test-orders/{id}/update", "clinical.write", false, s.updateOrderMetadata)
-	for _, action := range []string{"result", "restrict", "cancel"} {
+	for _, action := range []string{"result", "cancel"} {
 		action := action
 		perm := "clinical.write"
 		if action == "result" {
 			perm = "clinical.write|results.capture"
-		}
-		if action == "restrict" {
-			perm = "clinical.restrict"
 		}
 		s.route(mux, mw, "POST", "staff/test-orders/{id}/"+action, perm, false, func(w http.ResponseWriter, r *http.Request) { s.updateOrder(w, r, action) })
 	}
@@ -385,33 +381,6 @@ type versionInput struct {
 	Version int64 `json:"version"`
 }
 
-func (s *Service) restrictRecord(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Version    int64  `json:"version"`
-		Restricted bool   `json:"restricted"`
-		Reason     string `json:"reason"`
-	}
-	if err := core.Decode(r, &in); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	id := r.PathValue("id")
-	s.command(w, r, "record.restrict", id, in, func(tx *sql.Tx) (any, error) {
-		if !required(in.Reason) {
-			return nil, core.E("reason_required", 400)
-		}
-		if err := core.Version(tx, r.Context(), "records", id, in.Version); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(r.Context(), "UPDATE records SET restricted=?,restriction_reason=?,version=version+1 WHERE id=?", in.Restricted, in.Reason, id); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(r.Context(), "INSERT INTO record_restrictions(id,record_id,restricted,reason,actor_id,created_at) VALUES(?,?,?,?,?,?)", core.ID(), id, in.Restricted, in.Reason, core.ActorFrom(r.Context()).ID, s.stamp()); err != nil {
-			return nil, err
-		}
-		return one(r.Context(), tx, "SELECT "+recordCols+" FROM records WHERE id=?", id)
-	})
-}
 func (s *Service) finish(w http.ResponseWriter, r *http.Request) {
 	var in versionInput
 	if err := core.Decode(r, &in); err != nil {
@@ -472,10 +441,9 @@ func (s *Service) createOrder(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action string) {
 	var in struct {
-		Version    int64           `json:"version"`
-		Result     json.RawMessage `json:"result"`
-		Restricted bool            `json:"restricted"`
-		Reason     string          `json:"reason"`
+		Version int64           `json:"version"`
+		Result  json.RawMessage `json:"result"`
+		Reason  string          `json:"reason"`
 	}
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
@@ -509,16 +477,6 @@ func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action str
 			}
 			_, err = s.insertRecord(ctx, tx, core.ActorFrom(ctx), recordInput{patient, visit, "test_result", json.RawMessage(core.JSON(map[string]any{"testOrderId": id, "result": in.Result, "orderVersion": in.Version + 1, "revisionReason": in.Reason}))}, source)
 			if err != nil {
-				return nil, err
-			}
-		case "restrict":
-			if status == "cancelled" {
-				return nil, core.E("conflict", 409)
-			}
-			if _, err := tx.ExecContext(ctx, "UPDATE test_orders SET restricted=?,version=version+1 WHERE id=?", in.Restricted, id); err != nil {
-				return nil, err
-			}
-			if _, err := tx.ExecContext(ctx, "UPDATE records SET restricted=?,version=version+1 WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=?", in.Restricted, id); err != nil {
 				return nil, err
 			}
 		case "cancel":

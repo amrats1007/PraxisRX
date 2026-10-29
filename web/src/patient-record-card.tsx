@@ -2,21 +2,13 @@ import { parse, download, type Row } from "./api";
 import type { ReactNode } from "react";
 import { Clock3, FileText } from "lucide-react";
 import { fileDate, fileDateTime } from "./patient-file-date";
-import {
-  More,
-  Badge,
-  Card,
-  Rows,
-  State,
-  date,
-  useApp,
-  useResource,
-} from "./ui";
+import { More, Card, Rows, State, date, useApp, useResource } from "./ui";
 import { ProfileSummary } from "./clinical-history";
 import { hasPermission } from "./workspace-model";
 import { useDataLock, DataLockControl } from "./data-lock";
 import { EncounterRecordBody } from "./encounter-record-body";
 import { examinationLabel, examinationAnswer } from "./examination-values";
+import { vaccinationDoseUnitLabel } from "./vaccination-model";
 export function PatientRecordBody({
   record,
   legacy = false,
@@ -34,14 +26,13 @@ export function PatientRecordBody({
   const parsed = parse(record.body) || {},
     body = { ...parsed },
     followup = record.kind === "followup";
-  if (
-    [
-      "vaccination_administration",
-      "vaccination_history",
-      "vaccination_recommendation",
-    ].includes(record.kind) &&
-    Array.isArray(body.fields)
-  )
+  const vaccination = [
+    "vaccination_administration",
+    "vaccination_history",
+    "vaccination_recommendation",
+    "vaccination",
+  ].includes(record.kind);
+  if (vaccination && Array.isArray(body.fields))
     return (
       <div className="record-body record-body-fields">
         {body.fields.map((field: Row) => (
@@ -52,11 +43,20 @@ export function PatientRecordBody({
           >
             <strong>{examinationLabel(field, lang === "ar")}</strong>
             <p className="preserve-lines">
-              {examinationAnswer(
-                field,
-                body.answers?.[field.id],
-                lang === "ar",
-              )}
+              {field.id === "doseUnit"
+                ? vaccinationDoseUnitLabel(
+                    examinationAnswer(
+                      field,
+                      body.answers?.[field.id],
+                      lang === "ar",
+                    ),
+                    lang === "ar",
+                  )
+                : examinationAnswer(
+                    field,
+                    body.answers?.[field.id],
+                    lang === "ar",
+                  )}
             </p>
           </div>
         ))}
@@ -156,13 +156,16 @@ export function PatientRecordBody({
               </p>
             ) : (
               <p>
-                {followup && key === "type"
-                  ? body[lang === "ar" ? "typeNameAr" : "typeNameEn"] ||
-                    body.typeNameAr ||
-                    body.typeNameEn ||
-                    value ||
+                {vaccination && key === "doseUnit"
+                  ? vaccinationDoseUnitLabel(value as string, lang === "ar") ||
                     "—"
-                  : String(legacy ? value || "—" : (value ?? "—"))}
+                  : followup && key === "type"
+                    ? body[lang === "ar" ? "typeNameAr" : "typeNameEn"] ||
+                      body.typeNameAr ||
+                      body.typeNameEn ||
+                      value ||
+                      "—"
+                    : String(legacy ? value || "—" : (value ?? "—"))}
               </p>
             )}
           </div>
@@ -230,11 +233,6 @@ export function PatientRecordCard({
           </>
         ) : (
           date(record.createdAt, lang)
-        )}
-        {record.restricted && (
-          <Badge>
-            {ar ? "رؤية ولي الأمر مقيدة" : "Guardian visibility restricted"}
-          </Badge>
         )}
       </div>
       {record.kind === "external_test_result" && body.externalResultId ? (

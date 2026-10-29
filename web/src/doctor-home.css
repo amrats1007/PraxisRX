@@ -10,6 +10,9 @@
 .app-shell[data-doctor="true"] .doctor-home .staff-home-intro.page-heading h1 {
   margin: 0;
 }
+.doctor-home-room .doctor-home-room-row[data-priority="urgent"] {
+  border-inline-start: 3px solid var(--danger);
+}
 .app-shell[data-doctor="true"] .doctor-home .staff-home-date {
   display: inline-flex;
   flex-shrink: 0;

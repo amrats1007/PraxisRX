@@ -27,13 +27,6 @@ export function ClinicalHistorySummary({
     : ar
       ? "الأمراض المزمنة"
       : "Chronic conditions";
-  const detailTitle = allergy
-    ? ar
-      ? "الحساسية المسجلة ومسبباتها"
-      : "Recorded allergies and triggers"
-    : ar
-      ? "الأمراض المزمنة المسجلة"
-      : "Recorded chronic conditions";
   const Icon = allergy ? ShieldAlert : HeartPulse;
   const body = parse(profile.data?.body);
   const sources =
@@ -59,10 +52,6 @@ export function ClinicalHistorySummary({
       ),
     ),
   ];
-  const entryCount = sources.reduce(
-    (total, source) => total + entries(source.assessment).length,
-    0,
-  );
   const empty = (current: Row) =>
     current[assessmentKey] === "none"
       ? allergy
@@ -95,7 +84,7 @@ export function ClinicalHistorySummary({
       className={allergy ? "clinical-allergies" : "clinical-chronic-conditions"}
       data-recorded={names.length > 0}
       aria-label={
-        allergy ? (ar ? "الحساسية المسجلة" : "Recorded allergies") : detailTitle
+        allergy ? (ar ? "الحساسية المسجلة" : "Recorded allergies") : title
       }
     >
       <strong>
@@ -112,27 +101,11 @@ export function ClinicalHistorySummary({
         <div className="clinical-history-summary-content">
           <ClinicalSummaryValue
             text={text}
-            title={detailTitle}
+            title={title}
             forceDetails={names.length > 0}
             detailsLabel={ar ? "التفاصيل" : "Details"}
             detailsDialog={{
               titleIcon: <Icon size={22} aria-hidden="true" />,
-              subtitle: (
-                <>
-                  <span>
-                    {allergy
-                      ? ar
-                        ? "عدد مسببات الحساسية"
-                        : "Recorded allergy triggers"
-                      : ar
-                        ? "عدد الأمراض المزمنة"
-                        : "Recorded chronic conditions"}
-                  </span>
-                  <span className="clinical-history-detail-count">
-                    {entryCount}
-                  </span>
-                </>
-              ),
               className: `clinical-history-summary-dialog clinical-history-summary-dialog-${kind}`,
               closeAction: true,
             }}
@@ -147,68 +120,88 @@ export function ClinicalHistorySummary({
                     <div className="clinical-history-detail-list">
                       {entries(source.assessment).map((entry, index) => (
                         <article
-                          className="clinical-history-detail-card"
+                          className={`clinical-history-detail-card ${allergy ? "clinical-history-allergy-row" : "clinical-history-condition-card"}`}
                           key={index}
                         >
-                          <header>
-                            <span
-                              className="clinical-history-detail-number"
-                              aria-hidden="true"
-                            >
-                              {index + 1}
-                            </span>
-                            <h3>
-                              <bdi dir="auto">{entry.name || "—"}</bdi>
-                            </h3>
-                            <span
-                              className="clinical-history-detail-status"
-                              data-severe={
-                                allergy &&
-                                /severe|شديد/i.test(entry.severity || "")
-                              }
-                              data-status={
-                                allergy ? undefined : entry.status || "unknown"
-                              }
-                            >
-                              <span>
-                                {allergy ? t("severity") : t("status")}
+                          {allergy ? (
+                            <>
+                              <span className="clinical-history-detail-number">
+                                {index + 1}
                               </span>
-                              <bdi dir="auto">
-                                {allergy
-                                  ? entry.severity
-                                    ? t(entry.severity)
-                                    : "—"
-                                  : t(entry.status || "unknown")}
-                              </bdi>
-                            </span>
-                          </header>
-                          <dl className="clinical-history-detail-fields">
-                            {allergy ? (
-                              <>
+                              <dl className="clinical-history-allergy-fields">
                                 <div>
-                                  <dt>{ar ? "التفاعل" : "Reaction"}</dt>
-                                  <dd dir={entry.reaction ? "auto" : undefined}>
-                                    {entry.reaction || "—"}
+                                  <dt>{ar ? "المسبب:" : "Allergen:"}</dt>
+                                  <dd>
+                                    <bdi dir="auto">{entry.name || "—"}</bdi>
                                   </dd>
                                 </div>
-                              </>
-                            ) : (
-                              <>
+                                <div>
+                                  <dt>{t("severity")}:</dt>
+                                  <dd
+                                    className="clinical-history-allergy-severity"
+                                    data-severe={/severe|شديد/i.test(
+                                      entry.severity || "",
+                                    )}
+                                  >
+                                    <bdi dir="auto">
+                                      {entry.severity ? t(entry.severity) : "—"}
+                                    </bdi>
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>{ar ? "التفاعل:" : "Reaction:"}</dt>
+                                  <dd>
+                                    <bdi dir="auto">
+                                      {entry.reaction || "—"}
+                                    </bdi>
+                                  </dd>
+                                </div>
+                              </dl>
+                            </>
+                          ) : (
+                            <>
+                              <header>
+                                <span className="clinical-history-detail-number">
+                                  {index + 1}
+                                </span>
+                                <dl className="clinical-history-condition-fields">
+                                  <div>
+                                    <dt>{ar ? "المرض:" : "Condition:"}</dt>
+                                    <dd>
+                                      <bdi dir="auto">{entry.name || "—"}</bdi>
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>{t("status")}:</dt>
+                                    <dd
+                                      className="clinical-history-condition-status"
+                                      data-status={entry.status || "unknown"}
+                                    >
+                                      <bdi dir="auto">
+                                        {t(entry.status || "unknown")}
+                                      </bdi>
+                                    </dd>
+                                  </div>
+                                </dl>
+                              </header>
+                              <dl className="clinical-history-condition-fields clinical-history-condition-secondary">
                                 <div className="clinical-history-detail-date">
-                                  <dt>{ar ? "تاريخ البداية" : "Since"}</dt>
+                                  <dt>
+                                    {ar ? "تاريخ البداية:" : "Start date:"}
+                                  </dt>
                                   <dd>
                                     <bdi dir="ltr">{date(entry.sinceDate)}</bdi>
                                   </dd>
                                 </div>
                                 <div className="clinical-history-detail-notes">
-                                  <dt>{t("notes")}</dt>
+                                  <dt>{t("notes")}:</dt>
                                   <dd dir={entry.notes ? "auto" : undefined}>
                                     {entry.notes || "—"}
                                   </dd>
                                 </div>
-                              </>
-                            )}
-                          </dl>
+                              </dl>
+                            </>
+                          )}
                         </article>
                       ))}
                       {!entries(source.assessment).length && (

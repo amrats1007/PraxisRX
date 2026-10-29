@@ -234,7 +234,7 @@ func TestLabRevisionRetainsRestrictedAncestryAcrossDownloadAndAPI(t *testing.T) 
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "first-review", core.JSON(map[string]any{"version": version})), 404)
 	var record string
 	a.Engine.DB.QueryRow("SELECT id,version FROM records WHERE kind='test_result' AND status='saved'").Scan(&record, &version)
-	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+record+"/restrict", "restrict", core.JSON(map[string]any{"version": version, "restricted": true, "reason": "Doctor confidentiality decision"})), 200)
+	seedLegacyPrivateRecord(t, a, record, "Doctor confidentiality decision")
 	fileStatus(t, filePNG(t, a, guardian, "second", map[string]string{"testOrderId": "order", "reason": "Corrected laboratory page"}), 200)
 	a.Engine.DB.QueryRow("SELECT version FROM test_orders WHERE id='order'").Scan(&version)
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/test-orders/order/review", "second-review", core.JSON(map[string]any{"version": version, "restricted": false})), 404)

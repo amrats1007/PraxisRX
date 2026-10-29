@@ -733,100 +733,139 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} a live workday rollover clears the room and finish action while retaining the selected visit`, async ({
-    page,
-  }) => {
-    await serveRegistrationBuild(page);
-    await page.addInitScript(
-      (value) => localStorage.setItem("praxisrx-language", value),
-      lang,
-    );
-    const permissions = ["patients.read", "clinical.read", "visits.finish"];
-    const patient = {
-      id: "room-child",
-      name: "Room child",
-      patientNumber: "2046",
-      dob: "2020-01-01",
-      version: 1,
-    };
-    const visit = {
-      id: "room-visit",
-      patientId: patient.id,
-      patientName: patient.name,
-      patientNumber: patient.patientNumber,
-      status: "in_room",
-      lifecycle: "open",
-      arrivedAt: "2026-10-22T10:00:00Z",
-      operatingDay: "2026-10-22",
-      version: 1,
-    };
-    let closed = false,
-      socket: WebSocketRoute | undefined;
-    await page.routeWebSocket("**/api/v1/staff/events", (route) => {
-      socket = route;
+  for (const refresh of ["rollover", "reconnect"] as const)
+    test(`${lang} workday closure clears the selected patient and clinical forms after ${refresh}`, async ({
+      page,
+    }) => {
+      await serveRegistrationBuild(page);
+      await page.addInitScript(
+        (value) => localStorage.setItem("praxisrx-language", value),
+        lang,
+      );
+      const permissions = ["patients.read", "clinical.read", "visits.finish"];
+      const patient = {
+        id: "room-child",
+        name: "Room child",
+        patientNumber: "2046",
+        dob: "2020-01-01",
+        version: 1,
+      };
+      const visit = {
+        id: "room-visit",
+        patientId: patient.id,
+        patientName: patient.name,
+        patientNumber: patient.patientNumber,
+        status: "in_room",
+        lifecycle: "open",
+        arrivedAt: "2026-10-22T10:00:00Z",
+        operatingDay: "2026-10-22",
+        version: 1,
+      };
+      let closed = false,
+        socket: WebSocketRoute | undefined;
+      let releaseClosure = () => {};
+      const closureGate = new Promise<void>((resolve) => {
+        releaseClosure = resolve;
+      });
+      await page.routeWebSocket("**/api/v1/staff/events", (route) => {
+        socket = route;
+      });
+      await page.route("**/api/v1/**", async (route) => {
+        const request = route.request(),
+          url = new URL(request.url()),
+          path = url.pathname.replace("/api/v1", "");
+        if (
+          closed &&
+          path === "/staff/visits" &&
+          (refresh === "rollover"
+            ? url.searchParams.get("status") === "in_room"
+            : url.searchParams.get("status") !== "in_room")
+        )
+          await closureGate;
+        let data: any = [];
+        if (path === "/setup") data = { required: false };
+        else if (path === "/public/clinic")
+          data = {
+            clinic: { nameEn: "Synthetic clinic" },
+            visitTypes: schedule.visitTypes,
+            policies: [],
+          };
+        else if (path === "/staff/auth/me")
+          data = {
+            actor: {
+              id: "doctor",
+              name: "Synthetic doctor",
+              portal: "staff",
+              workspaceRole: "doctor",
+              permissions,
+              mustChangePassword: false,
+            },
+            csrf: "fixture",
+          };
+        else if (path.endsWith("/data-access"))
+          data = { closed: false, version: 0, canClose: false, canOpen: false };
+        else if (path.endsWith("/application-access"))
+          data = openApplicationStates(permissions);
+        else if (path === "/staff/patients/room-child") data = patient;
+        else if (path === "/staff/dashboard")
+          data = { counts: {}, room: null, queue: [] };
+        else if (path === "/staff/visits")
+          data = closed
+            ? url.searchParams.get("status") === "in_room"
+              ? []
+              : [
+                  {
+                    ...visit,
+                    lifecycle: "closed",
+                    closedAt: "2026-10-23T09:00:00Z",
+                    version: 2,
+                  },
+                ]
+            : [visit];
+        else if (path === "/staff/reception/intake-settings")
+          data = { fields: [], visitTypes: [] };
+        else if (path === "/staff/clinical-profiles") data = null;
+        await route.fulfill({ json: { data } });
+      });
+      await page.goto("/staff/clinical");
+      await expect(
+        page.locator(`.clinical-room-option[data-visit-id="${visit.id}"]`),
+      ).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+      await expect(page.locator(".clinical-finish-action")).toHaveCount(1);
+      closed = true;
+      try {
+        if (refresh === "rollover") {
+          socket?.send(
+            JSON.stringify({ action: "workday_rollover", resource: "workday" }),
+          );
+          // Closure details arrive first while the old room list is held.
+          await expect(
+            page.locator('.clinical-patient-summary[data-empty="true"]'),
+          ).toBeVisible();
+        } else {
+          socket?.close({ code: 1012, reason: "Synthetic cutoff reconnect" });
+          // The room empties before the selected visit's closure is returned.
+          await expect(page.locator(".clinical-room-option")).toHaveCount(0);
+        }
+      } finally {
+        releaseClosure();
+      }
+      await expect(page.locator(".clinical-room-option")).toHaveCount(0);
+      await expect(page.locator(".clinical-finish-action")).toHaveCount(0);
+      await expect(
+        page.locator('.clinical-patient-summary[data-empty="true"]'),
+      ).toBeVisible();
+      await expect(page.locator(".clinical-context")).toHaveCount(0);
+      await expect(page.locator("#clinical-tab-panel")).toHaveText("");
+      await expect(page.locator(".clinical-workspace")).not.toContainText(
+        patient.name,
+      );
+      await page
+        .locator(".clinical-workflow-tabs")
+        .getByRole("button", {
+          name: lang === "ar" ? "التاريخ المرضى" : "Medical history",
+          exact: true,
+        })
+        .click();
+      await expect(page.locator("#clinical-tab-panel")).toHaveText("");
     });
-    await page.route("**/api/v1/**", async (route) => {
-      const request = route.request(),
-        url = new URL(request.url()),
-        path = url.pathname.replace("/api/v1", "");
-      let data: any = [];
-      if (path === "/setup") data = { required: false };
-      else if (path === "/public/clinic")
-        data = {
-          clinic: { nameEn: "Synthetic clinic" },
-          visitTypes: schedule.visitTypes,
-          policies: [],
-        };
-      else if (path === "/staff/auth/me")
-        data = {
-          actor: {
-            id: "doctor",
-            name: "Synthetic doctor",
-            portal: "staff",
-            workspaceRole: "doctor",
-            permissions,
-            mustChangePassword: false,
-          },
-          csrf: "fixture",
-        };
-      else if (path.endsWith("/data-access"))
-        data = { closed: false, version: 0, canClose: false, canOpen: false };
-      else if (path.endsWith("/application-access"))
-        data = openApplicationStates(permissions);
-      else if (path === "/staff/patients/room-child") data = patient;
-      else if (path === "/staff/dashboard")
-        data = { counts: {}, room: null, queue: [] };
-      else if (path === "/staff/visits")
-        data = closed
-          ? url.searchParams.get("status") === "in_room"
-            ? []
-            : [
-                {
-                  ...visit,
-                  lifecycle: "closed",
-                  closedAt: "2026-10-23T09:00:00Z",
-                  version: 2,
-                },
-              ]
-          : [visit];
-      else if (path === "/staff/reception/intake-settings")
-        data = { fields: [], visitTypes: [] };
-      else if (path === "/staff/clinical-profiles") data = null;
-      await route.fulfill({ json: { data } });
-    });
-    await page.goto("/staff/clinical");
-    await page
-      .locator(`.clinical-room-option[data-visit-id="${visit.id}"]`)
-      .click();
-    await expect(page.locator(".clinical-finish-action")).toHaveCount(1);
-    closed = true;
-    socket?.send(
-      JSON.stringify({ action: "workday_rollover", resource: "workday" }),
-    );
-    await expect(page.locator(".clinical-room-option")).toHaveCount(0);
-    await expect(page.locator(".clinical-finish-action")).toHaveCount(0);
-    await expect(page.locator(".clinical-context")).toContainText(
-      lang === "ar" ? "زيارة مغلقة" : "Closed visit",
-    );
-    await expect(page.locator(".clinical-context")).toContainText(patient.name);
-  });

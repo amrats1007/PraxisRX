@@ -476,7 +476,7 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 	case "visit.finish":
 		return one("visits.finish")
 	case "record.restrict", "test.restrict":
-		return one("clinical.restrict")
+		return nil, E("clinical_visibility_retired", 410)
 	case "test.cancel":
 		return one("clinical.delete")
 	case "external.capture":

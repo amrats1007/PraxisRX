@@ -140,7 +140,7 @@ func TestSavedResultAndRecordRestrictionStayAligned(t *testing.T) {
 	if err := h.db.QueryRow("SELECT id FROM records WHERE kind='test_result'").Scan(&record); err != nil {
 		t.Fatal(err)
 	}
-	h.expect("staff", "records/"+record+"/restrict", `{"version":1,"restricted":true,"reason":"confidential"}`, "restrict", 200)
+	h.legacyPrivateRecord(record, "confidential")
 	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if len(out["data"].([]any)) != 0 {
 		t.Fatal("order leaked restricted clinical result", out)

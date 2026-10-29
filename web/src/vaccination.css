@@ -112,64 +112,6 @@
 .vaccination-schedule-settings .field {
   margin-block-end: 0.8rem;
 }
-.vaccination-settings .vaccination-enabled-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-block-size: 44px;
-  margin-block: 4px 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 10px);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-}
-.vaccination-settings .vaccination-enabled-toggle[aria-checked="true"] {
-  border-color: var(--teal);
-  background: var(--teal-soft);
-}
-.vaccination-settings .vaccination-enabled-toggle:not(:disabled):hover {
-  border-color: var(--teal);
-}
-.vaccination-settings .vaccination-enabled-toggle:disabled {
-  opacity: 0.7;
-}
-.vaccination-enabled-track {
-  position: relative;
-  flex: 0 0 44px;
-  inline-size: 44px;
-  block-size: 26px;
-  border-radius: 999px;
-  background: var(--muted);
-  transition: background-color 160ms ease;
-}
-.vaccination-enabled-track::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 3px;
-  inset-inline-start: 3px;
-  inline-size: 20px;
-  block-size: 20px;
-  border-radius: 50%;
-  background: var(--on-primary);
-  box-shadow: 0 1px 3px #0003;
-  transition: inset-inline-start 160ms ease;
-}
-.vaccination-enabled-toggle[aria-checked="true"] .vaccination-enabled-track {
-  background: var(--teal);
-}
-.vaccination-enabled-toggle[aria-checked="true"]
-  .vaccination-enabled-track::after {
-  inset-inline-start: calc(100% - 23px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .vaccination-enabled-track,
-  .vaccination-enabled-track::after {
-    transition: none;
-  }
-}
 .vaccination-current-list {
   display: flex;
   flex-wrap: wrap;
@@ -256,6 +198,9 @@
   min-width: 160px;
   white-space: pre-wrap;
 }
+.vaccination-schedule-table button {
+  white-space: nowrap;
+}
 .vaccination-schedule-table td small {
   display: block;
   color: var(--muted);
@@ -285,7 +230,145 @@
   width: min(600px, calc(100vw - 24px));
 }
 .vaccination-record-dialog {
-  width: min(640px, calc(100vw - 24px));
+  width: min(680px, calc(100vw - 24px));
+}
+.vaccination-record-details {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.vaccination-record-summary {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--teal) 30%, var(--border));
+  border-inline-start: 4px solid var(--teal);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
+}
+.vaccination-record-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.vaccination-record-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.vaccination-record-identity h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+.vaccination-record-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-block-start: 14px;
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.vaccination-record-badges > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.vaccination-record-badges svg,
+.vaccination-record-section-title svg,
+.vaccination-record-timestamp svg {
+  flex-shrink: 0;
+}
+.vaccination-record-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding-block-start: 12px;
+  border-block-start: 1px solid color-mix(in srgb, var(--teal) 20%, transparent);
+}
+.vaccination-record-facts > div,
+.vaccination-record-fields > div {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vaccination-record-facts > div {
+  padding: 0;
+  border: 0;
+}
+.vaccination-record-details dt {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+.vaccination-record-details dd {
+  margin: 5px 0 0;
+  color: var(--navy);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.vaccination-record-facts dd {
+  font-size: var(--font-size-action);
+  font-weight: 700;
+}
+.vaccination-record-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--navy);
+  font-size: var(--font-size-body);
+  line-height: var(--line-heading);
+}
+.vaccination-record-section-title svg {
+  color: var(--teal);
+}
+.vaccination-record-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.vaccination-record-fields > div {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 35%, var(--surface));
+}
+.vaccination-record-fields > [data-field-type="textarea"] {
+  grid-column: 1 / -1;
+}
+.vaccination-record-notes {
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 10px;
+}
+.vaccination-record-notes p {
+  margin: 0;
+  line-height: var(--line-body);
+}
+.vaccination-record-timestamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.vaccination-record-timestamp time {
+  unicode-bidi: isolate;
 }
 .vaccination-record-dialog .record-body {
   display: grid;
@@ -461,6 +544,17 @@
   flex: 0 0 18px;
   accent-color: var(--teal);
 }
+@media (max-width: 480px) {
+  .vaccination-record-dialog .modal-content {
+    padding: 16px;
+  }
+  .vaccination-record-summary {
+    padding: 14px;
+  }
+  .vaccination-record-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 600px) {
   .vaccination-print-actions > button {
     width: 100%;
@@ -485,6 +579,7 @@
     overflow-wrap: anywhere;
   }
   .vaccination-schedule-table td[data-column="vaccine"],
+  .vaccination-schedule-table td[data-column="site"],
   .vaccination-schedule-table .vaccination-dose-notes {
     grid-column: 1 / -1;
   }

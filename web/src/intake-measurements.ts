@@ -1,5 +1,6 @@
 import type { Row } from "./api";
 import { entriesInDefinitionOrder } from "./measurement-order";
+import { measurementUnitLabel } from "./measurement-units";
 
 export const measurementRanges: Record<
   string,
@@ -80,6 +81,21 @@ export function initialLinkedMeasurementValues(
   );
 }
 
+export function formattedMeasurementResult(
+  field: Row,
+  value: unknown,
+  unit: string | undefined,
+  lang: string,
+) {
+  if (!hasMeasurementValue(value)) return "—";
+  return [
+    formattedMeasurementValue(field, value, lang),
+    measurementUnitLabel(unit, lang),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function measurementLinkedDetails(
   field: Row,
   observation: Row,
@@ -93,7 +109,7 @@ export function measurementLinkedDetails(
     const linked = linkedMeasurementFields(field).find(
       (item) => item.key === key,
     ) || { key };
-    return `${includeLabels ? `${measurementLabel(linked, lang)}: ` : ""}${formattedMeasurementValue(linked, value, lang)}${linked.unit ? ` ${linked.unit}` : ""}`;
+    return `${includeLabels ? `${measurementLabel(linked, lang)}: ` : ""}${formattedMeasurementResult(linked, value, linked.unit, lang)}`;
   });
 }
 

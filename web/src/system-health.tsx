@@ -352,7 +352,7 @@ function HealthSnapshot() {
               {time(snapshot?.checkedAt)}
             </time>
           </span>
-          <label>
+          <label className="system-toggle">
             <input
               type="checkbox"
               checked={automatic}

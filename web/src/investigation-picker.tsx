@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, FlaskConical, Search } from "lucide-react";
 import { list, type Row } from "./api";
 import { useApp, useResource } from "./ui";
+import { investigationCategoryLabel } from "./investigation-categories";
 import "./investigation-picker.css";
 
 const searchable = (value: string) =>
@@ -13,50 +14,94 @@ const searchable = (value: string) =>
 
 export function InvestigationPicker({
   onSelect,
+  onQueryChange,
   onReset,
 }: {
   onSelect?: (item: Row) => void;
+  onQueryChange?: (value: string) => void;
   onReset?: () => void;
 }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
   const catalog = useResource<Row>("/staff/clinical-master-data");
   const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const popup = useRef<HTMLDivElement>(null);
-  const terms = searchable(query.trim()).split(/\s+/).filter(Boolean);
-  const matches = list(catalog.data?.value?.investigations).filter(
+  const callbacks = useRef({ onSelect, onQueryChange });
+  callbacks.current = { onSelect, onQueryChange };
+  const reload = useRef(catalog.reload);
+  reload.current = catalog.reload;
+  const items = list(catalog.data?.value?.investigations);
+  const displayName = (item: Row) =>
+    String(
+      (ar ? item.nameAr : item.nameEn) || item.nameAr || item.nameEn || "",
+    );
+  const selected = items.find((item) => item.id === selectedId && item.enabled);
+  const value = selected ? displayName(selected) : query;
+  const terms = searchable(value.trim()).split(/\s+/).filter(Boolean);
+  const matches = (catalog.error ? [] : items).filter(
     (item) =>
       item.enabled &&
       terms.every((term) =>
-        searchable([item.nameAr, item.nameEn, item.code].join(" ")).includes(
-          term,
-        ),
+        searchable([item.nameAr, item.nameEn].join(" ")).includes(term),
       ),
   );
-  const displayName = (item: Row) =>
-    String(
-      (ar ? item.nameAr : item.nameEn) ||
-        item.nameAr ||
-        item.nameEn ||
-        item.code ||
-        "",
-    );
   const choose = (item: Row) => {
+    if (catalog.loading || catalog.fetching || catalog.error) return;
     onSelect?.(item);
+    setSelectedId(item.id);
     setQuery(displayName(item));
     setActive(-1);
     setOpen(false);
   };
 
   useEffect(() => {
+    if (open) reload.current();
+  }, [open]);
+  useEffect(() => {
+    const refresh = () => reload.current();
+    const visible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
+  useEffect(() => {
+    if (!selectedId || catalog.loading || catalog.fetching || catalog.error)
+      return;
+    const item = list(catalog.data?.value?.investigations).find(
+      (item) => item.id === selectedId && item.enabled,
+    );
+    if (item) {
+      setQuery(displayName(item));
+      callbacks.current.onSelect?.(item);
+    } else {
+      setSelectedId(null);
+      callbacks.current.onQueryChange?.(query);
+    }
+  }, [
+    selectedId,
+    catalog.data,
+    catalog.loading,
+    catalog.fetching,
+    catalog.error,
+    ar,
+  ]);
+  useEffect(() => setActive(-1), [catalog.data, ar]);
+  useEffect(() => {
     const form = input.current?.form;
     const reset = () => {
       onReset?.();
+      setSelectedId(null);
       setQuery("");
       setOpen(false);
       setActive(-1);
@@ -146,16 +191,17 @@ export function InvestigationPicker({
           spellCheck={false}
           required
           pattern=".*\S.*"
-          placeholder={
-            ar ? "ابحث باسم الفحص أو الكود" : "Search by test name or code"
-          }
-          value={query}
+          placeholder={ar ? "ابحث باسم الفحص" : "Search by test name"}
+          value={value}
           onChange={(event) => {
+            setSelectedId(null);
             setQuery(event.target.value);
+            onQueryChange?.(event.target.value);
             setOpen(true);
             setActive(-1);
           }}
           onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
           onBlur={(event) => {
             if (!root.current?.contains(event.relatedTarget)) setOpen(false);
           }}
@@ -205,6 +251,7 @@ export function InvestigationPicker({
           className="investigation-picker-popup"
           id={`${id}-results`}
           role="listbox"
+          aria-busy={catalog.loading || catalog.fetching || undefined}
           dir={ar ? "rtl" : "ltr"}
           aria-label={ar ? "الفحوصات المتاحة" : "Available tests"}
         >
@@ -215,7 +262,6 @@ export function InvestigationPicker({
             </span>
           </div>
           {matches.map((item, index) => {
-            const secondary = ar ? item.nameEn : item.nameAr;
             return (
               <button
                 type="button"
@@ -224,6 +270,9 @@ export function InvestigationPicker({
                 key={item.id}
                 id={`${id}-option-${index}`}
                 aria-selected={active === index}
+                disabled={
+                  catalog.loading || catalog.fetching || !!catalog.error
+                }
                 className="investigation-picker-option"
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => choose(item)}
@@ -232,21 +281,29 @@ export function InvestigationPicker({
                   <FlaskConical size={19} aria-hidden="true" />
                 </span>
                 <span className="investigation-picker-name">
-                  <strong dir="auto">{displayName(item)}</strong>
-                  {secondary && secondary !== displayName(item) && (
-                    <span dir="auto">{secondary}</span>
-                  )}
-                </span>
-                {item.code && (
-                  <span
-                    className="investigation-picker-code"
+                  <strong
                     dir="auto"
-                    data-tooltip={item.code}
-                    aria-description={item.code}
+                    data-tooltip={displayName(item)}
+                    aria-description={displayName(item)}
                   >
-                    {item.code}
+                    {displayName(item)}
+                  </strong>
+                  <span
+                    className="investigation-picker-category"
+                    data-tooltip={investigationCategoryLabel(
+                      item.category?.trim() || "other",
+                      ar,
+                    )}
+                  >
+                    {ar ? "الفئة" : "Category"}:{" "}
+                    <bdi dir="auto">
+                      {investigationCategoryLabel(
+                        item.category?.trim() || "other",
+                        ar,
+                      )}
+                    </bdi>
                   </span>
-                )}
+                </span>
               </button>
             );
           })}

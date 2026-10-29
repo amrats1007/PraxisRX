@@ -10,6 +10,7 @@ import {
   measurementType,
 } from "./intake-measurements";
 import "./intake-measurements.css";
+import { measurementUnitLabel } from "./measurement-units";
 
 export function MeasurementFieldInput({
   field,
@@ -47,7 +48,8 @@ export function MeasurementFieldInput({
             displayedValue)));
   const title =
     label ||
-    measurementLabel(field, lang) + (field.unit ? " · " + field.unit : "");
+    measurementLabel(field, lang) +
+      (field.unit ? " · " + measurementUnitLabel(field.unit, lang) : "");
   const props = {
     name,
     "aria-label": label || measurementLabel(field, lang),
@@ -129,7 +131,10 @@ export function MeasurementFieldInput({
           max={
             type === "number" ? measurementRanges[field.key]?.max : undefined
           }
-          placeholder={field.unit || fieldPlaceholder(title, type, lang)}
+          placeholder={
+            measurementUnitLabel(field.unit, lang) ||
+            fieldPlaceholder(title, type, lang)
+          }
         />
       )}
       {help && <small>{help}</small>}

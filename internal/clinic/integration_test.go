@@ -73,8 +73,8 @@ func TestSecretaryResultRevisionsRemainImmutableAndImmediatelyAvailable(t *testi
 		t.Fatal("result history lost", count, original)
 	}
 	code, out = h.actorCall([]string{"results.capture"}, "test-orders/"+order+"/restrict", `{"version":3,"restricted":true}`, "secretary-restrict")
-	if code != 403 {
-		t.Fatal("capture-only user changed guardian restriction", code, out)
+	if code != 404 && code != 405 {
+		t.Fatal("retired guardian visibility route available", code, out)
 	}
 }
 

@@ -400,7 +400,7 @@ export function ClinicHolidaySettings({
               />
               <div className="holiday-default-rules">
                 {actions.map(({ key, allow }) => (
-                  <label className="check" key={key}>
+                  <label className="check system-toggle" key={key}>
                     <input
                       type="checkbox"
                       checked={!!draft.defaults?.[key]}
@@ -607,7 +607,7 @@ export function ClinicHolidaySettings({
                         </div>
                       )}
                       <div className="holiday-entry-toggles">
-                        <label className="check">
+                        <label className="check system-toggle">
                           <input
                             type="checkbox"
                             checked={!!entry.enabled}
@@ -620,7 +620,7 @@ export function ClinicHolidaySettings({
                           <span>{ar ? "مفعّلة" : "Enabled"}</span>
                         </label>
                         {entry.kind !== "weekly" && (
-                          <label className="check">
+                          <label className="check system-toggle">
                             <input
                               type="checkbox"
                               checked={entry.annual || false}
@@ -637,7 +637,7 @@ export function ClinicHolidaySettings({
                             </span>
                           </label>
                         )}
-                        <label className="check">
+                        <label className="check system-toggle">
                           <input
                             type="checkbox"
                             checked={entry.customized || false}

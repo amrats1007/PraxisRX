@@ -83,7 +83,6 @@ import { RegistrationSourcesProvider } from "./registration-sources";
 import { ReceptionHome } from "./reception-home";
 import { ReceptionDesk } from "./reception-desk";
 import { ReceptionBookingRequests } from "./reception-booking-requests";
-import { DoctorCollections } from "./doctor-collections";
 import { receptionAliases } from "./reception-model";
 import {
   sanitizeReceptionDrafts,
@@ -117,6 +116,7 @@ import "./system-messages.css";
 import "./placeholder-alignment.css";
 import "./empty-states.css";
 import "./scrollbars.css";
+import "./system-toggle.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
@@ -453,7 +453,7 @@ function App() {
     !policyReviewRequired &&
     (profileOpen ||
       (actor?.portal === "staff" && active === "dashboard") ||
-      (doctor && ["collections", "clinical", "records"].includes(active)) ||
+      (doctor && ["clinical", "records"].includes(active)) ||
       (administrative && active !== "administration"));
   const surfaceTitle = workspaceTitle(actor, location.surface, lang, workRole);
   useEffect(() => {
@@ -1179,7 +1179,9 @@ function Content({
   const { actor } = useApp();
   const role = useActiveWorkspaceRole();
   if (administrative && page !== "administration")
-    return <AdministrationApplication id={page} section={section} />;
+    return (
+      <AdministrationApplication id={page} section={section} clinic={clinic} />
+    );
   switch (page) {
     case "reception":
       return (
@@ -1224,8 +1226,6 @@ function Content({
           <ReceptionBookingRequests clinic={clinic} />
         </ApplicationBoundary>
       );
-    case "collections":
-      return <DoctorCollections clinic={clinic} />;
     case "queue":
       return (
         <ApplicationBoundary id="visits">

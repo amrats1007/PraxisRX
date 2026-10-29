@@ -13,7 +13,6 @@ import {
   Stethoscope,
   Users,
   Wallet,
-  ChartNoAxesCombined,
   type LucideIcon,
 } from "lucide-react";
 import type { Actor } from "./api";
@@ -169,9 +168,6 @@ export function workspaceNavigation(
     ...(patientFileAccess(actor)
       ? [{ id: "patient-file", icon: ContactRound }]
       : []),
-    ...(hasPermission(actor, "reports.read")
-      ? [{ id: "collections", icon: ChartNoAxesCombined }]
-      : []),
   ];
 }
 export function readWorkspaceLocation(): WorkspaceLocation {
@@ -188,7 +184,7 @@ export function readWorkspaceLocation(): WorkspaceLocation {
     return { surface: "guardian", page: path[1] || "home" };
   if (path[1] === "admin")
     return { surface: "admin", page: path[2] || "administration", section };
-  if (["settings", "reports"].includes(path[1]))
+  if (["settings", "reports", "collections"].includes(path[1]))
     return { surface: "admin", page: path[1], section };
   return {
     surface: "work",

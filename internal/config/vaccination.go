@@ -3,6 +3,7 @@ package config
 import (
 	"math"
 	"strings"
+	"unicode/utf8"
 )
 
 type VaccinationSchedule struct {
@@ -23,6 +24,7 @@ type VaccinationScheduleDose struct {
 	TargetAge  *VaccinationAge `json:"targetAge,omitempty"`
 	DoseAmount *float64        `json:"doseAmount,omitempty"`
 	DoseUnit   string          `json:"doseUnit,omitempty"`
+	Site       string          `json:"site,omitempty"`
 	Notes      string          `json:"notes"`
 	Enabled    bool            `json:"enabled"`
 }
@@ -39,7 +41,7 @@ func (s VaccinationSchedule) Valid() bool {
 	}
 	seen := map[string]bool{}
 	for _, r := range s.Rows {
-		if strings.TrimSpace(r.ID) == "" || len(r.ID) > 80 || seen[r.ID] || strings.TrimSpace(r.NameAr) == "" || strings.TrimSpace(r.NameEn) == "" || strings.TrimSpace(r.DoseAr) == "" || strings.TrimSpace(r.DoseEn) == "" || len(r.NameAr) > 300 || len(r.NameEn) > 300 || len(r.DoseAr) > 300 || len(r.DoseEn) > 300 || len(r.DoseUnit) > 50 || len(r.Notes) > 20000 || r.Age < 0 || r.Age > 50000 {
+		if strings.TrimSpace(r.ID) == "" || len(r.ID) > 80 || seen[r.ID] || strings.TrimSpace(r.NameAr) == "" || strings.TrimSpace(r.NameEn) == "" || strings.TrimSpace(r.DoseAr) == "" || strings.TrimSpace(r.DoseEn) == "" || len(r.NameAr) > 300 || len(r.NameEn) > 300 || len(r.DoseAr) > 300 || len(r.DoseEn) > 300 || len(r.DoseUnit) > 50 || utf8.RuneCountInString(r.Site) > 300 || len(r.Notes) > 20000 || r.Age < 0 || r.Age > 50000 {
 			return false
 		}
 		seen[r.ID] = true

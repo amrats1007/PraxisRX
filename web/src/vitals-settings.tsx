@@ -30,6 +30,8 @@ import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { Card, useApp } from "./ui";
 import "./vitals-settings.css";
 import { fixedMeasurementOrder } from "./measurement-order";
+import { MeasurementUnitOptions } from "./measurement-unit-options";
+import { measurementUnitOptionLabel } from "./measurement-units";
 import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
@@ -350,7 +352,14 @@ export function VitalsSettings({
       ],
       [ar ? "رمز القياس" : "Measurement key", field.key || "—", "ltr", "code"],
       ...(field.unit
-        ? [[ar ? "الوحدة" : "Unit", field.unit, "ltr", "code"]]
+        ? [
+            [
+              ar ? "الوحدة" : "Unit",
+              measurementUnitOptionLabel(field.unit, lang),
+              ar ? "rtl" : "ltr",
+              "unit",
+            ],
+          ]
         : []),
       [
         ar ? "حالة الإلزام" : "Requirement",
@@ -752,7 +761,7 @@ export function VitalsSettings({
             </>
           }
         >
-          <label className="check">
+          <label className="check system-toggle">
             <input
               type="checkbox"
               name="allowRoomEntryWithoutMeasurements"
@@ -774,7 +783,7 @@ export function VitalsSettings({
               ? "عند تفعيل الخيار يمكن إدخال المريض مع بقاء القياسات الناقصة لاستكمالها لاحقًا."
               : "When enabled, the patient can enter while missing measurements remain available to complete later."}
           </p>
-          <label className="check">
+          <label className="check system-toggle">
             <input
               type="checkbox"
               name="allowRoomEntryWithoutComplaint"
@@ -917,19 +926,22 @@ export function VitalsSettings({
                     fieldType(selected.field) === "number" && (
                       <label className="field">
                         <span>{ar ? "الوحدة" : "Unit"}</span>
-                        <input
-                          placeholder={fieldPlaceholder(
-                            ar ? "الوحدة" : "Unit",
-                            "text",
-                          )}
+                        <select
                           name="unit"
-                          dir="ltr"
+                          aria-label={ar ? "الوحدة" : "Unit"}
                           value={selected.field.unit || ""}
-                          readOnly={numericKeys.has(selected.field.key)}
+                          disabled={
+                            !editable || numericKeys.has(selected.field.key)
+                          }
                           onChange={(event) =>
                             update({ unit: event.target.value })
                           }
-                        />
+                        >
+                          <MeasurementUnitOptions
+                            current={selected.field.unit || ""}
+                            lang={lang}
+                          />
+                        </select>
                       </label>
                     )}
                   {section !== "complaint" && (
@@ -959,7 +971,7 @@ export function VitalsSettings({
                     </label>
                   )}
                   <div className="vitals-settings-required">
-                    <label className="check">
+                    <label className="check system-toggle">
                       <input
                         type="checkbox"
                         name="required"
@@ -1138,23 +1150,24 @@ export function VitalsSettings({
                             {fieldType(field) === "number" && (
                               <label className="field">
                                 <span>{ar ? "الوحدة" : "Unit"}</span>
-                                <input
-                                  placeholder={fieldPlaceholder(
-                                    ar ? "الوحدة" : "Unit",
-                                    "text",
-                                  )}
+                                <select
                                   name={"linked-" + index + "-unit"}
-                                  dir="ltr"
+                                  aria-label={ar ? "الوحدة" : "Unit"}
                                   value={field.unit || ""}
                                   onChange={(event) =>
                                     updateLinked(index, {
                                       unit: event.target.value,
                                     })
                                   }
-                                />
+                                >
+                                  <MeasurementUnitOptions
+                                    current={field.unit || ""}
+                                    lang={lang}
+                                  />
+                                </select>
                               </label>
                             )}
-                            <label className="check">
+                            <label className="check system-toggle">
                               <input
                                 type="checkbox"
                                 name={"linked-" + index + "-required"}

@@ -541,7 +541,7 @@ test("appointment, attendance, clinical finalization, separate room exit and cas
   ).toBeDisabled();
   await page
     .locator(".tabs")
-    .getByRole("button", { name: "تطعيم", exact: true })
+    .getByRole("button", { name: "التطعيم", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "تسجيل التطعيم", exact: true }),

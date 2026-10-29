@@ -25,6 +25,10 @@ import {
 } from "./measurement-comparison-model";
 import { useMeasurementComparisonData } from "./measurement-comparison-data";
 import "./measurement-comparison.css";
+import {
+  measurementUnitLabel,
+  measurementUnitOptionLabel,
+} from "./measurement-units";
 
 export function MeasurementComparison({
   patientId,
@@ -285,7 +289,8 @@ function ComparisonContent({
                             <td key={field.key}>
                               <span dir="auto">
                                 {cell.text}
-                                {cell.unit && " " + cell.unit}
+                                {cell.unit &&
+                                  " " + measurementUnitLabel(cell.unit, lang)}
                               </span>
                             </td>
                           );
@@ -352,7 +357,11 @@ function ComparisonContent({
                   >
                     {units.map((value) => (
                       <option key={value} value={value}>
-                        {value || (ar ? "دون وحدة مسجلة" : "No saved unit")}
+                        {value
+                          ? measurementUnitOptionLabel(value, lang)
+                          : ar
+                            ? "دون وحدة مسجلة"
+                            : "No saved unit"}
                       </option>
                     ))}
                   </select>
@@ -495,7 +504,7 @@ function ComparisonChart({
         <span>{label}</span>
         {unit && (
           <bdi className="comparison-chart-unit" dir="auto">
-            {unit}
+            {measurementUnitLabel(unit, lang)}
           </bdi>
         )}
       </figcaption>
@@ -585,7 +594,7 @@ function ComparisonChart({
                   data-active={point.visit.id === activeId}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${unit}, ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
+                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
                   aria-describedby={
                     point.visit.id === activeId ? tooltipId : undefined
                   }
@@ -630,9 +639,12 @@ function ComparisonChart({
             dir={ar ? "rtl" : "ltr"}
             style={tooltipPosition}
           >
-            <strong className="comparison-tooltip-value" dir="ltr">
+            <strong
+              className="comparison-tooltip-value"
+              dir={ar ? "rtl" : "ltr"}
+            >
               <bdi>{activePoint.value}</bdi>
-              {unit && <bdi dir="auto">{unit}</bdi>}
+              {unit && <bdi dir="auto">{measurementUnitLabel(unit, lang)}</bdi>}
             </strong>
             <LocalizedDateTime
               value={clinicalVisitTime(activePoint.visit)}

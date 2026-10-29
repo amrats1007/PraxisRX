@@ -29,7 +29,10 @@ export function ClinicalDatalists() {
                 key={item.id}
                 value={lang === "ar" ? item.nameAr : item.nameEn}
               >
-                {item.code || ""} · {lang === "ar" ? item.nameEn : item.nameAr}
+                {category !== "investigations" && item.code
+                  ? `${item.code} · `
+                  : ""}
+                {lang === "ar" ? item.nameEn : item.nameAr}
               </option>
             ))}
         </datalist>
@@ -54,6 +57,9 @@ export function MasterDataSettings({
   const [search, setSearch] = useState("");
   const [newCategoryFor, setNewCategoryFor] = useState<string | null>(null);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [otherCategoryNames, setOtherCategoryNames] = useState<
+    Record<string, string>
+  >({});
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
   const [category, setCategory] = useState(
     ["medications", "diagnoses", "investigations"].includes(
@@ -80,7 +86,12 @@ export function MasterDataSettings({
     pinnedIds.has(item.id) ||
     !item.nameAr?.trim() ||
     !item.nameEn?.trim() ||
-    [item.nameAr, item.nameEn, item.code, item.category].some((value) =>
+    [
+      item.nameAr,
+      item.nameEn,
+      ...(activeCategory === "investigations" ? [] : [item.code]),
+      item.category,
+    ].some((value) =>
       String(value || "")
         .toLocaleLowerCase()
         .includes(query),
@@ -107,15 +118,17 @@ export function MasterDataSettings({
             : "Clinic clinical catalogs"
       }
     >
-      <p className="callout">
-        {activeCategory === "diagnoses"
-          ? lang === "ar"
-            ? "التشخيصات التي يختار منها الطبيب في تابة التشخيص. أضف الأسماء أو عدّلها وحدّد التشخيصات المفعّلة."
-            : "Diagnoses available in the diagnosis tab. Add or edit names and choose which entries are enabled."
-          : lang === "ar"
-            ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
-            : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
-      </p>
+      {activeCategory !== "investigations" && (
+        <p className="callout">
+          {activeCategory === "diagnoses"
+            ? lang === "ar"
+              ? "التشخيصات التي يختار منها الطبيب في تابة التشخيص. أضف الأسماء أو عدّلها وحدّد التشخيصات المفعّلة."
+              : "Diagnoses available in the diagnosis tab. Add or edit names and choose which entries are enabled."
+            : lang === "ar"
+              ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
+              : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
+        </p>
+      )}
       {!isolated && (
         <div className="tabs">
           {Object.keys(names).map((key) => (
@@ -182,10 +195,27 @@ export function MasterDataSettings({
         reset={false}
         onCancel={() => {
           setCatalog(values.clinicalMasterData || {});
+          setOtherCategoryNames({});
           setPinnedIds(new Set());
         }}
-        onSubmit={() =>
-          api("/staff/settings/clinicalMasterData", "PUT", {
+        onSubmit={async () => {
+          const savedCatalog = { ...catalog };
+          if (Array.isArray(catalog.investigations)) {
+            const categories = investigationCategories(catalog);
+            savedCatalog.investigations = list(catalog.investigations).map(
+              (item) => {
+                const name = otherCategoryNames[item.id]?.trim();
+                if (item.category !== "other" || !name) return item;
+                const existing = categories.find(
+                  (value) =>
+                    value.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                );
+                if (!existing) categories.push(name);
+                return { ...item, category: existing || name };
+              },
+            );
+          }
+          await api("/staff/settings/clinicalMasterData", "PUT", {
             version: values._versions?.clinicalMasterData ?? 0,
             value: isolated
               ? {
@@ -193,17 +223,22 @@ export function MasterDataSettings({
                   ...(activeCategory === "investigations"
                     ? categorySettings
                     : {}),
-                  [activeCategory]: list(catalog[activeCategory]),
+                  [activeCategory]: list(savedCatalog[activeCategory]),
                 }
               : {
                   ...values.clinicalMasterData,
                   ...categorySettings,
                   ...Object.fromEntries(
-                    Object.keys(names).map((key) => [key, list(catalog[key])]),
+                    Object.keys(names).map((key) => [
+                      key,
+                      list(savedCatalog[key]),
+                    ]),
                   ),
                 },
-          })
-        }
+          });
+          setCatalog(savedCatalog);
+          setOtherCategoryNames({});
+        }}
       >
         <div className="wide administration-catalog-entries">
           {items.map((item, index) => (
@@ -345,9 +380,39 @@ export function MasterDataSettings({
                           {lang === "ar" ? "إضافة فئة" : "Add category"}
                         </button>
                       </div>
+                      {item.category === "other" && (
+                        <label className="field">
+                          <span>
+                            {lang === "ar" ? "اسم الفئة" : "Category name"}
+                          </span>
+                          <input
+                            dir="auto"
+                            maxLength={100}
+                            placeholder={fieldPlaceholder(
+                              lang === "ar" ? "اسم الفئة" : "Category name",
+                              "text",
+                            )}
+                            disabled={
+                              !canEdit &&
+                              list(
+                                values.clinicalMasterData?.investigations,
+                              ).some((v) => v.id === item.id)
+                            }
+                            value={otherCategoryNames[item.id] || ""}
+                            onFocus={() => pin(item.id)}
+                            onChange={(event) => {
+                              pin(item.id);
+                              setOtherCategoryNames((current) => ({
+                                ...current,
+                                [item.id]: event.target.value,
+                              }));
+                            }}
+                          />
+                        </label>
+                      )}
                     </div>
                   )}
-                  <label className="check">
+                  <label className="check system-toggle">
                     <input
                       type="checkbox"
                       disabled={

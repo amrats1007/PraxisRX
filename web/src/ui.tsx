@@ -540,6 +540,7 @@ export function Field({
   readOnly?: boolean;
   autoComplete?: string;
   maxLength?: number;
+  pattern?: string;
   rows?: number;
 }) {
   const lang = useApp()?.lang;

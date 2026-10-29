@@ -96,7 +96,7 @@ function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <label className="notification-settings-toggle">
+    <label className="system-toggle notification-settings-toggle">
       <input
         type="checkbox"
         checked={checked}

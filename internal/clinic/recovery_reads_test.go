@@ -144,7 +144,7 @@ func TestRecoveryExternalProjectsLinkedRecordVersionWithoutGenericRead(t *testin
 		t.Fatal(x)
 	}
 	rec := x["recordId"].(string)
-	h.expect("staff", "records/"+rec+"/restrict", `{"version":1,"restricted":true,"reason":"sensitive"}`, "restrict", 200)
+	h.legacyPrivateRecord(rec, "sensitive")
 	code, out = recoveryRead(h, []string{"results.capture"}, "external-results/"+id)
 	if code != 200 || out["data"].(map[string]any)["recordVersion"] != float64(2) {
 		t.Fatal(code, out)

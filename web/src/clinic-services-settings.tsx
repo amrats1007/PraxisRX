@@ -207,7 +207,7 @@ export function ClinicServicesSettings({
                     />
                   </label>
                 </div>
-                <label className="check clinic-service-visibility">
+                <label className="check system-toggle clinic-service-visibility">
                   <input
                     type="checkbox"
                     checked={visible}

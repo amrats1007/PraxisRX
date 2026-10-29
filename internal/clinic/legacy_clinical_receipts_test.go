@@ -87,7 +87,7 @@ func TestModernClinicalReceiptRetainsOrdinaryImmutableReplay(t *testing.T) {
 	id := h.create("records", body, "modern")
 	var stored string
 	h.db.QueryRow(`SELECT response FROM commands WHERE actor_id='s' AND command_key='modern'`).Scan(&stored)
-	h.expect("staff", "records/"+id+"/restrict", `{"version":1,"restricted":true,"reason":"Later restriction"}`, "later-restriction", 200)
+	h.legacyPrivateRecord(id, "Later restriction")
 	code, out := h.call("staff", "POST", "records", body, "modern")
 	if code != 200 || core.JSON(out["data"]) != stored {
 		t.Fatal("modern receipt was rewritten by compatibility projection", code, out, stored)
@@ -103,7 +103,7 @@ func TestLegacyOrderReceiptProjectsResultAndRemovesReviewMetadata(t *testing.T) 
 	legacy := out["data"].(map[string]any)
 	legacy["status"], legacy["reviewedBy"], legacy["reviewedAt"] = "reviewed", "s", "2026-10-06T09:00:00Z"
 	stored := seedLegacyClinicalResponse(t, h, "legacy-result", legacy)
-	h.expect("staff", "test-orders/"+id+"/restrict", `{"version":2,"restricted":true}`, "private-result", 200)
+	h.legacyPrivateOrder(id)
 	code, out := h.call("staff", "POST", "test-orders/"+id+"/result", body, "legacy-result")
 	if code != 200 {
 		t.Fatal(code, out)
@@ -120,40 +120,28 @@ func TestLegacyOrderReceiptProjectsResultAndRemovesReviewMetadata(t *testing.T) 
 	assertClinicalReceiptUnchanged(t, h, "legacy-result", stored)
 }
 
-func TestLegacyProfileAndRestrictionReceiptsUseCurrentOriginalRows(t *testing.T) {
-	for _, action := range []string{"profile", "restriction"} {
-		t.Run(action, func(t *testing.T) {
-			h := setup(t)
-			var id, path, body string
-			if action == "profile" {
-				path = "clinical-profiles"
-				body = `{"patientId":"p","visitId":"v","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"none","chronicConditions":[]}}`
-				id = h.create(path, body, "legacy")
-			} else {
-				id = h.create("records", `{"patientId":"p","visitId":"v","kind":"note","body":{"text":"Retained"}}`, "record")
-				path = "records/" + id + "/restrict"
-				body = `{"version":1,"restricted":true,"reason":"Original restriction"}`
-				h.expect("staff", path, body, "legacy", 200)
-			}
-			_, out := h.call("staff", "GET", "records/"+id, "", "")
-			legacy := out["data"].(map[string]any)
-			legacy["status"], legacy["signedBy"], legacy["signedAt"] = "signed", "s", "2026-10-06T09:00:00Z"
-			stored := seedLegacyClinicalResponse(t, h, "legacy", legacy)
-			h.db.Exec(`UPDATE records SET restricted=1 WHERE id=?`, id)
-			code, out := h.call("staff", "POST", path, body, "legacy")
-			if code != 200 {
-				t.Fatal(code, out)
-			}
-			row := out["data"].(map[string]any)
-			if row["id"] != id || row["status"] != "saved" || row["restricted"] != true {
-				t.Fatal(row)
-			}
-			if _, ok := row["signedBy"]; ok {
-				t.Fatal("retired signature metadata", row)
-			}
-			assertClinicalReceiptUnchanged(t, h, "legacy", stored)
-		})
+func TestLegacyProfileReceiptUsesCurrentOriginalRow(t *testing.T) {
+	h := setup(t)
+	path := "clinical-profiles"
+	body := `{"patientId":"p","visitId":"v","profile":{"allergyAssessment":"unknown","allergies":[],"conditionAssessment":"none","chronicConditions":[]}}`
+	id := h.create(path, body, "legacy")
+	_, out := h.call("staff", "GET", "records/"+id, "", "")
+	legacy := out["data"].(map[string]any)
+	legacy["status"], legacy["signedBy"], legacy["signedAt"] = "signed", "s", "2026-10-06T09:00:00Z"
+	stored := seedLegacyClinicalResponse(t, h, "legacy", legacy)
+	h.legacyPrivateRecord(id, "Retained privacy")
+	code, out := h.call("staff", "POST", path, body, "legacy")
+	if code != 200 {
+		t.Fatal(code, out)
 	}
+	row := out["data"].(map[string]any)
+	if row["id"] != id || row["status"] != "saved" || row["restricted"] != true {
+		t.Fatal(row)
+	}
+	if _, ok := row["signedBy"]; ok {
+		t.Fatal("retired signature metadata", row)
+	}
+	assertClinicalReceiptUnchanged(t, h, "legacy", stored)
 }
 
 func TestLegacyVaccinationReceiptProjectsBothExactParts(t *testing.T) {

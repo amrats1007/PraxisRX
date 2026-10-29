@@ -89,35 +89,6 @@ export function ClinicalTestOrder({
           )}
         </CommandForm>
       )}
-      {!guardian && can("clinical.restrict") && test.status === "resulted" && (
-        <CommandForm
-          editFirst
-          editKey={test.id + ":" + test.version}
-          disabled={stale}
-          submitLabel={ar ? "حفظ الرؤية" : "Save visibility"}
-          onSubmit={async (values) => {
-            await api(
-              "/staff/test-orders/" + encodeURIComponent(test.id) + "/restrict",
-              "POST",
-              {
-                version: test.version,
-                restricted: values.restricted === "true",
-              },
-            );
-            onSaved?.();
-          }}
-        >
-          <Field
-            name="restricted"
-            label={ar ? "رؤية النتيجة" : "Result visibility"}
-            defaultValue={String(!!test.restricted)}
-            options={[
-              { value: "false", label: ar ? "متاحة" : "Visible" },
-              { value: "true", label: ar ? "مقيدة" : "Restricted" },
-            ]}
-          />
-        </CommandForm>
-      )}
     </Card>
   );
 }

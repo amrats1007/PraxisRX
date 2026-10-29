@@ -106,6 +106,14 @@
     color: var(--danger);
     background: var(--danger-soft);
   }
+
+  html[data-theme="dark"]
+    :is(
+      .clinical-room-item:has(.clinical-room-option[data-priority="urgent"]),
+      .doctor-home-room-row[data-priority="urgent"]
+    ) {
+    background: var(--danger-soft);
+  }
 }
 
 /* Printed records remain ink-on-paper even when the UI uses dark appearance. */

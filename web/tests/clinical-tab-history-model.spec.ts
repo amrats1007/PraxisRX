@@ -48,7 +48,7 @@ test("measurement history excludes complaints, complaint-only visits and legacy 
     const summary = clinicalHistorySummary(entries[0], "visitIntake", ar);
     expect(summary).not.toContain("Complaint belongs");
     expect(summary).not.toContain("Legacy complaint");
-    expect(summary).toContain("20 kg");
+    expect(summary).toContain(ar ? "20 كيلوجرام" : "20 kg");
   }
   expect(visit).toEqual(original);
 });

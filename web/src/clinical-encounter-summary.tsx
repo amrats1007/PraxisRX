@@ -10,6 +10,7 @@ import {
 } from "./clinical-summary-history";
 import { currentSummaryRecords } from "./clinical-summary-history-model";
 import { EncounterRecordBody } from "./encounter-record-body";
+import { diagnosisTypeLabel } from "./diagnosis-display";
 
 export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
   const { lang } = useApp();
@@ -60,17 +61,7 @@ function EncounterSummaryCard({
   const text = diagnosis
     ? current
       ? [
-          body.diagnosisType === "final"
-            ? ar
-              ? "نهائى"
-              : "Final"
-            : body.diagnosisType === "provisional"
-              ? ar
-                ? "مبدئى"
-                : "Provisional"
-              : ar
-                ? "غير محدد"
-                : "Not specified",
+          diagnosisTypeLabel(body.diagnosisType, ar),
           name || "—",
           body.description || "—",
         ].join(" | ")
@@ -104,12 +95,31 @@ function EncounterSummaryCard({
             }}
           >
             <ClinicalSummaryValue
-              title={
-                diagnosis
-                  ? ar
-                    ? "آخر تشخيص مسجل للمريض"
-                    : "Latest recorded patient diagnosis"
-                  : title
+              title={title}
+              detailsDialog={{
+                titleIcon: <Icon size={22} aria-hidden="true" />,
+              }}
+              details={
+                diagnosis && current ? (
+                  <dl className="clinical-summary-diagnosis-details">
+                    <div>
+                      <dt>{ar ? "نوع التشخيص:" : "Diagnosis type:"}</dt>
+                      <dd dir="auto">
+                        {diagnosisTypeLabel(body.diagnosisType, ar)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{ar ? "التشخيص المسجل:" : "Recorded diagnosis:"}</dt>
+                      <dd dir="auto">{name || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>
+                        {ar ? "الوصف التفصيلي:" : "Detailed description:"}
+                      </dt>
+                      <dd dir="auto">{body.description || "—"}</dd>
+                    </div>
+                  </dl>
+                ) : undefined
               }
               text={
                 text ||
@@ -122,6 +132,7 @@ function EncounterSummaryCard({
               }
               actions={
                 <ClinicalSummaryHistory
+                  titleIcon={<Icon size={22} aria-hidden="true" />}
                   label={
                     diagnosis
                       ? ar

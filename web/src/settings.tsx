@@ -1037,7 +1037,7 @@ function EditRow({
           />
         </label>
       ))}
-      <label className="check">
+      <label className="check system-toggle">
         <input
           disabled={!canEdit}
           type="checkbox"
@@ -1058,7 +1058,7 @@ function EditRow({
             : "Enabled"}
       </label>
       {doctorFollowupToggle && (
-        <label className="check">
+        <label className="check system-toggle">
           <input
             disabled={!canEdit}
             type="checkbox"

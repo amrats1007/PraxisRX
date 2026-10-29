@@ -143,6 +143,111 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} unit dropdowns share localized fixed units, save codes, and preserve legacy units`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const { writes, settings } = await fixture(
+      page,
+      ["settings.manage", "settings.create", "settings.delete"],
+      lang,
+      true,
+    );
+    const editor = page.locator(".vitals-settings");
+    const fixed = structuredClone(
+      settings.vitals.fields.filter((field: any) => field.protected),
+    );
+    for (const [key, label] of [
+      ["height", ar ? "سنتيمتر (cm)" : "Centimeter (cm)"],
+      ["weight", ar ? "كيلوجرام (kg)" : "Kilogram (kg)"],
+      [
+        "bmi",
+        ar ? "كيلوجرام/متر مربع (kg/m²)" : "Kilogram per square meter (kg/m²)",
+      ],
+      ["headCircumference", ar ? "سنتيمتر (cm)" : "Centimeter (cm)"],
+    ]) {
+      const field = fixed.find((entry: any) => entry.key === key);
+      await page
+        .locator(".vitals-system-card")
+        .filter({
+          has: page.getByRole("heading", {
+            name: field[ar ? "nameAr" : "nameEn"],
+            exact: true,
+          }),
+        })
+        .getByRole("button")
+        .click();
+      await expect(
+        page.getByRole("dialog").locator('[data-detail="unit"] dd'),
+      ).toHaveText(label);
+      await expect(
+        page.getByRole("dialog").locator("input,select,textarea"),
+      ).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+    await editor
+      .getByRole("button", {
+        name: ar ? "إضافة قياس" : "Add measurement",
+        exact: true,
+      })
+      .click();
+    await editor.locator('[name="nameAr"]').fill("قياس الوحدة");
+    await editor.locator('[name="nameEn"]').fill("Unit measurement");
+    const unit = editor.locator('select[name="unit"]');
+    await expect(unit.locator('option[value="kg"]')).toHaveText(
+      ar ? "كيلوجرام (kg)" : "Kilogram (kg)",
+    );
+    await expect(unit.locator('option[value="kg/m²"]')).toHaveCount(1);
+    await unit.selectOption("mmHg");
+    await editor
+      .getByRole("button", {
+        name: ar ? "إضافة حقل مرتبط" : "Add linked field",
+        exact: true,
+      })
+      .click();
+    await editor.locator('[name="linked-0-nameAr"]').fill("تفصيل رقمي");
+    await editor.locator('[name="linked-0-nameEn"]').fill("Numeric detail");
+    await editor.locator('[name="linked-0-type"]').selectOption("number");
+    await editor.locator('[name="linked-0-unit"]').selectOption("mL");
+    await editor
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].value.fields.at(-1)).toMatchObject({
+      unit: "mmHg",
+      linkedFields: [{ unit: "mL" }],
+    });
+    expect(
+      writes[0].value.fields.filter((field: any) => field.protected),
+    ).toEqual(fixed);
+    settings.vitals.fields.at(-1).unit = "Retained custom unit";
+    await page.reload();
+    await editor
+      .locator("aside .vitals-settings-option")
+      .filter({ hasText: "Unit measurement" })
+      .click();
+    await expect(unit).toHaveValue("Retained custom unit");
+    await expect(
+      unit.locator('option[value="Retained custom unit"]'),
+    ).toHaveText("Retained custom unit");
+    await editor
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await editor.locator('[name="nameEn"]').fill("Retained unit measurement");
+    await editor
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1].value.fields.at(-1).unit).toBe("Retained custom unit");
+    await editor
+      .locator("aside .vitals-settings-option")
+      .filter({ hasText: "Retained unit measurement" })
+      .click();
+    await expect(unit).toHaveValue("Retained custom unit");
+    await editor.locator(".vitals-settings-details").screenshot({
+      path: test.info().outputPath(`measurement-unit-options-${lang}.png`),
+    });
+  });
   test(`${lang} room entry measurement policy saves, reloads, cancels, and retains measurement definitions`, async ({
     page,
   }, testInfo) => {
@@ -496,7 +601,7 @@ test("create-only authority can add a measurement and linked/select fields while
     .click();
   await editor.locator('[name="nameAr"]').fill("قياس جديد");
   await editor.locator('[name="nameEn"]').fill("New measurement");
-  await editor.locator('[name="unit"]').fill("s");
+  await editor.locator('[name="unit"]').selectOption("s");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].value.fields.at(-1)).toMatchObject({

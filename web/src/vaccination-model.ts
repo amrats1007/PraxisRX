@@ -1,6 +1,33 @@
 import { parse, type Row } from "./api";
 
 export type VaccinationAge = { years: number; months: number; days: number };
+
+export const vaccinationDoseUnits = [
+  ["ml", "ملليلتر (ml)", "Milliliter (ml)"],
+  ["mg", "مليجرام (mg)", "Milligram (mg)"],
+  ["mcg", "ميكروجرام (mcg)", "Microgram (mcg)"],
+  ["IU", "وحدة دولية (IU)", "International unit (IU)"],
+  ["unit", "وحدة", "Unit"],
+  ["drop", "نقطة", "Drop"],
+  ["dose", "جرعة", "Dose"],
+] as const;
+
+export function vaccinationDoseUnitLabel(
+  unit: string | null | undefined,
+  ar: boolean,
+): string {
+  const value = (unit || "").trim();
+  if (!ar) return value;
+  const configured = vaccinationDoseUnits.find(
+    ([code]) => code.toLowerCase() === value.toLowerCase(),
+  );
+  return configured
+    ? configured[1].replace(/\s*\([^)]*\)$/, "")
+    : value.toLowerCase() === "cm"
+      ? "سنتيمتر"
+      : value;
+}
+
 export function vaccinationAge(row: Row): VaccinationAge {
   if (row.targetAge)
     return {
@@ -102,6 +129,22 @@ export function vaccinationStatusLabel(
   if (entry.targetDate && today && entry.targetDate > today)
     return ar ? "قادمة" : "Upcoming";
   return ar ? "غير مسجّلة" : "Unrecorded";
+}
+export function vaccinationLocationLabel(
+  record: Row | undefined,
+  ar: boolean,
+): string {
+  if (!record) return "—";
+  const body = parse(record.body) || {};
+  const location =
+    body.administrationLocation || body.answers?.administrationLocation;
+  if (
+    location === "clinic" ||
+    (!location && record.kind === "vaccination_administration")
+  )
+    return ar ? "داخل العيادة" : "Inside clinic";
+  if (location === "outside") return ar ? "خارج العيادة" : "Outside clinic";
+  return "—";
 }
 export function vaccinationScheduleRows(
   rows: Row[],

@@ -509,7 +509,7 @@ for (const width of [1440, 768, 390]) {
       "النمو",
       "الروشتة",
       "الفحوصات المطلوبة",
-      "تطعيم",
+      "التطعيم",
       "متابعة",
     ]) {
       await page.getByRole("button", { name, exact: true }).click();

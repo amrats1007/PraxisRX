@@ -55,7 +55,7 @@ func grantsForApplication(id string) applicationGrants {
 	case "intake":
 		return applicationGrants{"visits.intake.read", "visits.intake.create", "visits.intake", "visits.intake.delete"}
 	case "clinical":
-		return applicationGrants{"clinical.read|records.read", "clinical.create", "clinical.write|clinical.restrict|vaccinations.administer", "clinical.delete"}
+		return applicationGrants{"clinical.read|records.read", "clinical.create", "clinical.write|vaccinations.administer", "clinical.delete"}
 	case "results":
 		return applicationGrants{"results.read", "results.create", "results.capture", "results.delete"}
 	case "payments", "charges":

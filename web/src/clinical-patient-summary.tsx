@@ -23,26 +23,17 @@ import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { ClinicalHistorySummary } from "./clinical-history-summary";
 import { ClinicalChronicConditions } from "./clinical-chronic-conditions";
 import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
-import {
-  ClinicalSummaryHistory,
-  useSummaryHistoryScan,
-  type SummaryHistoryResource,
-} from "./clinical-summary-history";
-import {
-  summaryMeasurements,
-  summaryVisits,
-} from "./clinical-summary-history-model";
-import { clinicalVisitTime } from "./clinical-tab-history-model";
-import { SummaryVisitMeasurements } from "./clinical-summary-measurements";
+import type { SummaryHistoryResource } from "./clinical-summary-history";
+import { summaryMeasurements } from "./clinical-summary-history-model";
 import Modal from "./modal";
 import {
-  formattedMeasurementValue,
+  formattedMeasurementResult,
   measurementLabel,
   measurementLinkedDetails,
 } from "./intake-measurements";
 
 export function EmptyClinicalPatientSummary() {
-  const { lang } = useApp();
+  const { lang, t } = useApp();
   const ar = lang === "ar";
   const card = (
     className: string,
@@ -64,7 +55,11 @@ export function EmptyClinicalPatientSummary() {
           {title}
         </strong>
       )}
-      <ClinicalSummaryValue title={title} text="" />
+      <ClinicalSummaryValue
+        title={title}
+        text=""
+        detailsDialog={{ titleIcon: <Icon size={22} aria-hidden="true" /> }}
+      />
     </section>
   );
   return (
@@ -117,12 +112,7 @@ export function EmptyClinicalPatientSummary() {
           FlaskConical,
           true,
         )}
-        {card(
-          "clinical-overview-vaccines",
-          ar ? "التطعيمات" : "Vaccinations",
-          Syringe,
-          true,
-        )}
+        {card("clinical-overview-vaccines", t("vaccine"), Syringe, true)}
       </div>
     </section>
   );
@@ -176,20 +166,6 @@ export function ClinicalPatientSummary({
   const observations = intakeRead
     ? summaryMeasurements(currentVisit, list(intakeDefinitions.data?.fields))
     : [];
-  const recordedVisits = intakeRead
-    ? summaryVisits(visitHistory.data || [], currentVisit)
-    : [];
-  const complaints = recordedVisits.filter(
-    (row) =>
-      typeof row.chiefComplaint === "string" && row.chiefComplaint.trim(),
-  );
-  const measuredVisits = recordedVisits.filter(
-    (row) => summaryMeasurements(row).length > 0,
-  );
-  useSummaryHistoryScan(
-    visitHistory,
-    intakeRead ? Math.min(complaints.length, measuredVisits.length) : 2,
-  );
   const measurement = (key: string, value: any) => {
     const labels: Record<string, [string, string]> = {
       weight: ["الوزن", "Weight"],
@@ -209,8 +185,12 @@ export function ClinicalPatientSummary({
       ...observation,
     };
     const linked = measurementLinkedDetails(definition, observation, lang);
-    const valueText =
-      `${formattedMeasurementValue(definition, observation.value, lang)} ${observation.unit || ""}`.trim();
+    const valueText = formattedMeasurementResult(
+      definition,
+      observation.value,
+      observation.unit,
+      lang,
+    );
     return {
       label: measurementLabel(definition, lang),
       detail: [valueText, ...linked].join(" · "),
@@ -239,7 +219,9 @@ export function ClinicalPatientSummary({
               <badge.Icon size={17} aria-hidden="true" />
               {badge.label}
             </dt>
-            <dd>{badge.detail}</dd>
+            <dd>
+              <bdi dir="auto">{badge.detail}</bdi>
+            </dd>
           </div>
         );
       })}
@@ -262,6 +244,9 @@ export function ClinicalPatientSummary({
         </strong>
         <ClinicalSummaryValue
           title={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+          detailsDialog={{
+            titleIcon: <FileText size={22} aria-hidden="true" />,
+          }}
           text={
             doctorNote.trim()
               ? doctorNote
@@ -289,6 +274,9 @@ export function ClinicalPatientSummary({
           </strong>
           <ClinicalSummaryValue
             title={ar ? "الشكوى الرئيسية" : "Chief complaint"}
+            detailsDialog={{
+              titleIcon: <FileText size={22} aria-hidden="true" />,
+            }}
             text={
               !intakeRead
                 ? ar
@@ -296,19 +284,6 @@ export function ClinicalPatientSummary({
                   : "Complaint details are not available to this account"
                 : currentVisit?.chiefComplaint ||
                   emptyDataText(ar, "clinicalChiefComplaint")
-            }
-            actions={
-              intakeRead && (
-                <ClinicalSummaryHistory
-                  label={ar ? "كل الشكاوى" : "All complaints"}
-                  entries={complaints}
-                  resource={visitHistory}
-                  dateOf={clinicalVisitTime}
-                  renderEntry={(row) => (
-                    <p className="preserve-lines">{row.chiefComplaint}</p>
-                  )}
-                />
-              )
             }
           />
         </section>
@@ -319,10 +294,11 @@ export function ClinicalPatientSummary({
           </strong>
           <ClinicalSummaryValue
             title={
-              ar
-                ? "القياسات المسجلة عند الحضور"
-                : "Measurements recorded at arrival"
+              ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs"
             }
+            detailsDialog={{
+              titleIcon: <Ruler size={22} aria-hidden="true" />,
+            }}
             text={
               observations.length
                 ? observations
@@ -337,22 +313,6 @@ export function ClinicalPatientSummary({
             details={
               observations.length ? measurementDetails(observations) : undefined
             }
-            actions={
-              intakeRead && (
-                <ClinicalSummaryHistory
-                  label={ar ? "كل القياسات" : "All measurements"}
-                  entries={measuredVisits}
-                  resource={visitHistory}
-                  dateOf={clinicalVisitTime}
-                  renderEntry={(row) => (
-                    <SummaryVisitMeasurements
-                      visit={row}
-                      fields={list(intakeDefinitions.data?.fields)}
-                    />
-                  )}
-                />
-              )
-            }
           >
             {observations.length > 0 && (
               <span className="clinical-summary-measurements">
@@ -364,7 +324,7 @@ export function ClinicalPatientSummary({
                       Icon={badge.Icon}
                       title={badge.title}
                     >
-                      {badge.text}
+                      <bdi dir="auto">{badge.text}</bdi>
                     </ReceptionPill>
                   );
                 })}
@@ -384,6 +344,7 @@ export function ClinicalPatientSummary({
       {order && (
         <Modal
           title={order.name}
+          titleIcon={<FlaskConical size={22} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setOrder(null)}
           className="clinical-result-dialog"

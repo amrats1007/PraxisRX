@@ -25,7 +25,7 @@ import { Attachments } from "./communication";
 import { Badge, State, useApp, useResource } from "./ui";
 import { LocalizedDateTime } from "./localized-date-time";
 import {
-  formattedMeasurementValue,
+  formattedMeasurementResult,
   hasMeasurementValue,
   measurementLabel,
   measurementLinkedDetails,
@@ -700,8 +700,12 @@ export function HistoricalMeasurements({
               <dd>
                 <p>
                   <bdi dir="auto">
-                    {formattedMeasurementValue(field, observation.value, lang)}{" "}
-                    {observation.unit || ""}
+                    {formattedMeasurementResult(
+                      field,
+                      observation.value,
+                      observation.unit,
+                      lang,
+                    )}
                   </bdi>
                 </p>
                 {observation.posture && (

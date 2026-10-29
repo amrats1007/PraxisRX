@@ -94,7 +94,7 @@ export function ExaminationInput({
   if (field.type === "checkbox")
     return (
       <div className="examination-boolean">
-        <label className="check">
+        <label className="check system-toggle">
           <input
             type="checkbox"
             name={name}

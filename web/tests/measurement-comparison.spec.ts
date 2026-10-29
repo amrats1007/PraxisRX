@@ -233,7 +233,11 @@ for (const { lang, width, theme } of [
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toBeVisible();
     await expect(tooltip.locator(".comparison-tooltip-value")).toHaveText(
-      "60cm",
+      lang === "ar" ? "60سنتيمتر" : "60cm",
+    );
+    await expect(tooltip.locator(".comparison-tooltip-value")).toHaveAttribute(
+      "dir",
+      lang === "ar" ? "rtl" : "ltr",
     );
     await expect(tooltip.locator("time")).toHaveAttribute(
       "datetime",

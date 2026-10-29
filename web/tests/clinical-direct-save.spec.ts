@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
-// Exercise the real save, restriction and operational finish components with isolated synthetic state.
+// Exercise saved results, retired visibility controls and operational finish with isolated synthetic state.
 test.use({ serviceWorkers: "block" });
 const bundle = buildSync({
   stdin: {
@@ -157,38 +157,29 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toHaveCount(0);
   });
-  test(`${lang} ordered result visibility saves independently without changing its text`, async ({
+  test(`${lang} ordered result visibility controls remain retired with a legacy grant`, async ({
     page,
   }) => {
     const f = await fixture(page, {
       lang,
       status: "resulted",
+      restricted: true,
       permissions: ["clinical.read", "clinical.restrict"],
     });
-    await page
-      .getByRole("button", {
-        name: lang === "ar" ? "تعديل" : "Edit",
+    await expect(
+      page.getByLabel(lang === "ar" ? "رؤية النتيجة" : "Result visibility", {
         exact: true,
-      })
-      .click();
-    await page
-      .getByLabel(lang === "ar" ? "رؤية النتيجة" : "Result visibility", {
-        exact: true,
-      })
-      .selectOption("true");
-    await page
-      .getByRole("button", {
+      }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
         name: lang === "ar" ? "حفظ الرؤية" : "Save visibility",
         exact: true,
-      })
-      .click();
-    await expect.poll(() => f.row().restricted).toBe(true);
-    expect(f.writes).toEqual([
-      {
-        path: "/staff/test-orders/order-a/restrict",
-        body: { version: 7, restricted: true },
-      },
-    ]);
+      }),
+    ).toHaveCount(0);
+    expect(f.writes).toEqual([]);
+    expect(f.row().restricted).toBe(true);
+    expect(f.row().version).toBe(7);
     expect(f.row().result).toEqual({ text: "Saved result" });
   });
   test(`${lang} finish uses only visits authority while clinical is closed and leaves records unchanged`, async ({

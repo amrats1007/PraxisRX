@@ -15,16 +15,16 @@ func TestLegacyRetiredGrantsCanBePreservedWhenManagingAccounts(t *testing.T) {
 				permissions = []string{"*"}
 			}
 			manager := f.actor("manager", "staff", permissions)
-			f.actor("legacy", "staff", []string{"patients.read", "growth.manage", "growth.read"})
-			body := `{"permissions":["patients.read","growth.manage","growth.read"],"active":true,"workspaceRole":"assistant"}`
+			f.actor("legacy", "staff", []string{"patients.read", "growth.manage", "growth.read", "clinical.restrict"})
+			body := `{"permissions":["patients.read","growth.manage","growth.read","clinical.restrict"],"active":true,"workspaceRole":"assistant"}`
 			wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users/legacy/access", "legacy-role", body), 200)
-			wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users/legacy/access", "legacy-disable", `{"permissions":["patients.read","growth.manage","growth.read"],"active":false}`), 200)
+			wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users/legacy/access", "legacy-disable", `{"permissions":["patients.read","growth.manage","growth.read","clinical.restrict"],"active":false}`), 200)
 			var stored string
 			var active int
 			if err := f.db.QueryRow("SELECT permissions,active FROM users WHERE id='legacy'").Scan(&stored, &active); err != nil {
 				t.Fatal(err)
 			}
-			if stored != `["patients.read","growth.manage","growth.read"]` || active != 0 {
+			if stored != `["patients.read","growth.manage","growth.read","clinical.restrict"]` || active != 0 {
 				t.Fatalf("legacy account was not preserved and disabled: %s active=%d", stored, active)
 			}
 		})
@@ -35,12 +35,20 @@ func TestRetiredGrantsCannotBeAddedToExistingOrNewAccounts(t *testing.T) {
 	f := fixture(t)
 	manager := f.actor("manager", "staff", []string{"*"})
 	f.actor("worker", "staff", []string{"patients.read", "growth.read"})
-	for _, retired := range []string{"growth.manage", "growth.create", "growth.delete", "clinical.sign"} {
+	for _, retired := range []string{"growth.manage", "growth.create", "growth.delete", "clinical.sign", "clinical.restrict"} {
 		wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users/worker/access", core.ID(), core.JSON(map[string]any{"permissions": []string{"patients.read", retired}, "active": true})), 403)
 		wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users", core.ID(), core.JSON(map[string]any{"portal": "staff", "username": "newworker", "name": "New Worker", "password": "OriginalPassword123!", "permissions": []string{retired}})), 400)
 	}
 	// Removing retired data remains allowed.
 	wantStatus(t, f.request(manager, "POST", "/api/v1/staff/users/worker/access", "remove-retired", `{"permissions":["patients.read"],"active":true}`), 200)
+}
+
+func TestRetiredVisibilityPermissionIsNotAdvertised(t *testing.T) {
+	for _, permission := range activePermissions() {
+		if permission == "clinical.restrict" {
+			t.Fatal("retired clinical visibility permission is configurable")
+		}
+	}
 }
 
 func TestRetiredGrantsDoNotBypassLiveOrUnknownGrantDominance(t *testing.T) {

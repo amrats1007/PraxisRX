@@ -17,6 +17,8 @@ import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
   vaccinationAge,
   vaccinationAgeLabel,
+  vaccinationDoseUnits,
+  vaccinationDoseUnitLabel,
   sortVaccinationDoses,
 } from "./vaccination-model";
 import {
@@ -24,29 +26,6 @@ import {
   useFormRecordState,
 } from "./form-record-state";
 import "./vaccination.css";
-
-const doseUnits = [
-  ["ml", "ملليلتر (ml)", "Milliliter (ml)"],
-  ["mg", "مليجرام (mg)", "Milligram (mg)"],
-  ["mcg", "ميكروجرام (mcg)", "Microgram (mcg)"],
-  ["IU", "وحدة دولية (IU)", "International unit (IU)"],
-  ["unit", "وحدة", "Unit"],
-  ["drop", "نقطة", "Drop"],
-  ["dose", "جرعة", "Dose"],
-] as const;
-
-function doseUnitText(unit: string, ar: boolean): string {
-  const value = unit.trim();
-  if (!ar) return value;
-  const configured = doseUnits.find(
-    ([code]) => code.toLowerCase() === value.toLowerCase(),
-  );
-  return configured
-    ? configured[1].replace(/\s*\([^)]*\)$/, "")
-    : value.toLowerCase() === "cm"
-      ? "سنتيمتر"
-      : value;
-}
 
 function editableSchedule(schedule: Row): Row {
   return {
@@ -65,6 +44,7 @@ function storedDose(row: Row): Row {
     targetAge: _target,
     doseAmount,
     doseUnit,
+    site,
     ...rest
   } = row;
   const age = vaccinationAge(row);
@@ -78,6 +58,7 @@ function storedDose(row: Row): Row {
     doseAmount:
       doseAmount === "" || doseAmount == null ? undefined : Number(doseAmount),
     doseUnit: doseUnit?.trim() || undefined,
+    site: site?.trim() || undefined,
   };
 }
 
@@ -393,7 +374,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     r.doseAmount !== "" &&
                     r.doseAmount != null &&
                     r.doseUnit?.trim()
-                      ? `${r.doseAmount} ${doseUnitText(r.doseUnit, ar)}`
+                      ? `${r.doseAmount} ${vaccinationDoseUnitLabel(r.doseUnit, ar)}`
                       : "";
                   const savedDose = original.rows.find(
                     (item: Row) => item.id === r.id,
@@ -562,14 +543,9 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                         update("doseUnit", event.target.value)
                       }
                     >
-                      <option value="">
-                        {fieldPlaceholder(
-                          ar ? "وحدة الجرعة" : "Dose unit",
-                          "select",
-                        )}
-                      </option>
+                      <option value="" hidden />
                       {row.doseUnit &&
-                        !doseUnits.some(
+                        !vaccinationDoseUnits.some(
                           ([value]) => value === row.doseUnit,
                         ) && (
                           <option value={row.doseUnit}>
@@ -578,7 +554,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                               : row.doseUnit}
                           </option>
                         )}
-                      {doseUnits.map(([value, arabic, english]) => (
+                      {vaccinationDoseUnits.map(([value, arabic, english]) => (
                         <option key={value} value={value}>
                           {ar ? arabic : english}
                         </option>
@@ -586,6 +562,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     </select>
                   </label>
                 </div>
+                {text("site", "مكان الجرعة", "Dose site")}
                 <label className="field">
                   <span>{ar ? "ملاحظات الجرعة" : "Dose notes"}</span>
                   <textarea
@@ -603,16 +580,13 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 <button
                   type="button"
                   role="switch"
-                  className="vaccination-enabled-toggle"
+                  className="system-toggle vaccination-enabled-toggle"
                   aria-label={ar ? "تفعيل التطعيم" : "Enable vaccine"}
                   aria-checked={!!row.enabled}
                   disabled={doseDisabled}
                   onClick={() => update("enabled", !row.enabled)}
                 >
-                  <span
-                    className="vaccination-enabled-track"
-                    aria-hidden="true"
-                  />
+                  <span className="system-toggle-track" aria-hidden="true" />
                   <span>
                     {row.enabled
                       ? ar

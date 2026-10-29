@@ -12,7 +12,7 @@ import { Field, useApp, useResource } from "./ui";
 import { receptionPatientReference } from "./reception-model";
 import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
 import {
-  formattedMeasurementValue,
+  formattedMeasurementResult,
   assertMeasurementAccess,
   hasMeasurementValue,
   initialLinkedMeasurementValues,
@@ -27,6 +27,7 @@ import {
   MeasurementFieldInput,
   MeasurementInputGroup,
 } from "./measurement-input-group";
+import { measurementUnitLabel } from "./measurement-units";
 
 function ClinicalIntakeLayout({
   complaint,
@@ -342,7 +343,10 @@ export function VisitIntake({
           value={currentValues[f.key]}
           onValueChange={(value) => updateValue(f.key, value)}
           disabled={!canWriteValue(observations[f.key]?.value)}
-          label={measurementLabel(f, lang) + (f.unit ? " · " + f.unit : "")}
+          label={
+            measurementLabel(f, lang) +
+            (f.unit ? " · " + measurementUnitLabel(f.unit, lang) : "")
+          }
           help={
             clinical
               ? undefined
@@ -568,14 +572,12 @@ export function VisitIntake({
                 <dd>
                   {observation ? (
                     <bdi>
-                      {formattedMeasurementValue(
+                      {formattedMeasurementResult(
                         field,
                         observation.value,
+                        observation.unit,
                         lang,
-                      )}{" "}
-                      <span className="clinical-intake-unit">
-                        {observation.unit}
-                      </span>
+                      )}
                     </bdi>
                   ) : (
                     "—"

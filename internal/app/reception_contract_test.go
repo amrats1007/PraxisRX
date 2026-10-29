@@ -41,7 +41,6 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 		{"post", "staff/external-results", "results.capture"},
 		{"post", "staff/visits/{id}/finish", "visits.finish"},
 		{"put", "staff/records/{id}", "clinical.write"},
-		{"post", "staff/test-orders/{id}/restrict", "clinical.restrict"},
 	}
 	for _, c := range cases {
 		t.Run(c.method+" "+c.path, func(t *testing.T) {
@@ -65,5 +64,10 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 				}
 			}
 		})
+	}
+	for _, path := range []string{"/api/v1/staff/records/{id}/restrict", "/api/v1/staff/test-orders/{id}/restrict"} {
+		if _, ok := spec.Paths[path]; ok {
+			t.Errorf("retired guardian visibility path remains in the public contract: %s", path)
+		}
 	}
 }

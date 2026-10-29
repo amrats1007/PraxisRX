@@ -437,7 +437,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                     </label>
                   ))}
                 </div>
-                <label className="check">
+                <label className="check system-toggle">
                   <input
                     disabled={disabled || !mayEditMedicine}
                     type="checkbox"
@@ -523,7 +523,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                         ))}
                       </div>
                       <div className="toolbar">
-                        <label className="check">
+                        <label className="check system-toggle">
                           <input
                             disabled={disabled || !mayEditMedicine}
                             type="checkbox"

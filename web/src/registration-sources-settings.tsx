@@ -254,7 +254,7 @@ export function RegistrationSourcesSettings({
                     />
                   </label>
                 ))}
-                <label className="check">
+                <label className="check system-toggle">
                   <input
                     type="checkbox"
                     checked={source.enabled}

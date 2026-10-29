@@ -36,6 +36,7 @@ const MutationContext = createContext(true);
 const eventName = "praxisrx-applications-changed";
 const storageKey = "praxisrx-application-access-refresh";
 const readOnlyApplications = new Set([
+  "collections",
   "report-visits",
   "report-queue",
   "report-finance",

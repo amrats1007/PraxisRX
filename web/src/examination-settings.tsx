@@ -445,7 +445,7 @@ export function ExaminationSettings({
                     ["required", ar ? "مطلوب" : "Required"],
                     ["enabled", ar ? "مفعّل" : "Enabled"],
                   ].map(([key, label]) => (
-                    <label className="check" key={key}>
+                    <label className="check system-toggle" key={key}>
                       <input
                         disabled={disabled || !mayEditField}
                         type="checkbox"
