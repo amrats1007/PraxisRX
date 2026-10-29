@@ -40,9 +40,14 @@ func uninstallOwnedObject(p Plan, e platform.UninstallEntry) bool {
 	}
 	if r, ok := rel(p.Runtime.DataDir); ok {
 		if e.Directory {
-			return r == "." || r == "blobs" || r == "logs"
+			return r == "." || r == "blobs" || r == "logs" || r == "migration-backups"
 		}
 		if r == ".instance.lock" || r == "installation.marker" || r == "clinic.db" || r == "clinic.db-wal" || r == "clinic.db-shm" || r == "clinic.db-journal" {
+			return true
+		}
+		// The store creates this snapshot before migrating measurement settings,
+		// independently of installer update history. Keep its scope producer-specific.
+		if match(`migration-backups/before-system-measurements-[0-9]+\.db`, r) {
 			return true
 		}
 		return match(`blobs/`+uninstallUUID+`\.blob|blobs/\.`+uninstallUUID+`\.pending|\.snapshot-`+uninstallUUID+`\.db(?:-wal|-shm|-journal)?|logs/service\.log(?:\.(?:[1-9]|1[0-9]|20))?`, r)

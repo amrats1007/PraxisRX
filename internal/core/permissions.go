@@ -501,6 +501,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return append(r, "results.capture|clinical.write"), nil
 	case "attachment.upload", "external.attachment":
 		return one("attachments.upload")
+	case "attachment.remove":
+		return one("attachments.delete")
 	case "stock.product.create", "stock.receive":
 		return one("stock.create")
 	case "payment.cash", "payment.advance", "transfer.report", "register.open":

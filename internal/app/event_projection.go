@@ -64,7 +64,7 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 			action, resource = "reception.identity.changed", "patients"
 		case event.Action == "profile.create" && user.Can("clinical.read"):
 			action, resource = "record.changed", "records"
-		case event.Action == "attachment.upload" && core.CanAny(user, core.ReadPermissionEntry("clinical.read|results.capture|attachments.upload")):
+		case (event.Action == "attachment.upload" || event.Action == "attachment.remove") && core.CanAny(user, core.ReadPermissionEntry("clinical.read|results.capture|attachments.upload")):
 			action, resource = "attachment.changed", "attachments"
 		case (event.Action == "binding.verify" || event.Action == "binding.revoke" || event.Action == "child.request") && core.CanAny(user, core.ReadPermissionEntry("guardians.manage")):
 			action, resource = "patient.family.changed", "patients"

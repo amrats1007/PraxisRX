@@ -10,13 +10,17 @@ import {
 } from "./external-result-form";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { ClinicalVisitTestRequest } from "./clinical-visit-test-request";
-import { InvestigationPicker } from "./investigation-picker";
+import {
+  InvestigationPicker,
+  investigationName,
+  investigationNameKey,
+} from "./investigation-picker";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import {
   groupTestOrdersByVisit,
   previousVisitTestOrders,
 } from "./test-order-history";
-import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
+import { ResultHistoryCard } from "./result-history-card";
 import { fileDate } from "./patient-file-date";
 import "./clinical-investigations.css";
 import "./visit-results.css";
@@ -148,55 +152,45 @@ export function ClinicalInvestigations({
               </p>
             </div>
           )}
-          {visitGroups.map((group) => {
-            const status = group.orders.some(
-              (order) => order.status === "ordered",
-            )
-              ? "ordered"
-              : group.orders.every((order) => order.status === "cancelled")
-                ? "cancelled"
-                : "resulted";
-            return (
-              <div key={group.visitId} data-result-visit-id={group.visitId}>
-                <ResultHistoryCard
-                  title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
-                  status={resultStatusLabel(status, ar)}
-                  compact
-                  visitSymbol={ar ? "<" : ">"}
-                  meta={
-                    <span>
-                      {group.orders.length}{" "}
-                      {ar
-                        ? "فحوصات"
-                        : group.orders.length === 1
-                          ? "test"
-                          : "tests"}
-                    </span>
-                  }
-                >
-                  <div className="clinical-investigation-results clinical-ordered-test-results">
-                    {group.orders.map((order) => (
-                      <div
-                        key={order.id}
-                        className="clinical-investigation-order"
-                        data-order-id={order.id}
-                        data-status={order.status}
-                      >
-                        <ClinicalTestOrder
-                          test={order}
-                          patientId={patientId}
-                          compact
-                          showVisitDate={false}
-                          stale={orders.fetching || !!orders.error}
-                          onSaved={orders.reload}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </ResultHistoryCard>
-              </div>
-            );
-          })}
+          {visitGroups.map((group) => (
+            <div key={group.visitId} data-result-visit-id={group.visitId}>
+              <ResultHistoryCard
+                title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
+                compact
+                visitSymbol={ar ? "<" : ">"}
+                meta={
+                  <span>
+                    {group.orders.length}{" "}
+                    {ar
+                      ? "فحوصات"
+                      : group.orders.length === 1
+                        ? "test"
+                        : "tests"}
+                  </span>
+                }
+              >
+                <div className="clinical-investigation-results clinical-ordered-test-results">
+                  {group.orders.map((order) => (
+                    <div
+                      key={order.id}
+                      className="clinical-investigation-order"
+                      data-order-id={order.id}
+                      data-status={order.status}
+                    >
+                      <ClinicalTestOrder
+                        test={order}
+                        patientId={patientId}
+                        compact
+                        showVisitDate={false}
+                        stale={orders.fetching || !!orders.error}
+                        onSaved={orders.reload}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </ResultHistoryCard>
+            </div>
+          ))}
         </div>
         <State
           resource={orders}
@@ -285,9 +279,10 @@ export function TestRequestForm({
   visitId?: string;
   newTitle?: boolean;
 }) {
-  const { actor, lang, t } = useApp(),
+  const { actor, lang, t, changed } = useApp(),
     ar = lang === "ar";
-  const [category, setCategory] = useState("other");
+  const [selectedTests, setSelectedTests] = useState<Row[]>([]);
+  const [query, setQuery] = useState("");
   if (!hasPermission(actor, "clinical.create")) return null;
   return (
     <Card
@@ -308,27 +303,62 @@ export function TestRequestForm({
       {newTitle && (
         <p className="clinical-investigation-request-hint">
           {ar
-            ? "اختر الفحص من القائمة أو أدخل اسمه، ثم أضف الملاحظات."
-            : "Choose a test or enter its name, then add notes."}
+            ? "اختر الفحوصات من القائمة أو أدخل اسم الفحص، ثم أضف الملاحظات."
+            : "Choose tests or enter a test name, then add notes."}
         </p>
       )}
       <CommandForm
         className="clinical-test-request-form"
         autoComplete="off"
-        onSubmit={({ investigationName, ...values }) =>
-          api("/staff/test-orders", "POST", {
-            ...values,
-            name: investigationName.trim(),
-            category,
-            patientId,
-            visitId: visitId || undefined,
-          })
-        }
+        onSubmit={async ({ investigationName: manualName, ...values }) => {
+          const pending = selectedTests.map((item) => ({
+            id: item.id,
+            name: investigationName(item, ar),
+            category: item.category?.trim() || "other",
+          }));
+          const name = manualName.trim();
+          if (name) {
+            if (
+              pending.some(
+                (item) =>
+                  investigationNameKey(item.name) ===
+                  investigationNameKey(name),
+              )
+            )
+              setQuery("");
+            else pending.push({ id: "", name, category: "other" });
+          }
+          let saved = 0;
+          try {
+            for (const item of pending) {
+              await api("/staff/test-orders", "POST", {
+                ...values,
+                name: item.name,
+                category: item.category,
+                patientId,
+                visitId: visitId || undefined,
+              });
+              saved++;
+              setSelectedTests((current) =>
+                current.filter((selected) => selected.id !== item.id),
+              );
+            }
+          } catch (failure) {
+            if (saved) changed();
+            throw failure;
+          }
+        }}
       >
         <InvestigationPicker
-          onSelect={(item) => setCategory(item.category?.trim() || "other")}
-          onQueryChange={() => setCategory("other")}
-          onReset={() => setCategory("other")}
+          multiple
+          selectedItems={selectedTests}
+          onSelectionChange={setSelectedTests}
+          queryValue={query}
+          onQueryChange={setQuery}
+          onReset={() => {
+            setSelectedTests([]);
+            setQuery("");
+          }}
         />
         <Field
           name="instructions"

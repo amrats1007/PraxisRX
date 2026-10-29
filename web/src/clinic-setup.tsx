@@ -121,6 +121,7 @@ export function Setup({
           </p>
         </aside>
         <CommandForm
+          submitAction="save"
           reset={false}
           className="setup-form"
           submitLabel={ar ? "حفظ وبدء العمل" : "Save and get started"}

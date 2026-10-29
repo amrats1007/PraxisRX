@@ -44,6 +44,8 @@ async function fixture(
     closedResults?: boolean;
     closedClinical?: boolean;
     savedAttachments?: boolean;
+    emptySavedResult?: boolean;
+    failResultOnce?: boolean;
   } = {},
 ) {
   const permissions =
@@ -81,7 +83,7 @@ async function fixture(
       visitDate: "2026-10-20T08:00:00Z",
       name: "Saved test",
       status: "resulted",
-      result: { text: "Recorded result" },
+      result: { text: access.emptySavedResult ? "" : "Recorded result" },
     },
     {
       ...base,
@@ -100,6 +102,7 @@ async function fixture(
   ];
   const writes: { path: string; key?: string; body: any }[] = [];
   let failOrderRead = false;
+  let savedFileRemoved = false;
   await page.route(
     "https://clinical-groups.praxisrx.invalid/**",
     async (route) => {
@@ -169,14 +172,16 @@ async function fixture(
         )
           return route.fulfill({
             json: {
-              data: [
-                {
-                  id: "saved-image",
-                  name: "saved-report.png",
-                  patientId: "p",
-                  testOrderId: "saved",
-                },
-              ],
+              data: savedFileRemoved
+                ? []
+                : [
+                    {
+                      id: "saved-image",
+                      name: "saved-report.png",
+                      patientId: "p",
+                      testOrderId: "saved",
+                    },
+                  ],
             },
           });
         else
@@ -187,6 +192,13 @@ async function fixture(
         ? req.postDataBuffer()!.toString()
         : req.postDataJSON();
       writes.push({ path, key: req.headers()["idempotency-key"], body });
+      if (path.endsWith("/attachments/saved-image/remove")) {
+        savedFileRemoved = true;
+        orders.find((order) => order.id === "saved").version += 1;
+        return route.fulfill({
+          json: { data: { id: "saved-image", removed: true } },
+        });
+      }
       if (/\/(update|cancel)$/.test(path)) {
         const order = orders.find((o) =>
           path.includes(`/test-orders/${o.id}/`),
@@ -224,6 +236,15 @@ async function fixture(
       const order = orders.find((o) =>
         path.endsWith(`/test-orders/${o.id}/result`),
       );
+      if (access.failResultOnce) {
+        access.failResultOnce = false;
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "unavailable", message: "Result save interrupted" },
+          },
+        });
+      }
       Object.assign(order, {
         status: "resulted",
         result: body.result,
@@ -345,7 +366,7 @@ test("doctor visit groups retain text and files across a partial save and keep c
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
-    test(`${lang} ${width}px saved test shows attachments beside the result with preview and no upload or correction reason`, async ({
+    test(`${lang} ${width}px saved test switches between preview and result editing with attachments`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 1000 });
@@ -356,12 +377,9 @@ for (const lang of ["ar", "en"] as const)
         group = page.locator('[data-result-visit-id="recent"]');
       await group.locator("summary").click();
       const saved = group.locator('[data-order-id="saved"]');
-      await expect(saved.locator('input[type="file"]')).toHaveCount(0);
+      await expect(saved.locator('input[type="file"]')).toBeHidden();
       await expect(saved.locator('[name="reason"]')).toHaveCount(0);
-      const attachments = saved.getByRole("region", {
-        name: ar ? "مرفقات الفحص" : "Test attachments",
-        exact: true,
-      });
+      const attachments = saved.locator(".clinical-saved-test-attachments");
       await expect(attachments).toContainText("saved-report.png");
       const preview = attachments.getByRole("button", {
         name: ar ? "معاينة" : "Preview",
@@ -412,23 +430,68 @@ for (const lang of ["ar", "en"] as const)
       await saved
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();
+      const result = saved.getByLabel(ar ? "النتيجة" : "Result", {
+        exact: true,
+      });
+      const files = saved.locator('input[type="file"]');
       await expect(
-        saved.locator('input[type="file"],[name="reason"]'),
-      ).toHaveCount(0);
+        saved.locator(".clinical-ordered-test-preview"),
+      ).toBeHidden();
+      await expect(result).toHaveValue("Recorded result");
+      await expect(files).toBeVisible();
+      await expect(files).toBeEnabled();
+      await expect(saved.locator('[name="reason"]')).toHaveCount(0);
+      await result.fill("Discard this correction");
+      await files.setInputFiles({
+        name: "discard.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 discarded"),
+      });
       await saved
-        .getByLabel(ar ? "النتيجة" : "Result", { exact: true })
-        .fill("Corrected saved result");
+        .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+        .click();
+      await expect(saved.locator(".clinical-ordered-test-preview")).toHaveText(
+        /Recorded result/,
+      );
+      await expect(files).toBeHidden();
+      expect(f.writes).toHaveLength(0);
+      await saved
+        .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+        .click();
+      await expect(result).toHaveValue("Recorded result");
+      await expect(files).toHaveValue("");
+      await result.fill("Corrected saved result");
+      await files.setInputFiles({
+        name: "correction.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 correction"),
+      });
+      const editor = saved.locator(".clinical-test-result-form");
+      const layout = saved.locator(".clinical-saved-test-layout");
+      expect((await editor.boundingBox())!.width).toBeCloseTo(
+        (await layout.boundingBox())!.width,
+        0,
+      );
+      await expect(attachments).toContainText("saved-report.png");
+      await saved.screenshot({
+        path: test.info().outputPath(`edit-saved-result-${lang}-${width}.png`),
+      });
       await saved
         .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
         .click();
       await expect(
         saved.locator(".clinical-ordered-test-preview"),
       ).toContainText("Corrected saved result");
-      expect(f.writes).toHaveLength(1);
+      await expect(files).toBeHidden();
+      await expect(attachments).toContainText("saved-report.png");
+      expect(f.writes).toHaveLength(2);
       expect(f.writes[0].body).toEqual({
         version: 1,
         result: { text: "Corrected saved result" },
       });
+      expect(f.writes[1].path).toBe("/api/v1/staff/attachments");
+      expect(f.writes[1].body).toContain('filename="correction.pdf"');
+      expect(f.writes[1].body).not.toContain("discard.pdf");
       await saved.screenshot({
         path: test.info().outputPath(`saved-result-${lang}-${width}.png`),
       });
@@ -438,6 +501,100 @@ for (const lang of ["ar", "en"] as const)
         ),
       ).toBe(true);
     });
+
+test("saved test attachments can be removed only during editing and cancellation restores them", async ({
+  page,
+}) => {
+  const f = await fixture(
+    page,
+    "en",
+    false,
+    false,
+    [
+      "clinical.read",
+      "results.create",
+      "results.capture",
+      "attachments.upload",
+      "attachments.delete",
+    ],
+    { savedAttachments: true },
+  );
+  const group = page.locator('[data-result-visit-id="recent"]');
+  await group.locator("summary").click();
+  const saved = group.locator('[data-order-id="saved"]');
+  const remove = saved.getByRole("button", {
+    name: "Delete attachment",
+    exact: true,
+  });
+  await expect(remove).toHaveCount(0);
+  await saved.getByRole("button", { name: "Edit", exact: true }).click();
+  await remove.click();
+  await expect(
+    saved.locator(".clinical-saved-test-attachments"),
+  ).not.toContainText("saved-report.png");
+  await saved.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(saved.locator(".clinical-saved-test-attachments")).toContainText(
+    "saved-report.png",
+  );
+  expect(f.writes).toHaveLength(0);
+  await saved.getByRole("button", { name: "Edit", exact: true }).click();
+  await remove.click();
+  await saved.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    saved.locator(".clinical-saved-test-attachments"),
+  ).not.toContainText("saved-report.png");
+  await expect(
+    saved.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  expect(f.writes.map((write) => write.path)).toEqual([
+    "/api/v1/staff/attachments/saved-image/remove",
+    "/api/v1/staff/test-orders/saved/result",
+  ]);
+  expect(f.writes[0].body).toEqual({ patientId: "p", testOrderId: "saved" });
+  expect(f.writes[1].body.version).toBe(2);
+});
+
+test("report-only result deletion can retry a text save without requiring new text", async ({
+  page,
+}) => {
+  const f = await fixture(
+    page,
+    "en",
+    false,
+    false,
+    [
+      "clinical.read",
+      "results.create",
+      "results.capture",
+      "attachments.upload",
+      "attachments.delete",
+    ],
+    { savedAttachments: true, emptySavedResult: true, failResultOnce: true },
+  );
+  const group = page.locator('[data-result-visit-id="recent"]');
+  await group.locator("summary").click();
+  const saved = group.locator('[data-order-id="saved"]');
+  await saved.getByRole("button", { name: "Edit", exact: true }).click();
+  await saved
+    .getByRole("button", { name: "Delete attachment", exact: true })
+    .click();
+  await saved.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("Result save interrupted");
+  await expect(
+    saved.getByRole("button", { name: "Delete attachment", exact: true }),
+  ).toHaveCount(0);
+  await saved.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    saved.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  expect(f.writes.map((write) => write.path)).toEqual([
+    "/api/v1/staff/attachments/saved-image/remove",
+    "/api/v1/staff/test-orders/saved/result",
+    "/api/v1/staff/test-orders/saved/result",
+  ]);
+  expect(f.writes[2].key).toBe(f.writes[1].key);
+  expect(f.writes[2].body).toEqual({ version: 2, result: { text: "" } });
+});
 
 test("read only clinicians can expand visit results without editing controls", async ({
   page,

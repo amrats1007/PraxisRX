@@ -637,6 +637,7 @@ export function Finance({
                               {lang === "ar" ? "رفض التقرير" : "Reject report"}
                             </summary>
                             <CommandForm
+                              submitAction="cancel"
                               onSubmit={(v) =>
                                 api(
                                   "/staff/transfer-reports/" +
@@ -783,6 +784,7 @@ export function Finance({
                         <details>
                           <summary>{t("actions")}</summary>
                           <CommandForm
+                            submitAction="confirm"
                             onSubmit={(v) =>
                               api(
                                 "/staff/refunds/" + refund.id + "/" + v.action,
@@ -887,6 +889,7 @@ export function Finance({
                     {money(field(register.data, "openingMinor"), lang)}
                   </p>
                   <CommandForm
+                    submitAction="lock"
                     onSubmit={(v) =>
                       api(
                         "/staff/register/" + register.data!.id + "/close",
@@ -923,6 +926,7 @@ export function Finance({
                 </>
               ) : (
                 <CommandForm
+                  submitAction="unlock"
                   onSubmit={(v) =>
                     api("/staff/register/open", "POST", {
                       openingMinor: Math.round(Number(v.amount) * 100),
@@ -1239,6 +1243,7 @@ export function Stock({
           {selected && hasOperation(actor, "stock.manage") && (
             <CommandForm
               key={selected.id + "-" + selected.version}
+              submitAction="confirm"
               onSubmit={(v) =>
                 api(
                   "/staff/stock/containers/" + selected.id + "/" + v.action,

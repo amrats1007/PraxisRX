@@ -398,6 +398,7 @@ function EncounterEditor({
               name="diagnosisId"
               label={ar ? "التشخيص المسجل" : "Configured diagnosis"}
               defaultValue={fields.diagnosisId}
+              hidePlaceholderOption
               required
               options={choices.map((x) => ({
                 value: x.id,

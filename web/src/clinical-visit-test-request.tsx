@@ -99,7 +99,13 @@ export function ClinicalVisitTestRequest({
       <div className="clinical-current-test-request-heading">
         <dl className="clinical-ordered-test-meta clinical-current-test-meta">
           <div>
-            <dt>{ar ? "فئة الفحص:" : "Test category:"}</dt>
+            <dt>{ar ? "الفحص:" : "Test:"}</dt>
+            <dd>
+              <h4 dir="auto">{order.name}</h4>
+            </dd>
+          </div>
+          <div>
+            <dt>{ar ? "الفئة:" : "Category:"}</dt>
             <dd>
               <bdi dir="auto">
                 {investigationCategoryLabel(
@@ -107,12 +113,6 @@ export function ClinicalVisitTestRequest({
                   ar,
                 )}
               </bdi>
-            </dd>
-          </div>
-          <div>
-            <dt>{ar ? "اسم الفحص:" : "Test name:"}</dt>
-            <dd>
-              <h4 dir="auto">{order.name}</h4>
             </dd>
           </div>
           <div>
@@ -127,17 +127,20 @@ export function ClinicalVisitTestRequest({
             {editAllowed && (
               <ActionButton
                 action="edit"
+                iconOnly
                 type="button"
+                aria-label={ar ? "تعديل" : "Edit"}
+                data-tooltip={ar ? "تعديل" : "Edit"}
                 disabled={stale || busy || !online}
                 onClick={begin}
-              >
-                {ar ? "تعديل" : "Edit"}
-              </ActionButton>
+              />
             )}
             {deleteAllowed && (
               <button
                 type="button"
                 className="danger"
+                aria-label={ar ? "حذف" : "Delete"}
+                data-tooltip={ar ? "حذف" : "Delete"}
                 disabled={stale || busy || !online}
                 aria-busy={busy || undefined}
                 onClick={() => void remove()}
@@ -147,7 +150,6 @@ export function ClinicalVisitTestRequest({
                 ) : (
                   <Trash2 size={17} aria-hidden="true" />
                 )}
-                {ar ? "حذف" : "Delete"}
               </button>
             )}
           </div>
@@ -157,6 +159,7 @@ export function ClinicalVisitTestRequest({
       {active && (
         <ApplicationScope id="clinical">
           <CommandForm
+            submitAction="save"
             key={action.kind}
             className="clinical-test-request-form clinical-test-request-edit"
             ariaLabel={ar ? "تعديل طلب الفحص" : "Edit test request"}

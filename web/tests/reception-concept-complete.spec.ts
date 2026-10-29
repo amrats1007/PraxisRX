@@ -882,6 +882,7 @@ test("booking cancellation documents reason and preserves appointment version", 
     exact: true,
   });
   await expect(save).toBeDisabled();
+  await expect(save.locator("svg.lucide-calendar-x2")).toHaveCount(1);
   await dialog
     .getByLabel("سبب إلغاء الزيارة", { exact: true })
     .fill("طلب ولي الأمر تغيير يوم الزيارة");
@@ -914,7 +915,7 @@ test("booking cancellation documents reason and preserves appointment version", 
     page
       .locator(".reception-action-menu-items")
       .getByRole("button", { name: "إلغاء الزيارة", exact: true }),
-  ).toHaveCount(0);
+  ).toBeDisabled();
 });
 
 const captureStates = [

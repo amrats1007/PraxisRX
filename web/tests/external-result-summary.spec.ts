@@ -8,8 +8,8 @@ const script = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ExternalResultCard}from'./src/external-result-form';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{Toast}from'./src/toast';import{dictionary}from'./src/i18n';import{setLanguage}from'./src/api';
-const lang=document.documentElement.lang;setLanguage(lang);function Fixture(){const[toast,setToast]=useState(null);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions:['clinical.read']},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>{}}}><ApplicationAccessProvider><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><ExternalResultCard id="external" clinical/></div></section></main>{toast&&<Toast {...toast} onClose={()=>setToast(null)}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ExternalResultCard}from'./src/external-result-form';import{AppContext,useResource}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{Toast}from'./src/toast';import{dictionary}from'./src/i18n';import{setLanguage}from'./src/api';
+const lang=document.documentElement.lang;setLanguage(lang);function Results(){const results=useResource('/staff/external-results?patientId=original-patient');return <>{(results.data||[]).map(result=><ExternalResultCard key={result.id} id={result.id} clinical/>)}</>}function Fixture(){const[toast,setToast]=useState(null);const[refresh,setRefresh]=useState(0);const permissions=JSON.parse(document.body.dataset.permissions);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>setRefresh(v=>v+1)}}><ApplicationAccessProvider><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><Results/></div></section></main>{toast&&<Toast {...toast}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -66,9 +66,53 @@ async function fixture(
   lang: "ar" | "en",
   attachments = true,
   denied = false,
+  editable: boolean | string[] = false,
+  failure: "upload" | "upload-rejected" | "correction" | "" = "",
 ) {
   const reads: string[] = [],
     writes: string[] = [];
+  const permissions = Array.isArray(editable)
+    ? editable
+    : editable
+      ? ["clinical.read", "results.capture", "attachments.upload"]
+      : ["clinical.read"];
+  const corrections: any[] = [];
+  const uploads: string[] = [];
+  const uploadKeys: string[] = [];
+  let updated = false;
+  const removed = new Set<string>();
+  const removals: { path: string; body: any }[] = [];
+  const resultRecord = (corrected = false) => ({
+    id: corrected ? "corrected" : "external",
+    sourceId: corrected ? "external" : undefined,
+    patientId: "original-patient",
+    patientNumber: "2058",
+    name: "External blood count",
+    category: "laboratory",
+    testDate: "2026-10-20",
+    source: "Outside report",
+    provider: "External laboratory",
+    status: !corrected && updated ? "superseded" : "captured",
+    recordId: corrected ? "corrected-record" : "external-record",
+    result: {
+      text: corrected
+        ? corrections.at(-1).result.text
+        : "Recorded result first line.\nSecond line of the result.",
+    },
+    version: !corrected && updated ? 2 : 1,
+    recordVersion: 1,
+    restricted: false,
+    attachmentIds: (corrected
+      ? uploads.length
+        ? ["new-file"]
+        : []
+      : !updated && uploads.length
+        ? ["new-file"]
+        : attachments
+          ? ["image-file", "pdf-file"]
+          : []
+    ).filter((id) => !removed.has(id)),
+  });
   await page.route(
     "https://external-summary.praxisrx.invalid/**",
     async (route) => {
@@ -77,35 +121,90 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><style>${styles}</style></head><body><div id="root"></div></body></html>`,
+          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body data-permissions='${JSON.stringify(permissions)}'><div id="root"></div></body></html>`,
         });
       if (request.method() !== "GET") writes.push(path);
       if (path.endsWith("/application-access"))
         return route.fulfill({
-          json: { data: openApplicationStates(["clinical.read"]) },
+          json: { data: openApplicationStates(permissions) },
         });
-      if (path.endsWith("/external-results/external"))
+      if (path.endsWith("/correct")) {
+        corrections.push(request.postDataJSON());
+        if (failure === "correction" && corrections.length === 1)
+          return route.fulfill({
+            status: 400,
+            json: {
+              error: { code: "invalid_input", message: "Result rejected" },
+            },
+          });
+        updated = true;
+      }
+      if (path.endsWith("/remove")) {
+        removals.push({ path, body: request.postDataJSON() });
+        removed.add(path.split("/").at(-2)!);
+        return route.fulfill({ json: { data: { removed: true } } });
+      }
+      if (path.endsWith("/attachments")) {
+        if (request.method() === "POST") {
+          uploads.push(request.postDataBuffer()!.toString());
+          uploadKeys.push(request.headers()["idempotency-key"]);
+          if (failure === "upload-rejected")
+            return route.fulfill({
+              status: 400,
+              json: {
+                error: { code: "invalid_input", message: "Report rejected" },
+              },
+            });
+          if (failure === "upload" && uploads.length === 1)
+            return route.fulfill({
+              status: 503,
+              json: {
+                error: { code: "unavailable", message: "Upload interrupted" },
+              },
+            });
+          return route.fulfill({ json: { data: { id: "new-file" } } });
+        }
         return route.fulfill({
           json: {
-            data: {
-              id: "external",
-              patientId: "original-patient",
-              patientNumber: "2058",
-              name: "External blood count",
-              category: "laboratory",
-              testDate: "2026-10-20",
-              source: "Outside report",
-              provider: "External laboratory",
-              status: "captured",
-              recordId: "external-record",
-              result: {
-                text: "Recorded result first line.\nSecond line of the result.",
+            data: [
+              {
+                id: "image-file",
+                patientId: "original-patient",
+                name: "blood-count.png",
               },
-              version: 1,
-              recordVersion: 1,
-              restricted: false,
-              attachmentIds: attachments ? ["image-file", "pdf-file"] : [],
-            },
+              {
+                id: "pdf-file",
+                patientId: "original-patient",
+                name: "blood-count.pdf",
+              },
+              {
+                id: "unrelated",
+                patientId: "original-patient",
+                name: "unrelated.pdf",
+              },
+              {
+                id: "new-file",
+                patientId: "original-patient",
+                name: "new-report.png",
+              },
+            ],
+          },
+        });
+      }
+      if (path.endsWith("/external-results"))
+        return route.fulfill({
+          json: {
+            data: updated
+              ? [resultRecord(true), resultRecord()]
+              : [resultRecord()],
+          },
+        });
+      if (path.includes("/external-results/"))
+        return route.fulfill({
+          json: {
+            data: resultRecord(
+              path.endsWith("/correct") || path.endsWith("/corrected"),
+            ),
           },
         });
       if (path.includes("/attachments/")) {
@@ -132,7 +231,7 @@ async function fixture(
   );
   await page.goto("https://external-summary.praxisrx.invalid/");
   await page.addScriptTag({ content: script });
-  return { reads, writes };
+  return { reads, writes, corrections, uploads, uploadKeys, removals };
 }
 
 for (const lang of ["ar", "en"] as const)
@@ -147,34 +246,37 @@ for (const lang of ["ar", "en"] as const)
         summary = card.locator("summary");
       await expect(summary).toBeVisible();
       await expect(card.locator("details")).not.toHaveAttribute("open");
-      await expect(summary.locator(".visit-result-symbol")).toHaveText(">");
+      await expect(summary.locator(".visit-result-symbol")).toHaveText("<");
+      await expect(summary.locator(".visit-result-status")).toHaveCount(0);
       await expect(summary.locator(".visit-result-icon")).toHaveCount(0);
       for (const text of [
         "External blood count",
         "Outside report",
         "External laboratory",
         "20/10/2026",
-        "Recorded result first line.",
-        "2",
       ])
         await expect(summary).toContainText(text);
+      await expect(summary).not.toContainText("Recorded result first line.");
       await expect(card.locator(".clinical-result-text")).not.toBeVisible();
       await summary.focus();
       await summary.press("Enter");
       await expect(card.locator(".clinical-result-text")).toHaveText(
         "Recorded result first line.\nSecond line of the result.",
       );
-      await expect(card.locator(".external-result-data")).toContainText("2058");
-      await expect(card.locator(".external-result-data")).toContainText(
-        ar ? "معمل" : "Laboratory",
+      await expect(card.locator(".external-result-data")).toHaveCount(0);
+      await expect(card.locator(".external-result-attachments")).toContainText(
+        "blood-count.png",
       );
+      await expect(
+        card.locator(".external-result-attachments"),
+      ).not.toContainText("unrelated.pdf");
       await expect(card.locator(".external-result-attachments li")).toHaveCount(
         2,
       );
       const view = card
         .locator(".external-result-attachments li")
         .first()
-        .getByRole("button", { name: ar ? "عرض" : "View", exact: true });
+        .getByRole("button", { name: ar ? "معاينة" : "Preview", exact: true });
       await view.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("img")).toBeVisible();
@@ -194,7 +296,7 @@ for (const lang of ["ar", "en"] as const)
       await card
         .locator(".external-result-attachments li")
         .last()
-        .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+        .getByRole("button", { name: ar ? "معاينة" : "Preview", exact: true })
         .click();
       await expect(dialog.locator("iframe")).toHaveAttribute("src", /^blob:/);
       if (width === 1440 && lang === "ar")
@@ -219,27 +321,261 @@ test("a text-only external result has no attachment controls", async ({
   page,
 }) => {
   const f = await fixture(page, "en", false);
-  const card = page.locator(".external-result-card");
+  const card = page.locator(".external-result-card").first();
   await card.locator("summary").click();
   await expect(card.locator(".clinical-result-text")).toBeVisible();
-  await expect(card.locator(".external-result-attachments")).toHaveCount(0);
+  await expect(
+    card.locator(".external-result-attachments").getByRole("button"),
+  ).toHaveCount(0);
   expect(f.reads).toEqual([]);
+});
+
+test("external attachment deletion is staged during editing and saved against its exact source", async ({
+  page,
+}) => {
+  const f = await fixture(page, "ar", true, false, [
+    "clinical.read",
+    "results.capture",
+    "attachments.upload",
+    "attachments.delete",
+  ]);
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  const remove = card
+    .getByRole("button", { name: "حذف المرفق", exact: true })
+    .first();
+  await expect(remove).toHaveCount(0);
+  await card.getByRole("button", { name: "تعديل", exact: true }).click();
+  await remove.click();
+  await expect(card.locator(".external-result-attachments")).not.toContainText(
+    "blood-count.png",
+  );
+  await card.getByRole("button", { name: "إلغاء", exact: true }).click();
+  await expect(card.locator(".external-result-attachments")).toContainText(
+    "blood-count.png",
+  );
+  expect(f.writes).toEqual([]);
+  await card.getByRole("button", { name: "تعديل", exact: true }).click();
+  await remove.click();
+  await card.screenshot({
+    path: test.info().outputPath("external-attachment-delete-edit.png"),
+  });
+  await card.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect.poll(() => f.corrections.length).toBe(1);
+  expect(f.removals).toEqual([
+    {
+      path: "/api/v1/staff/attachments/image-file/remove",
+      body: { patientId: "original-patient", externalResultId: "external" },
+    },
+  ]);
+  expect(f.corrections[0].version).toBe(2);
+});
+
+test("a rejected correction keeps the post-removal version when its text is changed and retried", async ({
+  page,
+}) => {
+  const f = await fixture(
+    page,
+    "en",
+    true,
+    false,
+    [
+      "clinical.read",
+      "results.capture",
+      "attachments.upload",
+      "attachments.delete",
+    ],
+    "correction",
+  );
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Delete attachment", exact: true })
+    .first()
+    .click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("Result rejected");
+  await card
+    .getByLabel("Result", { exact: true })
+    .fill("Accepted after removal");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.corrections.length).toBe(2);
+  expect(f.removals).toHaveLength(1);
+  expect(f.corrections.map((correction) => correction.version)).toEqual([2, 2]);
+});
+
+test("create-level result staff can attach a report without correcting its text", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en", false, false, [
+    "clinical.read",
+    "results.create",
+    "attachments.upload",
+  ]);
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(card.getByLabel("Result", { exact: true })).toHaveAttribute(
+    "readonly",
+    "",
+  );
+  await card.locator('input[type="file"]').setInputFiles({
+    name: "new-report.png",
+    mimeType: "image/png",
+    buffer: image,
+  });
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.uploads.length).toBe(1);
+  expect(f.corrections).toEqual([]);
+  expect(f.uploads[0]).toContain('name="externalResultId"\r\n\r\nexternal');
+  await expect(card.locator(".external-result-attachments")).toContainText(
+    "new-report.png",
+  );
+});
+
+test("upload-only staff can cancel a report that the server rejected", async ({
+  page,
+}) => {
+  const f = await fixture(
+    page,
+    "en",
+    false,
+    false,
+    ["clinical.read", "results.create", "attachments.upload"],
+    "upload-rejected",
+  );
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await card.locator('input[type="file"]').setInputFiles({
+    name: "rejected.png",
+    mimeType: "image/png",
+    buffer: image,
+  });
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("Report rejected");
+  await card.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  expect(f.corrections).toEqual([]);
+});
+
+test("an interrupted external attachment save retries its original upload without another result version", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en", false, false, true, "upload");
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await card.getByLabel("Result", { exact: true }).fill("Updated report");
+  await card.locator('input[type="file"]').setInputFiles({
+    name: "new-report.png",
+    mimeType: "image/png",
+    buffer: image,
+  });
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("Upload interrupted");
+  await expect(
+    card.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeDisabled();
+  await expect(card.getByLabel("Result", { exact: true })).toHaveAttribute(
+    "readonly",
+    "",
+  );
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card.locator(".clinical-result-text")).toHaveText(
+    "Updated report",
+  );
+  expect(f.corrections).toHaveLength(1);
+  expect(f.uploads).toHaveLength(2);
+  expect(f.uploadKeys[0]).toBeTruthy();
+  expect(f.uploadKeys[1]).toBe(f.uploadKeys[0]);
+  expect(
+    f.uploads.every((body) =>
+      body.includes('name="externalResultId"\r\n\r\ncorrected'),
+    ),
+  ).toBe(true);
+});
+
+test("a rejected external result can be corrected and saved again", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en", false, false, true, "correction");
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await card.getByLabel("Result", { exact: true }).fill("Rejected text");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("Result rejected");
+  await card.getByLabel("Result", { exact: true }).fill("Accepted text");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card.locator(".clinical-result-text")).toHaveText(
+    "Accepted text",
+  );
+  expect(f.corrections).toHaveLength(2);
 });
 
 test("a denied attachment preview reports one toast and keeps the result available", async ({
   page,
 }) => {
   await fixture(page, "en", true, true);
-  const card = page.locator(".external-result-card");
+  const card = page.locator(".external-result-card").first();
   await card.locator("summary").click();
   const view = card
     .locator(".external-result-attachments li")
     .first()
-    .getByRole("button", { name: "View", exact: true });
+    .getByRole("button", { name: "Preview", exact: true });
   await view.click();
   await expect(page.locator(".toast")).toHaveText(/Attachment access denied/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(view).toBeEnabled();
   await expect(card.locator(".clinical-result-text")).toBeVisible();
   await expect(card.getByRole("alert")).toHaveCount(0);
+});
+
+test("editing an external result saves only its result fields and attaches reports to the new version", async ({
+  page,
+}) => {
+  const f = await fixture(page, "ar", true, false, true);
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await expect(card.getByLabel("النتيجة", { exact: true })).toBeHidden();
+  await card.getByRole("button", { name: "تعديل", exact: true }).click();
+  await expect(
+    card.locator(
+      'input[name="name"], select[name="category"], input[name="reason"]',
+    ),
+  ).toHaveCount(0);
+  await card.getByLabel("النتيجة", { exact: true }).fill("نتيجة معدلة");
+  await card.locator('input[type="file"]').setInputFiles({
+    name: "new-report.png",
+    mimeType: "image/png",
+    buffer: image,
+  });
+  await card.screenshot({
+    path: test.info().outputPath("external-result-edit-ar.png"),
+  });
+  await card.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(card.locator(".clinical-result-text")).toHaveText("نتيجة معدلة");
+  expect(f.corrections).toHaveLength(1);
+  expect(f.corrections[0]).toMatchObject({
+    version: 1,
+    result: { text: "نتيجة معدلة" },
+  });
+  expect(f.uploads).toHaveLength(1);
+  expect(f.uploads[0]).toContain('name="externalResultId"\r\n\r\ncorrected');
+  expect(f.uploads[0]).not.toContain('name="testOrderId"');
+  await expect(card.locator(".external-result-attachments")).toContainText(
+    "new-report.png",
+  );
+  await expect(page.locator(".external-result-card")).toHaveCount(2);
+  const original = page.locator(".external-result-card").last();
+  await expect(original.locator(".clinical-result-text")).toHaveText(
+    "Recorded result first line.\nSecond line of the result.",
+  );
+  await expect(original.locator(".visit-result-status")).toContainText(
+    "نتيجة سابقة لها تصحيح",
+  );
 });

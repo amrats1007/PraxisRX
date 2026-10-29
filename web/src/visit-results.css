@@ -204,6 +204,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.external-result-summary > span + span::before {
+  content: "·";
+  margin-inline-end: 12px;
+}
 .external-result-summary .external-result-preview {
   overflow: hidden;
   display: -webkit-box;

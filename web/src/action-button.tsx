@@ -1,23 +1,52 @@
 import type { ComponentProps, ReactNode } from "react";
 import {
+  ArrowRight,
+  Check,
+  ClipboardCheck,
+  Download,
+  FolderOpen,
+  KeyRound,
   LoaderCircle,
   LockKeyhole,
   LockKeyholeOpen,
+  LogIn,
   Pencil,
+  Printer,
   Save,
+  Send,
+  Trash2,
+  Unlink,
+  Upload,
+  UserPlus,
+  UserX,
   X,
 } from "lucide-react";
 import "./action-button.css";
-
-export type SystemAction = "save" | "edit" | "cancel" | "close" | "open";
 
 const icons = {
   save: Save,
   edit: Pencil,
   cancel: X,
-  close: LockKeyhole,
-  open: LockKeyholeOpen,
+  close: X,
+  open: FolderOpen,
+  lock: LockKeyhole,
+  unlock: LockKeyholeOpen,
+  login: LogIn,
+  continue: ArrowRight,
+  register: UserPlus,
+  confirm: Check,
+  delete: Trash2,
+  deactivate: UserX,
+  download: Download,
+  print: Printer,
+  send: Send,
+  upload: Upload,
+  unlink: Unlink,
+  publish: ClipboardCheck,
+  credentials: KeyRound,
 };
+
+export type SystemAction = keyof typeof icons;
 
 /** Shared presentation; callers retain their form, permission and command handling. */
 export function ActionButton({
@@ -27,15 +56,16 @@ export function ActionButton({
   icon,
   busy = false,
   iconOnly = false,
+  primary = action === "save" || action === "edit",
   ...props
 }: ComponentProps<"button"> & {
   action: SystemAction;
   icon?: ReactNode;
   busy?: boolean;
   iconOnly?: boolean;
+  primary?: boolean;
 }) {
-  const Icon = iconOnly && action === "close" ? X : icons[action];
-  const primary = action === "save" || action === "edit";
+  const Icon = icons[action];
   return (
     <button
       {...props}

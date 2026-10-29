@@ -306,6 +306,7 @@ export function Conversation({
           <FamilyMessageComposer thread={thread} />
         ) : (
           <CommandForm
+            submitAction="send"
             disabled={!guardian && !hasPermission(actor, "chat.create")}
             submitLabel={t("send")}
             onSubmit={(v) =>
@@ -399,6 +400,7 @@ export function Attachments({
       </State>
       {!readOnly && (
         <CommandForm
+          submitAction="upload"
           disabled={!applicationWritable}
           submitLabel={t("upload")}
           onSubmit={async (v, form) => {

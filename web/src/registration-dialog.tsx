@@ -13,6 +13,7 @@ import {
   Eraser,
   Search,
   UserRound,
+  UserCheck,
   UsersRound,
 } from "lucide-react";
 import { BookingRequestDialog } from "./booking-request-dialog";
@@ -1931,6 +1932,11 @@ function RegularRegistrationDialog({
           <ActionButton
             busy={busy}
             action="save"
+            icon={
+              !patientOnly && !registered && mode === "arrival" && pinned ? (
+                <UserCheck size={17} aria-hidden="true" />
+              ) : undefined
+            }
             className="primary registration-save"
             type="button"
             disabled={

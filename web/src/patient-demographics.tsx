@@ -72,6 +72,7 @@ export function PatientDemographics({
   }, [contacts]);
   return (
     <CommandForm
+      submitAction="save"
       formId={formId}
       actionsTarget={actionsTarget}
       onCancel={() => {

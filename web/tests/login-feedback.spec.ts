@@ -88,6 +88,11 @@ for (const lang of ["ar", "en"] as const)
       page,
     }) => {
       const { failure, writes } = await fixture(page, lang, portal);
+      await expect(
+        page.locator(
+          '.portal-login-card button[type="submit"] svg.lucide-log-in',
+        ),
+      ).toHaveCount(1);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         await expect(page.locator(".portal-login-heading h2")).toBeVisible();
@@ -160,7 +165,8 @@ for (const lang of ["ar", "en"] as const)
       await form.locator('[type="submit"]').click();
       await expect(page.getByRole("alert")).toHaveText(failure);
       await expect(form).toBeVisible();
-      await page.locator(".toast button").click();
+      await expect(page.locator(".toast button")).toHaveCount(0);
+      await expect(page.locator(".toast")).toHaveCount(0, { timeout: 10000 });
 
       await form.locator('[name="password"]').fill("Synthetic password 123");
       await form.locator('[type="submit"]').click();

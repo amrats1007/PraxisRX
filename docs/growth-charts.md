@@ -31,6 +31,19 @@ An existing observation without posture requires explicit selection before
 saving. An explicit posture that differs from the curve convention remains
 editable numerically and is preserved; the point is omitted with an explanation.
 
+When a WHO length/height or BMI viewport includes both sides of 24 months, a
+labelled vertical guide and visible bilingual explanation identify the change
+from recumbent-length to standing-height reference tables. The original curves
+remain separate and retain their published values. The chart description links
+to the explanation for assistive technology, and clicking the marker cannot edit
+a measurement. CDC length/height uses the same paired-table marker with its own
+approximately 0.8 cm explanation. CDC BMI has a separate **reference starts at 24
+months** marker when that starting boundary is visible; no infant CDC BMI table
+or reference step is inferred. The unavailable-age message also states this
+minimum age for an infant encounter. No official explanation is inferred for
+custom references. Paired transitions are hidden when either side is clipped;
+the BMI start marker is hidden when the viewport starts after 24 months.
+
 Source pages: [WHO standards](https://www.who.int/tools/child-growth-standards),
 [WHO 5–19 reference](https://www.who.int/tools/growth-reference-data-for-5to19-years/indicators),
 [CDC LMS data and equations](https://www.cdc.gov/growthcharts/cdc-data-files.htm).
@@ -72,6 +85,26 @@ patient measurements. The original source and edition of a copied reference
 remain editable metadata of the custom copy; its official source is unchanged.
 
 ## Measurement and editing contract
+
+### Reading the Growth workspace
+
+- Four overview cards show saved measurements for the selected encounter. A missing
+  encounter value is labelled as unrecorded; it is never replaced with an older
+  value. In the patient file, cards show each metric's latest saved measurement.
+- Raw differences compare strictly earlier saved measurements, with the same
+  posture for length/height. Elapsed days use Cairo calendar dates. These are
+  descriptive values, not growth-velocity interpretations or classifications.
+- Selecting a card changes the displayed metric. The measurement history and
+  chart share a selected point; a history selection outside the displayed range
+  expands the chart to the full reference. Out-of-reference age or posture
+  measurements remain inspectable in the history with an explanation.
+- Display ranges cover the age range, recent 12 months, or full reference.
+  Reference lines use distinct line patterns; current, selected and draft points
+  have separate visual states.
+- Chart inspection is the default. Explicitly enabling **Edit on chart** permits
+  a chart click to preview a value at the encounter's fixed age. Numeric entry
+  remains available under the existing permissions. Overview cards always show
+  saved values, while the editor and history identify unsaved previews.
 
 - The saved system defaults are the initial selections. Changing either selector redraws
   existing values without writing to the server. No chart choice is saved as a

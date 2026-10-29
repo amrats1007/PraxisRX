@@ -1,6 +1,6 @@
 import { RequiredMark } from "./required-mark";
 import { notifyOperationError } from "./operation-errors";
-import { ActionButton } from "./action-button";
+import { ActionButton, type SystemAction } from "./action-button";
 import { emptyDataText, type EmptyMessageContext } from "./i18n";
 import { useFormActionControls } from "./form-action-controls";
 import { FormEditingContext, useFormRecordState } from "./form-record-state";
@@ -518,6 +518,7 @@ export function Field({
   step,
   onValue,
   placeholder,
+  hidePlaceholderOption = false,
   ...rest
 }: {
   name: string;
@@ -531,6 +532,7 @@ export function Field({
   max?: number;
   step?: string;
   placeholder?: string;
+  hidePlaceholderOption?: boolean;
   disabled?: boolean;
   onValue?: (value: string) => void;
   list?: string;
@@ -559,12 +561,22 @@ export function Field({
         <select
           aria-label={label}
           name={name}
-          defaultValue={defaultValue}
+          defaultValue={
+            defaultValue ?? (hidePlaceholderOption ? "" : undefined)
+          }
           required={required}
           onChange={(e) => onValue?.(e.target.value)}
           {...rest}
         >
-          {!defaultValue && <option value="">{hint}</option>}
+          {!defaultValue && (
+            <option
+              value=""
+              hidden={hidePlaceholderOption}
+              disabled={hidePlaceholderOption}
+            >
+              {hint}
+            </option>
+          )}
           {options.map((o) => (
             <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
@@ -620,6 +632,7 @@ export function CommandForm({
   children,
   onSubmit,
   submitLabel,
+  submitAction = "save",
   reset = true,
   notifySuccess = true,
   disabled = false,
@@ -627,6 +640,8 @@ export function CommandForm({
   draft,
   onDraft,
   onCancel,
+  cancelDisabled = false,
+  onEditingChange,
   submitHint,
   submitIcon,
   editFirst = false,
@@ -642,6 +657,7 @@ export function CommandForm({
   children: ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
   submitLabel?: string;
+  submitAction?: SystemAction;
   reset?: boolean;
   notifySuccess?: boolean;
   disabled?: boolean;
@@ -649,6 +665,8 @@ export function CommandForm({
   draft?: Record<string, string>;
   onDraft?: (fields: Record<string, string>) => void;
   onCancel?: () => void;
+  cancelDisabled?: boolean;
+  onEditingChange?: (editing: boolean) => void;
   submitHint?: ReactNode;
   submitIcon?: ReactNode;
   editFirst?: boolean;
@@ -685,6 +703,10 @@ export function CommandForm({
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    onEditingChange?.(!edit.locked && !closed && !disabled && !busy);
+    return () => onEditingChange?.(false);
+  }, [edit.locked, closed, disabled, busy, onEditingChange]);
   const baseline = useRef<
     {
       control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -712,7 +734,7 @@ export function CommandForm({
     edit.begin();
   }
   function cancel() {
-    if (busy || closed) return;
+    if (busy || closed || cancelDisabled) return;
     for (const { control, value, checked } of baseline.current) {
       if (control instanceof HTMLInputElement && control.type === "file")
         control.value = "";
@@ -786,7 +808,8 @@ export function CommandForm({
           />
         ) : (
           <ActionButton
-            action="save"
+            action={submitAction}
+            primary
             busy={busy}
             icon={submitIcon}
             type="submit"
@@ -801,7 +824,7 @@ export function CommandForm({
             action="cancel"
             type="button"
             onClick={cancel}
-            disabled={busy || !online || disabled}
+            disabled={busy || !online || disabled || cancelDisabled}
           >
             {t("cancel")}
           </ActionButton>

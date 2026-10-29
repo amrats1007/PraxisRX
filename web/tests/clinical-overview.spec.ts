@@ -448,7 +448,7 @@ for (const lang of ["ar", "en"] as const)
       }),
     });
     await request
-      .getByLabel(ar ? "الاسم" : "Name", { exact: true })
+      .getByLabel(ar ? "الفحص" : "Test", { exact: true })
       .fill("New current visit test");
     const notes = "Requested investigation\nKeep this note on its own line";
     await request
@@ -463,7 +463,7 @@ for (const lang of ["ar", "en"] as const)
       body: { patientId: "p1", visitId: "v1", name: "New current visit test" },
     });
     await expect(
-      request.getByLabel(ar ? "الاسم" : "Name", { exact: true }),
+      request.getByLabel(ar ? "الفحص" : "Test", { exact: true }),
     ).toHaveValue("");
     await expect(
       results.getByRole("heading", {
@@ -610,7 +610,9 @@ for (const lang of ["ar", "en"] as const)
         "08/10/2026",
       );
       await orderedResults.locator("summary").click();
-      await expect(orderedResults.locator('input[type="file"]')).toHaveCount(1);
+      await expect(
+        orderedResults.locator('input[type="file"]:visible'),
+      ).toHaveCount(1);
       await expect(
         orderedResults.locator(".clinical-test-attachments:visible"),
       ).toHaveCount(1);
@@ -619,12 +621,12 @@ for (const lang of ["ar", "en"] as const)
         .first();
       await expect(meta.locator("dt")).toHaveText(
         ar
-          ? ["فئة الفحص:", "اسم الفحص:", "ملاحظات:"]
-          : ["Test category:", "Test name:", "Notes:"],
+          ? ["الفحص:", "الفئة:", "ملاحظات:"]
+          : ["Test:", "Category:", "Notes:"],
       );
       await expect(meta.locator("dd")).toHaveText([
-        ar ? "أشعة" : "Imaging",
         "CBC",
+        ar ? "أشعة" : "Imaging",
         "Saved test notes",
       ]);
       if (width === 1440) {
@@ -1159,6 +1161,176 @@ test("doctor external result can save text without attachment permission and can
   expect(f.uploads).toHaveLength(0);
 });
 
+test("multiple investigation badges save separate categories and shared notes", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    investigations: [
+      {
+        id: "cbc",
+        nameAr: "صورة دم",
+        nameEn: "Blood count",
+        category: "laboratory",
+        enabled: true,
+      },
+      {
+        id: "scan",
+        nameAr: "أشعة",
+        nameEn: "Scan",
+        category: "imaging",
+        enabled: true,
+      },
+    ],
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page.getByRole("button", { name: "Tests", exact: true }).click();
+  const request = page.locator(".clinical-investigation-request");
+  const input = request.getByRole("combobox");
+  for (const name of ["Blood count", "Scan"]) {
+    await input.fill(name);
+    await page.getByRole("option").filter({ hasText: name }).click();
+  }
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(2);
+  await expect(input).toHaveAccessibleName("Test");
+  await expect(input).toHaveValue("");
+  const menu = page.getByRole("listbox");
+  await expect(menu).toHaveAttribute("aria-multiselectable", "true");
+  await expect(
+    menu.getByRole("group", { name: "Laboratory", exact: true }),
+  ).toContainText("Blood count");
+  await expect(
+    menu.getByRole("group", { name: "Imaging", exact: true }),
+  ).toContainText("Scan");
+  await expect(menu.locator(".investigation-picker-heading")).toHaveCount(0);
+  await menu.getByRole("option").filter({ hasText: "Scan" }).click();
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(1);
+  await menu.getByRole("option").filter({ hasText: "Scan" }).click();
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(2);
+  const longName = "Long bilingual فحص عربي ".repeat(12).trim();
+  await input.fill(longName);
+  await input.press("Enter");
+  const longChip = request
+    .locator(".investigation-picker-chip")
+    .filter({ hasText: longName });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const control = (await request
+      .locator(".investigation-picker-control")
+      .boundingBox())!;
+    await expect
+      .poll(async () =>
+        Math.abs((await menu.boundingBox())!.width - control.width),
+      )
+      .toBeLessThanOrEqual(1);
+    expect(
+      await request
+        .locator(".investigation-picker-control")
+        .evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    await request.locator(".investigation-picker-control").screenshot({
+      path: test.info().outputPath(`selected-investigations-${width}.png`),
+    });
+  }
+  await longChip.getByRole("button").click();
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(2);
+  await input.fill("Manual test");
+  await input.press("Enter");
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(3);
+  await request
+    .getByLabel("Notes", { exact: true })
+    .fill("Shared request notes");
+  await request.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.writes.length).toBe(3);
+  expect(f.writes.map((write) => write.body)).toEqual([
+    expect.objectContaining({
+      name: "Blood count",
+      category: "laboratory",
+      instructions: "Shared request notes",
+      patientId: "p1",
+      visitId: "v1",
+    }),
+    expect.objectContaining({
+      name: "Scan",
+      category: "imaging",
+      instructions: "Shared request notes",
+    }),
+    expect.objectContaining({
+      name: "Manual test",
+      category: "other",
+      instructions: "Shared request notes",
+    }),
+  ]);
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  expect(f.runtimeErrors).toEqual([]);
+});
+
+test("a partially failed multiple investigation save retries only the remaining tests", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    investigations: [
+      {
+        id: "cbc",
+        nameEn: "Blood count",
+        category: "laboratory",
+        enabled: true,
+      },
+      { id: "scan", nameEn: "Scan", category: "imaging", enabled: true },
+    ],
+  });
+  let fail = true;
+  await page.route("**/api/v1/staff/test-orders", (route) => {
+    if (
+      route.request().method() === "POST" &&
+      route.request().postDataJSON().name === "Scan" &&
+      fail
+    )
+      return route.fulfill({
+        status: 503,
+        json: { error: { code: "unavailable", message: "Scan save failed" } },
+      });
+    return route.fallback();
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page.getByRole("button", { name: "Tests", exact: true }).click();
+  const request = page.locator(".clinical-investigation-request");
+  const input = request.getByRole("combobox");
+  for (const name of ["Blood count", "Scan"]) {
+    await input.fill(name);
+    await page.getByRole("option").filter({ hasText: name }).click();
+  }
+  await input.fill("blood count");
+  await request
+    .getByLabel("Notes", { exact: true })
+    .fill("Retained shared notes");
+  await request.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("Scan save failed");
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(1);
+  await expect(request.locator(".investigation-picker-chip")).toContainText(
+    "Scan",
+  );
+  await expect(input).toHaveValue("");
+  await expect(request.getByLabel("Notes", { exact: true })).toHaveValue(
+    "Retained shared notes",
+  );
+  expect(f.writes).toHaveLength(1);
+  fail = false;
+  await request.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    request.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+  await expect.poll(() => f.writes.length).toBe(2);
+  expect(f.writes.map((write) => write.body.name)).toEqual([
+    "Blood count",
+    "Scan",
+  ]);
+  await expect(request.locator(".investigation-picker-chip")).toHaveCount(0);
+  expect(f.runtimeErrors).toEqual([]);
+});
+
 for (const lang of ["ar", "en"] as const)
   test(`${lang} investigation picker synchronizes catalog edits and the selected language without changing manual drafts`, async ({
     page,
@@ -1211,7 +1383,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await refreshed;
-    await expect(name).toHaveValue(
+    await expect(request.locator(".investigation-picker-chip")).toContainText(
       ar ? "صورة دم محدثة" : "Updated blood count",
     );
     await page
@@ -1221,7 +1393,7 @@ for (const lang of ["ar", "en"] as const)
           : '[aria-description="التبديل إلى العربية"]',
       )
       .click();
-    await expect(name).toHaveValue(
+    await expect(request.locator(".investigation-picker-chip")).toContainText(
       ar ? "Updated blood count" : "صورة دم محدثة",
     );
     await expect(notes).toHaveValue("Keep this clinical draft");
@@ -1321,7 +1493,7 @@ for (const lang of ["ar", "en"] as const)
         }),
       });
       const name = request.getByRole("combobox", {
-        name: ar ? "الاسم" : "Name",
+        name: ar ? "الفحص" : "Test",
         exact: true,
       });
       await name.scrollIntoViewIfNeeded();
@@ -1351,40 +1523,30 @@ for (const lang of ["ar", "en"] as const)
         }),
       ).toHaveCount(0);
       await expect(
-        menu
-          .getByRole("option")
-          .filter({ hasText: ar ? "صورة دم كاملة" : "Complete blood count" })
-          .locator(".investigation-picker-category"),
-      ).toHaveText("وظائف القلب");
+        menu.getByRole("group", { name: "وظائف القلب", exact: true }),
+      ).toContainText(ar ? "صورة دم كاملة" : "Complete blood count");
       await expect(menu).not.toContainText("CBC-5005");
       await expect(menu.locator(".investigation-picker-code")).toHaveCount(0);
       await expect(
-        menu
-          .getByRole("option")
-          .filter({
-            hasText: ar ? "بروتين سي التفاعلي" : "C-reactive protein",
-          })
-          .locator(".investigation-picker-category"),
-      ).toHaveText(ar ? "معمل" : "Laboratory");
+        menu.getByRole("group", {
+          name: ar ? "معمل" : "Laboratory",
+          exact: true,
+        }),
+      ).toContainText(ar ? "بروتين سي التفاعلي" : "C-reactive protein");
       await expect(
         menu
-          .getByRole("option")
-          .last()
-          .locator(".investigation-picker-category"),
-      ).toHaveText(ar ? "أخرى" : "Other");
-      const centers = await menu
-        .getByRole("option")
-        .first()
-        .evaluate((option) =>
-          Array.from(
-            option.querySelectorAll("strong, .investigation-picker-category"),
-          ).map((element) => {
-            const bounds = element.getBoundingClientRect();
-            return bounds.top + bounds.height / 2;
-          }),
-        );
-      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(
-        1,
+          .getByRole("group", { name: ar ? "أخرى" : "Other", exact: true })
+          .getByRole("option"),
+      ).toHaveCount(12);
+      await expect(
+        menu.locator(".investigation-picker-category-heading"),
+      ).toHaveText([
+        ar ? "معمل" : "Laboratory",
+        "وظائف القلب",
+        ar ? "أخرى" : "Other",
+      ]);
+      await expect(menu.locator(".investigation-picker-heading")).toHaveCount(
+        0,
       );
       await page.screenshot({
         path: test.info().outputPath("investigation-picker.png"),
@@ -1407,14 +1569,22 @@ for (const lang of ["ar", "en"] as const)
       expect(bounds.top).toBeGreaterThanOrEqual(0);
       expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewportHeight);
       expect(bounds.scrollHeight).toBeGreaterThan(bounds.height);
+      expect(
+        Math.abs(
+          (await menu.boundingBox())!.width -
+            (await request
+              .locator(".investigation-picker-control")
+              .boundingBox())!.width,
+        ),
+      ).toBeLessThanOrEqual(1);
       await name.press("ArrowUp");
       await expect(menu.getByRole("option").last()).toHaveAttribute(
-        "aria-selected",
+        "data-active",
         "true",
       );
       await name.press("ArrowDown");
       await expect(menu.getByRole("option").first()).toHaveAttribute(
-        "aria-selected",
+        "data-active",
         "true",
       );
       await request
@@ -1424,10 +1594,11 @@ for (const lang of ["ar", "en"] as const)
       await name.fill(ar ? "بروتين" : "C-reactive");
       await expect(menu.getByRole("option")).toHaveCount(1);
       await menu.getByRole("option").click();
-      await expect(name).toHaveValue(
+      await expect(request.locator(".investigation-picker-chip")).toContainText(
         ar ? "بروتين سي التفاعلي" : "C-reactive protein",
       );
-      await expect(menu).toBeHidden();
+      await expect(name).toHaveValue("");
+      await expect(menu).toBeVisible();
       await name.fill("5005");
       await expect(menu.getByRole("option")).toHaveCount(0);
       await name.fill("صورة دم");
@@ -1444,16 +1615,25 @@ for (const lang of ["ar", "en"] as const)
       await expect(menu.getByRole("option")).toHaveCount(1);
       await name.press("ArrowDown");
       await name.press("Enter");
-      await expect(name).toHaveValue(
+      await expect(request.locator(".investigation-picker-chip")).toHaveText([
+        ar ? "بروتين سي التفاعلي" : "C-reactive protein",
         ar ? "صورة دم كاملة" : "Complete blood count",
-      );
-      await expect(menu).toBeHidden();
+      ]);
+      await expect(name).toHaveValue("");
+      await expect(menu).toBeVisible();
       expect(f.writes).toHaveLength(0);
       await request
         .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
         .click();
-      await expect.poll(() => f.writes.length).toBe(1);
+      await expect.poll(() => f.writes.length).toBe(2);
       expect(f.writes[0]).toMatchObject({
+        path: "/staff/test-orders",
+        body: {
+          name: ar ? "بروتين سي التفاعلي" : "C-reactive protein",
+          category: "laboratory",
+        },
+      });
+      expect(f.writes[1]).toMatchObject({
         path: "/staff/test-orders",
         body: {
           patientId: "p1",
@@ -1465,8 +1645,15 @@ for (const lang of ["ar", "en"] as const)
       await expect(name).toHaveValue("");
       await name.fill(ar ? "بروتين" : "C-reactive");
       await menu.getByRole("option").click();
-      await expect(name).toHaveValue(
+      await expect(request.locator(".investigation-picker-chip")).toContainText(
         ar ? "بروتين سي التفاعلي" : "C-reactive protein",
+      );
+      await request
+        .locator(".investigation-picker-chip")
+        .getByRole("button")
+        .click();
+      await expect(request.locator(".investigation-picker-chip")).toHaveCount(
+        0,
       );
       await name.fill("Manually entered test");
       await expect(menu.getByRole("option")).toHaveCount(0);
@@ -1497,15 +1684,15 @@ for (const lang of ["ar", "en"] as const)
       await request
         .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
         .click();
-      await expect.poll(() => f.writes.length).toBe(2);
-      expect(f.writes[1]).toMatchObject({
+      await expect.poll(() => f.writes.length).toBe(3);
+      expect(f.writes[2]).toMatchObject({
         path: "/staff/test-orders",
         body: {
           name: "Manually entered test",
           category: "other",
         },
       });
-      expect(f.writes[1].body).not.toHaveProperty("otherCategory");
+      expect(f.writes[2].body).not.toHaveProperty("otherCategory");
       await expect(name).toHaveValue("");
       expect(f.runtimeErrors).toEqual([]);
     });
@@ -2242,7 +2429,7 @@ for (const hasExternalText of [true, false])
         }),
       })
       .first();
-    await request.getByLabel("Name", { exact: true }).fill("New doctor test");
+    await request.getByLabel("Test", { exact: true }).fill("New doctor test");
     await request.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(3);
     expect(f.writes[2]).toMatchObject({
@@ -2902,8 +3089,10 @@ test("medical history saves to the chosen visit and does not edit another visit'
   await expect(history).toHaveValue("");
   await expect(history).toBeEditable();
   await expect(
-    page.getByRole("region", { name: "Previous visits data", exact: true }),
-  ).toContainText("First visit history");
+    page
+      .getByRole("region", { name: "Previous visits data", exact: true })
+      .locator(".clinical-history-strip"),
+  ).toHaveCount(1);
   await history.fill("Second visit history");
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await expect(history).toHaveValue("First visit history");
@@ -5940,26 +6129,27 @@ for (const lang of ["ar", "en"] as const)
     await expect(history.locator(".clinical-history-strip")).toHaveCount(2);
     await expect(history).not.toContainText("Current visit history");
     const narrative = history.locator('[data-visit-id="narrative-visit"]');
-    await expect(narrative).toContainText("Saved previous illness");
-    await expect(narrative).toContainText("Saved previous surgery");
+    await expect(narrative).not.toContainText("Saved previous illness");
+    await expect(narrative).not.toContainText("Saved previous surgery");
+    await expect(narrative.locator("time")).toHaveText("10/09/2026");
     const configured = history.locator('[data-visit-id="configured-visit"]');
-    await expect(configured).toContainText("Saved configured illness");
-    await expect(
-      configured
-        .getByText(ar ? "المرات السابقة" : "Previous count", {
-          exact: true,
-        })
-        .locator("..")
-        .getByRole("definition"),
-    ).toHaveText("0");
-    await expect(
-      configured
-        .getByText(ar ? "تعرض سابق" : "Previous exposure", {
-          exact: true,
-        })
-        .locator("..")
-        .getByRole("definition"),
-    ).toHaveText(ar ? "لا" : "No");
+    await expect(configured).not.toContainText("Saved configured illness");
+    await expect(configured.locator("time")).toHaveText("10/10/2026");
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const first = (await configured.boundingBox())!;
+      const second = (await narrative.boundingBox())!;
+      if (width === 1440)
+        expect(Math.abs(first.y - second.y)).toBeLessThanOrEqual(1);
+      else expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      expect(
+        await history.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await history.screenshot({
+        path: test.info().outputPath(`compact-history-${lang}-${width}.png`),
+      });
+    }
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
     for (const [strip, expected, absent] of [
       [narrative, "Saved previous illness", "Saved configured illness"],
       [configured, "Saved configured illness", "Saved previous illness"],
@@ -6000,6 +6190,15 @@ for (const lang of ["ar", "en"] as const)
         await expect(dialog).not.toContainText(
           ar ? /الأمراض المزمنة:\s*مسجل/ : /Chronic conditions:\s*Recorded/,
         );
+      } else {
+        await expect(dialog).toContainText(
+          ar ? "المرات السابقة" : "Previous count",
+        );
+        await expect(dialog).toContainText("0");
+        await expect(dialog).toContainText(
+          ar ? "تعرض سابق" : "Previous exposure",
+        );
+        await expect(dialog).toContainText(ar ? "لا" : "No");
       }
       await expect(
         dialog.locator("form,input,textarea,select,[contenteditable=true]"),
@@ -6083,7 +6282,7 @@ for (const lang of ["ar", "en"] as const)
       name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
     });
     await expect(history.locator(".clinical-history-strip")).toHaveCount(1);
-    await expect(history).toContainText("Latest history detail");
+    await expect(history).not.toContainText("Latest history detail");
     await expect(history).not.toContainText("Original history detail");
     await expect(history).not.toContainText("Middle history detail");
     const details = history.getByRole("button", {
@@ -6168,53 +6367,23 @@ for (const lang of ["ar", "en"] as const)
     });
     const saved = history.locator('[data-visit-id="snapshot"]');
     const legacy = history.locator('[data-visit-id="legacy"]');
-    const stripValue = (strip: ReturnType<Page["locator"]>, label: string) =>
-      strip
-        .getByText(label, { exact: true })
-        .locator("..")
-        .getByRole("definition");
-    await expect(
-      stripValue(saved, ar ? "نوع التشخيص" : "Diagnosis type"),
-    ).toHaveText(ar ? "نهائى" : "Final");
-    await expect(stripValue(saved, ar ? "التشخيص" : "Diagnosis")).toContainText(
-      ar ? "اسم التشخيص المسجل" : "Saved diagnosis name",
-    );
-    await expect(saved).toContainText("50581");
-    await expect(saved).toContainText(category);
-    await expect(
-      stripValue(saved, ar ? "الوصف التفصيلي" : "Detailed description"),
-    ).toContainText("Saved detailed description");
-    await expect(saved).toContainText("Second saved line");
-    await expect(
-      legacy.getByText(ar ? "الوصف التفصيلي" : "Detailed description", {
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await expect(saved).not.toContainText("Current category");
-    await expect(
-      stripValue(legacy, ar ? "نوع التشخيص" : "Diagnosis type"),
-    ).toHaveText(ar ? "مبدئى" : "Provisional");
-    await expect(legacy).toContainText("Current category");
+    await expect(saved.locator("time")).toHaveText("10/09/2026");
+    await expect(saved).not.toContainText("50581");
+    await expect(saved).not.toContainText(category);
+    await expect(saved).not.toContainText("Saved detailed description");
+    await expect(legacy).not.toContainText("Current category");
     await expect(legacy).not.toContainText("Renamed diagnosis");
-    const textGeometry = await stripValue(
-      saved,
-      ar ? "الوصف التفصيلي" : "Detailed description",
-    ).evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return {
-        textBottom: range.getBoundingClientRect().bottom,
-        cardBottom: element.closest("article")!.getBoundingClientRect().bottom,
-      };
-    });
-    expect(
-      textGeometry.textBottom,
-      JSON.stringify(textGeometry),
-    ).toBeLessThanOrEqual(textGeometry.cardBottom + 1);
     await saved
       .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
       .click();
     await expect(page.getByRole("dialog")).toContainText(category);
+    await expect(page.getByRole("dialog")).toContainText("50581");
+    await expect(page.getByRole("dialog")).toContainText(
+      "Saved detailed description\nSecond saved line",
+    );
+    await expect(page.getByRole("dialog")).not.toContainText(
+      "Current category",
+    );
     const identityOrder = await page
       .getByRole("dialog")
       .locator(".encounter-diagnosis-read dd")
@@ -6255,6 +6424,12 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
       .click();
     await expect(page.getByRole("dialog")).toContainText("Current category");
+    await expect(page.getByRole("dialog")).toContainText(
+      ar ? "مبدئى" : "Provisional",
+    );
+    await expect(page.getByRole("dialog")).not.toContainText(
+      "Renamed diagnosis",
+    );
     await page.keyboard.press("Escape");
     await history.screenshot({
       path: test.info().outputPath(`complete-diagnosis-${lang}.png`),
@@ -6405,10 +6580,9 @@ for (const lang of ["ar", "en"] as const)
         await expect(parts.nth(0)).toHaveCSS("direction", "ltr");
         await expect(parts.nth(1)).toHaveCSS("direction", ar ? "rtl" : "ltr");
       };
-      await checkTimestamp(strip.locator(".localized-date-time"));
-      const timestampBox = (await strip
-        .locator(".localized-date-time")
-        .boundingBox())!;
+      await expect(strip.locator("time")).toHaveText("10/09/2026");
+      await expect(strip).not.toContainText("12:45");
+      const timestampBox = (await strip.locator("time").boundingBox())!;
       const buttonBox = (await strip.getByRole("button").boundingBox())!;
       expect(
         buttonBox.y >= timestampBox.y + timestampBox.height ||
@@ -6513,10 +6687,9 @@ for (const lang of ["ar", "en"] as const)
       const history = page.getByRole("region", {
         name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
       });
-      await expect(history.locator(".localized-date-time")).toHaveAttribute(
-        "datetime",
-        timestamp,
-      );
+      await expect(
+        history.locator(".clinical-history-date time"),
+      ).toHaveAttribute("datetime", "2026-09-10T09:45:00Z");
       await history
         .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
         .click();
@@ -6616,9 +6789,9 @@ for (const lang of ["ar", "en"] as const)
       name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
     });
     const strip = history.locator('[data-visit-id="previous"]');
-    await expect(strip.locator(".localized-date-time")).toHaveAttribute(
+    await expect(strip.locator("time")).toHaveAttribute(
       "datetime",
-      "2026-09-10T10:25:00Z",
+      "2026-09-10T08:00:00Z",
     );
     await strip
       .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
@@ -6789,7 +6962,7 @@ for (const lang of ["ar", "en"] as const)
     });
 
 for (const width of [390, 1440])
-  test(`every doctor examination tab shows relevant previous data with read-only details at ${width}px`, async ({
+  test(`every doctor examination tab shows compact previous visit dates with read-only details at ${width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -6918,23 +7091,17 @@ for (const width of [390, 1440])
       const strip = history
         .locator(".clinical-history-strip")
         .filter({ hasText: "10/09/2026" });
-      await expect(strip.locator(".localized-date-time")).toContainText(time);
-      await expect(strip).toContainText(
+      await expect(strip.locator("time")).toHaveText("10/09/2026");
+      await expect(strip).toHaveText("10/09/2026عرض التفاصيل");
+      await expect(strip.locator("dl, .record-body")).toHaveCount(0);
+      await expect(strip).not.toContainText(
         tab === "الفحوصات" ? "فحص خارجي سابق" : detail,
       );
+      expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(50);
       await history.screenshot({
         path: testInfo.outputPath(`previous-strip-${detailIndex}.png`),
       });
       if (tab === "متابعة") {
-        await expect(strip.locator('[data-record-field="type"]')).toContainText(
-          "إعادة الكشف",
-        );
-        await expect(
-          strip.locator('[data-record-field="targetDate"] time'),
-        ).toHaveAttribute("datetime", "2026-09-17");
-        await expect(
-          strip.locator('[data-record-field="notes"]'),
-        ).toContainText("ملاحظات المتابعة السابقة\nالسطر الثاني");
         await history.screenshot({
           path: testInfo.outputPath("previous-followup-strip.png"),
         });
@@ -7076,8 +7243,7 @@ for (const lang of ["ar", "en"] as const)
       const dates = await visits
         .locator(".clinical-history-date")
         .allTextContents();
-      if (sameTime) expect(dates[0]).toBe(dates[1]);
-      else expect(dates[0]).not.toBe(dates[1]);
+      expect(dates[0]).toBe(dates[1]);
       expect(
         await visits
           .locator(".clinical-history-strip")
@@ -7090,7 +7256,7 @@ for (const lang of ["ar", "en"] as const)
         ["evening", "Evening visit history", "Morning visit history"],
       ]) {
         const strip = visits.locator(`[data-visit-id="${id}"]`);
-        await expect(strip).toContainText(own);
+        await expect(strip).not.toContainText(own);
         await expect(strip).not.toContainText(other);
         const details = strip.getByRole("button", {
           name: ar ? "عرض التفاصيل" : "View details",
@@ -7266,8 +7432,7 @@ test("previous visit history retries failures and paginates both strips and full
     .click();
   await expect(history.locator(".clinical-history-strip")).toHaveCount(2);
   await history
-    .locator(".clinical-history-strip")
-    .filter({ hasText: "First history" })
+    .locator('.clinical-history-strip[data-visit-id="old-1"]')
     .getByRole("button")
     .click();
   const dialog = page.getByRole("dialog");
@@ -7349,10 +7514,17 @@ test("previous visit history resolves dates outside the loaded visit page and ex
   await page.getByRole("button", { name: "Diagnosis", exact: true }).click();
   const history = page.getByRole("region", { name: "Previous visits data" });
   await expect(history.locator(".clinical-history-strip")).toHaveCount(1);
-  await expect(history).toContainText("Late documented diagnosis");
+  await expect(history).not.toContainText("Late documented diagnosis");
   await expect(history).toContainText("01/08/2026");
   await expect(history).not.toContainText("18/10/2026");
   await expect(history).not.toContainText("Future diagnosis");
+  await history
+    .getByRole("button", { name: "View details", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Late documented diagnosis",
+  );
+  await expect(page.getByRole("dialog")).not.toContainText("Future diagnosis");
 });
 
 test("previous requested tests show received results and external uploaded files without editing", async ({
@@ -7423,9 +7595,9 @@ test("previous requested tests show received results and external uploaded files
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page.getByRole("button", { name: "Tests", exact: true }).click();
   const history = page.getByRole("region", { name: "Previous visits data" });
-  const previousTests = history
-    .locator(".clinical-history-strip")
-    .filter({ hasText: "Previous external test" });
+  const previousTests = history.locator(
+    '.clinical-history-strip[data-visit-id="old-tests"]',
+  );
   await expect(previousTests).toHaveCount(1);
   await previousTests
     .getByRole("button", { name: "View details", exact: true })

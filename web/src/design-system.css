@@ -77,7 +77,15 @@ input[type="file"]::file-selector-button {
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
+  font-size: min(1em, var(--font-size-small));
+  font-weight: 400;
   opacity: 1;
+}
+
+/* Empty single-select prompts follow the same typography as native hints. */
+select:not([multiple]):not([size]):has(> option[value=""]:checked) {
+  font-size: min(1em, var(--font-size-small)) !important;
+  font-weight: 400 !important;
 }
 
 .check {

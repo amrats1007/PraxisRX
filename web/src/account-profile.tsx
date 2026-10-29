@@ -224,6 +224,7 @@ function PersonalDetails({
         </p>
       )}
       <CommandForm
+        submitAction="save"
         className="account-personal-form"
         editFirst
         reset={false}

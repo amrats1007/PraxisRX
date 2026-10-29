@@ -60,6 +60,9 @@
   border-top: 0;
   padding-top: 0;
 }
+.clinical-test-request-form > fieldset > .form-actions > button {
+  min-height: var(--control-height);
+}
 .clinical-investigation-section {
   display: grid;
   align-content: start;
@@ -140,7 +143,9 @@
   margin-block-end: 16px;
 }
 .clinical-ordered-test-heading > .clinical-ordered-test-meta {
-  flex: 1 1 240px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
 }
 .clinical-test-result-actions {
@@ -169,7 +174,7 @@
   border: 0;
 }
 .clinical-ordered-test-meta > div + div::before {
-  content: "|";
+  content: "·";
   margin-inline-end: 6px;
   color: var(--muted);
 }
@@ -189,6 +194,8 @@
   white-space: pre-wrap;
 }
 .clinical-current-test-meta {
+  flex: 1;
+  min-width: 0;
   margin-bottom: 0;
 }
 .clinical-current-test-meta dd {
@@ -196,14 +203,15 @@
 }
 .clinical-current-test-request-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 14px;
 }
 .clinical-test-request-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: 8px;
   margin-inline-start: auto;
 }
@@ -212,6 +220,10 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
+  flex-shrink: 0;
+  width: var(--action-height);
+  height: var(--action-height);
+  padding: 0;
 }
 .clinical-test-request-edit {
   padding-block-start: 16px;
@@ -241,16 +253,23 @@
 }
 .clinical-saved-test-attachments {
   display: grid;
-  align-content: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 12px;
   min-width: 0;
+}
+.clinical-saved-test-attachment-content {
+  min-width: 0;
+  min-height: var(--control-height);
   padding: 14px;
   border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
   border-radius: 10px;
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
 }
 .clinical-saved-test-attachments > strong {
+  align-self: center;
   font-size: var(--font-size-label);
+  font-weight: 600;
 }
 .clinical-saved-test-attachments p {
   margin: 0;
@@ -262,6 +281,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+}
+.clinical-saved-test-layout:has(
+  .clinical-test-result-form:not([data-edit-locked="true"])
+) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.clinical-saved-test-value:has(
+    > .clinical-test-result-form:not([data-edit-locked="true"])
+  )
+  > .clinical-ordered-test-preview {
+  display: none;
 }
 .clinical-test-attachments {
   display: grid;
@@ -355,9 +385,22 @@
 }
 .card.clinical-ordered-test-result
   .clinical-test-result-form[data-edit-locked="true"]
-  > fieldset
-  > .field {
+  > fieldset {
   display: none;
+}
+.external-result-body
+  .clinical-test-result-form[data-edit-locked="true"]
+  > fieldset {
+  display: none;
+}
+.external-result-actions > .form-actions {
+  justify-content: flex-end;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.external-result-body .clinical-result-text {
+  margin: 0;
 }
 .clinical-investigations-empty {
   --empty-state-min-height: 150px;
@@ -399,14 +442,20 @@
   background: var(--teal-soft);
   color: var(--teal);
 }
+.clinical-ordered-test-heading > .clinical-ordered-test-meta,
+.clinical-investigations .clinical-result-text,
+.clinical-ordered-test-result .clinical-result-text {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
+.clinical-ordered-test-heading > .clinical-ordered-test-meta {
+  border-inline-start: 3px solid var(--teal);
+}
 .clinical-investigations .clinical-result-text,
 .clinical-ordered-test-result .clinical-result-text {
   margin: 12px 0 16px;
-  padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
-  border-inline-start: 3px solid var(--teal);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
   font: inherit;
   line-height: var(--line-body);
   white-space: pre-wrap;

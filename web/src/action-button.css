@@ -50,3 +50,6 @@
   height: var(--action-height);
   padding: 0;
 }
+:root[dir="rtl"] button.system-action[data-action="continue"] > svg:not(.spin) {
+  transform: scaleX(-1);
+}

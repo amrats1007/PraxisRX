@@ -1241,29 +1241,24 @@ dd {
   font-weight: 600;
 }
 .toast {
+  --system-message-padding: 8px 14px;
   position: fixed;
   bottom: 25px;
   inset-inline-end: 25px;
   max-width: 600px;
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: 0 9px 40px #17334e25;
   border-radius: 12px;
-  padding: 17px 20px;
+  padding: 8px 14px;
   z-index: 100;
   color: var(--teal);
 }
 .toast.error {
   color: var(--danger);
-}
-.toast button {
-  border: 0;
-  padding: 4px;
-  min-height: 25px;
-  background: transparent;
 }
 .offline-banner {
   background: var(--danger-soft);
@@ -1583,7 +1578,7 @@ dd {
     inset-inline: 12px;
     bottom: 12px;
     font-size: var(--font-size-small);
-    padding: 14px;
+    padding: 8px 14px;
     max-width: none;
   }
   .page-heading p {

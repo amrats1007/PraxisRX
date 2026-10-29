@@ -160,10 +160,10 @@ export function ClinicalHistorySummary({
                             </>
                           ) : (
                             <>
+                              <span className="clinical-history-detail-number">
+                                {index + 1}
+                              </span>
                               <header>
-                                <span className="clinical-history-detail-number">
-                                  {index + 1}
-                                </span>
                                 <dl className="clinical-history-condition-fields">
                                   <div>
                                     <dt>{ar ? "المرض:" : "Condition:"}</dt>

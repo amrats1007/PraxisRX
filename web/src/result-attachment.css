@@ -3,6 +3,12 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.result-attachment-actions[data-icon-only="true"] > button {
+  flex-shrink: 0;
+  width: var(--action-height);
+  height: var(--action-height);
+  padding: 0;
+}
 .result-attachment-preview {
   width: min(1040px, calc(100% - 32px));
 }

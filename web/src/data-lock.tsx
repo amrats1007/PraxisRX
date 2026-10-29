@@ -129,7 +129,7 @@ export function DataLockControl({
     );
   if (!state || typeof state.closed !== "boolean")
     return (
-      <p className="muted" aria-busy="true">
+      <p className="data-lock-state muted" aria-busy="true">
         <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
       </p>
     );
@@ -143,7 +143,7 @@ export function DataLockControl({
       {scopeLabel && <span className="data-lock-label">{scopeLabel}</span>}
       {(state.closed ? state.canOpen : state.canClose) && (
         <ActionButton
-          action={state.closed ? "open" : "close"}
+          action={state.closed ? "unlock" : "lock"}
           type="button"
           aria-label={
             scopeLabel

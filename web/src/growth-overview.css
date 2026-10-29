@@ -1,0 +1,90 @@
+.growth-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 0 16px;
+  min-width: 0;
+}
+.growth-overview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  text-align: start;
+  color: var(--text, #24384b);
+  background: var(--surface, #fff);
+  border: 2px solid var(--border, #e1e6e9);
+  border-radius: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.growth-overview-card[aria-pressed="true"] {
+  border-color: var(--teal, #087f8c);
+  background: color-mix(in srgb, var(--teal, #087f8c) 6%, var(--surface, #fff));
+}
+.growth-overview-card:hover {
+  border-color: var(--teal, #087f8c);
+}
+.growth-overview-card:focus-visible {
+  outline: 2px solid var(--teal, #087f8c);
+  outline-offset: 3px;
+}
+.growth-overview-card-heading,
+.growth-overview-metadata,
+.growth-overview-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.growth-overview-card-heading strong {
+  font-size: 0.85rem;
+}
+.growth-overview-source,
+.growth-overview-metadata,
+.growth-overview-comparison,
+.growth-overview-empty-comparison,
+.growth-overview-missing {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted, #657685);
+}
+.growth-overview-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  align-self: flex-start;
+}
+.growth-saved-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text, #24384b);
+}
+.growth-overview-unit {
+  font-size: 0.75rem;
+  color: var(--muted, #657685);
+}
+.growth-overview-comparison,
+.growth-overview-empty-comparison {
+  margin-block-start: auto;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border, #e1e6e9);
+}
+.growth-overview-comparison > span:last-child {
+  color: var(--text, #24384b);
+}
+.growth-overview-missing {
+  padding-block: 10px;
+}
+@media (max-width: 1000px) {
+  .growth-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 380px) {
+  .growth-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

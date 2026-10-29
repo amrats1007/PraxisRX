@@ -468,6 +468,15 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		add("clinical", "test-order", text("testOrderId"))
 		add("results", "external-result", text("externalResultId"))
 		add("chat", "thread", text("threadId"))
+	case action == "attachment.remove":
+		add("attachments", "attachment", resource)
+		add("clinical", "test-order", text("testOrderId"))
+		add("results", "external-result", text("externalResultId"))
+		if text("testOrderId") != "" {
+			if err := queryIDs("SELECT id FROM records WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=?", "clinical", "record", text("testOrderId")); err != nil {
+				return nil, err
+			}
+		}
 	case strings.HasPrefix(action, "stock.containers."):
 		add("containers", "container", resource)
 	case strings.HasPrefix(action, "stock.lots."):

@@ -24,7 +24,7 @@ export function ResultHistoryCard({
   visitSymbol,
 }: {
   title: string;
-  status: string;
+  status?: string;
   meta: ReactNode;
   children: ReactNode;
   external?: boolean;
@@ -45,13 +45,16 @@ export function ResultHistoryCard({
               <h4>{title}</h4>
               {meta && <p>{meta}</p>}
             </div>
-            <span className="clinical-investigation-status">{status}</span>
+            {status && (
+              <span className="clinical-investigation-status">{status}</span>
+            )}
           </header>
         ) : (
           <>
             <h4>{title}</h4>
             <p>
-              {status} · {meta}
+              {status && <>{status} · </>}
+              {meta}
             </p>
           </>
         )}
@@ -78,7 +81,7 @@ export function ResultHistoryCard({
             <h4>{title}</h4>
             <span className="visit-results-meta">{meta}</span>
           </span>
-          <span className="visit-result-status">{status}</span>
+          {status && <span className="visit-result-status">{status}</span>}
           <ChevronDown
             className="visit-result-chevron"
             size={18}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RequiredMark } from "./required-mark";
 import { ClinicPhones } from "./clinic-presentation";
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { api, withSessionRotation, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
 import { PortalEntry } from "./portal-entry";
@@ -54,7 +54,7 @@ function Register({
   return (
     <div className="register-page">
       <button type="button" onClick={() => onDone()}>
-        <ArrowRight size={16} />
+        {lang === "ar" ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}
         {t("back")}
       </button>
       <Card title={t("register")}>
@@ -68,6 +68,7 @@ function Register({
         </div>
         {step < 2 ? (
           <CommandForm
+            submitAction="continue"
             key={step}
             submitLabel={t("continue")}
             reset={false}
@@ -144,6 +145,7 @@ function Register({
         ) : (
           <State resource={policies}>
             <CommandForm
+              submitAction="register"
               submitLabel={t("register")}
               onSubmit={async () => {
                 if (entry.password !== entry.confirm)
@@ -232,6 +234,7 @@ export function PasswordChange({
   const { t, actor, lang } = useApp();
   const form = (
     <CommandForm
+      submitAction="save"
       className="account-password-form"
       submitLabel={
         embedded
@@ -330,6 +333,7 @@ export function PolicyAcknowledgement({
     >
       <State resource={r}>
         <CommandForm
+          submitAction="confirm"
           submitLabel={
             lang === "ar" ? "الموافقة والمتابعة" : "Acknowledge and continue"
           }

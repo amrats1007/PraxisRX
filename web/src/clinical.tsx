@@ -945,6 +945,7 @@ function ClinicalWorkspace({
                         }
                       >
                         <CommandForm
+                          submitAction="download"
                           submitLabel={t("download")}
                           onSubmit={(v) =>
                             download(
@@ -1248,6 +1249,7 @@ function RecordComposer({
     return <State resource={clinic}>{null}</State>;
   return (
     <CommandForm
+      submitAction="save"
       disabled={kind === "followup" && !visitTypes.length}
       editFirst={!!source}
       editKey={draftKey + ":" + source?.version}
@@ -1662,6 +1664,7 @@ function Record({
       {print && (
         <ApplicationScope id="documents">
           <CommandForm
+            submitAction="print"
             submitLabel={t("print")}
             onSubmit={async (v) => {
               const artifact = await api(

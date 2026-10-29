@@ -91,6 +91,7 @@ export function BindingReview({ patientId }: { patientId: string }) {
             {hasOperation(actor, "guardians.delete") &&
               !field(b, "revokedAt") && (
                 <CommandForm
+                  submitAction="unlink"
                   submitLabel={lang === "ar" ? "إلغاء الربط" : "Revoke binding"}
                   onSubmit={(v) =>
                     api("/staff/bindings/" + b.id + "/revoke", "POST", v)
@@ -1442,6 +1443,7 @@ function CancelAppointment({
       </ActionButton>
       {open && (
         <CommandForm
+          submitAction="cancel"
           onSubmit={(v) =>
             api(
               prefix + "/appointments/" + appointment.id + "/cancel",
@@ -1776,6 +1778,7 @@ export function Queue({ clinic }: { clinic: Row }) {
                 {lang === "ar" ? "إلغاء الحضور" : "Cancel attendance"}
               </summary>
               <CommandForm
+                submitAction="cancel"
                 onSubmit={(v) =>
                   api("/staff/visits/" + visit.id + "/cancel", "POST", {
                     version: visit.version,

@@ -316,7 +316,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("results", "clinical")
 	case "test.attachment", "external.attachment":
 		add("attachments", "results", "clinical")
-	case "attachment.upload":
+	case "attachment.upload", "attachment.remove":
 		add("attachments")
 		if text("testOrderId") != "" || text("externalResultId") != "" {
 			add("results", "clinical")

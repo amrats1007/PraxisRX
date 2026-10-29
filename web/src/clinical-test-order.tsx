@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { api, ApiError, parse, type Row } from "./api";
+import { ApiError, parse, type Row } from "./api";
 import { Attachments } from "./communication";
 import { hasPermission } from "./workspace-model";
 import { Badge, Card, CommandForm, Field, useApp } from "./ui";
@@ -44,6 +44,7 @@ export function ClinicalTestOrder({
   const can = (permission: string) => hasPermission(actor, permission);
   const canCorrect = can("results.capture") || can("clinical.write");
   const [incompleteSave, setIncompleteSave] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -74,11 +75,10 @@ export function ClinicalTestOrder({
     testOrderId: test.id,
     enabled: (compact || savedResult) && canReadAttachments,
     guardian,
-    readOnly:
-      guardian ||
-      !can("attachments.upload") ||
-      !capture ||
-      (savedResult && !incompleteSave),
+    readOnly: guardian || !can("attachments.upload") || !capture,
+    showEmpty: savedResult,
+    editing: editing && !incompleteSave,
+    canDelete: capture && canCorrect,
   });
   const resultForm = capture && (
     <CommandForm
@@ -93,19 +93,8 @@ export function ClinicalTestOrder({
       reset={false}
       actionsTarget={compact ? actionsTarget : undefined}
       onCancel={testAttachments.clear}
+      onEditingChange={setEditing}
       onSubmit={async (values) => {
-        if (!compact) {
-          await api(
-            "/staff/test-orders/" + encodeURIComponent(test.id) + "/result",
-            "POST",
-            {
-              version: test.version,
-              result: { text: values.text },
-            },
-          );
-          onSaved?.();
-          return;
-        }
         testAttachments.validate();
         const documentOnly =
           !canCorrect &&
@@ -139,6 +128,9 @@ export function ClinicalTestOrder({
               );
           };
           checkActor();
+          await testAttachments.remove(() => {
+            current.version += 1;
+          });
           if (documentOnly) {
             await testAttachments.upload(() => {
               current.version += 1;
@@ -183,6 +175,19 @@ export function ClinicalTestOrder({
         } catch (failure) {
           if (
             failure instanceof ApiError &&
+            failure.httpStatus &&
+            failure.httpStatus >= 400 &&
+            failure.httpStatus < 500 &&
+            !current.resultAttempt &&
+            current.version === current.initialVersion &&
+            testAttachments.hasPendingRemovals
+          ) {
+            progress.current = null;
+            setIncompleteSave(false);
+            onSavePendingChange?.(false);
+          }
+          if (
+            failure instanceof ApiError &&
             failure.httpStatus === 409 &&
             current.resultAttempt?.status === "pending"
           ) {
@@ -199,11 +204,15 @@ export function ClinicalTestOrder({
         type="textarea"
         rows={compact ? 4 : 3}
         defaultValue={result?.text || ""}
-        required={!(compact && !canCorrect && testAttachments.hasPendingFiles)}
+        required={
+          !(
+            incompleteSave ||
+            testAttachments.hasPendingRemovals ||
+            (compact && !canCorrect && testAttachments.hasPendingFiles)
+          )
+        }
       />
-      {compact &&
-        (!savedResult || testAttachments.hasPendingFiles) &&
-        testAttachments.picker}
+      {compact && testAttachments.picker}
       {compact &&
         testAttachments.hasPendingFiles &&
         !can("results.capture") &&
@@ -257,7 +266,13 @@ export function ClinicalTestOrder({
               </div>
             )}
             <div>
-              <dt>{ar ? "فئة الفحص:" : "Test category:"}</dt>
+              <dt>{ar ? "الفحص:" : "Test:"}</dt>
+              <dd>
+                <h4 dir="auto">{test.name}</h4>
+              </dd>
+            </div>
+            <div>
+              <dt>{ar ? "الفئة:" : "Category:"}</dt>
               <dd>
                 <bdi dir="auto">
                   {investigationCategoryLabel(
@@ -265,12 +280,6 @@ export function ClinicalTestOrder({
                     ar,
                   )}
                 </bdi>
-              </dd>
-            </div>
-            <div>
-              <dt>{ar ? "اسم الفحص:" : "Test name:"}</dt>
-              <dd>
-                <h4 dir="auto">{test.name}</h4>
               </dd>
             </div>
             <div>
@@ -312,7 +321,9 @@ export function ClinicalTestOrder({
                 aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
               >
                 <strong>{ar ? "المرفقات" : "Attachments"}</strong>
-                {testAttachments.list}
+                <div className="clinical-saved-test-attachment-content">
+                  {testAttachments.list}
+                </div>
               </section>
             )}
           </div>

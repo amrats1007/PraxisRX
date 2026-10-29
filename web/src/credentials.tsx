@@ -23,6 +23,7 @@ export function CredentialReissue({
           : "This closes account sessions. Deliver the new credential to the account owner; previous credentials cannot be retrieved."}
       </p>
       <CommandForm
+        submitAction="credentials"
         onSubmit={async (v) => {
           setIssued(null);
           setIssued(

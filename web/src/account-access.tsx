@@ -662,6 +662,7 @@ function AccountDetails({
       )}
       {canDelete && selected.active && (
         <CommandForm
+          submitAction="deactivate"
           disabled={!lock.writable}
           submitLabel={ar ? "إيقاف الحساب" : "Deactivate account"}
           onSubmit={async () => {

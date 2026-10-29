@@ -430,6 +430,7 @@ export function VaccinationScheduleEncounter({
             </p>
           )}
           <CommandForm
+            submitAction="save"
             key={draftKey}
             reset={false}
             minimumLevel={2}

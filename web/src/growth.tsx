@@ -3,11 +3,21 @@ import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { api, ApiError, parse, type Row } from "./api";
 import { useApp, useResource, date } from "./ui";
 import { useApplicationGate } from "./application-access";
 import { measurementAccess } from "./intake-measurements";
+import { GrowthOverview } from "./growth-overview";
+import { growthAgeText } from "./growth-overview-model";
+import { GrowthHistory } from "./growth-history";
 import {
   ageMonths,
   growthMetrics,
@@ -38,6 +48,23 @@ function fits(table: GrowthTable, point: GrowthPoint, metric: GrowthMetric) {
   );
 }
 
+type GrowthRange = "age" | "recent" | "all";
+
+function chartBounds(tables: GrowthTable[], age: number, range: GrowthRange) {
+  const max = Math.max(...tables.map((table) => table.max));
+  const min = Math.min(...tables.map((table) => table.min));
+  const xMax =
+    range === "all"
+      ? max
+      : range === "recent"
+        ? Math.min(max, Math.max(min + 12, age))
+        : Math.min(max, age < 24 ? 24 : age <= 60 ? 60 : max);
+  return {
+    xMin: range === "recent" ? Math.max(min, xMax - 12) : min,
+    xMax,
+  };
+}
+
 export function GrowthPlot({
   tables,
   points,
@@ -47,6 +74,9 @@ export function GrowthPlot({
   lang,
   onValue,
   onSelect,
+  range = "age",
+  selectedVisitId,
+  draftVisitId,
 }: {
   tables: GrowthTable[];
   points: GrowthPoint[];
@@ -56,8 +86,12 @@ export function GrowthPlot({
   lang: string;
   onValue?: (value: number) => void;
   onSelect?: (point: GrowthPoint) => void;
+  range?: GrowthRange;
+  selectedVisitId?: string;
+  draftVisitId?: string;
 }) {
   const ar = lang === "ar";
+  const transitionNoteId = useId();
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(960);
   useEffect(() => {
@@ -68,9 +102,7 @@ export function GrowthPlot({
     observer.observe(host.current);
     return () => observer.disconnect();
   }, []);
-  const max = Math.max(...tables.map((t) => t.max));
-  const xMax = Math.min(max, age < 24 ? 24 : age <= 60 ? 60 : max);
-  const xMin = Math.min(...tables.map((t) => t.min));
+  const { xMin, xMax } = chartBounds(tables, age, range);
   const visible = points.filter(
     (p) =>
       p.age >= xMin && p.age <= xMax && tables.some((t) => fits(t, p, metric)),
@@ -81,6 +113,62 @@ export function GrowthPlot({
       rows: growthCurveRows(table, xMin, xMax),
     }))
     .filter((c) => c.rows.length > 1);
+  const beforeTransition = tables.find(
+    (table) =>
+      (table.reference === "who" || table.reference === "cdc") &&
+      table.metric === metric &&
+      table.min < 24 &&
+      table.max === 24 &&
+      (metric !== "height" || table.posture === "recumbent"),
+  );
+  const showTableTransition =
+    (metric === "height" || metric === "bmi") &&
+    xMin < 24 &&
+    xMax > 24 &&
+    !!beforeTransition &&
+    tables.some(
+      (table) =>
+        table.reference === beforeTransition.reference &&
+        table.metric === metric &&
+        table.sex === beforeTransition.sex &&
+        table.min === 24 &&
+        table.max > 24 &&
+        (metric !== "height" || table.posture === "standing"),
+    );
+  const showCdcBmiStart =
+    metric === "bmi" &&
+    xMin <= 24 &&
+    xMax > 24 &&
+    tables.some(
+      (table) =>
+        table.reference === "cdc" &&
+        table.metric === "bmi" &&
+        table.min === 24 &&
+        table.max > 24,
+    );
+  const showTransition = showTableTransition || showCdcBmiStart;
+  const transitionTitle = showCdcBmiStart
+    ? ar
+      ? "بداية مرجع CDC عند 24 شهرًا"
+      : "CDC reference starts at 24 months"
+    : ar
+      ? "انتقال المرجع عند 24 شهرًا"
+      : "Reference transition at 24 months";
+  const transitionExplanation = showCdcBmiStart
+    ? ar
+      ? "منحنى CDC لمؤشر كتلة الجسم (BMI) متاح من عمر سنتين فأكثر؛ تمثل العلامة بداية النطاق العمري لهذا المرجع."
+      : "The CDC BMI-for-age reference is available from two years (24 months). The marker identifies the start of this reference."
+    : metric === "height"
+      ? beforeTransition?.reference === "cdc"
+        ? ar
+          ? "عند عمر سنتين ينتقل مرجع CDC من قياس الطول مستلقيًا إلى القامة واقفًا؛ لذلك يظهر فرق مرجعي يقارب 0.8 سم عند هذا الفاصل."
+          : "At two years, the CDC reference changes from recumbent length to standing height, producing a reference difference of about 0.8 cm at this boundary."
+        : ar
+          ? "عند عمر سنتين ينتقل مرجع WHO من قياس الطول مستلقيًا إلى القامة واقفًا؛ لذلك يظهر فرق مرجعي يقارب 0.7 سم عند هذا الفاصل."
+          : "At two years, the WHO reference changes from recumbent length to standing height, producing a reference difference of about 0.7 cm at this boundary."
+      : ar
+        ? "عند عمر سنتين ينتقل مرجع WHO من BMI المبني على الطول مستلقيًا إلى BMI المبني على القامة واقفًا؛ لذلك تظهر قفزة صغيرة بين الجدولين المرجعيين."
+        : "At two years, the WHO BMI reference changes from recumbent length to standing height, producing a small step between the two reference tables.";
   const ys = curves
     .flatMap((c) =>
       c.rows.flatMap((row) => [
@@ -103,6 +191,7 @@ export function GrowthPlot({
     left + ((value - xMin) / (xMax - xMin)) * (right - left);
   const y = (value: number) =>
     bottom - ((value - yMin) / (yMax - yMin)) * (bottom - top);
+  const transitionLabelX = Math.max(left + 48, Math.min(right - 48, x(24)));
   const path = (
     rows: number[][],
     percentile: number,
@@ -135,6 +224,7 @@ export function GrowthPlot({
         style={{ direction: "ltr" }}
         role="group"
         aria-label={ar ? "منحنى النمو" : "Growth chart"}
+        aria-describedby={showTransition ? transitionNoteId : undefined}
         data-tooltip={ar ? "منحنى النمو حسب العمر" : "Growth by age"}
         onClick={choose}
         className={onValue ? "growth-chart-editable" : ""}
@@ -195,6 +285,23 @@ export function GrowthPlot({
             />
           )),
         )}
+        {curves
+          .filter(({ rows }) => rows.at(-1)?.[0] === xMax)
+          .flatMap(({ rows }, index) =>
+            growthPercentiles.map((percentile) => (
+              <text
+                key={`${index}-${percentile}`}
+                x={right + 6}
+                y={
+                  y(percentileValue(rows.at(-1)!, percentile, "percentiles")) +
+                  4
+                }
+                className="growth-centile-label"
+              >
+                P{percentile}
+              </text>
+            )),
+          )}
         {age >= xMin && age <= xMax && (
           <line
             x1={x(age)}
@@ -210,21 +317,61 @@ export function GrowthPlot({
             .map((p, i) => `${i ? "L" : "M"}${x(p.age)},${y(p.value)}`)
             .join(" ")}
         />
+        {showTransition && (
+          <g
+            className="growth-reference-transition"
+            data-tooltip={`${transitionTitle}: ${transitionExplanation}`}
+            aria-hidden="true"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <line
+              data-growth-transition="24"
+              x1={x(24)}
+              x2={x(24)}
+              y1={top + 26}
+              y2={bottom}
+            />
+            <rect
+              x={x(24) - 5}
+              y={top + 26}
+              width={10}
+              height={bottom - top - 26}
+              fill="transparent"
+            />
+            <g className="growth-transition-label">
+              <rect
+                x={transitionLabelX - 48}
+                y={top}
+                width={96}
+                height={24}
+                rx={6}
+              />
+              <text x={transitionLabelX} y={top + 16} textAnchor="middle">
+                {ar ? "24 شهرًا" : "24 months"}
+              </text>
+            </g>
+          </g>
+        )}
         {visible.map((p) => (
           <circle
             key={p.visitId}
             cx={x(p.age)}
             cy={y(p.value)}
-            r={p.visitId === currentVisitId ? 6 : 5}
-            className={
-              p.visitId === currentVisitId
-                ? "growth-point growth-current"
-                : "growth-point"
+            r={
+              p.visitId === selectedVisitId
+                ? 8
+                : p.visitId === currentVisitId
+                  ? 6
+                  : 5
             }
+            className={`growth-point${p.visitId === currentVisitId ? " growth-current" : ""}${p.visitId === selectedVisitId ? " growth-selected" : ""}${p.visitId === draftVisitId ? " growth-draft" : ""}`}
             data-growth-point={p.visitId}
             data-value={p.value}
+            data-selected={p.visitId === selectedVisitId}
+            data-draft={p.visitId === draftVisitId}
             tabIndex={0}
             role="button"
+            aria-pressed={p.visitId === selectedVisitId}
             aria-label={`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}
             data-tooltip={`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}
             onClick={(e) => {
@@ -242,9 +389,17 @@ export function GrowthPlot({
       </svg>
       <div className="growth-legend" dir="ltr">
         {growthPercentiles.map((p) => (
-          <span key={p}>P{p}</span>
+          <span key={p}>
+            <i data-legend-percentile={p} aria-hidden="true" />P{p}
+          </span>
         ))}
       </div>
+      {showTransition && (
+        <p className="growth-transition-note" id={transitionNoteId}>
+          <strong>{transitionTitle}</strong>
+          <span>{transitionExplanation}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -338,6 +493,16 @@ export function GrowthPanel({
     .sort((a, b) => Number(b.version) - Number(a.version))[0];
   return (
     <section className="growth-panel">
+      {dob && !history.loading && !history.hasMore && !history.error && (
+        <GrowthOverview
+          visits={rows}
+          dob={dob}
+          visit={current}
+          metric={metric}
+          onMetric={setMetric}
+          lang={lang}
+        />
+      )}
       <div className="growth-toolbar">
         <label className="field">
           <span>{ar ? "نوع القياس" : "Measurement"}</span>
@@ -477,6 +642,8 @@ function GrowthMeasurement({
   const [error, setError, reportError, inlineError] = useOperationFeedback();
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<GrowthPoint | null>(null);
+  const [range, setRange] = useState<GrowthRange>("age");
+  const [chartEditing, setChartEditing] = useState(false);
   const running = useRef(false);
   const mounted = useRef(true);
   const live = useRef(app);
@@ -508,6 +675,14 @@ function GrowthMeasurement({
         : "standing");
   const supported =
     age !== null && tables.some((t) => age >= t.min && age <= t.max);
+  const belowCdcBmiAge =
+    metric === "bmi" &&
+    age !== null &&
+    age < 24 &&
+    tables.some(
+      (table) =>
+        table.reference === "cdc" && table.metric === "bmi" && table.min === 24,
+    );
   const can = (permission: string) =>
     !!actor?.permissions.some((p) => p === "*" || p === permission);
   const access = measurementAccess(can, true);
@@ -585,6 +760,7 @@ function GrowthMeasurement({
   };
   const cancel = () => {
     delete drafts.current[key];
+    setChartEditing(false);
     setError("");
     reload();
     render((n) => n + 1);
@@ -618,6 +794,7 @@ function GrowthMeasurement({
         { "Idempotency-Key": draft.fields.requestKey },
       );
       if (drafts.current[key] === draft) delete drafts.current[key];
+      if (mounted.current) setChartEditing(false);
       if (mounted.current && live.current.actor?.id === draft.fields.owner)
         notify(ar ? "تم حفظ القياس." : "Measurement saved.");
       changed();
@@ -647,6 +824,12 @@ function GrowthMeasurement({
         .filter(Boolean),
     ),
   ].join(" / ");
+  const selectPoint = (point: GrowthPoint) => {
+    setSelected(point);
+    setChartEditing(false);
+    const bounds = chartBounds(tables, ageForChart, range);
+    if (point.age < bounds.xMin || point.age > bounds.xMax) setRange("all");
+  };
   return (
     <>
       <div className="growth-reference-note">
@@ -660,11 +843,57 @@ function GrowthMeasurement({
           {ar ? "القياسات المسجلة عبر الزيارات" : "Measurements across visits"}
         </span>
       </div>
+      <div className="growth-display-controls">
+        <label className="field">
+          <span>{ar ? "نطاق العرض" : "Display range"}</span>
+          <select
+            name="growthRange"
+            value={range}
+            onChange={(event) => setRange(event.target.value as typeof range)}
+          >
+            <option value="age">{ar ? "الفئة العمرية" : "Age range"}</option>
+            <option value="recent">
+              {ar ? "آخر 12 شهرًا" : "Recent 12 months"}
+            </option>
+            <option value="all">
+              {ar ? "المرجع كاملًا" : "Full reference"}
+            </option>
+          </select>
+        </label>
+        <div className="growth-chart-mode">
+          {visit && supported && unitCompatible && (
+            <button
+              type="button"
+              aria-pressed={chartEditing && allowed && !busy}
+              disabled={!allowed || !compatible || busy}
+              onClick={() => {
+                setChartEditing(!chartEditing);
+                setSelected(null);
+              }}
+            >
+              {ar ? "تعديل على المنحنى" : "Edit on chart"}
+            </button>
+          )}
+          <span>
+            {chartEditing && allowed && !busy
+              ? ar
+                ? "اضغط على المنحنى لمعاينة قيمة جديدة؛ لن تُحفظ إلا بعد الضغط على حفظ القياس."
+                : "Click the chart to preview a new value, then save the measurement."
+              : ar
+                ? "اختر نقطة أو صفًا لعرض تفاصيل القياس."
+                : "Select a point or a row to inspect its measurement."}
+          </span>
+        </div>
+      </div>
       {!supported && visit ? (
         <p role="status" className="muted">
-          {ar
-            ? "لا يتوفر هذا المنحنى لعمر المريض في المرجع المختار. اختر مرجعًا أو قياسًا آخر."
-            : "This chart is unavailable for the patient's age in this reference. Choose another reference or measurement."}
+          {belowCdcBmiAge
+            ? ar
+              ? "لا يتوفر منحنى CDC لمؤشر كتلة الجسم لهذا العمر؛ يبدأ هذا المرجع عند 24 شهرًا (سنتين)."
+              : "The CDC BMI chart is unavailable for the patient's age; this reference starts at 24 months (two years)."
+            : ar
+              ? "لا يتوفر هذا المنحنى لعمر المريض في المرجع المختار. اختر مرجعًا أو قياسًا آخر."
+              : "This chart is unavailable for the patient's age in this reference. Choose another reference or measurement."}
         </p>
       ) : null}
       {tables.length > 0 && (
@@ -675,8 +904,11 @@ function GrowthMeasurement({
           age={ageForChart}
           metric={metric}
           lang={lang}
+          range={range}
+          selectedVisitId={detail?.visitId}
+          draftVisitId={draft ? visit?.id : undefined}
           onValue={
-            allowed && compatible && !busy
+            allowed && compatible && !busy && chartEditing
               ? (n) => setValue(String(n))
               : undefined
           }
@@ -696,8 +928,10 @@ function GrowthMeasurement({
           <bdi>
             {detail.value} {m.unit}
           </bdi>
+          {" · "}
+          {ar ? "العمر" : "Age"}: {growthAgeText(detail.age, lang)}
           {metric === "height"
-            ? ` · ${detail.posture === "recumbent" ? (ar ? "استلقاء" : "Lying") : ar ? "وقوف" : "Standing"}`
+            ? ` · ${detail.posture === "recumbent" ? (ar ? "مستلقي" : "Lying") : detail.posture === "standing" ? (ar ? "واقف" : "Standing") : ar ? "الوضعية غير مسجلة" : "Posture not recorded"}`
             : ""}
         </p>
       )}
@@ -709,81 +943,105 @@ function GrowthMeasurement({
         </p>
       )}
       {visit && supported && unitCompatible && (
-        <form
-          className="growth-editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <label className="field">
+        <div className="growth-encounter-editor">
+          <div className="growth-editor-heading">
+            <h3>
+              {ar ? "قياس الزيارة المختارة" : "Selected visit measurement"}
+            </h3>
             <span>
-              {m[ar ? "ar" : "en"]} · {m.unit}
+              {ar ? "المحفوظ" : "Saved"}:{" "}
+              {observation ? (
+                <bdi>
+                  {observation.value} {m.unit}
+                </bdi>
+              ) : ar ? (
+                "غير مسجل"
+              ) : (
+                "Not recorded"
+              )}
             </span>
-            <input
-              placeholder={fieldPlaceholder(m[ar ? "ar" : "en"], "number")}
-              name="growthValue"
-              lang="en"
-              type="number"
-              inputMode="decimal"
-              step={m.step}
-              min={m.step}
-              max={
-                metric === "weight"
-                  ? 300
-                  : metric === "height"
-                    ? 250
-                    : undefined
-              }
-              value={value}
-              disabled={!allowed || busy}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
-          {metric === "height" && (
-            <label className="field">
-              <span>{ar ? "طريقة قياس الطول" : "Measurement posture"}</span>
-              <select
-                aria-label={ar ? "طريقة قياس الطول" : "Measurement posture"}
-                value={posture}
-                disabled={!allowed || busy}
-                onChange={(e) => setValue(value, e.target.value)}
-              >
-                <option value="" disabled>
-                  {ar ? "اختر طريقة القياس" : "Choose measurement posture"}
-                </option>
-                <option value="recumbent">{ar ? "استلقاء" : "Lying"}</option>
-                <option value="standing">{ar ? "وقوف" : "Standing"}</option>
-              </select>
-            </label>
-          )}
-          <span className="growth-measured-at">{date(measuredAt, lang)}</span>
-          <div className="growth-actions">
-            <ActionButton
-              busy={busy}
-              action="save"
-              className="primary"
-              type="submit"
-              disabled={!allowed || !draft || !valid || !postureValid || busy}
-            >
-              {busy
-                ? ar
-                  ? "جارٍ الحفظ…"
-                  : "Saving…"
-                : ar
-                  ? "حفظ القياس"
-                  : "Save measurement"}
-            </ActionButton>
-            <ActionButton
-              action="cancel"
-              type="button"
-              disabled={!draft || busy}
-              onClick={cancel}
-            >
-              {ar ? "إلغاء" : "Cancel"}
-            </ActionButton>
+            {draft && (
+              <strong className="growth-preview-label" role="status">
+                {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
+              </strong>
+            )}
           </div>
-        </form>
+          <form
+            className="growth-editor"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <label className="field">
+              <span>
+                {m[ar ? "ar" : "en"]} · {m.unit}
+              </span>
+              <input
+                placeholder={fieldPlaceholder(m[ar ? "ar" : "en"], "number")}
+                name="growthValue"
+                lang="en"
+                type="number"
+                inputMode="decimal"
+                step={m.step}
+                min={m.step}
+                max={
+                  metric === "weight"
+                    ? 300
+                    : metric === "height"
+                      ? 250
+                      : undefined
+                }
+                value={value}
+                disabled={!allowed || busy}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </label>
+            {metric === "height" && (
+              <label className="field">
+                <span>{ar ? "وضع قياس الطول" : "Measurement posture"}</span>
+                <select
+                  aria-label={ar ? "وضع قياس الطول" : "Measurement posture"}
+                  value={posture}
+                  disabled={!allowed || busy}
+                  onChange={(e) => setValue(value, e.target.value)}
+                >
+                  <option value="" disabled>
+                    {ar ? "اختر طريقة القياس" : "Choose measurement posture"}
+                  </option>
+                  <option value="recumbent">{ar ? "مستلقي" : "Lying"}</option>
+                  <option value="standing">{ar ? "واقف" : "Standing"}</option>
+                </select>
+              </label>
+            )}
+            <span className="growth-measured-at">{date(measuredAt, lang)}</span>
+            <div className="growth-actions">
+              <ActionButton
+                busy={busy}
+                action="save"
+                className="primary"
+                type="submit"
+                disabled={!allowed || !draft || !valid || !postureValid || busy}
+              >
+                {busy
+                  ? ar
+                    ? "جارٍ الحفظ…"
+                    : "Saving…"
+                  : ar
+                    ? "حفظ القياس"
+                    : "Save measurement"}
+              </ActionButton>
+              <ActionButton
+                action="cancel"
+                type="button"
+                disabled={!draft || busy}
+                onClick={cancel}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </ActionButton>
+            </div>
+          </form>
+        </div>
       )}
       {stale && (
         <p role="alert">
@@ -809,6 +1067,16 @@ function GrowthMeasurement({
         </p>
       )}
       {inlineError && <p role="alert">{inlineError}</p>}
+      <GrowthHistory
+        points={points}
+        metric={metric}
+        tables={tables}
+        currentVisitId={visit?.id}
+        selectedVisitId={detail?.visitId}
+        draftVisitId={draft ? visit?.id : undefined}
+        lang={lang}
+        onSelect={selectPoint}
+      />
     </>
   );
 }

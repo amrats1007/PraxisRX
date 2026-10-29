@@ -183,13 +183,21 @@ for (const { lang, width, theme } of [
           id: "v1",
           patientId: "p1",
           arrivedAt: "2026-10-25T09:45:00Z",
-          observations: { height: { value: 50, unit: "cm" } },
+          observations: {
+            height: { value: 50, unit: "cm", posture: "standing" },
+          },
         },
         {
           id: "v2",
           patientId: "p1",
           arrivedAt: "2026-10-26T06:40:00Z",
-          observations: { height: { value: 60, unit: "cm" } },
+          observations: {
+            height: {
+              value: 60,
+              unit: "cm",
+              posture: theme === "light" ? "recumbent" : "lying",
+            },
+          },
         },
         {
           id: "v3",
@@ -221,6 +229,32 @@ for (const { lang, width, theme } of [
     await expect(
       page.locator(".measurement-comparison-content"),
     ).toHaveAttribute("aria-busy", "false");
+    const grid = page.locator(".measurement-comparison-grid");
+    await expect(
+      grid.locator('tr[data-visit-id="v1"]').getByRole("img", {
+        name:
+          lang === "ar"
+            ? "وضع قياس الطول: واقف"
+            : "Height measurement position: Standing",
+        exact: true,
+      }),
+    ).toHaveCount(1);
+    await expect(
+      grid.locator('tr[data-visit-id="v2"]').getByRole("img", {
+        name:
+          lang === "ar"
+            ? "وضع قياس الطول: مستلقي"
+            : "Height measurement position: Lying",
+        exact: true,
+      }),
+    ).toHaveCount(1);
+    await expect(
+      grid.locator('tr[data-visit-id="v3"]').getByRole("img"),
+    ).toHaveCount(0);
+    if (width === 1440)
+      await grid.screenshot({
+        path: testInfo.outputPath(`posture-${lang}-${theme}.png`),
+      });
     await page
       .locator(".measurement-comparison-chart-controls select")
       .first()

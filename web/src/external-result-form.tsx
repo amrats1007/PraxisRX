@@ -4,7 +4,7 @@ import { RequiredMark } from "./required-mark";
 import { useState, useRef, useEffect } from "react";
 import { Upload } from "lucide-react";
 import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
-import { ResultAttachment } from "./result-attachment";
+import { ClinicalExternalResult } from "./clinical-external-result";
 import { fileDate } from "./patient-file-date";
 import { useApplicationGate } from "./application-access";
 import { api, download, field, parse, type Row } from "./api";
@@ -298,170 +298,110 @@ export function ExternalResultCard({
       : value && Object.keys(value).length
         ? JSON.stringify(value, null, 2)
         : "";
+  if (strip)
+    return (
+      <State resource={r}>
+        {x && (
+          <ResultHistoryCard
+            title={x.name}
+            compact
+            clinical={clinical}
+            external
+            visitSymbol="<"
+            status={
+              x.status === "superseded"
+                ? resultStatusLabel(x.status, ar)
+                : undefined
+            }
+            defaultOpen={correctionRecovery || uploadRecovery}
+            meta={
+              <span className="external-result-summary">
+                <span>
+                  {ar ? "الفئة: " : "Category: "}
+                  <bdi dir="auto">
+                    {investigationCategoryLabel(x.category, ar)}
+                  </bdi>
+                </span>
+                <span>
+                  {ar ? "تاريخ الفحص: " : "Test date: "}
+                  <bdi dir="ltr">{x.testDate ? fileDate(x.testDate) : "—"}</bdi>
+                </span>
+                <span>
+                  {ar ? "جهة الفحص: " : "Provider: "}
+                  <bdi dir="auto">{x.provider || "—"}</bdi>
+                </span>
+                <span>
+                  {ar ? "مصدر النتيجة: " : "Result source: "}
+                  <bdi dir="auto">{x.source || "—"}</bdi>
+                </span>
+              </span>
+            }
+          >
+            <ClinicalExternalResult
+              key={x.id}
+              result={x}
+              guardian={guardian}
+              onSaved={() => r.reload()}
+            />
+          </ResultHistoryCard>
+        )}
+      </State>
+    );
   return (
     <State resource={r}>
       {x && (
         <ResultHistoryCard
           title={x.name}
-          compact={strip}
-          clinical={clinical}
+          compact={false}
           external
-          visitSymbol={strip ? ">" : undefined}
-          defaultOpen={correctionRecovery || uploadRecovery}
           status={
-            compact || clinical
-              ? resultStatusLabel(x.status, ar)
-              : ar
-                ? (
-                    {
-                      captured: "نتيجة محفوظة",
-                      superseded: "نتيجة سابقة لها تصحيح",
-                    } as Record<string, string>
-                  )[x.status] || x.status
-                : x.status
+            ar
+              ? (
+                  {
+                    captured: "نتيجة محفوظة",
+                    superseded: "نتيجة سابقة لها تصحيح",
+                  } as Record<string, string>
+                )[x.status] || x.status
+              : x.status
           }
-          meta={
-            strip ? (
-              <span className="external-result-summary">
-                <span>{investigationCategoryLabel(x.category, ar)}</span>
-                {x.testDate && <span>{fileDate(x.testDate)}</span>}
-                {x.source && (
-                  <span>
-                    {ar ? "المصدر: " : "Source: "}
-                    {x.source}
-                  </span>
-                )}
-                {x.provider && (
-                  <span>
-                    {ar ? "جهة الفحص: " : "Provider: "}
-                    {x.provider}
-                  </span>
-                )}
-                <span className="external-result-preview">
-                  <strong>{ar ? "النتيجة: " : "Result: "}</strong>
-                  {resultText || "—"}
-                </span>
-                {x.attachmentIds.length > 0 && (
-                  <span>
-                    {ar ? "المرفقات: " : "Attachments: "}
-                    {x.attachmentIds.length}
-                  </span>
-                )}
-              </span>
-            ) : (
-              [x.testDate, x.source, x.provider].filter(Boolean).join(" · ")
-            )
-          }
+          meta={[x.testDate, x.source, x.provider].filter(Boolean).join(" · ")}
         >
-          {strip ? (
-            <dl className="external-result-data">
-              {[
-                [ar ? "اسم الفحص" : "Test name", x.name],
-                [
-                  ar ? "فئة الفحص" : "Test category",
-                  investigationCategoryLabel(x.category, ar),
-                ],
-                [
-                  ar ? "تاريخ الفحص" : "Test date",
-                  x.testDate ? fileDate(x.testDate) : "—",
-                ],
-                [ar ? "مصدر النتيجة" : "Result source", x.source || "—"],
-                [ar ? "جهة الفحص" : "Provider", x.provider || "—"],
-                [
-                  ar ? "هوية المصدر الأصلية" : "Original source identity",
-                  receptionPatientReference(x) +
-                    (x.sourceId ? " · " + x.sourceId : ""),
-                ],
-              ].map(([label, detail]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd dir="auto">{detail}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className={clinical ? "clinical-result-origin" : undefined}>
-              {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
-              {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
-            </p>
-          )}
-          <pre
-            className={
-              clinical
-                ? "preserve-lines clinical-result-text"
-                : "preserve-lines"
-            }
-          >
-            {resultText}
-          </pre>
-          {strip && x.attachmentIds.length > 0 && (
-            <section
-              className="external-result-attachments"
-              aria-label={ar ? "المرفقات" : "Attachments"}
-            >
-              <h5>{ar ? "المرفقات" : "Attachments"}</h5>
-              <ul>
-                {x.attachmentIds.map((file, index) => (
-                  <li key={file}>
-                    <ResultAttachment
-                      path={
-                        (guardian ? "/guardian" : "/staff") +
-                        "/attachments/" +
-                        encodeURIComponent(file)
-                      }
-                      label={(ar ? "مرفق " : "Attachment ") + (index + 1)}
-                      filename={"PraxisRX-result-" + file}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {!strip && (!clinical || x.attachmentIds.length > 0) && (
-            <p
-              className={clinical ? "clinical-result-document-hint" : undefined}
-            >
-              {ar
-                ? "المستند المرفوع هو تقرير النتيجة"
-                : "The uploaded document is the result report"}
-            </p>
-          )}
-          {((!strip && x.attachmentIds.length > 0) || mayCorrect) && (
+          <p>
+            {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
+            {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
+          </p>
+          <pre className="preserve-lines">{resultText}</pre>
+          <p>
+            {ar
+              ? "المستند المرفوع هو تقرير النتيجة"
+              : "The uploaded document is the result report"}
+          </p>
+          {(x.attachmentIds.length > 0 || mayCorrect) && (
             <div className="form-actions">
-              {!strip &&
-                x.attachmentIds.map((file) => (
-                  <button
-                    key={file}
-                    onClick={() =>
-                      download(
-                        (guardian ? "/guardian" : "/staff") +
-                          "/attachments/" +
-                          file,
-                        "PraxisRX-result-" + file,
-                      ).catch((e) => notify(e.message, true))
-                    }
-                  >
-                    {ar
-                      ? "عرض / تنزيل المستند الأصلي"
-                      : "View / download original document"}{" "}
-                    · {file}
-                  </button>
-                ))}
+              {x.attachmentIds.map((file) => (
+                <button
+                  key={file}
+                  onClick={() =>
+                    download(
+                      (guardian ? "/guardian" : "/staff") +
+                        "/attachments/" +
+                        file,
+                      "PraxisRX-result-" + file,
+                    ).catch((e) => notify(e.message, true))
+                  }
+                >
+                  {ar
+                    ? "عرض / تنزيل المستند الأصلي"
+                    : "View / download original document"}{" "}
+                  · {file}
+                </button>
+              ))}
               {mayCorrect && (
                 <button
-                  className={clinical ? "clinical-result-correct" : undefined}
                   aria-expanded={correct || correctionRecovery}
                   onClick={() => setCorrect((v) => !v)}
                 >
-                  {clinical &&
-                  !String(x.result?.text || "").trim() &&
-                  !Object.keys(x.result || {}).some((key) => key !== "text")
-                    ? ar
-                      ? "إدخال النتيجة"
-                      : "Enter result"
-                    : ar
-                      ? "تصحيح النتيجة"
-                      : "Correct external result"}
+                  {ar ? "تصحيح النتيجة" : "Correct external result"}
                 </button>
               )}
             </div>
@@ -484,7 +424,6 @@ export function ExternalResultCard({
             (can("results.capture") || can("results.create")) &&
             (x.status === "captured" || uploadRecovery) && (
               <ResultUpload
-                compact={compact || clinical}
                 patientId={x.patientId}
                 visitId={x.visitId}
                 externalResultId={x.id}
@@ -615,7 +554,8 @@ export function ResultUpload({
   const uploadButton = (
     <ActionButton
       busy={busy}
-      action="save"
+      action="upload"
+      primary
       disabled={
         busy ||
         !!unresolved ||

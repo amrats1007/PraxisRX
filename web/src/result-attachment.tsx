@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Download, Eye, LoaderCircle, Trash2 } from "lucide-react";
 import { download, fileBlob } from "./api";
 import Modal from "./modal";
 import { useApp } from "./ui";
@@ -10,14 +11,22 @@ export function ResultAttachment({
   label,
   filename,
   previewLabel,
+  iconOnly = false,
+  onDelete,
+  deleteDisabled = false,
 }: {
   path: string;
   label: string;
   filename: string;
   previewLabel?: string;
+  iconOnly?: boolean;
+  onDelete?: () => void;
+  deleteDisabled?: boolean;
 }) {
   const { lang, notify } = useApp(),
     ar = lang === "ar";
+  const viewLabel = previewLabel || (ar ? "عرض" : "View");
+  const downloadLabel = ar ? "تنزيل" : "Download";
   const [preview, setPreview] = useState<{ url: string; type: string } | null>(
     null,
   );
@@ -55,26 +64,52 @@ export function ResultAttachment({
   return (
     <>
       <bdi dir="auto">{label}</bdi>
-      <div className="result-attachment-actions">
+      <div
+        className="result-attachment-actions"
+        data-icon-only={iconOnly || undefined}
+      >
         <button
           ref={viewButton}
           type="button"
           disabled={loading}
           aria-busy={loading || undefined}
+          aria-label={viewLabel}
+          data-tooltip={iconOnly ? viewLabel : undefined}
           onClick={() => void view()}
         >
-          {previewLabel || (ar ? "عرض" : "View")}
+          {iconOnly ? (
+            loading ? (
+              <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            ) : (
+              <Eye size={18} aria-hidden="true" />
+            )
+          ) : (
+            viewLabel
+          )}
         </button>
         <button
           type="button"
+          aria-label={downloadLabel}
+          data-tooltip={iconOnly ? downloadLabel : undefined}
           onClick={() =>
             void download(path, filename).catch((failure) =>
               notify((failure as Error).message, true),
             )
           }
         >
-          {ar ? "تنزيل" : "Download"}
+          {iconOnly ? <Download size={18} aria-hidden="true" /> : downloadLabel}
         </button>
+        {onDelete && (
+          <button
+            type="button"
+            aria-label={ar ? "حذف المرفق" : "Delete attachment"}
+            data-tooltip={ar ? "حذف المرفق" : "Delete attachment"}
+            disabled={deleteDisabled || loading}
+            onClick={onDelete}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {preview && (
         <Modal
@@ -88,14 +123,6 @@ export function ResultAttachment({
           ) : preview.type === "application/pdf" ? (
             <iframe src={preview.url} title={label} />
           ) : null}
-          <p>
-            {ar
-              ? "إذا لم تظهر المعاينة، يمكنك تنزيل المرفق لفتحه على جهازك."
-              : "If the preview is unavailable, download the attachment to open it on your device."}
-          </p>
-          <a href={preview.url} download={filename}>
-            {ar ? "تنزيل المرفق" : "Download attachment"}
-          </a>
         </Modal>
       )}
     </>

@@ -2,6 +2,7 @@ import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
+import { CalendarX2, RotateCcw } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
 import { PatientName } from "./patient-name";
@@ -187,7 +188,14 @@ export function ReceptionAppointmentCancel({
           <div className="reception-preparation-save-action">
             <ActionButton
               busy={busy}
-              action="save"
+              action="cancel"
+              icon={
+                uncertain ? (
+                  <RotateCcw size={17} aria-hidden="true" />
+                ) : (
+                  <CalendarX2 size={17} aria-hidden="true" />
+                )
+              }
               type="submit"
               form="reception-cancel-booking-form"
               className="primary"

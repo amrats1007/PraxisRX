@@ -103,6 +103,11 @@ test("late arrival keeps the original appointment and version without requesting
   await expect(
     page.getByLabel("Late arrival reason", { exact: true }),
   ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("button", { name: "Confirm arrival and queue", exact: true })
+      .locator("svg.lucide-user-check"),
+  ).toHaveCount(1);
   await page
     .getByRole("button", { name: "Confirm arrival and queue", exact: true })
     .click();

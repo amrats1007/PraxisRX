@@ -8,6 +8,9 @@ const verb =
 const clearSelection = /إلغاء (?:الكتم|التحديد|اختيار الصورة)/;
 const failures = [];
 let shared = 0;
+let sources = 0;
+let native = 0;
+let forms = 0;
 
 function scan(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -17,6 +20,7 @@ function scan(directory) {
       continue;
     }
     if (!file.endsWith(".tsx")) continue;
+    sources++;
     const source = ts.createSourceFile(
       file,
       readFileSync(file, "utf8"),
@@ -25,9 +29,35 @@ function scan(directory) {
       ts.ScriptKind.TSX,
     );
     function visit(node) {
+      const opening = ts.isJsxElement(node)
+        ? node.openingElement
+        : ts.isJsxSelfClosingElement(node)
+          ? node
+          : null;
+      if (opening) {
+        const tag = opening.tagName.getText(source);
+        if (tag === "ActionButton") shared++;
+        if (tag === "button") native++;
+        if (tag === "CommandForm") {
+          forms++;
+          const attributes = new Set(
+            opening.attributes.properties
+              .filter(ts.isJsxAttribute)
+              .map((attribute) => attribute.name.getText(source)),
+          );
+          if (
+            attributes.has("submitLabel") &&
+            !attributes.has("submitAction") &&
+            !attributes.has("submitIcon")
+          ) {
+            failures.push(
+              `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: custom submit labels require an explicit submitAction or submitIcon`,
+            );
+          }
+        }
+      }
       if (ts.isJsxElement(node)) {
         const tag = node.openingElement.tagName.getText(source);
-        if (tag === "ActionButton") shared++;
         if (tag === "button") {
           const label = node.children
             .map((child) => child.getText(source))
@@ -40,7 +70,17 @@ function scan(directory) {
           // A visit selector can contain status text such as "Open visit".
           const actionLabel =
             !ariaLabel || verb.test(ariaLabel.getText(source));
-          if (actionLabel && verb.test(label) && !clearSelection.test(label)) {
+          const modeToggle = node.openingElement.attributes.properties.some(
+            (attribute) =>
+              ts.isJsxAttribute(attribute) &&
+              attribute.name.getText(source) === "aria-pressed",
+          );
+          if (
+            actionLabel &&
+            !modeToggle &&
+            verb.test(label) &&
+            !clearSelection.test(label)
+          ) {
             failures.push(
               `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: use ActionButton for this action`,
             );
@@ -59,6 +99,6 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `Action button audit passed (${shared} shared action controls; no literal action labels bypass the shared component).`,
+    `Action button audit passed (${sources} TSX files; ${native} native buttons; ${shared} shared action controls; ${forms} command forms). Custom submit labels have explicit icon semantics and no literal action labels bypass the shared component.`,
   );
 }

@@ -1,18 +1,9 @@
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ShieldCheck } from "lucide-react";
-import { ActionButton } from "./action-button";
 import "./toast.css";
 
-export function Toast({
-  message,
-  error,
-  onClose,
-}: {
-  message: string;
-  error: boolean;
-  onClose: () => void;
-}) {
+export function Toast({ message, error }: { message: string; error: boolean }) {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const update = () => {
@@ -40,12 +31,6 @@ export function Toast({
       >
         {error ? <ShieldCheck size={20} /> : <Check size={20} />}
         <span>{message}</span>
-        <ActionButton
-          action="close"
-          iconOnly
-          onClick={onClose}
-          aria-label="Close"
-        />
       </div>,
       target,
     )

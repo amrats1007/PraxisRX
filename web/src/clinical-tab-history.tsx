@@ -24,6 +24,7 @@ import {
 import { Attachments } from "./communication";
 import { Badge, State, useApp, useResource } from "./ui";
 import { LocalizedDateTime } from "./localized-date-time";
+import { fileDate } from "./patient-file-date";
 import {
   formattedMeasurementResult,
   hasMeasurementValue,
@@ -34,7 +35,6 @@ import {
   clinicalHistoryEntries,
   clinicalHistoryKinds,
   clinicalHistoryRecordedAt,
-  clinicalHistorySummaryFields,
   currentHistoryRecords,
   historyMeasurements,
   type ClinicalHistoryEntry,
@@ -97,18 +97,13 @@ export function ClinicalTabHistory({
   ordersResource: HistoryResource;
   allVisits?: boolean;
 }) {
-  const { lang, t } = useApp();
+  const { lang } = useApp();
   const ar = lang === "ar";
   const [selected, setSelected] = useState<ClinicalHistoryEntry | null>(null);
   const kinds = clinicalHistoryKinds[tab];
   const visitBased = tab === "visitIntake" || tab === "growth";
   const intakeFields = useResource<Row>(
     visitBased ? "/staff/reception/intake-settings" : null,
-  );
-  const diagnosisCatalog = useResource<Row>(
-    tab === "diagnosis"
-      ? "/staff/clinical-master-data?includeInactiveDiagnoses=true"
-      : null,
   );
   const records = useResource<Row[]>(
     kinds?.length
@@ -140,83 +135,30 @@ export function ClinicalTabHistory({
   const hasMoreHistory = visitBased
     ? visitResource.hasMore
     : records.hasMore || (tab === "test" && ordersResource.hasMore);
-  const strip = (entry: ClinicalHistoryEntry) => {
-    const recordedAt = clinicalHistoryRecordedAt(entry, tab);
-    const summaryFields = clinicalHistorySummaryFields(
-      entry,
-      tab,
-      ar,
-      intakeFields.data?.fields || [],
-      Array.isArray(diagnosisCatalog.data?.value?.diagnoses)
-        ? diagnosisCatalog.data.value.diagnoses
-        : [],
-    );
-    return (
-      <article
-        key={entry.id}
-        className={`clinical-history-strip${tab === "followup" ? " clinical-history-strip-followup" : tab === "diagnosis" ? " clinical-history-strip-diagnosis" : ""}`}
-        data-visit-id={entry.visitId}
+  const strip = (entry: ClinicalHistoryEntry) => (
+    <article
+      key={entry.id}
+      className="clinical-history-strip"
+      data-visit-id={entry.visitId}
+    >
+      <span className="clinical-history-date">
+        <CalendarDays size={16} aria-hidden="true" />
+        <time dateTime={entry.date || undefined} dir="ltr">
+          {fileDate(entry.date)}
+        </time>
+      </span>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setSelected(entry);
+        }}
       >
-        <span
-          className="clinical-history-date"
-          data-tooltip={
-            recordedAt ? undefined : ar ? "وقت الزيارة" : "Visit time"
-          }
-          aria-description={
-            recordedAt ? undefined : ar ? "وقت الزيارة" : "Visit time"
-          }
-        >
-          <CalendarDays size={16} aria-hidden="true" />
-          <LocalizedDateTime value={recordedAt || entry.date} lang={lang} />
-        </span>
-        {tab === "followup" ? (
-          <div className="clinical-history-strip-data clinical-history-followup-data">
-            {currentHistoryRecords(entry.records).map((record) => (
-              <PatientRecordBody key={record.id} record={record} />
-            ))}
-          </div>
-        ) : (
-          <div className="clinical-history-strip-data">
-            {summaryFields.length ? (
-              <dl>
-                {summaryFields.map((field, index) => (
-                  <div
-                    key={`${field.key}-${index}`}
-                    className={
-                      field.value.includes("\n")
-                        ? "clinical-history-strip-field-wide"
-                        : undefined
-                    }
-                  >
-                    <dt>{field.label || t(field.key)}</dt>
-                    <dd>
-                      <bdi dir="auto">{field.value}</bdi>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="muted">
-                {ar
-                  ? "بيانات مسجلة — عرض التفاصيل"
-                  : "Recorded data — view details"}
-              </p>
-            )}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.currentTarget.focus({ preventScroll: true });
-            setSelected(entry);
-          }}
-        >
-          <Eye size={16} aria-hidden="true" />
-          {ar ? "عرض التفاصيل" : "View details"}
-        </button>
-      </article>
-    );
-  };
+        <Eye size={16} aria-hidden="true" />
+        {ar ? "عرض التفاصيل" : "View details"}
+      </button>
+    </article>
+  );
   return (
     <div className="clinical-history-section">
       <section className="clinical-previous-visits" aria-label={title}>

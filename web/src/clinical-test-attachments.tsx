@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { type Row } from "./api";
 import { ResultAttachment } from "./result-attachment";
-import { useApplicationGate } from "./application-access";
+import {
+  useApplicationGate,
+  useApplicationOperation,
+} from "./application-access";
 import { emptyDataText } from "./i18n";
 import { makeReceptionAttempt, runReceptionAttempt } from "./reception-command";
 import type { CommandAttempt } from "./reception-state";
@@ -21,30 +24,46 @@ const acceptedTypes = [
 export function useClinicalTestAttachments({
   patientId,
   testOrderId,
+  externalResultId,
+  attachmentIds,
   enabled,
   guardian = false,
   readOnly = false,
+  showEmpty = false,
+  editing = false,
+  canDelete = false,
 }: {
   patientId: string;
-  testOrderId: string;
+  testOrderId?: string;
+  externalResultId?: string;
+  attachmentIds?: string[];
   enabled: boolean;
   guardian?: boolean;
   readOnly?: boolean;
+  showEmpty?: boolean;
+  editing?: boolean;
+  canDelete?: boolean;
 }) {
   const app = useApp(),
     { actor, lang, online } = app;
   const ar = lang === "ar";
   const writable = useApplicationGate();
+  const deletionAllowed = useApplicationOperation(
+    "attachments.delete",
+    "attachments",
+  );
   const prefix = guardian ? "/guardian" : "/staff";
   const files = useResource<Row[]>(
     enabled
-      ? `${prefix}/attachments?patientId=${encodeURIComponent(patientId)}&testOrderId=${encodeURIComponent(testOrderId)}`
+      ? `${prefix}/attachments?patientId=${encodeURIComponent(patientId)}${testOrderId ? `&testOrderId=${encodeURIComponent(testOrderId)}` : ""}`
       : null,
   );
   const [queue, setQueue] = useState<PendingFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError, reportError, inlineError] = useOperationFeedback();
   const pending = useRef<PendingFile[]>([]);
+  const removals = useRef<{ id: string; attempt?: CommandAttempt }[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
   const running = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
@@ -93,6 +112,12 @@ export function useClinicalTestAttachments({
         ? ar
           ? "رفع المرفقات غير متاح حاليًا."
           : "Attachment upload is not currently available."
+        : "") ||
+      (removals.current.some((item) => item.attempt?.status !== "confirmed") &&
+      (!deletionAllowed || !canDelete || !online || !writable("attachments"))
+        ? ar
+          ? "حذف المرفقات غير متاح حاليًا."
+          : "Attachment deletion is not currently available."
         : "");
     if (issue) {
       const failure = new Error(issue);
@@ -101,7 +126,51 @@ export function useClinicalTestAttachments({
     }
     setError("");
   };
-  const upload = async (onConfirmed: () => void, uncertainOnly = false) => {
+  const remove = async (onConfirmed: () => void) => {
+    validate();
+    const selected = removals.current.filter(
+      (item) => item.attempt?.status !== "confirmed",
+    );
+    if (!selected.length) return;
+    if (running.current)
+      throw new Error(
+        ar ? "جارٍ حفظ المرفقات." : "Attachments are being saved.",
+      );
+    running.current = true;
+    setBusy(true);
+    try {
+      for (const item of selected) {
+        if (
+          !mounted.current ||
+          live.current.actor?.id !== owner ||
+          !live.current.online ||
+          !deletionAllowed ||
+          !writable("attachments")
+        )
+          throw new Error(
+            ar
+              ? "حذف المرفقات غير متاح حاليًا."
+              : "Attachment deletion is not currently available.",
+          );
+        item.attempt ??= makeReceptionAttempt(
+          `/staff/attachments/${encodeURIComponent(item.id)}/remove`,
+          "POST",
+          { patientId, testOrderId, externalResultId },
+        );
+        await runReceptionAttempt(item.attempt);
+        onConfirmed();
+        files.reload();
+      }
+    } finally {
+      running.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const upload = async (
+    onConfirmed: () => void,
+    uncertainOnly = false,
+    targetExternalResultId = externalResultId,
+  ) => {
     validate();
     const selected = pending.current.filter(
       (item) => !uncertainOnly || item.attempt?.status === "uncertain",
@@ -124,6 +193,7 @@ export function useClinicalTestAttachments({
         item.attempt ??= makeReceptionAttempt("/staff/attachments", "POST", {
           patientId,
           testOrderId,
+          externalResultId: targetExternalResultId,
           uploadFile: item.file,
           fileName: item.file.name,
           fileType: item.file.type,
@@ -151,10 +221,15 @@ export function useClinicalTestAttachments({
   const clear = () => {
     if (
       running.current ||
-      pending.current.some((item) => item.attempt?.status === "uncertain")
+      pending.current.some((item) => item.attempt?.status === "uncertain") ||
+      removals.current.some((item) => item.attempt?.status === "uncertain")
     )
       return;
     pending.current = [];
+    removals.current = removals.current.filter(
+      (item) => item.attempt?.status === "confirmed",
+    );
+    setRemoved(removals.current.map((item) => item.id));
     setQueue([]);
     setError("");
     if (input.current) {
@@ -162,29 +237,50 @@ export function useClinicalTestAttachments({
       input.current.setCustomValidity("");
     }
   };
-  const uploadedFiles = (files.data || []).filter(
-    (file) => file.patientId === patientId && file.testOrderId === testOrderId,
-  );
+  const uploadedFiles = externalResultId
+    ? (attachmentIds || []).map(
+        (id, index) =>
+          (files.data || []).find(
+            (file) => file.id === id && file.patientId === patientId,
+          ) || { id, name: (ar ? "مرفق " : "Attachment ") + (index + 1) },
+      )
+    : (files.data || []).filter(
+        (file) =>
+          file.patientId === patientId && file.testOrderId === testOrderId,
+      );
   const uncertain = queue.some((item) => item.attempt?.status === "uncertain");
   const list = enabled && (
     <State resource={files}>
       {!!uploadedFiles.length && (
         <ul className="clinical-test-attachment-list">
-          {uploadedFiles.map((file) => (
-            <li key={file.id}>
-              <ResultAttachment
-                path={`${prefix}/attachments/${encodeURIComponent(file.id)}`}
-                filename={file.name}
-                label={file.name}
-                previewLabel={ar ? "معاينة" : "Preview"}
-              />
-            </li>
-          ))}
+          {uploadedFiles
+            .filter((file) => !removed.includes(file.id))
+            .map((file) => (
+              <li key={file.id}>
+                <ResultAttachment
+                  path={`${prefix}/attachments/${encodeURIComponent(file.id)}`}
+                  filename={file.name}
+                  label={file.name}
+                  previewLabel={ar ? "معاينة" : "Preview"}
+                  iconOnly
+                  onDelete={
+                    editing && canDelete && deletionAllowed && !guardian
+                      ? () => {
+                          removals.current.push({ id: file.id });
+                          setRemoved(removals.current.map((item) => item.id));
+                        }
+                      : undefined
+                  }
+                  deleteDisabled={busy || !online || !writable("attachments")}
+                />
+              </li>
+            ))}
         </ul>
       )}
-      {!mayUpload && !uploadedFiles.length && (
-        <p className="muted">{emptyDataText(ar, "attachmentFiles")}</p>
-      )}
+      {(showEmpty || !mayUpload) &&
+        !uploadedFiles.some((file) => !removed.includes(file.id)) && (
+          <p className="muted">{emptyDataText(ar, "attachmentFiles")}</p>
+        )}
     </State>
   );
   const picker = mayUpload && (
@@ -242,10 +338,14 @@ export function useClinicalTestAttachments({
   return {
     hasPendingFiles: queue.length > 0,
     pendingFileCount: queue.length,
+    hasPendingRemovals: removals.current.some(
+      (item) => item.attempt?.status !== "confirmed",
+    ),
     picker,
     list,
     validate,
     upload,
+    remove,
     clear,
     reconcile: (onConfirmed: () => void) => upload(onConfirmed, true),
   };

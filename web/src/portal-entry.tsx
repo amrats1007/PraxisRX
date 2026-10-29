@@ -185,6 +185,7 @@ export function PortalEntry({
             </div>
           </div>
           <CommandForm
+            submitAction="login"
             reset={false}
             notifySuccess={false}
             submitLabel={t("login")}

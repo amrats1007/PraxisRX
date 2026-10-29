@@ -477,6 +477,7 @@ export function PrintLayouts() {
                     : "Print a test at actual size and check it on the prescription paper, then publish the layout. It will be selected automatically for new prescriptions."}
                 </p>
                 <CommandForm
+                  submitAction="publish"
                   key={`${selected.id}:${selected.version}`}
                   submitLabel={
                     ar

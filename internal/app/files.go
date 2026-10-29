@@ -36,6 +36,7 @@ type Attachment struct {
 }
 
 func (a *App) registerFiles() {
+	a.mux.Handle("POST /api/v1/staff/attachments/{id}/remove", a.Auth.Middleware("attachments.delete", a.removeResultAttachment))
 	for _, p := range []string{"staff", "guardian"} {
 		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.attachments))
 		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload", a.upload))

@@ -366,6 +366,10 @@ test("external result creation permits document upload and keeps earlier externa
   });
   await card
     .getByRole("button", { name: "Upload result document", exact: true })
+    .locator("svg.lucide-upload")
+    .waitFor();
+  await card
+    .getByRole("button", { name: "Upload result document", exact: true })
     .click();
   await expect
     .poll(() => writes.filter((x) => x.path.endsWith("/attachments")).length)

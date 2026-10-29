@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { cloneGrowthReference } from "../src/growth-standards-model";
 
 test.use({ serviceWorkers: "block" });
 
@@ -18,6 +19,7 @@ async function growthFixture(
     defaultMetric: "weight",
     references: [],
   },
+  theme = "light",
 ) {
   await serveRegistrationBuild(page);
   const fixture = await receptionFixture(page, {
@@ -25,6 +27,7 @@ async function growthFixture(
     role: "doctor",
     path: "/staff/clinical",
     lang,
+    theme,
   });
   await page.route("**/api/v1/staff/growth-standards", (route) =>
     route.fulfill({
@@ -142,6 +145,12 @@ async function growthFixture(
       current = { ...current, ...patch };
       fixture.pushEvent("visit.observations");
     },
+    updatePrevious: (visitId: string, patch: any) => {
+      const index = previous.findIndex((visit) => visit.id === visitId);
+      if (index < 0) throw new Error(`Unknown synthetic visit: ${visitId}`);
+      previous[index] = { ...previous[index], ...patch };
+      fixture.pushEvent("visit.observations");
+    },
     nextVisit: () => {
       previous.unshift({ ...current, status: "completed" });
       current = {
@@ -178,6 +187,200 @@ async function growthFixture(
     },
   };
 }
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} growth overview compares saved measurements while keeping draft previews separate`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang);
+    const panel = page.locator(".growth-panel");
+    const weight = panel.locator('[data-growth-metric="weight"]');
+    await expect(weight.locator(".growth-saved-value")).toHaveText("12");
+    await expect(weight.locator(".growth-overview-unit")).toHaveText("kg");
+    await expect(weight).toContainText(/\+2\s*kg/);
+    await expect(weight).toContainText("181");
+
+    await panel.locator('input[name="growthValue"]').fill("12.5");
+    await expect(weight.locator(".growth-saved-value")).toHaveText("12");
+    await expect(panel.locator(".growth-editor-heading")).toContainText(
+      lang === "ar" ? "معاينة غير محفوظة" : "Unsaved preview",
+    );
+    await expect(
+      panel.locator('[data-growth-point="growth-now"]'),
+    ).toHaveAttribute("data-value", "12.5");
+    expect(f.saved).toHaveLength(0);
+  });
+
+  test(`${lang} growth overview does not borrow an older value when the current visit has no measurement`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang);
+    const { weight: _weight, ...observations } = f.current().observations;
+    f.update({ version: 5, observations });
+    const panel = page.locator(".growth-panel");
+    const weight = panel.locator('[data-growth-metric="weight"]');
+    await expect(weight).toContainText(
+      /Not recorded|No measurement|غير مسجل|لم يُسجل/,
+    );
+    await expect(weight).not.toContainText(/10\s*kg/);
+    await expect(panel.locator('input[name="growthValue"]')).toHaveValue("");
+    await expect(
+      panel.locator('[data-growth-point="growth-before"]'),
+    ).toHaveAttribute("data-value", "10");
+    expect(f.saved).toHaveLength(0);
+  });
+
+  test(`${lang} chart inspection is read-only until chart editing is explicitly enabled`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang);
+    const panel = page.locator(".growth-panel");
+    const mode = panel.getByRole("button", {
+      name: lang === "ar" ? "تعديل على المنحنى" : "Edit on chart",
+      exact: true,
+    });
+    const svg = panel.locator(".growth-chart svg");
+    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    await svg.scrollIntoViewIfNeeded();
+    let box = (await svg.boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4);
+    await expect(panel.locator('input[name="growthValue"]')).toHaveValue("12");
+    expect(f.saved).toHaveLength(0);
+
+    await mode.click();
+    await expect(mode).toHaveAttribute("aria-pressed", "true");
+    await svg.scrollIntoViewIfNeeded();
+    box = (await svg.boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4);
+    await expect(panel.locator('input[name="growthValue"]')).not.toHaveValue(
+      "12",
+    );
+    await expect(
+      panel.locator('[data-growth-metric="weight"] .growth-saved-value'),
+    ).toHaveText("12");
+    expect(f.saved).toHaveLength(0);
+    await panel
+      .getByRole("button", {
+        name: lang === "ar" ? "إلغاء" : "Cancel",
+        exact: true,
+      })
+      .click();
+    await expect(panel.locator('input[name="growthValue"]')).toHaveValue("12");
+    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    expect(f.saved).toHaveLength(0);
+  });
+
+  test(`${lang} growth overview chart and history remain usable on wide and narrow screens`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(
+      page,
+      lang,
+      undefined,
+      undefined,
+      lang === "en" ? "dark" : "light",
+    );
+    const panel = page.locator(".growth-panel");
+    await expect(panel.locator(".growth-overview")).toBeVisible();
+    await expect(panel.locator(".growth-history table")).toBeVisible();
+    for (const viewport of [
+      { width: 1440, height: 1000, name: "wide" },
+      { width: 390, height: 844, name: "narrow" },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        )
+        .toBe(true);
+      await panel
+        .locator('button[data-growth-history-visit="growth-before"]')
+        .click();
+      await expect(
+        panel.locator('[data-growth-point="growth-before"]'),
+      ).toHaveAttribute("aria-pressed", "true");
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`growth-workspace-${lang}-${viewport.name}.png`),
+        fullPage: true,
+      });
+    }
+    expect(f.saved).toHaveLength(0);
+  });
+}
+
+test("growth history selection synchronizes chart points and reveals measurements outside the recent range", async ({
+  page,
+}) => {
+  const f = await growthFixture(page);
+  f.update({
+    version: 5,
+    arrivedAt: "2026-07-01T09:00:00Z",
+    observations: {
+      ...f.current().observations,
+      weight: { value: 12, unit: "kg", measuredAt: "2026-07-01T08:55:00Z" },
+    },
+  });
+  const panel = page.locator(".growth-panel");
+  const range = panel.locator('select[name="growthRange"]');
+  const older = panel.locator(
+    'button[data-growth-history-visit="growth-before"]',
+  );
+  const current = panel.locator(
+    'button[data-growth-history-visit="growth-now"]',
+  );
+  await expect(range).toHaveValue("age");
+  await expect(panel.locator("[data-growth-point]")).toHaveCount(2);
+  await range.selectOption("recent");
+  await expect(panel.locator('[data-growth-point="growth-now"]')).toBeVisible();
+  await expect(
+    panel.locator('[data-growth-point="growth-before"]'),
+  ).toHaveCount(0);
+
+  await older.click();
+  await expect(older).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    panel.locator('[data-growth-point="growth-before"]'),
+  ).toBeVisible();
+  await expect(
+    panel.locator('[data-growth-point="growth-before"]'),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    panel.locator('[data-growth-point="growth-before"]'),
+  ).toHaveAttribute("data-selected", "true");
+  await expect(current).toHaveAttribute("aria-pressed", "false");
+
+  await range.selectOption("all");
+  await expect(panel.locator("[data-growth-point]")).toHaveCount(2);
+  await panel.locator('[data-growth-point="growth-now"]').click();
+  await expect(current).toHaveAttribute("aria-pressed", "true");
+  await expect(older).toHaveAttribute("aria-pressed", "false");
+  await expect(panel.locator('input[name="growthValue"]')).toHaveValue("12");
+  expect(f.saved).toHaveLength(0);
+});
+
+test("selecting visible history measurements preserves the chosen chart range", async ({
+  page,
+}) => {
+  const f = await growthFixture(page);
+  const panel = page.locator(".growth-panel");
+  const range = panel.locator('select[name="growthRange"]');
+  const previous = panel.locator(
+    'button[data-growth-history-visit="growth-before"]',
+  );
+  await previous.click();
+  await expect(range).toHaveValue("age");
+  await range.selectOption("recent");
+  await previous.click();
+  await expect(range).toHaveValue("recent");
+  await expect(
+    panel.locator('[data-growth-point="growth-before"]'),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(f.saved).toHaveLength(0);
+});
 
 test("saved custom reference defaults plot entered centiles and switching references preserves the child's measurements", async ({
   page,
@@ -523,6 +726,46 @@ test("a historical height missing posture requires an explicit choice before cor
   expect(f.saved).toHaveLength(0);
 });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} height history details identify missing posture without changing the measurement`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang);
+    f.updatePrevious("growth-before", {
+      observations: {
+        weight: { value: 10, unit: "kg", measuredAt: "2025-01-01T09:00:00Z" },
+        height: { value: 75, unit: "cm", measuredAt: "2025-01-01T09:00:00Z" },
+      },
+    });
+    f.update({
+      version: 5,
+      observations: {
+        ...f.current().observations,
+        height: { value: 83, unit: "cm", measuredAt: "2025-07-01T08:55:00Z" },
+      },
+    });
+    const panel = page.locator(".growth-panel");
+    await panel.locator('select[name="growthMetric"]').selectOption("height");
+    for (const visitId of ["growth-before", "growth-now"]) {
+      const historyButton = panel.locator(
+        `button[data-growth-history-visit="${visitId}"]`,
+      );
+      const row = panel.locator(".growth-history tbody tr").filter({
+        has: page.locator(`button[data-growth-history-visit="${visitId}"]`),
+      });
+      await expect(row).toContainText(
+        lang === "ar" ? "غير مسجلة" : "Not recorded",
+      );
+      await historyButton.click();
+      await expect(panel.locator(".growth-point-details")).toContainText(
+        lang === "ar" ? "الوضعية غير مسجلة" : "Posture not recorded",
+      );
+    }
+    await expect(panel.locator('input[name="growthValue"]')).toHaveValue("83");
+    await expect(panel.locator(".growth-editor select")).toHaveValue("");
+    expect(f.saved).toHaveLength(0);
+  });
+
 test("a numeric height correction retains an explicitly recorded posture outside the chart convention", async ({
   page,
 }) => {
@@ -581,7 +824,10 @@ test("clicking the chart fixes age, previews the value and cancellation restores
   const f = await growthFixture(page, "ar");
   const panel = page.locator(".growth-panel");
   const current = panel.locator('[data-growth-point="growth-now"]');
-  const svg = panel.locator("svg");
+  const svg = panel.locator(".growth-chart svg");
+  await panel
+    .getByRole("button", { name: "تعديل على المنحنى", exact: true })
+    .click();
   await svg.scrollIntoViewIfNeeded();
   const agePosition = () =>
     current.evaluate((point) => {
@@ -656,6 +902,16 @@ test("a read-only doctor can inspect growth but cannot change observations", asy
   await expect(
     panel.getByRole("button", { name: "Save measurement", exact: true }),
   ).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "Edit on chart", exact: true }),
+  ).toBeDisabled();
+  await panel.locator('select[name="growthRange"]').selectOption("all");
+  await panel
+    .locator('button[data-growth-history-visit="growth-before"]')
+    .click();
+  await expect(
+    panel.locator('[data-growth-point="growth-before"]'),
+  ).toHaveAttribute("aria-pressed", "true");
   expect(f.saved).toHaveLength(0);
 });
 
@@ -688,13 +944,275 @@ test("a rejected correction retains the draft and the saved point remains unchan
   await panel
     .getByRole("button", { name: "Save measurement", exact: true })
     .click();
-  await expect(panel.getByRole("alert")).toContainText(
-    "Visit changed on another screen",
-  );
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Visit changed on another screen" }),
+  ).toContainText("Visit changed on another screen");
   await expect(panel.locator('input[name="growthValue"]')).toHaveValue("12.5");
   expect(f.current().observations.weight.value).toBe(12);
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
     panel.locator('[data-growth-point="growth-now"]'),
   ).toHaveAttribute("data-value", "12");
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} growth charts explain the WHO transition at 24 months without changing measurements`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(
+      page,
+      lang,
+      undefined,
+      undefined,
+      lang === "en" ? "dark" : "light",
+    );
+    const panel = page.locator(".growth-panel");
+    const marker = panel.locator('line[data-growth-transition="24"]');
+    const note = panel.locator(".growth-transition-note");
+    for (const metric of ["height", "bmi"] as const) {
+      await panel.locator('[name="growthMetric"]').selectOption(metric);
+      await panel.locator('[name="growthRange"]').selectOption("all");
+      await expect(marker).toHaveCount(1);
+      await expect(panel.locator(".growth-reference-transition")).toBeVisible();
+      await expect(note).toContainText(
+        lang === "ar" ? "24 شهرًا" : "24 months",
+      );
+      await expect(note).toContainText(
+        lang === "ar" ? "مستلقيًا" : "recumbent",
+      );
+      await expect(note).toContainText(lang === "ar" ? "واقفًا" : "standing");
+      if (metric === "height") await expect(note).toContainText("0.7");
+      else await expect(note).toContainText("BMI");
+      const position = await marker.evaluate((line) => {
+        const svg = (line as SVGLineElement).ownerSVGElement!;
+        return (
+          (Number(line.getAttribute("x1")) - 54) /
+          (svg.viewBox.baseVal.width - 38 - 54)
+        );
+      });
+      expect(position).toBeCloseTo(24 / 228, 6);
+      await expect(panel.locator('input[name="growthValue"]')).toHaveValue(
+        metric === "height" ? "83" : "17.4",
+      );
+      const edit = panel.getByRole("button", {
+        name: lang === "ar" ? "تعديل على المنحنى" : "Edit on chart",
+        exact: true,
+      });
+      await edit.click();
+      await panel.locator(".growth-transition-label").click();
+      await expect(panel.locator('input[name="growthValue"]')).toHaveValue(
+        metric === "height" ? "83" : "17.4",
+      );
+      const intersection = await panel
+        .locator('path[data-percentile="50"]')
+        .first()
+        .evaluate((path) => {
+          const curve = path as SVGPathElement;
+          const point = curve.getPointAtLength(curve.getTotalLength());
+          const transformed = point.matrixTransform(curve.getScreenCTM()!);
+          return { x: transformed.x, y: transformed.y };
+        });
+      await page.mouse.click(intersection.x, intersection.y);
+      await expect(panel.locator('input[name="growthValue"]')).toHaveValue(
+        metric === "height" ? "83" : "17.4",
+      );
+      await edit.click();
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          )
+          .toBe(true);
+        await panel.locator(".growth-chart").screenshot({
+          path: test
+            .info()
+            .outputPath(`growth-transition-${metric}-${lang}-${width}.png`),
+        });
+      }
+      const plot = panel.locator(".growth-chart svg");
+      await expect(plot).toHaveAttribute(
+        "aria-describedby",
+        (await note.getAttribute("id")) as string,
+      );
+    }
+    expect(f.saved).toHaveLength(0);
+  });
+}
+
+test("growth transition explanations require the official table pair and both sides in view", async ({
+  page,
+}) => {
+  const copy = cloneGrowthReference("who");
+  const f = await growthFixture(page, "en", undefined, {
+    defaultReference: "who",
+    defaultMetric: "weight",
+    references: [copy],
+  });
+  const panel = page.locator(".growth-panel");
+  const marker = panel.locator('[data-growth-transition="24"]');
+  await panel.locator('[name="growthMetric"]').selectOption("height");
+  await expect(marker).toHaveCount(0); // Infant viewport ends at the transition.
+  await panel.locator('[name="growthRange"]').selectOption("all");
+  await expect(marker).toHaveCount(1);
+  await panel.locator('[name="growthReference"]').selectOption(copy.id);
+  await expect(marker).toHaveCount(0);
+  await expect(panel.locator(".growth-transition-note")).toHaveCount(0);
+  await panel.locator('[name="growthReference"]').selectOption("cdc");
+  await panel.locator('[name="growthMetric"]').selectOption("bmi");
+  await expect(marker).toHaveCount(0);
+  await panel.locator('[name="growthReference"]').selectOption("who");
+  await panel.locator('[name="growthRange"]').selectOption("all");
+  await expect(marker).toHaveCount(1);
+  f.update({
+    version: 5,
+    observations: {
+      ...f.current().observations,
+      bmi: { value: 17.4, unit: "kg/m²", measuredAt: "2028-01-01T08:55:00Z" },
+    },
+  });
+  await panel.locator('[name="growthRange"]').selectOption("recent");
+  await expect(marker).toHaveCount(0);
+  await expect(panel.locator(".growth-transition-note")).toHaveCount(0);
+  await panel.locator('[name="growthRange"]').selectOption("all");
+  await panel.locator('[name="growthMetric"]').selectOption("weight");
+  await expect(marker).toHaveCount(0);
+  await panel
+    .locator('[name="growthMetric"]')
+    .selectOption("headCircumference");
+  await expect(marker).toHaveCount(0);
+  expect(f.saved).toHaveLength(0);
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} CDC charts distinguish the height transition from the BMI reference start`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(
+      page,
+      lang,
+      undefined,
+      undefined,
+      lang === "en" ? "dark" : "light",
+    );
+    const measuredAt = "2027-04-01T08:55:00Z";
+    f.update({
+      version: 5,
+      observations: {
+        ...f.current().observations,
+        height: { value: 98, unit: "cm", posture: "standing", measuredAt },
+        bmi: { value: 17.4, unit: "kg/m²", measuredAt },
+      },
+    });
+    const panel = page.locator(".growth-panel");
+    const marker = panel.locator('line[data-growth-transition="24"]');
+    const note = panel.locator(".growth-transition-note");
+    await panel.locator('[name="growthReference"]').selectOption("cdc");
+    for (const metric of ["height", "bmi"] as const) {
+      await panel.locator('[name="growthMetric"]').selectOption(metric);
+      await panel.locator('[name="growthRange"]').selectOption("all");
+      await expect(panel.locator('input[name="growthValue"]')).toHaveValue(
+        metric === "height" ? "98" : "17.4",
+      );
+      await expect(marker).toHaveCount(1);
+      await expect(note).toContainText("CDC");
+      await expect(note).toContainText(
+        lang === "ar" ? "24 شهرًا" : "24 months",
+      );
+      await expect(note).not.toContainText("WHO");
+      if (metric === "height") {
+        await expect(note).toContainText("0.8");
+        await expect(note).toContainText(
+          lang === "ar" ? "مستلقيًا" : "recumbent",
+        );
+        await expect(note).not.toContainText("0.7");
+      } else {
+        await expect(note).toContainText(lang === "ar" ? "بداية" : "starts");
+        await expect(note).toContainText("BMI");
+        await expect(note).not.toContainText(
+          /recumbent|standing|step|مستلقيًا|واقفًا|قفزة/,
+        );
+      }
+      const position = await marker.evaluate((line) => {
+        const svg = (line as SVGLineElement).ownerSVGElement!;
+        return (
+          (Number(line.getAttribute("x1")) - 54) /
+          (svg.viewBox.baseVal.width - 38 - 54)
+        );
+      });
+      expect(position).toBeCloseTo(metric === "height" ? 24 / 240 : 0, 6);
+      const edit = panel.getByRole("button", {
+        name: lang === "ar" ? "تعديل على المنحنى" : "Edit on chart",
+        exact: true,
+      });
+      await edit.click();
+      await panel.locator(".growth-transition-label").click();
+      await expect(panel.locator('input[name="growthValue"]')).toHaveValue(
+        metric === "height" ? "98" : "17.4",
+      );
+      await edit.click();
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          )
+          .toBe(true);
+        await panel.locator(".growth-chart").screenshot({
+          path: test.info().outputPath(`cdc-${metric}-${lang}-${width}.png`),
+        });
+      }
+    }
+    expect(f.saved).toHaveLength(0);
+  });
+}
+
+test("CDC annotations respect custom references, infant BMI limits and recent viewports", async ({
+  page,
+}) => {
+  const copy = cloneGrowthReference("cdc");
+  const f = await growthFixture(page, "en", undefined, {
+    defaultReference: "cdc",
+    defaultMetric: "height",
+    references: [copy],
+  });
+  const panel = page.locator(".growth-panel");
+  const marker = panel.locator('[data-growth-transition="24"]');
+  const note = panel.locator(".growth-transition-note");
+  await expect(panel.locator('[name="growthMetric"]')).toHaveValue("height");
+  await expect(marker).toHaveCount(0);
+  await panel.locator('[name="growthRange"]').selectOption("all");
+  await expect(marker).toHaveCount(1);
+  await panel.locator('[name="growthReference"]').selectOption(copy.id);
+  await expect(marker).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  await panel.locator('[name="growthMetric"]').selectOption("bmi");
+  await expect(note).toHaveCount(0);
+  await panel.locator('[name="growthReference"]').selectOption("cdc");
+  await expect(panel.getByText(/CDC.*24 months/)).toBeVisible();
+  await expect(panel.locator(".growth-chart svg")).toHaveCount(0);
+  await expect(panel.locator('input[name="growthValue"]')).toHaveCount(0);
+  await panel.locator('[name="growthRange"]').selectOption("all");
+  await expect(marker).toHaveCount(1);
+  await expect(note).toContainText("starts");
+  f.update({
+    version: 5,
+    observations: {
+      ...f.current().observations,
+      bmi: { value: 17.4, unit: "kg/m²", measuredAt: "2028-01-01T08:55:00Z" },
+    },
+  });
+  await panel.locator('[name="growthRange"]').selectOption("recent");
+  await expect(
+    panel.locator(".growth-chart svg").getByText("48", { exact: true }),
+  ).toBeVisible();
+  await expect(marker).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  expect(f.saved).toHaveLength(0);
 });

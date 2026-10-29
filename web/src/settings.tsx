@@ -1175,6 +1175,7 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
             </p>
           )}
           <CommandForm
+            submitAction="save"
             editFirst={!!editing}
             editKey={editing?.id}
             key={editing?.id || "new"}
@@ -1449,6 +1450,7 @@ function Backups({ view }: { view?: string } = {}) {
           )}
           {showRecoveryPackage && (
             <CommandForm
+              submitAction="download"
               disabled={!hasOperation(actor, "backup.manage")}
               submitLabel={
                 lang === "ar"
@@ -1477,6 +1479,7 @@ function Backups({ view }: { view?: string } = {}) {
           )}
           {showBackupExport && (
             <CommandForm
+              submitAction="download"
               minimumLevel={1}
               disabled={
                 actor?.applicationLevels

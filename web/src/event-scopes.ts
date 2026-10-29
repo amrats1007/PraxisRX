@@ -209,7 +209,15 @@ export function eventScopes(action: string): string[] {
     return ["reception", "finance", "dashboard", "reports"];
   if (action === "chat.save_clinical") return ["chat", "records"];
   if (/^(chat|message)\./.test(action)) return ["chat"];
-  if (/^attachment\./.test(action)) return ["attachments", "chat", "tests"];
+  if (/^attachment\./.test(action))
+    return [
+      "attachments",
+      "chat",
+      "tests",
+      "external-results",
+      "records",
+      "printing",
+    ];
   if (/^(stock|vaccination)\./.test(action))
     return ["stock", "records", "reports"];
   if (

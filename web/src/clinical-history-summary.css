@@ -97,7 +97,7 @@
 }
 .clinical-history-summary-dialog .clinical-history-allergy-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   padding: 10px 12px;
   min-inline-size: 0;
@@ -156,11 +156,13 @@
   --condition-number-size: 28px;
   --condition-column-gap: 12px;
   display: grid;
-  gap: 8px;
+  grid-template-columns: var(--condition-number-size) minmax(0, 1fr);
+  gap: 8px var(--condition-column-gap);
   padding: 12px;
   min-inline-size: 0;
 }
 .clinical-history-summary-dialog .clinical-history-condition-card > header {
+  grid-column: 2;
   display: flex;
   align-items: baseline;
   gap: var(--condition-column-gap);
@@ -168,19 +170,19 @@
   min-inline-size: 0;
 }
 .clinical-history-condition-card .clinical-history-detail-number {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
   min-inline-size: var(--condition-number-size);
-  flex-shrink: 0;
 }
 .clinical-history-condition-fields dt {
   margin: 0;
 }
 .clinical-history-condition-secondary {
+  grid-column: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  margin-inline-start: calc(
-    var(--condition-number-size) + var(--condition-column-gap)
-  );
 }
 .clinical-history-condition-fields .clinical-history-detail-notes dd {
   white-space: pre-wrap;

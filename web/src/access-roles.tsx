@@ -307,6 +307,7 @@ function RoleDetails({
       {role && may(5, "users.delete") && (
         <>
           <CommandForm
+            submitAction="delete"
             disabled={!lock.writable || linked.length > 0}
             submitLabel={ar ? "حذف الدور" : "Delete role"}
             onSubmit={async () => {

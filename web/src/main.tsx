@@ -1147,13 +1147,7 @@ function App() {
               </p>
             </Modal>
           )}
-          {toast && (
-            <Toast
-              message={toast.message}
-              error={toast.error}
-              onClose={() => setToast(null)}
-            />
-          )}
+          {toast && <Toast message={toast.message} error={toast.error} />}
         </ApplicationAccessProvider>
       </RegistrationSourcesProvider>
     </AppContext.Provider>
