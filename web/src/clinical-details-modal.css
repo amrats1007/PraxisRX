@@ -40,16 +40,75 @@
   scrollbar-color: var(--border) transparent;
 }
 .clinical-details-dialog
-  :is(
-    .clinical-summary-full-text,
-    .clinical-summary-diagnosis-details,
-    .clinical-summary-vaccination-details,
-    .clinical-measurement-detail,
-    .clinical-summary-history-entry
-  ) {
+  :is(.clinical-summary-full-text, .clinical-summary-history-entry) {
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   border-radius: 14px;
+  background: var(--surface);
+}
+.clinical-details-dialog .clinical-measurement-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.clinical-details-dialog .clinical-measurement-detail > dt {
+  margin: 0;
+}
+.clinical-details-dialog .clinical-measurement-detail > dd {
+  flex: 1;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.clinical-details-dialog
+  :is(
+    .clinical-summary-diagnosis-details,
+    .clinical-summary-vaccination-details
+  ) {
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.clinical-details-dialog .clinical-summary-vaccination-details > dl {
+  gap: 16px;
+}
+.clinical-details-dialog .clinical-summary-diagnosis-details > div,
+.clinical-details-dialog .clinical-summary-vaccination-details > dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+}
+.clinical-details-dialog
+  :is(
+    .clinical-summary-diagnosis-details,
+    .clinical-summary-vaccination-details
+  )
+  dt {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+.clinical-details-dialog
+  :is(
+    .clinical-summary-diagnosis-details,
+    .clinical-summary-vaccination-details
+  )
+  dd {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
   background: var(--surface);
 }
 .clinical-details-dialog .clinical-summary-dialog-footer {
@@ -96,13 +155,10 @@
     padding: 14px;
   }
   .clinical-details-dialog
-    :is(
-      .clinical-summary-full-text,
-      .clinical-summary-diagnosis-details,
-      .clinical-summary-vaccination-details,
-      .clinical-measurement-detail,
-      .clinical-summary-history-entry
-    ) {
+    :is(.clinical-summary-full-text, .clinical-summary-history-entry) {
+    padding: 12px;
+  }
+  .clinical-details-dialog .clinical-measurement-detail > dd {
     padding: 12px;
   }
   .clinical-details-dialog .clinical-summary-dialog-footer {

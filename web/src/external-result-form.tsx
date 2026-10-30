@@ -147,8 +147,8 @@ export function ExternalResultForm({
             ? "حفظ التصحيح"
             : "Save correction"
           : ar
-            ? "حفظ نتيجة خارجية"
-            : "Save external result")
+            ? "حفظ"
+            : "Save")
       }
       onSaved={saved}
       onCancel={onCancel}
@@ -306,7 +306,14 @@ export function ExternalResultCard({
       <State resource={r}>
         {x && (
           <ResultHistoryCard
-            title={x.name}
+            title={
+              <>
+                <span className="external-result-title-label">
+                  {ar ? "الفحص:" : "Test:"}
+                </span>{" "}
+                {x.name}
+              </>
+            }
             compact
             clinical={clinical}
             external
@@ -361,7 +368,14 @@ export function ExternalResultCard({
     <State resource={r}>
       {x && (
         <ResultHistoryCard
-          title={x.name}
+          title={
+            <>
+              <span className="external-result-title-label">
+                {ar ? "الفحص:" : "Test:"}
+              </span>{" "}
+              {x.name}
+            </>
+          }
           compact={false}
           external
           status={

@@ -24,7 +24,7 @@ export function ResultHistoryCard({
   visitSymbol,
   headingActions,
 }: {
-  title: string;
+  title: ReactNode;
   status?: string;
   meta: ReactNode;
   children: ReactNode;

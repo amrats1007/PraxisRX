@@ -27,7 +27,10 @@ export function ClinicalSummaryValue({
   details?: ReactNode;
   forceDetails?: boolean;
   detailsLabel?: string;
-  detailsDialog?: Pick<ModalProps, "titleIcon" | "subtitle" | "className"> & {
+  detailsDialog?: Pick<
+    ModalProps,
+    "titleIcon" | "titleBadge" | "subtitle" | "className"
+  > & {
     closeAction?: boolean;
   };
   actions?: ReactNode;
@@ -96,6 +99,7 @@ export function ClinicalSummaryValue({
           id={id}
           title={title}
           titleIcon={detailsDialog?.titleIcon}
+          titleBadge={detailsDialog?.titleBadge}
           subtitle={detailsDialog?.subtitle}
           closeLabel={lang === "ar" ? "إغلاق" : "Close"}
           className={detailsDialog?.className}

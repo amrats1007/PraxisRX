@@ -4,7 +4,7 @@ import ts from "typescript";
 
 // Detect visible record-action labels that bypass the shared presentation.
 const verb =
-  /(?:["'](?:حفظ|تعديل|إلغاء|إغلاق|غلق|فتح)(?:[ "'])|["'](?:Save|Edit|Cancel|Close|Reopen|Open)(?:[ "'])|\bt\(["'](?:save|edit|cancel|close|open)["']\))/;
+  /(?:["'](?:حفظ|تعديل|إلغاء|إغلاق|غلق|فتح)(?:[ "'])|["'](?:Save|Edit|Cancel|Close|Reopen|Open)(?:[ "'])|["'](?:تم|Done)["']|\bt\(["'](?:save|edit|cancel|close|open|done)["']\))/;
 const clearSelection = /إلغاء (?:الكتم|التحديد|اختيار الصورة)/;
 const failures = [];
 let shared = 0;

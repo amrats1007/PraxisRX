@@ -1,29 +1,27 @@
-import type { GrowthMetric, GrowthPoint, GrowthTable } from "./growth-model";
+import type { GrowthMetric, GrowthPoint } from "./growth-model";
 import { growthMetrics } from "./growth-model";
 import { growthAgeText } from "./growth-overview-model";
+import { measurementUnitLabel } from "./measurement-units";
 import { date } from "./ui";
 
 export function GrowthHistory({
   points,
   metric,
-  tables,
   currentVisitId,
   selectedVisitId,
-  draftVisitId,
   lang,
   onSelect,
 }: {
   points: GrowthPoint[];
   metric: GrowthMetric;
-  tables: GrowthTable[];
   currentVisitId?: string;
   selectedVisitId?: string;
-  draftVisitId?: string;
   lang: "ar" | "en";
   onSelect: (point: GrowthPoint) => void;
 }) {
   const ar = lang === "ar";
   const measurement = growthMetrics[metric];
+  const unit = measurementUnitLabel(measurement.unit, lang);
   const rows = [...points].sort(
     (a, b) =>
       Date.parse(b.measuredAt) - Date.parse(a.measuredAt) ||
@@ -67,18 +65,10 @@ export function GrowthHistory({
                 {metric === "height" && (
                   <th scope="col">{ar ? "الوضعية" : "Posture"}</th>
                 )}
-                <th scope="col">{ar ? "الحالة" : "Status"}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((point) => {
-                const ageTables = tables.filter(
-                  (table) => point.age >= table.min && point.age <= table.max,
-                );
-                const available = ageTables.some(
-                  (table) =>
-                    metric !== "height" || table.posture === point.posture,
-                );
                 const selected = point.visitId === selectedVisitId;
                 return (
                   <tr
@@ -99,7 +89,7 @@ export function GrowthHistory({
                     <td>{growthAgeText(point.age, lang)}</td>
                     <td>
                       <bdi>
-                        {point.value} {measurement.unit}
+                        {point.value} {unit}
                       </bdi>
                     </td>
                     {metric === "height" && (
@@ -117,36 +107,6 @@ export function GrowthHistory({
                               : "Not recorded"}
                       </td>
                     )}
-                    <td>
-                      <div className="growth-history-status">
-                        {point.visitId === currentVisitId && (
-                          <span>
-                            {ar ? "الزيارة المختارة" : "Selected visit"}
-                          </span>
-                        )}
-                        {point.visitId === draftVisitId && (
-                          <strong className="growth-preview-label">
-                            {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
-                          </strong>
-                        )}
-                        {!available && (
-                          <span>
-                            {!ageTables.length
-                              ? ar
-                                ? "خارج نطاق المرجع المختار"
-                                : "Outside the selected reference"
-                              : ar
-                                ? "الوضعية لا تطابق المنحنى"
-                                : "Posture does not match the chart"}
-                          </span>
-                        )}
-                        {available &&
-                          point.visitId !== currentVisitId &&
-                          point.visitId !== draftVisitId && (
-                            <span>{ar ? "محفوظ" : "Saved"}</span>
-                          )}
-                      </div>
-                    </td>
                   </tr>
                 );
               })}

@@ -144,6 +144,12 @@ export function ClinicalPatientSummary({
       ? "/staff/clinical-profiles?patientId=" + encodeURIComponent(patientId)
       : null,
   );
+  const history = useResource<Row[]>(
+    clinicalRead
+      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=longitudinal_history&limit=100`
+      : null,
+    "all",
+  );
   const [order, setOrder] = useState<Row | null>(null);
   const latestOrder = useResource<Row>(
     order ? "/staff/test-orders/" + encodeURIComponent(order.id) : null,
@@ -197,9 +203,14 @@ export function ClinicalPatientSummary({
         <ClinicalHistorySummary
           kind="allergy"
           profile={profile}
+          history={history}
           canRead={clinicalRead}
         />
-        <ClinicalChronicConditions profile={profile} canRead={clinicalRead} />
+        <ClinicalChronicConditions
+          profile={profile}
+          history={history}
+          canRead={clinicalRead}
+        />
       </div>
       <ClinicalEncounterSummary patientId={patientId} />
       <div
@@ -322,6 +333,7 @@ export function ClinicalPatientSummary({
           <ClinicalTestOrder
             test={order}
             patientId={patientId}
+            resultVisitId={currentVisit?.id}
             onSaved={() => setOrder(null)}
             stale={orderStale}
           />

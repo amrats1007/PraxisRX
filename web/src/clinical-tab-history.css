@@ -376,12 +376,8 @@
   background: color-mix(in srgb, var(--bg) 30%, var(--surface));
 }
 .clinical-history-details [data-record-kind="prescription"] table {
-  min-width: 680px;
-}
-.clinical-history-details
-  [data-record-kind="prescription"]
-  :is(th, td):first-child {
-  min-width: 150px;
+  min-width: 0;
+  table-layout: fixed;
 }
 .clinical-history-dialog-footer {
   display: flex;
@@ -526,7 +522,7 @@
 .clinical-history-dialog
   :is(
     .record-body > div > p,
-    .record-body dd,
+    .record-body:where(:not(.record-body-prescription)) dd,
     .examination-saved-fields > div > p,
     .encounter-diagnosis-read dd,
     .encounter-diagnosis-description > p,
@@ -567,7 +563,10 @@
 }
 .clinical-history-dialog .medical-history-summary-fields,
 .clinical-history-dialog.clinical-history-dialog-medicalExamination
-  .examination-saved-fields {
+  .examination-saved-fields,
+.clinical-history-dialog.clinical-history-dialog-followup
+  [data-record-kind="followup"]
+  .record-body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 20px;
@@ -576,7 +575,10 @@
 .clinical-history-dialog .medical-history-summary-field,
 .clinical-history-dialog.clinical-history-dialog-medicalExamination
   .examination-saved-fields
-  > div {
+  > div,
+.clinical-history-dialog.clinical-history-dialog-followup
+  .record-body
+  > [data-record-field] {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -589,10 +591,21 @@
   background: transparent;
   grid-column: auto;
 }
+.clinical-history-dialog.clinical-history-dialog-followup
+  .record-body
+  > [data-record-field]:not(
+    :is([data-record-field="type"], [data-record-field="targetDate"])
+  ) {
+  grid-column: 1 / -1;
+}
 .clinical-history-dialog .medical-history-summary-field > strong,
 .clinical-history-dialog.clinical-history-dialog-medicalExamination
   .examination-saved-fields
   > div
+  > strong,
+.clinical-history-dialog.clinical-history-dialog-followup
+  .record-body
+  > [data-record-field]
   > strong {
   display: block;
   margin: 0;
@@ -606,6 +619,10 @@
 .clinical-history-dialog.clinical-history-dialog-medicalExamination
   .examination-saved-fields
   > div
+  > p,
+.clinical-history-dialog.clinical-history-dialog-followup
+  .record-body
+  > [data-record-field]
   > p {
   flex: 1;
   min-width: 0;
@@ -626,13 +643,20 @@
 @media (max-width: 599px) {
   .clinical-history-dialog .medical-history-summary-fields,
   .clinical-history-dialog.clinical-history-dialog-medicalExamination
-    .examination-saved-fields {
+    .examination-saved-fields,
+  .clinical-history-dialog.clinical-history-dialog-followup
+    [data-record-kind="followup"]
+    .record-body {
     grid-template-columns: minmax(0, 1fr);
   }
   .clinical-history-dialog .medical-history-summary-field > p,
   .clinical-history-dialog.clinical-history-dialog-medicalExamination
     .examination-saved-fields
     > div
+    > p,
+  .clinical-history-dialog.clinical-history-dialog-followup
+    .record-body
+    > [data-record-field]
     > p {
     padding: 12px;
   }

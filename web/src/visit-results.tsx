@@ -10,6 +10,7 @@ import {
   type ExternalResult,
 } from "./external-result-form";
 import { ResultHistoryCard } from "./result-history-card";
+import { VisitTestResultCounts } from "./visit-test-result-counts";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { fileDate } from "./patient-file-date";
 import { pendingVisitTestGroups } from "./test-order-history";
@@ -36,7 +37,7 @@ export function VisitResults({
       can("results.create") ||
       can("results.capture") ||
       can("clinical.read");
-  // Read patient history, then exclude current/unlinked orders from visit result entry.
+  // Keep results captured in this visit alongside earlier orders still awaiting results.
   // Existing orders and files keep their original patient/visit anchors.
   const query = "?patientId=" + encodeURIComponent(patientId);
   const tests = useResource<Row[]>(
@@ -50,7 +51,11 @@ export function VisitResults({
         : null,
     ),
     external = useResource<ExternalResult[]>(
-      allowed ? "/staff/external-results" + query : null,
+      allowed
+        ? "/staff/external-results" +
+            query +
+            (visitId ? "&visitId=" + encodeURIComponent(visitId) : "")
+        : null,
     ),
     [create, setCreate] = useState(false),
     [tab, setTab] = useState<"doctor" | "external">("doctor"),
@@ -120,7 +125,7 @@ export function VisitResults({
                     ? "فحوصات الطبيب"
                     : "Doctor-ordered tests"
                   : ar
-                    ? "نتائج خارجية"
+                    ? "فحوصات خارجية"
                     : "External test results"}
                 {count !== undefined && (
                   <span className="visit-results-count">{count}</span>
@@ -153,7 +158,7 @@ export function VisitResults({
           <div key={group.visitId} data-result-visit-id={group.visitId}>
             <ResultHistoryCard
               title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
-              status={ar ? "بانتظار النتيجة" : "Awaiting result"}
+              headingActions={<VisitTestResultCounts orders={group.orders} />}
               compact
               visitSymbol={ar ? "<" : ">"}
               meta={
@@ -173,6 +178,7 @@ export function VisitResults({
                     <ClinicalTestOrder
                       test={test}
                       patientId={patientId}
+                      resultVisitId={visitId}
                       compact
                       showVisitDate={false}
                       stale={tests.fetching || !!tests.error}
@@ -225,7 +231,7 @@ export function VisitResults({
                 onClick={() => setCreate((v) => !v)}
               >
                 {compact && <Plus size={18} aria-hidden="true" />}
-                {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
+                {ar ? "تسجيل نتيجة" : "Capture external result"}
               </button>
             )}
           </div>
@@ -236,7 +242,7 @@ export function VisitResults({
               <div className="visit-results-external-heading">
                 <h4>
                   <FileText size={20} aria-hidden="true" />
-                  {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
+                  {ar ? "تسجيل نتيجة" : "Capture external result"}
                 </h4>
                 <ActionButton
                   action="cancel"
@@ -267,7 +273,12 @@ export function VisitResults({
         <State resource={external}>
           {!external.data?.length && (
             <p data-empty-state="true" className="visit-results-empty">
-              {emptyDataText(ar, "clinicalPatientExternalResults")}
+              {emptyDataText(
+                ar,
+                visitId
+                  ? "clinicalVisitExternalResults"
+                  : "clinicalPatientExternalResults",
+              )}
             </p>
           )}
           {(external.data || []).map((x) => (

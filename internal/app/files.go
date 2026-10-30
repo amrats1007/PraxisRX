@@ -394,6 +394,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	patient, record, order, thread := r.FormValue("patientId"), r.FormValue("recordId"), r.FormValue("testOrderId"), r.FormValue("threadId")
 	external := r.FormValue("externalResultId")
+	resultVisit := r.FormValue("resultVisitId")
 	if external != "" && (record != "" || order != "" || thread != "") {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
@@ -404,6 +405,10 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := core.ActorFrom(r.Context())
+	if resultVisit != "" && (order == "" || user.Portal != "staff") {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	if external != "" {
 		if err := a.externalFileScope(r.Context(), a.Engine.DB, user, patient, external, true); err != nil {
 			core.Fail(w, r, err)
@@ -452,9 +457,21 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		return a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true)
 	})
-	result, err := a.Engine.Command(ctx, user, core.Key(r), action, resource, map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "externalResultId": external, "hash": hash, "name": name, "reason": reason}, func(tx *sql.Tx) (any, error) {
+	commandBody := map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "externalResultId": external, "hash": hash, "name": name, "reason": reason}
+	if resultVisit != "" {
+		commandBody["resultVisitId"] = resultVisit
+	}
+	result, err := a.Engine.Command(ctx, user, core.Key(r), action, resource, commandBody, func(tx *sql.Tx) (any, error) {
 		if err := a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true); err != nil {
 			return nil, err
+		}
+		captureVisit := ""
+		if order != "" {
+			var err error
+			captureVisit, err = core.ResultCaptureVisit(ctx, tx, patient, order, resultVisit)
+			if err != nil {
+				return nil, err
+			}
 		}
 		key, err := a.Vault.Put(content)
 		if err != nil {
@@ -466,7 +483,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		if order != "" {
-			if err = a.attachOrderResult(r.Context(), tx, user, patient, order, reason); err != nil {
+			if err = a.attachOrderResult(r.Context(), tx, user, patient, order, reason, captureVisit); err != nil {
 				return nil, err
 			}
 		}
@@ -505,7 +522,7 @@ func (a *App) download(w http.ResponseWriter, r *http.Request) {
 
 // Every document submission is a saved result revision. Ancestry retains
 // earlier visibility restrictions without a separate approval transition.
-func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor, patient, order, reason string) error {
+func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor, patient, order, reason, captureVisit string) error {
 	var visit, raw, status string
 	var version int64
 	var restricted bool
@@ -542,6 +559,9 @@ func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor
 		return core.E("invalid_input", 400)
 	}
 	body := map[string]any{"testOrderId": order, "attachmentIds": ids, "orderVersion": version + 1, "revisionReason": reason}
+	if captureVisit != "" {
+		body["resultVisitId"] = captureVisit
+	}
 	if raw != "" {
 		var result any
 		if err = json.Unmarshal([]byte(raw), &result); err != nil {

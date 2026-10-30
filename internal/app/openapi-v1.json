@@ -27670,6 +27670,10 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "resultVisitId": {
+            "type": "string",
+            "description": "Optional staff visit where the result is first captured. Must belong to the same patient family. Corrections retain the original capture visit; the order and result record keep their originating visit."
+          },
           "version": {
             "format": "int64",
             "type": "integer"
@@ -28882,6 +28886,11 @@
           "testOrderId": {
             "type": "string",
             "format": "uuid"
+          },
+          "resultVisitId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional staff capture visit for a doctor-ordered test report. Persists the initial result-entry visit without changing the original test order or attachment ownership."
           },
           "threadId": {
             "type": "string",

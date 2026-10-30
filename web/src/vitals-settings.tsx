@@ -13,7 +13,6 @@ import { emptyDataText } from "./i18n";
 import { useRef, useState, type FormEvent } from "react";
 import {
   Calculator,
-  Check,
   ClipboardList,
   DoorOpen,
   HeartPulse,
@@ -1303,14 +1302,14 @@ export function VitalsSettings({
           onClose={() => setFixedDetailKey("")}
           footer={
             <footer className="vitals-system-dialog-footer">
-              <button
+              <ActionButton
+                action="confirm"
                 type="button"
-                className="primary"
+                primary
                 onClick={() => setFixedDetailKey("")}
               >
-                <Check size={16} aria-hidden="true" />
                 {ar ? "تم" : "Done"}
-              </button>
+              </ActionButton>
             </footer>
           }
         >

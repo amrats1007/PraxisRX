@@ -203,10 +203,13 @@
 }
 .clinical-current-test-request-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: nowrap;
   gap: 14px;
+}
+.clinical-current-test-requests .clinical-investigation-order > .card {
+  padding-block: 12px;
 }
 .clinical-test-request-actions {
   display: flex;

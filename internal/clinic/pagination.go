@@ -46,13 +46,15 @@ const visibleOrder = "status='resulted' AND restricted=0 AND EXISTS(SELECT 1 FRO
 
 func (s *Service) orderDetail(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
+	columns := staffOrderCols
 	where := "id=?"
 	args := []any{r.PathValue("id")}
 	if a.Portal == "guardian" {
+		columns = orderCols
 		where += " AND " + visibleOrder + " AND patient_id IN(SELECT b.patient_id FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
 		args = append(args, a.ID)
 	}
-	out, err := one(r.Context(), s.E.DB, "SELECT "+orderCols+" FROM test_orders WHERE "+where, args...)
+	out, err := one(r.Context(), s.E.DB, "SELECT "+columns+" FROM test_orders WHERE "+where, args...)
 	if err == nil && a.Portal == "guardian" {
 		delete(out, "restricted")
 	}

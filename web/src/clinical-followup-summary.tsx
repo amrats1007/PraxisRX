@@ -136,7 +136,7 @@ export function ClinicalFollowupSummary({
     : emptyDataText(ar, "clinicalLatestVaccination");
   const vaccinationDetail = (label: string, value: string, date = false) => (
     <div>
-      <dt>{label}:</dt>
+      <dt>{label}</dt>
       <dd>
         <bdi dir={date ? "ltr" : "auto"}>{value}</bdi>
       </dd>
@@ -247,23 +247,6 @@ export function ClinicalFollowupSummary({
               previousTests.length
                 ? orderDetails(previousTests, false)
                 : undefined
-            }
-            actions={
-              testCount > 1 ? (
-                <button
-                  type="button"
-                  className="clinical-overview-link clinical-summary-history-trigger"
-                  data-tooltip={ar ? "كل الفحوصات" : "All tests"}
-                  aria-description={ar ? "كل الفحوصات" : "All tests"}
-                  aria-haspopup="dialog"
-                  onClick={(event) => {
-                    event.currentTarget.focus({ preventScroll: true });
-                    setHistory("tests");
-                  }}
-                >
-                  {ar ? "الكل" : "All"}
-                </button>
-              ) : undefined
             }
           />
         </State>

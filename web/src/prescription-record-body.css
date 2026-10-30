@@ -1,0 +1,44 @@
+.record-body.record-body-prescription {
+  display: grid;
+  gap: 18px;
+  min-inline-size: 0;
+}
+.record-body.record-body-prescription > .table-wrap {
+  margin: 0;
+}
+.record-body.record-body-prescription table {
+  table-layout: fixed;
+}
+.record-body.record-body-prescription :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.record-body.record-body-prescription > .prescription-instructions {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+}
+.record-body.record-body-prescription > .prescription-instructions > dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  text-align: start;
+}
+.record-body.record-body-prescription > .prescription-instructions > dd {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  line-height: var(--line-body);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}

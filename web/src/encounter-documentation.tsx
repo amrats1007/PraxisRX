@@ -396,7 +396,7 @@ function EncounterEditor({
             />
             <Field
               name="diagnosisId"
-              label={ar ? "التشخيص المسجل" : "Configured diagnosis"}
+              label={ar ? "التشخيص" : "Configured diagnosis"}
               defaultValue={fields.diagnosisId}
               hidePlaceholderOption
               required

@@ -321,6 +321,7 @@ export function BookingRequestDialog({
   return (
     <Modal
       id="reception-booking-request-dialog"
+      loading={current.loading || patient.loading}
       title={ar ? "مراجعة طلب ولي الأمر" : "Review booking request"}
       subtitle={
         ar

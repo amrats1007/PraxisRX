@@ -75,11 +75,13 @@ export function ResourceLoadingBoundary({
   onReady,
   children,
   showLoadingText = true,
+  loading = false,
 }: {
   transitionKey: string;
   onReady: () => void;
   children: ReactNode;
   showLoadingText?: boolean;
+  loading?: boolean;
 }) {
   const inheritedLoadingText = useLoadingTextVisibility();
   const pending = useRef(new Set<object>());
@@ -91,8 +93,8 @@ export function ResourceLoadingBoundary({
     setRevision((value) => value + 1);
   }, []);
   useLayoutEffect(() => {
-    if (!pending.current.size) onReady();
-  }, [transitionKey, revision, onReady]);
+    if (!loading && !pending.current.size) onReady();
+  }, [transitionKey, revision, onReady, loading]);
   return (
     <LoadingTextContext.Provider
       value={inheritedLoadingText && showLoadingText}

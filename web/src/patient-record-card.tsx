@@ -9,6 +9,8 @@ import { useDataLock, DataLockControl } from "./data-lock";
 import { EncounterRecordBody } from "./encounter-record-body";
 import { examinationLabel, examinationAnswer } from "./examination-values";
 import { vaccinationDoseUnitLabel } from "./vaccination-model";
+import { medicineName, medicineDoseText } from "./prescription-labels";
+import "./prescription-record-body.css";
 export function PatientRecordBody({
   record,
   legacy = false,
@@ -68,7 +70,7 @@ export function PatientRecordBody({
     );
   if (record.kind === "prescription")
     return (
-      <div className="record-body">
+      <div className="record-body record-body-prescription">
         <Rows
           emptyContext="patientPrescriptionMedicines"
           scrollLabel={
@@ -79,18 +81,19 @@ export function PatientRecordBody({
             {
               key: "name",
               title: lang === "ar" ? "الدواء" : "Medicine",
-              render: (r) => r[lang === "ar" ? "nameAr" : "nameEn"] || r.name,
+              render: (r) => medicineName(r, lang) || "—",
             },
-            { key: "amount", title: lang === "ar" ? "الكمية" : "Amount" },
-            { key: "unit", title: t("unit") },
-            { key: "schedule", title: t("schedule") },
-            { key: "duration", title: t("duration") },
-            { key: "instructions", title: t("instructions") },
+            {
+              key: "dose",
+              title: lang === "ar" ? "الجرعة" : "Dose",
+              render: (r) => medicineDoseText(r, lang) || "—",
+            },
           ]}
         />
-        {body.instructions && (
-          <p className="preserve-lines">{body.instructions}</p>
-        )}
+        <dl className="prescription-instructions">
+          <dt>{t("instructions")}</dt>
+          <dd dir="auto">{body.instructions || "—"}</dd>
+        </dl>
         {body.diagnosis && <p>{body.diagnosis}</p>}
       </div>
     );

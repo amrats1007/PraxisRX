@@ -16,6 +16,7 @@ import { useApp, useResource, date } from "./ui";
 import { useApplicationGate } from "./application-access";
 import { measurementAccess } from "./intake-measurements";
 import { measurementUnitLabel } from "./measurement-units";
+import { fileDate } from "./patient-file-date";
 import { GrowthOverview } from "./growth-overview";
 import { growthAgeText } from "./growth-overview-model";
 import { GrowthHistory } from "./growth-history";
@@ -1016,7 +1017,7 @@ function GrowthMeasurement({
                 </select>
               </label>
             )}
-            <span className="growth-measured-at">{date(measuredAt, lang)}</span>
+            <span className="growth-measured-at">{fileDate(measuredAt)}</span>
             <div className="growth-actions">
               <ActionButton
                 busy={busy}
@@ -1072,10 +1073,8 @@ function GrowthMeasurement({
       <GrowthHistory
         points={points}
         metric={metric}
-        tables={tables}
         currentVisitId={visit?.id}
         selectedVisitId={detail?.visitId}
-        draftVisitId={draft ? visit?.id : undefined}
         lang={lang}
         onSelect={selectPoint}
       />

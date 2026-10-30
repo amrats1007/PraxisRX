@@ -7,7 +7,7 @@ test.use({ serviceWorkers: "block" });
 const script = buildSync({
   stdin: {
     contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{VisitResults}from'./src/visit-results';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';import Modal from './src/modal';
-const drafts={current:{}};window.notices=[];function Fixture(){const lang=document.documentElement.lang;const[refresh,setRefresh]=useState(0);window.reloadTests=()=>setRefresh(x=>x+1);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'operator',portal:'staff',permissions:window.testPermissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},notify:message=>window.notices.push(message),changed:()=>setRefresh(x=>x+1)}}><ApplicationAccessProvider><Modal title={lang==='ar'?'نتائج الفحوصات':'Test results'} closeLabel="Close" onClose={()=>{}}><VisitResults patientId="canonical" visitId="current" draftKey="results:canonical" compact/></Modal></ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const drafts={current:{}};window.notices=[];function Fixture(){const lang=document.documentElement.lang;const[visitId,setVisitId]=useState('current');window.changeResultVisit=setVisitId;const[refresh,setRefresh]=useState(0);window.reloadTests=()=>setRefresh(x=>x+1);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'operator',portal:'staff',permissions:window.testPermissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},notify:message=>window.notices.push(message),changed:()=>setRefresh(x=>x+1)}}><ApplicationAccessProvider><Modal title={lang==='ar'?'نتائج الفحوصات':'Test results'} closeLabel="Close" onClose={()=>{}}><VisitResults key={visitId} patientId="canonical" visitId={visitId} draftKey="results:canonical" compact/></Modal></ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -135,6 +135,12 @@ async function fixture(
         if (order)
           Object.assign(order, {
             status: "resulted",
+            resultVisitId:
+              order.resultVisitId ||
+              writes
+                .at(-1)
+                .body.match(/name="resultVisitId"\r\n\r\n([^\r\n]+)/)?.[1] ||
+              "",
             version: order.version + 1,
           });
         uploads.set(key, { id: "file" });
@@ -156,6 +162,7 @@ async function fixture(
       if (order) {
         Object.assign(order, {
           status: "resulted",
+          resultVisitId: order.resultVisitId || body.resultVisitId || "",
           version: order.version + 1,
           result: JSON.stringify(body.result),
         });
@@ -250,6 +257,68 @@ for (const lang of ["ar", "en"])
     }
   });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} saved doctor results remain editable only in their capture visit after reopening`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    const { writes } = await fixture(page, lang);
+    const ar = lang === "ar";
+    const group = page.locator('[data-result-visit-id="prior-a"]');
+    await group.locator("summary").click();
+    const order = group.locator('[data-order-id="cbc"]');
+    await order
+      .getByLabel(ar ? "النتيجة" : "Result", { exact: true })
+      .fill("Hb 12");
+    await order
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(order).toBeVisible();
+    await expect(
+      group.locator('summary [data-result-state="recorded"]'),
+    ).toHaveText(ar ? "1 نتيجة مسجلة" : "1 Recorded result");
+    await expect(
+      group.locator('summary [data-result-state="pending"]'),
+    ).toHaveText(ar ? "1 بانتظار النتيجة" : "1 Awaiting result");
+    await order
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await order
+      .getByLabel(ar ? "النتيجة" : "Result", { exact: true })
+      .fill("Hb 12.5 corrected");
+    await order
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(order.locator(".clinical-result-text")).toHaveText(
+      "Hb 12.5 corrected",
+    );
+    expect(
+      writes
+        .filter((write) => write.path.endsWith("/result"))
+        .map((write) => write.body),
+    ).toEqual([
+      { version: 4, result: { text: "Hb 12" }, resultVisitId: "current" },
+      {
+        version: 5,
+        result: { text: "Hb 12.5 corrected" },
+        resultVisitId: "current",
+      },
+    ]);
+    await page.reload();
+    await page.addScriptTag({ content: script });
+    await group.locator("summary").click();
+    await expect(order.locator(".clinical-result-text")).toHaveText(
+      "Hb 12.5 corrected",
+    );
+    await expect(
+      order.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeVisible();
+    await page.evaluate(() => (window as any).changeResultVisit("next"));
+    await expect(page.locator('[data-order-id="cbc"]')).toHaveCount(0);
+    await expect(page.locator('[data-order-id="glucose"]')).toHaveCount(1);
+    await expect(page.locator('[data-order-id="scan"]')).toHaveCount(1);
+  });
+
 test("a failed report upload keeps the pending visit and retries the exact original order without saving its result twice", async ({
   page,
 }) => {
@@ -277,11 +346,11 @@ test("a failed report upload keeps the pending visit and retries the exact origi
   await expect(order).toBeVisible();
   await order.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(3);
-  await expect(order).toHaveCount(0);
+  await expect(order).toBeVisible();
   expect(writes.filter((w) => w.path.endsWith("/result"))).toHaveLength(1);
   expect(writes[0]).toMatchObject({
     path: "/api/v1/staff/test-orders/cbc/result",
-    body: { version: 4, result: { text: "Hb 12" } },
+    body: { version: 4, result: { text: "Hb 12" }, resultVisitId: "current" },
   });
   expect(writes[1].key).toBe(writes[2].key);
   for (const upload of writes.slice(1)) {
@@ -292,7 +361,13 @@ test("a failed report upload keeps the pending visit and retries the exact origi
   const remaining = group.locator('[data-order-id="glucose"]');
   await remaining.getByLabel("Result", { exact: true }).fill("Normal");
   await remaining.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(group).toHaveCount(0);
+  await expect(group).toBeVisible();
+  await expect(
+    group.locator('summary [data-result-state="recorded"]'),
+  ).toHaveText("2 Recorded results");
+  await expect(
+    group.locator('summary [data-result-state="pending"]'),
+  ).toHaveText("0 Awaiting result");
 });
 
 test("folding a visit and switching tabs retain unsaved results and selected reports", async ({
@@ -391,7 +466,7 @@ test("create-only result operators get an explanation before a combined save wri
   await order.getByLabel("Result", { exact: true }).fill("Draft result");
   await order.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
-  await expect(order).toHaveCount(0);
+  await expect(order).toBeVisible();
 });
 
 test("create-only operators can save one report without text and replay a lost response", async ({
@@ -420,7 +495,7 @@ test("create-only operators can save one report without text and replay a lost r
   ).toBeEnabled();
   await order.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(2);
-  await expect(order).toHaveCount(0);
+  await expect(order).toBeVisible();
   expect(writes.every((write) => write.path.endsWith("/attachments"))).toBe(
     true,
   );

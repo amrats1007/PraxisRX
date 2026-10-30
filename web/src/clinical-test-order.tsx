@@ -21,6 +21,7 @@ type TestSaveProgress = {
 export function ClinicalTestOrder({
   test,
   patientId,
+  resultVisitId,
   guardian = false,
   compact = false,
   visitDate = "",
@@ -31,6 +32,7 @@ export function ClinicalTestOrder({
 }: {
   test: Row;
   patientId: string;
+  resultVisitId?: string;
   guardian?: boolean;
   compact?: boolean;
   visitDate?: string;
@@ -73,6 +75,7 @@ export function ClinicalTestOrder({
   const testAttachments = useClinicalTestAttachments({
     patientId: test.patientId || patientId,
     testOrderId: test.id,
+    resultVisitId,
     enabled: (compact || savedResult) && canReadAttachments,
     guardian,
     readOnly: guardian || !can("attachments.upload") || !capture,
@@ -156,6 +159,7 @@ export function ClinicalTestOrder({
                 {
                   version: current.version,
                   result: { text: values.text },
+                  ...(resultVisitId ? { resultVisitId } : {}),
                 },
               );
               current.signature = signature;

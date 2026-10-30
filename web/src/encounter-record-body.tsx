@@ -52,15 +52,15 @@ export function EncounterRecordBody({
     return (
       <dl className="clinical-summary-diagnosis-details">
         <div>
-          <dt>{ar ? "نوع التشخيص:" : "Diagnosis type:"}</dt>
+          <dt>{ar ? "نوع التشخيص" : "Diagnosis type"}</dt>
           <dd dir="auto">{diagnosisTypeLabel(body.diagnosisType, ar)}</dd>
         </div>
         <div>
-          <dt>{ar ? "التشخيص المسجل:" : "Recorded diagnosis:"}</dt>
+          <dt>{ar ? "التشخيص" : "Recorded diagnosis"}</dt>
           <dd dir="auto">{diagnosisIdentity}</dd>
         </div>
         <div>
-          <dt>{ar ? "الوصف التفصيلي:" : "Detailed description:"}</dt>
+          <dt>{ar ? "الوصف التفصيلي" : "Detailed description"}</dt>
           <dd dir="auto">{body.description || "—"}</dd>
         </div>
       </dl>

@@ -785,22 +785,22 @@ for (const lang of ["ar", "en"] as const) {
       await expect(details.locator("dt")).toHaveText(
         ar
           ? [
-              "التطعيم:",
-              "الجرعة / المرحلة:",
-              "العمر المستهدف:",
-              "التاريخ المستهدف:",
-              "مقدار الجرعة:",
-              "مكان الجرعة:",
-              "ملاحظات الجرعة:",
+              "التطعيم",
+              "الجرعة / المرحلة",
+              "العمر المستهدف",
+              "التاريخ المستهدف",
+              "مقدار الجرعة",
+              "مكان الجرعة",
+              "ملاحظات الجرعة",
             ]
           : [
-              "Vaccine:",
-              "Dose / stage:",
-              "Target age:",
-              "Target date:",
-              "Dose amount:",
-              "Dose site:",
-              "Dose notes:",
+              "Vaccine",
+              "Dose / stage",
+              "Target age",
+              "Target date",
+              "Dose amount",
+              "Dose site",
+              "Dose notes",
             ],
       );
       await expect(details.locator("dd")).toHaveText([
@@ -818,6 +818,19 @@ for (const lang of ["ar", "en"] as const) {
       await expect(rows).toHaveCount(4);
       for (const [index, count] of [2, 2, 2, 1].entries())
         await expect(rows.nth(index).locator("dt")).toHaveCount(count);
+      const displayedFields = rows.locator(":scope > div");
+      await expect(displayedFields).toHaveCount(7);
+      for (const field of await displayedFields.all()) {
+        const label = (await field.locator("dt").boundingBox())!;
+        const value = (await field.locator("dd").boundingBox())!;
+        expect(value.y).toBeGreaterThanOrEqual(label.y + label.height);
+        await expect(field.locator("dd")).toHaveCSS("border-style", "solid");
+        await expect(field.locator("dd")).toHaveCSS("border-top-width", "1px");
+        await expect(field.locator("dt")).toHaveCSS("border-top-width", "0px");
+      }
+      await expect(
+        details.locator("input,textarea,select,[contenteditable=true]"),
+      ).toHaveCount(0);
       const fields = await rows.locator(":scope > div").evaluateAll((nodes) =>
         nodes.map((node) => {
           const bounds = node.getBoundingClientRect();

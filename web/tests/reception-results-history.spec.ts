@@ -72,6 +72,52 @@ for (const lang of ["ar", "en"] as const)
     expect(f.writes).toEqual([]);
   });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} external visit results exclude previous and unlinked reports and count only this visit`, async ({
+    page,
+  }) => {
+    const f = await resultsFixture(page);
+    await page.evaluate((language) => {
+      (window as any).preparationLanguage(language);
+      (window as any).preparationRefresh();
+    }, lang);
+    const tab = page.getByRole("tab", {
+      name: lang === "ar" ? /فحوصات خارجية/ : /External test results/,
+    });
+    await expect(tab.locator(".visit-results-count")).toHaveText("1");
+    await tab.click();
+    const panel = page.getByRole("tabpanel", {
+      name: lang === "ar" ? /فحوصات خارجية/ : /External test results/,
+    });
+    await expect(panel.locator(".external-result-card h4")).toHaveText(
+      (lang === "ar" ? "الفحص: " : "Test: ") + "Current external blood test",
+    );
+    await expect(panel).not.toContainText("Previous external ultrasound");
+    await expect(panel).not.toContainText("Unlinked external report");
+    expect(
+      f.reads
+        .filter((url) => url.pathname.endsWith("/external-results"))
+        .every((url) => url.searchParams.get("visitId") === "visit-a"),
+    ).toBe(true);
+    f.external.splice(
+      0,
+      f.external.length,
+      ...f.external.filter((result) => result.visitId !== "visit-a"),
+    );
+    await page.evaluate(() => (window as any).preparationRefresh());
+    await expect(tab.locator(".visit-results-count")).toHaveText("0");
+    await expect(panel.locator(".external-result-card")).toHaveCount(0);
+    await expect(
+      panel.getByText(
+        lang === "ar"
+          ? "لم تُسجل نتائج فحوصات خارجية لهذه الزيارة."
+          : "No external test results have been recorded for this visit.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    expect(f.writes).toEqual([]);
+  });
+
 test("switching result tabs and folding an order preserves unsaved text and the selected report", async ({
   page,
 }) => {
@@ -160,6 +206,25 @@ async function resultsFixture(
       attachmentIds: ["old-file"],
     },
   ];
+  external.push(
+    {
+      ...external[0],
+      id: "current-external",
+      patientId: "source-child",
+      visitId: "visit-a",
+      name: "Current external blood test",
+      recordId: "current-record",
+      attachmentIds: ["current-file"],
+    },
+    {
+      ...external[0],
+      id: "unlinked-external",
+      visitId: undefined,
+      name: "Unlinked external report",
+      recordId: "unlinked-record",
+      attachmentIds: [],
+    },
+  );
   if (visual) {
     Object.assign(orders[0], {
       name: "صورة دم كاملة CBC",
@@ -179,7 +244,7 @@ async function resultsFixture(
       status: "resulted",
       createdAt: "2026-10-12T08:00:00Z",
     });
-    Object.assign(external[0], {
+    Object.assign(external[1], {
       name: "أشعة على الصدر",
       testDate: "2026-10-16",
       provider: "مركز الأشعة",
@@ -214,7 +279,10 @@ async function resultsFixture(
       if (result) return route.fulfill({ json: { data: result } });
       if (path.endsWith("/attachments"))
         return route.fulfill({ json: { data: [] } });
-      if (path.endsWith("/attachments/old-file"))
+      if (
+        path.endsWith("/attachments/old-file") ||
+        path.endsWith("/attachments/current-file")
+      )
         return route.fulfill({
           contentType: "application/pdf",
           body: "%PDF-1.4 synthetic",
@@ -253,6 +321,7 @@ async function resultsFixture(
     if (order) {
       Object.assign(order, {
         result: JSON.stringify(body.result),
+        resultVisitId: body.resultVisitId,
         status: "resulted",
         version: order.version + 1,
       });
@@ -269,6 +338,7 @@ async function resultsFixture(
   await page.locator('[data-result-visit-id="previous-visit"] summary').click();
   return {
     orders,
+    external,
     reads,
     writes,
     failNextUpload: () => {
@@ -287,7 +357,9 @@ test("previous visit orders retain their original identity through combined capt
     reads.every(
       (url) =>
         url.searchParams.get("patientId") === "source-child" &&
-        !url.searchParams.has("visitId"),
+        (url.pathname.endsWith("/external-results")
+          ? url.searchParams.get("visitId") === "visit-a"
+          : !url.searchParams.has("visitId")),
     ),
   ).toBe(true);
   await order.getByLabel("Result", { exact: true }).fill("Hb 12 g/dL");
@@ -310,6 +382,7 @@ test("previous visit orders retain their original identity through combined capt
   expect(captures[0].body).toEqual({
     version: 4,
     result: { text: "Hb 12 g/dL" },
+    resultVisitId: "visit-a",
   });
   const uploads = writes.filter((x) => x.path.endsWith("/attachments"));
   expect(uploads[0].key).toBeTruthy();
@@ -317,12 +390,13 @@ test("previous visit orders retain their original identity through combined capt
   for (const upload of uploads) {
     expect(upload.body).toContain('name="patientId"\r\n\r\nmerged-child');
     expect(upload.body).toContain('name="testOrderId"\r\n\r\nold-order');
-    expect(upload.body).not.toContain("visit-a");
+    expect(upload.body).toContain('name="resultVisitId"\r\n\r\nvisit-a');
+    expect(upload.body).not.toContain('name="visitId"');
   }
-  await expect(order).toHaveCount(0);
+  await expect(order).toBeVisible();
 });
 
-test("external result creation permits document upload and keeps earlier external reports visible", async ({
+test("external result creation permits document upload and keeps only this visit's external reports visible", async ({
   page,
 }) => {
   const { writes } = await resultsFixture(page, [
@@ -333,10 +407,13 @@ test("external result creation permits document upload and keeps earlier externa
   await page.getByRole("tab", { name: /External test results/ }).click();
   await expect(
     page.getByRole("heading", {
-      name: "Previous external ultrasound",
+      name: "Test: Current external blood test",
       exact: true,
     }),
   ).toBeVisible();
+  await expect(
+    page.getByText("Previous external ultrasound", { exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Capture external result", exact: true })
     .click();
@@ -349,28 +426,21 @@ test("external result creation permits document upload and keeps earlier externa
   await page
     .getByLabel("Result text", { exact: true })
     .fill("External result text");
-  await page
-    .getByRole("button", { name: "Save external result", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const card = page.getByRole("article").filter({
     has: page.getByRole("heading", {
-      name: "Outside laboratory report",
+      name: "Test: Outside laboratory report",
       exact: true,
     }),
   });
   await card.locator("summary").first().click();
-  await card.getByLabel("Result document", { exact: true }).setInputFiles({
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  await card.locator('input[type="file"]').setInputFiles({
     name: "outside.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 external"),
   });
-  await card
-    .getByRole("button", { name: "Upload result document", exact: true })
-    .locator("svg.lucide-upload")
-    .waitFor();
-  await card
-    .getByRole("button", { name: "Upload result document", exact: true })
-    .click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(() => writes.filter((x) => x.path.endsWith("/attachments")).length)
     .toBe(1);
@@ -388,7 +458,7 @@ test("external result creation permits document upload and keeps earlier externa
   expect(writes.some((x) => x.path.endsWith("/review"))).toBe(false);
 });
 
-test("results readers can inspect patient history without capture or upload controls", async ({
+test("results readers can inspect pending orders and this visit's external results without capture or upload controls", async ({
   page,
 }) => {
   const { writes } = await resultsFixture(page, ["queue.read", "results.read"]);
@@ -402,7 +472,7 @@ test("results readers can inspect patient history without capture or upload cont
   await dialog.getByRole("tab", { name: /External test results/ }).click();
   await expect(
     dialog.getByRole("heading", {
-      name: "Previous external ultrasound",
+      name: "Test: Current external blood test",
       exact: true,
     }),
   ).toBeVisible();
@@ -413,7 +483,10 @@ test("results readers can inspect patient history without capture or upload cont
     }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: /View \/ download original document/ }),
+    dialog.getByRole("button", { name: "Preview", exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Download", exact: true }),
   ).toBeVisible();
   expect(writes).toEqual([]);
 });
@@ -465,9 +538,9 @@ test("Arabic result history and capture fields fit desktop and phone dialogs", a
     await page.screenshot({
       path: testInfo.outputPath(`results-history-ar-${width}.png`),
     });
-    await dialog.getByRole("tab", { name: /نتائج خارجية/ }).click();
+    await dialog.getByRole("tab", { name: /فحوصات خارجية/ }).click();
     await dialog
-      .getByRole("button", { name: "تسجيل نتيجة خارجية", exact: true })
+      .getByRole("button", { name: "تسجيل نتيجة", exact: true })
       .click();
     await expect(dialog.getByLabel("اسم الفحص", { exact: true })).toBeVisible();
     const externalBounds = await dialog.evaluate((node) => ({

@@ -193,6 +193,9 @@
 .external-result-card .visit-result-name > h4 {
   margin-block-end: 3px;
 }
+.external-result-title-label {
+  font-weight: 400;
+}
 .external-result-heading-actions {
   flex-shrink: 0;
 }
@@ -214,6 +217,7 @@
   flex-wrap: wrap;
   gap: 3px 12px;
   min-width: 0;
+  font-size: var(--font-size-label);
 }
 .external-result-summary > span {
   min-width: 0;
@@ -298,6 +302,22 @@
 .visit-result-status.reviewed {
   background: var(--teal-soft);
   color: var(--teal);
+}
+.visit-test-result-counts {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.visit-test-result-counts [data-result-state="recorded"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.visit-test-result-counts bdi {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .visit-result-chevron {
   flex-shrink: 0;
@@ -619,6 +639,16 @@
   background: var(--surface);
 }
 @media (max-width: 650px) {
+  :root
+    :is(.visit-results, .visit-test-groups)
+    [data-result-visit-id]
+    .visit-result-heading:has(.visit-test-result-counts) {
+    flex-wrap: wrap;
+  }
+  .visit-test-result-counts {
+    order: 1;
+    flex: 1 0 100%;
+  }
   .app-modal:has(.visit-results) .modal-heading {
     padding: 18px;
   }

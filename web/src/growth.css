@@ -277,8 +277,7 @@
   margin: 0;
   font-size: 0.95rem;
 }
-.growth-history-heading > span,
-.growth-history-status {
+.growth-history-heading > span {
   color: var(--muted);
   font-size: 0.8rem;
 }
@@ -332,12 +331,6 @@
 .growth-history td button[aria-pressed="true"] {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.growth-history-status {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 5px;
 }
 @media (max-width: 600px) {
   .growth-toolbar .field,

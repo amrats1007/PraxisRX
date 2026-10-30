@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
-  Check,
   ClipboardCheck,
   ClipboardList,
   Eye,
@@ -19,9 +18,11 @@ import {
 } from "lucide-react";
 import { api, parse, type Row } from "./api";
 import Modal from "./modal";
+import { ActionButton } from "./action-button";
 import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { EncounterRecordBody } from "./encounter-record-body";
 import { ClinicalMeasurementDetails } from "./clinical-measurement-details";
+import { ClinicalHistoryTestGroups } from "./clinical-history-test-card";
 import {
   PatientExternalResult,
   PatientRecordBody,
@@ -378,7 +379,22 @@ function HistoryDetails({
       record.kind !== "test_result" ||
       !allOrders.some((order) => order.id === parse(record.body)?.testOrderId),
   );
+  const testResultRecordedAt = (order: Row) =>
+    clinicalHistoryRecordedAt(
+      {
+        ...entry,
+        records: allRecords.filter(
+          (record) =>
+            record.kind === "test_result" &&
+            parse(record.body)?.testOrderId === order.id,
+        ),
+        orders: [],
+      },
+      "test",
+    );
   const DetailIcon = historyDetailIcons[tab] || History;
+  const detailRecordTitle = (kind: string) =>
+    kind === "prescription" ? (ar ? "الروشتة" : "Prescription") : t(kind);
   const sectionTitle =
     tab === "visitIntake"
       ? ar
@@ -396,7 +412,13 @@ function HistoryDetails({
             ? ar
               ? "النمو"
               : "Growth"
-            : t(tab === "treatmentPlan" ? "treatment_plan" : tab);
+            : tab === "test"
+              ? ar
+                ? "الفحوصات"
+                : "Tests"
+              : detailRecordTitle(
+                  tab === "treatmentPlan" ? "treatment_plan" : tab,
+                );
   const content = (
     <div className="clinical-history-dialog-body">
       <State resource={exactVisit}>
@@ -458,93 +480,95 @@ function HistoryDetails({
           </h3>
         </>
       )}
-      <State
-        resource={records}
-        moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
-      >
-        {detailRecords.map((record) => (
-          <article
-            key={record.id}
-            className="clinical-history-detail-record"
-            data-record-kind={record.kind}
-          >
-            {(detailRecords.length > 1 ||
-              (record.kind !== "longitudinal_history" &&
-                t(record.kind) !== sectionTitle)) && (
-              <header>
-                {record.kind !== "longitudinal_history" && (
-                  <strong>
-                    {record.kind === "external_test_result"
-                      ? ar
-                        ? "نتيجة فحص خارجي"
-                        : "External test result"
-                      : t(record.kind)}
-                  </strong>
-                )}
-                {detailRecords.length > 1 && (
-                  <LocalizedDateTime value={record.createdAt} lang={lang} />
-                )}
-              </header>
-            )}
-            {record.kind === "external_test_result" &&
-            parse(record.body)?.externalResultId ? (
-              <>
-                <PatientRecordBody
-                  record={{
-                    ...record,
-                    body: Object.fromEntries(
-                      Object.entries(parse(record.body) || {}).filter(
-                        ([key]) =>
-                          !["externalResultId", "attachmentIds"].includes(key),
+      {tab === "test" && !inline ? (
+        <ClinicalHistoryTestGroups
+          patientId={patientId}
+          records={detailRecords}
+          orders={allOrders}
+          recordsResource={records}
+          ordersResource={orders}
+          resultRecordedAt={testResultRecordedAt}
+        />
+      ) : (
+        <State
+          resource={records}
+          moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
+        >
+          {detailRecords.map((record) => (
+            <article
+              key={record.id}
+              className="clinical-history-detail-record"
+              data-record-kind={record.kind}
+            >
+              {(detailRecords.length > 1 ||
+                (record.kind !== "longitudinal_history" &&
+                  detailRecordTitle(record.kind) !== sectionTitle)) && (
+                <header>
+                  {record.kind !== "longitudinal_history" && (
+                    <strong>
+                      {record.kind === "external_test_result"
+                        ? ar
+                          ? "نتيجة فحص خارجي"
+                          : "External test result"
+                        : detailRecordTitle(record.kind)}
+                    </strong>
+                  )}
+                  {detailRecords.length > 1 && (
+                    <LocalizedDateTime value={record.createdAt} lang={lang} />
+                  )}
+                </header>
+              )}
+              {record.kind === "external_test_result" &&
+              parse(record.body)?.externalResultId ? (
+                <>
+                  <PatientRecordBody
+                    record={{
+                      ...record,
+                      body: Object.fromEntries(
+                        Object.entries(parse(record.body) || {}).filter(
+                          ([key]) =>
+                            !["externalResultId", "attachmentIds"].includes(
+                              key,
+                            ),
+                        ),
                       ),
-                    ),
-                  }}
+                    }}
+                  />
+                  <PatientExternalResult
+                    id={parse(record.body).externalResultId}
+                    attachmentsOnly
+                  />
+                </>
+              ) : tab === "diagnosis" && !inline ? (
+                <EncounterRecordBody record={record} summaryDiagnosis />
+              ) : (
+                <PatientRecordBody
+                  record={record}
+                  separateHistoryLabels={tab === "clinicalProfile" && !inline}
+                  fullTextValues={tab === "treatmentPlan" && !inline}
+                  hideLabels={
+                    record.kind === "treatment_plan" ? ["instructions"] : []
+                  }
                 />
-                <PatientExternalResult
-                  id={parse(record.body).externalResultId}
-                  attachmentsOnly
+              )}
+              {tab === "test" && (
+                <Attachments
+                  patientId={record.patientId || patientId}
+                  recordId={record.id}
+                  readOnly
                 />
-              </>
-            ) : tab === "diagnosis" && !inline ? (
-              <EncounterRecordBody record={record} summaryDiagnosis />
-            ) : (
-              <PatientRecordBody
-                record={record}
-                separateHistoryLabels={tab === "clinicalProfile" && !inline}
-                fullTextValues={tab === "treatmentPlan" && !inline}
-                hideLabels={
-                  record.kind === "treatment_plan" ? ["instructions"] : []
-                }
-              />
-            )}
-            {tab === "test" && (
-              <Attachments
-                patientId={record.patientId || patientId}
-                recordId={record.id}
-                readOnly
-              />
-            )}
-          </article>
-        ))}
-      </State>
-      {tab === "test" && (
+              )}
+            </article>
+          ))}
+        </State>
+      )}
+      {tab === "test" && inline && (
         <State
           resource={orders}
           moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
         >
           {allOrders.map((order) => {
-            const resultRecordedAt = clinicalHistoryRecordedAt(
-              {
-                ...entry,
-                records: allRecords.filter(
-                  (record) =>
-                    record.kind === "test_result" &&
-                    parse(record.body)?.testOrderId === order.id,
-                ),
-                orders: [],
-              },
-              "test",
-            );
+            const resultRecordedAt = testResultRecordedAt(order);
             return (
               <article
                 key={order.id}
@@ -618,7 +642,10 @@ function HistoryDetails({
       </article>
     );
   const summaryDialog =
-    tab === "visitIntake" || tab === "diagnosis" || tab === "treatmentPlan";
+    tab === "visitIntake" ||
+    tab === "diagnosis" ||
+    tab === "treatmentPlan" ||
+    tab === "test";
   const DetailsModal = summaryDialog ? ClinicalDetailsModal : Modal;
   return (
     <DetailsModal
@@ -633,7 +660,9 @@ function HistoryDetails({
             ? "clinical-history-diagnosis-dialog clinical-history-dialog-diagnosis"
             : tab === "treatmentPlan"
               ? "clinical-history-treatment-plan-dialog clinical-history-dialog-treatmentPlan"
-              : `clinical-history-dialog clinical-history-details clinical-history-dialog-${tab}`
+              : tab === "test"
+                ? "clinical-history-test-dialog"
+                : `clinical-history-dialog clinical-history-details clinical-history-dialog-${tab}`
       }
       footer={
         summaryDialog ? undefined : (
@@ -649,10 +678,14 @@ function HistoryDetails({
                     : "Previous record without a linked visit"}
               </span>
             )}
-            <button type="button" className="primary" onClick={onClose}>
-              <Check size={16} aria-hidden="true" />
+            <ActionButton
+              action="confirm"
+              type="button"
+              primary
+              onClick={onClose}
+            >
               {ar ? "تم" : "Done"}
-            </button>
+            </ActionButton>
           </footer>
         )
       }

@@ -357,6 +357,13 @@ for (const lang of ["ar", "en"])
       );
     }
     await expect(groups.first().locator("summary")).toContainText("2");
+    const counts = groups.first().locator(".visit-test-result-counts");
+    await expect(counts.locator('[data-result-state="recorded"]')).toHaveText(
+      lang === "ar" ? "1 نتيجة مسجلة" : "1 Recorded result",
+    );
+    await expect(counts.locator('[data-result-state="pending"]')).toHaveText(
+      lang === "ar" ? "1 بانتظار النتيجة" : "1 Awaiting result",
+    );
     await groups.first().locator("summary").click();
     await expect(groups.first()).toContainText("Recorded result");
     await expect(
@@ -559,6 +566,7 @@ for (const lang of ["ar", "en"] as const)
       expect(f.writes[0].body).toEqual({
         version: 1,
         result: { text: "Corrected saved result" },
+        resultVisitId: "current",
       });
       expect(f.writes[1].path).toBe("/api/v1/staff/attachments");
       expect(f.writes[1].body).toContain('filename="correction.pdf"');
@@ -664,7 +672,11 @@ test("report-only result deletion can retry a text save without requiring new te
     "/api/v1/staff/test-orders/saved/result",
   ]);
   expect(f.writes[2].key).toBe(f.writes[1].key);
-  expect(f.writes[2].body).toEqual({ version: 2, result: { text: "" } });
+  expect(f.writes[2].body).toEqual({
+    version: 2,
+    result: { text: "" },
+    resultVisitId: "current",
+  });
 });
 
 test("read only clinicians can expand visit results without editing controls", async ({

@@ -339,15 +339,16 @@ test("ordered result upload uses its exact order and shared retry attempt", asyn
       : route.fulfill({ json: { data: { id: "ordered-file" } } });
   });
   await page.evaluate(() => (window as any).preparationRefresh());
-  await page.getByLabel("Result document", { exact: true }).setInputFiles({
+  const order = page.locator('[data-order-id="order-a"]');
+  await page.locator('[data-result-visit-id="previous-visit"] summary').click();
+  await order.locator('input[type="file"]').setInputFiles({
     name: "ordered.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 ordered"),
   });
-  await page
-    .getByRole("button", { name: "Upload result document", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Retry same upload" }).click();
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await order.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => posts.length).toBe(2);
   expect(posts[1].key).toBe(posts[0].key);
   expect(posts[1].body).toContain('name="testOrderId"');
@@ -423,9 +424,12 @@ const recoveryCases = [
   ["result.correct", "results:source-child:test:order-a", "order-a"],
 ];
 for (const [stage, key, id] of recoveryCases) {
-  test(`fix1 ${stage} ${key} restores checked existing outcome only`, async ({
-    page,
-  }) => {
+  const orderedRecovery =
+    key.startsWith("test-upload:") || key.startsWith("results:");
+  const title = orderedRecovery
+    ? `${stage} from an earlier saved order stays outside visit result entry after access refresh`
+    : `fix1 ${stage} ${key} restores checked existing outcome only`;
+  test(title, async ({ page }) => {
     const perms = [
       "results.capture",
       "attachments.upload",
@@ -462,7 +466,12 @@ for (const [stage, key, id] of recoveryCases) {
           )
             ? [current]
             : new URL(route.request().url()).pathname.endsWith("/child")
-              ? { ...current, id: "child", sourceId: "external-a", version: 1 }
+              ? {
+                  ...current,
+                  id: "child",
+                  sourceId: "external-a",
+                  version: 1,
+                }
               : current,
         },
       }),
@@ -529,6 +538,18 @@ for (const [stage, key, id] of recoveryCases) {
       (perms) => (window as any).preparationPermissions(perms),
       perms,
     );
+    if (orderedRecovery) {
+      await expect(page.locator('[data-order-id="order-a"]')).toHaveCount(0);
+      await expect(
+        page.getByLabel("Existing record ID", { exact: true }),
+      ).toHaveCount(0);
+      expect(
+        JSON.stringify(
+          await page.evaluate(() => (window as any).preparationDrafts.current),
+        ),
+      ).not.toMatch(/revoked-body|revoked-result|revoked-nonce/);
+      return;
+    }
     if (key.startsWith("external:source"))
       await page
         .getByRole("button", { name: "Capture external result", exact: true })

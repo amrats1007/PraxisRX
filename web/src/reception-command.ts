@@ -36,6 +36,7 @@ export function runReceptionAttempt<T>(attempt: CommandAttempt): Promise<T> {
           "patientId",
           "externalResultId",
           "testOrderId",
+          "resultVisitId",
           "reason",
         ])
           if (attempt.body[key]) form.append(key, attempt.body[key]);

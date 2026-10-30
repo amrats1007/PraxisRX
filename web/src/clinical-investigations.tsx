@@ -21,6 +21,7 @@ import {
   previousVisitTestOrders,
 } from "./test-order-history";
 import { ResultHistoryCard } from "./result-history-card";
+import { VisitTestResultCounts } from "./visit-test-result-counts";
 import { fileDate } from "./patient-file-date";
 import "./clinical-investigations.css";
 import "./visit-results.css";
@@ -158,6 +159,7 @@ export function ClinicalInvestigations({
                 title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
                 compact
                 visitSymbol={ar ? "<" : ">"}
+                headingActions={<VisitTestResultCounts orders={group.orders} />}
                 meta={
                   <span>
                     {group.orders.length}{" "}
@@ -180,6 +182,7 @@ export function ClinicalInvestigations({
                       <ClinicalTestOrder
                         test={order}
                         patientId={patientId}
+                        resultVisitId={visitId}
                         compact
                         showVisitDate={false}
                         stale={orders.fetching || !!orders.error}
@@ -228,7 +231,7 @@ export function ClinicalInvestigations({
               onClick={() => setCreating(true)}
             >
               <Plus size={16} aria-hidden="true" />
-              {ar ? "تسجيل نتيجة خارجية" : "Capture external result"}
+              {ar ? "تسجيل نتيجة" : "Capture external result"}
             </button>
           )}
         </header>

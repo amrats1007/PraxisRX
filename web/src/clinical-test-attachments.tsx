@@ -24,6 +24,7 @@ const acceptedTypes = [
 export function useClinicalTestAttachments({
   patientId,
   testOrderId,
+  resultVisitId,
   externalResultId,
   attachmentIds,
   enabled,
@@ -35,6 +36,7 @@ export function useClinicalTestAttachments({
 }: {
   patientId: string;
   testOrderId?: string;
+  resultVisitId?: string;
   externalResultId?: string;
   attachmentIds?: string[];
   enabled: boolean;
@@ -194,6 +196,7 @@ export function useClinicalTestAttachments({
           patientId,
           testOrderId,
           externalResultId: targetExternalResultId,
+          ...(resultVisitId ? { resultVisitId } : {}),
           uploadFile: item.file,
           fileName: item.file.name,
           fileType: item.file.type,

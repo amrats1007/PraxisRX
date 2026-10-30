@@ -1,4 +1,5 @@
 import Modal, { type ModalProps } from "./modal";
+import { ActionButton } from "./action-button";
 import { useApp } from "./ui";
 import "./clinical-details-modal.css";
 
@@ -18,9 +19,14 @@ export function ClinicalDetailsModal({
         footer ??
         (closeAction ? (
           <footer className="clinical-summary-dialog-footer">
-            <button type="button" className="primary" onClick={props.onClose}>
+            <ActionButton
+              action="confirm"
+              type="button"
+              primary
+              onClick={props.onClose}
+            >
               {lang === "ar" ? "تم" : "Done"}
-            </button>
+            </ActionButton>
           </footer>
         ) : undefined)
       }

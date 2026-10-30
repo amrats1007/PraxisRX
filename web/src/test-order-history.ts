@@ -25,6 +25,9 @@ export function pendingVisitTestGroups(
     previousVisitTestOrders(orders, currentVisitId).filter(
       (order) =>
         order.status === "ordered" ||
+        (order.status === "resulted" &&
+          !!currentVisitId &&
+          order.resultVisitId === currentVisitId) ||
         (pendingSaves.has(order.id) && order.status !== "cancelled"),
     ),
   );

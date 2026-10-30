@@ -632,6 +632,19 @@ for (const lang of ["ar", "en"])
   }) => {
     const f = await growthFixture(page, lang);
     const panel = page.locator(".growth-panel");
+    const history = panel.locator(".growth-history");
+    const currentRow = history.locator("tbody tr").filter({
+      has: page.locator('[data-growth-history-visit="growth-now"]'),
+    });
+    const headers =
+      lang === "ar"
+        ? ["تاريخ القياس", "العمر وقت القياس", "القيمة"]
+        : ["Measured at", "Age at measurement", "Value"];
+    await expect(currentRow.locator("td").nth(2)).toHaveText(
+      lang === "ar" ? "12 كيلوجرام" : "12 kg",
+    );
+    await expect(history.getByRole("columnheader")).toHaveText(headers);
+    await expect(currentRow.getByRole("cell")).toHaveCount(3);
     await expect(panel.locator("[data-growth-point]")).toHaveCount(2);
     await expect(
       panel.locator('[data-growth-point="growth-now"]'),
@@ -643,6 +656,19 @@ for (const lang of ["ar", "en"])
     await expect(
       panel.locator('[data-growth-point="growth-now"]'),
     ).toHaveAttribute("data-value", "83");
+    await expect(currentRow.locator("td").nth(2)).toHaveText(
+      lang === "ar" ? "83 سنتيمتر" : "83 cm",
+    );
+    await expect(history.getByRole("columnheader")).toHaveText([
+      ...headers,
+      lang === "ar" ? "الوضعية" : "Posture",
+    ]);
+    await expect(currentRow.getByRole("cell")).toHaveCount(4);
+    await panel.locator('select[name="growthMetric"]').selectOption("bmi");
+    await expect(currentRow.locator("td").nth(2)).toHaveText(
+      lang === "ar" ? "17.4 كيلوجرام/متر مربع" : "17.4 kg/m²",
+    );
+    await expect(history.getByRole("columnheader")).toHaveText(headers);
     expect(f.saved).toEqual([]);
   });
 

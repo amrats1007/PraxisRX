@@ -1,18 +1,21 @@
 import { HeartPulse, ShieldAlert } from "lucide-react";
-import { parse, type Row } from "./api";
+import { type Row } from "./api";
 import { emptyDataText, isEmptyDataText } from "./i18n";
 import { fileDate } from "./patient-file-date";
 import { State, useApp, type useResource } from "./ui";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
+import { clinicalHistoryAssessment } from "./clinical-history-summary-model";
 import "./clinical-history-summary.css";
 
 export function ClinicalHistorySummary({
   kind,
   profile,
+  history,
   canRead,
 }: {
   kind: "allergy" | "condition";
   profile: ReturnType<typeof useResource<Row>>;
+  history: ReturnType<typeof useResource<Row[]>>;
   canRead: boolean;
 }) {
   const { lang, t } = useApp(),
@@ -28,14 +31,29 @@ export function ClinicalHistorySummary({
       ? "الأمراض المزمنة"
       : "Chronic conditions";
   const Icon = allergy ? ShieldAlert : HeartPulse;
-  const body = parse(profile.data?.body);
+  const resource = {
+    ...history,
+    loading: profile.loading || history.loading,
+    error: profile.error || history.error,
+    reload: () => {
+      profile.reload();
+      history.reload();
+    },
+  };
   const sources =
-    !profile.loading && !profile.error
+    !resource.loading && !resource.error
       ? [
           {
             key: "saved",
-            assessment: body?.profile || body || {},
-            recorded: !!profile.data,
+            assessment: clinicalHistoryAssessment(
+              [
+                ...(history.data || []),
+                ...(profile.data
+                  ? [{ ...profile.data, kind: "longitudinal_history" }]
+                  : []),
+              ],
+              kind,
+            ),
           },
         ]
       : [];
@@ -43,6 +61,10 @@ export function ClinicalHistorySummary({
     current[assessmentKey] === "recorded" && Array.isArray(current[entriesKey])
       ? current[entriesKey]
       : [];
+  const count = sources.reduce(
+    (total, source) => total + entries(source.assessment).length,
+    0,
+  );
   const names = [
     ...new Set(
       sources.flatMap((source) =>
@@ -69,7 +91,7 @@ export function ClinicalHistorySummary({
         );
   const text = names.length
     ? names.join(" | ")
-    : profile.error || profile.loading
+    : resource.error || resource.loading
       ? ""
       : empty(sources.at(-1)?.assessment || {});
   const date = (value?: string) => {
@@ -106,6 +128,11 @@ export function ClinicalHistorySummary({
             detailsLabel={ar ? "التفاصيل" : "Details"}
             detailsDialog={{
               titleIcon: <Icon size={22} aria-hidden="true" />,
+              titleBadge: (
+                <span className="clinical-history-detail-count">
+                  <bdi dir="ltr">{count}</bdi>
+                </span>
+              ),
               className: `clinical-history-summary-dialog clinical-history-summary-dialog-${kind}`,
               closeAction: true,
             }}
@@ -223,7 +250,7 @@ export function ClinicalHistorySummary({
               </div>
             }
           />
-          <State resource={profile}>{null}</State>
+          <State resource={resource}>{null}</State>
         </div>
       )}
     </section>

@@ -137,6 +137,7 @@ export function VisitPreparation({
   return (
     <Modal
       id="reception-preparation-dialog"
+      loading={r.loading}
       className={
         measurementsOnly
           ? "reception-measurements-dialog"

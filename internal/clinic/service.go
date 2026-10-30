@@ -166,6 +166,7 @@ func (s *Service) Register(mux *http.ServeMux, mw core.Middleware) {
 }
 
 const orderCols = "id,patient_id,visit_id,name,category,instructions,status,result,restricted,version,created_at"
+const staffOrderCols = orderCols + "," + core.TestResultVisitColumn
 
 const recordCols = "id,patient_id,visit_id,kind,body,status,restricted,restriction_reason,source_id,version,created_by,created_at"
 const externalRecordIntegrity = "EXISTS(SELECT 1 FROM records r WHERE r.id=records.id AND " + core.ExternalRecordIntegrity + ")"
@@ -267,6 +268,7 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 			}
 			columns := orderCols
 			if !guardian {
+				columns = staffOrderCols
 				columns += ",COALESCE((SELECT COALESCE(NULLIF(v.arrived_at,''),v.created_at) FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_date"
 			}
 			out, err := pageRows(w, r, s.E.DB, "SELECT "+columns+" FROM test_orders WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
@@ -445,9 +447,10 @@ func (s *Service) createOrder(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action string) {
 	var in struct {
-		Version int64           `json:"version"`
-		Result  json.RawMessage `json:"result"`
-		Reason  string          `json:"reason"`
+		Version       int64           `json:"version"`
+		Result        json.RawMessage `json:"result"`
+		Reason        string          `json:"reason"`
+		ResultVisitID string          `json:"resultVisitId,omitempty"`
 	}
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
@@ -468,8 +471,12 @@ func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action str
 			if (status != "ordered" && status != "resulted") || !validObject(in.Result) {
 				return nil, core.E("invalid_input", 400)
 			}
+			resultVisit, err := core.ResultCaptureVisit(ctx, tx, patient, id, in.ResultVisitID)
+			if err != nil {
+				return nil, err
+			}
 			source := ""
-			err := tx.QueryRowContext(ctx, "SELECT id FROM records WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? ORDER BY COALESCE(json_extract(body,'$.orderVersion'),0) DESC,created_at DESC,id DESC LIMIT 1", id).Scan(&source)
+			err = tx.QueryRowContext(ctx, "SELECT id FROM records WHERE kind='test_result' AND json_extract(body,'$.testOrderId')=? ORDER BY COALESCE(json_extract(body,'$.orderVersion'),0) DESC,created_at DESC,id DESC LIMIT 1", id).Scan(&source)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return nil, err
 			}
@@ -479,7 +486,11 @@ func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action str
 			if _, err := tx.ExecContext(ctx, "UPDATE test_orders SET result=?,status='resulted',version=version+1 WHERE id=?", string(in.Result), id); err != nil {
 				return nil, err
 			}
-			_, err = s.insertRecord(ctx, tx, core.ActorFrom(ctx), recordInput{patient, visit, "test_result", json.RawMessage(core.JSON(map[string]any{"testOrderId": id, "result": in.Result, "orderVersion": in.Version + 1, "revisionReason": in.Reason}))}, source)
+			body := map[string]any{"testOrderId": id, "result": in.Result, "orderVersion": in.Version + 1, "revisionReason": in.Reason}
+			if resultVisit != "" {
+				body["resultVisitId"] = resultVisit
+			}
+			_, err = s.insertRecord(ctx, tx, core.ActorFrom(ctx), recordInput{patient, visit, "test_result", json.RawMessage(core.JSON(body))}, source)
 			if err != nil {
 				return nil, err
 			}
@@ -495,7 +506,7 @@ func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action str
 				return nil, err
 			}
 		}
-		return one(ctx, tx, "SELECT "+orderCols+" FROM test_orders WHERE id=?", id)
+		return one(ctx, tx, "SELECT "+staffOrderCols+" FROM test_orders WHERE id=?", id)
 	})
 }
 func (s *Service) updateOrderMetadata(w http.ResponseWriter, r *http.Request) {

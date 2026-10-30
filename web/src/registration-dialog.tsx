@@ -1898,13 +1898,14 @@ function RegularRegistrationDialog({
           </ActionButton>
         )}
         {registered && !error && !uncertain && (
-          <button
+          <ActionButton
+            action="confirm"
             type="button"
             onClick={complete}
             disabled={busy || receptionAccessPending || !online}
           >
             {ar ? "تم" : "Done"}
-          </button>
+          </ActionButton>
         )}
         {canStartAnother && (
           <button
@@ -2012,6 +2013,13 @@ function RegularRegistrationDialog({
   ) : undefined;
   return (
     <Modal
+      loading={
+        patientRecord.loading ||
+        config.loading ||
+        intakeSettings.loading ||
+        bookingPosition.loading ||
+        queueDay.loading
+      }
       id="reception-registration-dialog"
       footer={saveFooter}
       className={
