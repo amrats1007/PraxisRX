@@ -1,5 +1,7 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
+import { guardianFeatureAccess } from "./guardian-permissions";
+import { ClinicalTimelineExport } from "./clinical-timeline-export";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
@@ -172,6 +174,8 @@ function ClinicalWorkspace({
   const can = (permission: string) =>
     actor?.permissions.some((p) => p === "*" || p === permission);
   const mayReadClinical = guardian || can("clinical.read");
+  const mayReadDocuments =
+    !guardian || guardianFeatureAccess(actor, "guardian-documents");
   const role = useActiveWorkspaceRole();
   const doctor = !guardian && role === "doctor";
   const mayWriteClinical =
@@ -536,6 +540,7 @@ function ClinicalWorkspace({
   const issued = useResource<Row[]>(
     patientId &&
       tab === "records" &&
+      mayReadDocuments &&
       (guardian || can("clinical.read") || can("records.read"))
       ? prefix + "/print-artifacts?patientId=" + patientId
       : null,
@@ -653,7 +658,6 @@ function ClinicalWorkspace({
                       ? selectedPatient.data.dob || ""
                       : activeVisit?.patientDob
                   }
-                  visitHistory={visitHistory}
                   tests={tests}
                 />
               ) : (
@@ -936,55 +940,13 @@ function ClinicalWorkspace({
                         </div>
                       </State>
                     )}
-                    {mayReadClinical && tab === "records" && (
-                      <Card
-                        title={
-                          lang === "ar"
-                            ? "تصدير السجل الزمني"
-                            : "Export clinical timeline"
-                        }
-                      >
-                        <CommandForm
-                          submitAction="download"
-                          submitLabel={t("download")}
-                          onSubmit={(v) =>
-                            download(
-                              prefix +
-                                "/records/export?patientId=" +
-                                patientId +
-                                "&format=" +
-                                v.format +
-                                "&from=" +
-                                v.from +
-                                "&to=" +
-                                v.to,
-                              "PraxisRX-timeline-" + patientId + "." + v.format,
-                            )
-                          }
-                        >
-                          <Field
-                            name="from"
-                            label={lang === "ar" ? "من تاريخ" : "From"}
-                            type="date"
-                            required
-                          />
-                          <Field
-                            name="to"
-                            label={lang === "ar" ? "إلى تاريخ" : "To"}
-                            type="date"
-                            required
-                          />
-                          <Field
-                            name="format"
-                            label={lang === "ar" ? "صيغة الملف" : "File format"}
-                            required
-                            options={["pdf", "docx", "xlsx"].map((value) => ({
-                              value,
-                              label: value.toUpperCase(),
-                            }))}
-                          />
-                        </CommandForm>
-                      </Card>
+                    {mayReadClinical &&
+                      tab === "records" &&
+                      mayReadDocuments && (
+                      <ClinicalTimelineExport
+                        prefix={prefix}
+                        patientId={patientId}
+                      />
                     )}
                     {mayReadClinical && tab === "clinicalProfile" && (
                       <ClinicalProfile
@@ -1799,105 +1761,5 @@ function Tests({
       </State>
       {!guardian && <TestRequestForm patientId={patientId} visitId={visitId} />}
     </>
-  );
-}
-export function Vaccination({
-  patientId,
-  visitId,
-}: {
-  patientId: string;
-  visitId?: string;
-}) {
-  const { t, lang } = useApp();
-  const [productId, setProduct] = useState("");
-  const stock = useResource<Row>("/staff/vaccine-options");
-  return (
-    <Card title={t("vaccine")}>
-      <State resource={stock}>
-        <CommandForm
-          onSubmit={(v) =>
-            api("/staff/vaccinations", "POST", {
-              patientId,
-              visitId,
-              productId: v.productId,
-              containerId: v.containerId || undefined,
-              quantity: Number(v.quantity),
-              body: {
-                site: v.site,
-                route: v.route,
-                doseAmount: Number(v.doseAmount),
-                doseUnit: v.doseUnit,
-                notes: v.notes,
-              },
-              discrepancyReason: v.discrepancyReason,
-            })
-          }
-        >
-          <Field
-            name="productId"
-            onValue={setProduct}
-            label={lang === "ar" ? "التطعيم" : "Vaccine product"}
-            required
-            options={list(stock.data?.products).map((x) => ({
-              value: x.id,
-              label: x.name,
-            }))}
-          />
-          <Field
-            name="containerId"
-            label={lang === "ar" ? "العبوة الفعلية" : "Actual container"}
-            options={list(stock.data?.containers)
-              .filter(
-                (x) =>
-                  x.productId === productId &&
-                  !x.expired &&
-                  !x.quarantined &&
-                  x.balance > 0,
-              )
-              .map((x) => ({ value: x.id, label: x.id + " · " + x.balance }))}
-          />
-          <Field
-            name="quantity"
-            label={lang === "ar" ? "الوحدات المستهلكة" : "Units used"}
-            type="number"
-            min={1}
-            required
-          />
-          <Field
-            name="doseAmount"
-            label={lang === "ar" ? "الجرعة المعطاة" : "Administered dose"}
-            type="number"
-            step="any"
-            min={0.0001}
-            required
-          />
-          <Field
-            name="doseUnit"
-            label={lang === "ar" ? "وحدة الجرعة" : "Dose unit"}
-            required
-          />
-          <Field
-            name="site"
-            label={lang === "ar" ? "موضع الإعطاء" : "Administration site"}
-            required
-          />
-          <Field
-            name="route"
-            label={lang === "ar" ? "طريقة الإعطاء" : "Administration route"}
-            required
-          />
-          <Field name="notes" label={t("notes")} type="textarea" />
-          <Field
-            name="discrepancyReason"
-            label={
-              lang === "ar"
-                ? "سبب فروق المخزون إن تعذر الخصم"
-                : "Stock discrepancy reason if debit is unavailable"
-            }
-            type="textarea"
-          />
-        </CommandForm>
-      </State>
-    </Card>
   );
 }

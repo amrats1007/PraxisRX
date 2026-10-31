@@ -85,11 +85,6 @@ export function ExternalResultForm({
         className="external-result-pending-upload"
         data-result-id={captured.id}
       >
-        <p role="status">
-          {ar
-            ? "تم حفظ بيانات النتيجة. لم يكتمل رفع كل المرفقات المحددة بعد."
-            : "The result details are saved. The selected attachments are not all uploaded yet."}
-        </p>
         <ResultUpload
           key={uploadIndex}
           compact
@@ -252,11 +247,15 @@ export function ExternalResultCard({
   guardian = false,
   compact = false,
   clinical = false,
+  readOnly = false,
+  recordId,
 }: {
   id: string;
   guardian?: boolean;
   compact?: boolean;
   clinical?: boolean;
+  readOnly?: boolean;
+  recordId?: string;
 }) {
   const { actor, lang, receptionAccessPending, notify, receptionDrafts } =
       useApp(),
@@ -277,14 +276,14 @@ export function ExternalResultCard({
             encodeURIComponent(id)
         : null,
     ),
-    [correct, setCorrect] = useState(false),
-    [editActionsTarget, setEditActionsTarget] = useState<HTMLDivElement | null>(
-      null,
-    );
+    [correct, setCorrect] = useState(false);
   if (!allowed) return null;
   const x = r.data;
   const mayCorrect =
-    !guardian && can("results.capture") && x?.status !== "superseded";
+    !readOnly &&
+    !guardian &&
+    can("results.capture") &&
+    x?.status !== "superseded";
   const correctionRecovery =
     !!receptionDrafts.current["external:" + id]?.versions[
       "reviewRequired:result.correct"
@@ -305,62 +304,15 @@ export function ExternalResultCard({
     return (
       <State resource={r}>
         {x && (
-          <ResultHistoryCard
-            title={
-              <>
-                <span className="external-result-title-label">
-                  {ar ? "الفحص:" : "Test:"}
-                </span>{" "}
-                {x.name}
-              </>
-            }
-            compact
+          <ExternalResultDetailsCard
+            result={x}
+            guardian={guardian}
+            readOnly={readOnly}
+            recordId={recordId}
             clinical={clinical}
-            external
-            visitSymbol="<"
-            status={
-              x.status === "superseded"
-                ? resultStatusLabel(x.status, ar)
-                : undefined
-            }
-            defaultOpen={correctionRecovery || uploadRecovery}
-            headingActions={
-              <div
-                className="external-result-heading-actions"
-                ref={setEditActionsTarget}
-              />
-            }
-            meta={
-              <span className="external-result-summary">
-                <span>
-                  {ar ? "الفئة: " : "Category: "}
-                  <bdi dir="auto">
-                    {investigationCategoryLabel(x.category, ar)}
-                  </bdi>
-                </span>
-                <span>
-                  {ar ? "تاريخ الفحص: " : "Test date: "}
-                  <bdi dir="ltr">{x.testDate ? fileDate(x.testDate) : "—"}</bdi>
-                </span>
-                <span>
-                  {ar ? "جهة الفحص: " : "Provider: "}
-                  <bdi dir="auto">{x.provider || "—"}</bdi>
-                </span>
-                <span>
-                  {ar ? "مصدر النتيجة: " : "Result source: "}
-                  <bdi dir="auto">{x.source || "—"}</bdi>
-                </span>
-              </span>
-            }
-          >
-            <ClinicalExternalResult
-              key={x.id}
-              result={x}
-              guardian={guardian}
-              editActionsTarget={editActionsTarget}
-              onSaved={() => r.reload()}
-            />
-          </ResultHistoryCard>
+            defaultOpen={!readOnly && (correctionRecovery || uploadRecovery)}
+            onSaved={() => r.reload()}
+          />
         )}
       </State>
     );
@@ -430,7 +382,8 @@ export function ExternalResultCard({
               )}
             </div>
           )}
-          {(correct || correctionRecovery) &&
+          {!readOnly &&
+            (correct || correctionRecovery) &&
             !guardian &&
             can("results.capture") && (
               <ExternalResultForm
@@ -443,7 +396,8 @@ export function ExternalResultCard({
                 }}
               />
             )}
-          {!guardian &&
+          {!readOnly &&
+            !guardian &&
             can("attachments.upload") &&
             (can("results.capture") || can("results.create")) &&
             (x.status === "captured" || uploadRecovery) && (
@@ -459,6 +413,93 @@ export function ExternalResultCard({
     </State>
   );
 }
+export function ExternalResultDetailsCard({
+  result,
+  guardian = false,
+  readOnly = false,
+  recordId,
+  clinical = false,
+  defaultOpen = false,
+  onSaved,
+}: {
+  result: ExternalResult;
+  guardian?: boolean;
+  readOnly?: boolean;
+  recordId?: string;
+  clinical?: boolean;
+  defaultOpen?: boolean;
+  onSaved: () => void;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const [editActionsTarget, setEditActionsTarget] =
+    useState<HTMLDivElement | null>(null);
+  return (
+    <ResultHistoryCard
+      title={
+        <>
+          <span className="external-result-title-label">
+            {ar ? "الفحص:" : "Test:"}
+          </span>{" "}
+          {result.name}
+        </>
+      }
+      compact
+      clinical={clinical}
+      external
+      visitSymbol="<"
+      status={
+        !readOnly && result.status === "superseded"
+          ? resultStatusLabel(result.status, ar)
+          : undefined
+      }
+      defaultOpen={defaultOpen}
+      headingActions={
+        !readOnly && (
+          <div
+            className="external-result-heading-actions"
+            ref={setEditActionsTarget}
+          />
+        )
+      }
+      meta={
+        <span className="external-result-summary">
+          <span>
+            {ar ? "الفئة: " : "Category: "}
+            <bdi dir="auto">
+              {investigationCategoryLabel(result.category, ar)}
+            </bdi>
+          </span>
+          <span>
+            {ar ? "تاريخ الفحص: " : "Test date: "}
+            <bdi dir="ltr">
+              {result.testDate ? fileDate(result.testDate) : "—"}
+            </bdi>
+          </span>
+          <span>
+            {ar ? "جهة الفحص: " : "Provider: "}
+            <bdi dir="auto">{result.provider || "—"}</bdi>
+          </span>
+          <span>
+            {ar ? "مصدر النتيجة: " : "Result source: "}
+            <bdi dir="auto">{result.source || "—"}</bdi>
+          </span>
+        </span>
+      }
+    >
+      <ClinicalExternalResult
+        key={result.id}
+        result={result}
+        guardian={guardian}
+        readOnly={readOnly}
+        recordId={recordId}
+        editActionsTarget={editActionsTarget}
+        onSaved={onSaved}
+      />
+    </ResultHistoryCard>
+  );
+}
+
 export function ResultUpload({
   patientId,
   externalResultId,

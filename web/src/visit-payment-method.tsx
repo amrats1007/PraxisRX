@@ -21,7 +21,7 @@ export function VisitPaymentMethod({
   const [, render] = useState(0);
   const initial = {
     paymentMode: visit.paymentMode || "later",
-    transferType: visit.transferType || "instapay",
+    transferType: visit.transferType || "",
   };
   const fields = draft.sections.paymentChoice || initial;
   const edit = (change: Record<string, string>) => {
@@ -45,22 +45,21 @@ export function VisitPaymentMethod({
       label={ar ? "حفظ" : "Save"}
       onSaved={onSaved}
       onCancel={() => render((value) => value + 1)}
-      body={(v) => ({
-        version: v.__version,
-        paymentMode: v.paymentMode,
-        ...(v.paymentMode === "transfer"
-          ? { transferType: v.transferType }
-          : {}),
-      })}
+      body={(v) => {
+        if (v.paymentMode !== "cash" && v.paymentMode !== "later")
+          throw new Error(
+            ar
+              ? "اختر كاش أو غير مدفوع لتغيير طريقة الدفع."
+              : "Choose Cash or Unpaid to update the payment method.",
+          );
+        return { version: v.__version, paymentMode: v.paymentMode };
+      }}
     >
       <div className="wide">
         <VisitPaymentChoice
           mode={fields.paymentMode}
-          transferType={
-            fields.transferType === "wallet" ? "wallet" : "instapay"
-          }
+          transferType={fields.transferType}
           onModeChange={(paymentMode) => edit({ paymentMode })}
-          onTransferTypeChange={(transferType) => edit({ transferType })}
         />
       </div>
     </PreparationForm>

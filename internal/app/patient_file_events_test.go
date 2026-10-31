@@ -52,14 +52,25 @@ func TestPatientFileActualMergeEventRefreshesAuthorizedNonRegistryHistoryReaders
 	if err := a.Engine.DB.QueryRow(`SELECT id,actor_id,action,resource,created_at FROM outbox WHERE action='patient.merge' AND resource='child' ORDER BY created_at DESC LIMIT 1`).Scan(&event.ID, &sender, &event.Action, &event.Resource, &event.CreatedAt); err != nil {
 		t.Fatal(err)
 	}
-	for _, permission := range []string{"clinical.read", "results.read", "results.capture", "attachments.upload", "payments.record", "payments.verify", "chat.use", "guardians.manage"} {
+	original := event
+	for _, permission := range []string{"clinical.read", "results.read", "results.capture", "attachments.upload", "payments.record", "payments.read", "chat.use", "guardians.manage"} {
 		user := core.Actor{ID: "history-reader", Portal: "staff", Permissions: []string{permission}}
 		got, visible, err := a.projectEvent(t.Context(), user, sender, event)
 		if err != nil || !visible || got.Action != "patient.family.changed" || got.Resource != "patients" {
 			t.Errorf("%s missing scoped family refresh: %#v %v %v", permission, got, visible, err)
 		}
 	}
-	if _, visible, err := a.projectEvent(t.Context(), core.Actor{ID: "no-history", Portal: "staff", Permissions: []string{"stock.manage"}}, sender, event); err != nil || visible {
-		t.Fatal("unrelated subscriber", visible, err)
+	// Messaging is intrinsic for active staff even without assigned role grants.
+	user := core.Actor{ID: "message-subscriber", Portal: "staff", Permissions: []string{}}
+	got, visible, err := a.projectEvent(t.Context(), user, sender, event)
+	want := Event{ID: event.ID, Action: "patient.family.changed", Resource: "patients", CreatedAt: event.CreatedAt}
+	if err != nil || !visible || got != want {
+		t.Errorf("zero-grant subscriber missing generic family refresh: %#v %v %v", got, visible, err)
+	}
+	if _, visible, err := a.projectEvent(t.Context(), core.Actor{ID: "restricted-subscriber", Portal: "staff", Restricted: true}, sender, event); err != nil || visible {
+		t.Fatal("restricted subscriber", visible, err)
+	}
+	if event != original || event.Action != "patient.merge" || event.Resource != "child" {
+		t.Fatal("immutable unredacted source event changed", event)
 	}
 }

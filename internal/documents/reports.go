@@ -24,8 +24,6 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 			application = "report-finance"
 		case "diagnoses", "vaccinations", "workload", "doctorWorkload":
 			application = "report-clinical"
-		case "inventory", "stock-movements", "stockMovements", "stock-flow", "discrepancies":
-			application = "report-stock"
 		default:
 			return "", nil, nil, core.E("invalid_report", 400)
 		}
@@ -95,7 +93,7 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		}
 		return title + " (" + from + " - " + to + ")", heads, data, rows.Err()
 	}
-	known := map[string]bool{"daily-visits": true, "diagnoses": true, "vaccinations": true, "inventory": true, "stock-movements": true, "stockMovements": true, "stock-flow": true, "discrepancies": true, "workload": true, "doctorWorkload": true, "patient-volume": true, "patientVolume": true, "queue": true, "financial": true}
+	known := map[string]bool{"daily-visits": true, "diagnoses": true, "vaccinations": true, "workload": true, "doctorWorkload": true, "patient-volume": true, "patientVolume": true, "queue": true, "financial": true}
 	if !known[kind] {
 		return "", nil, nil, core.E("invalid_report", 400)
 	}
@@ -134,22 +132,6 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		title = "النشاط السريري حسب المستخدم / Clinical activity by staff"
 		heads = []string{"المستخدم / Staff member", "زيارات منتهية / Finished visits", "سجلات وتعديلات / Records and revisions"}
 		table(report["doctorWorkload"], "actorName", "finishedVisits", "savedRecords")
-	case "inventory":
-		title = "المخزون الحالي / Current inventory"
-		heads = []string{"المنتج / Product", "الوحدة / Unit", "الرصيد الفعلي / Physical balance", "الصالح / Usable", "حد منخفض / Low threshold"}
-		table(report["inventory"], "name", "unit", "totalBalance", "balance", "lowStock")
-	case "stock-movements", "stockMovements":
-		title = "حركات المخزون / Stock movements"
-		heads = []string{"التاريخ / Date", "المنتج / Product ID", "الدفعة / Lot ID", "النوع / Kind", "الكمية / Quantity", "السبب / Reason"}
-		table(report["stockMovements"], "createdAt", "productId", "lotId", "kind", "quantity", "reason")
-	case "stock-flow":
-		title = "تدفق المخزون / Stock flow"
-		heads = []string{"المنتج / Product", "الوحدة / Unit", "الوارد / Received", "المستخدم / Used", "الهالك / Wasted", "التعديل / Adjusted", "التغير / Net"}
-		table(report["stockFlow"], "productName", "unit", "receipts", "used", "wasted", "adjusted", "netChange")
-	case "discrepancies":
-		title = "فروقات غير مسواة حالية / Current unresolved discrepancies"
-		heads = []string{"التاريخ / Date", "السجل / Record ID", "المنتج / Product ID", "الكمية / Quantity", "السبب / Reason", "الحالة / Status"}
-		table(report["discrepancies"], "createdAt", "recordId", "productId", "quantity", "reason", "status")
 	case "vaccinations":
 		title = "التطعيمات / Vaccinations"
 		heads = []string{"التطعيم أو المقياس / Vaccine or metric", "الاسم التجاري / Brand", "عدد التسجيلات / Registrations", "مقدار الجرعة / Dose amount", "وحدة الجرعة / Dose unit", "الكمية المسجلة / Recorded quantity", "وحدة الكمية / Quantity unit"}

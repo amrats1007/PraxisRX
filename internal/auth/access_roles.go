@@ -53,7 +53,7 @@ func roleLevels(ctx context.Context, q core.AccessQueryer, id string) (map[strin
 			break
 		}
 		// Keep legacy grants stored, but omit retired applications from editors.
-		if app != "allergens" && app != "allergy-conditions" {
+		if core.IsCurrentApplication(app) {
 			out[app] = level
 		}
 	}
@@ -107,6 +107,11 @@ func (s *Service) accessRoles(w http.ResponseWriter, r *http.Request) {
 		for _, account := range accounts {
 			var portal, workspace string
 			e = s.e.DB.QueryRowContext(r.Context(), "SELECT portal,COALESCE((SELECT workspace_role FROM staff_workspace_roles WHERE user_id=users.id),'') FROM users WHERE id=?", account.ID).Scan(&portal, &workspace)
+			if e != nil {
+				core.Fail(w, r, e)
+				return
+			}
+			workspace, e = core.ResolveSystemRoleID(r.Context(), s.e.DB, account.ID)
 			if e != nil {
 				core.Fail(w, r, e)
 				return

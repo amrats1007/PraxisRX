@@ -39,7 +39,13 @@ func (s *Service) commandAuthority(ctx context.Context, snapshot core.Actor, ses
 		if err := core.ApplyApplicationAccess(ctx, tx, &fresh); err != nil {
 			return err
 		}
-		if core.JSON(fresh.Permissions) != core.JSON(snapshot.Permissions) || core.JSON(fresh.ApplicationLevels) != core.JSON(snapshot.ApplicationLevels) || workspaceRole != snapshot.WorkspaceRole {
+		if snapshot.ApplicationScope != "" {
+			fresh, err = core.ScopeActor(fresh, snapshot.ApplicationScope)
+			if err != nil {
+				return err
+			}
+		}
+		if core.JSON(fresh.Permissions) != core.JSON(snapshot.Permissions) || core.JSON(fresh.ApplicationLevels) != core.JSON(snapshot.ApplicationLevels) || fresh.WorkspaceRole != snapshot.WorkspaceRole || core.JSON(fresh.ApplicationScopes) != core.JSON(snapshot.ApplicationScopes) || fresh.ApplicationScopesConfigured != snapshot.ApplicationScopesConfigured || core.JSON(fresh.ApplicationBaseLevels) != core.JSON(snapshot.ApplicationBaseLevels) {
 			return core.E("permissions_changed", 403)
 		}
 		if requirePolicies {

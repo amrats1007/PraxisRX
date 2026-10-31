@@ -24,10 +24,30 @@ func validConfiguredVaccination(body map[string]any) bool {
 	return false
 }
 
+func preserveVaccinationInventoryReferences(body, previous map[string]any) error {
+	for _, key := range []string{"productId", "quantity", "containerId", "lotId", "stockDiscrepancyId"} {
+		original, recorded := previous[key]
+		if supplied, present := body[key]; present && (!recorded || core.JSON(supplied) != core.JSON(original)) {
+			return core.E("administration_facts_immutable", 409)
+		}
+		if recorded {
+			body[key] = original
+		}
+	}
+	return nil
+}
+
 func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json.RawMessage, source string) (json.RawMessage, error) {
 	var body map[string]any
 	if json.Unmarshal(raw, &body) != nil {
 		return nil, core.E("invalid_input", 400)
+	}
+	if source == "" {
+		for _, key := range []string{"productId", "quantity", "containerId", "lotId", "stockDiscrepancyId"} {
+			if _, present := body[key]; present {
+				return nil, core.E("invalid_input", 400)
+			}
+		}
 	}
 	_, configured := body["answers"]
 	var previous map[string]any
@@ -39,9 +59,27 @@ func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json
 		if json.Unmarshal([]byte(saved), &previous) != nil {
 			return nil, core.E("invalid_configuration", 409)
 		}
+		if err := preserveVaccinationInventoryReferences(body, previous); err != nil {
+			return nil, err
+		}
 		if _, ok := previous["fields"]; ok {
 			configured = true
 		}
+	}
+	// Canonical field projection must also retain immutable references from an
+	// archived record when the physician edits unrelated clinical details.
+	finish := func(result json.RawMessage, err error) (json.RawMessage, error) {
+		if err != nil || source == "" {
+			return result, err
+		}
+		var out map[string]any
+		if json.Unmarshal(result, &out) != nil {
+			return nil, core.E("invalid_configuration", 409)
+		}
+		if err := preserveVaccinationInventoryReferences(out, previous); err != nil {
+			return nil, err
+		}
+		return json.RawMessage(core.JSON(out)), nil
 	}
 	if !configured && source != "" {
 		delete(body, "vaccinationEncounterId")
@@ -61,7 +99,7 @@ func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json
 		return nil, core.E("invalid_configuration", 409)
 	}
 	if body["scheduleConfirmation"] == true || previous["scheduleConfirmation"] == true {
-		return normalizeScheduleConfirmation(kind, body, previous, catalog, version)
+		return finish(normalizeScheduleConfirmation(kind, body, previous, catalog, version))
 	}
 	if !configured {
 		definitions := catalog.VaccinationFields(kind)
@@ -153,7 +191,7 @@ func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json
 		}
 		out["scheduleDoseId"] = id
 	}
-	return json.RawMessage(core.JSON(out)), nil
+	return finish(json.RawMessage(core.JSON(out)), nil)
 }
 
 func configuredVaccinationDate(raw json.RawMessage, now time.Time) error {

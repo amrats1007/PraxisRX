@@ -578,7 +578,7 @@ test("patient search opens one dialog with identity visit fee and preparation gr
 
 for (const width of [390, 1024])
   for (const theme of ["light", "dark"])
-    test(`transfer choices remain usable at ${width}px in ${theme}`, async ({
+    test(`current payment choices remain usable at ${width}px in ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -590,22 +590,15 @@ for (const width of [390, 1024])
       const dialog = page.locator("#reception-registration-dialog");
       await dialog
         .getByRole("combobox", { name: "طريقة الدفع", exact: true })
-        .selectOption("transfer");
-      const transfer = dialog.getByRole("combobox", {
-        name: "نوع التحويل",
-        exact: true,
-      });
-      await expect(transfer).toBeVisible();
-      await expect(transfer.locator("option")).toHaveText([
-        "انستاباى",
-        "محفظة الكترونية",
-      ]);
-      await transfer.selectOption("wallet");
-      await expect(transfer).toHaveValue("wallet");
+        .selectOption("cash");
+      await expect(dialog.locator('[name="transferType"]')).toHaveCount(0);
+      await expect(
+        dialog.locator('[name="paymentMode"] option[value="transfer"]'),
+      ).toHaveCount(0);
       await expect(
         dialog.getByLabel("سبب التأخر عن الموعد", { exact: true }),
       ).toHaveCount(0);
-      await transfer.scrollIntoViewIfNeeded();
+      await dialog.locator('[name="paymentMode"]').scrollIntoViewIfNeeded();
       expect(
         await dialog.evaluate(
           (element) => element.scrollWidth - element.clientWidth,

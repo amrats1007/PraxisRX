@@ -96,42 +96,7 @@ func TestRecoveryClosedRegisterReaderUsesRealAuditWithoutInventedVersion(t *test
 		t.Fatal("revoked", code)
 	}
 }
-func TestRecoveryBookingReportLinkFiltersBeforePageAndPreservesGuardianDTO(t *testing.T) {
-	h, _ := advanceFixture(t)
-	h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels','[{"id":"bank","enabled":true}]','now')`)
-	id := h.create("transfer-reports", `{"patientId":"p","appointmentId":"a","amountMinor":1000,"channelId":"bank","reference":"linked","transferredAt":"2026-10-06T08:00:00Z"}`, "linked")
-	h.create("transfer-reports", `{"patientId":"p","appointmentId":"a2","amountMinor":1000,"channelId":"bank","reference":"other","transferredAt":"2026-10-06T08:00:00Z"}`, "other")
-	path := "transfer-reports?patientId=p&appointmentId=a&limit=1"
-	code, out := recoveryRead(h, []string{"payments.verify"}, path)
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	rows := out["data"].([]any)
-	if len(rows) != 1 || rows[0].(map[string]any)["id"] != id || rows[0].(map[string]any)["appointmentId"] != "a" {
-		t.Fatal(out)
-	}
-	guardianCode, guardianOut := h.call("guardian", "POST", "transfer-reports", `{"patientId":"p","amountMinor":1000,"channelId":"bank","reference":"guardian","transferredAt":"2026-10-06T08:00:00Z"}`, "guardian-report")
-	if guardianCode != 200 {
-		t.Fatal(guardianCode, guardianOut)
-	}
-	code, out = h.call("guardian", "GET", "transfer-reports?patientId=p", "", "")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	if len(out["data"].([]any)) != 1 {
-		t.Fatal("guardian reader must return its actual own report", out)
-	}
-	for _, r := range out["data"].([]any) {
-		if _, ok := r.(map[string]any)["appointmentId"]; ok {
-			t.Fatal("guardian projection changed", r)
-		}
-	}
-	h.db.Exec(`UPDATE users SET permissions='[]' WHERE id='s'`)
-	code, _ = recoveryRead(h, []string{"payments.verify"}, path)
-	if code != 403 {
-		t.Fatal(code)
-	}
-}
+
 func TestRecoveryExternalProjectsLinkedRecordVersionWithoutGenericRead(t *testing.T) {
 	h := setup(t)
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{}}`, "capture")
@@ -166,10 +131,8 @@ func TestRecoveryProofAuthorityUsesSpecificExistingReaderSets(t *testing.T) {
 	}{
 		{"reports.read", "appointments/a/advance-payments?patientId=p&id=" + link, 403},
 		{"reports.read", "register/" + register, 403},
-		{"reports.read", "transfer-reports?patientId=p&appointmentId=a", 403},
 		{"refunds.request", "appointments/a/advance-payments?patientId=p&id=" + link, 200},
 		{"refunds.request", "register/" + register, 403},
-		{"refunds.request", "transfer-reports?patientId=p&appointmentId=a", 403},
 		{"refunds.execute", "register/" + register, 200},
 	} {
 		h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON([]string{test.permission}))
@@ -186,7 +149,7 @@ func TestRecoveryProofAuthorityUsesSpecificExistingReaderSets(t *testing.T) {
 	h.db.Exec(`UPDATE users SET active=1 WHERE id='s'`)
 	var before, after int
 	h.db.QueryRow(`SELECT COUNT(*) FROM commands`).Scan(&before)
-	for _, path := range []string{"register/" + register, "appointments/a/advance-payments?patientId=p&id=" + link, "transfer-reports?patientId=p&appointmentId=a"} {
+	for _, path := range []string{"register/" + register, "appointments/a/advance-payments?patientId=p&id=" + link} {
 		code, out := recoveryRead(h, []string{"payments.record"}, path)
 		if code != 200 {
 			t.Fatal(code, out)

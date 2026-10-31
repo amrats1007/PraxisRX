@@ -38,18 +38,17 @@ func TestExternalResultDirectFilesAreSavedImmediatelyAndRetainBindingGuards(t *t
 	execFixture(t, a, "UPDATE users SET permissions='[\"attachments.upload\"]' WHERE id='capture'")
 	fileStatus(t, filePNG(t, a, capture, "external-file", map[string]string{"externalResultId": external}), 403)
 }
-func TestExternalResultCannotBeTransferProof(t *testing.T) {
-	a, doctor, guardian := fileFixture(t)
+func TestExternalResultCannotLeakThroughHistoricalPaymentProof(t *testing.T) {
+	a, doctor, _ := fileFixture(t)
 	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
 	upload := filePNG(t, a, doctor, "upload", map[string]string{"externalResultId": ext})
 	fileStatus(t, upload, 200)
 	id := fileData(t, upload)["id"].(string)
-	execFixture(t, a, "INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels',?,?)", `[{"id":"bank","enabled":true}]`, core.Now())
-	out = fileJSON(t, a, guardian, "POST", "/api/v1/guardian/transfer-reports", "report", core.JSON(map[string]any{"patientId": "child", "amountMinor": 1000, "channelId": "bank", "reference": "ref", "transferredAt": core.Now(), "proofId": id}))
-	fileStatus(t, out, 400)
-	verifier := fileActor(t, a, "verifier", "staff", []string{"payments.verify"})
+	// Even a corrupt historical report must not expose a clinical attachment.
+	seedHistoricalTransferProof(t, a, id)
+	verifier := fileActor(t, a, "verifier", "staff", []string{"payments.read"})
 	execFixture(t, a, "UPDATE attachments SET uploaded_by='verifier' WHERE id=?", id)
 	denied := fileJSON(t, a, verifier, "GET", "/api/v1/staff/attachments/"+id, "", "")
 	if denied.Code != 403 && denied.Code != 404 {
@@ -127,15 +126,30 @@ func TestExternalResultEventsAndCachedUploadUseCurrentAuthority(t *testing.T) {
 	if err != nil || len(events) != 1 || events[0].Action != "external.visibility.changed" || events[0].Resource != "child" {
 		t.Fatal("sanitized correction", events, err)
 	}
-	// A previously unlinked guardian upload cannot return a cached clinical file
-	// after it acquires an external linkage, and revoked bindings block all replay.
-	upload := filePNG(t, a, guardian, "replay", nil)
+	// A cached chat upload must recheck the current restriction of any external
+	// linkage, even with every guardian feature available.
+	threadResponse := fileJSON(t, a, doctor, "POST", "/api/v1/staff/chat", "replay-thread", `{"title":"Replay scope fixture","patientId":"child","guardianId":"guardian"}`)
+	fileStatus(t, threadResponse, 200)
+	thread := fileData(t, threadResponse)["id"].(string)
+	scope := map[string]string{"threadId": thread}
+	upload := filePNG(t, a, guardian, "replay", scope)
 	fileStatus(t, upload, 200)
 	id := fileData(t, upload)["id"].(string)
+	fileStatus(t, filePNG(t, a, guardian, "replay", scope), 200)
 	execFixture(t, a, "INSERT INTO external_result_files(attachment_id,external_result_id) VALUES(?,?)", id, child)
-	fileStatus(t, filePNG(t, a, guardian, "replay", nil), 200)
+	execFixture(t, a, "INSERT INTO system_roles(id,version) VALUES('guardian',1)")
+	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 404)
+	execFixture(t, a, "UPDATE records SET restricted=1 WHERE id=(SELECT record_id FROM external_results WHERE id=?)", child)
+	fileStatus(t, filePNG(t, a, guardian, "replay", scope), 404)
+	execFixture(t, a, "UPDATE records SET restricted=0 WHERE id=(SELECT record_id FROM external_results WHERE id=?)", child)
+	// Current medical downloads still require the original verified binding.
+	medical := filePNG(t, a, doctor, "current-medical-file", map[string]string{"externalResultId": child})
+	fileStatus(t, medical, 200)
+	medicalID := fileData(t, medical)["id"].(string)
+	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+medicalID, "", ""), 200)
 	execFixture(t, a, "UPDATE bindings SET revoked_at=? WHERE id='binding'", core.Now())
-	fileStatus(t, filePNG(t, a, guardian, "replay", nil), 404)
+	fileStatus(t, filePNG(t, a, guardian, "replay", scope), 404)
+	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+medicalID, "", ""), 404)
 	events, _, err = a.eventList(t.Context(), g, 0)
 	if err != nil || len(events) != 0 {
 		t.Fatal("revoked events", events, err)
@@ -166,15 +180,14 @@ func TestExternalResultPrintReplayAndHistoricalRestrictionInvalidation(t *testin
 	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/records/"+rec, "", ""), 404)
 }
 
-func TestExternalResultFinancialProofReplayAndOwnedLink(t *testing.T) {
-	a, doctor, guardian := fileFixture(t)
-	verifier := fileActor(t, a, "verifier", "staff", []string{"payments.verify"})
-	upload := filePNG(t, a, guardian, "proof", nil)
+func TestExternalResultHistoricalFinancialProofCannotBeReused(t *testing.T) {
+	a, doctor, _ := fileFixture(t)
+	verifier := fileActor(t, a, "verifier", "staff", []string{"payments.read"})
+	upload := filePNG(t, a, doctor, "proof", nil)
 	fileStatus(t, upload, 200)
 	id := fileData(t, upload)["id"].(string)
-	execFixture(t, a, "INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels',?,?)", `[{"id":"bank","enabled":true}]`, core.Now())
-	body := core.JSON(map[string]any{"patientId": "child", "amountMinor": 1000, "channelId": "bank", "reference": "ref", "transferredAt": core.Now(), "proofId": id})
-	fileStatus(t, fileJSON(t, a, guardian, "POST", "/api/v1/guardian/transfer-reports", "report", body), 200)
+	execFixture(t, a, "UPDATE attachments SET uploaded_by='guardian' WHERE id=?", id)
+	seedHistoricalTransferProof(t, a, id)
 	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
@@ -192,7 +205,6 @@ func TestExternalResultFinancialProofReplayAndOwnedLink(t *testing.T) {
 		t.Fatal("existing financial proof linked to result")
 	}
 	execFixture(t, a, "INSERT INTO external_result_files(attachment_id,external_result_id) VALUES(?,?)", id, ext)
-	fileStatus(t, fileJSON(t, a, guardian, "POST", "/api/v1/guardian/transfer-reports", "report", body), 400)
 	denied := fileJSON(t, a, verifier, "GET", "/api/v1/staff/attachments/"+id, "", "")
 	if denied.Code != 403 && denied.Code != 404 {
 		t.Fatal("linked proof read", denied.Code)

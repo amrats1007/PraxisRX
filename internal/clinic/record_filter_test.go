@@ -46,4 +46,13 @@ func TestVaccinationRecordReadProjectsProductNameWithoutChangingBody(t *testing.
 	if body != `{"productId":"product","administeredAt":"2026-10-17T08:00:00Z"}` {
 		t.Fatal("read mutated clinical record", body)
 	}
+	code, out = h.call("staff", "GET", "reports?from=2026-10-17&to=2026-10-17", "", "")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	vaccinations := out["data"].(map[string]any)["vaccinations"].(map[string]any)
+	byProduct := vaccinations["byProduct"].([]any)
+	if len(byProduct) != 1 || byProduct[0].(map[string]any)["vaccineName"] != "MMR" || byProduct[0].(map[string]any)["legacyUnit"] != "dose" {
+		t.Fatal("archived vaccination labels lost from report", vaccinations)
+	}
 }

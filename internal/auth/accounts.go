@@ -15,6 +15,7 @@ import (
 type accountInput struct {
 	Portal            string                  `json:"portal"`
 	WorkspaceRole     string                  `json:"workspaceRole"`
+	SystemRoleID      string                  `json:"systemRoleId,omitempty"`
 	Username          string                  `json:"username"`
 	Name              string                  `json:"name"`
 	Phone             string                  `json:"phone"`
@@ -37,7 +38,8 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		return
 	}
 	a := core.ActorFrom(r.Context())
-	if a.ApplicationLevels != nil && b.Portal == "staff" && b.ApplicationAccess == nil {
+	roleBased := b.Portal == "staff" && b.WorkspaceRole != "" && b.ApplicationAccess == nil && b.Permissions == nil
+	if a.ApplicationLevels != nil && b.Portal == "staff" && b.ApplicationAccess == nil && !roleBased {
 		core.Fail(w, r, core.E("application_access_required", 400))
 		return
 	}
@@ -46,7 +48,7 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
-		if (b.Portal != "" && b.Portal != "guardian") || len(b.Permissions) > 0 || b.WorkspaceRole != "" {
+		if (b.Portal != "" && b.Portal != "guardian") || len(b.Permissions) > 0 || b.WorkspaceRole != "" || b.SystemRoleID != "" {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
@@ -76,8 +78,14 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	// Every supplied field participates in idempotency, including keyed credentials.
 	// Generated identifiers and temporary credentials exist only in the fresh callback.
 	payload := map[string]any{"portal": b.Portal, "username": b.Username, "name": b.Name, "phone": b.Phone, "identity": b.Identity, "address": b.Address, "temporary": temporary, "permissions": b.Permissions, "passwordFingerprint": s.opt.SecretFingerprint(b.Password)}
+	if roleBased {
+		payload["inheritSystemRole"] = true
+	}
 	if b.WorkspaceRole != "" {
 		payload["workspaceRole"] = b.WorkspaceRole
+	}
+	if b.SystemRoleID != "" {
+		payload["systemRoleId"] = b.SystemRoleID
 	}
 	if b.ApplicationAccess != nil {
 		payload["applicationAccess"] = b.ApplicationAccess
@@ -89,6 +97,32 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 			return nil, err
 		}
 		a = fresh
+		var inherited *core.SystemRole
+		if b.Portal == "staff" && b.WorkspaceRole != "" {
+			roleID := b.WorkspaceRole
+			if b.SystemRoleID != "" {
+				roleID = b.SystemRoleID
+			}
+			role, err := core.ReadSystemRole(r.Context(), tx, roleID)
+			if err != nil {
+				return nil, err
+			}
+			if role.BaseRole != b.WorkspaceRole {
+				return nil, core.E("invalid_input", 400)
+			}
+			if role.Configured {
+				if b.ApplicationAccess != nil || len(b.Permissions) > 0 {
+					return nil, core.E("system_role_inherited", 403)
+				}
+				roleBased = true
+			}
+			if roleBased {
+				inherited = &role
+				if err := canDelegateSystemRole(a, role); err != nil {
+					return nil, err
+				}
+			}
+		}
 		if !grants(a, b.Permissions) {
 			return nil, core.E("forbidden", 403)
 		}
@@ -132,8 +166,42 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		if err = saveWorkspaceRole(tx, id, b.WorkspaceRole); err != nil {
 			return nil, err
 		}
+		if b.SystemRoleID != "" {
+			if err = saveSystemRoleMembership(r.Context(), tx, id, b.SystemRoleID, b.WorkspaceRole); err != nil {
+				return nil, err
+			}
+		}
+		if inherited != nil && !inherited.Configured {
+			if err = core.SaveAccountApplicationAccess(r.Context(), tx, id, "", inherited.Levels, 0); err != nil {
+				return nil, err
+			}
+		}
 		if b.ApplicationAccess != nil {
 			if err = core.SaveAccountApplicationAccess(r.Context(), tx, id, b.ApplicationAccess.RoleID, b.ApplicationAccess.Overrides, b.ApplicationAccess.Version); err != nil {
+				return nil, err
+			}
+		}
+		if b.Portal == "staff" && b.WorkspaceRole == "" {
+			resolved, err := core.ResolveSystemRoleID(r.Context(), tx, id)
+			if err != nil {
+				return nil, err
+			}
+			if err = core.RequireApplicationLevel(a, accountApplication("staff", resolved), 2); err != nil {
+				return nil, err
+			}
+			role, err := core.ReadSystemRole(r.Context(), tx, resolved)
+			if err != nil {
+				return nil, err
+			}
+			if role.Configured {
+				if b.ApplicationAccess != nil || len(b.Permissions) > 0 {
+					return nil, core.E("system_role_inherited", 403)
+				}
+				if err = canDelegateSystemRole(a, role); err != nil {
+					return nil, err
+				}
+			}
+			if err = saveWorkspaceRole(tx, id, resolved); err != nil {
 				return nil, err
 			}
 		}
@@ -170,7 +238,8 @@ func dominates(a core.Actor, target core.Actor) bool {
 	return true
 }
 
-// Workspace roles choose presentation only; grants remain the sole authority.
+// Empty membership remains accepted only for legacy compatibility; effective
+// membership is inferred before a system role's shared authority is applied.
 func validWorkspaceRole(role string) bool {
 	return role == "" || role == "doctor" || role == "assistant" || role == "admin"
 }

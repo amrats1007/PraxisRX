@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { emptyValueProps } from "./empty-value";
 import { ApiError, parse } from "./api";
 import { ApplicationScope } from "./application-access";
 import { useClinicalTestAttachments } from "./clinical-test-attachments";
@@ -11,18 +12,25 @@ import { hasPermission } from "./workspace-model";
 export function ClinicalExternalResult({
   result,
   guardian,
+  readOnly = false,
+  recordId,
   onSaved,
   editActionsTarget,
 }: {
   result: ExternalResult;
   guardian: boolean;
+  readOnly?: boolean;
+  recordId?: string;
   onSaved: (saved: ExternalResult) => void;
   editActionsTarget?: HTMLDivElement | null;
 }) {
   const { actor, lang, receptionAccessPending } = useApp();
   const ar = lang === "ar";
   const currentResult =
-    !guardian && !receptionAccessPending && result.status === "captured";
+    !readOnly &&
+    !guardian &&
+    !receptionAccessPending &&
+    result.status === "captured";
   const mayCorrect = currentResult && hasPermission(actor, "results.capture");
   const mayUpload =
     currentResult &&
@@ -46,11 +54,11 @@ export function ClinicalExternalResult({
   const attachments = useClinicalTestAttachments({
     patientId: result.patientId,
     externalResultId: result.id,
+    recordId,
     attachmentIds: result.attachmentIds,
     enabled: true,
     guardian,
-    readOnly: !mayUpload && !progress.current,
-    showEmpty: true,
+    readOnly: readOnly || (!mayUpload && !progress.current),
     editing: editing && !savePending,
     canDelete: mayCorrect,
   });
@@ -69,11 +77,15 @@ export function ClinicalExternalResult({
           <div className="clinical-saved-test-value">
             <div className="clinical-ordered-test-preview">
               <strong>{ar ? "النتيجة" : "Result"}</strong>
-              <p className="preserve-lines clinical-result-text" dir="auto">
+              <p
+                className="preserve-lines clinical-result-text"
+                dir="auto"
+                {...emptyValueProps(text, lang)}
+              >
                 {text || "—"}
               </p>
             </div>
-            {(mayCorrect || mayUpload || progress.current) && (
+            {!readOnly && (mayCorrect || mayUpload || progress.current) && (
               <CommandForm
                 className="clinical-test-result-form"
                 editFirst
@@ -205,13 +217,6 @@ export function ClinicalExternalResult({
                 />
                 {attachments.picker}
               </CommandForm>
-            )}
-            {savePending && (
-              <p role="status">
-                {ar
-                  ? "لم يكتمل الحفظ بعد. أعد المحاولة لإكمال حفظ النتيجة والمرفقات."
-                  : "Saving is not complete yet. Retry to finish saving the result and attachments."}
-              </p>
             )}
           </div>
           <section

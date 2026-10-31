@@ -28,270 +28,72 @@
   margin: 0;
   line-height: var(--line-body);
 }
-.clinical-history-test-dialog .clinical-history-test-card {
-  display: block;
-  min-width: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.clinical-history-test-card > .clinical-history-test-disclosure {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-}
-.clinical-history-test-disclosure > .clinical-history-test-heading {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto 18px;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: inherit;
-  list-style: none;
-  color: var(--navy);
-  cursor: pointer;
-}
-.clinical-history-test-heading::-webkit-details-marker {
-  display: none;
-}
-.clinical-history-test-heading:hover {
-  background: color-mix(in srgb, var(--teal-soft) 25%, var(--surface));
-}
-.clinical-history-test-heading:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: -3px;
-}
-.clinical-history-test-disclosure[open] > .clinical-history-test-heading {
-  margin: 0;
-  border-block-end: 1px solid var(--border);
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-}
-.clinical-history-test-chevron {
-  color: var(--muted);
-  transition: transform 0.15s ease;
-}
-.clinical-history-test-disclosure[open]
-  > .clinical-history-test-heading
-  .clinical-history-test-chevron {
-  transform: rotate(180deg);
-}
-.clinical-history-test-body {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-  padding: 18px;
-}
-.clinical-history-test-disclosure:not([open]) > .clinical-history-test-body {
-  display: none;
-}
-.clinical-history-test-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.clinical-history-test-title {
-  min-width: 0;
-}
-.clinical-history-test-title > h4 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  margin: 0;
-  font-size: var(--font-size-body);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
-}
-.clinical-history-test-disclosure[open]
-  > .clinical-history-test-heading
-  .clinical-history-test-title
-  > h4 {
-  display: block;
-  overflow: visible;
-}
-.clinical-history-test-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  padding: 4px 8px;
-  border: 1px solid color-mix(in srgb, var(--teal) 18%, var(--border));
+.clinical-details-content.clinical-history-test-dialog
+  .clinical-history-test-request {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-inline-start: 3px solid var(--teal);
   border-radius: 8px;
-  background: var(--teal-soft);
-  color: var(--teal);
-  font-size: var(--font-size-small);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
 }
-.clinical-history-test-status > span {
-  flex: 0 0 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.clinical-history-test-card[data-status="ordered"]
-  .clinical-history-test-status,
-.clinical-history-test-card[data-status="cancelled"]
-  .clinical-history-test-status {
-  border-color: var(--border);
-  background: var(--bg);
-  color: var(--muted);
-}
-.clinical-history-test-card .record-body {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+.clinical-history-test-request > dl {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
 }
-.clinical-history-test-card .record-body > div {
-  display: grid;
-  align-content: start;
+.clinical-history-test-request > dl > div {
+  display: flex;
+  align-items: baseline;
   gap: 6px;
   min-width: 0;
-}
-.clinical-history-test-card
-  .record-body
-  > :is(
-    [data-record-field="instructions"],
-    [data-record-field="notes"],
-    [data-record-field="text"]
-  ) {
-  grid-column: 1 / -1;
-}
-.clinical-history-test-card .record-body strong {
-  color: var(--muted);
-  font-size: var(--font-size-label);
-  font-weight: 500;
-}
-.clinical-history-test-card .record-body p,
-.clinical-history-test-card .record-body dd {
-  margin: 0;
-  color: var(--navy);
-  line-height: var(--line-body);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  unicode-bidi: plaintext;
-}
-.clinical-history-test-card .record-body dl {
-  margin: 0;
-}
-.clinical-history-test-card .record-body dl > div {
-  display: grid;
-  gap: 4px;
-  padding-block: 6px;
-}
-.clinical-history-test-result {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--teal) 18%, var(--border));
-  border-inline-start: 3px solid var(--teal);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--teal-soft) 28%, var(--surface));
-}
-.clinical-history-test-result > h5 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--teal);
-  font-size: var(--font-size-label);
-}
-.clinical-history-test-result > p {
-  margin: 0;
-  line-height: 1.85;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.clinical-history-test-dates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.clinical-history-test-dates > p {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 0;
-}
-.clinical-history-test-dates svg {
-  flex-shrink: 0;
-}
-.clinical-history-test-attachments {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  padding-block-start: 14px;
-  border-block-start: 1px solid var(--border);
-}
-.clinical-history-test-attachments summary {
-  color: var(--teal);
-  font-size: var(--font-size-label);
-  cursor: pointer;
-}
-.clinical-history-test-attachments > details {
-  margin: 0;
+  max-width: 100%;
   padding: 0;
   border: 0;
 }
-.clinical-history-test-attachments details[open] > summary {
-  margin-block-end: 12px;
+.clinical-history-test-request > dl > div + div::before {
+  content: "·";
+  margin-inline-end: 6px;
+  color: var(--muted);
 }
-.clinical-history-test-attachments .patient-result-read:empty {
-  display: none;
+.clinical-history-test-request dt {
+  flex-shrink: 0;
+  font-weight: 600;
 }
-.clinical-history-test-attachments .table-wrap {
-  max-width: 100%;
+.clinical-history-test-request dd {
   min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-@media (max-width: 599px) {
-  .clinical-history-test-body {
-    gap: 14px;
-    padding: 14px;
-  }
-  .clinical-history-test-disclosure > .clinical-history-test-heading {
-    grid-template-columns: 34px minmax(0, 1fr) 18px;
-    gap: 8px 10px;
-    padding: 12px;
-  }
-  .clinical-history-test-icon {
-    grid-row: 1 / 3;
-  }
-  .clinical-history-test-title {
-    grid-column: 2;
-  }
-  .clinical-history-test-status {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .clinical-history-test-chevron {
-    grid-column: 3;
-    grid-row: 1 / 3;
-  }
-  .clinical-history-test-card .record-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .clinical-history-test-result {
-    padding: 12px;
-  }
+.clinical-details-content.clinical-history-test-dialog
+  .clinical-history-test-request
+  :is(dd, h4) {
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
 }
-@media (prefers-reduced-motion: reduce) {
-  .clinical-history-test-chevron {
-    transition: none;
-  }
+.clinical-history-test-request h4 {
+  display: inline;
+  margin: 0;
+}
+.clinical-history-test-saved-result {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+.clinical-history-test-saved-result > p {
+  margin: 0;
+  font-size: var(--font-size-label);
+}
+.clinical-details-content.clinical-history-test-dialog
+  .external-result-card
+  .visit-result-name
+  > h4 {
+  font-size: var(--font-size-label);
 }

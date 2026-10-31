@@ -10,7 +10,7 @@
     "audit:tooltips": "node scripts/audit-tooltips.mjs",
     "audit:actions": "node scripts/audit-action-buttons.mjs",
     "audit:operation-feedback": "node scripts/audit-operation-feedback.mjs",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/check-application-catalog.mjs && tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test",
     "format": "prettier --write src tests *.ts *.json index.html public/sw.js public/manifest.webmanifest"

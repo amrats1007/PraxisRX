@@ -10,8 +10,8 @@ const code = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `
-import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {PrescriptionComposer} from './src/prescription-composer';import {ClinicalProfile} from './src/clinical-history';import {MedicationSettings} from './src/medication-settings';import {Settings} from './src/settings';import {AppContext} from './src/ui';import {ApplicationAccessProvider} from './src/application-access';import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
-const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const [lang,setLang]=useState(config.lang);const drafts=useRef({});const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.languageToggle&&<button onClick={()=>{const next=lang==='ar'?'en':'ar';setLang(next);setLanguage(next);document.documentElement.lang=next;document.documentElement.dir=next==='ar'?'rtl':'ltr';}}>Switch language</button>}{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<Settings applicationId="print-templates"/>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {PrescriptionComposer} from './src/prescription-composer';import {ClinicalProfile} from './src/clinical-history';import {MedicationSettings} from './src/medication-settings';import {Settings} from './src/settings';import {AppContext} from './src/ui';import {ApplicationAccessProvider} from './src/application-access';import {AdministrationDesignScope} from './src/administration-design';import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
+const config=JSON.parse(document.body.dataset.config);const PrintingScope=config.administrationDesign?AdministrationDesignScope:React.Fragment;setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const [lang,setLang]=useState(config.lang);const drafts=useRef({});const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.languageToggle&&<button onClick={()=>{const next=lang==='ar'?'en':'ar';setLang(next);setLanguage(next);document.documentElement.lang=next;document.documentElement.dir=next==='ar'?'rtl':'ltr';}}>Switch language</button>}{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<PrintingScope><Settings applicationId="print-templates"/></PrintingScope>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -56,6 +56,8 @@ async function fixture(page: Page, config: any = {}) {
         ]);
   const writes: any[] = [],
     previews: any[] = [],
+    orderReads: string[] = [],
+    testOrders: any[] = structuredClone(config.testOrders || []),
     records: any[] = structuredClone(config.records || []);
   let failPreview = false,
     emptyPreviewError = false,
@@ -132,6 +134,7 @@ async function fixture(page: Page, config: any = {}) {
       body: layout,
       status: "published",
       version: 3,
+      revision: config.templateRevision ?? 1,
     },
   ];
   const settings = {
@@ -149,6 +152,28 @@ async function fixture(page: Page, config: any = {}) {
     },
     _versions: { clinicalMasterData: 3 },
   };
+  if (config.includeTests) {
+    templateRows[0].body.prescriptionStyle = {
+      tests: {
+        position: "after_medicines",
+        showTitle: true,
+        title: "",
+        showInstructions: true,
+        marker: "bullet",
+        separator: "none",
+        spacing: 4,
+      },
+    };
+    templateRows[0].body.fields.push({
+      id: "tests",
+      key: "tests",
+      visible: true,
+      font: "Amiri",
+      fontSize: 12,
+      alignment: "right",
+      rtl: true,
+    });
+  }
   await page.route(
     "https://prescription.praxisrx.invalid/**",
     async (route) => {
@@ -179,7 +204,23 @@ async function fixture(page: Page, config: any = {}) {
         data = openApplicationStates(permissions);
       else if (path.endsWith("/clinical-master-data"))
         data = { value: catalog };
-      else if (path.endsWith("/print-templates") && req.method() === "GET")
+      else if (path.endsWith("/test-orders") && req.method() === "GET") {
+        orderReads.push(url.search);
+        const rows = testOrders.filter(
+          (order) =>
+            order.patientId === url.searchParams.get("patientId") &&
+            order.visitId === url.searchParams.get("visitId"),
+        );
+        const limit = config.testOrderPageSize || 200;
+        const offset = Number(url.searchParams.get("offset") || 0);
+        return route.fulfill({
+          headers: {
+            "X-Page-Limit": String(limit),
+            "X-Has-More": String(offset + limit < rows.length),
+          },
+          json: { data: rows.slice(offset, offset + limit) },
+        });
+      } else if (path.endsWith("/print-templates") && req.method() === "GET")
         data = templateRows;
       else if (path.endsWith("/preview")) {
         const body = req.postDataJSON();
@@ -255,12 +296,16 @@ async function fixture(page: Page, config: any = {}) {
         const body = req.postDataJSON();
         writes.push({ path, method: req.method(), body });
         if (path.endsWith("/print-templates") || path.endsWith("/draft")) {
+          const source = templateRows.find((row) =>
+            path.endsWith(`/${row.id}/draft`),
+          );
           data = {
             id: "new-template-" + ++templateSequence,
             name: body.name,
             body: body.body,
             status: "draft",
             version: 1,
+            revision: source ? source.revision + 1 : 1,
           };
           templateRows.unshift(data);
         } else if (path.endsWith("/test") || path.endsWith("/publish")) {
@@ -313,6 +358,8 @@ async function fixture(page: Page, config: any = {}) {
   return {
     writes,
     previews,
+    orderReads,
+    testOrders,
     records,
     templateRows,
     settings,
@@ -829,7 +876,7 @@ test("prescription failed or pending preview cannot print stale content", async 
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} failed preview can retry after an empty server response without losing the unsaved layout or examples`, async ({
+  test(`${lang} print settings hide preview feedback and recover after editing without losing the unsaved layout or examples`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -863,11 +910,14 @@ for (const lang of ["ar", "en"] as const) {
     await expect
       .poll(() => f.previews.at(-1)?.values.instructions)
       .toBe("Retained preview instructions");
-    await expect(page.getByRole("alert")).toHaveText(
-      ar
-        ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة."
-        : "Could not prepare the print preview. Check the connection and try again.",
-    );
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.locator(".print-template-paper-size")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: ar ? "إعادة تجهيز المعاينة" : "Retry preview",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     const download = page.getByRole("button", {
       name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy",
       exact: true,
@@ -875,6 +925,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(download).toBeDisabled();
     await expect(page.locator(".prescription-overlay")).toHaveCount(0);
     const failedBody = structuredClone(f.previews.at(-1));
+    failedBody.values.instructions = "Retained preview instructions updated";
     await page.screenshot({
       path: test.info().outputPath(`preview-empty-error-${lang}.png`),
       fullPage: true,
@@ -883,11 +934,10 @@ for (const lang of ["ar", "en"] as const) {
     f.delay();
     const beforeRetry = f.previews.length;
     await page
-      .getByRole("button", {
-        name: ar ? "إعادة تجهيز المعاينة" : "Retry preview",
-        exact: true,
-      })
-      .click();
+      .getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      )
+      .fill("Retained preview instructions updated");
     await expect.poll(() => f.previews.length).toBeGreaterThan(beforeRetry);
     await expect(
       page.getByRole("button", {
@@ -912,7 +962,7 @@ for (const lang of ["ar", "en"] as const) {
       page.getByLabel(
         ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
       ),
-    ).toHaveValue("Retained preview instructions");
+    ).toHaveValue("Retained preview instructions updated");
     await expect(download).toBeEnabled();
     expect(f.writes).toHaveLength(0);
     expect(f.records).toHaveLength(0);
@@ -922,6 +972,519 @@ for (const lang of ["ar", "en"] as const) {
     });
   });
 }
+
+for (const lang of ["ar", "en"]) {
+  test(`${lang} requested tests are configurable in print settings and examples stay temporary`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
+    const f = await fixture(page, {
+      lang,
+      mode: "printing",
+      administrationDesign: true,
+      permissions: ["printing.manage", "printing.create"],
+    });
+    await page
+      .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    const enabled = page.getByLabel(
+      ar
+        ? "إظهار الفحوصات المطلوبة في الروشتة"
+        : "Include requested tests on the prescription",
+      { exact: true },
+    );
+    await expect(enabled).not.toBeChecked();
+    await enabled.check();
+    await page
+      .getByRole("combobox", {
+        name: ar ? "موضع الفحوصات" : "Tests position",
+        exact: true,
+      })
+      .selectOption("before_medicines");
+    await page
+      .getByLabel(ar ? "عنوان قسم الفحوصات" : "Tests heading", { exact: true })
+      .fill("Lab requests");
+    await page
+      .getByLabel(ar ? "حجم خط الفحوصات" : "Tests font size", { exact: true })
+      .fill("14");
+    await page
+      .getByLabel(ar ? "إظهار تعليمات الفحوصات" : "Show test instructions", {
+        exact: true,
+      })
+      .uncheck();
+    const examples = page.getByRole("group", {
+      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      exact: true,
+    });
+    await expect(examples.getByRole("checkbox")).toHaveCount(4);
+    await expect(examples.getByRole("checkbox", { checked: true })).toHaveCount(
+      4,
+    );
+    expect(
+      await examples.evaluate((element) => {
+        const instructions = document.querySelector(
+          'textarea[name="previewInstructions"]',
+        );
+        return !!(
+          instructions &&
+          element.compareDocumentPosition(instructions) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      }),
+    ).toBe(true);
+    for (const checkbox of await examples.getByRole("checkbox").all())
+      await checkbox.uncheck();
+    await expect.poll(() => f.previews.at(-1)?.tests).toEqual([]);
+    await examples.getByRole("checkbox", { name: /CBC/ }).check();
+    await examples.getByRole("checkbox", { name: /CRP/ }).check();
+    await expect.poll(() => f.previews.at(-1)?.tests?.length).toBe(2);
+    expect(f.previews.at(-1).tests[0]).toMatchObject({
+      name: expect.stringContaining("CBC"),
+      instructions: expect.any(String),
+    });
+    await examples.screenshot({
+      path: test.info().outputPath(`requested-tests-preview-${lang}.png`),
+    });
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(1);
+    const saved = f.writes[0].body.body;
+    expect(saved.prescriptionStyle.tests).toMatchObject({
+      position: "before_medicines",
+      title: "Lab requests",
+      showInstructions: false,
+    });
+    expect(
+      saved.fields.find((field: any) => field.key === "tests"),
+    ).toMatchObject({ visible: true, fontSize: 14 });
+    expect(JSON.stringify(saved)).not.toContain("CBC");
+    expect(JSON.stringify(saved)).not.toContain("CRP");
+    expect(f.records).toHaveLength(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await page
+      .getByLabel(
+        ar
+          ? "إظهار الفحوصات المطلوبة في الروشتة"
+          : "Include requested tests on the prescription",
+        { exact: true },
+      )
+      .scrollIntoViewIfNeeded();
+    await page
+      .locator(".print-format-section")
+      .filter({
+        has: page.getByRole("heading", {
+          name: ar
+            ? "الفحوصات المطلوبة في الروشتة"
+            : "Requested tests on the prescription",
+          exact: true,
+        }),
+      })
+      .screenshot({
+        path: test.info().outputPath(`requested-tests-settings-${lang}.png`),
+      });
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await enabled.uncheck();
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(2);
+    expect(
+      f.writes[1].body.body.fields.find((field: any) => field.key === "tests")
+        .visible,
+    ).toBe(false);
+    await expect(examples).toHaveCount(0);
+    await page.reload();
+    await page.addScriptTag({ content: code });
+    await page
+      .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await enabled.check();
+    await expect(examples.getByRole("checkbox", { checked: true })).toHaveCount(
+      4,
+    );
+  });
+}
+
+for (const lang of ["ar", "en"]) {
+  test(`${lang} prescription selects current visit tests before instructions and retains the saved choice`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 390, height: 950 });
+    const f = await fixture(page, {
+      lang,
+      includeTests: true,
+      testOrderPageSize: 2,
+      testOrders: [
+        {
+          id: "cbc",
+          patientId: "p1",
+          visitId: "v1",
+          name: "CBC",
+          instructions: "Before breakfast",
+          status: "ordered",
+        },
+        {
+          id: "urine",
+          patientId: "p1",
+          visitId: "v1",
+          name: "Urinalysis",
+          status: "resulted",
+        },
+        {
+          id: "xray",
+          patientId: "p1",
+          visitId: "v1",
+          name: "Chest X-ray",
+          status: "ordered",
+        },
+        {
+          id: "cancelled",
+          patientId: "p1",
+          visitId: "v1",
+          name: "Cancelled test",
+          status: "cancelled",
+        },
+        {
+          id: "restricted",
+          patientId: "p1",
+          visitId: "v1",
+          name: "Restricted test",
+          status: "ordered",
+          restricted: true,
+        },
+        {
+          id: "older",
+          patientId: "p1",
+          visitId: "old-visit",
+          name: "Previous visit test",
+          status: "ordered",
+        },
+      ],
+    });
+    const picker = page.getByRole("group", {
+      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+    });
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    await expect(picker.getByRole("checkbox")).toHaveCount(3);
+    await expect(
+      picker.getByRole("checkbox", { name: "CBC", exact: true }),
+    ).toBeChecked();
+    expect(
+      f.orderReads.some(
+        (query) => query.includes("visitId=v1") && query.includes("offset=4"),
+      ),
+    ).toBe(true);
+    expect(
+      await picker.evaluate((element) => {
+        const instructions = document.querySelector(
+          'textarea[name="instructions"]',
+        );
+        return (
+          !!instructions &&
+          !!(
+            element.compareDocumentPosition(instructions) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          )
+        );
+      }),
+    ).toBe(true);
+    await picker
+      .getByRole("checkbox", { name: "Urinalysis", exact: true })
+      .uncheck();
+    await picker
+      .getByRole("checkbox", { name: "Chest X-ray", exact: true })
+      .uncheck();
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.selectedTestOrderIds)
+      .toEqual(["cbc"]);
+    await page
+      .getByRole("button", { name: "Patient two", exact: true })
+      .click();
+    await expect(picker.getByRole("checkbox")).toHaveCount(0);
+    await expect(
+      picker.getByText(
+        ar
+          ? "لا توجد فحوصات مطلوبة في هذه الزيارة."
+          : "No tests requested for this visit.",
+      ),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Patient one", exact: true })
+      .click();
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    await expect(
+      picker.getByRole("checkbox", { name: "CBC", exact: true }),
+    ).toBeChecked();
+    await expect(
+      picker.getByRole("checkbox", { name: "Urinalysis", exact: true }),
+    ).not.toBeChecked();
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "جرعة أ" : "Dose A", exact: false })
+      .click();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`prescription-test-selection-${lang}.png`),
+      fullPage: true,
+    });
+    const save = page.getByRole("button", {
+      name: ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    const edit = page.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await save.click();
+    await expect(edit).toBeEnabled();
+    expect(f.records[0].body.selectedTestOrderIds).toEqual(["cbc"]);
+    await expect(
+      picker.getByRole("checkbox", { name: "CBC", exact: true }),
+    ).toBeDisabled();
+    await edit.click();
+    await picker.getByRole("checkbox", { name: "CBC", exact: true }).uncheck();
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.selectedTestOrderIds)
+      .toEqual([]);
+    await page
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(
+      picker.getByRole("checkbox", { name: "CBC", exact: true }),
+    ).toBeChecked();
+    await edit.click();
+    await picker.getByRole("checkbox", { name: "CBC", exact: true }).uncheck();
+    await save.click();
+    await expect(edit).toBeEnabled();
+    expect(f.records[0].body.selectedTestOrderIds).toEqual([]);
+    await page.reload();
+    await page.addScriptTag({ content: code });
+    await expect(picker.getByRole("checkbox")).toHaveCount(3);
+    await expect(picker.getByRole("checkbox", { checked: true })).toHaveCount(
+      0,
+    );
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext)
+      .toEqual({ recordId: f.records[0].id, selectedTestOrderIds: [] });
+  });
+}
+
+test("prescription create permission can select existing visit requests", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    permissions: ["clinical.create"],
+    testOrders: [
+      {
+        id: "cbc",
+        patientId: "p1",
+        visitId: "v1",
+        name: "CBC",
+        status: "ordered",
+      },
+    ],
+  });
+  await expect(
+    page.getByRole("checkbox", { name: "CBC", exact: true }),
+  ).toBeChecked({ timeout: 15_000 });
+  await page
+    .getByRole("button", { name: "Test medicine A", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Dose A", exact: false }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => f.records[0]?.body.selectedTestOrderIds)
+    .toEqual(["cbc"]);
+});
+
+test("prescription test selection stays read-only while its record is closed", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    closed: true,
+    records: [
+      {
+        id: "closed-rx",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "prescription",
+        status: "saved",
+        version: 1,
+        body: { medicines: [{ name: "Medicine" }], selectedTestOrderIds: [] },
+      },
+    ],
+    testOrders: [
+      {
+        id: "cbc",
+        patientId: "p1",
+        visitId: "v1",
+        name: "CBC",
+        status: "ordered",
+      },
+    ],
+  });
+  const checkbox = page.getByRole("checkbox", { name: "CBC", exact: true });
+  await expect(checkbox).toBeDisabled();
+  await expect(checkbox).not.toBeChecked();
+  expect(f.writes).toEqual([]);
+});
+
+test("prescription test loading failure preserves the saved selection and can retry", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "en",
+    records: [
+      {
+        id: "saved-rx",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "prescription",
+        status: "saved",
+        version: 1,
+        body: {
+          medicines: [{ name: "Medicine" }],
+          selectedTestOrderIds: ["cbc"],
+        },
+      },
+    ],
+    testOrders: [
+      {
+        id: "cbc",
+        patientId: "p1",
+        visitId: "v1",
+        name: "CBC",
+        status: "ordered",
+      },
+    ],
+  });
+  const pattern = "**/api/v1/staff/test-orders?**";
+  await page.route(pattern, (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { message: "Could not load requests" } },
+    }),
+  );
+  await page.reload();
+  await page.addScriptTag({ content: code });
+  await expect(
+    page.getByText("Could not load requests", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeDisabled();
+  expect(f.records[0].body.selectedTestOrderIds).toEqual(["cbc"]);
+  expect(f.writes).toEqual([]);
+  await page.unroute(pattern);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "CBC", exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeEnabled();
+});
+
+test("clinical prescription preview uses the saved record visit and changes context with the patient", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    mode: "printing",
+    permissions: [
+      "printing.manage",
+      "printing.create",
+      "clinical.read",
+      "clinical.create",
+      "clinical.write",
+      "records.print",
+    ],
+    records: [
+      {
+        id: "saved-visit-rx",
+        patientId: "p1",
+        visitId: "saved-visit",
+        kind: "prescription",
+        status: "saved",
+        version: 1,
+        body: { medicines: [{ name: "Saved medicine" }] },
+      },
+    ],
+  });
+  f.templateRows[0].body.prescriptionStyle = {
+    flow: {
+      startX: 15,
+      startY: 50,
+      medicinesPerRow: 1,
+      instructionSeparator: "none",
+    },
+    tests: {
+      position: "after_medicines",
+      showTitle: true,
+      title: "",
+      showInstructions: true,
+      marker: "bullet",
+      separator: "none",
+      spacing: 4,
+    },
+  };
+  f.templateRows[0].body.fields.push({
+    id: "tests",
+    key: "tests",
+    visible: true,
+    font: "Amiri",
+    fontSize: 12,
+    alignment: "right",
+    rtl: true,
+  });
+  await page.getByRole("button", { name: "Doctor view", exact: true }).click();
+  await expect
+    .poll(() => f.previews.at(-1)?.testContext)
+    .toEqual({ recordId: "saved-visit-rx" });
+  expect(
+    f.orderReads.some((query) => query.includes("visitId=saved-visit")),
+  ).toBe(true);
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await page.getByRole("button", { name: "Patient two", exact: true }).click();
+  await expect
+    .poll(() => f.previews.at(-1)?.testContext)
+    .toEqual({ patientId: "p2", visitId: "v2" });
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+});
 
 test("legacy administration preview uses flow without changing the published revision", async ({
   page,
@@ -1325,6 +1888,63 @@ test("first history fields use inline actions and blank rows stay unknown", asyn
     conditionAssessment: "recorded",
   });
 });
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} template revisions increase across saved edits and reload at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const ar = lang === "ar";
+      const f = await fixture(page, {
+        mode: "printing",
+        lang,
+        administrationDesign: true,
+        templateRevision: 7,
+        permissions: ["printing.manage", "printing.create"],
+      });
+      await page
+        .getByRole("button", { name: "ورق روشتة الاختبار", exact: true })
+        .click();
+      const editor = page.locator(".print-template-editor");
+      const revision = editor.locator(".print-template-editor-revision bdi");
+      await expect(revision).toHaveText("7");
+      for (const [index, number] of [8, 9].entries()) {
+        await expect(
+          editor.locator(".print-template-header-actions .form-actions"),
+        ).toHaveCSS("border-top-width", "0px");
+        await editor
+          .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+          .click();
+        await editor
+          .getByLabel(ar ? "الاسم" : "Name", { exact: true })
+          .fill(`Revision ${number}`);
+        await editor
+          .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+          .click();
+        await expect(revision).toHaveText(String(number));
+        const saved = f.writes
+          .filter((write) => write.path.endsWith("/draft"))
+          .at(-1);
+        expect(saved.body.version).toBe(index === 0 ? 3 : 1);
+        const row = page
+          .locator(".print-template-library tbody tr")
+          .filter({ hasText: `Revision ${number}` });
+        await expect(row.locator("td").nth(2)).toHaveText(String(number));
+      }
+      await page.reload();
+      await page.addScriptTag({ content: code });
+      await page
+        .getByRole("button", { name: "Revision 9", exact: true })
+        .click();
+      await expect(revision).toHaveText("9");
+      await expect(
+        editor.locator(".print-template-header-actions .form-actions"),
+      ).toHaveCSS("border-top-width", "0px");
+      await editor.locator(".print-template-editor-header").screenshot({
+        path: test.info().outputPath(`template-revision-${lang}-${width}.png`),
+      });
+    });
+
 test("paper settings upload the reference and save a preprinted medicine layout without publishing", async ({
   page,
 }) => {
@@ -1677,6 +2297,7 @@ test("saved prescription formatting survives reload and drives the doctor's prev
 
 for (const [lang, width] of [
   ["ar", 390],
+  ["ar", 1440],
   ["en", 1440],
 ] as const) {
   test(`${lang} prescription formatting and sample paper fit ${width}px`, async ({
@@ -1687,6 +2308,7 @@ for (const [lang, width] of [
     await fixture(page, {
       mode: "printing",
       lang,
+      administrationDesign: true,
       permissions: ["printing.manage"],
     });
     await page
@@ -1759,34 +2381,60 @@ for (const [lang, width] of [
     }
     if (width >= 1100) {
       const previewPages = page.getByRole("region", {
-        name: "Prescription preview pages",
+        name: ar ? "صفحات معاينة الروشتة" : "Prescription preview pages",
         exact: true,
       });
       await expect(previewPages).toBeVisible();
+      const panel = page.locator(".print-template-preview");
+      const previewStart = await panel.evaluate(
+        (element) =>
+          element.parentElement!.getBoundingClientRect().top + window.scrollY,
+      );
+      await page.evaluate((top) => window.scrollTo(0, top), previewStart + 200);
+      const bounds = (await panel.boundingBox())!;
+      expect(Math.abs(bounds.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds.height - 900)).toBeLessThanOrEqual(1);
+      const downloadBounds = (await panel
+        .locator(".print-template-download")
+        .boundingBox())!;
+      expect(downloadBounds.y).toBeGreaterThanOrEqual(0);
+      expect(downloadBounds.y + downloadBounds.height).toBeLessThanOrEqual(900);
+      const needsScroll = await previewPages.evaluate(
+        (element) => element.scrollHeight > element.clientHeight + 1,
+      );
       await previewPages.focus();
       await expect(previewPages).toBeFocused();
       await page.keyboard.press("End");
-      await expect
-        .poll(() => previewPages.evaluate((element) => element.scrollTop))
-        .toBeGreaterThan(0);
+      if (needsScroll)
+        await expect
+          .poll(() => previewPages.evaluate((element) => element.scrollTop))
+          .toBeGreaterThan(0);
+      else
+        expect(
+          await previewPages.evaluate((element) => element.scrollTop),
+        ).toBe(0);
       await page.keyboard.press("Home");
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({
-      path: test
-        .info()
-        .outputPath(`prescription-designer-${lang}-${width}.png`),
-      fullPage: true,
-    });
+    const capturePreview = async (path: string) => {
+      const panel = page.locator(".print-template-preview");
+      if (width >= 1100) {
+        const previewTop = await panel.evaluate(
+          (element) =>
+            element.parentElement!.getBoundingClientRect().top + window.scrollY,
+        );
+        await page.evaluate((top) => window.scrollTo(0, top), previewTop + 200);
+        await page.screenshot({ path });
+      } else await panel.screenshot({ path });
+    };
+    await capturePreview(
+      test.info().outputPath(`prescription-designer-${lang}-${width}.png`),
+    );
     await page.evaluate(() => {
       document.documentElement.dataset.theme = "dark";
     });
-    await page.screenshot({
-      path: test
-        .info()
-        .outputPath(`prescription-designer-${lang}-${width}-dark.png`),
-      fullPage: true,
-    });
+    await capturePreview(
+      test.info().outputPath(`prescription-designer-${lang}-${width}-dark.png`),
+    );
   });
 }
 

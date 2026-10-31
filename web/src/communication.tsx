@@ -1,10 +1,15 @@
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useState } from "react";
-import { ApplicationScope, useApplicationMutation } from "./application-access";
+import {
+  ApplicationScope,
+  useApplicationAccess,
+  useApplicationMutation,
+} from "./application-access";
 import { FamilyMessageComposer } from "./family-message-composer";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { hasPermission } from "./workspace-model";
+import { guardianPageAccess } from "./guardian-permissions";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { api, download, field, list, children, type Row } from "./api";
 import "./administration-operations.css";
@@ -24,7 +29,7 @@ import {
 } from "./ui";
 export function Chat({ guardian = false }: { guardian?: boolean }) {
   const applicationWritable = useApplicationMutation("chat");
-  const { t, lang, actor, accessRevision } = useApp();
+  const { t, lang, actor, accessRevision, applicationScope } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const lookup = (permission: string) =>
     guardian || hasPermission(actor, permission);
@@ -47,9 +52,7 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
   const guardians = useResource<Row[]>(
     guardian || !lookup("guardians.manage") ? null : "/staff/guardians?search=",
   );
-  const users = useResource<Row[]>(
-    guardian || !lookup("users.manage") ? null : "/staff/users",
-  );
+  const users = useResource<Row[]>(guardian ? null : "/staff/chat/staff");
   const recipients = useResource<Row[]>(
     guardian && newPatient
       ? "/guardian/chat/recipients?patientId=" + newPatient
@@ -77,12 +80,21 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
           <CommandForm
             onSubmit={async (v, form) => {
               const memberIds = new FormData(form).getAll("memberIds");
-              const data = await api(prefix + "/chat", "POST", {
-                title: v.title,
-                patientId: guardian ? newPatient : v.patientId || undefined,
-                ...(!guardian ? { guardianId: v.guardianId || undefined } : {}),
-                memberIds,
-              });
+              const data = await api(
+                prefix + "/chat",
+                "POST",
+                {
+                  title: v.title,
+                  patientId: guardian ? newPatient : v.patientId || undefined,
+                  ...(!guardian
+                    ? { guardianId: v.guardianId || undefined }
+                    : {}),
+                  memberIds,
+                },
+                undefined,
+                undefined,
+                { applicationScope },
+              );
               setSelected({ ...data, title: v.title });
               setCreate(false);
             }}
@@ -112,10 +124,7 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
               <p>{lang === "ar" ? "أعضاء الفريق" : "Staff members"}</p>
               <State resource={guardian ? recipients : users}>
                 {(guardian ? recipients.data : users.data || [])
-                  ?.filter(
-                    (u) =>
-                      guardian || (u.portal === "staff" && u.id !== actor!.id),
-                  )
+                  ?.filter((u) => guardian || u.id !== actor!.id)
                   .map((u) => (
                     <label className="check" key={u.id}>
                       <input name="memberIds" type="checkbox" value={u.id} />
@@ -234,7 +243,7 @@ export function Conversation({
   guardian?: boolean;
   reception?: boolean;
 }) {
-  const { actor, lang, t } = useApp(),
+  const { actor, lang, t, applicationScope } = useApp(),
     prefix = guardian ? "/guardian" : "/staff";
   const messages = useResource<Row[]>(
     `${prefix}/chat/${encodeURIComponent(thread.id)}/messages`,
@@ -275,6 +284,9 @@ export function Conversation({
                             kind: v.kind,
                             visitId: v.visitId || undefined,
                           },
+                          undefined,
+                          undefined,
+                          { applicationScope },
                         )
                       }
                     >
@@ -310,7 +322,14 @@ export function Conversation({
             disabled={!guardian && !hasPermission(actor, "chat.create")}
             submitLabel={t("send")}
             onSubmit={(v) =>
-              api(prefix + "/chat/" + thread.id + "/messages", "POST", v)
+              api(
+                prefix + "/chat/" + thread.id + "/messages",
+                "POST",
+                v,
+                undefined,
+                undefined,
+                { applicationScope },
+              )
             }
           >
             <Field name="body" label={t("chat")} type="textarea" required />
@@ -320,7 +339,7 @@ export function Conversation({
           patientId={field(thread, "patientId")}
           threadId={thread.id}
           guardian={guardian}
-          readOnly={reception && !hasPermission(actor, "attachments.upload")}
+          readOnly={false}
         />
       </>
     </Card>
@@ -343,8 +362,16 @@ export function Attachments({
   readOnly?: boolean;
   expanded?: boolean;
 }) {
-  const applicationWritable = useApplicationMutation("attachments");
-  const { t, lang } = useApp();
+  const attachmentWritable = useApplicationMutation("attachments");
+  const messagingWritable = useApplicationMutation("chat");
+  const attachmentAccess = useApplicationAccess("attachments");
+  const applicationWritable = threadId
+    ? messagingWritable &&
+      !attachmentAccess.pending &&
+      !attachmentAccess.error &&
+      !attachmentAccess.state?.closed
+    : attachmentWritable;
+  const { t, lang, applicationScope } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const r = useResource<Row[]>(
     patientId
@@ -388,7 +415,11 @@ export function Attachments({
               render: (r) => (
                 <button
                   onClick={() =>
-                    download(prefix + "/attachments/" + r.id, r.name)
+                    download(
+                      prefix + "/attachments/" + r.id,
+                      r.name,
+                      applicationScope,
+                    )
                   }
                 >
                   {lang === "ar" ? "تنزيل" : "Download"}
@@ -414,7 +445,14 @@ export function Attachments({
             if (testOrderId) data.append("testOrderId", testOrderId);
             if (testOrderId && v.reason) data.append("reason", v.reason);
             if (threadId) data.append("threadId", threadId);
-            return api(prefix + "/attachments", "POST", data);
+            return api(
+              prefix + "/attachments",
+              "POST",
+              data,
+              undefined,
+              undefined,
+              { applicationScope },
+            );
           }}
         >
           <Field
@@ -446,7 +484,7 @@ export function Attachments({
 }
 export { Reports } from "./reports";
 export function GuardianChildren() {
-  const { t, lang, navigate, workflowContext } = useApp();
+  const { t, lang, actor, navigate, workflowContext } = useApp();
   const r = useResource<any>("/guardian/children");
   const [selected, setSelected] = useState<Row | null>(
     workflowContext?.patientId ? { id: workflowContext.patientId } : null,
@@ -503,20 +541,24 @@ export function GuardianChildren() {
                               ["records", t("records")],
                               ["appointments", t("book")],
                               ["finance", t("finance")],
-                            ].map(([page, label]) => (
-                              <button
-                                key={page}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  navigate(page, {
-                                    patientId: row.id,
-                                    patientName: row.name,
-                                  });
-                                }}
-                              >
-                                {label}
-                              </button>
-                            ))}
+                            ]
+                              .filter(([page]) =>
+                                guardianPageAccess(actor, page),
+                              )
+                              .map(([page, label]) => (
+                                <button
+                                  key={page}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    navigate(page, {
+                                      patientId: row.id,
+                                      patientName: row.name,
+                                    });
+                                  }}
+                                >
+                                  {label}
+                                </button>
+                              ))}
                           </div>
                         ),
                     },

@@ -2,7 +2,6 @@ package clinic
 
 import (
 	"testing"
-	"time"
 )
 
 func TestOrderedTestMetadataCanBeCorrectedBeforeResult(t *testing.T) {
@@ -20,35 +19,6 @@ func TestReportsRespectUTCDateBoundaryFractions(t *testing.T) {
 		t.Fatal(out)
 	}
 }
-func TestFirstAdministrationStartsContainerOpenWindow(t *testing.T) {
-	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":4}`, "product")
-	receipt := h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"LOT1","expiresAt":"2026-10-08T00:00:00Z","containers":1}`, "receive", 200)
-	container := receipt["data"].(map[string]any)["containerIds"].([]any)[0].(string)
-	body := `{"patientId":"p","productId":"` + product + `","containerId":"` + container + `","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`
-	h.expect("staff", "vaccinations", body, "first", 200)
-	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 14, 0, 0, 0, time.UTC) }
-	h.expect("staff", "vaccinations", body, "second", 409)
-}
-
-func TestStockMovementLedgerIsFilterable(t *testing.T) {
-	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":4}`, "product")
-	h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"LOT1","expiresAt":"2026-10-08T00:00:00Z","containers":1}`, "receive", 200)
-	code, out := h.call("staff", "GET", "stock/movements?productId="+product, "", "")
-	if code != 200 || len(out["data"].([]any)) != 1 {
-		t.Fatal(code, out)
-	}
-	movement := out["data"].([]any)[0].(map[string]any)
-	if movement["kind"] != "receipt" || movement["quantity"] != float64(5) {
-		t.Fatal(movement)
-	}
-	code, out = h.call("staff", "GET", "stock/movements?productId=unknown", "", "")
-	if code != 200 || len(out["data"].([]any)) != 0 {
-		t.Fatal(code, out)
-	}
-}
-
 func TestGuardianRefundRequestAndChargeProjectionRequirePaymentBinding(t *testing.T) {
 	h := setup(t)
 	h.db.Exec(`INSERT INTO charges(id,patient_id,description,amount_minor,actor_id,created_at) VALUES('c','p','consultation',1000,'s','2026-10-06T09:00:00Z')`)
@@ -69,38 +39,6 @@ func TestGuardianRefundRequestAndChargeProjectionRequirePaymentBinding(t *testin
 	code, _ = h.call("guardian", "GET", "refunds?paymentId=pay", "", "")
 	if code != 404 {
 		t.Fatal(code)
-	}
-}
-
-func TestStockNearExpiryUsesActualBalanceAndConfiguredWindow(t *testing.T) {
-	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":4}`, "product")
-	h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"SOON","expiresAt":"2026-10-08T09:00:00Z","containers":1}`, "receive", 200)
-	code, out := h.call("staff", "GET", "stock", "", "")
-	if code != 200 {
-		t.Fatal(code, out)
-	}
-	data := out["data"].(map[string]any)
-	if data["nearExpiryDays"] != float64(30) || data["lots"].([]any)[0].(map[string]any)["nearExpiry"] != true || data["containers"].([]any)[0].(map[string]any)["nearExpiry"] != true {
-		t.Fatal(data)
-	}
-	h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('stock','{"nearExpiryDays":1}','2026-10-06T09:00:00Z')`)
-	_, out = h.call("staff", "GET", "stock", "", "")
-	data = out["data"].(map[string]any)
-	if data["containers"].([]any)[0].(map[string]any)["nearExpiry"] != false {
-		t.Fatal(data)
-	}
-	h.db.Exec(`UPDATE settings SET value='{"nearExpiryDays":3}' WHERE key='stock'`)
-	_, out = h.call("staff", "GET", "reports?from=2026-10-06&to=2026-10-06", "", "")
-	alerts := out["data"].(map[string]any)["stockAlerts"].([]any)
-	found := false
-	for _, a := range alerts {
-		if a.(map[string]any)["kind"] == "near_expiry" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal(out)
 	}
 }
 
@@ -144,40 +82,6 @@ func TestSavedResultAndRecordRestrictionStayAligned(t *testing.T) {
 	_, out = h.call("guardian", "GET", "test-orders?patientId=p", "", "")
 	if len(out["data"].([]any)) != 0 {
 		t.Fatal("order leaked restricted clinical result", out)
-	}
-}
-func TestStockLedgerQuarantineExpiryAndReconciliation(t *testing.T) {
-	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":2,"openHours":4}`, "product")
-	receipt := h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"LOT1","expiresAt":"2026-10-08T00:00:00Z","containers":1}`, "receive", 200)
-	container := receipt["data"].(map[string]any)["containerIds"].([]any)[0].(string)
-	h.expect("staff", "stock/containers/"+container+"/open", `{"version":1}`, "open", 200)
-	body := `{"patientId":"p","productId":"` + product + `","containerId":"` + container + `","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`
-	h.expect("staff", "vaccinations", body, "admin", 200)
-	h.expect("staff", "vaccinations", body, "admin", 200)
-	var balance int
-	h.db.QueryRow("SELECT SUM(quantity) FROM stock_movements WHERE container_id=?", container).Scan(&balance)
-	if balance != 4 {
-		t.Fatal(balance)
-	}
-	h.expect("staff", "stock/containers/"+container+"/quarantine", `{"version":3,"reason":"temperature excursion"}`, "quarantine", 200)
-	h.expect("staff", "vaccinations", body, "blocked", 409)
-	withReason := `{"patientId":"p","productId":"` + product + `","containerId":"` + container + `","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"},"discrepancyReason":"actual event reconciliation"}`
-	out := h.expect("staff", "vaccinations", withReason, "actual", 200)
-	disc := out["data"].(map[string]any)["discrepancyId"].(string)
-	h.expect("staff", "stock/containers/"+container+"/release", `{"version":4,"reason":"investigated"}`, "release", 200)
-	h.expect("staff", "stock/discrepancies/"+disc+"/resolve", `{"containerId":"`+container+`","reason":"verified ledger"}`, "resolve", 200)
-	h.expect("staff", "stock/discrepancies/"+disc+"/resolve", `{"containerId":"`+container+`","reason":"verified ledger"}`, "resolve2", 409)
-	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 14, 0, 0, 0, time.UTC) }
-	h.expect("staff", "vaccinations", body, "expired", 409)
-	_, out = h.call("staff", "GET", "stock", "", "")
-	containers := out["data"].(map[string]any)["containers"].([]any)
-	if containers[0].(map[string]any)["expired"] != true {
-		t.Fatal(out)
-	}
-	h.db.QueryRow("SELECT SUM(quantity) FROM stock_movements WHERE container_id=?", container).Scan(&balance)
-	if balance != 3 {
-		t.Fatal(balance)
 	}
 }
 func TestCashRegisterRefundLifecycleAndNetReport(t *testing.T) {

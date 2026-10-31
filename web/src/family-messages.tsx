@@ -8,6 +8,7 @@ import { Card, Empty, State, useApp, useResource } from "./ui";
 import { PatientSearch, PatientIdentity } from "./patient-search";
 import { Conversation } from "./communication";
 import { receptionCapabilities } from "./reception-model";
+import { hasOperation } from "./permissions";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
   runReceptionAttempt,
@@ -106,9 +107,7 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
   const owns = () =>
     mounted.current &&
     live.current.actor?.id === owner &&
-    !!live.current.actor?.permissions.some(
-      (p) => p === "*" || p === "chat.create",
-    ) &&
+    hasOperation(live.current.actor, "chat.create") &&
     live.current.c.registryRead &&
     !live.current.receptionAccessPending &&
     live.current.patient?.id === patient?.id &&

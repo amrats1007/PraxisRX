@@ -8,6 +8,7 @@ import {
 } from "./intake-measurements";
 import { MeasurementPostureIcon } from "./measurement-posture-icon";
 import { useApp } from "./ui";
+import { emptyValueProps } from "./empty-value";
 
 export function clinicalMeasurement(
   key: string,
@@ -75,7 +76,10 @@ export function ClinicalMeasurementDetails({
               <measurement.Icon size={17} aria-hidden="true" />
               {measurement.label}
             </dt>
-            <dd className="measurement-posture-value">
+            <dd
+              className="measurement-posture-value"
+              {...emptyValueProps(measurement.detail, lang)}
+            >
               <bdi dir="auto">{measurement.detail}</bdi>
               <MeasurementPostureIcon posture={measurement.posture} />
             </dd>

@@ -42,18 +42,6 @@ export const emptyMessages = {
     "اختر مريضًا لعرض بياناته المالية.",
     "Select a patient to view their financial details.",
   ],
-  stockLots: [
-    "لم تُسجَّل تشغيلات أو توريدات للمخزون بعد.",
-    "No inventory lots or receipts have been recorded yet.",
-  ],
-  stockContainers: [
-    "لم تُسجَّل عبوات في المخزون بعد.",
-    "No inventory containers have been recorded yet.",
-  ],
-  stockMovements: [
-    "لا توجد حركات مخزون تطابق خيارات العرض الحالية.",
-    "No inventory movements match the current view.",
-  ],
   settingsUnavailable: [
     "هذا القسم غير متاح لحسابك.",
     "This section is not available to your account.",
@@ -99,14 +87,6 @@ export const emptyMessages = {
   reportVaccinations: [
     "لم تُسجَّل تطعيمات منفّذة ضمن الفترة المحددة.",
     "No administered vaccinations were recorded in the selected period.",
-  ],
-  reportStockFlow: [
-    "لا توجد حركة لوحدات المخزون ضمن الفترة المحددة.",
-    "There is no stock unit flow in the selected period.",
-  ],
-  reportInventory: [
-    "لا توجد أصناف مخزون لعرضها ضمن التقرير.",
-    "There are no inventory products to display in this report.",
   ],
   linkedChildrenAndRequests: [
     "لا يوجد مرضى مرتبطون بحسابك أو طلبات ربط لعرضها.",

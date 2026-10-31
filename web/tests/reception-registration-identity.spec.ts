@@ -354,17 +354,10 @@ test("visit fee follows visit type and priority including an explicitly free urg
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const payment = dialog.getByLabel("طريقة الدفع", { exact: true });
-    await payment.selectOption("transfer");
-    await dialog
-      .getByLabel("نوع التحويل", { exact: true })
-      .selectOption("wallet");
+    await payment.selectOption("cash");
     const priceBox = await fee.boundingBox();
     const paymentBox = await payment.locator("..").boundingBox();
-    const transferBox = await dialog
-      .getByLabel("نوع التحويل", { exact: true })
-      .locator("..")
-      .boundingBox();
-    expect(Math.abs(paymentBox!.y - transferBox!.y)).toBeLessThan(4);
+    await expect(dialog.locator('[name="transferType"]')).toHaveCount(0);
     if (width > 600)
       expect(Math.abs(priceBox!.y - paymentBox!.y)).toBeLessThan(4);
     else

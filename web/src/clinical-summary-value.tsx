@@ -9,6 +9,7 @@ import type { ModalProps } from "./modal";
 import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { useApp } from "./ui";
 import { isEmptyDataText } from "./i18n";
+import { emptyValueProps } from "./empty-value";
 
 /** Keep overview content to one line; the saved text is never shortened. */
 export function ClinicalSummaryValue({
@@ -69,6 +70,7 @@ export function ClinicalSummaryValue({
           !children && isEmptyDataText(text) ? "compact" : undefined
         }
         dir={children ? undefined : "auto"}
+        {...(!children ? emptyValueProps(text, lang) : {})}
       >
         {children || text}
       </p>
@@ -111,6 +113,7 @@ export function ClinicalSummaryValue({
               className="clinical-summary-full-text"
               dir="auto"
               data-empty-state={isEmptyDataText(text) || undefined}
+              {...emptyValueProps(text, lang)}
             >
               {text}
             </p>

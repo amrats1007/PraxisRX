@@ -11,6 +11,7 @@ import (
 )
 
 func (s *Service) registerChatReports(mux *http.ServeMux, mw core.Middleware) {
+	s.route(mux, mw, "GET", "staff/chat/staff", "chat.use", false, s.staffChatRecipients)
 	s.route(mux, mw, "GET", "guardian/chat/recipients", "chat.use", true, s.recipients)
 	s.route(mux, mw, "GET", "staff/chat/recipients", "chat.use", false, s.familyRecipients)
 	for _, portal := range []string{"staff", "guardian"} {
@@ -26,7 +27,7 @@ func (s *Service) registerChatReports(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "GET", "staff/reports/collections", "reports.read", false, s.collections)
 	s.route(mux, mw, "GET", "staff/reports/collections/export", "reports.read", false, s.collectionsExport)
 	s.route(mux, mw, "GET", "staff/clinic-settings", "clinical.read", false, func(w http.ResponseWriter, r *http.Request) {
-		list, err := rows(r.Context(), s.E.DB, "SELECT key,value,version,updated_at FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','stock') ORDER BY key")
+		list, err := rows(r.Context(), s.E.DB, "SELECT key,value,version,updated_at FROM settings WHERE key IN ('clinic','schedule','vitals') ORDER BY key")
 		if err != nil {
 			core.Fail(w, r, err)
 			return
@@ -42,6 +43,10 @@ func (s *Service) registerChatReports(mux *http.ServeMux, mw core.Middleware) {
 		}
 		core.Reply(w, 200, out)
 	})
+}
+func (s *Service) staffChatRecipients(w http.ResponseWriter, r *http.Request) {
+	out, err := pageRows(w, r, s.E.DB, "SELECT id,name FROM users WHERE portal='staff' AND active=1 AND must_change=0 AND id<>? ORDER BY name,id", core.ActorFrom(r.Context()).ID)
+	core.Handle(w, r, out, err)
 }
 func (s *Service) recipients(w http.ResponseWriter, r *http.Request) {
 	patient := r.URL.Query().Get("patientId")

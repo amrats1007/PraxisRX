@@ -128,16 +128,22 @@ export function PrescriptionPreview({
   template,
   values,
   medicines,
+  tests,
+  testContext,
+  showFeedback = true,
   previewKey,
   onReady,
 }: {
   template?: Row;
   values: Row;
   medicines?: Row[];
+  tests?: Row[];
+  testContext?: Row;
+  showFeedback?: boolean;
   previewKey: string;
   onReady: (key: string) => void;
 }) {
-  const { lang } = useApp(),
+  const { lang, refresh, epochs } = useApp(),
     ar = lang === "ar";
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
@@ -151,6 +157,11 @@ export function PrescriptionPreview({
   callback.current = onReady;
   const serialized = JSON.stringify(values),
     serializedMedicines = JSON.stringify(medicines),
+    serializedTests = JSON.stringify(tests),
+    serializedTestContext = JSON.stringify(testContext),
+    testsRevision = testContext
+      ? `${refresh}:${epochs.tests || 0}:${epochs.records || 0}`
+      : "",
     serializedLayout = JSON.stringify(
       prescriptionDisplayLayout(parse(template?.body) || {}, lang),
     ),
@@ -160,6 +171,9 @@ export function PrescriptionPreview({
       template?.version,
       serialized,
       serializedMedicines,
+      serializedTests,
+      serializedTestContext,
+      testsRevision,
       serializedLayout,
       previewKey,
       attempt,
@@ -190,6 +204,10 @@ export function PrescriptionPreview({
           values: JSON.parse(serialized),
           medicines: serializedMedicines
             ? JSON.parse(serializedMedicines)
+            : undefined,
+          tests: serializedTests ? JSON.parse(serializedTests) : undefined,
+          testContext: serializedTestContext
+            ? JSON.parse(serializedTestContext)
             : undefined,
           format: "svg",
         },
@@ -245,6 +263,9 @@ export function PrescriptionPreview({
     template?.version,
     serialized,
     serializedMedicines,
+    serializedTests,
+    serializedTestContext,
+    testsRevision,
     serializedLayout,
     previewKey,
     attempt,
@@ -253,12 +274,12 @@ export function PrescriptionPreview({
   if (result.signature !== signature || !result.images)
     return (
       <>
-        {result.signature === signature && result.error && (
+        {showFeedback && result.signature === signature && result.error && (
           <p role="alert" className="callout">
             {result.error}
           </p>
         )}
-        {result.signature === signature && result.error && (
+        {showFeedback && result.signature === signature && result.error && (
           <button
             type="button"
             className="secondary"

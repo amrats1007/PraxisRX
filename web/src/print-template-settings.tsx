@@ -30,6 +30,7 @@ import {
   useResource,
 } from "./ui";
 import { MedicineDosePicker } from "./prescription-inputs";
+import { PrescriptionTestPicker } from "./prescription-test-picker";
 import { prescriptionDisplayLayout } from "./prescription-labels";
 import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import {
@@ -53,6 +54,29 @@ export function PrintLayouts() {
   const [uploading, setUploading] = useState(false);
   const [medicines, setMedicines] = useState<Row[]>([]);
   const [instructions, setInstructions] = useState("");
+  const [selectedTestOrderIds, setSelectedTestOrderIds] = useState<string[]>();
+  const testExamples = [
+    ["preview-cbc", "صورة دم كاملة (CBC)", "Complete blood count (CBC)"],
+    ["preview-crp", "بروتين سي التفاعلي (CRP)", "C-reactive protein (CRP)"],
+    ["preview-urine", "تحليل بول", "Urinalysis"],
+    ["preview-vitamin-d", "فيتامين د", "Vitamin D"],
+  ].map(([id, nameAr, nameEn]) => ({
+    id,
+    name: ar ? nameAr : nameEn,
+    instructions: ar ? "تعليمات تجريبية للفحص" : "Sample test instructions",
+  }));
+  const testsVisible =
+    layout?.prescriptionStyle?.tests &&
+    layout.fields?.some((field: Row) => field.key === "tests" && field.visible);
+  const tests = testsVisible
+    ? testExamples
+        .filter(
+          (test) =>
+            selectedTestOrderIds === undefined ||
+            selectedTestOrderIds.includes(test.id),
+        )
+        .map(({ name, instructions }) => ({ name, instructions }))
+    : [];
   const [ready, setReady] = useState("");
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
@@ -64,7 +88,13 @@ export function PrintLayouts() {
     medicines: prescriptionText(medicines, lang, layout?.prescriptionStyle),
     ...(instructions.trim() ? { instructions } : {}),
   };
-  const previewKey = JSON.stringify([layout, medicines, instructions, lang]);
+  const previewKey = JSON.stringify([
+    layout,
+    medicines,
+    instructions,
+    tests,
+    lang,
+  ]);
   const dirty =
     !!selected &&
     (JSON.stringify(layout) !== JSON.stringify(parse(selected.body)) ||
@@ -99,6 +129,7 @@ export function PrintLayouts() {
     administrationDesign ? (
       <AdministrationStatus
         tone={value === "published" ? "success" : "neutral"}
+        showDot={false}
       >
         {statusContent(value)}
       </AdministrationStatus>
@@ -182,7 +213,11 @@ export function PrintLayouts() {
                 title: t("status"),
                 render: (row) => statusBadge(row.status),
               },
-              { key: "version", title: t("version") },
+              {
+                key: "revision",
+                title: t("version"),
+                render: (row) => row.revision ?? 1,
+              },
               {
                 key: "testedAt",
                 title: ar ? "اختبار الطباعة" : "Physical test",
@@ -222,25 +257,24 @@ export function PrintLayouts() {
                   <Printer size={23} aria-hidden="true" />
                 </span>
                 <div>
-                  <h2>
-                    {selected?.name ||
-                      (ar ? "قالب طباعة جديد" : "New print layout")}
-                  </h2>
-                  <div className="print-template-editor-meta">
-                    {statusBadge(selected?.status || "draft")}
+                  <div className="print-template-editor-title">
+                    <h2>
+                      {selected?.name ||
+                        (ar ? "قالب طباعة جديد" : "New print layout")}
+                    </h2>
                     {selected && (
-                      <span>
-                        {t("version")} <bdi>{selected.version}</bdi>
+                      <span className="print-template-editor-revision">
+                        {t("version")} <bdi>{selected.revision ?? 1}</bdi>
                       </span>
                     )}
+                  </div>
+                  <div className="print-template-editor-meta">
+                    {statusBadge(selected?.status || "draft")}
                     {dirty && (
                       <span className="print-template-unsaved">
                         {ar ? "تعديلات غير محفوظة" : "Unsaved changes"}
                       </span>
                     )}
-                    <span>
-                      {ar ? "التنسيق والمعاينة" : "Formatting & preview"}
-                    </span>
                   </div>
                 </div>
               </div>
@@ -364,8 +398,8 @@ export function PrintLayouts() {
                   </h3>
                   <p className="muted">
                     {ar
-                      ? "اختر أدوية وجرعات وتعليمات لتجربة التنسيق. هذه البيانات مؤقتة ولا تُحفظ في القالب أو ملف مريض."
-                      : "Choose medicines, doses and instructions to try the layout. Examples are temporary and are not saved in the template or a patient record."}
+                      ? "اختر أدوية وجرعات وفحوصات وتعليمات لتجربة التنسيق. الفحوصات أمثلة وهمية، وهذه البيانات مؤقتة ولا تُحفظ في القالب أو ملف مريض."
+                      : "Choose medicines, doses, requested tests and instructions to try the layout. The tests are sample data. Examples are temporary and are not saved in the template or a patient record."}
                   </p>
                   <State resource={catalog}>{null}</State>
                   <fieldset
@@ -376,6 +410,13 @@ export function PrintLayouts() {
                       medicines={medicines}
                       onChange={setMedicines}
                     />
+                    {testsVisible && (
+                      <PrescriptionTestPicker
+                        tests={testExamples}
+                        selectedTestOrderIds={selectedTestOrderIds}
+                        onChange={setSelectedTestOrderIds}
+                      />
+                    )}
                     <Field
                       name="previewInstructions"
                       label={
@@ -401,11 +442,6 @@ export function PrintLayouts() {
                   </h3>
                   <span>{ar ? "معاينة مباشرة" : "Live preview"}</span>
                 </div>
-                <p className="print-template-paper-size">
-                  <bdi dir="ltr">
-                    {layout.widthMm} × {layout.heightMm} mm
-                  </bdi>
-                </p>
                 <div
                   className="print-template-preview-stage"
                   role="region"
@@ -422,6 +458,8 @@ export function PrintLayouts() {
                     }}
                     values={values}
                     medicines={medicines}
+                    tests={tests}
+                    showFeedback={false}
                     previewKey={previewKey}
                     onReady={setReady}
                   />
@@ -431,7 +469,14 @@ export function PrintLayouts() {
                   disabled={
                     !online ||
                     ready !== previewKey ||
-                    (!medicines.length && !instructions.trim())
+                    (!medicines.length &&
+                      !instructions.trim() &&
+                      !(
+                        tests.length &&
+                        layout.fields?.some(
+                          (f: Row) => f.key === "tests" && f.visible,
+                        )
+                      ))
                   }
                   onClick={() =>
                     downloadCommand(
@@ -442,6 +487,7 @@ export function PrintLayouts() {
                         body: prescriptionDisplayLayout(layout, lang),
                         values,
                         medicines,
+                        tests,
                         format: "pdf",
                       },
                       "PraxisRX-prescription-test.pdf",

@@ -25,17 +25,19 @@ export function VaccinationScheduleEncounter({
   birthDate = "",
   patientName = "",
   patientNumber,
+  readOnly = false,
 }: {
   patientId: string;
   visitId: string;
   birthDate?: string;
   patientName?: string;
   patientNumber?: string | number;
+  readOnly?: boolean;
 }) {
   const { actor, lang, online, drafts, notify } = useApp(),
     ar = lang === "ar";
   const mayRead = hasPermission(actor, "clinical.read");
-  const mayCreate = hasPermission(actor, "clinical.create");
+  const mayCreate = !readOnly && hasPermission(actor, "clinical.create");
   const mayPrint = hasPermission(actor, "records.print");
   const publicClinic = useResource<Row>(
     mayRead && mayPrint ? "/public/clinic" : null,
@@ -187,8 +189,10 @@ export function VaccinationScheduleEncounter({
             entries.length > 0 && (
               <p role="status" className="notice">
                 {ar
-                  ? "تعذّر مطابقة العمر تلقائيًا؛ راجع تاريخ ميلاد المريض. يمكن للطبيب اختيار الجرعة يدويًا."
-                  : "Age matching is unavailable; review the patient's birth date. Clinicians can still select a dose manually."}
+                  ? "تعذّر مطابقة العمر تلقائيًا؛ راجع تاريخ ميلاد المريض." +
+                    (readOnly ? "" : " يمكن للطبيب اختيار الجرعة يدويًا.")
+                  : "Age matching is unavailable; review the patient's birth date." +
+                    (readOnly ? "" : " Clinicians can still select a dose manually.")}
               </p>
             )}
           {!entries.length ? (
@@ -270,6 +274,8 @@ export function VaccinationScheduleEncounter({
                           >
                             {ar ? "عرض" : "View"}
                           </button>
+                        ) : readOnly ? (
+                          "—"
                         ) : (
                           <button
                             type="button"
@@ -376,7 +382,7 @@ export function VaccinationScheduleEncounter({
           </form>
         </Modal>
       )}
-      {selected && (
+      {!readOnly && selected && (
         <Modal
           title={ar ? "تسجيل التطعيم" : "Register vaccination"}
           closeLabel={ar ? "إغلاق" : "Close"}

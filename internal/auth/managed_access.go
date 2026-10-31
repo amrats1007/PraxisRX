@@ -28,6 +28,11 @@ func accountApplication(portal, role string) string {
 	return "team"
 }
 func (s *Service) registerManagedAccess(m *http.ServeMux) {
+	m.Handle("GET /api/v1/staff/system-role-options", s.Middleware("", s.systemRoleOptions))
+	m.Handle("GET /api/v1/staff/system-roles", s.Middleware("users.manage", s.systemRoles))
+	m.Handle("PUT /api/v1/staff/system-roles/{id}", s.Middleware("users.manage", s.saveSystemRole))
+	m.Handle("POST /api/v1/staff/system-roles", s.Middleware("users.create", s.createSystemRole))
+	m.Handle("DELETE /api/v1/staff/system-roles/{id}", s.Middleware("users.delete", s.deleteSystemRole))
 	m.Handle("GET /api/v1/staff/access-applications", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, core.ApplicationCatalog()) }))
 	m.Handle("GET /api/v1/staff/users/{id}/application-access", s.Middleware("users.manage", s.accountApplicationAccess))
 	m.Handle("GET /api/v1/staff/access-roles", s.Middleware("users.manage", s.accessRoles))
@@ -92,7 +97,7 @@ func (s *Service) checkProposedAccess(ctx context.Context, q core.AccessQueryer,
 				rows.Close()
 				return nil, err
 			}
-			if id != "allergens" && id != "allergy-conditions" {
+			if core.IsCurrentApplication(id) {
 				levels[id] = level
 			}
 		}
@@ -111,6 +116,12 @@ func (s *Service) checkProposedAccess(ctx context.Context, q core.AccessQueryer,
 	return levels, nil
 }
 func accessDominates(a, target core.Actor) bool {
+	if target.Portal == "guardian" {
+		return true
+	}
+	if target.ApplicationScopes != nil && canDelegateScopes(a, target.ApplicationScopes) != nil {
+		return false
+	}
 	if target.ApplicationLevels == nil {
 		if !dominates(a, target) {
 			return false
@@ -129,7 +140,7 @@ func accessDominates(a, target core.Actor) bool {
 		}
 		return true
 	}
-	return canDelegate(a, target.ApplicationLevels) == nil
+	return canDelegate(a, delegationBaseLevels(target.ApplicationLevels, target.ApplicationScopesConfigured)) == nil
 }
 func (s *Service) accountApplicationAccess(w http.ResponseWriter, r *http.Request) {
 	tx, err := s.e.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
@@ -144,13 +155,20 @@ func (s *Service) accountApplicationAccess(w http.ResponseWriter, r *http.Reques
 		err = core.E("not_found", 404)
 	}
 	if err == nil && core.ActorFrom(r.Context()).ApplicationLevels != nil {
+		if portal == "staff" {
+			role, err = core.ResolveSystemRoleID(r.Context(), tx, r.PathValue("id"))
+		}
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
 		err = core.RequireApplicationLevel(core.ActorFrom(r.Context()), accountApplication(portal, role), 1)
 	}
 	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	access, err := core.ReadAccountApplicationAccess(r.Context(), tx, r.PathValue("id"))
+	access, err := roleManagedAccountAccess(r.Context(), tx, r.PathValue("id"))
 	if err == nil {
 		err = tx.Commit()
 	}
@@ -176,9 +194,6 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		if err = rows.Scan(&id, &portal, &username, &name, &nameEn, &phone, &address, &identity, &raw, &active, &must, &role); err != nil {
 			break
 		}
-		if a.ApplicationLevels != nil && core.RequireApplicationLevel(a, accountApplication(portal, role), 1) != nil {
-			continue
-		}
 		var p []string
 		json.Unmarshal([]byte(raw), &p)
 		result = append(result, map[string]any{"id": id, "portal": portal, "username": username, "name": name, "nameEn": nameEn, "phone": phone, "address": address, "identity": identity, "permissions": p, "active": active == 1, "mustChangePassword": must == 1, "workspaceRole": role})
@@ -192,13 +207,37 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, row := range result {
-		access, e := core.ReadAccountApplicationAccess(r.Context(), tx, row["id"].(string))
+		role, e := core.ResolveSystemRoleID(r.Context(), tx, row["id"].(string))
+		if e != nil {
+			core.Fail(w, r, e)
+			return
+		}
+		if row["portal"] == "staff" {
+			definition, err := core.ReadSystemRole(r.Context(), tx, role)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+			row["workspaceRole"] = definition.BaseRole
+			row["systemRoleId"] = role
+			row["roleNameAr"], row["roleNameEn"] = definition.NameAr, definition.NameEn
+		}
+		access, e := roleManagedAccountAccess(r.Context(), tx, row["id"].(string))
 		if e != nil {
 			core.Fail(w, r, e)
 			return
 		}
 		row["applicationAccess"] = access
 		row["accessVersion"] = access.Version
+		target, _, e := accountTarget(tx, row["id"].(string))
+		if e != nil {
+			core.Fail(w, r, e)
+			return
+		}
+		// Account controls use the same full, scope-specific dominance check as
+		// their mutations. The current page's projected actor cannot describe
+		// authority over the target's other independently configured scopes.
+		row["canManage"] = accessDominates(a, target)
 		app := accountApplication(row["portal"].(string), row["workspaceRole"].(string))
 		if core.RequireApplicationLevel(a, app, 1) == nil {
 			lock, e := core.ReadDataLock(r.Context(), tx, a, core.DataResource{ApplicationID: app, Type: "user", ID: row["id"].(string)})
@@ -209,6 +248,13 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 			row["lock"] = lock
 		}
 	}
+	visible := []map[string]any{}
+	for _, row := range result {
+		if core.RequireApplicationLevel(a, accountApplication(row["portal"].(string), row["workspaceRole"].(string)), 1) == nil {
+			visible = append(visible, row)
+		}
+	}
+	result = visible
 	if err = tx.Commit(); err != nil {
 		core.Fail(w, r, err)
 		return
@@ -220,6 +266,7 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		Permissions       *[]string               `json:"permissions,omitempty"`
 		Active            *bool                   `json:"active,omitempty"`
 		WorkspaceRole     *string                 `json:"workspaceRole,omitempty"`
+		SystemRoleID      *string                 `json:"systemRoleId,omitempty"`
 		Username          *string                 `json:"username,omitempty"`
 		Name              *string                 `json:"name,omitempty"`
 		NameEn            *string                 `json:"nameEn,omitempty"`
@@ -293,11 +340,73 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("forbidden", 403)
 		}
 		nextRole := target.WorkspaceRole
+		sourceRoleID, err := core.ResolveSystemRoleID(r.Context(), tx, id)
+		if err != nil {
+			return nil, err
+		}
+		nextRoleID := sourceRoleID
+		configuredMembership := false
 		if b.WorkspaceRole != nil {
 			nextRole = *b.WorkspaceRole
+			if nextRole != target.WorkspaceRole {
+				nextRoleID = nextRole
+			}
 		}
-		if target.Portal == "guardian" && (nextRole != "" || b.ApplicationAccess != nil) {
+		if b.SystemRoleID != nil {
+			nextRoleID = *b.SystemRoleID
+		}
+		if target.Portal == "guardian" && (nextRole != "" || b.ApplicationAccess != nil || b.SystemRoleID != nil) {
 			return nil, core.E("invalid_input", 400)
+		}
+		if target.Portal == "staff" && nextRole != "" {
+			source, err := core.ReadSystemRole(r.Context(), tx, sourceRoleID)
+			if err != nil {
+				return nil, err
+			}
+			configuredMembership = source.Configured
+			if source.Configured && b.ApplicationAccess != nil {
+				return nil, core.E("system_role_inherited", 403)
+			}
+			role, err := core.ReadSystemRole(r.Context(), tx, nextRoleID)
+			if err != nil {
+				return nil, err
+			}
+			if role.BaseRole != nextRole {
+				return nil, core.E("invalid_input", 400)
+			}
+			configuredMembership = configuredMembership || role.Configured
+			if role.Configured && b.ApplicationAccess != nil {
+				return nil, core.E("system_role_inherited", 403)
+			}
+			if nextRoleID != sourceRoleID {
+				if err = canDelegateSystemRole(a, role); err != nil {
+					return nil, err
+				}
+				if (source.Configured || role.Configured) && b.Permissions != nil {
+					return nil, core.E("system_role_inherited", 403)
+				}
+			}
+			if nextRoleID != sourceRoleID && b.ApplicationAccess == nil && b.Permissions == nil {
+				if !role.Configured {
+					b.ApplicationAccess = &applicationAccessInput{Version: 0, Overrides: role.Levels}
+				}
+			}
+		}
+		if target.Portal == "staff" && nextRole == "" {
+			var shared int
+			if err = tx.QueryRow("SELECT COUNT(*) FROM system_roles").Scan(&shared); err != nil {
+				return nil, err
+			}
+			if shared > 0 {
+				return nil, core.E("system_role_inherited", 403)
+			}
+			role, err := core.ReadSystemRole(r.Context(), tx, target.WorkspaceRole)
+			if err != nil {
+				return nil, err
+			}
+			if role.Configured {
+				return nil, core.E("system_role_inherited", 403)
+			}
 		}
 		minimum := 3
 		if b.Active != nil && active && !*b.Active {
@@ -312,12 +421,22 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		if target.Portal == "guardian" {
+			role, err := core.ReadSystemRole(r.Context(), tx, "guardian")
+			if err != nil {
+				return nil, err
+			}
+			configuredMembership = role.Configured
+		}
 		version := current.Version
+		if b.WorkspaceRole != nil && nextRole != target.WorkspaceRole && b.ApplicationAccess != nil && b.Permissions == nil && b.AccessVersion != nil {
+			b.ApplicationAccess.Version = *b.AccessVersion
+		}
 		expected := b.AccessVersion
 		if b.ApplicationAccess != nil {
 			expected = &b.ApplicationAccess.Version
 		}
-		if (current.Managed || b.ApplicationAccess != nil || b.Name != nil || b.NameEn != nil || b.Username != nil || b.Phone != nil || b.Identity != nil || b.Address != nil) && expected == nil {
+		if (current.Managed || configuredMembership || b.ApplicationAccess != nil || b.Name != nil || b.NameEn != nil || b.Username != nil || b.Phone != nil || b.Identity != nil || b.Address != nil) && expected == nil {
 			return nil, core.E("conflict", 409)
 		}
 		if expected != nil && *expected != version {
@@ -329,6 +448,15 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		}
 		var permissions []string
 		json.Unmarshal([]byte(raw), &permissions)
+		if target.Portal == "staff" && nextRole != "" && b.Permissions != nil {
+			role, err := core.ReadSystemRole(r.Context(), tx, nextRoleID)
+			if err != nil {
+				return nil, err
+			}
+			if role.Configured && !reflect.DeepEqual(permissions, *b.Permissions) {
+				return nil, core.E("system_role_inherited", 403)
+			}
+		}
 		if b.ApplicationAccess != nil {
 			if _, err = s.checkProposedAccess(r.Context(), tx, a, *b.ApplicationAccess); err != nil {
 				return nil, err
@@ -371,6 +499,11 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		}
 		if b.WorkspaceRole != nil {
 			if err = saveWorkspaceRole(tx, id, nextRole); err != nil {
+				return nil, err
+			}
+		}
+		if b.SystemRoleID != nil || (b.WorkspaceRole != nil && nextRole != "") {
+			if err = saveSystemRoleMembership(r.Context(), tx, id, nextRoleID, nextRole); err != nil {
 				return nil, err
 			}
 		}

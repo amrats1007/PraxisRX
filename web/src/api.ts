@@ -6,11 +6,27 @@ export type Actor = {
   portal: "staff" | "guardian";
   permissions: string[];
   applicationLevels?: Record<string, number>;
+  applicationScopes?: Record<string, Record<string, number>>;
+  applicationScopesConfigured?: boolean;
+  applicationBaseLevels?: Record<string, number>;
   workspaceRole?: "doctor" | "assistant" | "admin";
+  roleNameAr?: string;
+  roleNameEn?: string;
   mustChangePassword: boolean;
 };
 let csrf = "";
 let language = "ar";
+let applicationScope: string | null = null;
+export function setApplicationScope(value: string | null) {
+  applicationScope = value;
+}
+export function applicationScopeHeaders(
+  path = "",
+  overrideScope?: string | null,
+): Record<string, string> {
+  const scope = overrideScope === undefined ? applicationScope : overrideScope;
+  return scope ? { "X-PraxisRX-Application": scope } : {};
+}
 let sessionRotation: Promise<void> = Promise.resolve();
 // A password command revokes the old cookie before its replacement response
 // arrives. Socket recovery must wait until that command has settled.
@@ -49,8 +65,16 @@ export async function api<T = any>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
   observeResponse?: (response: Response) => void,
-  requestOptions?: { signal?: AbortSignal; background?: boolean },
+  requestOptions?: {
+    signal?: AbortSignal;
+    background?: boolean;
+    applicationScope?: string | null;
+  },
 ): Promise<T> {
+  const scopeHeaders = applicationScopeHeaders(
+    path,
+    requestOptions?.applicationScope,
+  );
   const load = async () => {
     if (!navigator.onLine)
       throw new ApiError(
@@ -69,6 +93,7 @@ export async function api<T = any>(
         cache: "no-store",
         headers: {
           "Accept-Language": language,
+          ...scopeHeaders,
           ...(body instanceof FormData
             ? {}
             : { "Content-Type": "application/json" }),
@@ -146,13 +171,18 @@ export function backgroundRead<T = any>(path: string): Promise<T> {
     background: true,
   });
 }
-export async function fileBlob(path: string, signal?: AbortSignal) {
+export async function fileBlob(
+  path: string,
+  signal?: AbortSignal,
+  scope?: string | null,
+) {
+  const scopeHeaders = applicationScopeHeaders(path, scope);
   return withDataLoading(async () => {
     const res = await fetch("/api/v1" + path, {
       signal,
       credentials: "include",
       cache: "no-store",
-      headers: { "Accept-Language": language },
+      headers: { "Accept-Language": language, ...scopeHeaders },
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({
@@ -175,8 +205,12 @@ export async function fileBlob(path: string, signal?: AbortSignal) {
     return res.blob();
   });
 }
-export async function download(path: string, filename: string) {
-  const url = URL.createObjectURL(await fileBlob(path));
+export async function download(
+  path: string,
+  filename: string,
+  scope?: string | null,
+) {
+  const url = URL.createObjectURL(await fileBlob(path, undefined, scope));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -184,6 +218,7 @@ export async function download(path: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function preview(path: string, body: unknown) {
+  const scopeHeaders = applicationScopeHeaders(path);
   return withDataLoading(async () => {
     const unavailable =
       language === "ar"
@@ -198,6 +233,7 @@ export async function preview(path: string, body: unknown) {
         headers: {
           "Content-Type": "application/json",
           "Accept-Language": language,
+          ...scopeHeaders,
           "X-CSRF-Token": csrf,
           "Idempotency-Key": crypto.randomUUID(),
         },

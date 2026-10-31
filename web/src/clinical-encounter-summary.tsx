@@ -1,4 +1,5 @@
 import { emptyDataText } from "./i18n";
+import { emptyValueProps } from "./empty-value";
 import { ClipboardList, FilePenLine } from "lucide-react";
 import { parse, type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
@@ -118,11 +119,18 @@ function EncounterSummaryCard({
                     </div>
                     <div>
                       <dt>{ar ? "التشخيص" : "Recorded diagnosis"}</dt>
-                      <dd dir="auto">{name || "—"}</dd>
+                      <dd dir="auto" {...emptyValueProps(name, lang)}>
+                        {name || "—"}
+                      </dd>
                     </div>
                     <div>
                       <dt>{ar ? "الوصف التفصيلي" : "Detailed description"}</dt>
-                      <dd dir="auto">{body.description || "—"}</dd>
+                      <dd
+                        dir="auto"
+                        {...emptyValueProps(body.description, lang)}
+                      >
+                        {body.description || "—"}
+                      </dd>
                     </div>
                   </dl>
                 ) : undefined

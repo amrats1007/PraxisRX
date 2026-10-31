@@ -140,18 +140,14 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     await footer.getByRole("button", { name: "Edit", exact: true }).click();
     await dialog
       .getByRole("combobox", { name: "Payment treatment", exact: true })
-      .selectOption("transfer");
-    await dialog
-      .getByRole("combobox", { name: "Transfer type", exact: true })
-      .selectOption("wallet");
+      .selectOption("cash");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(writes).toHaveLength(1);
     expect(writes[0].path).toBe("/api/v1/staff/visits/visit-a/payment-choice");
     expect(writes[0].body).toEqual({
       version: 1,
-      paymentMode: "transfer",
-      transferType: "wallet",
+      paymentMode: "cash",
     });
     expect(writes[0].key).toBeTruthy();
     // Reopening retains the persisted method until fresh server data changes it.

@@ -1,5 +1,4 @@
 import { emptyDataText } from "./i18n";
-import { useState } from "react";
 import {
   ClipboardList,
   FilePenLine,
@@ -14,15 +13,12 @@ import { list, type Row } from "./api";
 import { ReceptionPill } from "./reception-record";
 import { hasPermission } from "./workspace-model";
 import { useApp, useResource } from "./ui";
-import { ClinicalTestOrder } from "./clinical-test-order";
 import { ClinicalFollowupSummary } from "./clinical-followup-summary";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { ClinicalHistorySummary } from "./clinical-history-summary";
 import { ClinicalChronicConditions } from "./clinical-chronic-conditions";
 import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
-import type { SummaryHistoryResource } from "./clinical-summary-history";
 import { summaryMeasurements } from "./clinical-summary-history-model";
-import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { MeasurementPostureIcon } from "./measurement-posture-icon";
 import {
   clinicalMeasurement,
@@ -119,13 +115,11 @@ export function ClinicalPatientSummary({
   patientId,
   visit,
   birthDate = "",
-  visitHistory,
   tests,
 }: {
   patientId: string;
   visit?: Row;
   birthDate?: string;
-  visitHistory: SummaryHistoryResource;
   tests: ReturnType<typeof useResource<Row[]>>;
 }) {
   const { lang, t, actor } = useApp(),
@@ -149,22 +143,6 @@ export function ClinicalPatientSummary({
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=longitudinal_history&limit=100`
       : null,
     "all",
-  );
-  const [order, setOrder] = useState<Row | null>(null);
-  const latestOrder = useResource<Row>(
-    order ? "/staff/test-orders/" + encodeURIComponent(order.id) : null,
-  );
-  const detailOrder =
-    latestOrder.data?.id === order?.id ? latestOrder.data : null;
-  const listedOrder = tests.data?.find((test) => test.id === order?.id);
-  const refreshedOrder =
-    detailOrder && (!listedOrder || detailOrder.version >= listedOrder.version)
-      ? detailOrder
-      : listedOrder;
-  const orderStale = !!(
-    order &&
-    refreshedOrder &&
-    refreshedOrder.version > order.version
   );
   const measurementFields = list(intakeDefinitions.data?.fields);
   const observations = intakeRead
@@ -295,50 +273,8 @@ export function ClinicalPatientSummary({
         patientId={patientId}
         visit={currentVisit}
         birthDate={birthDate}
-        visitHistory={visitHistory}
         tests={tests}
-        onOpenOrder={setOrder}
       />
-      {order && (
-        <ClinicalDetailsModal
-          title={order.name}
-          titleIcon={<FlaskConical size={22} aria-hidden="true" />}
-          closeLabel={ar ? "إغلاق" : "Close"}
-          onClose={() => setOrder(null)}
-          className="clinical-result-dialog"
-        >
-          {latestOrder.error && (
-            <div className="callout" role="alert">
-              <p>{latestOrder.error}</p>
-              <button type="button" onClick={latestOrder.reload}>
-                {ar ? "إعادة تحميل بيانات الفحص" : "Retry order details"}
-              </button>
-            </div>
-          )}
-          {orderStale && (
-            <div className="callout" role="status">
-              <p>
-                {ar
-                  ? "تغيرت بيانات الفحص أو أضيف مستند. حمّل أحدث البيانات وراجعها قبل الحفظ؛ سيبقى النص الذي أدخلته."
-                  : "This order changed or a document was added. Load and review the latest details before saving; your entered text is retained."}
-              </p>
-              <button
-                type="button"
-                onClick={() => setOrder({ ...refreshedOrder! })}
-              >
-                {ar ? "تحميل أحدث بيانات الفحص" : "Load latest order details"}
-              </button>
-            </div>
-          )}
-          <ClinicalTestOrder
-            test={order}
-            patientId={patientId}
-            resultVisitId={currentVisit?.id}
-            onSaved={() => setOrder(null)}
-            stale={orderStale}
-          />
-        </ClinicalDetailsModal>
-      )}
     </section>
   );
 }

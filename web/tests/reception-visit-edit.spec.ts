@@ -147,8 +147,7 @@ for (const lang of ["ar", "en"] as const)
       await dialog
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();
-      await dialog.locator("[name=paymentMode]").selectOption("transfer");
-      await dialog.locator("[name=transferType]").selectOption("wallet");
+      await dialog.locator("[name=paymentMode]").selectOption("cash");
       await dialog.locator("[name=notes]").fill("Cancelled visit draft");
       await dialog
         .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
@@ -165,8 +164,7 @@ for (const lang of ["ar", "en"] as const)
       await dialog.locator("[name=visitType]").selectOption("followup");
       await dialog.locator("[name=priority]").selectOption("urgent");
       await dialog.locator("[name=source]").selectOption("phone");
-      await dialog.locator("[name=paymentMode]").selectOption("transfer");
-      await dialog.locator("[name=transferType]").selectOption("wallet");
+      await dialog.locator("[name=paymentMode]").selectOption("cash");
       await dialog.locator("[name=notes]").fill("Updated visit notes");
       await expect(dialog).toContainText(current.patientName);
       expect(
@@ -188,10 +186,8 @@ for (const lang of ["ar", "en"] as const)
         "Updated visit notes",
       );
       await expect(dialog.locator("[name=source]")).toHaveValue("phone");
-      await expect(dialog.locator("[name=paymentMode]")).toHaveValue(
-        "transfer",
-      );
-      await expect(dialog.locator("[name=transferType]")).toHaveValue("wallet");
+      await expect(dialog.locator("[name=paymentMode]")).toHaveValue("cash");
+      await expect(dialog.locator("[name=transferType]")).toHaveCount(0);
       await save.click();
       await expect(dialog).toHaveCount(0);
       expect(writes).toHaveLength(2);
@@ -204,8 +200,7 @@ for (const lang of ["ar", "en"] as const)
           source: "phone",
           notes: "Updated visit notes",
           doctorNote: "",
-          paymentMode: "transfer",
-          transferType: "wallet",
+          paymentMode: "cash",
           reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
         });
       }
@@ -220,10 +215,8 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog.locator("[name=notes]")).toHaveValue(
         "Updated visit notes",
       );
-      await expect(dialog.locator("[name=paymentMode]")).toHaveValue(
-        "transfer",
-      );
-      await expect(dialog.locator("[name=transferType]")).toHaveValue("wallet");
+      await expect(dialog.locator("[name=paymentMode]")).toHaveValue("cash");
+      await expect(dialog.locator("[name=transferType]")).toHaveCount(0);
       for (const control of await dialog.locator("input,select,textarea").all())
         await expect(control).toBeDisabled();
     });

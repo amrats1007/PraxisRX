@@ -13,6 +13,25 @@ import { type Row } from "./api";
 import { useApp, useResource } from "./ui";
 
 import { applicationMutationPermissions, hasOperation } from "./permissions";
+import {
+  guardianFeatureAccess,
+  type GuardianFeature,
+} from "./guardian-permissions";
+
+const guardianApplicationFeatures: Record<string, GuardianFeature[]> = {
+  guardians: ["guardian-children"],
+  patients: ["guardian-children"],
+  appointments: ["guardian-appointments"],
+  visits: ["guardian-appointments"],
+  clinical: ["guardian-records"],
+  results: ["guardian-records"],
+  documents: ["guardian-documents"],
+  payments: ["guardian-payments"],
+  charges: ["guardian-payments"],
+  refunds: ["guardian-payments"],
+  chat: ["guardian-chat"],
+  attachments: ["guardian-records", "guardian-payments", "guardian-chat"],
+};
 
 type ApplicationState = {
   id: string;
@@ -41,7 +60,6 @@ const readOnlyApplications = new Set([
   "report-queue",
   "report-finance",
   "report-clinical",
-  "report-stock",
   "reports",
   "backup-export",
 ]);
@@ -146,6 +164,27 @@ export function useApplicationGate() {
     const { access, actor, mutationAllowed } = latest.current;
     if (!mutationAllowed) return false;
     if (!id || !actor) return true;
+    if (id === "chat" && hasOperation(actor, "chat.create")) {
+      const state = access?.states.get(id);
+      return (
+        !access?.pending &&
+        !access?.error &&
+        (actor.portal === "guardian"
+          ? !!state && !state.closed
+          : !state || !state.closed)
+      );
+    }
+    if (actor.portal === "guardian") {
+      if (id === "profile") return true;
+      if (
+        !(guardianApplicationFeatures[id] || []).some((feature) =>
+          guardianFeatureAccess(actor, feature),
+        )
+      )
+        return false;
+      const state = access?.states.get(id);
+      return !!state && !state.closed && !access?.pending && !access?.error;
+    }
     if (id === "backup-export" && actor.applicationLevels)
       return (
         (actor.applicationLevels[id] || 0) >= 1 &&
@@ -166,10 +205,9 @@ export function useApplicationGate() {
       !state.closed &&
       !access?.pending &&
       !access?.error &&
-      (actor.portal === "guardian" ||
-        (applicationMutationPermissions[id] || []).some((permission) =>
-          hasOperation(actor, permission),
-        ))
+      (applicationMutationPermissions[id] || []).some((permission) =>
+        hasOperation(actor, permission),
+      )
     );
   }, []);
 }
@@ -187,8 +225,10 @@ export function useApplicationMinimum(
   const writable = useApplicationMutation(id);
   return (
     writable &&
-    (!actor?.applicationLevels ||
+    (actor?.portal === "guardian" ||
+      !actor?.applicationLevels ||
       !id ||
+      (id === "chat" && minimum <= 2 && hasOperation(actor, "chat.create")) ||
       (actor.applicationLevels[id] || 0) >= minimum)
   );
 }
@@ -201,6 +241,7 @@ export function useApplicationOperation(
   const scope = useContext(ScopeContext);
   const id = applicationId === undefined ? scope : applicationId;
   const writable = useApplicationMutation(id);
+  if (actor?.portal === "guardian") return writable;
   if (!actor?.applicationLevels || !id)
     return writable && hasOperation(actor, permission);
   const minimum = permission.endsWith(".delete")
@@ -210,7 +251,11 @@ export function useApplicationOperation(
       : permission.endsWith(".read")
         ? 1
         : 3;
-  return writable && (actor.applicationLevels[id] || 0) >= minimum;
+  return (
+    writable &&
+    ((id === "chat" && minimum <= 2 && hasOperation(actor, "chat.create")) ||
+      (actor.applicationLevels[id] || 0) >= minimum)
+  );
 }
 export function useApplicationOpen(applicationId: string) {
   const access = useApplicationAccess(applicationId);
@@ -266,8 +311,7 @@ export function commandApplication(stage: string): string | null {
   if (stage.startsWith("refund.")) return "refunds";
   if (
     stage.startsWith("payment.") ||
-    stage.startsWith("register.") ||
-    stage.startsWith("transfer.")
+    stage.startsWith("register.")
   )
     return "payments";
   return null;
@@ -302,17 +346,12 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/(?:chat|threads|messages)(\/|$)/.test(path)) return "chat";
   if (/\/refunds(\/|$)/.test(path)) return "refunds";
   if (/\/charges(\/|$)/.test(path)) return "charges";
-  if (/\/(?:payments|transfer-reports|register)(\/|$)/.test(path))
+  if (/\/(?:payments|register)(\/|$)/.test(path))
     return "payments";
-  if (/\/stock\/products/.test(path)) return "products";
-  if (/\/stock\/receive/.test(path)) return "stock-receipts";
-  if (/\/stock\/containers/.test(path)) return "containers";
-  if (/\/stock\/(?:reconcile|counts)/.test(path)) return "stock-reconciliation";
-  if (/\/stock\//.test(path)) return "stock-movements";
   if (/\/print-templates/.test(path)) return "print-templates";
   if (/\/policies/.test(path)) return "policies";
   if (/\/users/.test(path)) return "team";
-  if (/\/access-roles/.test(path)) return "roles";
+  if (/\/(?:access-roles|system-roles)/.test(path)) return "roles";
   if (/\/backups\/r2/.test(path)) return "backups-cloud";
   if (/\/backups/.test(path)) return "backups-local";
   if (/\/settings\/vitals/.test(path)) return "vitals";

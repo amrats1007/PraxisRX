@@ -1,10 +1,15 @@
-import { resourceAccess } from "./permissions";
+import {
+  hasOperation,
+  projectApplicationActor,
+  resourceAccess,
+} from "./permissions";
 import {
   CalendarPlus,
   CalendarDays,
   ClipboardList,
   ClipboardPlus,
   ContactRound,
+  FileText,
   GitMerge,
   House,
   MessageCircle,
@@ -16,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Actor } from "./api";
+import { guardianPageAccess } from "./guardian-permissions";
 import {
   receptionAliases,
   receptionCapabilities,
@@ -25,6 +31,7 @@ import {
 } from "./reception-model";
 import {
   administrationApplication,
+  administrationApplicationPermissionId,
   legacyAdministrationApplication,
   visibleAdministrationApplications,
 } from "./administration-model";
@@ -44,18 +51,21 @@ export type WorkspaceItem = {
 };
 
 export function hasPermission(actor: Actor | null, permission: string) {
-  return !!actor?.permissions.some(
-    (value) => value === "*" || value === permission,
-  );
+  return hasOperation(actor, permission);
 }
 export function staffWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
-  return (
-    actor?.workspaceRole ||
-    (resourceAccess(actor, "clinical.write") ||
-    hasPermission(actor, "clinical.read")
-      ? "doctor"
-      : "assistant")
-  );
+  if (actor?.workspaceRole) return actor.workspaceRole;
+  if (
+    actor?.permissions.includes("*") ||
+    (hasPermission(actor, "users.manage") &&
+      hasPermission(actor, "settings.manage"))
+  )
+    return "admin";
+  return ["clinical.read", "clinical.write", "clinical.create"].some(
+    (permission) => hasPermission(actor, permission),
+  )
+    ? "doctor"
+    : "assistant";
 }
 const administrativePermissions = [
   "settings.manage",
@@ -84,12 +94,19 @@ const guardian: WorkspaceItem[] = [
   { id: "children", icon: Users },
   { id: "appointments", icon: CalendarDays },
   { id: "records", icon: Stethoscope },
+  { id: "documents", icon: FileText },
   { id: "finance", icon: Wallet },
   { id: "chat", icon: MessageCircle },
   { id: "profile", icon: Settings },
 ];
 function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
-  const c = receptionCapabilities(actor);
+  const scoped = (page: string) =>
+    projectApplicationActor(actor, `reception/${page}`);
+  const deskActor = scoped("reception");
+  const c = receptionCapabilities(deskActor);
+  const booking = receptionCapabilities(scoped("booking-requests"));
+  const registry = receptionCapabilities(scoped("patients"));
+  const merge = receptionCapabilities(scoped("patient-merge"));
   const desk =
     c.queueRead ||
     c.booking ||
@@ -98,17 +115,17 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     c.resultsCreate ||
     c.registryWrite ||
     c.registryCreate ||
-    receptionFinanceAccess(actor);
+    receptionFinanceAccess(deskActor);
   const items: WorkspaceItem[] = [
     ...(desk ? [{ id: "reception", icon: CalendarPlus }] : []),
-    ...(c.booking || c.review
+    ...(booking.booking || booking.review
       ? [{ id: "booking-requests", icon: ClipboardList }]
       : []),
-    ...(c.registryRead ? [{ id: "patients", icon: Users }] : []),
-    ...(patientFileAccess(actor)
+    ...(registry.registryRead ? [{ id: "patients", icon: Users }] : []),
+    ...(patientFileAccess(scoped("patient-file"))
       ? [{ id: "patient-file", icon: ContactRound }]
       : []),
-    ...(c.registryRead && c.merge
+    ...(merge.registryRead && merge.merge
       ? [{ id: "patient-merge", icon: GitMerge }]
       : []),
   ];
@@ -127,9 +144,27 @@ export function administratorWorkspaces(
   if (actor?.portal !== "staff" || staffWorkspaceRole(actor) !== "admin")
     return [];
   const result: ("doctor" | "assistant")[] = [];
-  if (granted(actor, clinical).length) result.push("doctor");
+  if (workspaceNavigation(actor, "work", "doctor").length > 1)
+    result.push("doctor");
   if (receptionNavigation(actor).length > 1) result.push("assistant");
   return result;
+}
+export function globalChatWorkspace(
+  actor: Actor | null,
+  preferred?: StaffWorkspaceRole,
+): "doctor" | "reception" {
+  const role = staffWorkspaceRole(actor);
+  if (role !== "admin") return role === "assistant" ? "reception" : "doctor";
+  const workspace = preferred === "assistant" ? "reception" : "doctor";
+  if (!actor?.applicationScopesConfigured) return workspace;
+  return (
+    ([workspace, "doctor", "reception"] as const).find((candidate) =>
+      hasPermission(
+        projectApplicationActor(actor, `${candidate}/chat`),
+        "chat.use",
+      ),
+    ) || workspace
+  );
 }
 export function activeWorkspaceRole(
   actor: Actor | null,
@@ -146,7 +181,8 @@ export function workspaceNavigation(
   surface: WorkspaceSurface,
   workRole = staffWorkspaceRole(actor),
 ): WorkspaceItem[] {
-  if (actor?.portal === "guardian") return guardian;
+  if (actor?.portal === "guardian")
+    return guardian.filter((item) => guardianPageAccess(actor, item.id));
   if (surface === "admin")
     return canUseAdministration(actor) || staffWorkspaceRole(actor) === "admin"
       ? [
@@ -161,11 +197,12 @@ export function workspaceNavigation(
   if (workRole === "assistant") return receptionNavigation(actor);
   return [
     { id: "dashboard", icon: House },
-    ...granted(actor, clinical),
-    ...(receptionCapabilities(actor).registryRead
+    ...granted(projectApplicationActor(actor, "doctor/clinical"), clinical),
+    ...(receptionCapabilities(projectApplicationActor(actor, "doctor/patients"))
+      .registryRead
       ? [{ id: "patients", icon: Users }]
       : []),
-    ...(patientFileAccess(actor)
+    ...(patientFileAccess(projectApplicationActor(actor, "doctor/patient-file"))
       ? [{ id: "patient-file", icon: ContactRound }]
       : []),
   ];
@@ -218,7 +255,9 @@ export function resolveWorkspaceLocation(
       ? legacyAdministrationApplication(location.page, location.section)
       : undefined;
   const reception = surface === "work" && workRole === "assistant";
-  const caps = receptionCapabilities(actor);
+  const caps = receptionCapabilities(
+    projectApplicationActor(actor, "reception/reception"),
+  );
   const alias = reception ? receptionAliases[location.page] : undefined;
   const requested =
     location.page === "settings" && !location.section && surface === "admin"
@@ -284,6 +323,21 @@ export function workspacePath(location: WorkspaceLocation) {
     );
   return path + (query.size ? "?" + query.toString() : "");
 }
+export function workspaceApplicationScope(
+  actor: Actor | null,
+  location: WorkspaceLocation,
+  workRole = activeWorkspaceRole(actor, location),
+): string | null {
+  if (actor?.portal !== "staff" || !actor.applicationScopesConfigured)
+    return null;
+  if (location.surface === "admin") {
+    return administrationApplication(location.page)
+      ? `administration/${administrationApplicationPermissionId(location.page)}`
+      : null;
+  }
+  if (location.surface !== "work") return null;
+  return `${workRole === "assistant" ? "reception" : "doctor"}/${location.page}`;
+}
 export function workspaceTitle(
   actor: Actor | null,
   surface: WorkspaceSurface,
@@ -317,6 +371,7 @@ export function workspacePageTitle(
     administration: ["مساحة الإدارة", "Administration"],
     clinical: ["الكشف على المرضى", "Clinical workspace"],
     collections: ["التحصيل والزيارات", "Collections and visits"],
+    documents: ["المستندات والتصدير", "Documents and export"],
   };
   return titles[page]?.[lang === "ar" ? 0 : 1] || translate(page);
 }

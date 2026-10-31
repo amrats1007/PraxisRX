@@ -1,5 +1,6 @@
 import type { Actor, Row } from "./api";
 import { formatQuantity } from "./i18n";
+import { hasOperation } from "./permissions";
 export type ReceptionCapabilities = {
   queueRead: boolean;
   queueManage: boolean;
@@ -20,7 +21,6 @@ export type ReceptionCapabilities = {
   captureResults: boolean;
   uploadAttachments: boolean;
   recordPayment: boolean;
-  verifyPayment: boolean;
   merge: boolean;
   messaging: boolean;
   clinicalRead: boolean;
@@ -29,8 +29,7 @@ export function receptionCapabilities(
   actor: Actor | null,
 ): ReceptionCapabilities {
   const can = (p: string) =>
-    actor?.portal === "staff" &&
-    actor.permissions.some((value) => value === "*" || value === p);
+    actor?.portal === "staff" && hasOperation(actor, p);
   return {
     queueRead:
       can("visits.read") ||
@@ -72,7 +71,6 @@ export function receptionCapabilities(
     captureResults: can("results.capture"),
     uploadAttachments: can("attachments.upload"),
     recordPayment: can("payments.record"),
-    verifyPayment: can("payments.verify"),
     merge: can("patients.merge"),
     messaging: can("chat.use") || can("chat.create"),
     clinicalRead: can("clinical.read"),
@@ -84,7 +82,6 @@ export function receptionFinanceAccess(actor: Actor | null) {
     [
       "payments.record",
       "payments.create",
-      "payments.verify",
       "payments.read",
       "refunds.read",
       "refunds.request",
@@ -135,12 +132,7 @@ export function receptionRefundPaid(row: {
 export function receptionPreferencesAccess(actor: Actor | null) {
   const c = receptionCapabilities(actor);
   return (
-    c.queueRead ||
-    c.booking ||
-    c.intakeRead ||
-    c.resultsRead ||
-    c.recordPayment ||
-    c.verifyPayment
+    c.queueRead || c.booking || c.intakeRead || c.resultsRead || c.recordPayment
   );
 }
 export type VisitPaymentReadiness = {
@@ -156,7 +148,6 @@ export type ReceptionReadiness =
       preparationStatus: "not_started" | "incomplete" | "complete";
       canEnterRoom?: boolean;
       settled?: boolean;
-      hasPendingTransfer?: boolean;
       payment?: VisitPaymentReadiness;
       reason?: never;
     }
@@ -164,14 +155,12 @@ export type ReceptionReadiness =
       paymentStatus: "unavailable";
       preparationStatus: "not_started" | "incomplete" | "complete";
       canEnterRoom?: boolean;
-      hasPendingTransfer: boolean;
       reason: "consultation_charge_missing";
       settled?: never;
       payment?: never;
     };
 export type AppointmentFunding = {
   status: "no_fee" | "unfunded" | "partial" | "covered";
-  hasPendingTransfer: boolean;
   quotedMinor?: number;
   heldMinor?: number;
   outstandingMinor?: number;
@@ -403,7 +392,6 @@ export function patientFileAccess(actor: Actor | null) {
     c.booking ||
     c.resultsRead ||
     c.uploadAttachments ||
-    c.messaging ||
     receptionFinanceAccess(actor) ||
     !!(
       actor?.portal === "staff" &&

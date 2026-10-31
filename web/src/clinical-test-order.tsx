@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { emptyValueProps } from "./empty-value";
 import { ApiError, parse, type Row } from "./api";
 import { Attachments } from "./communication";
 import { hasPermission } from "./workspace-model";
@@ -79,7 +80,6 @@ export function ClinicalTestOrder({
     enabled: (compact || savedResult) && canReadAttachments,
     guardian,
     readOnly: guardian || !can("attachments.upload") || !capture,
-    showEmpty: savedResult,
     editing: editing && !incompleteSave,
     canDelete: capture && canCorrect,
   });
@@ -236,7 +236,12 @@ export function ClinicalTestOrder({
     />
   );
   const resultText = (
-    <p className="preserve-lines clinical-result-text">{text || "—"}</p>
+    <p
+      className="preserve-lines clinical-result-text"
+      {...emptyValueProps(text, lang)}
+    >
+      {text || "—"}
+    </p>
   );
   const preview =
     (text || savedResult || (compact && !capture)) &&
@@ -315,7 +320,7 @@ export function ClinicalTestOrder({
               {preview}
               {!savedResult &&
                 (compact
-                  ? testAttachments.list
+                  ? !capture && testAttachments.list
                   : canReadAttachments && attachments)}
               {resultForm}
             </div>

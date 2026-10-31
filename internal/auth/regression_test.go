@@ -159,7 +159,7 @@ func TestGuardianAcknowledgesCurrentPolicies(t *testing.T) {
 	wantStatus(t, f.request(authClient{}, "POST", "/api/v1/guardian/auth/register", "current", strings.Replace(body, "terms-old", "terms-current", 1)), 200)
 }
 func TestMalformedSettingsDoNotOverwrite(t *testing.T) {
-	for _, tc := range []struct{ key, good, bad string }{{"refundPolicy", `{"requireSeparateApprover":true}`, `{"requireSeparateApprover":"no"}`}, {"vitals", `{"fields":[{"key":"chiefComplaint","required":true}]}`, `{"fields":[{"key":"weight","unit":"kg","required":false}]}`}} {
+	for _, tc := range []struct{ key, good, bad string }{{"security", `{"sessionMinutes":30}`, `{"sessionMinutes":"no"}`}, {"vitals", `{"fields":[{"key":"chiefComplaint","required":true}]}`, `{"fields":[{"key":"weight","unit":"kg","required":false}]}`}} {
 		t.Run(tc.key, func(t *testing.T) {
 			f := fixture(t)
 			admin := f.actor("admin", "staff", []string{"*"})
@@ -356,29 +356,30 @@ func TestSetupCreatesFinitePermissionCatalog(t *testing.T) {
 	}
 }
 
-func TestPublicClinicOnlyAdvertisesEnabledPaymentsAndConfiguredOrigins(t *testing.T) {
+func TestPublicClinicOmitsRetiredPaymentSettingsAndPreservesConfiguredOrigins(t *testing.T) {
 	f := fixture(t)
 	f.svc.opt.Origins = []string{"http://clinic.local", "https://staff.clinic.test", "https://guardian.clinic.test"}
-	_, err := f.db.Exec("INSERT INTO settings(key,value,updated_at) VALUES('clinic','{}',?),('paymentChannels',?,?)", core.Now(), `[{"id":"on","enabled":true},{"id":"off","enabled":false},{"id":"missing"}]`, core.Now())
+	_, err := f.db.Exec("INSERT INTO settings(key,value,updated_at) VALUES('clinic','{}',?),('paymentChannels',?,?),('refundPolicy',?,?)", core.Now(), `[{"id":"on","enabled":true},{"id":"off","enabled":false},{"id":"missing"}]`, core.Now(), `{"requireSeparateApprover":false}`, core.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	response := f.request(authClient{}, "GET", "/api/v1/public/clinic", "", "")
 	wantStatus(t, response, 200)
 	v := data(t, response)
-	channels := v["paymentChannels"].([]any)
-	if len(channels) != 1 || channels[0].(map[string]any)["id"] != "on" {
-		t.Fatalf("disabled payment channels advertised: %v", channels)
+	for _, key := range []string{"paymentChannels", "refundPolicy"} {
+		if _, present := v[key]; present {
+			t.Fatalf("retired %s advertised: %v", key, v[key])
+		}
 	}
 	if v["staffOrigin"] != "https://staff.clinic.test" || v["guardianOrigin"] != "https://guardian.clinic.test" {
 		t.Fatalf("portal origins missing: %v", v)
 	}
 }
 
-func TestPaymentChannelSettingAcceptsActualFormFields(t *testing.T) {
+func TestPaymentChannelSettingRejectsRetiredFormFields(t *testing.T) {
 	f := fixture(t)
 	admin := f.actor("admin", "staff", []string{"*"})
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentChannels", "channel", `{"version":0,"value":[{"id":"bank","type":"bank_transfer","label":"Bank","beneficiary":"Clinic","account":"123","instructions":"Add your reference","enabled":true}]}`), 200)
+	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentChannels", "channel", `{"version":0,"value":[{"id":"bank","type":"bank_transfer","label":"Bank","beneficiary":"Clinic","account":"123","instructions":"Add your reference","enabled":true}]}`), 400)
 }
 
 func TestProductionClinicSettingsRetainLegacyIdentityWithoutLogo(t *testing.T) {

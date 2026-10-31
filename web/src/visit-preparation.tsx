@@ -45,7 +45,6 @@ export function VisitPreparation({
     "visits.intake",
     "results.capture",
     "payments.record",
-    "payments.verify",
     "refunds.request",
     "refunds.approve",
     "refunds.execute",
@@ -179,7 +178,7 @@ export function VisitPreparation({
                 notes: current.notes,
                 doctorNote: current.doctorNote || "",
                 paymentMode: current.paymentMode || "later",
-                transferType: current.transferType || "instapay",
+                transferType: current.transferType || "",
               }}
               path={"/staff/visits/" + current.visitId + "/registration"}
               label={ar ? "حفظ" : "Save"}
@@ -198,10 +197,9 @@ export function VisitPreparation({
                   source: v.source,
                   notes: v.notes || "",
                   doctorNote: v.doctorNote ?? current.doctorNote ?? "",
-                  paymentMode: v.paymentMode,
                   ...(v.paymentMode === "transfer"
-                    ? { transferType: v.transferType }
-                    : {}),
+                    ? {}
+                    : { paymentMode: v.paymentMode }),
                   reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
                 };
               }}
@@ -426,9 +424,8 @@ function RegistrationPaymentChoice({ draftKey }: { draftKey: string }) {
   return (
     <VisitPaymentChoice
       mode={fields.paymentMode || "later"}
-      transferType={fields.transferType === "wallet" ? "wallet" : "instapay"}
+      transferType={fields.transferType}
       onModeChange={(paymentMode) => edit({ paymentMode })}
-      onTransferTypeChange={(transferType) => edit({ transferType })}
     />
   );
 }

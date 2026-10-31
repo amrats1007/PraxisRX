@@ -350,6 +350,9 @@ function RegularRegistrationDialog({
   const fields = draft.sections[section] || {};
   const pinned = selectedAppointment;
   const editingBooking = !!appointment && initialMode === "booking";
+  const paymentMode = fields.paymentMode ?? pinned?.paymentMode ?? "later";
+  const preserveRecordedTransfer =
+    pinned?.paymentMode === "transfer" && paymentMode === "transfer";
   const bookingEdit = useFormEditMode(
     editingBooking,
     JSON.stringify([
@@ -1340,13 +1343,9 @@ function RegularRegistrationDialog({
           : {}),
         visitType,
         priority,
-        paymentMode: fields.paymentMode || "later",
-        ...(fields.paymentMode === "transfer"
-          ? {
-              transferType:
-                fields.transferType === "wallet" ? "wallet" : "instapay",
-            }
-          : {}),
+        ...(preserveRecordedTransfer
+          ? {}
+          : { paymentMode: paymentMode === "cash" ? "cash" : "later" }),
       };
       if (mode === "booking")
         Object.assign(body, {
@@ -2429,14 +2428,19 @@ function RegularRegistrationDialog({
                       </strong>
                     </div>
                     <VisitPaymentChoice
-                      mode={fields.paymentMode || "later"}
+                      mode={
+                        preserveRecordedTransfer
+                          ? "transfer"
+                          : paymentMode === "cash"
+                            ? "cash"
+                            : "later"
+                      }
                       transferType={
-                        fields.transferType === "wallet" ? "wallet" : "instapay"
+                        preserveRecordedTransfer
+                          ? (fields.transferType ?? pinned?.transferType)
+                          : undefined
                       }
                       onModeChange={(paymentMode) => edited({ paymentMode })}
-                      onTransferTypeChange={(transferType) =>
-                        edited({ transferType })
-                      }
                     />
                   </div>
                 </fieldset>

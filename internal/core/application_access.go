@@ -21,57 +21,13 @@ type Application struct {
 }
 
 func Applications() []Application {
-	settings := func(id, ar, en string) Application {
-		return Application{id, ar, en, "settings.manage", "settings.delete"}
+	out := []Application{}
+	for _, definition := range applicationDefinitions {
+		if !definition.ReadOnly {
+			out = append(out, Application{definition.ID, definition.NameAr, definition.NameEn, definition.Edit, definition.Delete})
+		}
 	}
-	return []Application{
-		settings("clinic", "هوية العيادة", "Clinic identity"),
-		settings("hours", "ساعات العمل", "Working hours"),
-		settings("visit-types", "أنواع الزيارات والأسعار", "Visit types and fees"),
-		settings("registration-sources", "مصادر التسجيل والحجز", "Registration and booking sources"),
-		settings("daily-capacity", "سعة الحجز اليومية", "Daily capacity"),
-		settings("portal-capacity", "حجز بوابة العائلة", "Family portal booking"),
-		{"team", "فريق العيادة", "Clinic team", "users.manage", "users.delete"},
-		{"administrators", "حسابات الإدارة", "Administrator accounts", "users.manage", "users.delete"},
-		{"roles", "إدارة الأدوار", "Access roles", "users.manage", "users.delete"},
-		settings("security", "أمان الجلسات والوصول", "Session and access security"),
-		{"system-health", "حالة النظام والتخزين", "System and storage health", "settings.manage", ""},
-		settings("notifications", "الإشعارات", "Notifications"),
-		settings("vitals", "الشكوى والقياسات والعلامات الحيوية", "Complaint, measurements and vital signs"),
-		settings("growth-standards", "مراجع ومعايير النمو", "Growth references and standards"),
-		settings("medications", "دليل الأدوية", "Medication catalog"),
-		settings("examination", "الفحص الطبى", "Medical examination"),
-		settings("medical-history", "التاريخ المرضى", "Medical history"),
-		settings("vaccinations", "جدول التطعيمات", "Vaccination schedule"),
-		settings("diagnoses", "دليل التشخيصات", "Diagnosis catalog"),
-		settings("investigations", "الفحوص والتحاليل", "Investigation catalog"),
-		settings("policies", "سياسات العيادة", "Clinic policies"),
-		settings("payment-channels", "قنوات الدفع", "Payment channels"),
-		{"payments", "المدفوعات", "Payments", "payments.record|payments.verify", "payments.delete"},
-		{"charges", "الرسوم والأرصدة", "Charges and balances", "payments.record", "payments.delete"},
-		{"refunds", "الاسترداد", "Refunds", "refunds.approve|refunds.execute", "refunds.delete"},
-		settings("refund-policy", "قواعد اعتماد الاسترداد", "Refund approval rules"),
-		{"products", "المنتجات", "Products", "stock.manage", "stock.delete"},
-		{"stock-receipts", "التوريدات والدفعات", "Stock receipts and batches", "stock.manage", "stock.delete"},
-		{"containers", "العبوات والعزل", "Containers and quarantine", "stock.manage", "stock.delete"},
-		{"stock-reconciliation", "الجرد والتسويات", "Counts and reconciliation", "stock.manage", "stock.delete"},
-		{"stock-movements", "الهالك وحركة المخزون", "Waste and movements", "stock.manage", "stock.delete"},
-		settings("expiry-alerts", "تنبيهات الصلاحية", "Expiry alerts"),
-		{"print-templates", "قوالب الطباعة", "Print templates", "printing.manage", "printing.delete"},
-		{"backups-local", "النسخ الاحتياطي المحلي", "Local backups", "backup.manage", "backup.delete"},
-		{"backups-cloud", "النسخ الاحتياطي السحابي", "Cloud backups", "backup.manage", "backup.delete"},
-		{"recovery-package", "حزمة الاسترداد", "Recovery package", "backup.manage", "backup.delete"},
-		{"patients", "المرضى", "Patients", "patients.register", "patients.delete"},
-		{"guardians", "أولياء الأمر", "Guardians", "guardians.manage", "guardians.delete"},
-		{"appointments", "المواعيد", "Appointments", "appointments.manage", "appointments.delete"},
-		{"visits", "الزيارات والانتظار", "Visits and queue", "visits.manage|queue.manage", "visits.delete"},
-		{"intake", "قياسات الاستقبال", "Intake measurements", "visits.intake|clinical.write", "visits.intake.delete|clinical.delete"},
-		{"clinical", "السجلات السريرية", "Clinical records", "clinical.write", "clinical.delete"},
-		{"results", "نتائج الفحوص", "Test results", "results.capture|clinical.write", "results.delete"},
-		{"chat", "المحادثات", "Conversations", "chat.create", "chat.delete"},
-		{"attachments", "المرفقات", "Attachments", "attachments.upload", "attachments.delete"},
-		{"documents", "مستندات السجل", "Record documents", "records.print", "documents.delete"},
-	}
+	return out
 }
 
 func ApplicationByID(id string) (Application, bool) {
@@ -84,7 +40,7 @@ func ApplicationByID(id string) (Application, bool) {
 }
 
 func ApplicationPermissions() []string {
-	out := []string{"patients.delete", "results.delete", "stock.delete", "payments.delete", "refunds.delete", "printing.delete", "backup.delete", "chat.delete", "attachments.delete", "documents.delete"}
+	out := []string{"patients.delete", "results.delete", "payments.delete", "refunds.delete", "printing.delete", "backup.delete", "chat.delete", "attachments.delete", "documents.delete"}
 	for _, app := range Applications() {
 		out = append(out, "applications."+app.ID+".open")
 	}
@@ -111,7 +67,7 @@ func UpgradeApplicationPermissions(previous []string) []string {
 	// seeded only for existing full access administrators, never from a domain's
 	// edit grant alone. Existing independently assigned grants remain exact.
 	fullAdministrator := seen["users.manage"] && seen["users.create"] && seen["users.delete"] && seen["settings.manage"] && seen["settings.create"] && seen["settings.delete"]
-	for _, pair := range [][2]string{{"patients.merge", "patients.delete"}, {"results.capture", "results.delete"}, {"stock.manage", "stock.delete"}, {"payments.record", "payments.delete"}, {"refunds.execute", "refunds.delete"}, {"printing.manage", "printing.delete"}, {"backup.manage", "backup.delete"}, {"chat.create", "chat.delete"}, {"attachments.upload", "attachments.delete"}, {"records.print", "documents.delete"}} {
+	for _, pair := range [][2]string{{"patients.merge", "patients.delete"}, {"results.capture", "results.delete"}, {"payments.record", "payments.delete"}, {"refunds.execute", "refunds.delete"}, {"printing.manage", "printing.delete"}, {"backup.manage", "backup.delete"}, {"chat.create", "chat.delete"}, {"attachments.upload", "attachments.delete"}, {"records.print", "documents.delete"}} {
 		if fullAdministrator && seen[pair[0]] {
 			add(pair[1])
 		}

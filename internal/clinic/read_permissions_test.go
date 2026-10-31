@@ -9,7 +9,7 @@ import (
 
 func TestReadOnlyClinicalOperationsAndFinanceCannotMutate(t *testing.T) {
 	h := setup(t)
-	permissions := []string{"stock.read", "payments.read", "refunds.read", "results.read"}
+	permissions := []string{"payments.read", "refunds.read", "results.read"}
 	if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(permissions)); err != nil {
 		t.Fatal(err)
 	}
@@ -18,8 +18,8 @@ func TestReadOnlyClinicalOperationsAndFinanceCannotMutate(t *testing.T) {
 		method, path string
 		status       int
 	}{
-		{"GET", "stock", 200}, {"GET", "payments", 200}, {"GET", "refunds", 200}, {"GET", "external-results?patientId=p", 200},
-		{"POST", "stock/products", 403}, {"POST", "stock/receive", 403}, {"POST", "payments/cash", 403}, {"POST", "refunds", 403}, {"POST", "external-results", 403},
+		{"GET", "payments", 200}, {"GET", "refunds", 200}, {"GET", "external-results?patientId=p", 200},
+		{"POST", "payments/cash", 403}, {"POST", "refunds", 403}, {"POST", "external-results", 403},
 	} {
 		req := httptest.NewRequest(tc.method, "/api/v1/staff/"+tc.path, strings.NewReader(`{}`))
 		req = req.WithContext(core.WithActor(req.Context(), actor))

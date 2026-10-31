@@ -526,9 +526,6 @@
 }
 .clinical-summary-dialog {
   width: min(680px, calc(100% - 32px));
-  font-family: var(--font-ui);
-  font-size: var(--font-size-body);
-  line-height: var(--line-body);
 }
 .clinical-summary-dialog .modal-heading h2 {
   font-size: var(--font-size-section);
@@ -553,25 +550,6 @@
   border-radius: 12px;
   background: var(--teal-soft);
   color: var(--teal);
-}
-.clinical-summary-dialog .modal-content {
-  font-size: var(--font-size-body);
-  line-height: var(--line-body);
-}
-.clinical-summary-dialog .modal-content :is(p, dd) {
-  font-size: var(--font-size-body);
-  line-height: var(--line-body);
-}
-.clinical-summary-dialog .modal-content dt,
-.clinical-summary-dialog .record-body strong {
-  font-size: var(--font-size-label);
-  font-weight: 600;
-  line-height: var(--line-body);
-}
-.clinical-summary-dialog .modal-content :is(h3, h4) {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-  line-height: var(--line-heading);
 }
 .clinical-summary-full-text {
   margin: 0;
@@ -646,7 +624,8 @@
 }
 .clinical-summary-vaccination-details > dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   min-inline-size: 0;
   gap: 12px;
   margin: 0;
@@ -657,6 +636,9 @@
   max-inline-size: 100%;
   padding: 0;
   border: 0;
+}
+.clinical-summary-vaccination-details > dl > [data-full-row] {
+  grid-column: 1 / -1;
 }
 .clinical-summary-vaccination-details dt,
 .clinical-summary-vaccination-details dd {
@@ -673,21 +655,6 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   white-space: pre-wrap;
-}
-.clinical-summary-vaccination-details
-  > .clinical-summary-vaccination-notes
-  > div {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: 6px;
-}
-.clinical-summary-vaccination-notes dt {
-  margin-inline-end: 0;
-}
-.clinical-summary-vaccination-notes dd,
-.clinical-summary-vaccination-notes bdi {
-  display: block;
 }
 .clinical-history-detail-groups {
   gap: 24px;
@@ -838,6 +805,28 @@
 .clinical-overview-history-grid > section > header h3 {
   font-size: var(--font-size-small);
   white-space: nowrap;
+}
+.clinical-overview-result-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.clinical-overview-result-summary > button {
+  grid-column: 2;
+}
+.clinical-overview-result-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.clinical-overview-result-counts .reception-pill {
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px;
 }
 .clinical-overview-test,
 .clinical-overview-vaccine {

@@ -195,15 +195,9 @@ export function BookingRequestDialog({
       reason: disposition.reason || "",
       ...(action === "approve"
         ? {
-            paymentMode: fields.paymentMode || "later",
+            paymentMode: fields.paymentMode === "cash" ? "cash" : "later",
             ...(fields.doctorNote !== undefined
               ? { doctorNote: fields.doctorNote }
-              : {}),
-            ...(fields.paymentMode === "transfer"
-              ? {
-                  transferType:
-                    fields.transferType === "wallet" ? "wallet" : "instapay",
-                }
               : {}),
           }
         : {}),
@@ -591,15 +585,9 @@ export function BookingRequestDialog({
               </div>
               <VisitPaymentChoice
                 disabled={busy}
-                mode={fields.paymentMode || "later"}
-                transferType={
-                  fields.transferType === "wallet" ? "wallet" : "instapay"
-                }
+                mode={fields.paymentMode === "cash" ? "cash" : "later"}
                 onModeChange={(paymentMode) =>
                   patch("requestApproval", { paymentMode })
-                }
-                onTransferTypeChange={(transferType) =>
-                  patch("requestApproval", { transferType })
                 }
               />
             </div>

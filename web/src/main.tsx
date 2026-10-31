@@ -38,6 +38,7 @@ import {
   backgroundRead,
   setCSRF,
   setLanguage,
+  setApplicationScope,
   field,
   type Actor,
   type Row,
@@ -60,6 +61,7 @@ import { Appointments, Patients, Queue } from "./operations";
 import { PatientFile } from "./patient-file";
 import { PatientMerge } from "./patient-merge";
 import { Clinical, Results } from "./clinical";
+import { GuardianDocuments } from "./guardian-documents";
 import { Finance } from "./finance";
 import { Chat, GuardianChildren, Profile, Reports } from "./communication";
 import { Settings } from "./settings";
@@ -90,11 +92,13 @@ import {
   type ReceptionDraft,
 } from "./reception-state";
 import { GuardianHome } from "./guardian-home";
+import { guardianFeatureAccess } from "./guardian-permissions";
 import {
   activeWorkspaceRole,
   administratorWorkspaces,
   canUseAdministration,
   hasPermission,
+  globalChatWorkspace,
   readWorkspaceLocation,
   resolveWorkspaceLocation,
   staffWorkspaceRole,
@@ -102,6 +106,7 @@ import {
   workspacePageTitle,
   workspacePath,
   workspaceTitle,
+  workspaceApplicationScope,
   type WorkspaceLocation,
   type StaffWorkspaceRole,
 } from "./workspace-model";
@@ -119,6 +124,7 @@ import "./empty-states.css";
 import "./scrollbars.css";
 import "./system-toggle.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
+import { projectApplicationActor } from "./permissions";
 function App() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
@@ -158,6 +164,7 @@ function App() {
     next: WorkspaceLocation,
     selected = workflowContext,
   ) => {
+    setApplicationScope(workspaceApplicationScope(actor, next));
     rememberContext(workflowContext);
     const token = crypto.randomUUID();
     historyContexts.current.set(token, selected);
@@ -222,15 +229,30 @@ function App() {
     actor?.portal === "staff" && workRole === "assistant" && !administrative;
   const doctor =
     actor?.portal === "staff" && workRole === "doctor" && !administrative;
-  const chatScope = actor ? actor.id + ":" + accessRevision : "";
+  const applicationScope = workspaceApplicationScope(actor, location, workRole);
+  // Render sets the transport context before children can start resource reads.
+  setApplicationScope(applicationScope);
+  const pageActor = projectApplicationActor(actor, applicationScope);
+  const chatWorkspace = globalChatWorkspace(
+    actor,
+    workRole === "admin" ? operationalLocation.current.workspace : workRole,
+  );
+  const chatApplicationScope =
+    actor?.portal === "staff" && actor.applicationScopesConfigured
+      ? `${chatWorkspace}/chat`
+      : null;
+  const chatActor = projectApplicationActor(actor, chatApplicationScope);
+  const chatScope = actor
+    ? actor.id + ":" + accessRevision + ":" + chatWorkspace
+    : "";
   const canOpenChat =
     actor &&
     !actor.mustChangePassword &&
     !profileOpen &&
     !receptionAccessPending &&
     (actor.portal === "guardian"
-      ? policiesAcknowledged
-      : hasPermission(actor, "chat.use"));
+      ? policiesAcknowledged && guardianFeatureAccess(actor, "guardian-chat")
+      : hasPermission(chatActor, "chat.use"));
   const t = (key: string) => (dictionary[lang] as Row)[key] || key;
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
@@ -385,8 +407,6 @@ function App() {
           ...data.clinic,
           schedule: data.schedule,
           visitTypes: data.visitTypes,
-          paymentChannels: data.paymentChannels,
-          refundPolicy: data.refundPolicy,
           staffOrigin: data.staffOrigin,
           guardianOrigin: data.guardianOrigin,
           guardianPortalEnabled: data.guardianPortalEnabled === true,
@@ -419,6 +439,7 @@ function App() {
       const next = actor
         ? resolveWorkspaceLocation(actor, requested)
         : requested;
+      setApplicationScope(workspaceApplicationScope(actor, next));
       const selected =
         ["patient-file", "patient-merge"].includes(next.page) ||
         (activeWorkspaceRole(actor, next) === "doctor" &&
@@ -562,7 +583,8 @@ function App() {
   const context = {
     lang,
     t,
-    actor,
+    actor: pageActor,
+    applicationScope,
     activeWorkspaceRole: workRole,
     online,
     refresh,
@@ -1123,9 +1145,17 @@ function App() {
               closeLabel={lang === "ar" ? "إغلاق" : "Close"}
               onClose={() => setChatOpenFor(null)}
             >
-              <ApplicationBoundary id="chat">
-                <Chat guardian={actor.portal === "guardian"} />
-              </ApplicationBoundary>
+              <AppContext.Provider
+                value={{
+                  ...context,
+                  actor: chatActor,
+                  applicationScope: chatApplicationScope,
+                }}
+              >
+                <ApplicationBoundary id="chat">
+                  <Chat guardian={actor.portal === "guardian"} />
+                </ApplicationBoundary>
+              </AppContext.Provider>
             </Modal>
           )}
           {installHelp && (
@@ -1237,14 +1267,14 @@ function Content({
           <Results />
         </ApplicationBoundary>
       );
+    case "documents":
+      return guardian ? (
+        <ApplicationBoundary id="documents">
+          <GuardianDocuments />
+        </ApplicationBoundary>
+      ) : null;
     case "finance":
-      return (
-        <Finance
-          guardian={guardian}
-          clinic={clinic}
-          administrative={administrative}
-        />
-      );
+      return <Finance guardian={guardian} administrative={administrative} />;
     case "chat":
       return (
         <ApplicationBoundary id="chat">
@@ -1263,7 +1293,7 @@ function Content({
       );
     case "profile":
       return (
-        <ApplicationBoundary id="guardians">
+        <ApplicationBoundary id="profile">
           <Profile />
         </ApplicationBoundary>
       );

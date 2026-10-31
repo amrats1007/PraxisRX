@@ -315,23 +315,33 @@ func TestReceptionIdentityChangesRefreshColleaguePanels(t *testing.T) {
 	execFixture(t, a, `INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,status,requirements,created_at) VALUES('target-visit','target','consult','normal','now','now',1,'waiting','[]','now'),('old-visit','not-present','consult','normal','now','now',2,'cancelled','[]','now')`)
 	for _, action := range []string{"patient.update", "patient.merge", "patient.guardian_demographics"} {
 		for _, tc := range []struct {
-			permission, resource string
-			visible              bool
+			permission, resource, mergeAction string
+			visible                           bool
 		}{
-			{"queue.read", "target", true}, {"queue.manage", "absent", true}, {"visits.manage", "source", true},
-			{"visits.intake", "target", true}, {"visits.intake", "source", true}, {"visits.intake", "absent", false}, {"visits.intake", "not-present", false},
-			{"appointments.manage", "target", true}, {"queue.read|appointments.manage", "target", true}, {"appointments.review", "target", true}, {"results.capture", "target", false},
+			{"queue.read", "target", "", true}, {"queue.manage", "absent", "", true}, {"visits.manage", "source", "", true},
+			{"visits.intake", "target", "", true}, {"visits.intake", "source", "", true}, {"visits.intake", "absent", "", false}, {"visits.intake", "not-present", "", false},
+			{"appointments.manage", "target", "patient.family.changed", true}, {"queue.read|appointments.manage", "target", "", true},
+			{"appointments.review", "target", "patient.family.changed", true}, {"results.capture", "target", "patient.family.changed", false},
+			{"", "target", "patient.family.changed", false},
 		} {
-			user := core.Actor{ID: "colleague", Portal: "staff", Permissions: strings.Split(tc.permission, "|")}
-			got, visible, err := a.projectEvent(t.Context(), user, "another-actor", Event{ID: "identity-event", Action: action, Resource: tc.resource})
-			if action == "patient.merge" && tc.permission == "results.capture" {
-				if err != nil || !visible || got.Action != "patient.family.changed" || got.Resource != "patients" {
-					t.Fatal("authorized file-result family refresh", got, visible, err)
-				}
-				continue
+			user := core.Actor{ID: "colleague", Portal: "staff"}
+			if tc.permission != "" {
+				user.Permissions = strings.Split(tc.permission, "|")
 			}
-			if err != nil || visible != tc.visible || (visible && (got.Action != "reception.identity.changed" || got.Resource != "patients")) {
+			event := Event{ID: "identity-event", Action: action, Resource: tc.resource}
+			got, visible, err := a.projectEvent(t.Context(), user, "another-actor", event)
+			wantAction, wantVisible := "reception.identity.changed", tc.visible
+			if action == "patient.merge" && tc.mergeAction != "" {
+				wantAction, wantVisible = tc.mergeAction, true
+			}
+			if err != nil || visible != wantVisible || (visible && (got.Action != wantAction || got.Resource != "patients" || got.ID != event.ID)) {
 				t.Errorf("%s %+v: %+v %v %v", action, tc, got, visible, err)
+			}
+			if visible && strings.Contains(core.JSON(got), `"`+tc.resource+`"`) {
+				t.Fatal("identity invalidation leaked patient identifier", got)
+			}
+			if event.Action != action || event.Resource != tc.resource {
+				t.Fatal("projection changed immutable identity source", event)
 			}
 		}
 	}
@@ -359,11 +369,33 @@ func TestReceptionIdentityProducerRefreshesAuthorizedPanels(t *testing.T) {
 		if event.Resource != "child" || actor != tc.actor {
 			t.Fatal("identity producer resource/actor changed", event, actor)
 		}
-		for _, permissions := range [][]string{{"queue.read"}, {"appointments.manage"}, {"queue.read", "appointments.manage"}, {"visits.intake"}} {
-			subscriber := core.Actor{ID: "colleague", Portal: "staff", Permissions: permissions}
+		for _, panel := range []struct {
+			permissions []string
+			mergeAction string
+			visible     bool
+		}{
+			{[]string{"queue.read"}, "reception.identity.changed", true},
+			{[]string{"appointments.manage"}, "patient.family.changed", true},
+			{[]string{"queue.read", "appointments.manage"}, "reception.identity.changed", true},
+			{[]string{"visits.intake"}, "reception.identity.changed", true},
+			{[]string{}, "patient.family.changed", false},
+		} {
+			subscriber := core.Actor{ID: "colleague", Portal: "staff", Permissions: panel.permissions}
 			got, visible, err := a.projectEvent(t.Context(), subscriber, actor, event)
-			if err != nil || !visible || got.Action != "reception.identity.changed" || got.Resource != "patients" || got.ID != event.ID {
-				t.Fatalf("%s %+v: %+v %v %v", tc.action, permissions, got, visible, err)
+			wantAction, wantVisible := "reception.identity.changed", panel.visible
+			if tc.action == "patient.merge" {
+				wantAction, wantVisible = panel.mergeAction, true
+			}
+			if err != nil || visible != wantVisible || (visible && (got.Action != wantAction || got.Resource != "patients" || got.ID != event.ID)) {
+				t.Fatalf("%s %+v: %+v %v %v", tc.action, panel.permissions, got, visible, err)
+			}
+			if visible {
+				encoded := core.JSON(got)
+				for _, private := range []string{"child", "identity-target", "Private", "01234567890", "01012345678"} {
+					if strings.Contains(encoded, private) {
+						t.Fatal("identity producer invalidation leaked identifier/content", encoded)
+					}
+				}
 			}
 		}
 		// Projection preserves immutable producer metadata and existing detailed access.

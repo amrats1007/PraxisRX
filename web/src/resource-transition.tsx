@@ -18,6 +18,7 @@ export function resourceRequestKey(
   accessRevision: number,
   pages: number,
   mode: string,
+  applicationScope?: string | null,
 ) {
   return JSON.stringify([
     path,
@@ -27,6 +28,7 @@ export function resourceRequestKey(
     accessRevision,
     pages,
     mode,
+    applicationScope,
   ]);
 }
 
@@ -42,7 +44,12 @@ function createResourceCache() {
   return {
     preparing: true,
     pages,
-    read(key: string, path: string, prewarmedKey = key) {
+    read(
+      key: string,
+      path: string,
+      prewarmedKey = key,
+      applicationScope?: string | null,
+    ) {
       let page = pages.get(key) || pages.get(prewarmedKey);
       if (!page) {
         page = (async (): Promise<ResourcePage> => {
@@ -62,6 +69,7 @@ function createResourceCache() {
                     200,
                 );
               },
+              { applicationScope },
             );
             return { data, more, limit };
           } catch (error) {

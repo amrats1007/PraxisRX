@@ -35,6 +35,11 @@ for (const lang of ["ar", "en"] as const)
     await page.waitForLoadState("networkidle");
     await page.reload();
     const summary = page.locator(".clinical-measurements");
+    const viewMeasurements = summary.getByRole("button", {
+      name: ar ? "عرض" : "View",
+      exact: true,
+    });
+    await expect(viewMeasurements).toBeVisible({ timeout: 15000 });
     const standingLabel = ar
       ? "وضع قياس الطول: واقف"
       : "Height measurement position: Standing";
@@ -74,6 +79,7 @@ for (const lang of ["ar", "en"] as const)
       f.visits[0].observations.height.posture = posture;
       await page.waitForLoadState("networkidle");
       await page.reload();
+      await expect(viewMeasurements).toBeVisible({ timeout: 15000 });
       const label = ar
         ? "وضع قياس الطول: مستلقي"
         : "Height measurement position: Lying";
@@ -987,7 +993,10 @@ for (const lang of ["ar", "en"] as const)
       f.section.locator(".external-result-attachments li"),
     ).toHaveCount(2);
     await expect(
-      f.section.getByRole("button", { name: ar ? "عرض" : "View", exact: true }),
+      f.section.getByRole("button", {
+        name: ar ? "معاينة" : "Preview",
+        exact: true,
+      }),
     ).toHaveCount(2);
     expect(f.runtimeErrors).toEqual([]);
   });
@@ -1010,9 +1019,7 @@ test("doctor external result retries a failed attachment without creating anothe
     "Synthetic document upload failure",
   );
   await expect(form.getByRole("alert")).toHaveCount(0);
-  await expect(form.getByRole("status")).toContainText(
-    "The result details are saved",
-  );
+  await expect(form.getByRole("status")).toHaveCount(0);
   expect(f.creates).toHaveLength(1);
   await form
     .getByRole("button", { name: "Retry same upload", exact: true })
@@ -1948,6 +1955,384 @@ test("failed clinical measurement save keeps comparison at its saved version", a
   await expect(form.locator('[name="weight"]')).toHaveValue("20");
 });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} overview badges count only results recorded in the current visit across all pages`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang });
+    const orders: any[] = [
+      ...f.orders,
+      {
+        id: "captured-here",
+        visitId: "old-visit",
+        resultVisitId: "v1",
+        status: "resulted",
+        result: { text: "Saved here" },
+      },
+      { id: "pending-here", visitId: "v1", status: "ordered" },
+      {
+        id: "second-pending-here",
+        visitId: "v1",
+        status: "ordered",
+        instructions: "Current visit request notes",
+      },
+      {
+        id: "captured-elsewhere",
+        visitId: "v1",
+        resultVisitId: "other-visit",
+        status: "resulted",
+      },
+      {
+        id: "cancelled",
+        visitId: "old-visit",
+        resultVisitId: "v1",
+        status: "cancelled",
+      },
+      {
+        id: "legacy-here",
+        visitId: "v1",
+        status: "resulted",
+        result: { text: "Legacy result" },
+      },
+      {
+        id: "document-here",
+        visitId: "old-visit",
+        resultVisitId: "v1",
+        status: "resulted",
+        result: null,
+      },
+    ].map((row) => ({ patientId: "p1", name: row.id, version: 1, ...row }));
+    const external = [
+      { id: "unlinked", status: "captured" },
+      { id: "old", visitId: "old-visit", status: "captured" },
+      {
+        id: "external-here",
+        visitId: "v1",
+        status: "captured",
+        result: { text: "External result" },
+      },
+      { id: "superseded-here", visitId: "v1", status: "superseded" },
+      {
+        id: "external-document-here",
+        visitId: "v1",
+        status: "captured",
+        attachmentIds: ["report"],
+      },
+    ].map((row) => ({
+      patientId: "p1",
+      name: row.id,
+      category: "laboratory",
+      result: {},
+      recordId: `record-${row.id}`,
+      version: 1,
+      recordVersion: 1,
+      attachmentIds: [],
+      ...row,
+    }));
+    await page.route("**/api/v1/staff/attachments?**", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "current-document",
+              patientId: "p1",
+              testOrderId: "document-here",
+              name: "current-visit-report.pdf",
+            },
+            {
+              id: "report",
+              patientId: "p1",
+              name: "external-visit-report.pdf",
+            },
+            {
+              id: "external-record-file",
+              patientId: "p1",
+              recordId: "record-external-document-here",
+              name: "record-owned-report.pdf",
+            },
+          ],
+        },
+      }),
+    );
+    const offsets = { orders: new Set<number>(), external: new Set<number>() };
+    await page.route("**/api/v1/staff/records?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (!query.get("kind")?.split(",").includes("external_test_result"))
+        return route.fallback();
+      return route.fulfill({
+        json: {
+          data: [
+            ...external
+              .filter((row) => row.visitId === query.get("visitId"))
+              .map((row) => ({
+                id: row.recordId,
+                patientId: "p1",
+                visitId: row.visitId,
+                kind: "external_test_result",
+                status: row.status === "superseded" ? "superseded" : "saved",
+                body: { ...row, externalResultId: row.id },
+              })),
+            {
+              id: "unmatched-result",
+              patientId: "p1",
+              visitId: query.get("visitId"),
+              kind: "test_result",
+              status: "saved",
+              body: {
+                name: "Unmatched result record",
+                testOrderId: "missing-order",
+              },
+            },
+            {
+              id: "record-only-external",
+              patientId: "p1",
+              visitId: query.get("visitId"),
+              kind: "external_test_result",
+              status: "saved",
+              body: {
+                name: "Record outside badge",
+                result: { text: "Record-only result" },
+              },
+            },
+          ],
+        },
+      });
+    });
+    await page.route("**/api/v1/staff/external-results/*", (route) =>
+      route.fulfill({
+        json: {
+          data: external.find((row) =>
+            new URL(route.request().url()).pathname.endsWith("/" + row.id),
+          ),
+        },
+      }),
+    );
+    for (const [path, rows, seen] of [
+      ["test-orders", orders, offsets.orders],
+      ["external-results", external, offsets.external],
+    ] as const)
+      await page.route(`**/api/v1/staff/${path}?**`, (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        const offset = Number(query.get("offset") || 0);
+        const data =
+          query.get("patientId") === "p1"
+            ? rows.filter(
+                (row) =>
+                  !query.get("visitId") || row.visitId === query.get("visitId"),
+              )
+            : [];
+        seen.add(offset);
+        return route.fulfill({
+          headers: {
+            "X-Has-More": String(offset + 2 < data.length),
+            "X-Page-Limit": "2",
+          },
+          json: { data: data.slice(offset, offset + 2) },
+        });
+      });
+    await page.route(
+      "**/api/v1/staff/test-orders/order-missing/result",
+      (route) => {
+        const body = route.request().postDataJSON();
+        const order = orders.find((row) => row.id === "order-missing")!;
+        Object.assign(order, {
+          status: "resulted",
+          result: body.result,
+          resultVisitId: body.resultVisitId,
+          version: order.version + 1,
+        });
+        f.writes.push({
+          path: "/staff/test-orders/order-missing/result",
+          body,
+        });
+        return route.fulfill({ json: { data: order } });
+      },
+    );
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const summary = page.locator(".clinical-overview-tests");
+    const badges = summary.locator(
+      ".clinical-overview-result-counts .reception-pill",
+    );
+    await expect(badges).toHaveText(
+      ar
+        ? ["3 نتيجة فحص مطلوب", "2 نتيجة فحص خارجي"]
+        : ["3 Ordered test results", "2 External test results"],
+    );
+    expect([...offsets.orders]).toContain(6);
+    expect([...offsets.external]).toContain(4);
+    await expect(summary.locator(".clinical-summary-preview")).toHaveCount(0);
+    const view = summary.getByRole("button", {
+      name: ar ? "عرض" : "View",
+      exact: true,
+    });
+    await expect(view).toBeVisible();
+    await view.click();
+    const resultsDialog = page.getByRole("dialog", {
+      name: ar ? "الفحوصات" : "Tests",
+      exact: true,
+    });
+    await expect(resultsDialog).toBeVisible();
+    await expect(resultsDialog).toHaveClass(/clinical-history-test-dialog/);
+    const requested = resultsDialog.getByRole("region", {
+      name: ar ? "فحوصات مطلوبة" : "Requested tests",
+      exact: true,
+    });
+    await expect(
+      requested.locator(".clinical-history-test-request"),
+    ).toHaveCount(3);
+    await expect(requested.locator("h4")).toHaveText([
+      "captured-here",
+      "legacy-here",
+      "document-here",
+    ]);
+    await expect(requested).not.toContainText("pending-here");
+    await expect(requested).not.toContainText("captured-elsewhere");
+    await expect(requested).not.toContainText("Unmatched result record");
+    await expect(requested.locator("details,summary,button,form")).toHaveCount(
+      0,
+    );
+    await expect(resultsDialog.locator(".external-result-card")).toHaveCount(2);
+    const externalSection = resultsDialog.getByRole("region", {
+      name: ar ? "فحوصات خارجية" : "External tests",
+      exact: true,
+    });
+    await expect(externalSection.locator(".visit-result-name > h4")).toHaveText(
+      ar
+        ? ["الفحص: external-here", "الفحص: external-document-here"]
+        : ["Test: external-here", "Test: external-document-here"],
+    );
+    await expect(externalSection).not.toContainText("Record outside badge");
+    await expect(externalSection).not.toContainText("superseded-here");
+    await expect(
+      externalSection.getByRole("button", {
+        name: ar ? "تحميل بقية السجلات" : "Load remaining records",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await externalSection.locator("summary").last().click();
+    await expect(
+      externalSection.getByText("external-visit-report.pdf", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      externalSection.getByText("record-owned-report.pdf", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      externalSection.getByText("current-visit-report.pdf", { exact: true }),
+    ).toHaveCount(0);
+    await expect(resultsDialog).not.toContainText("Legacy result");
+    await resultsDialog
+      .locator(".external-result-card summary")
+      .first()
+      .click();
+    await expect(
+      resultsDialog.getByText("External result", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      resultsDialog.getByRole("button", {
+        name: ar ? "تعديل" : "Edit",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(resultsDialog).not.toContainText(
+      "Synthetic secretary-entered CBC result",
+    );
+    await expect(
+      resultsDialog.locator(
+        'form,input,textarea,select,[contenteditable="true"]',
+      ),
+    ).toHaveCount(0);
+    await resultsDialog.screenshot({
+      path: test.info().outputPath("current-visit-results.png"),
+    });
+    await page.keyboard.press("Escape");
+    await expect(view).toBeFocused();
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(view).toBeVisible();
+      expect(
+        await summary.evaluate(
+          (node) => node.scrollWidth <= node.clientWidth + 1,
+        ),
+      ).toBe(true);
+      for (const badge of await badges.all())
+        expect(
+          await badge.evaluate(
+            (node) => node.scrollWidth <= node.clientWidth + 1,
+          ),
+        ).toBe(true);
+      await summary.screenshot({
+        path: test.info().outputPath(`result-count-badges-${width}.png`),
+      });
+      if (width === 320) {
+        await view.click();
+        await expect(resultsDialog).toBeVisible();
+        expect(
+          await resultsDialog.evaluate(
+            (node) => node.scrollWidth <= node.clientWidth + 1,
+          ),
+        ).toBe(true);
+        await resultsDialog.screenshot({
+          path: test.info().outputPath("current-visit-results-320.png"),
+        });
+        await page.keyboard.press("Escape");
+      }
+    }
+    await page
+      .locator(".clinical-workflow-tabs")
+      .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
+      .click();
+    const group = page.locator(
+      '#clinical-tab-panel [data-result-visit-id="old-visit"]',
+    );
+    await group.locator("summary").click();
+    const order = group.locator('[data-order-id="order-missing"]');
+    const form = order.locator("form");
+    await form
+      .locator('textarea[name="text"]')
+      .fill("New result in the current visit");
+    await order
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(badges.first()).toHaveText(
+      ar ? "4 نتيجة فحص مطلوب" : "4 Ordered test results",
+    );
+    await expect(badges.last()).toHaveText(
+      ar ? "2 نتيجة فحص خارجي" : "2 External test results",
+    );
+    await view.click();
+    await expect(resultsDialog).toBeVisible();
+    await expect(
+      requested.locator(".clinical-history-test-request"),
+    ).toHaveCount(4);
+    await expect(requested.locator("h4")).toHaveText([
+      "CRP",
+      "captured-here",
+      "legacy-here",
+      "document-here",
+    ]);
+    await page.keyboard.press("Escape");
+    await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
+    await expect(badges).toHaveText(
+      ar
+        ? ["0 نتيجة فحص مطلوب", "0 نتيجة فحص خارجي"]
+        : ["0 Ordered test results", "0 External test results"],
+    );
+    await expect(view).toBeEnabled();
+    await view.click();
+    await expect(resultsDialog).toBeVisible();
+    await expect(resultsDialog.locator("[data-empty-state]")).toHaveCount(2);
+    await expect(
+      resultsDialog.locator(
+        ".clinical-history-test-request,.external-result-card",
+      ),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0].body.resultVisitId).toBe("v1");
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
 test("single recorded tests and vaccines have no all-history button", async ({
   page,
 }) => {
@@ -1989,7 +2374,9 @@ test("single recorded tests and vaccines have no all-history button", async ({
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
   ).toHaveText("Only vaccine · — · — · 24/10/2026 · — · —");
-  await expect(page.locator(".clinical-overview-tests")).toContainText("CBC");
+  await expect(
+    page.locator(".clinical-overview-tests .reception-pill"),
+  ).toHaveText(["0 Ordered test results", "0 External test results"]);
   for (const section of [
     ".clinical-overview-tests",
     ".clinical-overview-vaccines",
@@ -1999,48 +2386,10 @@ test("single recorded tests and vaccines have no all-history button", async ({
     ).toHaveCount(0);
 });
 
-test("followup summaries scan later pages before choosing a previous visit or latest recorded vaccine", async ({
+test("latest recorded vaccine summary scans later pages before choosing a saved dose", async ({
   page,
 }) => {
-  const f = await fixture(page, { lang: "en" });
-  f.orders.push({
-    id: "previous-page-test",
-    patientId: "p1",
-    visitId: "previous",
-    name: "True previous visit test",
-    status: "ordered",
-    result: null,
-    version: 1,
-    createdAt: "2026-10-16T08:00:00Z",
-  });
-  await page.route("**/api/v1/staff/visits?**", (route) => {
-    const q = new URL(route.request().url()).searchParams;
-    if (!q.has("patientId")) return route.fallback();
-    const later = Number(q.get("offset") || 0) > 0;
-    return route.fulfill({
-      headers: { "X-Has-More": String(!later), "X-Page-Limit": "2" },
-      json: {
-        data: later
-          ? [
-              {
-                id: "previous",
-                patientId: "p1",
-                arrivedAt: "2026-10-16T08:00:00Z",
-                status: "completed",
-              },
-            ]
-          : [
-              f.visits[0],
-              {
-                id: "old-visit",
-                patientId: "p1",
-                arrivedAt: "2026-10-10T08:00:00Z",
-                status: "completed",
-              },
-            ],
-      },
-    });
-  });
+  await fixture(page, { lang: "en" });
   await page.route("**/api/v1/staff/records?**", (route) => {
     const q = new URL(route.request().url()).searchParams;
     if (!q.get("kind")?.includes("vaccination")) return route.fallback();
@@ -2065,12 +2414,6 @@ test("followup summaries scan later pages before choosing a previous visit or la
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await expect(
-    page.locator(".clinical-overview-tests .clinical-summary-preview"),
-  ).toContainText("True previous visit test");
-  await expect(
-    page.locator(".clinical-overview-tests .clinical-summary-preview"),
-  ).not.toContainText("CBC");
-  await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
   ).toContainText("Latest recorded vaccine");
   await expect(
@@ -2079,7 +2422,7 @@ test("followup summaries scan later pages before choosing a previous visit or la
 });
 
 for (const permission of ["results.read", "results.create"])
-  test(`all tests includes external results for ${permission} without clinical history access`, async ({
+  test(`current visit badges exclude unlinked external results for ${permission} without clinical history access`, async ({
     page,
   }) => {
     const f = await fixture(page, {
@@ -2106,13 +2449,9 @@ for (const permission of ["results.read", "results.create"])
       });
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-    await page
-      .locator(".clinical-overview-tests")
-      .getByRole("button", { name: "All", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog", { name: "All tests", exact: true });
-    await expect(dialog).toContainText("Recorded result 1");
-    await expect(dialog).toContainText("Recorded result 2");
+    await expect(
+      page.locator(".clinical-overview-tests .reception-pill"),
+    ).toHaveText(["0 Ordered test results", "0 External test results"]);
     expect(f.writes).toEqual([]);
     expect(f.runtimeErrors).toEqual([]);
   });
@@ -2142,7 +2481,7 @@ test("doctor tests tab keeps external and ordered results read only without muta
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
-    test(`${lang} latest recorded vaccine and immediate previous visit tests use one line and keep test history available at ${width}px`, async ({
+    test(`${lang} latest recorded vaccine and current visit result badges retain test access at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 1000 });
@@ -2196,21 +2535,11 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         }),
       ).toBeVisible();
-      await expect(tests.getByRole("status")).toHaveCount(0, {
-        timeout: 15000,
-      });
-      await expect(tests.locator(".clinical-summary-preview")).toHaveText(
-        new RegExp("Previous visit investigation"),
+      await expect(tests.locator(".reception-pill")).toHaveText(
+        ar
+          ? ["0 نتيجة فحص مطلوب", "0 نتيجة فحص خارجي"]
+          : ["0 Ordered test results", "0 External test results"],
       );
-      await expect(
-        tests.locator(".clinical-summary-preview"),
-      ).not.toContainText("CBC");
-      await expect(
-        tests.locator(".clinical-summary-preview"),
-      ).not.toContainText("Current visit test");
-      await expect(
-        tests.locator(".clinical-summary-preview"),
-      ).not.toContainText(ar ? "بانتظار النتيجة" : "Awaiting result");
       await expect(vaccines.locator(".clinical-summary-preview")).toContainText(
         "MMR",
       );
@@ -2220,7 +2549,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(
         vaccines.locator(".clinical-summary-preview"),
       ).not.toContainText("Hepatitis A");
-      for (const section of [tests, vaccines])
+      for (const section of [vaccines])
         expect(
           await section
             .locator(".clinical-summary-preview")
@@ -2235,20 +2564,6 @@ for (const lang of ["ar", "en"] as const)
         path: test.info().outputPath("followup-summary.png"),
         fullPage: true,
       });
-      await tests
-        .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
-        .click();
-      await expect(page.getByRole("dialog")).toContainText(name);
-      expect(
-        await page
-          .getByRole("dialog")
-          .evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
-      ).toBe(true);
-      await page.screenshot({
-        path: test.info().outputPath("previous-test-details.png"),
-        fullPage: true,
-      });
-      await page.keyboard.press("Escape");
       const vaccineView = vaccines.getByRole("button", {
         name: ar ? "عرض" : "View",
         exact: true,
@@ -2265,19 +2580,14 @@ for (const lang of ["ar", "en"] as const)
         page
           .getByRole("dialog")
           .locator(".clinical-summary-vaccination-details > dl"),
-      ).toHaveCount(4);
+      ).toHaveCount(1);
       await expect(page.getByRole("dialog")).not.toContainText(
         "Synthetic physician recommendation",
       );
       await page.keyboard.press("Escape");
-      await tests
-        .getByRole("button", { name: ar ? "الكل" : "All", exact: true })
-        .click();
-      await expect(page.getByRole("dialog")).toContainText("CBC");
-      await expect(page.getByRole("dialog")).toContainText(
-        "Current visit test",
-      );
-      await page.keyboard.press("Escape");
+      await expect(
+        tests.getByRole("button", { name: ar ? "الكل" : "All", exact: true }),
+      ).toHaveCount(0);
       await expect(
         vaccines.getByRole("button", {
           name: ar ? "الكل" : "All",
@@ -2313,7 +2623,7 @@ for (const lang of ["ar", "en"] as const)
       expect(f.runtimeErrors).toEqual([]);
     });
 
-test("previous visit tests do not fall back to older orders when the immediate previous visit has none", async ({
+test("current visit result badges exclude results recorded in older visits", async ({
   page,
 }) => {
   await fixture(page, {
@@ -2335,15 +2645,11 @@ test("previous visit tests do not fall back to older orders when the immediate p
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   const summary = page.locator(".clinical-overview-tests");
-  await expect(summary).toContainText(
-    "No tests to show from the previous visit.",
-  );
-  await expect(summary.locator(".clinical-summary-preview")).not.toContainText(
-    "CBC",
-  );
-  await expect(
-    summary.getByRole("button", { name: "All", exact: true }),
-  ).toBeVisible();
+  await expect(summary.locator(".reception-pill")).toHaveText([
+    "0 Ordered test results",
+    "0 External test results",
+  ]);
+  await expect(summary.locator(".clinical-summary-preview")).toHaveCount(0);
 });
 
 for (const hasExternalText of [true, false])
@@ -6962,7 +7268,7 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} historical test result retains its strip date after corrections without duplicating its content`, async ({
+  test(`${lang} historical requested tests keep their visit date and show only static request metadata`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -7009,6 +7315,8 @@ for (const lang of ["ar", "en"] as const)
       patientId: "p1",
       visitId: "previous",
       name: "Historical blood count",
+      category: "imaging",
+      instructions: "Previous request notes",
       status: "resulted",
       version: 3,
       createdAt: "2026-09-10T09:05:00Z",
@@ -7037,37 +7345,48 @@ for (const lang of ["ar", "en"] as const)
     await expect(dialog).not.toContainText(
       ar ? "بيانات الزيارة السابقة" : "Previous visit data",
     );
-    const resultValue = dialog.getByText("Corrected result", { exact: true });
-    const testStrip = dialog.locator(".clinical-history-test-heading");
-    await expect(resultValue).toBeHidden();
-    await testStrip.focus();
-    await page.keyboard.press("Enter");
-    await expect(resultValue).toBeVisible();
-    await testStrip.click();
-    await expect(resultValue).toBeHidden();
-    await testStrip.click();
-    await expect(resultValue).toBeVisible();
+    const requested = dialog.getByRole("region", {
+      name: ar ? "فحوصات مطلوبة" : "Requested tests",
+      exact: true,
+    });
+    const testStrip = requested.locator(".clinical-history-test-request");
+    await expect(testStrip).toHaveCount(1);
+    await expect(testStrip.locator("dt")).toHaveText(
+      ar ? ["الفحص:", "الفئة:", "ملاحظات:"] : ["Test:", "Category:", "Notes:"],
+    );
+    await expect(testStrip.locator("dd")).toHaveText([
+      "Historical blood count",
+      ar ? "أشعة" : "Imaging",
+      "Previous request notes",
+    ]);
     await expect(
       dialog.getByText("Corrected result", { exact: true }),
-    ).toHaveCount(1);
+    ).toHaveCount(0);
+    await expect(
+      requested.locator(
+        "details, summary, button, time, .clinical-history-test-status",
+      ),
+    ).toHaveCount(0);
     await expect(dialog.locator(".clinical-history-detail-record")).toHaveCount(
       1,
     );
     await expect(
-      dialog
-        .locator("p")
-        .filter({ hasText: ar ? "تاريخ الطلب:" : "Requested at:" })
-        .locator("time"),
-    ).toHaveAttribute("datetime", "2026-09-10T09:05:00Z");
-    await expect(
-      dialog
-        .locator("p")
-        .filter({ hasText: ar ? "وقت تسجيل النتيجة:" : "Result recorded at:" })
-        .locator("time"),
-    ).toHaveAttribute("datetime", "2026-09-11T10:25:00Z");
-    await expect(
       dialog.getByText(ar ? "المرفقات" : "Attachments", { exact: true }),
-    ).toHaveCount(1);
+    ).toHaveCount(0);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(testStrip).toBeVisible();
+      expect(
+        await testStrip.evaluate(
+          (node) => node.scrollWidth <= node.clientWidth,
+        ),
+      ).toBe(true);
+      await dialog.screenshot({
+        path: test
+          .info()
+          .outputPath(`requested-test-strip-${lang}-${width}.png`),
+      });
+    }
     expect(f.writes).toEqual([]);
     expect(f.runtimeErrors).toEqual([]);
   });
@@ -7514,7 +7833,9 @@ for (const width of [390, 1440])
         await dialog.screenshot({
           path: testInfo.outputPath("historical-test-collapsed.png"),
         });
-        await dialog.locator(".clinical-history-test-heading").click();
+        await dialog
+          .locator(".external-result-card .visit-result-heading")
+          .click();
         await expect(dialog.getByText(detail, { exact: true })).toBeVisible();
       }
       await expect(dialog).toContainText(detail);
@@ -7966,94 +8287,198 @@ test("previous visit history resolves dates outside the loaded visit page and ex
   await expect(page.getByRole("dialog")).not.toContainText("Future diagnosis");
 });
 
-test("previous requested tests show received results and external uploaded files without editing", async ({
-  page,
-}) => {
-  const f = await fixture(page, {
-    lang: "en",
-    previousVisits: [
-      {
-        id: "old-tests",
-        patientId: "p1",
-        arrivedAt: "2026-09-10T08:00:00Z",
-        status: "completed",
-      },
-    ],
-    summaryRecords: [
-      {
-        id: "external-record",
-        patientId: "p1",
-        visitId: "old-tests",
-        kind: "external_test_result",
-        status: "saved",
-        createdAt: "2026-09-10T08:00:00Z",
-        body: {
-          name: "Previous external test",
-          externalResultId: "history-external",
-          category: "lab",
-          testDate: "2026-09-10",
-          source: "Uploaded report",
-          provider: "Previous lab",
-          result: { text: "External full result" },
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} historical external results use read-only summary strips with their documents`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      permissions: [
+        "patients.read",
+        "clinical.read",
+        "clinical.write",
+        "results.create",
+        "results.capture",
+        "attachments.upload",
+        "attachments.delete",
+      ],
+      previousVisits: [
+        {
+          id: "old-tests",
+          patientId: "p1",
+          arrivedAt: "2026-09-10T08:00:00Z",
+          status: "completed",
         },
-      },
-    ],
-  });
-  f.orders.push({
-    id: "history-order",
-    patientId: "p1",
-    visitId: "old-tests",
-    name: "Previous requested test",
-    status: "resulted",
-    instructions: "Previous test instructions",
-    result: { text: "Previous test result" },
-    createdAt: "2026-09-10T08:00:00Z",
-    version: 1,
-  } as any);
-  await page.route(
-    "**/api/v1/staff/external-results/history-external",
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            id: "history-external",
-            patientId: "p1",
-            visitId: "old-tests",
+      ],
+      summaryRecords: [
+        {
+          id: "external-record",
+          patientId: "p1",
+          visitId: "old-tests",
+          kind: "external_test_result",
+          status: "saved",
+          createdAt: "2026-09-10T08:00:00Z",
+          body: {
             name: "Previous external test",
-            category: "lab",
-            status: "captured",
+            externalResultId: "history-external",
+            category: "laboratory",
             testDate: "2026-09-10",
+            source: "Uploaded report",
             provider: "Previous lab",
             result: { text: "External full result" },
-            attachmentIds: ["previous-upload"],
           },
         },
+      ],
+    });
+    f.orders.push({
+      id: "history-order",
+      patientId: "p1",
+      visitId: "old-tests",
+      name: "Previous requested test",
+      category: "laboratory",
+      status: "resulted",
+      instructions: "Previous test instructions",
+      result: { text: "Previous test result" },
+      createdAt: "2026-09-10T08:00:00Z",
+      version: 1,
+    } as any);
+    await page.route(
+      "**/api/v1/staff/external-results/history-external",
+      (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              id: "history-external",
+              patientId: "p1",
+              visitId: "old-tests",
+              name: "Previous external test",
+              category: "laboratory",
+              status: "captured",
+              testDate: "2026-09-10",
+              provider: "Previous lab",
+              source: "Uploaded report",
+              result: { text: "External full result" },
+              attachmentIds: ["previous-upload"],
+            },
+          },
+        }),
+    );
+    await page.route("**/api/v1/staff/attachments?**", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "previous-upload",
+              patientId: "p1",
+              recordId: "external-record",
+              name: "uploaded-report.pdf",
+            },
+            {
+              id: "record-file",
+              patientId: "p1",
+              recordId: "external-record",
+              name: "record-report.pdf",
+            },
+            {
+              id: "unrelated-file",
+              patientId: "p1",
+              recordId: "another-record",
+              name: "unrelated-report.pdf",
+            },
+          ],
+        },
       }),
-  );
-  await page.reload();
-  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  await page.getByRole("button", { name: "Tests", exact: true }).click();
-  const history = page.getByRole("region", { name: "Previous visits data" });
-  const previousTests = history.locator(
-    '.clinical-history-strip[data-visit-id="old-tests"]',
-  );
-  await expect(previousTests).toHaveCount(1);
-  await previousTests
-    .getByRole("button", { name: "View details", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Previous test instructions");
-  await expect(dialog).toContainText("Previous test result");
-  await expect(dialog).toContainText("External full result");
-  await expect(
-    dialog.getByRole("button", {
-      name: "Download uploaded result",
+    );
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
+      .click();
+    const history = page.getByRole("region", {
+      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+    });
+    const previousTests = history.locator(
+      '.clinical-history-strip[data-visit-id="old-tests"]',
+    );
+    await expect(previousTests).toHaveCount(1);
+    await previousTests
+      .getByRole("button", {
+        name: ar ? "عرض التفاصيل" : "View details",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Previous test instructions");
+    const requested = dialog.getByRole("region", {
+      name: ar ? "فحوصات مطلوبة" : "Requested tests",
       exact: true,
-    }),
-  ).toBeVisible();
-  await expect(dialog.locator("form, input, textarea, select")).toHaveCount(0);
-  expect(f.writes).toEqual([]);
-});
+    });
+    await expect(requested.locator("dd")).toHaveText([
+      "Previous requested test",
+      ar ? "معمل" : "Laboratory",
+      "Previous test instructions",
+    ]);
+    await expect(requested.locator("details, summary, button")).toHaveCount(0);
+    await expect(dialog).not.toContainText("Previous test result");
+    const external = dialog.getByRole("region", {
+      name: ar ? "فحوصات خارجية" : "External tests",
+      exact: true,
+    });
+    const card = external.locator(".external-result-card");
+    const heading = card.locator(".visit-result-heading");
+    await expect(heading.locator(".visit-result-symbol")).toHaveText("<");
+    for (const value of [
+      "Previous external test",
+      ar ? "معمل" : "Laboratory",
+      "10/09/2026",
+      "Previous lab",
+      "Uploaded report",
+    ])
+      await expect(heading).toContainText(value);
+    await expect(card.locator(".clinical-result-text")).toBeHidden();
+    await heading.focus();
+    await heading.press("Enter");
+    await expect(dialog).toContainText("External full result");
+    await expect(card.locator(".clinical-result-text")).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toHaveCount(0);
+    await expect(card.locator(".external-result-attachments li")).toHaveCount(
+      2,
+    );
+    await expect(card).toContainText("record-report.pdf");
+    await expect(card).not.toContainText("unrelated-report.pdf");
+    await expect(
+      card.getByRole("button", {
+        name: ar ? "تنزيل" : "Download",
+        exact: true,
+      }),
+    ).toHaveCount(2);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(
+        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await dialog.screenshot({
+        path: test
+          .info()
+          .outputPath(`historical-external-open-${lang}-${width}.png`),
+      });
+      await heading.click();
+      await expect(card.locator(".clinical-result-text")).toBeHidden();
+      await dialog.screenshot({
+        path: test
+          .info()
+          .outputPath(`historical-external-closed-${lang}-${width}.png`),
+      });
+      await heading.click();
+    }
+    await expect(dialog.locator("form, input, textarea, select")).toHaveCount(
+      0,
+    );
+    expect(f.writes).toEqual([]);
+  });
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1766])

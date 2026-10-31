@@ -9,14 +9,12 @@ import (
 )
 
 func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
-	for _, mode := range []string{"later", "cash", "instapay", "wallet"} {
+	for _, mode := range []string{"later", "cash"} {
 		for _, arrival := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/arrival=%t", mode, arrival), func(t *testing.T) {
 				h := setup(t)
 				choice := map[string]any{"paymentMode": mode}
-				if mode == "instapay" || mode == "wallet" {
-					choice["paymentMode"], choice["transferType"] = "transfer", mode
-				}
+
 				body := map[string]any{"patientId": "p", "visitType": "consult", "priority": "normal", "source": "staff"}
 				path := "appointments"
 				if arrival {
@@ -66,16 +64,14 @@ func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
 }
 
 func TestMethodOnlyVisitCanEnterWithoutPaymentOrCharge(t *testing.T) {
-	for _, mode := range []string{"later", "cash", "transfer"} {
+	for _, mode := range []string{"later", "cash"} {
 		t.Run(mode, func(t *testing.T) {
 			h := setup(t)
 			body := map[string]any{"patientId": "p", "visitType": "consult", "priority": "normal", "paymentMode": mode, "chiefComplaint": "Cough", "observations": map[string]any{
 				"weight":      Measurement{Value: 12, Unit: "kg", MeasuredAt: "2026-10-06T08:00:00Z"},
 				"temperature": Measurement{Value: 37, Unit: "°C", MeasuredAt: "2026-10-06T08:00:00Z"},
 			}}
-			if mode == "transfer" {
-				body["transferType"] = "wallet"
-			}
+
 			v := h.post("visits", core.JSON(body), "arrive", 200)["data"].(map[string]any)
 			id := v["id"].(string)
 			// No ledger row is required, including for historical visits without one.
@@ -95,10 +91,10 @@ func TestVisitPaymentMethodUpdateIsMetadataWithVersionAndAuthority(t *testing.T)
 	if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
 		t.Fatal(err)
 	}
-	path, body := "visits/"+id+"/payment-choice", `{"version":1,"paymentMode":"transfer","transferType":"wallet"}`
+	path, body := "visits/"+id+"/payment-choice", `{"version":1,"paymentMode":"cash"}`
 	for i := 0; i < 2; i++ {
 		code, out := bookingCallAs(h, actor, "POST", path, body, "method")
-		if code != 200 || out["data"].(map[string]any)["transferType"] != "wallet" {
+		if code != 200 || out["data"].(map[string]any)["transferType"] != "" {
 			t.Fatal("method save/replay failed", code, out)
 		}
 		for _, field := range protectedVisitFields {
@@ -148,12 +144,13 @@ func TestVisitRegistrationSavesPaymentChoiceAtomically(t *testing.T) {
 		{"omitted", "", ""},
 		{"cash", "cash", ""},
 		{"unpaid", "later", ""},
-		{"instapay", "transfer", "instapay"},
-		{"wallet", "transfer", "wallet"},
 	} {
 		t.Run(choice.name, func(t *testing.T) {
 			h := setup(t)
-			v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","paymentMode":"transfer","transferType":"wallet"}`, "arrive", 200)["data"].(map[string]any)
+			v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","paymentMode":"cash"}`, "arrive", 200)["data"].(map[string]any)
+			if _, err := h.db.Exec(`UPDATE appointment_payment_choices SET payment_mode='transfer',transfer_type='wallet' WHERE appointment_id=?`, v["appointmentId"]); err != nil {
+				t.Fatal(err)
+			}
 			id := v["id"].(string)
 			actor := core.Actor{ID: "s", Portal: "staff", Permissions: []string{"queue.manage"}}
 			if _, err := h.db.Exec(`UPDATE users SET permissions='["queue.manage"]' WHERE id='s'`); err != nil {
@@ -249,8 +246,11 @@ func TestPreparationReportsVisitRegistrationEditability(t *testing.T) {
 
 func TestRegistrationPaymentChoiceUpdatePreservesOmittedChoice(t *testing.T) {
 	h := setup(t)
-	body := strings.TrimSuffix(complaintBookingBody, "}") + `,"paymentMode":"transfer","transferType":"wallet"}`
+	body := strings.TrimSuffix(complaintBookingBody, "}") + `,"paymentMode":"cash"}`
 	id := h.post("appointments", body, "book", 200)["data"].(map[string]any)["id"].(string)
+	if _, err := h.db.Exec(`UPDATE appointment_payment_choices SET payment_mode='transfer',transfer_type='wallet' WHERE appointment_id=?`, id); err != nil {
+		t.Fatal(err)
+	}
 	for i, extra := range []string{"", `,"paymentMode":"cash"`, `,"paymentMode":"later"`} {
 		want := []string{"transfer", "cash", "later"}[i]
 		update := strings.TrimSuffix(updateBody(i+1, "2026-10-06T14:00:00+03:00"), "}") + extra + "}"
@@ -284,14 +284,14 @@ func TestRegistrationPaymentChoiceNeedsRegistrationRightsNotCollectionRights(t *
 	if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, core.JSON(actor.Permissions)); err != nil {
 		t.Fatal(err)
 	}
-	body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","source":"staff","paymentMode":"transfer","transferType":"wallet"}`
+	body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","source":"staff","paymentMode":"cash"}`
 	code, out := bookingCallAs(h, actor, "POST", "appointments", body, "book")
-	if code != 200 || out["data"].(map[string]any)["paymentMode"] != "transfer" {
+	if code != 200 || out["data"].(map[string]any)["paymentMode"] != "cash" {
 		t.Fatal("registration staff cannot record the method", code, out)
 	}
 	id := out["data"].(map[string]any)["id"].(string)
 	code, out = bookingCallAs(h, actor, "POST", "visits", fmt.Sprintf(`{"patientId":"p","appointmentId":%q}`, id), "arrive")
-	if code != 200 || out["data"].(map[string]any)["transferType"] != "wallet" {
+	if code != 200 || out["data"].(map[string]any)["transferType"] != "" {
 		t.Fatal("attendance did not retain the recorded method", code, out)
 	}
 }

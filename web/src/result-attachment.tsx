@@ -63,7 +63,9 @@ export function ResultAttachment({
   };
   return (
     <>
-      <bdi dir="auto">{label}</bdi>
+      <bdi className="result-attachment-name" dir="auto" data-tooltip={label}>
+        {label}
+      </bdi>
       <div
         className="result-attachment-actions"
         data-icon-only={iconOnly || undefined}

@@ -330,7 +330,7 @@ func TestExpandedReportExportsUseRealSourcesAndGenuineFormats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"no-shows", "refunds", "outstanding", "diagnoses", "vaccinations", "inventory", "stock-movements", "discrepancies", "workload", "patient-volume", "queue", "allocations"} {
+	for _, name := range []string{"no-shows", "refunds", "outstanding", "diagnoses", "vaccinations", "workload", "patient-volume", "queue", "allocations"} {
 		for _, format := range []string{"pdf", "docx", "xlsx"} {
 			w := h.call("staff", "GET", "reports/export?format="+format+"&report="+name+"&from=2026-10-06&to=2026-10-06", nil)
 			if w.Code != 200 {

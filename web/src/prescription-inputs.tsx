@@ -1,6 +1,6 @@
 import { emptyDataText } from "./i18n";
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Pill, Pipette, Trash2 } from "lucide-react";
 import { type Row } from "./api";
 import { useApp } from "./ui";
 import { medicineName, medicineDoseText } from "./prescription-labels";
@@ -46,7 +46,10 @@ export function MedicineDosePicker({
     <>
       <div className="wide prescription-columns">
         <section className="prescription-list">
-          <h3>{ar ? "الأدوية" : "Medicines"}</h3>
+          <h3 className="prescription-list-heading">
+            <Pill size={18} aria-hidden="true" />
+            <span>{ar ? "الأدوية" : "Medicines"}</span>
+          </h3>
           <div className="prescription-options">
             {all.map((m) => (
               <button
@@ -67,7 +70,10 @@ export function MedicineDosePicker({
           </div>
         </section>
         <section className="prescription-list">
-          <h3>{ar ? "الجرعات" : "Doses"}</h3>
+          <h3 className="prescription-list-heading">
+            <Pipette size={18} aria-hidden="true" />
+            <span>{ar ? "الجرعات" : "Doses"}</span>
+          </h3>
           <div className="prescription-options">
             {!chosen ? (
               <p data-empty-state="true" className="muted">

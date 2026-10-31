@@ -35,12 +35,6 @@ func CanonicalDataResource(ctx context.Context, q AccessQueryer, r DataResource)
 		r.ApplicationID = "clinical"
 	case "record", "test-order":
 		r.ApplicationID = "clinical"
-	case "lot":
-		r.ApplicationID = "stock-receipts"
-	case "container":
-		r.ApplicationID = "containers"
-	case "discrepancy":
-		r.ApplicationID = "stock-reconciliation"
 	case "charge":
 		r.ApplicationID = "charges"
 	case "payment":
@@ -70,6 +64,13 @@ func CanonicalDataResource(ctx context.Context, q AccessQueryer, r DataResource)
 func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) error {
 	if r.ID == "" || r.ApplicationID == "" || (r.Key != "" && r.Type != "setting-item" && r.Type != "intake-item") {
 		return E("invalid_data_resource", 400)
+	}
+	if r.Type == "system-role" {
+		if r.ApplicationID != "roles" {
+			return E("invalid_data_resource", 400)
+		}
+		_, err := ReadSystemRole(ctx, q, r.ID)
+		return err
 	}
 	if r.Type == "certificate" {
 		if r.ApplicationID != "system-health" {
@@ -145,6 +146,10 @@ func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) 
 		if err != nil {
 			return resourceError(err)
 		}
+		workspace, err = ResolveSystemRoleID(ctx, q, r.ID)
+		if err != nil {
+			return err
+		}
 		owner := "team"
 		if portal == "guardian" {
 			owner = "guardians"
@@ -193,9 +198,7 @@ func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) 
 		"visit": {"visits", "visits"}, "intake": {"visits", "intake"},
 		"appointment": {"appointments", "appointments"}, "booking-request": {"booking_requests", "appointments"},
 		"test-order": {"test_orders", "clinical|results"}, "external-result": {"external_results", "results"},
-		"product": {"stock_products", "products"}, "lot": {"stock_lots", "stock-receipts|containers|stock-reconciliation|stock-movements"},
-		"container": {"stock_containers", "containers|stock-reconciliation|stock-movements"}, "discrepancy": {"stock_discrepancies", "stock-reconciliation"},
-		"charge": {"charges", "charges|payments"}, "payment": {"payments", "payments|refunds"}, "payment-report": {"payment_reports", "payments"},
+		"charge": {"charges", "charges|payments"}, "payment": {"payments", "payments|refunds"},
 		"register": {"register_sessions", "payments"}, "refund": {"refunds", "refunds"},
 		"thread": {"chat_threads", "chat"}, "message": {"messages", "chat"}, "attachment": {"attachments", "attachments"},
 		"print-template": {"print_templates", "print-templates"}, "policy": {"policies", "policies"}, "binding": {"bindings", "guardians"},
@@ -309,6 +312,10 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		if err != nil {
 			return err
 		}
+		workspace, err = ResolveSystemRoleID(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		app := "team"
 		if portal == "guardian" {
 			app = "guardians"
@@ -361,6 +368,8 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		}
 	case action == "access_role.update" || action == "access_role.delete":
 		add("roles", "role", resource)
+	case action == "system_role.update" || action == "system_role.delete":
+		add("roles", "system-role", resource)
 	case action == "patient.update" || action == "patient.guardian_demographics":
 		add("patients", "patient", resource)
 	case action == "patient.merge":
@@ -477,26 +486,11 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 				return nil, err
 			}
 		}
-	case strings.HasPrefix(action, "stock.containers."):
-		add("containers", "container", resource)
-	case strings.HasPrefix(action, "stock.lots."):
-		add("stock-receipts", "lot", resource)
-	case action == "stock.discrepancy.resolve":
-		add("stock-reconciliation", "discrepancy", resource)
-		add("containers", "container", text("containerId"))
-	case action == "stock.receive":
-		if err := queryIDs("SELECT id FROM stock_lots WHERE product_id=? AND lot_number=?", "stock-receipts", "lot", text("productId"), text("lotNumber")); err != nil {
-			return nil, err
-		}
-	case action == "vaccine.administer":
-		add("containers", "container", text("containerId"))
 	case action == "charge.adjust":
 		add("charges", "charge", resource)
 	case action == "payment.allocate":
 		add("payments", "payment", resource)
 		add("charges", "charge", text("chargeId"))
-	case action == "transfer.verify" || action == "transfer.reject":
-		add("payments", "payment-report", resource)
 	case action == "refund.approve" || action == "refund.reject" || action == "refund.execute":
 		add("refunds", "refund", resource)
 		if action == "refund.execute" {

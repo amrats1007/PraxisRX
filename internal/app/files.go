@@ -38,9 +38,9 @@ type Attachment struct {
 func (a *App) registerFiles() {
 	a.mux.Handle("POST /api/v1/staff/attachments/{id}/remove", a.Auth.Middleware("attachments.delete", a.removeResultAttachment))
 	for _, p := range []string{"staff", "guardian"} {
-		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.verify", a.attachments))
-		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload", a.upload))
-		downloadPermission := "attachments.upload|clinical.read|results.capture|chat.use|payments.verify"
+		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.read", a.attachments))
+		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|chat.create", a.upload))
+		downloadPermission := "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
 		a.mux.Handle("GET /api/v1/"+p+"/attachments/{id}", a.Auth.Middleware(downloadPermission, a.download))
 	}
 }
@@ -50,6 +50,23 @@ type sqlQuery interface {
 }
 
 func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
+	if user.Portal == "guardian" && user.ApplicationLevels != nil {
+		allowed := false
+		switch {
+		case record != "" || order != "":
+			allowed = guardianFeatureEnabled(user, "guardian-records")
+		case thread != "":
+			allowed = guardianFeatureEnabled(user, "guardian-chat")
+		default:
+			allowed = guardianFeatureEnabled(user, "guardian-chat", "guardian-payments", "guardian-records")
+			if len(attachmentIDs) == 0 {
+				allowed = guardianFeatureEnabled(user, "guardian-chat", "guardian-payments")
+			}
+		}
+		if !allowed {
+			return core.E("forbidden", 403)
+		}
+	}
 	if write && user.Portal == "guardian" && record != "" {
 		return core.E("forbidden", 403)
 	}
@@ -84,6 +101,18 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 			}
 		}
 	}
+	if user.Portal == "guardian" && record == "" && order == "" && thread == "" {
+		if len(attachmentIDs) != 1 || write {
+			return core.E("forbidden", 403)
+		}
+		var proof int
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports WHERE proof_id=?", attachmentIDs[0]).Scan(&proof); err != nil {
+			return err
+		}
+		if proof == 0 || !guardianFeatureEnabled(user, "guardian-payments") {
+			return core.E("forbidden", 403)
+		}
+	}
 	var n int
 	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM patients WHERE id=?", patient).Scan(&n); err != nil {
 		return err
@@ -92,14 +121,11 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		return core.E("not_found", 404)
 	}
 	if user.Portal == "guardian" {
-		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1", user.ID, patient).Scan(&n); err != nil {
+		if err := guardianAttachmentPatientScope(ctx, q, user.ID, patient); err != nil {
 			return err
 		}
-		if n != 1 {
-			return core.E("not_found", 404)
-		}
-	} else if !write && (owner != user.ID || !user.Can("attachments.upload")) && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) && !(thread != "" && core.CanAny(user, "chat.use|chat.create")) {
-		if len(attachmentIDs) != 1 || !core.CanAny(user, "payments.read|payments.verify") || record != "" || order != "" || thread != "" {
+	} else if !write && (owner != user.ID || !user.Can("attachments.upload")) && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) && !(core.PureThreadAttachment(patient, record, order, thread, "") && core.CanAny(user, "chat.use|chat.create")) {
+		if len(attachmentIDs) != 1 || !core.CanAny(user, "payments.read") || record != "" || order != "" || thread != "" {
 			return core.E("forbidden", 403)
 		}
 		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND f.thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=f.id)", attachmentIDs[0], patient).Scan(&n); err != nil {
@@ -176,8 +202,17 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 	}
 	if thread != "" {
 		var actual sql.NullString
-		if err := q.QueryRowContext(ctx, "SELECT patient_id FROM chat_threads WHERE id=?", thread).Scan(&actual); err != nil || !actual.Valid || actual.String != patient {
+		var originalGuardian string
+		if err := q.QueryRowContext(ctx, "SELECT patient_id,COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", thread).Scan(&actual, &originalGuardian); err != nil || !actual.Valid || actual.String != patient {
 			return core.E("not_found", 404)
+		}
+		if originalGuardian != "" {
+			if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM chat_members m JOIN users u ON u.id=m.user_id JOIN bindings b ON b.guardian_id=u.id WHERE m.thread_id=? AND u.id=? AND u.portal='guardian' AND u.active=1 AND b.patient_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>''`, thread, originalGuardian, patient).Scan(&n); err != nil {
+				return err
+			}
+			if n < 1 {
+				return core.E("not_found", 404)
+			}
 		}
 		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM chat_members WHERE thread_id=? AND user_id=?", thread, user.ID).Scan(&n); err != nil {
 			return err
@@ -220,6 +255,10 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 		if err = tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM patients WHERE id=?`, patient).Scan(&exists); err == nil && exists == 0 {
 			err = core.E("not_found", 404)
 		}
+	} else if user.Portal == "guardian" && thread == "" {
+		// A mixed attachment list authorizes the patient here and each returned
+		// file's feature below. A records-only reader cannot read standalone files.
+		err = guardianAttachmentPatientScope(r.Context(), tx, user.ID, patient)
 	} else {
 		err = a.fileScope(r.Context(), tx, user, patient, "", "", thread, user.ID, false)
 	}
@@ -409,6 +448,11 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
+	pureThread := core.PureThreadAttachment(patient, record, order, thread, external)
+	if user.Portal == "staff" && !user.Can("attachments.upload") && !pureThread {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
 	if external != "" {
 		if err := a.externalFileScope(r.Context(), a.Engine.DB, user, patient, external, true); err != nil {
 			core.Fail(w, r, err)
@@ -418,6 +462,13 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, record, order, thread, user.ID, true); err != nil {
 		core.Fail(w, r, err)
 		return
+	}
+	var originalGuardian string
+	if pureThread {
+		if err := a.Engine.DB.QueryRowContext(r.Context(), "SELECT COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", thread).Scan(&originalGuardian); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
 	}
 	name := strings.Map(func(ch rune) rune {
 		if unicode.IsControl(ch) {
@@ -440,6 +491,15 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		action, resource = "external.attachment", external
 	}
 	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		if pureThread {
+			var currentGuardian string
+			if err := tx.QueryRowContext(r.Context(), "SELECT COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", thread).Scan(&currentGuardian); err != nil {
+				return core.E("not_found", 404)
+			}
+			if currentGuardian != originalGuardian {
+				return core.E("chat_review_required", 409)
+			}
+		}
 		var previous, externalPatient, externalID string
 		err := tx.QueryRowContext(r.Context(), `SELECT json_extract(c.response,'$.id'),f.patient_id,ef.external_result_id FROM commands c JOIN attachments f ON f.id=json_extract(c.response,'$.id') JOIN external_result_files ef ON ef.attachment_id=f.id WHERE c.actor_id=? AND c.command_key=?`, user.ID, core.Key(r)).Scan(&previous, &externalPatient, &externalID)
 		if err != nil && err != sql.ErrNoRows {
@@ -458,6 +518,9 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		return a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true)
 	})
 	commandBody := map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "externalResultId": external, "hash": hash, "name": name, "reason": reason}
+	if pureThread {
+		commandBody["guardianId"] = originalGuardian
+	}
 	if resultVisit != "" {
 		commandBody["resultVisitId"] = resultVisit
 	}

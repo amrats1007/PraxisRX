@@ -14,7 +14,6 @@ type ReceptionReadiness struct {
 	// Retained for historical clients; new operational projections omit these fields.
 	Settled            *bool                         `json:"settled,omitempty"`
 	Reason             string                        `json:"reason,omitempty"`
-	HasPendingTransfer bool                          `json:"hasPendingTransfer,omitempty"`
 	Payment            *clinic.VisitPaymentReadiness `json:"payment,omitempty"`
 }
 

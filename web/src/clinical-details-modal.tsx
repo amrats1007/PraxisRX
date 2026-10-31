@@ -14,7 +14,7 @@ export function ClinicalDetailsModal({
   return (
     <Modal
       {...props}
-      className={`clinical-summary-dialog clinical-details-dialog${className ? ` ${className}` : ""}`}
+      className={`clinical-summary-dialog clinical-details-dialog clinical-details-content${className ? ` ${className}` : ""}`}
       footer={
         footer ??
         (closeAction ? (

@@ -877,15 +877,13 @@ function GrowthMeasurement({
               {ar ? "تعديل على المنحنى" : "Edit on chart"}
             </button>
           )}
-          <span>
-            {chartEditing && allowed && !busy
-              ? ar
+          {chartEditing && allowed && !busy && (
+            <span>
+              {ar
                 ? "اضغط على المنحنى لمعاينة قيمة جديدة؛ لن تُحفظ إلا بعد الضغط على حفظ القياس."
-                : "Click the chart to preview a new value, then save the measurement."
-              : ar
-                ? "اختر نقطة أو صفًا لعرض تفاصيل القياس."
-                : "Select a point or a row to inspect its measurement."}
-          </span>
+                : "Click the chart to preview a new value, then save the measurement."}
+            </span>
+          )}
         </div>
       </div>
       {!supported && visit ? (

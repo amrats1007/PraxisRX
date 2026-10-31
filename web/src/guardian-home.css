@@ -85,6 +85,9 @@
   gap: 24px;
   align-items: start;
 }
+.guardian-home-columns > .card:only-child {
+  grid-column: 1 / -1;
+}
 .guardian-home .card {
   min-width: 0;
   margin: 0;

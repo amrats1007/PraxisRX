@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"strings"
 
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/measurements"
@@ -29,11 +28,6 @@ func validateSetting(key string, raw json.RawMessage) bool {
 	case "schedule":
 		var c config.Schedule
 		return strictSetting(raw, &c) && c.Validate() == nil
-	case "stock":
-		var s struct {
-			NearExpiryDays int `json:"nearExpiryDays"`
-		}
-		return strictSetting(raw, &s) && s.NearExpiryDays >= 1 && s.NearExpiryDays <= 365
 	case "clinicalMasterData":
 		var m config.ClinicalMasters
 		return strictSetting(raw, &m) && m.Valid()
@@ -46,27 +40,6 @@ func validateSetting(key string, raw json.RawMessage) bool {
 	case "registrationSources":
 		_, err := config.ParseRegistrationSources(raw)
 		return err == nil
-	case "paymentChannels":
-		var a []struct {
-			ID           string `json:"id"`
-			Type         string `json:"type"`
-			Label        string `json:"label"`
-			Account      string `json:"account"`
-			Beneficiary  string `json:"beneficiary"`
-			Instructions string `json:"instructions"`
-			Enabled      bool   `json:"enabled"`
-		}
-		if !strictSetting(raw, &a) {
-			return false
-		}
-		seen := map[string]bool{}
-		for _, v := range a {
-			if strings.TrimSpace(v.ID) == "" || seen[v.ID] || strings.TrimSpace(v.Label) == "" || strings.TrimSpace(v.Account) == "" || strings.TrimSpace(v.Beneficiary) == "" {
-				return false
-			}
-			seen[v.ID] = true
-		}
-		return true
 	case "security":
 		var v map[string]any
 		if !strictSetting(raw, &v) {
@@ -95,12 +68,6 @@ func validateSetting(key string, raw json.RawMessage) bool {
 			R2Enabled       bool   `json:"r2Enabled"`
 		}
 		return strictSetting(raw, &v) && v.IntervalMinutes == 15 && !v.R2Enabled
-	case "refundPolicy":
-		var v struct {
-			RequireSeparateApprover bool   `json:"requireSeparateApprover"`
-			Instructions            string `json:"instructions"`
-		}
-		return strictSetting(raw, &v) && len(v.Instructions) <= 20000
 	default:
 		return false
 	}

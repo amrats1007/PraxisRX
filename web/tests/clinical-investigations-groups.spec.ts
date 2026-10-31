@@ -500,11 +500,16 @@ for (const lang of ["ar", "en"] as const)
       const resultText = await saved
         .locator(".clinical-result-text")
         .boundingBox();
-      expect(
-        Math.abs(
-          label!.y + label!.height / 2 - resultText!.y - resultText!.height / 2,
-        ),
-      ).toBeLessThanOrEqual(1);
+      expect(label!.y + label!.height).toBeLessThanOrEqual(resultText!.y);
+      const attachmentLabel = await attachments
+        .locator(":scope > strong")
+        .boundingBox();
+      const attachmentField = await attachments
+        .locator(".clinical-saved-test-attachment-content")
+        .boundingBox();
+      expect(attachmentLabel!.y + attachmentLabel!.height).toBeLessThanOrEqual(
+        attachmentField!.y,
+      );
       await saved
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();

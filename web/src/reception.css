@@ -1177,8 +1177,7 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
 .reception-counts [data-readiness="outstanding"],
 .reception-counts [data-readiness="unavailable"],
 .reception-counts [data-readiness="incomplete"],
-.reception-counts [data-readiness="not_started"],
-.reception-counts [data-readiness="transfer_pending"] {
+.reception-counts [data-readiness="not_started"] {
   background: var(--warning-bg);
   color: var(--warning-text);
 }

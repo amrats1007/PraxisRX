@@ -1,5 +1,6 @@
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
+import { emptyValueProps } from "./empty-value";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
 import { ConfiguredVaccination } from "./vaccination-documentation";
@@ -186,7 +187,9 @@ export function ProfileSummary({
       return separateHistoryLabels ? (
         <div className="medical-history-summary-field" key={field.id}>
           <strong>{label}</strong>
-          <p dir="auto">{answer}</p>
+          <p dir="auto" {...emptyValueProps(answer, lang)}>
+            {answer}
+          </p>
         </div>
       ) : (
         <p key={field.id}>

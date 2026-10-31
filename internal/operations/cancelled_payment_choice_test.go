@@ -34,14 +34,14 @@ func TestCancelledVisitPaymentChoiceSavesWithoutRestoringOrChangingRoomHistory(t
 				t.Fatal(err)
 			}
 			path := "visits/" + id + "/payment-choice"
-			body := fmt.Sprintf(`{"version":%d,"paymentMode":"transfer","transferType":"wallet"}`, version)
+			body := fmt.Sprintf(`{"version":%d,"paymentMode":"cash"}`, version)
 			for i := 0; i < 2; i++ {
 				code, out = bookingCallAs(h, actor, "POST", path, body, "cancelled-method")
 				if code != 200 {
 					t.Fatal("cancelled method save/replay failed", code, out)
 				}
 				saved := out["data"].(map[string]any)
-				if saved["status"] != "cancelled" || saved["version"] != float64(version+1) || saved["paymentMode"] != "transfer" || saved["transferType"] != "wallet" {
+				if saved["status"] != "cancelled" || saved["version"] != float64(version+1) || saved["paymentMode"] != "cash" || saved["transferType"] != "" {
 					t.Fatal("method edit lost cancellation or replay changed version", saved)
 				}
 				for _, field := range protectedVisitFields {
@@ -60,14 +60,14 @@ func TestCancelledVisitPaymentChoiceSavesWithoutRestoringOrChangingRoomHistory(t
 			}
 			var reason, afterSessions, mode, transfer string
 			var savedVersion int
-			if err := h.db.QueryRow(`SELECT v.cancellation_reason,v.version,c.payment_mode,c.transfer_type FROM visits v JOIN appointment_payment_choices c ON c.appointment_id=v.appointment_id WHERE v.id=?`, id).Scan(&reason, &savedVersion, &mode, &transfer); err != nil || reason != "Temporary absence" || savedVersion != version+1 || mode != "transfer" || transfer != "wallet" {
+			if err := h.db.QueryRow(`SELECT v.cancellation_reason,v.version,c.payment_mode,c.transfer_type FROM visits v JOIN appointment_payment_choices c ON c.appointment_id=v.appointment_id WHERE v.id=?`, id).Scan(&reason, &savedVersion, &mode, &transfer); err != nil || reason != "Temporary absence" || savedVersion != version+1 || mode != "cash" || transfer != "" {
 				t.Fatal("save or rejected retry changed cancellation/payment", reason, savedVersion, mode, transfer, err)
 			}
 			if err := h.db.QueryRow(`SELECT COALESCE(group_concat(id||':'||entered_at||':'||COALESCE(exited_at,'')), '') FROM room_sessions WHERE visit_id=?`, id).Scan(&afterSessions); err != nil || afterSessions != beforeSessions {
 				t.Fatal("method edit changed room history", err)
 			}
 			code, out = registrationCall(t, h, "GET", "reception/visits/"+id+"/preparation", "", "", "queue.manage")
-			if code != 200 || out["data"].(map[string]any)["visit"].(map[string]any)["transferType"] != "wallet" {
+			if code != 200 || out["data"].(map[string]any)["visit"].(map[string]any)["paymentMode"] != "cash" {
 				t.Fatal("saved method cannot be read after reopening", code, out)
 			}
 			for _, table := range []string{"charges", "payments", "payment_reports", "appointment_advances"} {

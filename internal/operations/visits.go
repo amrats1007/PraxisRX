@@ -882,7 +882,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	c, d := core.Time(opStart), core.Time(opNext)
 	out := map[string]any{"day": operatingDay, "serverNow": core.Time(day), "nextDayAt": d}
-	showFinancials := !workdayView && canAny(core.ActorFrom(ctx), "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read")
+	showFinancials := !workdayView && receptionFinancialRead(core.ActorFrom(ctx))
 	for _, query := range []struct {
 		Key, SQL string
 		Args     []any

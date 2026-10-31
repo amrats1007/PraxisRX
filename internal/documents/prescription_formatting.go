@@ -7,13 +7,14 @@ import (
 )
 
 type PrescriptionStyle struct {
-	MedicineLanguage string            `json:"medicineLanguage,omitempty"`
-	DoseLanguage     string            `json:"doseLanguage,omitempty"`
-	MedicineSpacing  float64           `json:"medicineSpacing"`
-	DetailsOnNewLine bool              `json:"detailsOnNewLine"`
-	Marker           string            `json:"marker"`
-	Separator        string            `json:"separator"`
-	Flow             *PrescriptionFlow `json:"flow,omitempty"`
+	MedicineLanguage string                 `json:"medicineLanguage,omitempty"`
+	DoseLanguage     string                 `json:"doseLanguage,omitempty"`
+	MedicineSpacing  float64                `json:"medicineSpacing"`
+	DetailsOnNewLine bool                   `json:"detailsOnNewLine"`
+	Marker           string                 `json:"marker"`
+	Separator        string                 `json:"separator"`
+	Flow             *PrescriptionFlow      `json:"flow,omitempty"`
+	Tests            *PrescriptionTestStyle `json:"tests,omitempty"`
 }
 
 // Resolve unspecified print languages for this request without changing the
@@ -75,6 +76,11 @@ func (m *PrescriptionMedicine) UnmarshalJSON(data []byte) error {
 }
 
 func (s PrescriptionStyle) validate() error {
+	if s.Tests != nil {
+		if err := s.Tests.validate(); err != nil {
+			return err
+		}
+	}
 	for _, language := range []string{s.MedicineLanguage, s.DoseLanguage} {
 		switch language {
 		case "", "ar", "en":

@@ -181,7 +181,7 @@ type versionInput struct {
 
 func (s *Service) settings(ctx context.Context, q queryer) (map[string]any, error) {
 	out := map[string]any{}
-	items, err := rows(ctx, q, "SELECT key,value FROM settings WHERE key IN ('clinic','schedule','vitals','paymentChannels','refundPolicy','stock')")
+	items, err := rows(ctx, q, "SELECT key,value FROM settings WHERE key IN ('clinic','schedule','vitals')")
 	if err != nil {
 		return nil, err
 	}

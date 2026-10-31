@@ -42,68 +42,64 @@ export function GrowthOverview({
             aria-pressed={metric === item.metric}
             onClick={() => onMetric(item.metric)}
           >
-            <span className="growth-overview-card-heading">
-              <strong>{measurement[lang]}</strong>
-              {!visit && (
-                <span className="growth-overview-source">
-                  {ar ? "آخر قياس محفوظ" : "Latest saved"}
+            <span className="growth-overview-current">
+              <span className="growth-overview-card-heading">
+                <strong>{measurement[lang]}</strong>
+              </span>
+              {item.current ? (
+                <>
+                  <bdi className="growth-overview-value">
+                    <span className="growth-saved-value">
+                      {item.current.value}
+                    </span>
+                    <span className="growth-overview-unit">{unit}</span>
+                  </bdi>
+                  <span className="growth-overview-metadata">
+                    <span>
+                      {ar ? "العمر" : "Age"}:{" "}
+                      {growthAgeText(item.current.age, lang)}
+                      {item.metric === "height"
+                        ? ` · ${item.current.posture === "standing" ? (ar ? "واقف" : "Standing") : item.current.posture === "recumbent" ? (ar ? "مستلقي" : "Lying") : ar ? "الوضعية غير مسجلة" : "Posture not recorded"}`
+                        : ""}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <span className="growth-overview-missing">
+                  {item.unavailable
+                    ? ar
+                      ? "القياس المسجل غير قابل للعرض"
+                      : "Recorded measurement unavailable"
+                    : visit
+                      ? ar
+                        ? "غير مسجل في هذه الزيارة"
+                        : "Not recorded for this visit"
+                      : ar
+                        ? "لا يوجد قياس محفوظ"
+                        : "No saved measurement"}
                 </span>
               )}
             </span>
-            {item.current ? (
-              <>
-                <bdi className="growth-overview-value">
-                  <span className="growth-saved-value">
-                    {item.current.value}
-                  </span>
-                  <span className="growth-overview-unit">{unit}</span>
-                </bdi>
-                <span className="growth-overview-metadata">
+            {item.current &&
+              (item.previous && item.difference !== null ? (
+                <span className="growth-overview-comparison">
                   <span>
-                    {ar ? "العمر" : "Age"}:{" "}
-                    {growthAgeText(item.current.age, lang)}
-                    {item.metric === "height"
-                      ? ` · ${item.current.posture === "standing" ? (ar ? "واقف" : "Standing") : item.current.posture === "recumbent" ? (ar ? "مستلقي" : "Lying") : ar ? "الوضعية غير مسجلة" : "Posture not recorded"}`
-                      : ""}
+                    {ar ? "التغير عن القياس السابق" : "Change since previous"}
+                  </span>{" "}
+                  <span>
+                    <bdi dir="ltr">{signedValue.format(item.difference)}</bdi>{" "}
+                    {unit}
+                    {" · "}
+                    <bdi>{item.elapsedDays}</bdi> {ar ? "يومًا" : "days"}
                   </span>
                 </span>
-                {item.previous && item.difference !== null ? (
-                  <span className="growth-overview-comparison">
-                    <span>
-                      {ar
-                        ? "التغير عن القياس السابق:"
-                        : "Change since previous:"}
-                    </span>{" "}
-                    <span>
-                      <bdi dir="ltr">{signedValue.format(item.difference)}</bdi>{" "}
-                      {unit}
-                      {" · "}
-                      <bdi>{item.elapsedDays}</bdi> {ar ? "يومًا" : "days"}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="growth-overview-empty-comparison">
-                    {ar
-                      ? "لا يوجد قياس سابق قابل للمقارنة"
-                      : "No earlier comparable measurement"}
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="growth-overview-missing">
-                {item.unavailable
-                  ? ar
-                    ? "القياس المسجل غير قابل للعرض"
-                    : "Recorded measurement unavailable"
-                  : visit
-                    ? ar
-                      ? "غير مسجل في هذه الزيارة"
-                      : "Not recorded for this visit"
-                    : ar
-                      ? "لا يوجد قياس محفوظ"
-                      : "No saved measurement"}
-              </span>
-            )}
+              ) : (
+                <span className="growth-overview-empty-comparison">
+                  {ar
+                    ? "لا يوجد قياس سابق قابل للمقارنة"
+                    : "No earlier comparable measurement"}
+                </span>
+              ))}
           </button>
         );
       })}

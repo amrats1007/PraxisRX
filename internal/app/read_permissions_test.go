@@ -14,7 +14,6 @@ func TestReadOnlyEventVisibilityStaysInsideResource(t *testing.T) {
 		permission, action string
 	}{
 		{"results.read", "test.result"}, {"results.read", "external.capture"},
-		{"stock.read", "stock.receive"},
 		{"payments.read", "payment.cash"}, {"refunds.read", "refund.request"},
 		{"appointments.read", "appointment.book"}, {"visits.read", "visit.update"},
 		{"settings.read", "settings.update"},
@@ -26,6 +25,12 @@ func TestReadOnlyEventVisibilityStaysInsideResource(t *testing.T) {
 		private, visible, err := a.projectEvent(context.Background(), actor, "other", Event{Action: "record.update", Resource: "private-record"})
 		if err != nil || visible && private.Resource == "private-record" {
 			t.Fatalf("%s acquired clinical record visibility", tc.permission)
+		}
+	}
+	for _, permissions := range [][]string{{"stock.read"}, {"*"}} {
+		actor := core.Actor{ID: "reader", Portal: "staff", Permissions: permissions}
+		if _, visible, err := a.projectEvent(t.Context(), actor, actor.ID, Event{Action: "stock.receive", Resource: "retired-stock"}); err != nil || visible {
+			t.Fatalf("retired stock event is visible to %v: %v %v", permissions, visible, err)
 		}
 	}
 }

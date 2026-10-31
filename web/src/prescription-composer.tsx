@@ -1,12 +1,13 @@
 import { useOperationFeedback } from "./operation-feedback";
 import { useEffect, useId, useRef, useState } from "react";
 import { Printer } from "lucide-react";
-import { api, parse, download, type Row } from "./api";
+import { api, parse, download, applicationScopeHeaders, type Row } from "./api";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { useApplicationGate } from "./application-access";
 import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import { MedicineDosePicker } from "./prescription-inputs";
+import { PrescriptionTestPicker } from "./prescription-test-picker";
 import "./prescription.css";
 import { withDataLoading } from "./data-loading";
 import { useDataLock, DataLockControl } from "./data-lock";
@@ -96,6 +97,25 @@ function PrescriptionEditor({
   );
   const body = parse(current?.body) || {},
     key = `${patientId}|${visitId || "history"}|prescription|${current?.id || "new"}`;
+  const prescriptionVisitId = current ? current.visitId : visitId;
+  const prescriptionPatientId = current?.patientId || patientId;
+  const mayReadOrders =
+    hasPermission(actor, "clinical.read") ||
+    hasPermission(actor, "clinical.create") ||
+    hasPermission(actor, "clinical.write") ||
+    hasPermission(actor, "results.capture");
+  const orders = useResource<Row[]>(
+    mayReadOrders && prescriptionVisitId
+      ? `/staff/test-orders?patientId=${encodeURIComponent(prescriptionPatientId)}&visitId=${encodeURIComponent(prescriptionVisitId)}`
+      : null,
+    "all",
+  );
+  const visitTests = (orders.data || []).filter(
+    (test) =>
+      test.visitId === prescriptionVisitId &&
+      (test.status === "ordered" || test.status === "resulted") &&
+      !test.restricted,
+  );
   const cached = drafts.current[key];
   const [medicines, setMedicines] = useState<Row[]>(
       (cached?.medicines || body.medicines || []).filter(
@@ -106,6 +126,10 @@ function PrescriptionEditor({
   const [instructions, setInstructions] = useState(
     cached?.fields?.instructions ?? body.instructions ?? "",
   );
+  const [selectedTestOrderIds, setSelectedTestOrderIds] = useState<
+    string[] | undefined
+  >(cached?.selectedTestOrderIds ?? body.selectedTestOrderIds);
+  const selectedTestsRef = useRef(selectedTestOrderIds);
   const [templateId, setTemplateId] = useState(body.templateId || ""),
     [ready, setReady] = useState("");
   const [busy, setBusy] = useState(false),
@@ -144,13 +168,18 @@ function PrescriptionEditor({
     template?.id,
     template?.version,
     values,
+    selectedTestOrderIds,
     lang,
   ]);
   const retain = (
     next: Row[],
     fields: Row = drafts.current[key]?.fields || { instructions },
   ) => {
-    drafts.current[key] = { fields, medicines: next };
+    drafts.current[key] = {
+      fields,
+      medicines: next,
+      selectedTestOrderIds: selectedTestsRef.current,
+    };
     setArtifact(null);
     setPrintURL("");
   };
@@ -178,6 +207,7 @@ function PrescriptionEditor({
     printing.current = true;
     setBusy(true);
     setError("");
+    const scopeHeaders = applicationScopeHeaders();
     try {
       const item = await api(`/staff/records/${current!.id}/print`, "POST", {
         templateId,
@@ -190,6 +220,7 @@ function PrescriptionEditor({
           {
             credentials: "include",
             cache: "no-store",
+            headers: scopeHeaders,
           },
         );
         if (!response.ok)
@@ -215,6 +246,7 @@ function PrescriptionEditor({
           </p>
         )}
         <State resource={catalog}>{null}</State>
+        <State resource={orders}>{null}</State>
         <CommandForm
           actionControls={current && <DataLockControl lock={lock} />}
           recordClosed={lock.state?.closed}
@@ -226,6 +258,11 @@ function PrescriptionEditor({
             medicineRef.current = savedMedicines;
             setMedicines(savedMedicines);
             setInstructions(body.instructions || "");
+            selectedTestsRef.current = body.selectedTestOrderIds;
+            setSelectedTestOrderIds(body.selectedTestOrderIds);
+            setEditing(false);
+            setArtifact(null);
+            setPrintURL("");
             setTemplateId(body.templateId || "");
           }}
           formId={formId}
@@ -242,6 +279,8 @@ function PrescriptionEditor({
             ) ||
             catalog.loading ||
             !!catalog.error ||
+            orders.loading ||
+            !!orders.error ||
             !online ||
             busy
           }
@@ -260,6 +299,13 @@ function PrescriptionEditor({
               ...body,
               medicines: medicineRef.current,
               instructions: v.instructions,
+              ...(mayReadOrders
+                ? {
+                    selectedTestOrderIds:
+                      selectedTestsRef.current ??
+                      visitTests.map((test) => test.id),
+                  }
+                : {}),
               templateId,
             };
             const result = await api(
@@ -288,6 +334,18 @@ function PrescriptionEditor({
             medicines={medicines}
             onChange={update}
           />
+          {mayReadOrders && !orders.loading && !orders.error && (
+            <PrescriptionTestPicker
+              tests={visitTests}
+              selectedTestOrderIds={selectedTestOrderIds}
+              onChange={(ids) => {
+                selectedTestsRef.current = ids;
+                setSelectedTestOrderIds(ids);
+                setEditing(true);
+                retain(medicineRef.current);
+              }}
+            />
+          )}
           <Field
             name="instructions"
             label={
@@ -376,6 +434,13 @@ function PrescriptionEditor({
               template={template}
               values={values}
               medicines={medicines}
+              testContext={
+                parse(template?.body)?.prescriptionStyle?.tests
+                  ? current
+                    ? { recordId: current.id, selectedTestOrderIds }
+                    : { patientId, visitId, selectedTestOrderIds }
+                  : undefined
+              }
               previewKey={previewKey}
               onReady={setReady}
             />

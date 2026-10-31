@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-const paymentProofRead = "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
+const paymentProofRead = "payments.record|refunds.request|refunds.approve|refunds.execute"
 
 // Proof readers intersect the claimed and stored permission in the same read snapshot.
-func (s *Service) proofSnapshot(ctx context.Context, permissions string) (*sql.Tx, error) {
+func (s *Service) proofSnapshot(ctx context.Context, permissions string, applications ...string) (*sql.Tx, error) {
 	tx, err := s.E.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -24,6 +24,24 @@ func (s *Service) proofSnapshot(ctx context.Context, permissions string) (*sql.T
 	err = tx.QueryRowContext(ctx, `SELECT portal,permissions,active,must_change FROM users WHERE id=?`, a.ID).Scan(&current.Portal, &raw, &active, &restricted)
 	if err == nil && (a.Portal != "staff" || current.Portal != "staff" || active != 1 || restricted != 0 || a.Restricted || json.Unmarshal([]byte(raw), &current.Permissions) != nil) {
 		err = core.E("forbidden", 403)
+	}
+	if err == nil {
+		err = core.ApplyApplicationAccess(ctx, tx, &current)
+	}
+	if err == nil && a.ApplicationScope != "" {
+		current, err = core.ScopeActor(current, a.ApplicationScope)
+	}
+	if err == nil {
+		for _, app := range applications {
+			for _, actor := range []core.Actor{a, current} {
+				if err = core.RequireApplicationLevel(actor, app, 1); err != nil {
+					break
+				}
+			}
+			if err != nil {
+				break
+			}
+		}
 	}
 	permitted := false
 	for _, p := range strings.Split(core.ReadPermissionEntry(permissions), "|") {
@@ -90,29 +108,5 @@ func (s *Service) registerProof(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 	// Legacy register sessions have no version column. Immutable ID and open/close audit are the real contract.
 	out, err := one(r.Context(), tx, `SELECT id,opened_by,opening_minor,opened_at,closed_by,closed_at,counted_minor,reason FROM register_sessions WHERE id=?`, r.PathValue("id"))
-	core.Handle(w, r, out, err)
-}
-func (s *Service) bookingReportProof(w http.ResponseWriter, r *http.Request) {
-	tx, err := s.proofSnapshot(r.Context(), "payments.record|payments.verify")
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	defer tx.Rollback()
-	appointment, patient := r.URL.Query().Get("appointmentId"), r.URL.Query().Get("patientId")
-	if patient == "" {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
-	}
-	var actual string
-	err = tx.QueryRowContext(r.Context(), `SELECT patient_id FROM appointments WHERE id=?`, appointment).Scan(&actual)
-	if err == sql.ErrNoRows || err == nil && actual != patient {
-		err = core.E("not_found", 404)
-	}
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	out, err := pageRows(w, r, tx, `SELECT p.*,l.appointment_id FROM payment_reports p JOIN appointment_transfer_reports l ON l.report_id=p.id WHERE l.appointment_id=? AND p.patient_id=? ORDER BY p.created_at DESC,p.id DESC`, appointment, patient)
 	core.Handle(w, r, out, err)
 }

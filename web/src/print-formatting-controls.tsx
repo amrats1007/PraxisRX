@@ -2,6 +2,7 @@ import { fieldPlaceholder } from "./field-placeholder";
 import { type Row } from "./api";
 import { useApp } from "./ui";
 import { FileText, Move, Pill, Ruler } from "lucide-react";
+import { PrintTestControls } from "./print-test-controls";
 
 export function newPrescriptionLayout(): Row {
   return {
@@ -290,6 +291,7 @@ export function PrintFormattingControls({
           </label>
         </div>
       </section>
+      <PrintTestControls layout={layout} onChange={onChange} />
       <section className="print-format-section">
         <h3>
           <FileText size={19} aria-hidden="true" />

@@ -239,23 +239,6 @@ func (s *Service) ReleaseAppointmentAdvancesTx(ctx context.Context, tx *sql.Tx, 
 			return err
 		}
 	}
-	reports, err := rows(ctx, tx, `SELECT report_id,version FROM appointment_transfer_reports WHERE appointment_id=? AND state='linked'`, appointment)
-	if err != nil {
-		return err
-	}
-	for _, report := range reports {
-		id := report["reportId"].(string)
-		version := report["version"].(int64)
-		if _, err = tx.ExecContext(ctx, `UPDATE appointment_transfer_reports SET state='released',version=version+1,updated_at=?,reason=?,actor_id=? WHERE report_id=? AND version=?`, s.stamp(), reason, core.ActorFrom(ctx).ID, id, version); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO appointment_transfer_history(id,report_id,version,state,actor_id,created_at,reason) VALUES(?,?,?,'released',?,?,?)`, core.ID(), id, version+1, core.ActorFrom(ctx).ID, s.stamp(), reason); err != nil {
-			return err
-		}
-	}
-	if len(reports) > 0 {
-		return s.advanceEventTx(ctx, tx, appointment)
-	}
 	return nil
 }
 
@@ -330,75 +313,17 @@ func (s *Service) reconcileAllocatedAdvancesTx(ctx context.Context, tx *sql.Tx, 
 	return nil
 }
 
-func appointmentReportIdentity(ctx context.Context, q queryer, appointment, patient, visit string) error {
-	var original string
-	if err := q.QueryRowContext(ctx, `SELECT patient_id FROM appointments WHERE id=?`, appointment).Scan(&original); errors.Is(err, sql.ErrNoRows) {
-		return core.E("not_found", 404)
-	} else if err != nil {
-		return err
-	}
-	if original != patient {
-		return core.E("appointment_mismatch", 400)
-	}
-	if visit != "" {
-		var matches int
-		if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM visits WHERE id=? AND appointment_id=? AND patient_id=?`, visit, appointment, patient).Scan(&matches); err != nil {
-			return err
-		}
-		if matches != 1 {
-			return core.E("appointment_mismatch", 400)
-		}
-	}
-	return nil
-}
-func (s *Service) linkAppointmentReportTx(ctx context.Context, tx *sql.Tx, report, appointment string) error {
-	actor := core.ActorFrom(ctx).ID
-	stamp := s.stamp()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO appointment_transfer_reports(report_id,appointment_id,state,actor_id,created_at,updated_at,reason) VALUES(?,?,'linked',?,?,?,'Staff booking transfer report')`, report, appointment, actor, stamp, stamp); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO appointment_transfer_history(id,report_id,version,state,actor_id,created_at,reason) VALUES(?,?,1,'linked',?,?,'Staff booking transfer report')`, core.ID(), report, actor, stamp); err != nil {
-		return err
-	}
-	return s.advanceEventTx(ctx, tx, appointment)
-}
-func (s *Service) applyVerifiedAppointmentReportTx(ctx context.Context, tx *sql.Tx, report, payment string, amount int64) error {
-	var appointment, state, status, visit string
-	err := tx.QueryRowContext(ctx, `SELECT l.appointment_id,l.state,a.status,COALESCE((SELECT v.id FROM visits v WHERE v.appointment_id=a.id ORDER BY v.created_at DESC,v.id DESC LIMIT 1),'') FROM appointment_transfer_reports l JOIN appointments a ON a.id=l.appointment_id WHERE l.report_id=?`, report).Scan(&appointment, &state, &status, &visit)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if state == "released" || status == "cancelled" {
-		return s.advanceEventTx(ctx, tx, appointment)
-	}
-	if _, err = s.holdAdvanceTx(ctx, tx, appointment, payment, amount, "Verified linked transfer "+report); err != nil {
-		return err
-	}
-	if visit != "" {
-		return s.ApplyAppointmentAdvancesTx(ctx, tx, appointment, visit)
-	}
-	return nil
-}
-
 type AppointmentFunding struct {
-	Status             string `json:"status"`
-	HasPendingTransfer bool   `json:"hasPendingTransfer"`
-	QuotedMinor        *int64 `json:"quotedMinor,omitempty"`
-	HeldMinor          *int64 `json:"heldMinor,omitempty"`
-	OutstandingMinor   *int64 `json:"outstandingMinor,omitempty"`
+	Status           string `json:"status"`
+	QuotedMinor      *int64 `json:"quotedMinor,omitempty"`
+	HeldMinor        *int64 `json:"heldMinor,omitempty"`
+	OutstandingMinor *int64 `json:"outstandingMinor,omitempty"`
 }
 
 func (s *Service) AppointmentFundingTx(ctx context.Context, tx *sql.Tx, appointment string, details bool) (AppointmentFunding, error) {
 	var out AppointmentFunding
 	var quote, held int64
 	err := tx.QueryRowContext(ctx, `SELECT price_minor,COALESCE((SELECT SUM(amount_minor) FROM appointment_advances WHERE appointment_id=appointments.id AND state='held'),0) FROM appointments WHERE id=?`, appointment).Scan(&quote, &held)
-	if err != nil {
-		return out, err
-	}
-	out.HasPendingTransfer, err = s.PendingAppointmentTransferTx(ctx, tx, appointment)
 	if err != nil {
 		return out, err
 	}
@@ -419,36 +344,4 @@ func (s *Service) AppointmentFundingTx(ctx context.Context, tx *sql.Tx, appointm
 		out.OutstandingMinor = &gap
 	}
 	return out, nil
-}
-func (s *Service) PendingAppointmentTransferTx(ctx context.Context, tx *sql.Tx, appointment string) (bool, error) {
-	var pending bool
-	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM appointment_transfer_reports l JOIN payment_reports r ON r.id=l.report_id WHERE l.appointment_id=? AND l.state='linked' AND r.status='pending')`, appointment).Scan(&pending)
-	return pending, err
-}
-
-// Kept once so query-plan tests exercise the exact production statement.
-const pendingVisitTransferQuery = `SELECT EXISTS(
- SELECT 1 FROM payment_reports r WHERE r.visit_id=? AND r.status='pending'
-) OR EXISTS(
- SELECT 1 FROM visits v
- JOIN appointment_transfer_reports l ON l.appointment_id=v.appointment_id
- JOIN payment_reports r ON r.id=l.report_id
- WHERE v.id=? AND l.state='linked' AND r.status='pending'
-)`
-
-func (s *Service) PendingVisitTransferTx(ctx context.Context, tx *sql.Tx, visit string) (bool, error) {
-	var pending bool
-	err := tx.QueryRowContext(ctx, pendingVisitTransferQuery, visit, visit).Scan(&pending)
-	return pending, err
-}
-
-func (s *Service) visitFinanceEventTx(ctx context.Context, tx *sql.Tx, visit string) error {
-	var appointment string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(appointment_id,'') FROM visits WHERE id=?`, visit).Scan(&appointment); err != nil {
-		return err
-	}
-	if appointment != "" {
-		return s.advanceEventTx(ctx, tx, appointment)
-	}
-	return nil
 }

@@ -17,6 +17,11 @@ func testApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { a.Close() })
+	// These fixtures deliberately exercise granular legacy authorization. Real
+	// startup inheritance is verified without this reset in bootstrap tests.
+	if _, err := a.Engine.DB.Exec("DELETE FROM system_role_grants; DELETE FROM system_roles"); err != nil {
+		t.Fatal(err)
+	}
 	return a
 }
 func execFixture(t *testing.T, a *App, q string, args ...any) {

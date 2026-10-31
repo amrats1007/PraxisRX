@@ -231,7 +231,6 @@ test("reception journey covers request approval arrival preparation room and fol
         "queue.manage",
         "visits.intake",
         "payments.record",
-        "payments.verify",
         "refunds.request",
         "chat.use",
         "attachments.upload",
@@ -1206,7 +1205,7 @@ test("real original bindings govern uploaded results merge messages and cached a
   await guardianContext.close();
 });
 
-test("real pending transfer manual queue and policy revocation preserve one current effect", async ({
+test("real manual queue and policy revocation preserve one current effect after transfer retirement", async ({
   request,
   browser,
 }, info) => {
@@ -1224,33 +1223,6 @@ test("real pending transfer manual queue and policy revocation preserve one curr
     await readFile(resolve(manifest.evidence, "journey.json"), "utf8"),
   );
   const nonce = `${info.project.name}.${Date.now()}`;
-  const settings = await get(request, "/staff/settings");
-  const channelId = "synthetic-bank";
-  if (
-    !settings.paymentChannels.some((channel: any) => channel.id === channelId)
-  )
-    await command(
-      request,
-      "/staff/settings/paymentChannels",
-      {
-        version: settings._versions.paymentChannels,
-        value: [
-          ...settings.paymentChannels,
-          {
-            id: channelId,
-            type: "bank",
-            label: "Synthetic bank",
-            beneficiary: "Synthetic clinic",
-            account: "SYNTHETIC-NO-REAL-ACCOUNT",
-            instructions: "Synthetic validation only",
-            enabled: true,
-          },
-        ],
-      },
-      owner.csrf,
-      crypto.randomUUID(),
-      "PUT",
-    );
   const day = await get(request, "/staff/reception/day");
   expect(day.room).toBeNull();
   const slot = (await slots(request, day.day)).find(
@@ -1287,7 +1259,7 @@ test("real pending transfer manual queue and policy revocation preserve one curr
         slotAt: available.startAt,
         visitType: type,
         priority: "normal",
-        chiefComplaint: "Synthetic transfer validation",
+        chiefComplaint: "Synthetic queue validation",
         observations: {
           weight: {
             value: 14,
@@ -1339,72 +1311,40 @@ test("real pending transfer manual queue and policy revocation preserve one curr
     first.visit.id,
     third.visit.id,
   ]);
-  const transferKey = crypto.randomUUID();
-  const transferBody = {
-    patientId: first.patient.id,
-    visitId: first.visit.id,
-    amountMinor: 25000,
-    channelId,
-    reference: "SYNTHETIC-TRANSFER-" + nonce,
-    transferredAt: new Date().toISOString(),
-  };
-  const transfer = await command(
-    request,
-    "/staff/transfer-reports",
-    transferBody,
-    owner.csrf,
-    transferKey,
+  const retiredTransfer = await request.post("/api/v1/staff/transfer-reports", {
+    data: {
+      patientId: first.patient.id,
+      visitId: first.visit.id,
+      amountMinor: 25000,
+      channelId: "retired-bank",
+      reference: "SYNTHETIC-RETIRED-" + nonce,
+      transferredAt: new Date().toISOString(),
+    },
+    headers: {
+      "X-CSRF-Token": owner.csrf,
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+  });
+  expect(retiredTransfer.status()).toBe(404);
+  for (const action of ["verify", "reject"])
+    await denied(
+      request,
+      `/staff/transfer-reports/retired/${action}`,
+      {},
+      owner.csrf,
+      404,
+    );
+  expect((await request.get("/api/v1/staff/transfer-reports")).status()).toBe(
+    404,
   );
-  expect(
-    (
-      await command(
-        request,
-        "/staff/transfer-reports",
-        transferBody,
-        owner.csrf,
-        transferKey,
-      )
-    ).id,
-  ).toBe(transfer.id);
-  const prepPath = `/staff/reception/visits/${first.visit.id}/preparation`;
-  let prep = await get(request, prepPath);
-  expect(prep.visit.readiness.hasPendingTransfer).toBe(true);
-  expect(prep.payment.outstandingMinor).toBe(25000);
-  await denied(
+  const prep = await get(
     request,
-    `/staff/visits/${first.visit.id}/room-entry`,
-    { version: prep.visit.version },
-    owner.csrf,
-    409,
+    `/staff/reception/visits/${first.visit.id}/preparation`,
   );
-  const verifyKey = crypto.randomUUID(),
-    verification = { reason: "Synthetic bank evidence independently verified" };
-  const verified = await command(
-    request,
-    `/staff/transfer-reports/${transfer.id}/verify`,
-    verification,
-    owner.csrf,
-    verifyKey,
-  );
+  expect(prep.visit.readiness.hasPendingTransfer).toBeUndefined();
   expect(
-    (
-      await command(
-        request,
-        `/staff/transfer-reports/${transfer.id}/verify`,
-        verification,
-        owner.csrf,
-        verifyKey,
-      )
-    ).paymentId,
-  ).toBe(verified.paymentId);
-  prep = await get(request, prepPath);
-  expect(prep.visit.readiness.hasPendingTransfer).toBe(false);
-  expect(prep.payment.settled).toBe(true);
-  expect(
-    (
-      await get(request, `/staff/payments?patientId=${first.patient.id}`)
-    ).filter((payment: any) => payment.reportId === transfer.id),
-  ).toHaveLength(1);
+    await get(request, `/staff/payments?patientId=${first.patient.id}`),
+  ).toEqual([]);
   for (const item of [first, second, third]) {
     const current = await get(
       request,
@@ -1415,7 +1355,7 @@ test("real pending transfer manual queue and policy revocation preserve one curr
       `/staff/visits/${item.visit.id}/cancel`,
       {
         version: current.visit.version,
-        reason: "End owned synthetic transfer/order validation",
+        reason: "End owned synthetic queue validation",
       },
       owner.csrf,
     );
@@ -1524,8 +1464,7 @@ test("real pending transfer manual queue and policy revocation preserve one curr
     resolve(manifest.evidence, "transfer-order-policy.json"),
     JSON.stringify(
       {
-        transferId: transfer.id,
-        paymentId: verified.paymentId,
+        retiredTransferStatus: retiredTransfer.status(),
         orderedVisitIds: ordered.map((row: any) => row.visitId),
         requestId: requested.id,
         appointmentId: approved.appointment.id,

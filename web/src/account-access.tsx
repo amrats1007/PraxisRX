@@ -1,6 +1,6 @@
 import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
-import { api, parse, type Row } from "./api";
+import { api, parse, type Actor, type Row } from "./api";
 import { hasOperation, isRetiredPermission } from "./permissions";
 import { useApplicationMutation } from "./application-access";
 import { CredentialReissue } from "./credentials";
@@ -15,15 +15,16 @@ import {
   useResource,
 } from "./ui";
 import {
-  AccessCatalogState,
-  AccessRoleField,
   ApplicationLevelMatrix,
-  useAccessCatalog,
+  type ApplicationDefinition,
   type ApplicationAccess,
-  type AccessRole,
   accessCommand,
 } from "./application-levels";
+import { staffWorkspaceRole } from "./workspace-model";
 import { DataLockControl, useDataLock } from "./data-lock";
+import { SystemRolePermissions } from "./system-role-permissions";
+import type { SystemRole } from "./access-roles";
+import { seedApplicationScopes } from "./system-role-permission-groups";
 import {
   AdministrationEditorLayout,
   AdministrationSection,
@@ -33,8 +34,10 @@ import {
   useAdministrationDesign,
 } from "./administration-design";
 
-type WorkspaceRole = "" | "doctor" | "assistant" | "admin";
+type WorkspaceRole = string;
 type AccountGroup = "team" | "administrators";
+type AccountRole = Pick<SystemRole, "id" | "nameAr" | "nameEn" | "baseRole"> &
+  Partial<SystemRole>;
 const accountPermissions = (account: Row): string[] => {
   const value = parse(account.permissions);
   return Array.isArray(value)
@@ -54,51 +57,152 @@ function workspaceLabel(role: string, ar: boolean) {
     (
       {
         doctor: ar ? "طبيب" : "Doctor",
-        assistant: ar ? "استقبال ومساعد" : "Reception and assistant",
+        assistant: ar ? "استقبال" : "Reception",
         admin: ar ? "مدير النظام" : "System administrator",
       } as Record<string, string>
     )[role] || (ar ? "حساب سابق" : "Legacy account")
   );
 }
+const accountRole = (account: Row) =>
+  staffWorkspaceRole({
+    ...account,
+    permissions: accountPermissions(account),
+  } as Actor);
 function WorkspaceField({
   value,
   onChange,
   group,
-  legacy = false,
+  legacyRole,
+  roles,
 }: {
   value: WorkspaceRole;
   onChange: (role: WorkspaceRole) => void;
   group?: AccountGroup;
-  legacy?: boolean;
+  legacyRole?: string;
+  roles: AccountRole[];
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
-  const options =
+  const builtinOptions =
     group === "administrators"
       ? ["admin"]
       : group === "team"
         ? ["doctor", "assistant"]
         : ["doctor", "assistant", "admin"];
-  if (legacy && !value) options.unshift("");
+  const options = roles.length
+    ? roles
+        .filter((role) => {
+          const kind = role.baseRole || role.id;
+          return (
+            kind !== "guardian" &&
+            (group === "administrators"
+              ? kind === "admin"
+              : group === "team"
+                ? kind !== "admin"
+                : true)
+          );
+        })
+        .map((role) => ({
+          value: role.id,
+          label: ar ? role.nameAr : role.nameEn || role.nameAr,
+        }))
+    : builtinOptions.map((role) => ({
+        value: role,
+        label: workspaceLabel(role, ar),
+      }));
+  if (legacyRole && !value)
+    options.unshift({ value: "", label: workspaceLabel(legacyRole, ar) });
   return (
     <label className="field">
-      <span>{ar ? "مساحة عمل الحساب" : "Account workspace"}</span>
+      <span>{ar ? "الدور" : "Role"}</span>
       <select
         name="workspaceRole"
         value={value}
         onChange={(e) => onChange(e.target.value as WorkspaceRole)}
       >
         {options.map((role) => (
-          <option key={role} value={role}>
-            {workspaceLabel(role, ar)}
+          <option key={role.value} value={role.value}>
+            {role.label}
           </option>
         ))}
       </select>
     </label>
   );
 }
-const roleLevels = (roles: AccessRole[], roleId: string) =>
-  roles.find((role) => role.id === roleId)?.levels || {};
+
+function InheritedRoleAccess({
+  workspace,
+  account,
+  applications,
+  roles,
+  canReadRoles,
+}: {
+  workspace: string;
+  account?: Row;
+  applications: ApplicationDefinition[];
+  roles: AccountRole[];
+  canReadRoles: boolean;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const role = roles.find((value) => value.id === workspace);
+  const levels =
+    role?.levels ||
+    (account && workspace === (account.systemRoleId || accountRole(account))
+      ? accountAccess(account).levels
+      : undefined);
+  return (
+    <>
+      <div className="wide callout">
+        <strong>
+          {role
+            ? ar
+              ? role.nameAr
+              : role.nameEn || role.nameAr
+            : workspaceLabel(workspace, ar)}
+        </strong>
+        <p>
+          {ar
+            ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
+            : "This role's shared permissions apply automatically to all its current and future accounts."}
+        </p>
+        {!levels && (
+          <p className="muted">
+            {ar
+              ? "لا يمكن معاينة صلاحيات الدور المختار هنا. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
+              : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
+          </p>
+        )}
+        {canReadRoles && (
+          <a href="/staff/admin/roles">
+            {ar ? "إدارة الأدوار" : "Role management"}
+          </a>
+        )}
+      </div>
+      {levels && applications.length && role?.applicationScopesConfigured ? (
+        <SystemRolePermissions
+          applications={applications}
+          levels={levels}
+          onChange={() => {}}
+          applicationScopes={seedApplicationScopes(
+            levels,
+            role?.applicationScopes,
+            role?.applicationScopesConfigured,
+          )}
+          guardian={workspace === "guardian"}
+          disabled
+        />
+      ) : levels && applications.length ? (
+        <ApplicationLevelMatrix
+          applications={applications}
+          levels={levels}
+          onChange={() => {}}
+          disabled
+        />
+      ) : null}
+    </>
+  );
+}
 
 export function AccountAccess({
   accountGroup,
@@ -110,7 +214,15 @@ export function AccountAccess({
   const app = accountGroup === "administrators" ? "administrators" : "team";
   const applicationMutable = useApplicationMutation(app);
   const resource = useResource<Row[]>(view === "new" ? null : "/staff/users");
-  const catalog = useAccessCatalog();
+  const canReadRoles = actor?.applicationLevels
+    ? (actor.applicationLevels.roles || 0) >= 1
+    : hasOperation(actor, "users.manage");
+  const applications = useResource<ApplicationDefinition[]>(
+    "/staff/access-applications",
+  );
+  const roles = useResource<AccountRole[]>(
+    canReadRoles ? "/staff/system-roles" : "/staff/system-role-options",
+  );
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
@@ -118,8 +230,17 @@ export function AccountAccess({
   const [newRole, setNewRole] = useState<WorkspaceRole>(
     accountGroup === "administrators" ? "admin" : "assistant",
   );
-  const [roleId, setRoleId] = useState("");
-  const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const availableRoles = (roles.data || []).filter(
+    (role) =>
+      role.id !== "guardian" &&
+      (accountGroup === "administrators"
+        ? (role.baseRole || role.id) === "admin"
+        : (role.baseRole || role.id) !== "admin"),
+  );
+  const selectedNewRole =
+    availableRoles.find((role) => role.id === newRole) || availableRoles[0];
+  const newRoleId = selectedNewRole?.id || newRole;
+  const newWorkspace = selectedNewRole?.baseRole || newRoleId;
   const level = actor?.applicationLevels?.[app];
   const canCreate =
     applicationMutable &&
@@ -128,12 +249,12 @@ export function AccountAccess({
       : (level || 0) >= 2);
   const accounts = (resource.data || []).filter((account) => {
     if (account.portal !== "staff") return false;
-    if (accountGroup === "team" && account.workspaceRole === "admin")
+    if (accountGroup === "team" && accountRole(account) === "admin")
       return false;
-    if (accountGroup === "administrators" && account.workspaceRole !== "admin")
+    if (accountGroup === "administrators" && accountRole(account) !== "admin")
       return false;
     if (status && String(!!account.active) !== status) return false;
-    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${workspaceLabel(account.workspaceRole, ar)} ${accountAccess(account).roleName || ""}`
+    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${ar ? account.roleNameAr || "" : account.roleNameEn || ""} ${workspaceLabel(accountRole(account), ar)}`
       .toLowerCase()
       .includes(search.toLowerCase());
   });
@@ -141,6 +262,7 @@ export function AccountAccess({
     const rows = await api<Row[]>("/staff/users");
     setSelected(rows.find((row) => row.id === id) || null);
     resource.reload();
+    roles.reload();
   };
   const accountNavigation =
     view !== "new" ? (
@@ -220,20 +342,10 @@ export function AccountAccess({
                     { key: "username", title: t("username") },
                     {
                       key: "workspaceRole",
-                      title: ar ? "مساحة العمل" : "Workspace",
-                      render: (row) => workspaceLabel(row.workspaceRole, ar),
-                    },
-                    {
-                      key: "role",
-                      title: ar ? "الدور والتطبيقات" : "Role and applications",
-                      render: (row) => {
-                        const access = accountAccess(row);
-                        return access.managed
-                          ? `${access.roleName || (ar ? "بدون دور" : "No role")} · ${Object.values(access.levels || {}).filter((level) => level > 0).length}`
-                          : ar
-                            ? "صلاحيات سابقة مخصصة"
-                            : "Legacy custom permissions";
-                      },
+                      title: ar ? "الدور" : "Role",
+                      render: (row) =>
+                        (ar ? row.roleNameAr : row.roleNameEn) ||
+                        workspaceLabel(accountRole(row), ar),
                     },
                     {
                       key: "active",
@@ -268,7 +380,9 @@ export function AccountAccess({
         key={`${selected.id}:${selected.accessVersion ?? accountAccess(selected).version}`}
         selected={selected}
         group={accountGroup}
-        catalog={catalog}
+        applications={applications.data || []}
+        roles={roles.data || []}
+        canReadRoles={canReadRoles}
         onSaved={refreshSelected}
       />
     ) : null;
@@ -296,28 +410,24 @@ export function AccountAccess({
       {view !== "accounts" && canCreate && (
         <Card title={ar ? "حساب جديد" : "New account"}>
           <CommandForm
-            disabled={
-              !catalog.applications.data ||
-              (catalog.canReadRoles && !catalog.roles.data) ||
-              !!catalog.applications.error ||
-              (catalog.canReadRoles && !!catalog.roles.error)
-            }
             reset={false}
             onSubmit={async (values) => {
               const result = await accessCommand(
-                catalog.applications.data || [],
+                applications.data || [],
                 ar,
                 "/staff/users",
                 "POST",
                 {
                   portal: "staff",
-                  workspaceRole: newRole,
+                  workspaceRole: newWorkspace,
+                  ...(newRoleId !== newWorkspace
+                    ? { systemRoleId: newRoleId }
+                    : {}),
                   username: values.username,
                   name: values.name,
                   phone: values.phone,
                   password: values.password || undefined,
                   temporary: !values.password,
-                  applicationAccess: { version: 0, roleId, overrides },
                 },
               );
               setTemporary(result.temporaryPassword || "");
@@ -332,8 +442,8 @@ export function AccountAccess({
           >
             <p className="wide callout">
               {ar
-                ? "مساحة العمل تحدد واجهة الحساب. الدور ومستويات التطبيقات تحدد صلاحياته الفعلية."
-                : "The workspace selects the account interface. Its role and application levels determine access."}
+                ? "اختر دور الحساب. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
+                : "Choose the account's role. Its shared permissions apply automatically."}
             </p>
             <AdministrationSection
               className="wide administration-settings-group"
@@ -341,8 +451,9 @@ export function AccountAccess({
             >
               <WorkspaceField
                 group={accountGroup}
-                value={newRole}
+                value={newRoleId}
                 onChange={setNewRole}
+                roles={roles.data || []}
               />
               <Field name="name" label={t("name")} required />
               <Field name="username" label={t("username")} required />
@@ -362,21 +473,12 @@ export function AccountAccess({
               className="wide administration-settings-group"
               title={ar ? "الصلاحيات والتطبيقات" : "Access and applications"}
             >
-              <AccessCatalogState catalog={catalog}>
-                {catalog.canReadRoles && (
-                  <AccessRoleField
-                    roles={catalog.roles.data || []}
-                    value={roleId}
-                    onChange={setRoleId}
-                  />
-                )}
-                <ApplicationLevelMatrix
-                  applications={catalog.applications.data || []}
-                  levels={overrides}
-                  inherited={roleLevels(catalog.roles.data || [], roleId)}
-                  onChange={setOverrides}
-                />
-              </AccessCatalogState>
+              <InheritedRoleAccess
+                workspace={newRoleId}
+                applications={applications.data || []}
+                roles={roles.data || []}
+                canReadRoles={canReadRoles}
+              />
             </AdministrationSection>
           </CommandForm>
           {temporary && (
@@ -399,25 +501,39 @@ export function AccountAccess({
 function AccountDetails({
   selected,
   group,
-  catalog,
+  applications,
+  roles,
+  canReadRoles,
   onSaved,
 }: {
   selected: Row;
   group?: AccountGroup;
-  catalog: ReturnType<typeof useAccessCatalog>;
+  applications: ApplicationDefinition[];
+  roles: AccountRole[];
+  canReadRoles: boolean;
   onSaved: (id: string) => Promise<void>;
 }) {
   const { t, lang, actor, notify, online } = useApp();
   const ar = lang === "ar";
-  const app = selected.workspaceRole === "admin" ? "administrators" : "team";
+  const app = accountRole(selected) === "admin" ? "administrators" : "team";
   const applicationMutable = useApplicationMutation(app);
   const saved = accountAccess(selected);
-  const [managed, setManaged] = useState(saved.managed);
-  const [roleId, setRoleId] = useState(saved.roleId || "");
-  const [overrides, setOverrides] = useState(saved.overrides || {});
   const [workspace, setWorkspace] = useState<WorkspaceRole>(
-    selected.workspaceRole || "",
+    selected.systemRoleId || selected.workspaceRole || "",
   );
+  const assignedRoleId = selected.systemRoleId || selected.workspaceRole;
+  const assignedRole: AccountRole = {
+    id: assignedRoleId,
+    nameAr: selected.roleNameAr || workspaceLabel(accountRole(selected), true),
+    nameEn: selected.roleNameEn || workspaceLabel(accountRole(selected), false),
+    baseRole: selected.workspaceRole,
+  };
+  const roleOptions =
+    !assignedRoleId || roles.some((role) => role.id === assignedRoleId)
+      ? roles
+      : [...roles, assignedRole];
+  const chosenWorkspace =
+    roleOptions.find((role) => role.id === workspace)?.baseRole || workspace;
   const [formKey, setFormKey] = useState(0);
   const lock = useDataLock({
     applicationId: app,
@@ -425,16 +541,20 @@ function AccountDetails({
     resourceId: selected.id,
   });
   const level = actor?.applicationLevels?.[app];
-  const grantable = saved.managed
-    ? Object.entries(saved.levels || {}).every(
-        ([id, level]) =>
-          !actor?.applicationLevels ||
-          level <= (actor.applicationLevels[id] || 0),
-      )
-    : accountPermissions(selected).every(
-        (permission) =>
-          isRetiredPermission(permission) || hasOperation(actor, permission),
-      );
+  const grantable =
+    typeof selected.canManage === "boolean"
+      ? selected.canManage
+      : saved.managed
+        ? Object.entries(saved.levels || {}).every(
+            ([id, level]) =>
+              !actor?.applicationLevels ||
+              level <= (actor.applicationLevels[id] || 0),
+          )
+        : accountPermissions(selected).every(
+            (permission) =>
+              isRetiredPermission(permission) ||
+              hasOperation(actor, permission),
+          );
   const allowed = applicationMutable && selected.id !== actor?.id && grantable;
   const canEdit =
     allowed &&
@@ -447,16 +567,9 @@ function AccountDetails({
       ? (level || 0) >= 5
       : hasOperation(actor, "users.delete"));
   const reset = () => {
-    setManaged(saved.managed);
-    setRoleId(saved.roleId || "");
-    setOverrides(saved.overrides || {});
-    setWorkspace(selected.workspaceRole || "");
+    setWorkspace(selected.systemRoleId || selected.workspaceRole || "");
     setFormKey((value) => value + 1);
   };
-  const accessPayload = () =>
-    managed
-      ? { applicationAccess: { version: saved.version, roleId, overrides } }
-      : {};
   return (
     <Card
       title={(ar ? "صلاحيات الحساب: " : "Account access: ") + selected.name}
@@ -498,16 +611,11 @@ function AccountDetails({
         recordClosed={lock.state?.closed}
         actionControls={<DataLockControl lock={lock} />}
         reset={false}
-        disabled={
-          !canEdit ||
-          !lock.writable ||
-          !catalog.applications.data ||
-          (catalog.canReadRoles && !catalog.roles.data)
-        }
+        disabled={!canEdit || !lock.writable}
         onCancel={reset}
         onSubmit={async (values) => {
           await accessCommand(
-            catalog.applications.data || [],
+            applications,
             ar,
             `/staff/users/${selected.id}/access`,
             "POST",
@@ -517,9 +625,13 @@ function AccountDetails({
               username: values.username,
               phone: values.phone,
               active: values.active === "true",
-              workspaceRole: workspace,
+              workspaceRole: chosenWorkspace,
+              ...(workspace !== chosenWorkspace ||
+              (selected.systemRoleId &&
+                selected.systemRoleId !== selected.workspaceRole)
+                ? { systemRoleId: workspace }
+                : {}),
               accessVersion: selected.accessVersion ?? saved.version,
-              ...accessPayload(),
             },
           );
           await onSaved(selected.id);
@@ -528,9 +640,7 @@ function AccountDetails({
       >
         <AdministrationSection
           className="wide administration-settings-group"
-          title={
-            ar ? "هوية الحساب ومساحة العمل" : "Account identity and workspace"
-          }
+          title={ar ? "هوية الحساب والدور" : "Account identity and role"}
         >
           <Field
             name="name"
@@ -560,7 +670,8 @@ function AccountDetails({
             group={group}
             value={workspace}
             onChange={setWorkspace}
-            legacy
+            legacyRole={accountRole(selected)}
+            roles={roleOptions}
           />
           <Field
             name="active"
@@ -578,79 +689,13 @@ function AccountDetails({
             ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
           }
         >
-          {!managed ? (
-            <div className="wide callout">
-              <strong>
-                {ar ? "صلاحيات سابقة مخصصة" : "Legacy custom permissions"}
-              </strong>
-              <p>
-                {ar
-                  ? "حفظ بيانات الهوية ومساحة العمل لا يغير الصلاحيات السابقة. التحويل يستبدلها بمصفوفة التطبيقات المختارة."
-                  : "Identity and workspace changes preserve existing permissions. Conversion replaces them with the selected application matrix."}
-              </p>
-              <p className="account-legacy-grants">
-                <bdi>{accountPermissions(selected).join(", ")}</bdi>
-              </p>
-              <button type="button" onClick={() => setManaged(true)}>
-                {ar
-                  ? "تحويل إلى مستويات التطبيقات"
-                  : "Convert to application levels"}
-              </button>
-            </div>
-          ) : (
-            <>
-              {!saved.managed && (
-                <p className="wide callout">
-                  {ar
-                    ? "الحفظ سيستبدل الصلاحيات السابقة بالمستويات المعروضة. راجع التطبيقات قبل الحفظ."
-                    : "Saving replaces legacy permissions with these levels. Review applications before saving."}
-                </p>
-              )}
-              <AccessCatalogState catalog={catalog}>
-                {catalog.canReadRoles ? (
-                  <AccessRoleField
-                    roles={catalog.roles.data || []}
-                    value={roleId}
-                    onChange={setRoleId}
-                  />
-                ) : roleId ? (
-                  <p className="wide callout">
-                    {ar ? "الدور المرتبط: " : "Access role: "}
-                    {saved.roleName || (ar ? "دور محفوظ" : "Saved role")}.{" "}
-                    {ar
-                      ? "اختيار مستوى يخصص هذا التطبيق فقط مع الاحتفاظ بالدور."
-                      : "Changing a level overrides only that application and retains the role."}
-                  </p>
-                ) : null}
-                <ApplicationLevelMatrix
-                  applications={catalog.applications.data || []}
-                  levels={
-                    !catalog.canReadRoles && roleId
-                      ? { ...saved.levels, ...overrides }
-                      : overrides
-                  }
-                  inherited={
-                    !catalog.canReadRoles && roleId
-                      ? undefined
-                      : roleLevels(catalog.roles.data || [], roleId)
-                  }
-                  onChange={(next) => {
-                    if (catalog.canReadRoles || !roleId) {
-                      setOverrides(next);
-                      return;
-                    }
-                    const effective = { ...saved.levels, ...overrides };
-                    const changed = Object.fromEntries(
-                      Object.entries(next).filter(
-                        ([id, level]) => level !== (effective[id] || 0),
-                      ),
-                    );
-                    setOverrides((current) => ({ ...current, ...changed }));
-                  }}
-                />
-              </AccessCatalogState>
-            </>
-          )}
+          <InheritedRoleAccess
+            workspace={workspace || accountRole(selected)}
+            account={selected}
+            applications={applications}
+            roles={roles}
+            canReadRoles={canReadRoles}
+          />
         </AdministrationSection>
       </CommandForm>
       {selected.id === actor?.id && (
@@ -667,7 +712,7 @@ function AccountDetails({
           submitLabel={ar ? "إيقاف الحساب" : "Deactivate account"}
           onSubmit={async () => {
             await accessCommand(
-              catalog.applications.data || [],
+              applications,
               ar,
               `/staff/users/${selected.id}/access`,
               "POST",

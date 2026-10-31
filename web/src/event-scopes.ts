@@ -3,7 +3,12 @@ export function resourceScope(path: string | null) {
   if (path.includes("/notification-settings")) return "notification-settings";
   if (path.includes("/holidays/availability")) return "holiday-availability";
   if (path.includes("/data-access")) return "data-access";
-  if (path.includes("/access-roles") || path.includes("/access-applications"))
+  if (
+    path.includes("/access-roles") ||
+    path.includes("/system-roles") ||
+    path.includes("/system-role-options") ||
+    path.includes("/access-applications")
+  )
     return "settings";
   if (/\/reception\/(?:visits|appointments)\/[^/]+\/refund/.test(path))
     return "finance";
@@ -35,11 +40,10 @@ export function resourceScope(path: string | null) {
   if (path.includes("/test-orders")) return "tests";
   if (path.includes("/records") || path.includes("/clinical-profiles"))
     return "records";
-  if (path.includes("/stock")) return "stock";
   if (path.includes("/attachments")) return "attachments";
   if (path.includes("/chat")) return "chat";
   if (
-    /\/(charges|payments|refunds|register|transfer-reports|financial-summary)/.test(
+    /\/(charges|payments|refunds|register|financial-summary)/.test(
       path,
     )
   )
@@ -52,6 +56,8 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 export function eventScopes(action: string): string[] {
+  if (action.startsWith("system_role."))
+    return ["settings", "identity", "data-access", "application-access"];
   if (action === "notification.policy.update")
     return ["notification-settings", "notifications"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];
@@ -62,7 +68,6 @@ export function eventScopes(action: string): string[] {
       "records",
       "visits",
       "reception",
-      "stock",
       "finance",
     ];
   if (action.startsWith("access.") || action.startsWith("access_role."))
@@ -181,7 +186,6 @@ export function eventScopes(action: string): string[] {
       "attachments",
       "dashboard",
       "visits",
-      "stock",
     ];
   if (/^(visit|room|queue|appointment)\./.test(action))
     return [
@@ -205,7 +209,7 @@ export function eventScopes(action: string): string[] {
       "dashboard",
       "followups",
     ];
-  if (/^(charge|payment|refund|register|transfer)\./.test(action))
+  if (/^(charge|payment|refund|register)\./.test(action))
     return ["reception", "finance", "dashboard", "reports"];
   if (action === "chat.save_clinical") return ["chat", "records"];
   if (/^(chat|message)\./.test(action)) return ["chat"];
@@ -218,8 +222,6 @@ export function eventScopes(action: string): string[] {
       "records",
       "printing",
     ];
-  if (/^(stock|vaccination)\./.test(action))
-    return ["stock", "records", "reports"];
   if (
     /^(setting|settings|policy|clinic|user|binding|patient|child)\./.test(
       action,

@@ -754,17 +754,17 @@ for (const width of [1440, 390])
     expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
   });
 
-test("header chat is absent before sign-in and without staff chat permission", async ({
+test("header chat is absent before sign-in and available without staff role grants", async ({
   page,
 }) => {
   const { show, requests } = await fixture(page, {
     permissions: ["patients.read"],
   });
-  for (const surface of ["public", "staff"] as const) {
-    await show(surface);
-    await expect(header(page).locator(".system-chat")).toHaveCount(0);
-    await expect(page.locator("#system-chat-dialog")).toHaveCount(0);
-  }
+  await show("public");
+  await expect(header(page).locator(".system-chat")).toHaveCount(0);
+  await show("staff");
+  await expect(header(page).locator(".system-chat")).toBeVisible();
+  await expect(page.locator("#system-chat-dialog")).toHaveCount(0);
   expect(requests.some((request) => /\/chat(?:\/|$)/.test(request.path))).toBe(
     false,
   );

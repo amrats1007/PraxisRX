@@ -1,6 +1,7 @@
 package documents
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -46,4 +47,27 @@ func TestVaccinationReportExportIncludesCurrentDosesWithoutInventedUnits(t *test
 	if !found {
 		t.Fatal("current vaccination dose missing from export", rows)
 	}
+}
+
+func TestVaccinationReportExportRetainsArchivedProductLabels(t *testing.T) {
+	h := fixture(t)
+	if _, err := h.s.e.DB.Exec(`INSERT INTO stock_products(id,name,unit,units_per_container,low_stock,open_hours,created_at) VALUES('archived-product','Archived vaccine','dose',1,0,0,'2026-10-06T08:00:00Z');
+INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('archived-dose','patient','vaccination','{"productId":"archived-product","quantity":1}','saved','staff','2026-10-06T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	zone, _ := time.LoadLocation("Africa/Cairo")
+	start := time.Date(2026, 10, 6, 0, 0, 0, 0, zone)
+	_, _, rows, err := h.s.exportReport(t.Context(), "vaccinations", start, start.AddDate(0, 0, 1), "2026-10-06", "2026-10-06")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if len(row) == 7 && row[0] == "Archived vaccine" && row[6] == "dose" {
+			quantity, err := strconv.ParseFloat(row[5], 64)
+			if err == nil && quantity == 1 {
+				return
+			}
+		}
+	}
+	t.Fatal("archived vaccination labels or recorded quantity lost from clinical export", rows)
 }

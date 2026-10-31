@@ -32,7 +32,7 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 	capacity := bottom - flow.StartY
 	var static []drawnLine
 	var staticFields []Field
-	var medicineField, instructionField *Field
+	var medicineField, instructionField, testsField *Field
 	for _, field := range l.Fields {
 		if !field.Visible {
 			continue
@@ -44,6 +44,13 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 		case "instructions":
 			f := field
 			instructionField = &f
+		case "tests":
+			if l.testsStyle() != nil {
+				f := field
+				testsField = &f
+			} else {
+				staticFields = append(staticFields, field)
+			}
 		default:
 			staticFields = append(staticFields, field)
 		}
@@ -77,6 +84,11 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 	}
 	if instructionField != nil {
 		if err := budget.addText(values["instructions"]); err != nil {
+			return nil, err
+		}
+	}
+	if testsField != nil {
+		if err := budget.addText(values["tests"]); err != nil {
 			return nil, err
 		}
 	}
@@ -125,6 +137,64 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 		field.X, field.Y, field.Width, field.Height = x, 0, w, 1e9
 		return shapeFlowField(field, text, l.HeightMm, budget)
 	}
+	// Flow sections share the same page cursor, so tests cannot overlap drugs
+	// or general instructions and never repeat as static content on every page.
+	printedContent := false
+	appendSection := func(field *Field, text, separator string, spacing float64) error {
+		if field == nil {
+			return nil
+		}
+		lines, err := shape(*field, text, flow.StartX, width)
+		if err != nil {
+			return err
+		}
+		previousBottom := 0.0
+		for i, line := range lines {
+			height, gap := line.Bottom-line.Top, line.Top-previousBottom
+			divider := false
+			if i == 0 {
+				gap = 0
+				if printedContent {
+					gap = spacing
+					divider = separator != "" && separator != "none"
+					if divider {
+						gap = max(gap, 4)
+					}
+				}
+			}
+			if height > capacity+.0001 || (divider && gap+height > capacity+.0001) {
+				return fmt.Errorf("prescription flow cannot fit a section line")
+			}
+			if y+gap+height > bottom+.0001 {
+				if err := newPage(); err != nil {
+					return err
+				}
+				if !divider {
+					gap = 0
+				}
+			}
+			if divider {
+				if err := appendSeparator(separator, y+gap/2); err != nil {
+					return err
+				}
+			}
+			y += gap
+			appendLine(line, y-line.Top)
+			y += height
+			previousBottom = line.Bottom
+			printedContent = true
+		}
+		return nil
+	}
+	appendTests := func(position string) error {
+		if tests := l.testsStyle(); tests != nil && tests.Position == position {
+			return appendSection(testsField, values["tests"], tests.Separator, tests.Spacing)
+		}
+		return nil
+	}
+	if err := appendTests("before_medicines"); err != nil {
+		return nil, err
+	}
 
 	var rows [][][]drawnLine
 	if medicineField != nil {
@@ -163,8 +233,11 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 			}
 		}
 		gap := 0.0
-		if printedMedicines && y > flow.StartY {
+		if printedContent && y > flow.StartY {
 			gap = style.MedicineSpacing
+			if !printedMedicines {
+				gap = l.testsStyle().Spacing
+			}
 		}
 		// A normal row moves as a unit. An oversized row takes the available
 		// space and continues each column independently on subsequent sheets.
@@ -225,49 +298,16 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 			}
 		}
 		printedMedicines = true
+		printedContent = true
 	}
-
-	if instructionField != nil {
-		instructions, err := shape(*instructionField, values["instructions"], flow.StartX, width)
-		if err != nil {
-			return nil, err
-		}
-		previousBottom := 0.0
-		for i, line := range instructions {
-			height := line.Bottom - line.Top
-			gap := line.Top - previousBottom
-			separator := false
-			if i == 0 {
-				gap = 0
-				if printedMedicines {
-					gap = 2
-					separator = flow.InstructionSeparator != "none"
-					if separator {
-						gap = 4
-					}
-				}
-			}
-			if height > capacity+.0001 || (separator && gap+height > capacity+.0001) {
-				return nil, fmt.Errorf("prescription flow cannot fit an instruction line")
-			}
-			if y+gap+height > bottom+.0001 {
-				if err := newPage(); err != nil {
-					return nil, err
-				}
-				if !separator {
-					gap = 0
-				}
-			}
-			if separator {
-				if err := appendSeparator(flow.InstructionSeparator, y+gap/2); err != nil {
-					return nil, err
-				}
-			}
-			y += gap
-			appendLine(line, y-line.Top)
-			y += height
-			previousBottom = line.Bottom
-		}
+	if err := appendTests("after_medicines"); err != nil {
+		return nil, err
+	}
+	if err := appendSection(instructionField, values["instructions"], flow.InstructionSeparator, 2); err != nil {
+		return nil, err
+	}
+	if err := appendTests("after_instructions"); err != nil {
+		return nil, err
 	}
 	return pages, nil
 }

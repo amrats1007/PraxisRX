@@ -22,7 +22,6 @@ var LegacyPermissionAdditions = map[string][]string{
 	"visits.intake":       {"visits.intake.create", "visits.intake.delete"},
 	"clinical.write":      {"clinical.create", "clinical.delete"},
 	"results.capture":     {"results.create"},
-	"stock.manage":        {"stock.create"},
 	"settings.manage":     {"settings.create", "settings.delete"},
 	"users.manage":        {"users.create", "users.delete"},
 	"printing.manage":     {"printing.create"},
@@ -275,6 +274,9 @@ func FieldChanges(old, next map[string]any) PermissionChanges {
 }
 
 func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resource string, payload any, replay bool) (PermissionRequirements, error) {
+	if RetiredBusinessCommand(action) {
+		return nil, E("not_found", 404)
+	}
 	if action == "data.close" || action == "data.open" {
 		if a.Portal != "staff" {
 			return nil, E("forbidden", 403)
@@ -324,11 +326,11 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 	switch action {
 	case "certificate.renew":
 		return one("settings.manage")
-	case "access_role.create":
+	case "access_role.create", "system_role.create":
 		return one("users.create")
-	case "access_role.update":
+	case "access_role.update", "system_role.update":
 		return one("users.manage")
-	case "access_role.delete":
+	case "access_role.delete", "system_role.delete":
 		return one("users.delete")
 	case "patient.create":
 		return one("patients.create")
@@ -443,9 +445,6 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return required, nil
 	case "record.sign", "record.vaccination_encounter.sign", "visit.finalize", "test.review", "external.review", "record.amend", "record.revise_draft":
 		return nil, E("clinical_approval_retired", 410)
-	case "vaccine.administer":
-		// Direct administration requires independent clinical authority.
-		return PermissionRequirements{"clinical.create|clinical.write", "clinical.create|vaccinations.administer"}, nil
 	case "record.update", "test.update":
 		return one("clinical.write")
 	case "profile.create":
@@ -500,17 +499,16 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		}
 		return append(r, "results.capture|clinical.write"), nil
 	case "attachment.upload", "external.attachment":
+		if action == "attachment.upload" && PureThreadAttachment(text("patientId"), text("recordId"), text("testOrderId"), text("threadId"), text("externalResultId")) && text("resultVisitId") == "" {
+			return one("chat.create")
+		}
 		return one("attachments.upload")
 	case "attachment.remove":
 		return one("attachments.delete")
-	case "stock.product.create", "stock.receive":
-		return one("stock.create")
-	case "payment.cash", "payment.advance", "transfer.report", "register.open":
+	case "payment.cash", "payment.advance", "register.open":
 		return one("payments.create")
 	case "payment.allocate", "charge.adjust", "register.close":
 		return one("payments.record")
-	case "transfer.verify", "transfer.reject":
-		return one("payments.verify")
 	case "refund.request", "refund.visit.request":
 		return one("refunds.request")
 	case "refund.approve", "refund.reject":
@@ -586,14 +584,19 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 	case "branding.upload":
 		return one("settings.manage")
 	}
-	if strings.HasPrefix(action, "stock.") {
-		return one("stock.manage")
-	}
 	return nil, nil
 }
 
 func commandActor(ctx context.Context, tx *sql.Tx, snapshot Actor) (Actor, error) {
 	if snapshot.Portal != "staff" {
+		if snapshot.Portal == "guardian" {
+			if err := ApplyApplicationAccess(ctx, tx, &snapshot); err != nil {
+				return Actor{}, err
+			}
+			if err := RequireGuardianFeature(snapshot, guardianRoute(ctx)); err != nil {
+				return Actor{}, err
+			}
+		}
 		return snapshot, nil
 	}
 	var raw string
@@ -620,6 +623,9 @@ func commandActor(ctx context.Context, tx *sql.Tx, snapshot Actor) (Actor, error
 	current.ApplicationLevels = nil
 	if err = ApplyApplicationAccess(ctx, tx, &current); err != nil {
 		return Actor{}, err
+	}
+	if snapshot.ApplicationScope != "" {
+		return ScopeActor(current, snapshot.ApplicationScope)
 	}
 	return current, nil
 }

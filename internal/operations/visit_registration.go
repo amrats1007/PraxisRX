@@ -236,7 +236,7 @@ func (s *Service) preparationReadiness(ctx context.Context, q queryer, id string
 	return "incomplete", canEnterRoom, nil
 }
 
-const preparationPermission = "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write"
+const preparationPermission = "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write"
 
 func (s *Service) preparation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -10,15 +11,11 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {RegistrationDialog} from './src/registration-dialog';
 import {AppContext} from './src/ui';
+import {ApplicationAccessProvider} from './src/application-access';
 import {dictionary} from './src/i18n';
 const drafts={current:{}};
 const patient={id:'child-a',name:'Synthetic child',dob:'2022-02-15',gender:'female',phone:'01000000001',version:1};
-const clinic={visitTypes:[{id:'exam',nameAr:'كشف',nameEn:'Examination',enabled:true,priceMinor:2500}],paymentChannels:[
-  {id:'instapay-1',type:'instapay',label:'Clinic InstaPay',account:'clinic@instapay',enabled:true},
-  {id:'wallet-1',type:'wallet',label:'Clinic wallet',account:'01000000001',enabled:true},
-  {id:'bank-1',type:'bank_transfer',label:'Clinic bank',account:'123456789',enabled:true},
-  {id:'disabled-instapay',type:'instapay',label:'Disabled InstaPay',account:'old@instapay',enabled:false}
-]};
+const clinic={visitTypes:[{id:'exam',nameAr:'\u0643\u0634\u0641',nameEn:'Examination',enabled:true,priceMinor:2500}]};
 function Fixture(){
   const lang=document.body.dataset.lang;
   const [open,setOpen]=useState(false),[mode,setMode]=useState('arrival'),[newPatient,setNewPatient]=useState(false),[saved,setSaved]=useState(null);
@@ -26,13 +23,13 @@ function Fixture(){
   const context={lang,t:k=>dictionary[lang][k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:()=>{}};
   window.seedUnknownGender=()=>{drafts.current['registration:patient-only:create']={key:'registration:patient-only:create',context:{},completedStages:[],versions:{},attempts:{},sections:{patient:{name:'Synthetic new child',dob:'2023-02-15',phone:'01000000002',gender:'unknown'}}}};
   window.seedLateReason=()=>{drafts.current['registration:patient:child-a']={key:'registration:patient:child-a',context:{patientId:patient.id,patientName:patient.name},completedStages:[],versions:{},attempts:{},sections:{arrival:{lateArrivalReason:'Stale reason from the former form'}}}};
-  return <AppContext.Provider value={context}>
+  return <AppContext.Provider value={context}><ApplicationAccessProvider>
     <button onClick={()=>{setNewPatient(false);setMode('arrival');setOpen(true)}}>Open arrival</button>
     <button onClick={()=>{setNewPatient(false);setMode('booking');setOpen(true)}}>Open booking</button>
     <button onClick={()=>{setNewPatient(true);setMode('arrival');setOpen(true)}}>Open patient registration</button>
     <output aria-label="Saved context">{saved?JSON.stringify(saved):''}</output>
     {open&&<RegistrationDialog clinic={clinic} patient={newPatient?undefined:patient} newPatient={newPatient} patientOnly={newPatient} initialMode={mode} onClose={()=>setOpen(false)} onSaved={value=>{setSaved(value);setOpen(false)}}/>}
-  </AppContext.Provider>
+  </ApplicationAccessProvider></AppContext.Provider>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
@@ -49,7 +46,6 @@ createRoot(document.getElementById('root')).render(<Fixture/>);`,
 async function fixture(page: Page, lang: "ar" | "en" = "en") {
   const writes: { path: string; body: any; key: string }[] = [];
   const requests: string[] = [];
-  const reports: any[] = [];
   await page.clock.install({ time: new Date("2030-01-15T09:00:00Z") });
   await page.route(
     "https://payment-options.praxisrx.invalid/**",
@@ -62,6 +58,11 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
           body: `<html lang="${lang}"><body data-lang="${lang}"><div id="root"></div></body></html>`,
         });
       requests.push(req.method() + " " + path);
+      if (/\/(transfer-reports|payment-channels)(?:\/|$)/.test(path))
+        return route.fulfill({
+          status: 404,
+          json: { error: { code: "not_found" } },
+        });
       if (req.method() !== "GET") {
         const body = req.postDataJSON();
         writes.push({ path, body, key: req.headers()["idempotency-key"] });
@@ -83,18 +84,11 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
             status: "scheduled",
             version: 1,
           };
-        if (path.endsWith("/transfer-reports")) {
-          data = {
-            ...body,
-            id: "report-created",
-            status: "pending",
-            version: 1,
-          };
-          reports.push(data);
-        }
         return route.fulfill({ json: { data } });
       }
       let data: any = [];
+      if (path.endsWith("/application-access"))
+        data = openApplicationStates(["*"]);
       if (path.endsWith("/holidays/availability"))
         return route.fulfill({
           json: {
@@ -116,7 +110,6 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
       if (path.endsWith("/workflow-settings")) data = {};
       if (path.endsWith("/register"))
         data = { id: "register-open", status: "open" };
-      if (path.endsWith("/transfer-reports")) data = reports;
       await route.fulfill({ json: { data } });
     },
   );
@@ -126,7 +119,7 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
 }
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} registration payment choices separate cash and transfer subtype`, async ({
+  test(`${lang} registration offers cash and unpaid without retired transfers`, async ({
     page,
   }) => {
     const f = await fixture(page, lang);
@@ -137,30 +130,22 @@ for (const lang of ["ar", "en"] as const)
       name: lang === "ar" ? "طريقة الدفع" : "Payment treatment",
       exact: true,
     });
-    await expect(payment).toHaveValue("later");
+    await expect(payment).toHaveValue("cash");
     await expect(
       page.getByText(lang === "ar" ? "رسوم الكشف" : "Visit fee", {
         exact: true,
       }),
     ).toHaveCount(0);
-    await expect(payment.locator("option")).toHaveText(
-      lang === "ar"
-        ? ["غير مدفوع", "كاش", "تحويل"]
-        : ["Unpaid", "Cash", "Transfer"],
-    );
+    await expect(payment.locator("option")).toHaveCount(2);
+    await expect(payment.locator('option[value="transfer"]')).toHaveCount(0);
     const transfer = page.getByRole("combobox", {
       name: lang === "ar" ? "نوع التحويل" : "Transfer type",
       exact: true,
     });
     await expect(transfer).toHaveCount(0);
-    await payment.selectOption("transfer");
-    await expect(transfer).toBeVisible();
-    await expect(transfer.locator('option[value="instapay"]')).toHaveText(
-      lang === "ar" ? "انستاباى" : "InstaPay",
-    );
-    await expect(transfer.locator('option[value="wallet"]')).toHaveText(
-      lang === "ar" ? "محفظة الكترونية" : "Electronic wallet",
-    );
+    await expect(payment).toBeEnabled();
+    await payment.selectOption("later");
+    await expect(payment).toHaveValue("later");
     await payment.selectOption("cash");
     await expect(transfer).toHaveCount(0);
     expect(f.writes).toHaveLength(0);
@@ -179,7 +164,10 @@ for (const mode of ["arrival", "booking"] as const)
       .click();
     await expect(
       page.getByRole("combobox", { name: "Payment treatment", exact: true }),
-    ).toHaveValue("later");
+    ).toHaveValue("cash");
+    await page
+      .getByRole("combobox", { name: "Payment treatment", exact: true })
+      .selectOption("later");
     await page
       .getByRole("button", {
         name: mode === "arrival" ? "Save" : "Save",
@@ -202,7 +190,7 @@ for (const mode of ["arrival", "booking"] as const)
   });
 
 for (const mode of ["arrival", "booking"] as const)
-  for (const method of ["cash", "instapay", "wallet"] as const)
+  for (const method of ["cash"] as const)
     test(`${method} ${mode} saves only its payment choice and closes the dialog`, async ({
       page,
     }) => {
@@ -215,11 +203,7 @@ for (const mode of ["arrival", "booking"] as const)
         .click();
       await page
         .getByRole("combobox", { name: "Payment treatment", exact: true })
-        .selectOption(method === "cash" ? "cash" : "transfer");
-      if (method !== "cash")
-        await page
-          .getByRole("combobox", { name: "Transfer type", exact: true })
-          .selectOption(method);
+        .selectOption(method);
       await expect(
         page.getByRole("combobox", { name: "Payment channel", exact: true }),
       ).toHaveCount(0);
@@ -230,10 +214,9 @@ for (const mode of ["arrival", "booking"] as const)
         `/api/v1/staff/${mode === "arrival" ? "visits" : "appointments"}`,
       );
       expect(f.writes[0].body).toMatchObject({
-        paymentMode: method === "cash" ? "cash" : "transfer",
+        paymentMode: method,
       });
-      if (method !== "cash") expect(f.writes[0].body.transferType).toBe(method);
-      else expect(f.writes[0].body).not.toHaveProperty("transferType");
+      expect(f.writes[0].body).not.toHaveProperty("transferType");
       expect(
         f.requests.filter((request) =>
           /payments|transfer-reports|\/register(?:\/|$)|\/room-entry/.test(
@@ -252,7 +235,7 @@ for (const mode of ["arrival", "booking"] as const)
       ).toBeVisible();
       await expect(
         page.getByRole("combobox", { name: "Payment treatment", exact: true }),
-      ).toHaveValue("later");
+      ).toHaveValue("cash");
       await expect(
         page.getByRole("heading", {
           name: "Payments and settlement",

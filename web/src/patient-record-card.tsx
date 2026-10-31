@@ -1,4 +1,5 @@
 import { parse, download, type Row } from "./api";
+import { emptyValueProps } from "./empty-value";
 import type { ReactNode } from "react";
 import { Clock3, FileText } from "lucide-react";
 import { fileDate, fileDateTime } from "./patient-file-date";
@@ -41,31 +42,29 @@ export function PatientRecordBody({
   if (vaccination && Array.isArray(body.fields))
     return (
       <div className="record-body record-body-fields">
-        {body.fields.map((field: Row) => (
-          <div
-            key={field.id}
-            data-field-type={field.type}
-            data-field-id={field.id}
-          >
-            <strong>{examinationLabel(field, lang === "ar")}</strong>
-            <p className="preserve-lines">
-              {field.id === "doseUnit"
-                ? vaccinationDoseUnitLabel(
-                    examinationAnswer(
-                      field,
-                      body.answers?.[field.id],
-                      lang === "ar",
-                    ),
-                    lang === "ar",
-                  )
-                : examinationAnswer(
-                    field,
-                    body.answers?.[field.id],
-                    lang === "ar",
-                  )}
-            </p>
-          </div>
-        ))}
+        {body.fields.map((field: Row) => {
+          const answer = examinationAnswer(
+            field,
+            body.answers?.[field.id],
+            lang === "ar",
+          );
+          const text =
+            field.id === "doseUnit"
+              ? vaccinationDoseUnitLabel(answer, lang === "ar")
+              : answer;
+          return (
+            <div
+              key={field.id}
+              data-field-type={field.type}
+              data-field-id={field.id}
+            >
+              <strong>{examinationLabel(field, lang === "ar")}</strong>
+              <p className="preserve-lines" {...emptyValueProps(text, lang)}>
+                {text}
+              </p>
+            </div>
+          );
+        })}
       </div>
     );
   if (record.kind === "prescription")
@@ -92,7 +91,9 @@ export function PatientRecordBody({
         />
         <dl className="prescription-instructions">
           <dt>{t("instructions")}</dt>
-          <dd dir="auto">{body.instructions || "—"}</dd>
+          <dd dir="auto" {...emptyValueProps(body.instructions, lang)}>
+            {body.instructions || "—"}
+          </dd>
         </dl>
         {body.diagnosis && <p>{body.diagnosis}</p>}
       </div>
@@ -106,85 +107,89 @@ export function PatientRecordBody({
             !["tasks", "amendment", "provenance"].includes(k) &&
             !(followup && ["typeNameAr", "typeNameEn"].includes(k)),
         )
-        .map(([key, value]) => (
-          <div key={key} data-record-field={key}>
-            {!(compact && key === "text") && !hideLabels.includes(key) && (
-              <strong>
-                {t(
-                  followup && key === "type"
-                    ? "visitType"
-                    : followup && key === "targetDate"
-                      ? "date"
-                      : key === "profile"
-                        ? "longitudinal_history"
-                        : key,
-                )}
-              </strong>
-            )}
-            {key === "profile" ? (
-              <ProfileSummary
-                profile={value as Row}
-                separateHistoryLabels={separateHistoryLabels}
-              />
-            ) : Array.isArray(value) ? (
-              <Rows
-                emptyContext="patientRecordEntries"
-                rows={value}
-                columns={Object.keys(value[0] || {}).map((k) => ({
-                  key: k,
-                  title:
-                    key === "medicines" && k === "amount"
-                      ? lang === "ar"
-                        ? "مقدار الجرعة"
-                        : "Dose amount"
-                      : t(k),
-                }))}
-              />
-            ) : typeof value === "object" ? (
-              <dl>
-                {Object.entries((value as Row) || {}).map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{t(k)}</dt>
-                    <dd>
-                      {legacy
-                        ? String(v)
-                        : typeof v === "object"
-                          ? JSON.stringify(v)
-                          : String(v ?? "—")}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : followup &&
-              key === "targetDate" &&
-              typeof value === "string" &&
-              fileDate(value) !== "—" ? (
-              <p>
-                <time dateTime={value} dir="ltr">
-                  {fileDate(value)}
-                </time>
-              </p>
-            ) : (
-              <p
-                className={
-                  fullTextValues ? "clinical-summary-full-text" : undefined
-                }
-                dir={fullTextValues ? "auto" : undefined}
-              >
-                {vaccination && key === "doseUnit"
-                  ? vaccinationDoseUnitLabel(value as string, lang === "ar") ||
-                    "—"
-                  : followup && key === "type"
-                    ? body[lang === "ar" ? "typeNameAr" : "typeNameEn"] ||
-                      body.typeNameAr ||
-                      body.typeNameEn ||
-                      value ||
-                      "—"
-                    : String(legacy ? value || "—" : (value ?? "—"))}
-              </p>
-            )}
-          </div>
-        ))}
+        .map(([key, value]) => {
+          const text =
+            vaccination && key === "doseUnit"
+              ? vaccinationDoseUnitLabel(value as string, lang === "ar") || "—"
+              : followup && key === "type"
+                ? body[lang === "ar" ? "typeNameAr" : "typeNameEn"] ||
+                  body.typeNameAr ||
+                  body.typeNameEn ||
+                  value ||
+                  "—"
+                : String(legacy ? value || "—" : (value ?? "—"));
+          return (
+            <div key={key} data-record-field={key}>
+              {!(compact && key === "text") && !hideLabels.includes(key) && (
+                <strong>
+                  {t(
+                    followup && key === "type"
+                      ? "visitType"
+                      : followup && key === "targetDate"
+                        ? "date"
+                        : key === "profile"
+                          ? "longitudinal_history"
+                          : key,
+                  )}
+                </strong>
+              )}
+              {key === "profile" ? (
+                <ProfileSummary
+                  profile={value as Row}
+                  separateHistoryLabels={separateHistoryLabels}
+                />
+              ) : Array.isArray(value) ? (
+                <Rows
+                  emptyContext="patientRecordEntries"
+                  rows={value}
+                  columns={Object.keys(value[0] || {}).map((k) => ({
+                    key: k,
+                    title:
+                      key === "medicines" && k === "amount"
+                        ? lang === "ar"
+                          ? "مقدار الجرعة"
+                          : "Dose amount"
+                        : t(k),
+                  }))}
+                />
+              ) : value !== null && typeof value === "object" ? (
+                <dl>
+                  {Object.entries((value as Row) || {}).map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{t(k)}</dt>
+                      <dd {...emptyValueProps(v, lang)}>
+                        {legacy
+                          ? String(v)
+                          : typeof v === "object"
+                            ? JSON.stringify(v)
+                            : String(v ?? "—")}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : followup &&
+                key === "targetDate" &&
+                typeof value === "string" &&
+                fileDate(value) !== "—" ? (
+                <p>
+                  <time dateTime={value} dir="ltr">
+                    {fileDate(value)}
+                  </time>
+                </p>
+              ) : (
+                <p
+                  className={
+                    fullTextValues ? "clinical-summary-full-text" : undefined
+                  }
+                  dir={fullTextValues ? "auto" : undefined}
+                  {...emptyValueProps(text, lang)}
+                >
+                  {text}
+                </p>
+              )}
+            </div>
+          );
+        })}
     </div>
   );
 }

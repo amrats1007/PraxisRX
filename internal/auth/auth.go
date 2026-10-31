@@ -24,8 +24,8 @@ import (
 	"unicode/utf8"
 )
 
-var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "visits.finish", "results.capture", "vaccinations.administer", "records.read", "records.print", "stock.manage", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
-var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "payments.record", "payments.verify", "refunds.request", "chat.use", "attachments.upload"}))
+var Permissions = append(append(core.UpgradePermissions([]string{"patients.read", "patients.register", "patients.merge", "guardians.manage", "appointments.manage", "appointments.review", "queue.read", "queue.manage", "visits.manage", "visits.intake", "clinical.read", "clinical.write", "visits.finish", "results.capture", "records.read", "records.print", "payments.record", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "reports.read", "settings.manage", "users.manage", "attachments.upload", "printing.manage", "backup.manage"}), core.ReadPermissions...), core.ApplicationPermissions()...)
+var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "payments.record", "refunds.request", "chat.use", "attachments.upload"}))
 
 type Options struct {
 	Development       bool
@@ -231,6 +231,12 @@ func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler
 		if err == nil && a.Restricted {
 			err = core.E("password_change_required", 403)
 		}
+		if err == nil && portal == "staff" {
+			a, err = requestApplicationActor(a, r)
+		}
+		if err == nil && portal == "guardian" {
+			err = core.RequireGuardianFeature(a, r.Method+" "+r.URL.Path)
+		}
 		if err == nil && portal == "guardian" && !guardianPolicyExempt(r) {
 			var acknowledged bool
 			acknowledged, err = s.GuardianPoliciesAcknowledged(r.Context(), a.ID)
@@ -266,6 +272,9 @@ func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler
 			return
 		}
 		ctx := core.WithActor(r.Context(), a)
+		if portal == "guardian" {
+			ctx = core.WithGuardianRoute(ctx, r.Method+" "+r.URL.Path)
+		}
 		cookie, _ := r.Cookie(cookieName(portal))
 		ctx = core.WithCommandAuthorization(ctx, s.commandAuthority(ctx, a, digest(cookie.Value), portal == "guardian" && !guardianPolicyExempt(r)))
 		h(w, r.WithContext(ctx))
@@ -372,7 +381,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		if err := saveWorkspaceRole(tx, a.ID, a.WorkspaceRole); err != nil {
 			return nil, err
 		}
-		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": measurements.DefaultSettings(), "paymentChannels": []any{}, "refundPolicy": map[string]any{"requiresApproval": true}, "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
+		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": measurements.DefaultSettings(), "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
 		clinicWithIDs, clinicErr := config.ClinicCollectionIDs(json.RawMessage(core.JSON(b.Clinic)))
 		if clinicErr != nil {
 			return nil, core.E("invalid_configuration", 400)
@@ -386,7 +395,6 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("invalid_configuration", 400)
 		}
 		defaults["vitals"] = systemVitals
-		defaults["refundPolicy"] = map[string]any{"requireSeparateApprover": false, "instructions": ""}
 		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "guardianPortalEnabled": false, "remoteStaffEnabled": false, "remoteGuardianEnabled": false}
 		defaults["backup"] = map[string]any{"intervalMinutes": 15, "directory": s.opt.BackupDirectory, "r2Enabled": false}
 		for key, value := range defaults {
@@ -607,22 +615,7 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 			types = append(types, v)
 		}
 	}
-	channels := []map[string]any{}
-	var refund any = map[string]any{}
-	if s.e.DB.QueryRow("SELECT value FROM settings WHERE key='paymentChannels'").Scan(&raw) == nil {
-		var configured []map[string]any
-		if json.Unmarshal([]byte(raw), &configured) == nil {
-			for _, channel := range configured {
-				if channel["enabled"] == true {
-					channels = append(channels, channel)
-				}
-			}
-		}
-	}
-	if s.e.DB.QueryRow("SELECT value FROM settings WHERE key='refundPolicy'").Scan(&raw) == nil {
-		json.Unmarshal([]byte(raw), &refund)
-	}
-	result := map[string]any{"configured": err == nil, "clinic": clinic, "visitTypes": types, "policies": s.policyList(r.Context(), true), "paymentChannels": channels, "refundPolicy": refund}
+	result := map[string]any{"configured": err == nil, "clinic": clinic, "visitTypes": types, "policies": s.policyList(r.Context(), true)}
 	enabled, portalErr := core.GuardianPortalEnabled(r.Context(), s.e.DB)
 	if portalErr != nil {
 		core.Fail(w, r, portalErr)
@@ -703,7 +696,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	rows, err := s.e.DB.QueryContext(r.Context(), "SELECT key,value,version FROM settings WHERE key NOT IN ('r2','tls.caBlobKey')")
+	rows, err := s.e.DB.QueryContext(r.Context(), "SELECT key,value,version FROM settings WHERE key NOT IN ('r2','tls.caBlobKey','paymentChannels','refundPolicy','stock')")
 	if err != nil {
 		core.Fail(w, r, err)
 		return

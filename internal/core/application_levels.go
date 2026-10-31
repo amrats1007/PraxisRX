@@ -23,17 +23,11 @@ type ApplicationCatalogEntry struct {
 }
 
 func ApplicationCatalog() []ApplicationCatalogEntry {
-	out := make([]ApplicationCatalogEntry, 0, len(Applications())+7)
-	for _, app := range Applications() {
-		out = append(out, ApplicationCatalogEntry{ID: app.ID, NameAr: app.NameAr, NameEn: app.NameEn})
+	out := make([]ApplicationCatalogEntry, 0, len(applicationDefinitions))
+	for _, app := range applicationDefinitions {
+		out = append(out, ApplicationCatalogEntry{app.ID, app.NameAr, app.NameEn, app.ReadOnly})
 	}
-	return append(out,
-		ApplicationCatalogEntry{"report-visits", "تقارير الزيارات والحضور", "Visits and attendance reports", true},
-		ApplicationCatalogEntry{"report-queue", "الانتظار واستخدام الغرفة", "Queue and room reports", true},
-		ApplicationCatalogEntry{"report-finance", "التقارير المالية", "Financial reports", true},
-		ApplicationCatalogEntry{"report-clinical", "التقارير السريرية", "Clinical reports", true},
-		ApplicationCatalogEntry{"report-stock", "تقارير المخزون", "Inventory reports", true},
-		ApplicationCatalogEntry{"backup-export", "تصدير النسخ المشفرة", "Encrypted backup export", true})
+	return out
 }
 
 type applicationGrants struct{ read, create, edit, remove string }
@@ -55,15 +49,13 @@ func grantsForApplication(id string) applicationGrants {
 	case "intake":
 		return applicationGrants{"visits.intake.read", "visits.intake.create", "visits.intake", "visits.intake.delete"}
 	case "clinical":
-		return applicationGrants{"clinical.read|records.read", "clinical.create", "clinical.write|vaccinations.administer", "clinical.delete"}
+		return applicationGrants{"clinical.read|records.read", "clinical.create", "clinical.write", "clinical.delete"}
 	case "results":
 		return applicationGrants{"results.read", "results.create", "results.capture", "results.delete"}
 	case "payments", "charges":
-		return applicationGrants{"payments.read", "payments.create", "payments.record|payments.verify", "payments.delete"}
+		return applicationGrants{"payments.read", "payments.create", "payments.record", "payments.delete"}
 	case "refunds":
 		return applicationGrants{"refunds.read", "refunds.request", "refunds.approve|refunds.execute", "refunds.delete"}
-	case "products", "stock-receipts", "containers", "stock-reconciliation", "stock-movements":
-		return applicationGrants{"stock.read", "stock.create", "stock.manage", "stock.delete"}
 	case "print-templates":
 		return applicationGrants{"printing.read", "printing.create", "printing.manage", "printing.delete"}
 	case "backups-local", "backups-cloud", "recovery-package":
@@ -74,7 +66,7 @@ func grantsForApplication(id string) applicationGrants {
 		return applicationGrants{"records.read", "attachments.upload", "attachments.upload", "attachments.delete"}
 	case "documents":
 		return applicationGrants{"records.read", "records.print", "records.print", "documents.delete"}
-	case "report-visits", "report-queue", "report-finance", "report-clinical", "report-stock":
+	case "report-visits", "report-queue", "report-finance", "report-clinical":
 		return applicationGrants{read: "reports.read"}
 	case "system-health":
 		return applicationGrants{read: "settings.read", edit: "settings.manage"}
@@ -112,6 +104,9 @@ func RequireApplicationLevel(a Actor, id string, minimum int) error {
 	if !ok || minimum < 1 || minimum > 5 || app.ReadOnly && minimum > 1 || a.Restricted {
 		return E("forbidden", 403)
 	}
+	if id == "chat" && minimum <= 2 && MessagingAvailable(a) {
+		return nil
+	}
 	if a.ApplicationLevels != nil {
 		if a.ApplicationLevels[id] >= minimum {
 			return nil
@@ -144,6 +139,14 @@ func RequireApplicationLevel(a Actor, id string, minimum int) error {
 	case 5:
 		expression = grants.remove
 	}
+	if id == "chat" && minimum > 2 {
+		for _, permission := range strings.Split(expression, "|") {
+			if permission != "" && a.HasAssignedPermission(permission) {
+				return nil
+			}
+		}
+		return E("forbidden", 403)
+	}
 	if expression != "" && CanAny(a, expression) {
 		return nil
 	}
@@ -160,6 +163,9 @@ func ApplicationLevel(a Actor, id string) int {
 		return 0
 	}
 	if a.ApplicationLevels != nil {
+		if id == "chat" && MessagingAvailable(a) && a.ApplicationLevels[id] < 2 {
+			return 2
+		}
 		return a.ApplicationLevels[id]
 	}
 	for level := 5; level >= 1; level-- {
@@ -206,7 +212,7 @@ func ReadAccountApplicationAccess(ctx context.Context, q AccessQueryer, userID s
 				return out, err
 			}
 			// Preserve retired grants in storage without applying them to accounts.
-			if id != "allergens" && id != "allergy-conditions" {
+			if IsCurrentApplication(id) {
 				out.Levels[id] = level
 			}
 		}
@@ -227,7 +233,7 @@ func ReadAccountApplicationAccess(ctx context.Context, q AccessQueryer, userID s
 			rows.Close()
 			return out, err
 		}
-		if id != "allergens" && id != "allergy-conditions" {
+		if IsCurrentApplication(id) {
 			out.Overrides[id] = level
 			out.Levels[id] = level
 		}
@@ -323,6 +329,19 @@ func AdvanceAccountAccessVersion(ctx context.Context, tx *sql.Tx, userID string,
 }
 
 func ApplyApplicationAccess(ctx context.Context, q AccessQueryer, a *Actor) error {
+	a.ApplicationBaseLevels = nil
+	a.ApplicationScopes = nil
+	a.ApplicationScopesConfigured = false
+	a.ApplicationScope = ""
+	if a.Portal == "guardian" {
+		role, err := ReadSystemRole(ctx, q, "guardian")
+		if err != nil {
+			return err
+		}
+		a.Permissions = []string{}
+		a.ApplicationLevels = role.Levels
+		return nil
+	}
 	if a.Portal != "staff" {
 		return nil
 	}
@@ -330,11 +349,42 @@ func ApplyApplicationAccess(ctx context.Context, q AccessQueryer, a *Actor) erro
 	if err != nil {
 		return err
 	}
+	roleID, err := ResolveSystemRoleID(ctx, q, a.ID)
+	if err != nil {
+		return err
+	}
+	role, err := ReadSystemRole(ctx, q, roleID)
+	if err != nil {
+		return err
+	}
+	a.WorkspaceRole = role.BaseRole
+	a.RoleNameAr, a.RoleNameEn = role.NameAr, role.NameEn
+	if role.Configured {
+		state.Managed = true
+		state.Levels = role.Levels
+		a.ApplicationBaseLevels = make(map[string]int, len(role.Levels))
+		for id, level := range role.Levels {
+			a.ApplicationBaseLevels[id] = level
+		}
+		a.ApplicationScopes = role.ApplicationScopes
+		a.ApplicationScopesConfigured = role.ApplicationScopesConfigured
+		if role.ApplicationScopesConfigured {
+			state.Levels = aggregateApplicationScopeLevels(state.Levels, role.ApplicationScopes)
+			// The global guardians application also owns account administration.
+			// Contact access within a work application must not grant that authority.
+			state.Levels["guardians"] = a.ApplicationBaseLevels["guardians"]
+		}
+	}
 	if !state.Managed {
 		a.ApplicationLevels = nil
 		return nil
 	}
 	a.ApplicationLevels = state.Levels
+	a.Permissions = ProjectApplicationPermissions(state.Levels)
+	return nil
+}
+
+func ProjectApplicationPermissions(levels map[string]int) []string {
 	grants := map[string]bool{}
 	add := func(expression string) {
 		for _, p := range strings.Split(expression, "|") {
@@ -343,7 +393,7 @@ func ApplyApplicationAccess(ctx context.Context, q AccessQueryer, a *Actor) erro
 			}
 		}
 	}
-	for id, level := range state.Levels {
+	for id, level := range levels {
 		spec := grantsForApplication(id)
 		if level >= 1 {
 			add(spec.read)
@@ -361,10 +411,10 @@ func ApplyApplicationAccess(ctx context.Context, q AccessQueryer, a *Actor) erro
 			add(spec.remove)
 		}
 	}
-	a.Permissions = make([]string, 0, len(grants))
+	permissions := make([]string, 0, len(grants))
 	for grant := range grants {
-		a.Permissions = append(a.Permissions, grant)
+		permissions = append(permissions, grant)
 	}
-	sort.Strings(a.Permissions)
-	return nil
+	sort.Strings(permissions)
+	return permissions
 }

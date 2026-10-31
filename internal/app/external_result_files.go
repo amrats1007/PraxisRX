@@ -9,6 +9,9 @@ import (
 // Resolve external links before uploader/proof exceptions. The optional write
 // state is deliberately checked only on mutation, so safe cached uploads replay.
 func (a *App) externalFileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, id string, write bool) error {
+	if !guardianFeatureEnabled(user, "guardian-records") {
+		return core.E("forbidden", 403)
+	}
 	if user.Portal == "staff" {
 		if write && !core.CanAny(user, "results.capture|results.create") || !write && !core.CanAny(user, "results.read|results.capture|results.create") && !user.Can("clinical.read") {
 			return core.E("forbidden", 403)

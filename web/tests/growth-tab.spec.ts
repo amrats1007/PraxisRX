@@ -211,8 +211,8 @@ for (const lang of ["ar", "en"] as const) {
       ).toHaveCount(1);
       await expect(weight.locator(".growth-overview-comparison")).toContainText(
         lang === "ar"
-          ? "التغير عن القياس السابق: +2 كيلوجرام"
-          : "Change since previous: +2 kg",
+          ? "التغير عن القياس السابق +2 كيلوجرام"
+          : "Change since previous +2 kg",
       );
       await expect(
         overview.locator('[data-growth-metric="height"] .growth-overview-unit'),

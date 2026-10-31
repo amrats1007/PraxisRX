@@ -10,6 +10,13 @@ import (
 // recomputed against the already-mutated state on idempotent retry.
 func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, resource string, payload any, scopes []string, required PermissionRequirements) (map[string]int, error) {
 	levels := map[string]int{}
+	if action == "attachment.upload" {
+		p := applicationMap(DecodeJSON([]byte(JSON(payload))))
+		text := func(key string) string { value, _ := p[key].(string); return value }
+		if PureThreadAttachment(text("patientId"), text("recordId"), text("testOrderId"), text("threadId"), text("externalResultId")) && text("resultVisitId") == "" {
+			return map[string]int{"chat": 2}, nil
+		}
+	}
 	if action == "certificate.renew" {
 		levels["system-health"] = 3
 		return levels, nil
@@ -111,22 +118,14 @@ func applicationPermissionLevel(id, p string) int {
 
 func defaultCommandApplicationLevel(action, id string) int {
 	switch action {
-	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "chat.save_clinical", "external.capture", "attachment.upload", "external.attachment", "chat.create", "chat.message", "payment.cash", "payment.advance", "transfer.report", "register.open", "stock.product.create", "stock.receive", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
+	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "chat.save_clinical", "external.capture", "attachment.upload", "external.attachment", "chat.create", "chat.message", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
 		return 2
 	case "visit.arrive":
 		if id == "visits" || id == "intake" {
 			return 2
 		}
-	case "appointment.cancel", "booking_request.cancel", "visit.cancel", "binding.revoke", "patient.merge", "test.cancel", "access_role.delete", "stock.containers.waste":
+	case "appointment.cancel", "booking_request.cancel", "visit.cancel", "binding.revoke", "patient.merge", "test.cancel", "access_role.delete":
 		return 5
-	case "vaccine.administer":
-		if id == "clinical" || id == "stock-movements" || id == "stock-reconciliation" {
-			return 2
-		}
-	case "stock.containers.open", "stock.containers.quarantine", "stock.containers.release", "stock.lots.quarantine", "stock.lots.release", "stock.containers.adjust", "stock.discrepancy.resolve":
-		if id == "stock-movements" {
-			return 2
-		}
 	case "print_template.create":
 		return 2
 	}

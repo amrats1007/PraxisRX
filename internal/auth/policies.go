@@ -119,7 +119,7 @@ func (s *Service) replySession(w http.ResponseWriter, r *http.Request, a core.Ac
 	out := map[string]any{"actor": a, "csrf": csrf}
 	if err == nil && a.Portal == "staff" {
 		var access core.AccountApplicationAccess
-		access, err = core.ReadAccountApplicationAccess(r.Context(), s.e.DB, a.ID)
+		access, err = roleManagedAccountAccess(r.Context(), s.e.DB, a.ID)
 		out["applicationAccess"] = access
 	}
 	if err == nil && a.Portal == "guardian" {

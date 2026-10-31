@@ -129,8 +129,12 @@ func TestWorkspaceRoleAccessPreservesLegacyAndRevokesChangedSessions(t *testing.
 	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/users/worker/access", "clear-role", `{"permissions":["patients.read"],"active":true,"workspaceRole":""}`), 200)
 	login = f.request(authClient{}, "POST", "/api/v1/staff/auth/login", "", `{"username":"worker","password":"OriginalPassword123!"}`)
 	wantStatus(t, login, 200)
-	if role := data(t, login)["actor"].(map[string]any)["workspaceRole"]; role != nil && role != "" {
-		t.Fatalf("explicit clear retained role: %v", role)
+	if role := data(t, login)["actor"].(map[string]any)["workspaceRole"]; role != "assistant" {
+		t.Fatalf("cleared explicit role must use inferred membership: %v", role)
+	}
+	var explicit int
+	if err := f.db.QueryRow("SELECT COUNT(*) FROM staff_workspace_roles WHERE user_id='worker'").Scan(&explicit); err != nil || explicit != 0 {
+		t.Fatalf("explicit role clear was not persisted: %d %v", explicit, err)
 	}
 	f.actor("parent", "guardian", nil)
 	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/users/parent/access", "guardian-role", `{"permissions":[],"active":true,"workspaceRole":"assistant"}`), 400)

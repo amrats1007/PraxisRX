@@ -153,7 +153,7 @@ func (s *Service) validateReceptionPreferences(r *http.Request, in ReceptionPref
 				if !receptionPaymentChoiceRead(actor) {
 					return core.E("forbidden", 403)
 				}
-				if !receptionChoice(value, "all", "paid", "unpaid", "settled", "outstanding", "transfer_pending") {
+				if !receptionChoice(value, "all", "paid", "unpaid", "settled", "outstanding") {
 					return invalid
 				}
 			case "preparation":

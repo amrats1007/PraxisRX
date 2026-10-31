@@ -45,12 +45,14 @@ import {
 export type ClinicalDraft = {
   fields: Record<string, string>;
   medicines: Row[];
+  selectedTestOrderIds?: string[];
 };
 type Context = {
   lang: Lang;
   t: T;
   actor: Actor | null;
   activeWorkspaceRole?: "doctor" | "assistant" | "admin";
+  applicationScope?: string | null;
   online: boolean;
   refresh: number;
   epochs: Record<string, number>;
@@ -117,7 +119,7 @@ function mergePages<T>(pages: T[]): T {
 }
 export function usePrepareResources(paths: (string | null)[]) {
   const cache = useContext(ResourceTransitionCache);
-  const { refresh, epochs, accessRevision } = useApp();
+  const { refresh, epochs, accessRevision, applicationScope } = useApp();
   if (cache?.preparing)
     for (const path of paths)
       if (path)
@@ -130,16 +132,29 @@ export function usePrepareResources(paths: (string | null)[]) {
             accessRevision,
             1,
             "append",
+            applicationScope,
           ),
           path,
+          undefined,
+          applicationScope,
         );
 }
 
 export function useResource<T = any>(
   path: string | null,
   mode: "append" | "page" | "all" = "append",
+  requestOptions?: { applicationScope?: string | null },
 ) {
-  const { refresh, epochs, accessRevision } = useApp();
+  const {
+    refresh,
+    epochs,
+    accessRevision,
+    applicationScope: contextScope,
+  } = useApp();
+  const applicationScope =
+    requestOptions?.applicationScope === undefined
+      ? contextScope
+      : requestOptions.applicationScope;
   const transitionCache = useContext(ResourceTransitionCache);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
@@ -147,16 +162,20 @@ export function useResource<T = any>(
   const [reload, setReload] = useState(0);
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [loadedAccess, setLoadedAccess] = useState(accessRevision);
+  const [loadedScope, setLoadedScope] = useState(applicationScope);
   const [hasMore, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageRequest, setPageRequest] = useState({
     path,
     access: accessRevision,
+    scope: applicationScope,
     count: 1,
   });
   const previous = useRef<string | null>(null);
   const pages =
-    pageRequest.path === path && pageRequest.access === accessRevision
+    pageRequest.path === path &&
+    pageRequest.access === accessRevision &&
+    pageRequest.scope === applicationScope
       ? pageRequest.count
       : 1;
   const epoch = epochs[resourceScope(path)] || 0;
@@ -168,6 +187,7 @@ export function useResource<T = any>(
     accessRevision,
     pages,
     mode,
+    applicationScope,
   );
   const [settledRequest, setSettledRequest] = useState<string | null>(null);
   const [loadedPage, setLoadedPage] = useState(1);
@@ -179,9 +199,14 @@ export function useResource<T = any>(
     const background =
       loadedPath === path &&
       loadedAccess === accessRevision &&
+      loadedScope === applicationScope &&
       loadedPage === pages &&
       !error;
-    if (previous.current !== path || loadedAccess !== accessRevision) {
+    if (
+      previous.current !== path ||
+      loadedAccess !== accessRevision ||
+      loadedScope !== applicationScope
+    ) {
       setData(null);
       setLoadedPath(null);
       setLoading(!!path);
@@ -216,7 +241,7 @@ export function useResource<T = any>(
               200,
           );
         },
-        { background },
+        { background, applicationScope },
       );
       return { data, more, limit };
     };
@@ -267,6 +292,7 @@ export function useResource<T = any>(
         setMore(result[result.length - 1].more);
         setLoadedPath(path);
         setLoadedAccess(accessRevision);
+        setLoadedScope(applicationScope);
         setLoadedPage(pages);
       }
     };
@@ -282,10 +308,20 @@ export function useResource<T = any>(
     return () => {
       active = false;
     };
-  }, [path, refresh, reload, epoch, accessRevision, pages, mode]);
+  }, [
+    path,
+    refresh,
+    reload,
+    epoch,
+    accessRevision,
+    pages,
+    mode,
+    applicationScope,
+  ]);
   const current =
     loadedPath === path &&
     loadedAccess === accessRevision &&
+    loadedScope === applicationScope &&
     (mode === "append" || loadedPage === pages);
   const initialLoading = loading || !!(path && !current && !error);
   const prepared =
@@ -303,7 +339,9 @@ export function useResource<T = any>(
                 accessRevision,
                 pages,
                 mode,
+                applicationScope,
               ),
+              applicationScope,
             )
           : undefined)
       : undefined;
@@ -325,11 +363,17 @@ export function useResource<T = any>(
       setPageRequest({
         path,
         access: accessRevision,
+        scope: applicationScope,
         count: Math.max(1, pages - 1),
       }),
     loadMore: () => {
       if (current && hasMore && !loadingMore && settledRequest === requestKey)
-        setPageRequest({ path, access: accessRevision, count: pages + 1 });
+        setPageRequest({
+          path,
+          access: accessRevision,
+          scope: applicationScope,
+          count: pages + 1,
+        });
     },
   };
 }

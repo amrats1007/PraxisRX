@@ -240,14 +240,6 @@
     #reception-preparation-dialog,
     #reception-registration-dialog
   ).reception-visit-edit-dialog
-  .visit-payment-choice:has([name="transferType"]) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-:is(
-    #reception-preparation-dialog,
-    #reception-registration-dialog
-  ).reception-visit-edit-dialog
   .field {
   gap: 8px;
   font-size: var(--font-size-label);
@@ -349,12 +341,7 @@
 
   .reception-visit-edit-fields,
   .reception-visit-edit-notes-grid,
-  .reception-booking-edit-schedule,
-  :is(
-      #reception-preparation-dialog,
-      #reception-registration-dialog
-    ).reception-visit-edit-dialog
-    .visit-payment-choice:has([name="transferType"]) {
+  .reception-booking-edit-schedule {
     grid-template-columns: minmax(0, 1fr);
   }
 }

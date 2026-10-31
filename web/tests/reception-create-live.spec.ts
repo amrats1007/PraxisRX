@@ -227,7 +227,6 @@ for (const lang of ["ar", "en"] as const) {
             "queue.manage",
             "visits.intake",
             "payments.record",
-            "payments.verify",
           ],
         },
         owner.csrf,
@@ -473,12 +472,12 @@ for (const lang of ["ar", "en"] as const) {
           request,
           "/staff/payments?patientId=" + encodeURIComponent(patient.id),
         );
-        const transfers = await get(
-          request,
-          "/staff/transfer-reports?patientId=" + encodeURIComponent(patient.id),
+        const transfers = await request.get(
+          "/api/v1/staff/transfer-reports?patientId=" +
+            encodeURIComponent(patient.id),
         );
         expect(payments).toEqual([]);
-        expect(transfers).toEqual([]);
+        expect(transfers.status()).toBe(404);
         const day = await get(request, "/staff/reception/day");
         const waiting = day.rows.filter(
           (row: any) =>

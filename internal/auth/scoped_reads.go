@@ -17,15 +17,12 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 	switch parts[0] {
 	case "notification-settings":
 		apps = []string{"notifications"}
-	case "access-roles":
+	case "access-roles", "system-roles":
 		apps = []string{"roles"}
+	case "system-role-options":
+		apps = []string{"team", "administrators"}
 	case "users", "permissions":
 		apps = []string{"team", "administrators", "guardians"}
-	case "stock":
-		apps = []string{"products", "stock-receipts", "containers", "stock-reconciliation", "stock-movements", "expiry-alerts"}
-		if len(parts) > 1 && parts[1] == "movements" {
-			apps = []string{"stock-movements"}
-		}
 	case "records":
 		apps = []string{"clinical"}
 	case "external-results", "test-orders":
@@ -71,7 +68,7 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 	case "refunds":
 		apps = []string{"refunds"}
 	case "reports":
-		apps = []string{"report-visits", "report-queue", "report-finance", "report-clinical", "report-stock"}
+		apps = []string{"report-visits", "report-queue", "report-finance", "report-clinical"}
 	case "chat":
 		apps = []string{"chat"}
 	case "print-templates", "print-paper-assets":
@@ -91,8 +88,8 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 		apps = []string{"growth-standards", "clinical"}
 	case "registration-sources":
 		apps = []string{"registration-sources", "patients", "appointments", "visits", "intake", "report-visits"}
-	case "clinic-settings", "clinical-master-data", "vaccine-options":
-		apps = []string{"clinical", "results", "intake", "print-templates", "products", "containers"}
+	case "clinic-settings", "clinical-master-data":
+		apps = []string{"clinical", "results", "intake", "print-templates"}
 	case "workflow-settings", "dashboard":
 		apps = []string{"patients", "visits", "appointments"}
 	}
@@ -107,6 +104,9 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 	return false
 }
 func scopedSetting(a core.Actor, key string, value any) (any, bool) {
+	if key == "paymentChannels" || key == "refundPolicy" || key == "stock" {
+		return nil, false
+	}
 	if a.ApplicationLevels == nil {
 		return value, true
 	}

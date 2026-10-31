@@ -46,7 +46,7 @@ func prescriptionFlowBottom(l Layout, values map[string]string) (float64, error)
 	flow := l.prescriptionFlow()
 	bottom, right := l.HeightMm-l.Margins.Bottom, l.WidthMm-l.Margins.Right
 	for _, field := range l.Fields {
-		if !field.Visible || field.Key == "medicines" || field.Key == "instructions" || strings.TrimSpace(flowFieldText(field, values)) == "" || field.X >= right || field.X+field.Width <= flow.StartX {
+		if !field.Visible || field.Key == "medicines" || field.Key == "instructions" || (field.Key == "tests" && l.testsStyle() != nil) || strings.TrimSpace(flowFieldText(field, values)) == "" || field.X >= right || field.X+field.Width <= flow.StartX {
 			continue
 		}
 		if field.Y <= flow.StartY && field.Y+field.Height > flow.StartY {
@@ -63,7 +63,7 @@ func validateFlowTypography(l Layout, bottom float64) error {
 	flow := l.prescriptionFlow()
 	width := l.WidthMm - l.Margins.Right - flow.StartX
 	for _, field := range l.Fields {
-		if !field.Visible || (field.Key != "medicines" && field.Key != "instructions") {
+		if !field.Visible || (field.Key != "medicines" && field.Key != "instructions" && !(field.Key == "tests" && l.testsStyle() != nil)) {
 			continue
 		}
 		field.X, field.Y, field.Width, field.Height = flow.StartX, flow.StartY, width, bottom-flow.StartY

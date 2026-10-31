@@ -59,13 +59,17 @@ func TestRecoveryDownloadReadsPackageFromStateDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if _, err = a.Engine.DB.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('test:operator','staff','test:operator','Operator','hash','["backup.manage"]','now')`); err != nil {
+	if _, err = a.Engine.DB.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('test:operator','staff','test:operator','Operator','hash','[]','now'); INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('test:operator','admin')`); err != nil {
+		t.Fatal(err)
+	}
+	operator := core.Actor{ID: "test:operator", Portal: "staff"}
+	if err := core.ApplyApplicationAccess(t.Context(), a.Engine.DB, &operator); err != nil {
 		t.Fatal(err)
 	}
 	r := httptest.NewRequest("POST", "/api/v1/staff/backups/recovery", strings.NewReader(`{"passphrase":"isolated clinic recovery passphrase"}`))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Idempotency-Key", "state-recovery-test")
-	r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "test:operator", Portal: "staff", Permissions: []string{"backup.manage"}}))
+	r = r.WithContext(core.WithActor(r.Context(), operator))
 	w := httptest.NewRecorder()
 	a.recovery(w, r)
 	if w.Code != 200 || w.Header().Get("Content-Type") != "application/octet-stream" {

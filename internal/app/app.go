@@ -132,12 +132,12 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	lifetime, cancel := context.WithCancel(ctx)
 	a := &App{Config: c, Engine: e, Vault: v, Backup: backup, mux: http.NewServeMux(), assets: assets, lifetime: lifetime, cancel: cancel, instance: instance, startedAt: time.Now()}
 	a.updateRead = platform.NewUpdateBarrierReader(configDir)
+	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	if err = a.ensureDefaultPolicies(ctx); err != nil && !errors.Is(err, platform.ErrUpdateMaintenance) {
 		cancel()
 		db.Close()
 		return nil, err
 	}
-	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	a.Auth.Register(a.mux)
 	a.registerNotificationSettings()
 	a.registerDataAccess()
@@ -177,6 +177,9 @@ func (a *App) ensureDefaultPolicies(ctx context.Context) error {
 	barrier, err := a.updateState()
 	if err != nil || barrier != nil {
 		return platform.ErrUpdateMaintenance
+	}
+	if err := a.Auth.InitializeSystemRoles(ctx); err != nil {
+		return err
 	}
 	if err := auth.EnsureDefaultPolicies(ctx, a.Engine.DB, a.Engine.Now); err != nil {
 		return err
@@ -502,6 +505,9 @@ type Event struct {
 }
 
 func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, resource string) bool {
+	if !guardianEventAllowed(user, action) {
+		return false
+	}
 	if action == "workday_rollover" {
 		return workdayEventAllowed(user)
 	}
@@ -538,11 +544,8 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 		if strings.HasPrefix(action, "record.") || strings.HasPrefix(action, "clinical.") || strings.HasPrefix(action, "test.") {
 			return user.Can("clinical.read") || (strings.HasPrefix(action, "test.") && core.CanAny(user, core.ReadPermissionEntry("results.capture")))
 		}
-		if strings.HasPrefix(action, "stock.") || strings.HasPrefix(action, "vaccination.") {
-			return core.CanAny(user, core.ReadPermissionEntry("stock.manage"))
-		}
-		if strings.HasPrefix(action, "payment.") || strings.HasPrefix(action, "transfer.") || strings.HasPrefix(action, "refund.") || strings.HasPrefix(action, "charge.") || strings.HasPrefix(action, "register.") {
-			return core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
+		if strings.HasPrefix(action, "payment.") || strings.HasPrefix(action, "refund.") || strings.HasPrefix(action, "charge.") || strings.HasPrefix(action, "register.") {
+			return core.CanAny(user, core.ReadPermissionEntry("payments.record|refunds.approve|refunds.execute"))
 		}
 		if strings.HasPrefix(action, "chat.") {
 			if !core.CanAny(user, core.ReadPermissionEntry("chat.use")) {
@@ -572,7 +575,7 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 			return true
 		}
 	}
-	if strings.HasPrefix(action, "payment.") || strings.HasPrefix(action, "transfer.") || strings.HasPrefix(action, "charge.") || strings.HasPrefix(action, "patient.") {
+	if strings.HasPrefix(action, "payment.") || strings.HasPrefix(action, "charge.") || strings.HasPrefix(action, "patient.") {
 		if a.Engine.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings WHERE patient_id=? AND guardian_id=? AND revoked_at IS NULL", resource, user.ID).Scan(&n) == nil && n > 0 {
 			return true
 		}
@@ -685,7 +688,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			if core.JSON(current.Permissions) != core.JSON(user.Permissions) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady {
+			if core.JSON(current.Permissions) != core.JSON(user.Permissions) || core.JSON(current.ApplicationLevels) != core.JSON(user.ApplicationLevels) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady {
 				b, _ := json.Marshal(Event{Action: "session.changed", Resource: current.ID, CreatedAt: core.Time(a.Engine.Now())})
 				if err = conn.Write(ctx, websocket.MessageText, b); err != nil {
 					return

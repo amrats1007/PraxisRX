@@ -2,6 +2,7 @@ import type { MutableRefObject } from "react";
 import type { Actor, Row } from "./api";
 import type { ClinicalDraft } from "./ui";
 import { receptionCapabilities, patientFileAccess } from "./reception-model";
+import { hasOperation } from "./permissions";
 export type CommandAttempt = {
   idempotencyKey: string;
   path: string;
@@ -38,14 +39,12 @@ export type ReceptionCommandStage =
   | "visit.room"
   | "register.manage"
   | "payment.allocate"
-  | "transfer.report"
   | "result.correct"
   | "result.upload"
   | "external.upload"
   | "visit.intake.manual"
   | "visit.intake"
   | "payment.record"
-  | "payment.verify"
   | "refund.request"
   | "refund.execute"
   | "result.capture"
@@ -55,8 +54,7 @@ export function receptionCommandPermissions(
 ): Record<ReceptionCommandStage, boolean> {
   const c = receptionCapabilities(actor);
   const can = (permission: string) =>
-    actor.portal === "staff" &&
-    actor.permissions.some((value) => value === "*" || value === permission);
+    actor.portal === "staff" && hasOperation(actor, permission);
   return {
     "patient.create": c.registryCreate,
     "patient.update": c.registryWrite && c.registryRead,
@@ -84,7 +82,6 @@ export function receptionCommandPermissions(
     "visit.restore": c.queueManage,
     "register.manage": c.recordPayment,
     "payment.allocate": c.recordPayment,
-    "transfer.report": c.paymentCreate,
     "result.correct": c.captureResults,
     "result.upload":
       c.uploadAttachments &&
@@ -106,7 +103,6 @@ export function receptionCommandPermissions(
       can("clinical.write") ||
       can("clinical.delete"),
     "payment.record": c.paymentCreate,
-    "payment.verify": c.verifyPayment,
     "refund.request": can("refunds.request"),
     "refund.execute": can("refunds.execute"),
     "result.capture": c.resultsCreate,
@@ -182,12 +178,10 @@ export function sanitizeReceptionDrafts(
     restore: commands["visit.restore"],
     register: commands["register.manage"],
     allocation: commands["payment.allocate"],
-    transferReport: commands["transfer.report"],
     externalUpload: commands["external.upload"],
     intake: commands["visit.intake"],
     intakeManual: commands["visit.intake.manual"],
     paymentRecord: commands["payment.record"],
-    paymentVerify: commands["payment.verify"],
     refundRequest: commands["refund.request"],
     refundExecution: commands["refund.execute"],
     results: commands["result.capture"],
@@ -203,13 +197,17 @@ export function sanitizeReceptionDrafts(
     c.review ||
     c.registryWrite ||
     c.recordPayment ||
-    c.verifyPayment ||
     commands["refund.request"] ||
     commands["refund.execute"] ||
     c.captureResults ||
     c.uploadAttachments;
   for (const [key, draft] of Object.entries(ref.current)) {
-    if (!retainContext) {
+    const retainMessaging =
+      c.messaging &&
+      (!!draft.sections.messageDraft ||
+        !!draft.sections.familyThread ||
+        !!draft.attempts["chat.message"]);
+    if (!retainContext && !retainMessaging) {
       delete ref.current[key];
       continue;
     }
@@ -245,16 +243,19 @@ export function sanitizeReceptionDrafts(
       }
     draft.context = Object.fromEntries(
       Object.entries(draft.context).filter(([name]) =>
-        [
-          "patientId",
-          "canonicalPatientId",
-          "patientName",
-          "visitId",
-          "appointmentId",
-          "requestId",
-          "threadId",
-          "guardianId",
-        ].includes(name),
+        (retainContext
+          ? [
+              "patientId",
+              "canonicalPatientId",
+              "patientName",
+              "visitId",
+              "appointmentId",
+              "requestId",
+              "threadId",
+              "guardianId",
+            ]
+          : ["patientId", "threadId", "guardianId"]
+        ).includes(name),
       ),
     );
     // completedStages/versions contain only completion identifiers/version numbers,

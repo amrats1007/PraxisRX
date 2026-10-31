@@ -263,15 +263,6 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 						return nil, core.E("history_source_required", 400)
 					}
 				}
-				if p := textField(in, "productId"); p != "" {
-					var n int
-					if e := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM stock_products WHERE id=?", p).Scan(&n); e != nil {
-						return nil, e
-					}
-					if n == 0 {
-						return nil, core.E("invalid_product", 400)
-					}
-				}
 				return s.insertRecord(r.Context(), tx, core.ActorFrom(r.Context()), recordInput{patient, visit, item.kind, json.RawMessage(core.JSON(in))}, "")
 			})
 		})
@@ -285,12 +276,16 @@ func preserveAdministration(ctx context.Context, tx *sql.Tx, id string, b map[st
 	}
 	var original map[string]any
 	json.Unmarshal([]byte(raw), &original)
+	if err := preserveVaccinationInventoryReferences(b, original); err != nil {
+		return err
+	}
 	// Historical coordination references remain immutable administration provenance.
-	for _, key := range []string{"productId", "quantity", "containerId", "lotId", "lotNumber", "administeredAt", "doctorOrderId", "taskId", "intendedDoseAmount", "intendedDoseUnit", "stockDiscrepancyId"} {
-		if v, ok := original[key]; ok {
-			if supplied, present := b[key]; present && core.JSON(supplied) != core.JSON(v) {
-				return core.E("administration_facts_immutable", 409)
-			}
+	for _, key := range []string{"lotNumber", "administeredAt", "doctorOrderId", "taskId", "intendedDoseAmount", "intendedDoseUnit"} {
+		v, saved := original[key]
+		if supplied, present := b[key]; present && (!saved || core.JSON(supplied) != core.JSON(v)) {
+			return core.E("administration_facts_immutable", 409)
+		}
+		if saved {
 			b[key] = v
 		}
 	}

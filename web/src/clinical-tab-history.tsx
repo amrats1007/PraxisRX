@@ -22,7 +22,10 @@ import { ActionButton } from "./action-button";
 import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { EncounterRecordBody } from "./encounter-record-body";
 import { ClinicalMeasurementDetails } from "./clinical-measurement-details";
-import { ClinicalHistoryTestGroups } from "./clinical-history-test-card";
+import {
+  ClinicalHistoryTestGroups,
+  type ExternalResultsResource,
+} from "./clinical-history-test-card";
 import {
   PatientExternalResult,
   PatientRecordBody,
@@ -213,7 +216,7 @@ export function ClinicalTabHistory({
               >
                 {visitEntries.map((entry) =>
                   allVisits ? (
-                    <HistoryDetails
+                    <ClinicalVisitDetails
                       key={entry.id}
                       entry={entry}
                       tab={tab}
@@ -240,7 +243,7 @@ export function ClinicalTabHistory({
         )}
       </section>
       {selected && (
-        <HistoryDetails
+        <ClinicalVisitDetails
           key={selected.id}
           entry={selected}
           tab={tab}
@@ -317,7 +320,8 @@ export function useHistoryVisitMetadata(
   };
 }
 
-function HistoryDetails({
+export function ClinicalVisitDetails({
+  id,
   entry,
   tab,
   patientId,
@@ -325,12 +329,17 @@ function HistoryDetails({
   allVisits = false,
   inline,
   fields,
+  orderedResults,
+  externalResults,
 }: {
+  id?: string;
   entry: ClinicalHistoryEntry;
   tab: string;
   patientId: string;
   allVisits?: boolean;
   fields?: Row[];
+  orderedResults?: HistoryResource;
+  externalResults?: ExternalResultsResource;
 } & (
   { inline: true; onClose?: never } | { inline?: false; onClose: () => void }
 )) {
@@ -339,15 +348,17 @@ function HistoryDetails({
   const kinds = clinicalHistoryKinds[tab];
   const visitBased = tab === "visitIntake" || tab === "growth";
   const query = `patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(entry.visitId || "")}`;
-  // Fetch the selected visit independently: the list page may contain only a
-  // subset of its records. No editor or mutation control is mounted here.
+  // The summary supplies both counted lists; history reads the selected visit.
+  // No editor or mutation control is mounted here.
   const records = useResource<Row[]>(
-    entry.visitId && kinds?.length
+    !(tab === "test" && orderedResults && externalResults) &&
+      entry.visitId &&
+      kinds?.length
       ? `/staff/records?${query}&kind=${kinds.join(",")}&limit=25`
       : null,
   );
   const orders = useResource<Row[]>(
-    entry.visitId && tab === "test"
+    !orderedResults && entry.visitId && tab === "test"
       ? `/staff/test-orders?${query}&limit=25`
       : null,
   );
@@ -369,15 +380,21 @@ function HistoryDetails({
   const allRecords = (
     entry.visitId ? records.data || [] : entry.records
   ).filter((record) => !entry.visitId || record.visitId === entry.visitId);
-  const allOrders = (entry.visitId ? orders.data || [] : entry.orders).filter(
-    (order) => !entry.visitId || order.visitId === entry.visitId,
-  );
+  // The summary supplies the same capture-visit results used by its count badge.
+  const allOrders = orderedResults
+    ? orderedResults.data || []
+    : (entry.visitId ? orders.data || [] : entry.orders).filter(
+        (order) => !entry.visitId || order.visitId === entry.visitId,
+      );
   // The order already renders its current result. Keep result-record metadata
   // for timestamps without repeating that body; retain unmatched records.
-  const detailRecords = currentHistoryRecords(allRecords).filter(
-    (record) =>
-      record.kind !== "test_result" ||
-      !allOrders.some((order) => order.id === parse(record.body)?.testOrderId),
+  const detailRecords = currentHistoryRecords(allRecords).filter((record) =>
+    orderedResults
+      ? record.kind === "external_test_result"
+      : record.kind !== "test_result" ||
+        !allOrders.some(
+          (order) => order.id === parse(record.body)?.testOrderId,
+        ),
   );
   const testResultRecordedAt = (order: Row) =>
     clinicalHistoryRecordedAt(
@@ -425,7 +442,7 @@ function HistoryDetails({
         {visitBased && (
           <State resource={intakeFields}>
             {visit ? (
-              tab === "visitIntake" && !inline ? (
+              tab === "visitIntake" ? (
                 <ClinicalMeasurementDetails
                   entries={historyMeasurements(
                     visit,
@@ -449,7 +466,7 @@ function HistoryDetails({
           </State>
         )}
       </State>
-      {tab === "diagnosis" && !inline && (
+      {tab === "diagnosis" && (
         <>
           {entry.visitId && (
             <>
@@ -486,8 +503,8 @@ function HistoryDetails({
           records={detailRecords}
           orders={allOrders}
           recordsResource={records}
-          ordersResource={orders}
-          resultRecordedAt={testResultRecordedAt}
+          ordersResource={orderedResults || orders}
+          externalResults={externalResults}
         />
       ) : (
         <State
@@ -539,13 +556,13 @@ function HistoryDetails({
                     attachmentsOnly
                   />
                 </>
-              ) : tab === "diagnosis" && !inline ? (
+              ) : tab === "diagnosis" ? (
                 <EncounterRecordBody record={record} summaryDiagnosis />
               ) : (
                 <PatientRecordBody
                   record={record}
-                  separateHistoryLabels={tab === "clinicalProfile" && !inline}
-                  fullTextValues={tab === "treatmentPlan" && !inline}
+                  separateHistoryLabels={tab === "clinicalProfile"}
+                  fullTextValues={tab === "treatmentPlan"}
                   hideLabels={
                     record.kind === "treatment_plan" ? ["instructions"] : []
                   }
@@ -615,16 +632,33 @@ function HistoryDetails({
       )}
     </div>
   );
+  const summaryDialog =
+    tab === "visitIntake" ||
+    tab === "diagnosis" ||
+    tab === "treatmentPlan" ||
+    tab === "test";
+  const contentClass =
+    tab === "visitIntake"
+      ? "clinical-history-measurement-dialog"
+      : tab === "diagnosis"
+        ? "clinical-history-diagnosis-dialog clinical-history-dialog-diagnosis"
+        : tab === "treatmentPlan"
+          ? "clinical-history-treatment-plan-dialog clinical-history-dialog-treatmentPlan"
+          : tab === "test"
+            ? "clinical-history-test-dialog"
+            : `clinical-history-content clinical-history-details clinical-history-dialog-${tab}`;
   if (inline)
     return (
       <article
-        className="clinical-history-visit clinical-history-details"
+        className={`clinical-history-visit clinical-details-content ${contentClass}`}
         data-visit-id={entry.visitId}
       >
         <header className="clinical-history-visit-heading">
           <h4 className="clinical-history-date">
             <CalendarDays size={18} aria-hidden="true" />
-            <LocalizedDateTime value={entry.date} lang={lang} />
+            <time dateTime={entry.date || undefined} dir="ltr">
+              {fileDate(entry.date)}
+            </time>
           </h4>
           {(!entry.visitId || !(visit || entry.visit)) && (
             <span className="file-history-lifecycle">
@@ -641,29 +675,15 @@ function HistoryDetails({
         {content}
       </article>
     );
-  const summaryDialog =
-    tab === "visitIntake" ||
-    tab === "diagnosis" ||
-    tab === "treatmentPlan" ||
-    tab === "test";
   const DetailsModal = summaryDialog ? ClinicalDetailsModal : Modal;
   return (
     <DetailsModal
+      id={id}
       title={sectionTitle}
       titleIcon={<DetailIcon size={22} aria-hidden="true" />}
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
-      className={
-        tab === "visitIntake"
-          ? "clinical-history-measurement-dialog"
-          : tab === "diagnosis"
-            ? "clinical-history-diagnosis-dialog clinical-history-dialog-diagnosis"
-            : tab === "treatmentPlan"
-              ? "clinical-history-treatment-plan-dialog clinical-history-dialog-treatmentPlan"
-              : tab === "test"
-                ? "clinical-history-test-dialog"
-                : `clinical-history-dialog clinical-history-details clinical-history-dialog-${tab}`
-      }
+      className={`${summaryDialog ? "" : "clinical-history-dialog "}${contentClass}`}
       footer={
         summaryDialog ? undefined : (
           <footer className="clinical-history-dialog-footer">

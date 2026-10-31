@@ -124,7 +124,7 @@ func TestApplicationCatalogIncludesRolesAndReadOnlySurfaces(t *testing.T) {
 	if _, ok := catalog["roles"]; !ok {
 		t.Fatal("missing role application")
 	}
-	for _, id := range []string{"report-visits", "report-queue", "report-finance", "report-clinical", "report-stock", "backup-export"} {
+	for _, id := range []string{"report-visits", "report-queue", "report-finance", "report-clinical", "backup-export"} {
 		if !catalog[id] {
 			t.Fatal("missing read-only surface", id)
 		}

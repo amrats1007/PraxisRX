@@ -308,13 +308,23 @@
   padding: 0;
   list-style: none;
 }
-.clinical-test-attachment-list li {
-  display: flex;
-  flex-wrap: wrap;
+.clinical-test-attachment-list li,
+.external-result-attachments .clinical-test-attachment-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  overflow-wrap: anywhere;
+}
+.clinical-test-attachment-list .result-attachment-name {
+  min-width: 0;
+  max-width: 100%;
+  justify-self: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clinical-test-attachment-list .result-attachment-actions {
+  flex-wrap: nowrap;
 }
 .clinical-test-attachment-queue {
   margin: 0;
@@ -404,6 +414,12 @@
 }
 .external-result-body .clinical-result-text {
   margin: 0;
+}
+.clinical-ordered-test-result .clinical-ordered-test-preview,
+.clinical-ordered-test-result .clinical-saved-test-attachments {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
 }
 .clinical-investigations-empty {
   --empty-state-min-height: 150px;

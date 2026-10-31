@@ -1258,6 +1258,14 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
 }
 function Backups({ view }: { view?: string } = {}) {
   const { t, lang, actor } = useApp();
+  const canConfigureCloud = useApplicationOperation(
+    "backup.manage",
+    "backups-cloud",
+  );
+  const canPrepareRecovery = useApplicationOperation(
+    "backup.manage",
+    "recovery-package",
+  );
   const showLocal = !view || view === "backups-local";
   const showCloud = !view || view === "backups-cloud";
   const showRecoveryPackage = !view || view === "recovery-package";
@@ -1345,7 +1353,8 @@ function Backups({ view }: { view?: string } = {}) {
               </span>
             </AdministrationSummary>
             <CommandForm
-              disabled={!hasOperation(actor, "backup.manage")}
+              minimumLevel={3}
+              disabled={!canConfigureCloud}
               editFirst={!!r2.data?.version || !!r2.data?.endpoint}
               editKey={"r2:" + (r2.data?.version ?? 0)}
               onSubmit={(v) =>
@@ -1451,7 +1460,8 @@ function Backups({ view }: { view?: string } = {}) {
           {showRecoveryPackage && (
             <CommandForm
               submitAction="download"
-              disabled={!hasOperation(actor, "backup.manage")}
+              minimumLevel={3}
+              disabled={!canPrepareRecovery}
               submitLabel={
                 lang === "ar"
                   ? "تنزيل حزمة الاسترداد"

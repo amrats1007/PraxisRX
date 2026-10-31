@@ -580,7 +580,7 @@
             }
           }
         },
-        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.verify"
+        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
       },
       "post": {
         "operationId": "POST_api_v1_guardian_attachments",
@@ -687,7 +687,8 @@
               }
             }
           }
-        }
+        },
+        "x-permission": "attachments.upload|chat.create"
       }
     },
     "/api/v1/guardian/attachments/{id}": {
@@ -778,7 +779,7 @@
             }
           }
         },
-        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.verify"
+        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
       }
     },
     "/api/v1/guardian/auth/change-password": {
@@ -1495,7 +1496,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       },
       "post": {
         "operationId": "POST_api_v1_guardian_chat",
@@ -1603,7 +1604,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/guardian/chat/{id}/messages": {
@@ -1733,7 +1734,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       },
       "post": {
         "operationId": "POST_api_v1_guardian_chat_id_messages",
@@ -1850,7 +1851,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/guardian/children": {
@@ -2412,86 +2413,6 @@
               "type": "string"
             }
           },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/guardian/payment-channels": {
-      "get": {
-        "operationId": "GET_api_v1_guardian_payment_channels",
-        "tags": [
-          "guardian"
-        ],
-        "summary": "guardian payment-channels",
-        "security": [
-          {
-            "GuardianSession": []
-          }
-        ],
-        "parameters": [
           {
             "name": "Accept-Language",
             "in": "header",
@@ -3481,233 +3402,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/guardian/transfer-reports": {
-      "get": {
-        "operationId": "GET_api_v1_guardian_transfer_reports",
-        "tags": [
-          "guardian"
-        ],
-        "summary": "guardian transfer-reports",
-        "security": [
-          {
-            "GuardianSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500,
-              "default": 200
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000000,
-              "default": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            },
-            "headers": {
-              "X-Has-More": {
-                "description": "Further authorized records exist",
-                "schema": {
-                  "type": "boolean"
-                }
-              },
-              "X-Page-Limit": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "X-Page-Offset": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "POST_api_v1_guardian_transfer_reports",
-        "tags": [
-          "guardian"
-        ],
-        "summary": "guardian transfer-reports",
-        "security": [
-          {
-            "GuardianSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.transferReport"
               }
             }
           }
@@ -4851,7 +4545,7 @@
             }
           }
         },
-        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.verify"
+        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
       },
       "post": {
         "operationId": "POST_api_v1_staff_attachments",
@@ -4949,7 +4643,7 @@
             }
           }
         },
-        "x-permission": "attachments.upload",
+        "x-permission": "attachments.upload|chat.create",
         "requestBody": {
           "required": true,
           "content": {
@@ -5050,7 +4744,7 @@
             }
           }
         },
-        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.verify",
+        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read",
         "description": "Current file authorization is required. Result readers may download only currently authorized files; original patient links and current restrictions are rechecked."
       }
     },
@@ -6579,7 +6273,7 @@
             }
           }
         },
-        "x-permission": "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
+        "x-permission": "payments.record|refunds.request|refunds.approve|refunds.execute"
       }
     },
     "/api/v1/staff/charges/{id}/adjust": {
@@ -6820,7 +6514,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       },
       "post": {
         "operationId": "POST_api_v1_staff_chat",
@@ -6929,7 +6623,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/staff/chat/{id}/messages": {
@@ -7060,7 +6754,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       },
       "post": {
         "operationId": "POST_api_v1_staff_chat_id_messages",
@@ -7178,7 +6872,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/staff/chat/{id}/save-clinical": {
@@ -7298,7 +6992,7 @@
             }
           }
         },
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/staff/child-requests": {
@@ -9245,7 +8939,7 @@
             }
           }
         },
-        "x-permission": "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
+        "x-permission": "payments.record|refunds.request|refunds.approve|refunds.execute"
       }
     },
     "/api/v1/staff/payments/{id}/allocations": {
@@ -9375,7 +9069,7 @@
             }
           }
         },
-        "x-permission": "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
+        "x-permission": "payments.record|refunds.request|refunds.approve|refunds.execute"
       },
       "post": {
         "operationId": "POST_api_v1_staff_payments_id_allocations",
@@ -12648,1450 +12342,6 @@
         }
       }
     },
-    "/api/v1/staff/stock": {
-      "get": {
-        "operationId": "GET_api_v1_staff_stock",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage"
-      }
-    },
-    "/api/v1/staff/stock/containers/{id}/adjust": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_containers_id_adjust",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock containers {id} adjust",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/containers/{id}/open": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_containers_id_open",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock containers {id} open",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/containers/{id}/quarantine": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_containers_id_quarantine",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock containers {id} quarantine",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/containers/{id}/release": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_containers_id_release",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock containers {id} release",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/containers/{id}/waste": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_containers_id_waste",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock containers {id} waste",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/discrepancies/{id}/resolve": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_discrepancies_id_resolve",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock discrepancies {id} resolve",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.resolveDiscrepancy"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/lots/{id}/quarantine": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_lots_id_quarantine",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock lots {id} quarantine",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/lots/{id}/release": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_lots_id_release",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock lots {id} release",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/clinic.changeStock"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "version"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/movements": {
-      "get": {
-        "operationId": "GET_api_v1_staff_stock_movements",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock movements",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500,
-              "default": 200
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000000,
-              "default": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            },
-            "headers": {
-              "X-Has-More": {
-                "description": "Further authorized records exist",
-                "schema": {
-                  "type": "boolean"
-                }
-              },
-              "X-Page-Limit": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "X-Page-Offset": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage"
-      }
-    },
-    "/api/v1/staff/stock/products": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_products",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock products",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.product"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/stock/receive": {
-      "post": {
-        "operationId": "POST_api_v1_staff_stock_receive",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff stock receive",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "stock.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.receive"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/staff/test-orders": {
       "get": {
         "operationId": "GET_api_v1_staff_test_orders",
@@ -14724,473 +12974,6 @@
         }
       }
     },
-    "/api/v1/staff/transfer-reports": {
-      "get": {
-        "operationId": "GET_api_v1_staff_transfer_reports",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff transfer-reports",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500,
-              "default": 200
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000000,
-              "default": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            },
-            "headers": {
-              "X-Has-More": {
-                "description": "Further authorized records exist",
-                "schema": {
-                  "type": "boolean"
-                }
-              },
-              "X-Page-Limit": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "X-Page-Offset": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "payments.record|payments.verify"
-      },
-      "post": {
-        "operationId": "POST_api_v1_staff_transfer_reports",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff transfer-reports",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "payments.record",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.transferReport"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/transfer-reports/{id}/reject": {
-      "post": {
-        "operationId": "POST_api_v1_staff_transfer_reports_id_reject",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff transfer-reports {id} reject",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "payments.verify",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.reviewTransfer"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/transfer-reports/{id}/verify": {
-      "post": {
-        "operationId": "POST_api_v1_staff_transfer_reports_id_verify",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff transfer-reports {id} verify",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "payments.verify",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.reviewTransfer"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/staff/users": {
       "get": {
         "operationId": "GET_api_v1_staff_users",
@@ -15612,244 +13395,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth.reissueCredential"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/vaccine-options": {
-      "get": {
-        "operationId": "GET_api_v1_staff_vaccine_options",
-        "tags": [
-          "staff"
-        ],
-        "summary": "Products and usable containers for operational vaccine selection",
-        "description": "Read-only minimum projection for doctor vaccine orders and authorized vaccination administration. Containers have a positive balance, are unquarantined, and remain inside lot expiry and any opened-container use window. No inventory ledger, lots, discrepancies, thresholds or administrative actions are exposed. Administration rechecks all stock and order conditions when saving.",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operational vaccine selection options",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "required": [
-                        "products",
-                        "containers"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "products": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "name",
-                              "unit"
-                            ],
-                            "additionalProperties": false,
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "unit": {
-                                "type": "string"
-                              }
-                            }
-                          }
-                        },
-                        "containers": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "productId",
-                              "balance"
-                            ],
-                            "additionalProperties": false,
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "productId": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "balance": {
-                                "type": "integer",
-                                "minimum": 1
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Staff authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Clinical writing, vaccination administration or inventory permission required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "clinical.write|vaccinations.administer|stock.manage"
-      }
-    },
-    "/api/v1/staff/vaccinations": {
-      "post": {
-        "operationId": "POST_api_v1_staff_vaccinations",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff vaccinations",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "clinical.write",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/clinic.vaccination"
               }
             }
           }
@@ -17157,7 +14702,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": " Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/staff/clinical-profiles": {
@@ -19593,7 +17138,7 @@
             }
           }
         },
-        "x-permission": "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
+        "x-permission": "payments.record|refunds.request|refunds.approve|refunds.execute"
       }
     },
     "/api/v1/guardian/financial-summary": {
@@ -20468,7 +18013,7 @@
             }
           }
         },
-        "x-permission": "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record|payments.verify",
+        "x-permission": "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record",
         "description": "Owned reception panel layout, columns, density and safe saved views. Updates use current version; drafts stay privately in memory."
       },
       "put": {
@@ -20585,7 +18130,7 @@
             }
           }
         },
-        "x-permission": "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record|payments.verify",
+        "x-permission": "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record",
         "description": "Owned reception panel layout, columns, density and safe saved views. Updates use current version; drafts stay privately in memory.",
         "requestBody": {
           "required": true,
@@ -20722,7 +18267,7 @@
             }
           }
         },
-        "x-permission": "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write",
+        "x-permission": "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write",
         "description": "Read current original visit and independently permitted intake, payment and result preparation projections."
       }
     },
@@ -22597,7 +20142,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": "Only active verified guardian bindings for this exact original child. Requires patients.read or membership in an existing exact-original owned thread; no canonical recipient expansion. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Only active verified guardian bindings for this exact original child. Requires patients.read or membership in an existing exact-original owned thread; no canonical recipient expansion. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/staff/chat/{id}": {
@@ -22716,7 +20261,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": "Read an owned exact-original thread and limited active members with current verified binding. Current ownership and original recipient scope are rechecked before cached sends. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Read an owned exact-original thread and limited active members with current verified binding. Current ownership and original recipient scope are rechecked before cached sends. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/guardian/chat/{id}": {
@@ -22835,7 +20380,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": "Read an owned exact-original thread and limited active members with current verified binding. Current ownership and original recipient scope are rechecked before cached sends. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and stored permissions before cached replay; sending alone never creates a clinical record."
+        "description": "Read an owned exact-original thread and limited active members with current verified binding. Current ownership and original recipient scope are rechecked before cached sends. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
     },
     "/api/v1/staff/external-results": {
@@ -26535,6 +24080,116 @@
           "patients.merge"
         ]
       }
+    },
+    "/api/v1/staff/chat/staff": {
+      "get": {
+        "operationId": "GET_staff_chat_staff",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Minimal active staff directory for messaging",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "chat.use",
+        "description": "Lists only the id and name of active, unrestricted staff members other than the caller. Available to authenticated, unrestricted staff independently of role grants; account administration permission is not required. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+      }
     }
   },
   "components": {
@@ -27427,23 +25082,6 @@
         },
         "type": "object"
       },
-      "clinic.changeStock": {
-        "additionalProperties": false,
-        "properties": {
-          "quantity": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "version": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
       "clinic.closeRegister": {
         "additionalProperties": false,
         "properties": {
@@ -27537,49 +25175,6 @@
         },
         "type": "object"
       },
-      "clinic.product": {
-        "additionalProperties": false,
-        "properties": {
-          "lowStock": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "openHours": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "unitsPerContainer": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "clinic.receive": {
-        "additionalProperties": false,
-        "properties": {
-          "containers": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "expiresAt": {
-            "type": "string"
-          },
-          "lotNumber": {
-            "type": "string"
-          },
-          "productId": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "clinic.refund": {
         "additionalProperties": false,
         "properties": {
@@ -27596,27 +25191,6 @@
         },
         "type": "object"
       },
-      "clinic.resolveDiscrepancy": {
-        "additionalProperties": false,
-        "properties": {
-          "containerId": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "clinic.reviewTransfer": {
-        "additionalProperties": false,
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "clinic.saveClinical": {
         "additionalProperties": false,
         "properties": {
@@ -27624,34 +25198,6 @@
             "type": "string"
           },
           "messageId": {
-            "type": "string"
-          },
-          "visitId": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "clinic.transferReport": {
-        "additionalProperties": false,
-        "properties": {
-          "amountMinor": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "channelId": {
-            "type": "string"
-          },
-          "patientId": {
-            "type": "string"
-          },
-          "proofId": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "transferredAt": {
             "type": "string"
           },
           "visitId": {
@@ -27696,35 +25242,6 @@
           "version": {
             "format": "int64",
             "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "clinic.vaccination": {
-        "additionalProperties": false,
-        "properties": {
-          "body": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "containerId": {
-            "type": "string"
-          },
-          "discrepancyReason": {
-            "type": "string"
-          },
-          "patientId": {
-            "type": "string"
-          },
-          "productId": {
-            "type": "string"
-          },
-          "quantity": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "visitId": {
-            "type": "string"
           }
         },
         "type": "object"
@@ -28306,18 +25823,9 @@
             "type": "string",
             "enum": [
               "later",
-              "cash",
-              "transfer"
+              "cash"
             ],
-            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
-          },
-          "transferType": {
-            "type": "string",
-            "enum": [
-              "instapay",
-              "wallet"
-            ],
-            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+            "description": "New payment-method metadata accepts cash or unpaid only. Omission preserves the existing historical choice; it creates no ledger receipt or settlement."
           }
         },
         "type": "object"
@@ -28367,18 +25875,9 @@
             "type": "string",
             "enum": [
               "later",
-              "cash",
-              "transfer"
+              "cash"
             ],
-            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
-          },
-          "transferType": {
-            "type": "string",
-            "enum": [
-              "instapay",
-              "wallet"
-            ],
-            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+            "description": "New payment-method metadata accepts cash or unpaid only. Omission preserves the existing historical choice; it creates no ledger receipt or settlement."
           },
           "followupRecordId": {
             "type": "string",
@@ -29159,7 +26658,7 @@
               "cash",
               "transfer"
             ],
-            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
+            "description": "Recorded payment-method metadata. Existing historical registrations may still contain transfer values."
           },
           "transferType": {
             "type": "string",
@@ -29167,7 +26666,7 @@
               "instapay",
               "wallet"
             ],
-            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+            "description": "Historical transfer subtype; new registration writes cannot set this field."
           },
           "lifecycle": {
             "type": "string",
@@ -29608,18 +27107,9 @@
             "type": "string",
             "enum": [
               "later",
-              "cash",
-              "transfer"
+              "cash"
             ],
-            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
-          },
-          "transferType": {
-            "type": "string",
-            "enum": [
-              "instapay",
-              "wallet"
-            ],
-            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+            "description": "New payment-method metadata accepts cash or unpaid only. Omission preserves the existing historical choice; it creates no ledger receipt or settlement."
           }
         },
         "required": [
@@ -30047,18 +27537,9 @@
             "type": "string",
             "enum": [
               "later",
-              "cash",
-              "transfer"
+              "cash"
             ],
-            "description": "Staff registration payment-method metadata only. Creates no receipt, transfer report, allocation or settlement. Omission preserves an existing choice."
-          },
-          "transferType": {
-            "type": "string",
-            "enum": [
-              "instapay",
-              "wallet"
-            ],
-            "description": "Required only when paymentMode is transfer; omitted for later or cash. No payment-channel or transfer-reference entry is required."
+            "description": "New payment-method metadata accepts cash or unpaid only. Omission preserves the existing historical choice; it creates no ledger receipt or settlement."
           }
         },
         "type": "object",

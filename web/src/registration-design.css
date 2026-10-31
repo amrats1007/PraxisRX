@@ -566,31 +566,6 @@
   display: contents;
 }
 #reception-registration-dialog.registration-design
-  .registration-payment:has([name="transferType"]) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-@media (max-width: 600px) {
-  #reception-registration-dialog.registration-design
-    .registration-payment:has([name="transferType"]) {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  }
-
-  #reception-registration-dialog.registration-design
-    .registration-payment:has([name="transferType"])
-    .registration-visit-price {
-    grid-column: 1 / -1;
-  }
-
-  #reception-registration-dialog.registration-design
-    .registration-payment:has([name="transferType"])
-    .registration-visit-price
-    strong {
-    font-size: var(--font-size-section);
-  }
-}
-
-#reception-registration-dialog.registration-design
   .registration-section-heading {
   margin-block-end: 12px;
 }

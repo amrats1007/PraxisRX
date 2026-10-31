@@ -194,22 +194,29 @@ func TestVaccinationCorrectionsPreserveHistoricalOrderProvenance(t *testing.T) {
 	h.savedRecord(child)
 }
 
-func TestActualVaccinationRequiresManualDoseAndCorrectionsPreserveStockFacts(t *testing.T) {
+func TestLegacyVaccinationCorrectionsPreserveInventoryProvenance(t *testing.T) {
 	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":5,"lowStock":1,"openHours":24}`, "product")
-	received := h.expect("staff", "stock/receive", `{"productId":"`+product+`","lotNumber":"L","expiresAt":"2027-01-01T00:00:00Z","containers":1}`, "receive", 200)
-	container := received["data"].(map[string]any)["containerIds"].([]any)[0].(string)
-	h.expect("staff", "vaccinations", `{"patientId":"p","productId":"`+product+`","containerId":"`+container+`","quantity":1,"body":{"site":"arm"}}`, "missing-dose", 400)
-	result := h.expect("staff", "vaccinations", `{"patientId":"p","productId":"`+product+`","containerId":"`+container+`","quantity":1,"body":{"site":"arm","doseAmount":0.5,"doseUnit":"ml"}}`, "actual", 200)
-	record := result["data"].(map[string]any)["recordId"].(string)
+	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,visit_id,kind,body,status,created_by,created_at) VALUES('legacy','p','v','vaccination','{"productId":"retired-product","containerId":"retired-container","lotId":"retired-lot","quantity":1,"doseAmount":0.5,"doseUnit":"ml","site":"arm"}','saved','s','2026-10-06T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	record := "legacy"
 	h.savedRecord(record)
 	h.expectUpdate("records/"+record, `{"version":1,"reason":"Correct note","body":{"productId":"wrong","doseAmount":0.5,"doseUnit":"ml","notes":"Changed"}}`, "wrong-product", 409)
 	child := h.update("records/"+record, `{"version":1,"reason":"Correct site","body":{"doseAmount":0.5,"doseUnit":"ml","site":"other arm"}}`, "amend")
 	h.savedRecord(child)
-	var balance, administrations int64
-	h.db.QueryRow("SELECT SUM(quantity) FROM stock_movements WHERE container_id=?", container).Scan(&balance)
-	h.db.QueryRow("SELECT COUNT(*) FROM stock_movements WHERE kind='administration'").Scan(&administrations)
-	if balance != 4 || administrations != 1 {
-		t.Fatal(balance, administrations)
+	var raw string
+	if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", child).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["productId"] != "retired-product" || body["containerId"] != "retired-container" || body["lotId"] != "retired-lot" || body["quantity"] != float64(1) {
+		t.Fatal("correction changed historical inventory provenance", body)
+	}
+	var movements int
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM stock_movements").Scan(&movements); err != nil || movements != 0 {
+		t.Fatal("correction created inventory movements", movements, err)
 	}
 }

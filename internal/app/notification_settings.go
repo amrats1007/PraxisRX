@@ -53,6 +53,16 @@ func (a *App) notificationSettingsData(ctx context.Context) (map[string]any, err
 	if err != nil {
 		return nil, err
 	}
+	// Project only current rule selectors. Stored versions remain immutable for
+	// historical delivery decisions; retired targets must not block a new save.
+	rules := make([]notifications.Rule, 0, len(p.Rules))
+	for _, rule := range p.Rules {
+		if rule.Scope == "event" && !notifications.KnownEvent(rule.Target) || rule.Scope == "category" && !notifications.KnownCategory(rule.Target) {
+			continue
+		}
+		rules = append(rules, rule)
+	}
+	p.Rules = rules
 	rows, err := a.Engine.DB.QueryContext(ctx, `SELECT id,name_ar,name_en FROM access_roles ORDER BY name_ar,id`)
 	if err != nil {
 		return nil, err

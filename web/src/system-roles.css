@@ -1,0 +1,215 @@
+.system-role-navigation {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+.system-role-navigation > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3, 0.75rem);
+  text-align: start;
+  white-space: normal;
+}
+.system-role-navigation > button[aria-pressed="true"] {
+  color: var(--admin-accent, var(--teal));
+  background: var(--teal-soft);
+  border-color: var(--admin-accent, var(--teal));
+}
+.system-role-navigation > button > svg {
+  flex-shrink: 0;
+}
+.system-role-navigation > button > span {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  min-width: 0;
+}
+.system-role-navigation small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.system-role-create {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 0.5rem);
+  width: 100%;
+  margin-block-start: var(--space-4, 1rem);
+}
+.system-role-details,
+.system-role-details .admin-section {
+  min-width: 0;
+}
+.system-role-details > .card-title {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.system-role-details > .card-title h2 {
+  flex: 1;
+}
+.system-role-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  margin-block-start: var(--space-4, 1rem);
+  padding-block-start: var(--space-4, 1rem);
+  border-block-start: 1px solid var(--border);
+}
+.system-role-actions > .form-actions {
+  display: contents;
+}
+.system-role-accounts-table {
+  table-layout: fixed;
+  white-space: normal;
+}
+.system-role-accounts-table :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.system-role-permissions {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+.system-role-permissions > .field {
+  margin: 0;
+}
+.system-role-shared-permissions {
+  margin: 0;
+}
+.system-role-application-list {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem);
+}
+.system-role-application {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  overflow: hidden;
+}
+.system-role-application-disclosure,
+.system-role-workspace-disclosure {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.system-role-application-disclosure > summary,
+.system-role-workspace-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  margin: 0;
+  min-height: 44px;
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  background: var(--bg);
+  font-size: var(--font-size-label);
+  cursor: pointer;
+  list-style: none;
+}
+.system-role-application-disclosure > summary::-webkit-details-marker,
+.system-role-workspace-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.system-role-application-disclosure > summary::marker,
+.system-role-workspace-disclosure > summary::marker {
+  content: "";
+}
+.system-role-application-disclosure > summary:focus-visible,
+.system-role-workspace-disclosure > summary:focus-visible {
+  outline: 2px solid var(--admin-accent, var(--teal));
+  outline-offset: -4px;
+}
+.system-role-application-disclosure > summary h5,
+.system-role-workspace-disclosure > summary h4 {
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.system-role-application-chevron,
+.system-role-workspace-chevron {
+  flex-shrink: 0;
+}
+.system-role-application-disclosure > summary h5 {
+  flex: 1;
+}
+.system-role-application-disclosure[open] > summary,
+.system-role-workspace-disclosure[open] > summary {
+  border-block-end: 1px solid var(--border);
+}
+.system-role-application-disclosure[open]
+  > summary
+  .system-role-application-chevron,
+.system-role-workspace-disclosure[open]
+  > summary
+  .system-role-workspace-chevron {
+  transform: rotate(180deg);
+}
+.system-role-workspace {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  overflow: hidden;
+}
+.system-role-workspace-disclosure > summary {
+  margin: 0;
+  padding: var(--space-4, 1rem);
+  color: var(--admin-accent, var(--teal));
+  background: var(--teal-soft);
+  font-size: var(--font-size-label);
+}
+.system-role-permission-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 220px);
+  align-items: center;
+  gap: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  min-width: 0;
+}
+.system-role-permission-row + .system-role-permission-row {
+  border-block-start: 1px solid var(--border);
+}
+.system-role-permission-name {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.system-role-application-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.system-role-application-selection input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--admin-accent, var(--teal));
+}
+.system-role-application-selection:has(input:disabled) {
+  cursor: default;
+}
+.system-role-permission-row .system-role-permission-field {
+  margin: 0;
+  min-width: 0;
+}
+.system-role-permission-field select {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .system-role-permission-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .system-role-permission-row .system-role-permission-field {
+    grid-column: 1 / -1;
+  }
+}

@@ -7,7 +7,7 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-var receptionPreferencesPermission = core.PermissionEntry("queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record|payments.verify")
+var receptionPreferencesPermission = core.PermissionEntry("queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record")
 var receptionQueuePermission = core.PermissionEntry("queue.read|queue.manage|visits.manage")
 
 func receptionQueueRead(a core.Actor) bool {
@@ -17,7 +17,7 @@ func receptionQueueManage(a core.Actor) bool {
 	return a.Portal == "staff" && canAny(a, "queue.manage|visits.manage")
 }
 func receptionFinancialRead(a core.Actor) bool {
-	return canAny(a, core.ReadPermissionEntry("payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute|reports.read"))
+	return canAny(a, core.ReadPermissionEntry("payments.record|refunds.request|refunds.approve|refunds.execute|reports.read"))
 }
 func receptionPaymentChoiceRead(a core.Actor) bool {
 	return a.Portal == "staff" && canAny(a, core.ReadPermissionEntry("queue.read|queue.manage|visits.manage|appointments.manage|visits.intake|clinical.read"))

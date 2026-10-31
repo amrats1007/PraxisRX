@@ -25,7 +25,6 @@ test("read-only grants expose their resources without acquiring operation grants
     "users.read",
     "printing.read",
     "backup.read",
-    "stock.read",
     "payments.read",
     "refunds.read",
   ]);
@@ -34,7 +33,6 @@ test("read-only grants expose their resources without acquiring operation grants
     "users.manage",
     "printing.manage",
     "backup.manage",
-    "stock.manage",
     "payments.record",
     "refunds.approve",
   ]) {
@@ -47,13 +45,15 @@ test("read-only grants expose their resources without acquiring operation grants
     "team",
     "print-templates",
     "backups-local",
-    "products",
-    "payments",
-    "refunds",
   ])
     expect(apps).toContain(id);
-  for (const rights of Object.values(applicationMutationPermissions))
-    expect(rights.some((right) => hasOperation(reader, right))).toBe(false);
+  for (const [application, rights] of Object.entries(
+    applicationMutationPermissions,
+  ))
+    expect(
+      rights.some((right) => hasOperation(reader, right)),
+      application,
+    ).toBe(application === "chat");
 });
 test("retired growth grants cannot restore removed administration applications", () => {
   const apps = visibleAdministrationApplications(
@@ -71,9 +71,14 @@ test("retired clinical signing cannot grant mutation and consultation finish bel
   expect(expandedPreset(["clinical.sign", "clinical.read"])).toEqual([
     "clinical.read",
   ]);
-  for (const rights of Object.values(applicationMutationPermissions)) {
+  for (const [application, rights] of Object.entries(
+    applicationMutationPermissions,
+  )) {
     expect(rights).not.toContain("clinical.sign");
-    expect(rights.some((right) => hasOperation(legacy, right))).toBe(false);
+    expect(
+      rights.some((right) => hasOperation(legacy, right)),
+      application,
+    ).toBe(application === "chat");
   }
   expect(applicationMutationPermissions.visits).toContain("visits.finish");
   expect(applicationMutationPermissions.clinical).not.toContain(
@@ -107,5 +112,5 @@ test("reception read capabilities never enable a business command", () => {
   for (const [command, allowed] of Object.entries(
     receptionCommandPermissions(reader),
   ))
-    expect(allowed, command).toBe(false);
+    expect(allowed, command).toBe(command.startsWith("chat."));
 });

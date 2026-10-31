@@ -89,7 +89,7 @@ func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map
 	if err != nil {
 		return nil, err
 	}
-	tx, err := s.proofSnapshot(ctx, "reports.read")
+	tx, err := s.proofSnapshot(ctx, "reports.read", "report-finance")
 	if err != nil {
 		return nil, err
 	}

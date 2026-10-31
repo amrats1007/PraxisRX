@@ -7,7 +7,6 @@ import {
   useApplicationGate,
   useApplicationOperation,
 } from "./application-access";
-import { emptyDataText } from "./i18n";
 import { makeReceptionAttempt, runReceptionAttempt } from "./reception-command";
 import type { CommandAttempt } from "./reception-state";
 import { State, useApp, useResource } from "./ui";
@@ -26,11 +25,11 @@ export function useClinicalTestAttachments({
   testOrderId,
   resultVisitId,
   externalResultId,
+  recordId,
   attachmentIds,
   enabled,
   guardian = false,
   readOnly = false,
-  showEmpty = false,
   editing = false,
   canDelete = false,
 }: {
@@ -38,11 +37,11 @@ export function useClinicalTestAttachments({
   testOrderId?: string;
   resultVisitId?: string;
   externalResultId?: string;
+  recordId?: string;
   attachmentIds?: string[];
   enabled: boolean;
   guardian?: boolean;
   readOnly?: boolean;
-  showEmpty?: boolean;
   editing?: boolean;
   canDelete?: boolean;
 }) {
@@ -241,12 +240,22 @@ export function useClinicalTestAttachments({
     }
   };
   const uploadedFiles = externalResultId
-    ? (attachmentIds || []).map(
-        (id, index) =>
-          (files.data || []).find(
-            (file) => file.id === id && file.patientId === patientId,
-          ) || { id, name: (ar ? "مرفق " : "Attachment ") + (index + 1) },
-      )
+    ? [
+        ...(attachmentIds || []).map(
+          (id, index) =>
+            (files.data || []).find(
+              (file) => file.id === id && file.patientId === patientId,
+            ) || { id, name: (ar ? "مرفق " : "Attachment ") + (index + 1) },
+        ),
+        ...(recordId
+          ? (files.data || []).filter(
+              (file) =>
+                file.patientId === patientId &&
+                file.recordId === recordId &&
+                !(attachmentIds || []).includes(file.id),
+            )
+          : []),
+      ]
     : (files.data || []).filter(
         (file) =>
           file.patientId === patientId && file.testOrderId === testOrderId,
@@ -280,10 +289,6 @@ export function useClinicalTestAttachments({
             ))}
         </ul>
       )}
-      {(showEmpty || !mayUpload) &&
-        !uploadedFiles.some((file) => !removed.includes(file.id)) && (
-          <p className="muted">{emptyDataText(ar, "attachmentFiles")}</p>
-        )}
     </State>
   );
   const picker = mayUpload && (
@@ -330,11 +335,6 @@ export function useClinicalTestAttachments({
           </ul>
         )}
       </div>
-      {busy && (
-        <span role="status">
-          {ar ? "جارٍ حفظ المرفقات…" : "Saving attachments…"}
-        </span>
-      )}
       {inlineError && <p role="alert">{inlineError}</p>}
     </section>
   );

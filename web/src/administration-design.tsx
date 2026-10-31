@@ -78,13 +78,15 @@ export function AdministrationSection({
 export function AdministrationStatus({
   children,
   tone = "neutral",
+  showDot = true,
 }: {
   children: ReactNode;
   tone?: "neutral" | "success" | "warning" | "danger";
+  showDot?: boolean;
 }) {
   return (
     <span className="admin-status" data-tone={tone}>
-      <span className="admin-status-dot" aria-hidden="true" />
+      {showDot && <span className="admin-status-dot" aria-hidden="true" />}
       {children}
     </span>
   );

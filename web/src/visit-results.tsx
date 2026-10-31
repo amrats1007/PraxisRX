@@ -71,68 +71,82 @@ export function VisitResults({
     0,
   );
   if (!allowed) return null;
+  const captureButton = can("results.create") && (
+    <button
+      type="button"
+      className={compact ? "primary" : undefined}
+      aria-expanded={create}
+      onClick={() => setCreate((v) => !v)}
+    >
+      {compact && <Plus size={18} aria-hidden="true" />}
+      {ar ? "تسجيل نتيجة" : "Capture external result"}
+    </button>
+  );
   return (
     <section className="visit-results">
       {compact && (
-        <div
-          className="visit-results-tabs"
-          role="tablist"
-          aria-label={ar ? "نوع نتائج الفحوصات" : "Test result categories"}
-        >
-          {(["doctor", "external"] as const).map((key, index) => {
-            const Icon = key === "doctor" ? FlaskConical : FileText;
-            const count =
-              key === "doctor"
-                ? tests.data
-                  ? doctorOrderCount
-                  : undefined
-                : external.data?.length;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={tabsId + "-" + key + "-tab"}
-                aria-controls={tabsId + "-" + key + "-panel"}
-                aria-selected={tab === key}
-                tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
-                onKeyDown={(event) => {
-                  if (
-                    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
-                      event.key,
+        <div className="visit-results-toolbar">
+          <div
+            className="visit-results-tabs"
+            role="tablist"
+            aria-label={ar ? "نوع نتائج الفحوصات" : "Test result categories"}
+          >
+            {(["doctor", "external"] as const).map((key, index) => {
+              const Icon = key === "doctor" ? FlaskConical : FileText;
+              const count =
+                key === "doctor"
+                  ? tests.data
+                    ? doctorOrderCount
+                    : undefined
+                  : external.data?.length;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  id={tabsId + "-" + key + "-tab"}
+                  aria-controls={tabsId + "-" + key + "-panel"}
+                  aria-selected={tab === key}
+                  tabIndex={tab === key ? 0 : -1}
+                  onClick={() => setTab(key)}
+                  onKeyDown={(event) => {
+                    if (
+                      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                        event.key,
+                      )
                     )
-                  )
-                    return;
-                  event.preventDefault();
-                  const next =
-                    event.key === "Home"
-                      ? "doctor"
-                      : event.key === "End"
-                        ? "external"
-                        : index === 0
+                      return;
+                    event.preventDefault();
+                    const next =
+                      event.key === "Home"
+                        ? "doctor"
+                        : event.key === "End"
                           ? "external"
-                          : "doctor";
-                  setTab(next);
-                  document
-                    .getElementById(tabsId + "-" + next + "-tab")
-                    ?.focus();
-                }}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {key === "doctor"
-                  ? ar
-                    ? "فحوصات الطبيب"
-                    : "Doctor-ordered tests"
-                  : ar
-                    ? "فحوصات خارجية"
-                    : "External test results"}
-                {count !== undefined && (
-                  <span className="visit-results-count">{count}</span>
-                )}
-              </button>
-            );
-          })}
+                          : index === 0
+                            ? "external"
+                            : "doctor";
+                    setTab(next);
+                    document
+                      .getElementById(tabsId + "-" + next + "-tab")
+                      ?.focus();
+                  }}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  {key === "doctor"
+                    ? ar
+                      ? "فحوصات الطبيب"
+                      : "Doctor-ordered tests"
+                    : ar
+                      ? "فحوصات خارجية"
+                      : "External test results"}
+                  {count !== undefined && (
+                    <span className="visit-results-count">{count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {tab === "external" && captureButton}
         </div>
       )}
       <section
@@ -214,26 +228,12 @@ export function VisitResults({
         }
         hidden={compact && tab !== "external"}
       >
-        {(!compact || can("results.create")) && (
-          <div
-            className={`visit-results-group-heading${compact ? " visit-results-group-heading-actions" : ""}`}
-          >
-            {!compact && (
-              <div>
-                <h4>{ar ? "نتائج فحوصات خارجية" : "External test results"}</h4>
-              </div>
-            )}
-            {can("results.create") && (
-              <button
-                type="button"
-                className={compact ? "primary" : undefined}
-                aria-expanded={create}
-                onClick={() => setCreate((v) => !v)}
-              >
-                {compact && <Plus size={18} aria-hidden="true" />}
-                {ar ? "تسجيل نتيجة" : "Capture external result"}
-              </button>
-            )}
+        {!compact && (
+          <div className="visit-results-group-heading">
+            <div>
+              <h4>{ar ? "نتائج فحوصات خارجية" : "External test results"}</h4>
+            </div>
+            {captureButton}
           </div>
         )}
         {create && can("results.create") && (

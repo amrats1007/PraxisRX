@@ -1,12 +1,9 @@
-import { hasOperation } from "./permissions";
 import { useEffect, useState } from "react";
 import { PatientName } from "./patient-name";
 import { ApplicationScope } from "./application-access";
-import { api, field, list, children, type Row } from "./api";
-import { Attachments } from "./communication";
+import { api, field, children, type Row } from "./api";
 import {
   AdministrationSection,
-  AdministrationStatus,
   AdministrationSummary,
   AdministrationToolbar,
   useAdministrationDesign,
@@ -24,7 +21,6 @@ import {
   Rows,
   SelectPatient,
   State,
-  timestamp,
   useApp,
   useResource,
 } from "./ui";
@@ -115,12 +111,10 @@ export function Finance({
   guardian = false,
   administrative = false,
   administrativeView,
-  clinic,
 }: {
   guardian?: boolean;
   administrative?: boolean;
   administrativeView?: "payments" | "charges" | "refunds";
-  clinic: Row;
 }) {
   const { t, lang, actor, workflowContext, updateWorkflowContext } = useApp();
   const administrationDesign = useAdministrationDesign();
@@ -139,7 +133,6 @@ export function Finance({
       "payments.read",
       "refunds.read",
       "payments.record",
-      "payments.verify",
       "refunds.request",
       "refunds.approve",
       "refunds.execute",
@@ -182,22 +175,6 @@ export function Finance({
           : null,
     "page",
   );
-  const transfers = useResource<Row[]>(
-    isolated ||
-      (!guardian &&
-        !(
-          can("payments.read") ||
-          can("payments.record") ||
-          can("payments.verify")
-        ))
-      ? null
-      : patientId
-        ? prefix + "/transfer-reports?patientId=" + patientId
-        : !guardian
-          ? "/staff/transfer-reports"
-          : null,
-    "page",
-  );
   const refunds = useResource<Row[]>(
     !reads("refunds") ||
       (!guardian &&
@@ -226,20 +203,6 @@ export function Finance({
     !isolated && !guardian && can("patients.read") && patientId
       ? "/staff/visits?patientId=" + patientId
       : null,
-  );
-  const settings = useResource<any>(
-    isolated
-      ? null
-      : guardian
-        ? "/guardian/payment-channels"
-        : can("patients.read")
-          ? "/staff/workflow-settings"
-          : null,
-  );
-  const channels = list(
-    guardian
-      ? settings.data
-      : settings.data?.paymentChannels || clinic.paymentChannels,
   );
   const summary = useResource<Row>(
     patientId && (!isolated || canReadFinance)
@@ -353,11 +316,6 @@ export function Finance({
                 ? ["refunds", "payments", "charges"]
                 : [
                     "payments",
-                    ...(guardian ||
-                    can("payments.record") ||
-                    can("payments.verify")
-                      ? ["transfers"]
-                      : []),
                     "charges",
                     ...(guardian || can("refunds.request") ? ["refunds"] : []),
                   ]),
@@ -374,7 +332,6 @@ export function Finance({
                   (
                     {
                       payments: lang === "ar" ? "المدفوعات" : "Payments",
-                      transfers: lang === "ar" ? "التحويلات" : "Transfers",
                       charges: lang === "ar" ? "الرسوم" : "Charges",
                       refunds: lang === "ar" ? "الاسترداد" : "Refunds",
                       register: lang === "ar" ? "الخزنة" : "Cash register",
@@ -600,148 +557,6 @@ export function Finance({
             </State>
           </Card>
         )}
-        {tab === "transfers" && (
-          <>
-            <Panel
-              title={lang === "ar" ? "تقارير التحويل" : "Transfer reports"}
-            >
-              <State resource={transfers}>
-                {(transfers.data || []).map((report) => (
-                  <div className="transfer-row" key={report.id}>
-                    <div>
-                      <strong>
-                        {money(field(report, "amountMinor"), lang)}
-                      </strong>
-                      <p>
-                        {report.reference} ·{" "}
-                        {date(field(report, "transferredAt"), lang)}
-                      </p>
-                      <Badge>{report.status}</Badge>
-                    </div>
-                    {!guardian &&
-                      !administrative &&
-                      can("payments.verify") &&
-                      report.status === "pending" && (
-                        <>
-                          <Action
-                            path={
-                              "/staff/transfer-reports/" + report.id + "/verify"
-                            }
-                          >
-                            {lang === "ar"
-                              ? "تحقق من التحويل"
-                              : "Verify transfer"}
-                          </Action>
-                          <details>
-                            <summary>
-                              {lang === "ar" ? "رفض التقرير" : "Reject report"}
-                            </summary>
-                            <CommandForm
-                              submitAction="cancel"
-                              onSubmit={(v) =>
-                                api(
-                                  "/staff/transfer-reports/" +
-                                    report.id +
-                                    "/reject",
-                                  "POST",
-                                  v,
-                                )
-                              }
-                            >
-                              <Field
-                                name="reason"
-                                label={t("reason")}
-                                required
-                              />
-                            </CommandForm>
-                          </details>
-                        </>
-                      )}
-                  </div>
-                ))}
-              </State>
-            </Panel>
-            {patientId &&
-              (guardian || (!administrative && can("payments.create"))) && (
-                <Panel
-                  title={
-                    lang === "ar"
-                      ? "تسجيل تحويل للتحقق"
-                      : "Report transfer for verification"
-                  }
-                >
-                  <Attachments patientId={patientId} guardian={guardian} />
-                  <p className="muted">
-                    {lang === "ar"
-                      ? "التقرير لا يسوّي الرصيد حتى يتحقق الفريق من وصول المبلغ."
-                      : "Reporting a transfer does not settle the balance until staff verify receipt."}
-                  </p>
-                  <CommandForm
-                    onSubmit={(v) =>
-                      api(prefix + "/transfer-reports", "POST", {
-                        patientId,
-                        amountMinor: Math.round(Number(v.amount) * 100),
-                        channelId: v.channelId,
-                        reference: v.reference,
-                        transferredAt: timestamp(v.transferredAt),
-                        proofId: v.proofId || undefined,
-                      })
-                    }
-                  >
-                    <Field
-                      name="channelId"
-                      label={lang === "ar" ? "قناة الدفع" : "Payment channel"}
-                      required
-                      options={channels
-                        .filter((c) => c.enabled)
-                        .map((c) => ({
-                          value: c.id,
-                          label: c.label + " · " + c.account,
-                        }))}
-                    />
-                    <Field
-                      name="amount"
-                      label={t("amount")}
-                      type="number"
-                      min={0.01}
-                      step="0.01"
-                      required
-                    />
-                    <Field
-                      name="reference"
-                      label={
-                        lang === "ar" ? "مرجع العملية" : "Transfer reference"
-                      }
-                      required
-                    />
-                    <Field
-                      name="transferredAt"
-                      label={t("time")}
-                      type="datetime-local"
-                      required
-                    />
-                    <Field
-                      name="proofId"
-                      label={
-                        lang === "ar"
-                          ? "رقم مرفق الإثبات"
-                          : "Proof attachment ID"
-                      }
-                    />
-                  </CommandForm>
-                  {channels
-                    .filter((c) => c.enabled)
-                    .map((c) => (
-                      <p className="callout" key={c.id}>
-                        {c.label} · {c.beneficiary} · <bdi>{c.account}</bdi>
-                        <br />
-                        {c.instructions}
-                      </p>
-                    ))}
-                </Panel>
-              )}
-          </>
-        )}
         {tab === "refunds" && (
           <>
             <Panel
@@ -952,483 +767,5 @@ export function Finance({
         )}
       </div>
     </ApplicationScope>
-  );
-}
-export function Stock({
-  view,
-}: {
-  view?:
-    "products" | "receipts" | "containers" | "reconciliation" | "movements";
-}) {
-  const { t, lang, actor } = useApp();
-  const administrationDesign = useAdministrationDesign();
-  const Panel = administrationDesign ? AdministrationSection : Card;
-  const Summary = administrationDesign ? AdministrationSummary : "div";
-  const r = useResource<Row>("/staff/stock");
-  const movements = useResource<Row[]>(
-    view === "movements" ? "/staff/stock/movements" : null,
-    "page",
-  );
-  const [selected, setSelected] = useState<Row | null>(null);
-  useEffect(() => setSelected(null), [view]);
-  const show = (section: typeof view) => !view || view === section;
-  const actions =
-    view === "containers"
-      ? ["open", "quarantine", "release"]
-      : view === "reconciliation"
-        ? ["adjust"]
-        : view === "movements"
-          ? ["waste"]
-          : ["open", "quarantine", "release", "adjust", "waste"];
-  const content = (
-    <State resource={r}>
-      {show("products") &&
-        (!administrationDesign || list(r.data?.products).length > 0) && (
-          <Summary className="metrics">
-            {list(r.data?.products).map((p) => (
-              <Card key={p.id}>
-                <p>{p.name}</p>
-                <strong>
-                  {p.balance} <small>{p.unit}</small>
-                </strong>
-                {p.low && (
-                  <Badge>{lang === "ar" ? "مخزون منخفض" : "Low stock"}</Badge>
-                )}
-              </Card>
-            ))}
-          </Summary>
-        )}
-      {administrationDesign &&
-        show("products") &&
-        !list(r.data?.products).length && (
-          <div
-            className="administration-operation-empty"
-            data-empty-state="true"
-          >
-            <strong>
-              {lang === "ar"
-                ? "لا توجد منتجات في المخزون"
-                : "No inventory products yet"}
-            </strong>
-            <p>
-              {hasOperation(actor, "stock.create")
-                ? lang === "ar"
-                  ? "أضف منتجًا وحدد وحدته قبل تسجيل أول توريد."
-                  : "Add a product and its unit before recording the first receipt."
-                : lang === "ar"
-                  ? "ستظهر المنتجات وأرصدتها هنا بعد إضافتها."
-                  : "Products and their balances will appear here when added."}
-            </p>
-          </div>
-        )}
-      {(show("products") || show("receipts")) && (
-        <div
-          className={
-            administrationDesign
-              ? `administration-stock-forms${view ? " administration-stock-forms-single" : ""}`
-              : "two-columns"
-          }
-        >
-          {show("products") && hasOperation(actor, "stock.create") && (
-            <Panel title={lang === "ar" ? "إضافة منتج" : "Add product"}>
-              <CommandForm
-                onSubmit={(v) =>
-                  api("/staff/stock/products", "POST", {
-                    ...v,
-                    unitsPerContainer: Number(v.unitsPerContainer),
-                    lowStock: Number(v.lowStock),
-                    openHours: Number(v.openHours),
-                  })
-                }
-              >
-                <Field name="name" label={t("name")} required />
-                <Field
-                  name="unit"
-                  label={lang === "ar" ? "وحدة القياس" : "Unit"}
-                  required
-                />
-                <Field
-                  name="unitsPerContainer"
-                  label={
-                    lang === "ar" ? "الوحدات في العبوة" : "Units per container"
-                  }
-                  type="number"
-                  min={1}
-                  required
-                />
-                <Field
-                  name="lowStock"
-                  label={
-                    lang === "ar" ? "حد تنبيه المخزون" : "Low stock threshold"
-                  }
-                  type="number"
-                  min={0}
-                  required
-                />
-                <Field
-                  name="openHours"
-                  label={
-                    lang === "ar"
-                      ? "الصلاحية بعد الفتح بالساعات (0 دون حد إضافي)"
-                      : "Hours after opening (0 for no extra limit)"
-                  }
-                  type="number"
-                  min={0}
-                  required
-                />
-              </CommandForm>
-            </Panel>
-          )}
-          {show("receipts") && hasOperation(actor, "stock.create") && (
-            <Panel title={lang === "ar" ? "استلام توريد" : "Receive stock"}>
-              <CommandForm
-                onSubmit={(v) =>
-                  api("/staff/stock/receive", "POST", {
-                    ...v,
-                    expiresAt: timestamp(v.expiresAt),
-                    containers: Number(v.containers),
-                  })
-                }
-              >
-                <Field
-                  name="productId"
-                  label={lang === "ar" ? "المنتج" : "Product"}
-                  required
-                  options={list(r.data?.products).map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                  }))}
-                />
-                <Field
-                  name="lotNumber"
-                  label={lang === "ar" ? "رقم التشغيلة" : "Lot number"}
-                  required
-                />
-                <Field
-                  name="expiresAt"
-                  label={lang === "ar" ? "انتهاء الصلاحية" : "Expiry"}
-                  type="datetime-local"
-                  required
-                />
-                <Field
-                  name="containers"
-                  label={lang === "ar" ? "عدد العبوات" : "Container count"}
-                  type="number"
-                  min={1}
-                  required
-                />
-              </CommandForm>
-            </Panel>
-          )}
-        </div>
-      )}
-      {view === "receipts" && (
-        <Panel
-          title={lang === "ar" ? "الدفعات والتوريدات" : "Lots and receipts"}
-        >
-          <Rows
-            emptyContext="stockLots"
-            rows={list(r.data?.lots)}
-            columns={[
-              {
-                key: "lotNumber",
-                title: lang === "ar" ? "رقم التشغيلة" : "Lot number",
-              },
-              {
-                key: "productId",
-                title: lang === "ar" ? "المنتج" : "Product",
-                render: (lot) =>
-                  list(r.data?.products).find(
-                    (product) => product.id === lot.productId,
-                  )?.name || lot.productId,
-              },
-              {
-                key: "balance",
-                title: lang === "ar" ? "الرصيد الفعلي" : "Physical balance",
-              },
-              {
-                key: "expiresAt",
-                title: lang === "ar" ? "انتهاء الصلاحية" : "Expiry",
-                render: (lot) => date(lot.expiresAt, lang),
-              },
-              {
-                key: "quarantined",
-                title: lang === "ar" ? "العزل" : "Quarantine",
-                render: (lot) =>
-                  lot.quarantined ? <Badge>quarantined</Badge> : "—",
-              },
-            ]}
-          />
-        </Panel>
-      )}
-      {(show("containers") || show("reconciliation") || show("movements")) && (
-        <Panel title={lang === "ar" ? "العبوات" : "Containers"}>
-          <Rows
-            emptyContext="stockContainers"
-            rows={list(r.data?.containers)}
-            onSelect={setSelected}
-            selectedId={administrationDesign ? selected?.id || "" : undefined}
-            scrollLabel={
-              administrationDesign
-                ? lang === "ar"
-                  ? "قائمة عبوات المخزون"
-                  : "Inventory container list"
-                : undefined
-            }
-            columns={[
-              { key: "id", title: lang === "ar" ? "العبوة" : "Container" },
-              {
-                key: "lotId",
-                title: lang === "ar" ? "التشغيلة" : "Lot",
-                render: (c) =>
-                  list(r.data?.lots).find((l) => l.id === field(c, "lotId"))
-                    ?.lotNumber,
-              },
-              { key: "balance", title: lang === "ar" ? "الوحدات" : "Units" },
-              {
-                key: "usableUntil",
-                title: lang === "ar" ? "صالحة حتى" : "Usable until",
-                render: (c) => date(field(c, "usableUntil"), lang),
-              },
-              {
-                key: "status",
-                title: t("status"),
-                render: (c) => (
-                  <Badge>
-                    {c.expired
-                      ? "expired"
-                      : c.quarantined || (view && c.lotQuarantined)
-                        ? "quarantined"
-                        : field(c, "openedAt")
-                          ? "open"
-                          : "closed"}
-                  </Badge>
-                ),
-              },
-              {
-                key: "nearExpiry",
-                title:
-                  lang === "ar" ? "تنبيه قرب الصلاحية" : "Near-expiry alert",
-                render: (row) =>
-                  row.nearExpiry ? <Badge>near_expiry</Badge> : "—",
-              },
-            ]}
-          />
-          {administrationDesign && selected && (
-            <AdministrationToolbar className="stock-container-selection">
-              <div>
-                <span className="muted">
-                  {lang === "ar" ? "العبوة المحددة" : "Selected container"}
-                </span>
-                <strong>
-                  <bdi>{selected.id}</bdi>
-                </strong>
-              </div>
-              <AdministrationStatus>
-                {lang === "ar" ? "الوحدات" : "Units"}:{" "}
-                <bdi>{selected.balance}</bdi>
-              </AdministrationStatus>
-            </AdministrationToolbar>
-          )}
-          {administrationDesign &&
-            !selected &&
-            hasOperation(actor, "stock.manage") &&
-            list(r.data?.containers).length > 0 && (
-              <p className="administration-operation-guidance">
-                {lang === "ar"
-                  ? "اختر عبوة لعرض إجراءاتها المتاحة."
-                  : "Select a container to view its available actions."}
-              </p>
-            )}
-          {selected && hasOperation(actor, "stock.manage") && (
-            <CommandForm
-              key={selected.id + "-" + selected.version}
-              submitAction="confirm"
-              onSubmit={(v) =>
-                api(
-                  "/staff/stock/containers/" + selected.id + "/" + v.action,
-                  "POST",
-                  {
-                    version: selected.version,
-                    quantity: Number(v.quantity || 0),
-                    reason: v.reason,
-                  },
-                )
-              }
-            >
-              <Field
-                name="action"
-                label={t("actions")}
-                required
-                options={actions.map((x) => ({
-                  value: x,
-                  label: (
-                    {
-                      open: lang === "ar" ? "فتح" : "Open",
-                      quarantine: lang === "ar" ? "عزل" : "Quarantine",
-                      release: lang === "ar" ? "رفع العزل" : "Release",
-                      adjust:
-                        lang === "ar" ? "تسوية فرق الجرد" : "Count adjustment",
-                      waste: lang === "ar" ? "إتلاف" : "Waste",
-                    } as Row
-                  )[x],
-                }))}
-              />
-              {view !== "containers" && (
-                <Field
-                  name="quantity"
-                  label={
-                    view === "movements"
-                      ? lang === "ar"
-                        ? "الكمية المراد إتلافها"
-                        : "Quantity to waste"
-                      : lang === "ar"
-                        ? "الكمية (فرق موجب/سالب للتسوية)"
-                        : "Quantity (signed difference for adjustment)"
-                  }
-                  type="number"
-                  min={view === "movements" ? 1 : undefined}
-                  required={view === "movements" || view === "reconciliation"}
-                />
-              )}
-              <Field name="reason" label={t("reason")} required />
-            </CommandForm>
-          )}
-        </Panel>
-      )}
-      {show("reconciliation") && (
-        <Panel
-          title={
-            lang === "ar" ? "فروق المخزون المسجلة" : "Recorded discrepancies"
-          }
-        >
-          {administrationDesign && !list(r.data?.discrepancies).length && (
-            <div
-              className="administration-operation-empty"
-              data-empty-state="true"
-            >
-              <strong>
-                {lang === "ar"
-                  ? "لا توجد فروق مخزون مسجلة"
-                  : "No recorded inventory discrepancies"}
-              </strong>
-              <p>
-                {lang === "ar"
-                  ? "ستظهر الفروق المسجلة هنا لمراجعتها وتسويتها."
-                  : "Recorded discrepancies will appear here for review and reconciliation."}
-              </p>
-            </div>
-          )}
-          {list(r.data?.discrepancies).map((d) => (
-            <details key={d.id}>
-              <summary>
-                {d.quantity} · {d.reason} · {t(d.status)}
-              </summary>
-              {d.status === "unresolved" && (
-                <CommandForm
-                  onSubmit={(v) =>
-                    api(
-                      "/staff/stock/discrepancies/" + d.id + "/resolve",
-                      "POST",
-                      v,
-                    )
-                  }
-                >
-                  <Field
-                    name="containerId"
-                    label={
-                      lang === "ar"
-                        ? "عبوة التسوية"
-                        : "Reconciliation container"
-                    }
-                    required
-                    options={list(r.data?.containers)
-                      .filter(
-                        (c) =>
-                          !c.expired &&
-                          !c.quarantined &&
-                          (!view || !c.lotQuarantined) &&
-                          c.balance > 0,
-                      )
-                      .map((c) => ({ value: c.id, label: c.id }))}
-                  />
-                  <Field name="reason" label={t("reason")} required />
-                </CommandForm>
-              )}
-            </details>
-          ))}
-        </Panel>
-      )}
-      {view === "movements" && (
-        <Panel
-          title={
-            lang === "ar" ? "سجل حركة المخزون" : "Inventory movement ledger"
-          }
-        >
-          <State resource={movements}>
-            <Rows
-              emptyContext="stockMovements"
-              rows={movements.data || []}
-              columns={[
-                {
-                  key: "createdAt",
-                  title: t("date"),
-                  render: (movement) => date(movement.createdAt, lang),
-                },
-                {
-                  key: "productId",
-                  title: lang === "ar" ? "المنتج" : "Product",
-                  render: (movement) =>
-                    list(r.data?.products).find(
-                      (product) => product.id === movement.productId,
-                    )?.name || movement.productId,
-                },
-                {
-                  key: "lotId",
-                  title: lang === "ar" ? "التشغيلة" : "Lot",
-                  render: (movement) =>
-                    list(r.data?.lots).find((lot) => lot.id === movement.lotId)
-                      ?.lotNumber || movement.lotId,
-                },
-                {
-                  key: "containerId",
-                  title: lang === "ar" ? "العبوة" : "Container",
-                },
-                {
-                  key: "kind",
-                  title: t("type"),
-                  render: (movement) =>
-                    (
-                      ({
-                        receipt: lang === "ar" ? "استلام" : "Receipt",
-                        administration: lang === "ar" ? "تطعيم" : "Vaccination",
-                        waste: lang === "ar" ? "هالك" : "Waste",
-                        adjust: lang === "ar" ? "تسوية" : "Adjustment",
-                        reconciliation:
-                          lang === "ar"
-                            ? "مطابقة فرق مسجل"
-                            : "Discrepancy reconciliation",
-                        open: lang === "ar" ? "فتح عبوة" : "Container opened",
-                        control:
-                          lang === "ar" ? "ضبط العزل" : "Quarantine control",
-                      }) as Record<string, string>
-                    )[movement.kind] || movement.kind,
-                },
-                {
-                  key: "quantity",
-                  title: lang === "ar" ? "الكمية" : "Quantity",
-                },
-                { key: "reason", title: t("reason") },
-              ]}
-            />
-          </State>
-        </Panel>
-      )}
-    </State>
-  );
-  return administrationDesign ? (
-    <div className="administration-stock">{content}</div>
-  ) : (
-    content
   );
 }

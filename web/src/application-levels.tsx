@@ -125,7 +125,12 @@ export function ApplicationLevelMatrix({
   const ar = lang === "ar";
   const [search, setSearch] = useState("");
   const effective = { ...inherited, ...levels };
-  const selected = Object.values(effective).filter((level) => level > 0).length;
+  const permissionApplications = applications.filter(
+    (app) => app.id !== "chat" && app.id !== "guardian-chat",
+  );
+  const selected = permissionApplications.filter(
+    (app) => effective[app.id] > 0,
+  ).length;
   return (
     <div className="wide application-level-matrix">
       <label className="field">
@@ -146,7 +151,7 @@ export function ApplicationLevelMatrix({
           : `${selected} applications allowed. Each level includes lower levels within that application.`}
       </p>
       <div className="application-level-rows">
-        {applications
+        {permissionApplications
           .filter((app) =>
             `${app.nameAr} ${app.nameEn}`
               .toLowerCase()

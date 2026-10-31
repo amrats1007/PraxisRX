@@ -1,0 +1,328 @@
+[
+  {
+    "id": "clinic",
+    "nameAr": "هوية العيادة",
+    "nameEn": "Clinic identity",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "clinic"
+  },
+  {
+    "id": "hours",
+    "nameAr": "ساعات العمل",
+    "nameEn": "Working hours",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "hours"
+  },
+  {
+    "id": "visit-types",
+    "nameAr": "أنواع الزيارات والأسعار",
+    "nameEn": "Visit types and fees",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "visit-types"
+  },
+  {
+    "id": "registration-sources",
+    "nameAr": "مصادر التسجيل والحجز",
+    "nameEn": "Registration and booking sources",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "registration-sources"
+  },
+  {
+    "id": "daily-capacity",
+    "nameAr": "سعة الحجز اليومية",
+    "nameEn": "Daily capacity",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "daily-capacity"
+  },
+  {
+    "id": "portal-capacity",
+    "nameAr": "حجز بوابة العائلة",
+    "nameEn": "Family portal booking",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "portal-capacity"
+  },
+  {
+    "id": "team",
+    "nameAr": "فريق العيادة",
+    "nameEn": "Clinic team",
+    "edit": "users.manage",
+    "delete": "users.delete",
+    "administrationId": "team"
+  },
+  {
+    "id": "administrators",
+    "nameAr": "حسابات الإدارة",
+    "nameEn": "Administrator accounts",
+    "edit": "users.manage",
+    "delete": "users.delete",
+    "administrationId": "administrators"
+  },
+  {
+    "id": "roles",
+    "nameAr": "إدارة الأدوار",
+    "nameEn": "Access roles",
+    "edit": "users.manage",
+    "delete": "users.delete",
+    "administrationId": "roles"
+  },
+  {
+    "id": "security",
+    "nameAr": "أمان الجلسات والوصول",
+    "nameEn": "Session and access security",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "security"
+  },
+  {
+    "id": "system-health",
+    "nameAr": "حالة النظام والتخزين",
+    "nameEn": "System and storage health",
+    "edit": "settings.manage",
+    "delete": "",
+    "administrationId": "system-health"
+  },
+  {
+    "id": "notifications",
+    "nameAr": "الإشعارات",
+    "nameEn": "Notifications",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "notifications"
+  },
+  {
+    "id": "vitals",
+    "nameAr": "الشكوى والقياسات والعلامات الحيوية",
+    "nameEn": "Complaint, measurements and vital signs",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "vitals"
+  },
+  {
+    "id": "growth-standards",
+    "nameAr": "مراجع ومعايير النمو",
+    "nameEn": "Growth references and standards",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "growth-standards"
+  },
+  {
+    "id": "medications",
+    "nameAr": "دليل الأدوية",
+    "nameEn": "Medication catalog",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "medications"
+  },
+  {
+    "id": "examination",
+    "nameAr": "الفحص الطبى",
+    "nameEn": "Medical examination",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "examination"
+  },
+  {
+    "id": "medical-history",
+    "nameAr": "التاريخ المرضى",
+    "nameEn": "Medical history",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "medical-history"
+  },
+  {
+    "id": "vaccinations",
+    "nameAr": "جدول التطعيمات",
+    "nameEn": "Vaccination schedule",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "vaccinations"
+  },
+  {
+    "id": "diagnoses",
+    "nameAr": "دليل التشخيصات",
+    "nameEn": "Diagnosis catalog",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "diagnoses"
+  },
+  {
+    "id": "investigations",
+    "nameAr": "الفحوص والتحاليل",
+    "nameEn": "Investigation catalog",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "investigations"
+  },
+  {
+    "id": "policies",
+    "nameAr": "سياسات العيادة",
+    "nameEn": "Clinic policies",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "policies"
+  },
+  {
+    "id": "payments",
+    "nameAr": "المدفوعات",
+    "nameEn": "Payments",
+    "edit": "payments.record",
+    "delete": "payments.delete"
+  },
+  {
+    "id": "charges",
+    "nameAr": "الرسوم والأرصدة",
+    "nameEn": "Charges and balances",
+    "edit": "payments.record",
+    "delete": "payments.delete"
+  },
+  {
+    "id": "refunds",
+    "nameAr": "الاسترداد",
+    "nameEn": "Refunds",
+    "edit": "refunds.approve|refunds.execute",
+    "delete": "refunds.delete"
+  },
+  {
+    "id": "print-templates",
+    "nameAr": "قوالب الطباعة",
+    "nameEn": "Print templates",
+    "edit": "printing.manage",
+    "delete": "printing.delete",
+    "administrationId": "print-templates"
+  },
+  {
+    "id": "backups-local",
+    "nameAr": "النسخ الاحتياطي المحلي",
+    "nameEn": "Local backups",
+    "edit": "backup.manage",
+    "delete": "backup.delete",
+    "administrationId": "backups-local"
+  },
+  {
+    "id": "backups-cloud",
+    "nameAr": "النسخ الاحتياطي السحابي",
+    "nameEn": "Cloud backups",
+    "edit": "backup.manage",
+    "delete": "backup.delete",
+    "administrationId": "backups-cloud"
+  },
+  {
+    "id": "recovery-package",
+    "nameAr": "حزمة الاسترداد",
+    "nameEn": "Recovery package",
+    "edit": "backup.manage",
+    "delete": "backup.delete",
+    "administrationId": "recovery-package"
+  },
+  {
+    "id": "patients",
+    "nameAr": "المرضى",
+    "nameEn": "Patients",
+    "edit": "patients.register",
+    "delete": "patients.delete"
+  },
+  {
+    "id": "guardians",
+    "nameAr": "أولياء الأمر",
+    "nameEn": "Guardians",
+    "edit": "guardians.manage",
+    "delete": "guardians.delete"
+  },
+  {
+    "id": "appointments",
+    "nameAr": "المواعيد",
+    "nameEn": "Appointments",
+    "edit": "appointments.manage",
+    "delete": "appointments.delete"
+  },
+  {
+    "id": "visits",
+    "nameAr": "الزيارات والانتظار",
+    "nameEn": "Visits and queue",
+    "edit": "visits.manage|queue.manage",
+    "delete": "visits.delete"
+  },
+  {
+    "id": "intake",
+    "nameAr": "قياسات الاستقبال",
+    "nameEn": "Intake measurements",
+    "edit": "visits.intake|clinical.write",
+    "delete": "visits.intake.delete|clinical.delete"
+  },
+  {
+    "id": "clinical",
+    "nameAr": "السجلات السريرية",
+    "nameEn": "Clinical records",
+    "edit": "clinical.write",
+    "delete": "clinical.delete"
+  },
+  {
+    "id": "results",
+    "nameAr": "نتائج الفحوص",
+    "nameEn": "Test results",
+    "edit": "results.capture|clinical.write",
+    "delete": "results.delete"
+  },
+  {
+    "id": "chat",
+    "nameAr": "المحادثات",
+    "nameEn": "Conversations",
+    "edit": "chat.create",
+    "delete": "chat.delete"
+  },
+  {
+    "id": "attachments",
+    "nameAr": "المرفقات",
+    "nameEn": "Attachments",
+    "edit": "attachments.upload",
+    "delete": "attachments.delete"
+  },
+  {
+    "id": "documents",
+    "nameAr": "مستندات السجل",
+    "nameEn": "Record documents",
+    "edit": "records.print",
+    "delete": "documents.delete"
+  },
+  {
+    "id": "report-visits",
+    "nameAr": "تقارير الزيارات والحضور",
+    "nameEn": "Visits and attendance reports",
+    "readOnly": true,
+    "administrationId": "report-visits"
+  },
+  {
+    "id": "report-queue",
+    "nameAr": "الانتظار واستخدام الغرفة",
+    "nameEn": "Queue and room reports",
+    "readOnly": true,
+    "administrationId": "report-queue"
+  },
+  {
+    "id": "report-finance",
+    "nameAr": "التحصيل والزيارات",
+    "nameEn": "Collections and visits",
+    "readOnly": true,
+    "administrationId": "collections"
+  },
+  {
+    "id": "report-clinical",
+    "nameAr": "التقارير السريرية",
+    "nameEn": "Clinical reports",
+    "readOnly": true,
+    "administrationId": "report-clinical"
+  },
+  {
+    "id": "backup-export",
+    "nameAr": "تصدير النسخ المشفرة",
+    "nameEn": "Encrypted backup export",
+    "readOnly": true,
+    "administrationId": "backup-export"
+  }
+]

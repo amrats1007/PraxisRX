@@ -101,11 +101,8 @@ export function ReceptionBookingEditFields({
         </h3>
         <VisitPaymentChoice
           mode={values.paymentMode || "later"}
-          transferType={
-            values.transferType === "wallet" ? "wallet" : "instapay"
-          }
+          transferType={values.transferType}
           onModeChange={(paymentMode) => onChange({ paymentMode })}
-          onTransferTypeChange={(transferType) => onChange({ transferType })}
         />
       </section>
       <section

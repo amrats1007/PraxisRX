@@ -139,7 +139,7 @@ func TestApplicationClosureWaitsForOwnExternalWorkOnly(t *testing.T) {
 }
 
 func TestApplicationUpgradeNeverInfersDeleteOrOpenFromEditAlone(t *testing.T) {
-	for _, edit := range []string{"patients.register", "results.capture", "stock.manage", "payments.record", "printing.manage", "growth.manage", "backup.manage", "attachments.upload", "records.print"} {
+	for _, edit := range []string{"patients.register", "results.capture", "payments.record", "printing.manage", "growth.manage", "backup.manage", "attachments.upload", "records.print"} {
 		got := core.UpgradeApplicationPermissions([]string{edit})
 		if len(got) != 1 || got[0] != edit {
 			t.Fatalf("edit-only %s acquired extra rights %v", edit, got)

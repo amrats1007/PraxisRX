@@ -3,7 +3,6 @@ package operations
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/identity"
@@ -62,30 +61,7 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 		out, err := s.settings(r.Context(), s.e.DB)
 		core.Handle(w, r, out, err)
 	})
-	s.route(m, mw, "GET", "guardian/payment-channels", "payments.record", func(w http.ResponseWriter, r *http.Request) {
-		var value string
-		err := s.e.DB.QueryRowContext(r.Context(), "SELECT value FROM settings WHERE key='paymentChannels'").Scan(&value)
-		if errors.Is(err, sql.ErrNoRows) {
-			core.Reply(w, 200, []any{})
-			return
-		}
-		if err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		var channels []map[string]any
-		if json.Unmarshal([]byte(value), &channels) != nil {
-			core.Fail(w, r, core.E("invalid_settings", 409))
-			return
-		}
-		out := []map[string]any{}
-		for _, c := range channels {
-			if c["enabled"] == true {
-				out = append(out, c)
-			}
-		}
-		core.Reply(w, 200, out)
-	})
+
 }
 func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
 	search := identity.NormalizeSearch(r.URL.Query().Get("search"))
@@ -527,7 +503,8 @@ func (s *Service) revokeBinding(w http.ResponseWriter, r *http.Request) {
 	})
 }
 func (s *Service) children(w http.ResponseWriter, r *http.Request) {
-	id := core.ActorFrom(r.Context()).ID
+	actor := core.ActorFrom(r.Context())
+	id := actor.ID
 	limit, offset, err := core.ParsePage(r)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -547,10 +524,14 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request) {
 		delete(p, "guardians")
 		delete(p, "contacts")
 	}
-	requests, err := rows(r.Context(), s.e.DB, "SELECT * FROM child_requests WHERE guardian_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", id, limit+1, offset)
-	requestsMore := len(requests) > limit
-	if requestsMore {
-		requests = requests[:limit]
+	requests := []map[string]any{}
+	requestsMore := false
+	if actor.ApplicationLevels == nil || actor.ApplicationLevels["guardian-children"] >= 1 {
+		requests, err = rows(r.Context(), s.e.DB, "SELECT * FROM child_requests WHERE guardian_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", id, limit+1, offset)
+		requestsMore = len(requests) > limit
+		if requestsMore {
+			requests = requests[:limit]
+		}
 	}
 	if err == nil {
 		core.SetPageHeaders(w, limit, offset, patientsMore || requestsMore)

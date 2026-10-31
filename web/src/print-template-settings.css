@@ -154,9 +154,21 @@
 .print-template-editor-heading > div {
   min-width: 0;
 }
+.print-template-editor-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-block-end: 9px;
+}
 .print-template-editor-heading h2 {
-  margin: 0 0 9px;
+  margin: 0;
   overflow-wrap: anywhere;
+}
+.print-template-editor-revision {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
 }
 .print-template-editor-meta {
   display: flex;
@@ -173,6 +185,7 @@
 .print-template-header-actions .form-actions {
   margin: 0;
   padding: 0;
+  border: 0;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -260,6 +273,14 @@
   padding-block-start: 16px;
   border-block-start: 1px solid var(--border);
 }
+.print-test-controls .print-test-dependent-switches {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.print-format-section > fieldset {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
 .print-format-switches .check {
   align-items: start;
   line-height: var(--line-body);
@@ -300,6 +321,22 @@
   margin-block-start: 24px;
   background: var(--bg);
 }
+.print-preview-inputs :is(.prescription-list, .prescription-selected-row) {
+  background: var(--surface);
+}
+.print-template-settings .prescription-options .muted {
+  font-size: var(--font-size-body);
+}
+.print-template-settings .prescription-test-picker h3 {
+  gap: 8px;
+  line-height: var(--line-body);
+}
+.print-template-settings .prescription-test-picker h3 > svg {
+  color: inherit;
+}
+.print-preview-inputs .prescription-test-option:not(:has(input:checked)) {
+  background: var(--surface);
+}
 .print-template-settings .print-template-preview {
   top: 112px;
   gap: 12px;
@@ -319,12 +356,6 @@
   color: var(--teal);
   font-size: var(--font-size-small);
 }
-.print-template-paper-size {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  text-align: center;
-}
 .print-template-preview-stage {
   min-width: 0;
   max-height: calc(100dvh - 300px);
@@ -340,6 +371,18 @@
 .print-template-preview-stage:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 3px;
+}
+@media (min-width: 1101px) {
+  .administration-print-templates .print-template-preview {
+    top: 0;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .administration-print-templates .print-template-preview-stage {
+    min-height: 0;
+    max-height: none;
+  }
 }
 .print-template-download {
   display: inline-flex;

@@ -11,6 +11,7 @@ import (
 func reportVaccinationRegistrations(ctx context.Context, tx *sql.Tx, from, to string) (map[string]any, error) {
 	// Keep the registration in its original period while showing the latest
 	// saved details, including revisions created after that period.
+	// Retired product rows supply read-only labels for legacy vaccination records.
 	registrations, err := rows(ctx, tx, `WITH RECURSIVE lineage(root_id,id,patient_id,visit_id,kind,body,status) AS (
  SELECT id,id,patient_id,visit_id,kind,body,status FROM records WHERE source_id IS NULL AND kind IN ('vaccination','vaccination_administration','vaccination_history') AND `+periodCreated+`
  UNION ALL SELECT parent.root_id,c.id,c.patient_id,c.visit_id,c.kind,c.body,c.status FROM records c JOIN lineage parent ON c.source_id=parent.id AND c.patient_id=parent.patient_id AND c.kind=parent.kind AND COALESCE(c.visit_id,'')=COALESCE(parent.visit_id,''))

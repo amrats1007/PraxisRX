@@ -179,18 +179,17 @@ func TestCancelledOrderRejectsAttachmentWithoutChangingState(t *testing.T) {
 	}
 }
 
-func TestTransferVerifierCanReadOnlyExplicitUnlinkedPaymentProof(t *testing.T) {
-	a, _, guardian := fileFixture(t)
-	verifier := fileActor(t, a, "verifier", "staff", []string{"payments.verify"})
-	proof := filePNG(t, a, guardian, "proof", nil)
+func TestHistoricalPaymentReaderCanReadOnlyExplicitUnlinkedPaymentProof(t *testing.T) {
+	a, doctor, _ := fileFixture(t)
+	verifier := fileActor(t, a, "verifier", "staff", []string{"payments.read"})
+	proof := filePNG(t, a, doctor, "proof", nil)
 	fileStatus(t, proof, 200)
 	id := fileData(t, proof)["id"].(string)
-	other := filePNG(t, a, guardian, "other", nil)
+	other := filePNG(t, a, doctor, "other", nil)
 	fileStatus(t, other, 200)
 	otherID := fileData(t, other)["id"].(string)
-	execFixture(t, a, "INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels',?,?)", `[{"id":"bank","label":"Bank","account":"123","beneficiary":"Clinic","enabled":true}]`, core.Now())
-	report := fileJSON(t, a, guardian, "POST", "/api/v1/guardian/transfer-reports", "report", core.JSON(map[string]any{"patientId": "child", "amountMinor": 1000, "channelId": "bank", "reference": "ref", "transferredAt": core.Now(), "proofId": id}))
-	fileStatus(t, report, 200)
+	execFixture(t, a, "UPDATE attachments SET uploaded_by='guardian' WHERE id IN (?,?)", id, otherID)
+	seedHistoricalTransferProof(t, a, id)
 	fileStatus(t, fileJSON(t, a, verifier, "GET", "/api/v1/staff/attachments/"+id, "", ""), 200)
 	denied := fileJSON(t, a, verifier, "GET", "/api/v1/staff/attachments/"+otherID, "", "")
 	if denied.Code != 403 && denied.Code != 404 {
@@ -210,12 +209,12 @@ func TestTransferVerifierCanReadOnlyExplicitUnlinkedPaymentProof(t *testing.T) {
 
 func TestGranularFinanceRolesCanReadTheirWorkQueues(t *testing.T) {
 	a, _, _ := fileFixture(t)
-	for _, permission := range []string{"payments.verify", "refunds.approve", "refunds.execute"} {
+	for _, permission := range []string{"payments.read", "refunds.approve", "refunds.execute"} {
 		t.Run(permission, func(t *testing.T) {
 			c := fileActor(t, a, strings.ReplaceAll(permission, ".", "_"), "staff", []string{permission})
 			fileStatus(t, fileJSON(t, a, c, "GET", "/api/v1/staff/payments?patientId=child", "", ""), 200)
-			if permission == "payments.verify" {
-				fileStatus(t, fileJSON(t, a, c, "GET", "/api/v1/staff/transfer-reports?patientId=child", "", ""), 200)
+			if permission == "payments.read" {
+				fileStatus(t, fileJSON(t, a, c, "GET", "/api/v1/staff/transfer-reports?patientId=child", "", ""), 404)
 				fileStatus(t, fileJSON(t, a, c, "POST", "/api/v1/staff/payments/cash", "unauthorized-cash", `{"patientId":"child","amountMinor":1000}`), 403)
 			} else {
 				fileStatus(t, fileJSON(t, a, c, "GET", "/api/v1/staff/refunds?patientId=child", "", ""), 200)

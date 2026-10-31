@@ -17,7 +17,7 @@ func TestCommandRevalidatesSessionBeforeMutationAndCachedReplay(t *testing.T) {
 		t.Run(map[bool]string{false: "mutation", true: "cached replay"}[replay], func(t *testing.T) {
 			f := fixture(t)
 			admin := f.actor("admin", "staff", []string{"*"})
-			permissions := []string{"patients.register", "vaccinations.administer"}
+			permissions := []string{"patients.register", "clinical.create"}
 			worker := f.actor("worker", "staff", permissions)
 			var pause atomic.Bool
 			paused := make(chan struct{})
@@ -30,7 +30,7 @@ func TestCommandRevalidatesSessionBeforeMutationAndCachedReplay(t *testing.T) {
 				}
 				a := core.ActorFrom(r.Context())
 				result, err := f.svc.e.Command(r.Context(), a, core.Key(r), "race.command", "resource", map[string]bool{"same": true}, func(tx *sql.Tx) (any, error) {
-					if !a.Can("vaccinations.administer") {
+					if !a.Can("clinical.create") {
 						return nil, core.E("forbidden", 403)
 					}
 					mutations.Add(1)
@@ -71,14 +71,14 @@ func TestCommandRevalidatesSessionBeforeMutationAndCachedReplay(t *testing.T) {
 
 func TestCommandComparesWholePermissionSnapshot(t *testing.T) {
 	f := fixture(t)
-	worker := f.actor("worker", "staff", []string{"patients.register", "vaccinations.administer"})
+	worker := f.actor("worker", "staff", []string{"patients.register", "clinical.create"})
 	paused := make(chan struct{})
 	resume := make(chan struct{})
 	f.mux.Handle("POST /api/v1/staff/permission-race", f.svc.Middleware("patients.register", func(w http.ResponseWriter, r *http.Request) {
 		close(paused)
 		<-resume
 		a := core.ActorFrom(r.Context())
-		result, err := f.svc.e.Command(r.Context(), a, "key", "test", "", nil, func(*sql.Tx) (any, error) { return a.Can("vaccinations.administer"), nil })
+		result, err := f.svc.e.Command(r.Context(), a, "key", "test", "", nil, func(*sql.Tx) (any, error) { return a.Can("clinical.create"), nil })
 		core.Handle(w, r, result, err)
 	}))
 	response := make(chan *httptest.ResponseRecorder, 1)

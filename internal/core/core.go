@@ -17,17 +17,34 @@ import (
 )
 
 type Actor struct {
-	ID                string         `json:"id"`
-	Name              string         `json:"name"`
-	Portal            string         `json:"portal"`
-	WorkspaceRole     string         `json:"workspaceRole,omitempty"`
-	Permissions       []string       `json:"permissions"`
-	ApplicationLevels map[string]int `json:"applicationLevels,omitempty"`
-	Restricted        bool           `json:"mustChangePassword"`
+	ID                          string                    `json:"id"`
+	Name                        string                    `json:"name"`
+	Portal                      string                    `json:"portal"`
+	WorkspaceRole               string                    `json:"workspaceRole,omitempty"`
+	RoleNameAr                  string                    `json:"roleNameAr,omitempty"`
+	RoleNameEn                  string                    `json:"roleNameEn,omitempty"`
+	Permissions                 []string                  `json:"permissions"`
+	ApplicationLevels           map[string]int            `json:"applicationLevels,omitempty"`
+	ApplicationBaseLevels       map[string]int            `json:"applicationBaseLevels,omitempty"`
+	ApplicationScopes           map[string]map[string]int `json:"applicationScopes,omitempty"`
+	ApplicationScopesConfigured bool                      `json:"applicationScopesConfigured,omitempty"`
+	ApplicationScope            string                    `json:"-"`
+	Restricted                  bool                      `json:"mustChangePassword"`
 }
 
 func (a Actor) Can(p string) bool {
 	if a.Restricted {
+		return false
+	}
+	if (p == "chat.use" || p == "chat.create") && MessagingAvailable(a) {
+		return true
+	}
+	return a.HasAssignedPermission(p)
+}
+
+// Assigned authority excludes intrinsic account capabilities.
+func (a Actor) HasAssignedPermission(p string) bool {
+	if a.Restricted || RetiredBusinessPermission(p) {
 		return false
 	}
 	for _, v := range a.Permissions {
@@ -155,7 +172,7 @@ func (e *Engine) WriteTransaction(ctx context.Context, fn func(*sql.Tx) error) e
 }
 func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource string, payload any, fn func(*sql.Tx) (any, error)) (any, error) {
 	// Retired business actions cannot execute or replay historical receipts.
-	if strings.HasPrefix(action, "task.") {
+	if strings.HasPrefix(action, "task.") || RetiredBusinessCommand(action) {
 		return nil, E("not_found", 404)
 	}
 	if action == "record.restrict" || action == "test.restrict" {
@@ -166,6 +183,19 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	}
 	if a.ID == "" {
 		return nil, E("unauthorized", 401)
+	}
+	// Fixed role authority cannot be edited or locked, including by
+	// replaying a receipt saved before the role became immutable.
+	if IsFixedSystemRole(resource) && (action == "system_role.update" || action == "system_role.delete") {
+		return nil, E("protected_system_role", 403)
+	}
+	if action == "data.close" || action == "data.open" {
+		body := applicationMap(DecodeJSON([]byte(JSON(payload))))
+		target := applicationMap(body["resource"])
+		roleID, _ := target["resourceId"].(string)
+		if target["applicationId"] == "roles" && target["resourceType"] == "system-role" && IsFixedSystemRole(roleID) {
+			return nil, E("protected_system_role", 403)
+		}
 	}
 	if action == "certificate.renew" && a.Portal != "staff" {
 		return nil, E("forbidden", 403)
@@ -454,7 +484,7 @@ func Handle(w http.ResponseWriter, r *http.Request, result any, err error) {
 	}
 }
 func Version(tx *sql.Tx, ctx context.Context, table, id string, want int64) error {
-	allowed := map[string]bool{"patients": true, "appointments": true, "visits": true, "records": true, "test_orders": true, "refunds": true, "stock_lots": true, "stock_containers": true, "print_templates": true}
+	allowed := map[string]bool{"patients": true, "appointments": true, "visits": true, "records": true, "test_orders": true, "refunds": true, "print_templates": true}
 	if !allowed[table] {
 		return E("invalid_input", 400)
 	}

@@ -13,6 +13,8 @@ import { ClinicalTabHistory } from "./clinical-tab-history";
 import { PatientResultHistory } from "./patient-file-sections";
 import { hasPermission } from "./workspace-model";
 import { GrowthPanel } from "./growth";
+import { PatientFilePanel } from "./patient-file-panel";
+import { VaccinationScheduleEncounter } from "./vaccination-schedule-encounter";
 
 export const patientClinicalTabs = (
   ar: boolean,
@@ -55,7 +57,7 @@ export function PatientFileClinical({
   patient?: Row;
   tab: string;
 }) {
-  const { actor, receptionAccessPending } = useApp();
+  const { actor, lang, receptionAccessPending } = useApp();
   const clinical =
     hasPermission(actor, "clinical.read") && !receptionAccessPending;
   const visits = useResource<Row[]>(
@@ -88,8 +90,32 @@ export function PatientFileClinical({
       {tab === "growth" && (
         <GrowthPanel patientId={patientId} patient={growthPatient} />
       )}
-      <State resource={{ ...visits, hasMore: false }}>{null}</State>
-      {tab !== "growth" && (
+      {tab === "vaccine" && (
+        <PatientFilePanel
+          title={lang === "ar" ? "جدول التطعيمات" : "Vaccination schedule"}
+          icon={Syringe}
+          className="file-vaccination-schedule"
+        >
+          <VaccinationScheduleEncounter
+            patientId={patientId}
+            visitId=""
+            birthDate={
+              patient?.dob ||
+              visits.data?.find((visit) => visit.patientDob)?.patientDob ||
+              ""
+            }
+            patientName={patient?.name || visits.data?.[0]?.patientName || ""}
+            patientNumber={
+              patient?.patientNumber || visits.data?.[0]?.patientNumber
+            }
+            readOnly
+          />
+        </PatientFilePanel>
+      )}
+      {tab !== "vaccine" && (
+        <State resource={{ ...visits, hasMore: false }}>{null}</State>
+      )}
+      {tab !== "growth" && tab !== "vaccine" && (
         <ClinicalTabHistory
           patientId={patientId}
           currentVisit={{ id: "patient-file-all-visits" }}

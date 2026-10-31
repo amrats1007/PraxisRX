@@ -126,51 +126,12 @@ func TestRestrictedResultInvisible(t *testing.T) {
 	}
 }
 
-func TestTransferSettledOnceAndRefundBound(t *testing.T) {
+func TestHistoricalTransferRefundBound(t *testing.T) {
 	h := setup(t)
-	h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels','[{"id":"bank","enabled":true,"name":"Bank"}]','2026-10-06T08:00:00Z')`)
-	id := h.create("transfer-reports", `{"patientId":"p","amountMinor":1000,"channelId":"bank","reference":"REF1","transferredAt":"2026-10-06T08:00:00Z"}`, "report")
-	code, out := h.call("staff", "POST", "transfer-reports/"+id+"/verify", `{}`, "verify")
-	if code != 200 {
-		t.Fatal(out)
+	if _, err := h.db.Exec(`INSERT INTO payments(id,patient_id,method,amount_minor,reference,actor_id,created_at) VALUES('old-payment','p','transfer',1000,'REF1','s','2026-10-06T08:00:00Z')`); err != nil {
+		t.Fatal(err)
 	}
-	payment := out["data"].(map[string]any)["paymentId"].(string)
-	code, _ = h.call("staff", "POST", "transfer-reports/"+id+"/verify", `{}`, "verify-again")
-	if code != 409 {
-		t.Fatalf("duplicate verify %d", code)
-	}
-	var n int
-	h.db.QueryRow("SELECT COUNT(*) FROM payments").Scan(&n)
-	if n != 1 {
-		t.Fatal(n)
-	}
-	refund := h.create("refunds", `{"paymentId":"`+payment+`","amountMinor":800,"reason":"patient request"}`, "refund")
-	code, out = h.call("staff", "POST", "refunds/"+refund+"/approve", `{"version":1}`, "approve")
-	if code != 200 {
-		t.Fatal(out)
-	}
-	code, _ = h.call("staff", "POST", "refunds", `{"paymentId":"`+payment+`","amountMinor":300,"reason":"another request"}`, "too-much")
-	if code != 409 {
-		t.Fatalf("excess refund %d", code)
-	}
-}
-func TestAdministrationDiscrepancyAndIdempotency(t *testing.T) {
-	h := setup(t)
-	product := h.create("stock/products", `{"name":"Vaccine","unit":"dose","unitsPerContainer":1,"lowStock":1,"openHours":4}`, "prod")
-	body := `{"patientId":"p","visitId":"v","productId":"` + product + `","quantity":1,"body":{"site":"left arm","doseAmount":0.5,"doseUnit":"ml"},"discrepancyReason":"outside supplied vaccine"}`
-	code, out := h.call("staff", "POST", "vaccinations", body, "admin")
-	if code != 200 {
-		t.Fatal(out)
-	}
-	code, out = h.call("staff", "POST", "vaccinations", body, "admin")
-	if code != 200 {
-		t.Fatal(out)
-	}
-	var records, disc, movements int
-	h.db.QueryRow("SELECT COUNT(*) FROM records").Scan(&records)
-	h.db.QueryRow("SELECT COUNT(*) FROM stock_discrepancies WHERE status='unresolved'").Scan(&disc)
-	h.db.QueryRow("SELECT COUNT(*) FROM stock_movements").Scan(&movements)
-	if records != 1 || disc != 1 || movements != 0 {
-		t.Fatalf("%d %d %d", records, disc, movements)
-	}
+	refund := h.create("refunds", `{"paymentId":"old-payment","amountMinor":800,"reason":"patient request"}`, "refund")
+	h.expect("staff", "refunds/"+refund+"/approve", `{"version":1}`, "approve", 200)
+	h.expect("staff", "refunds", `{"paymentId":"old-payment","amountMinor":300,"reason":"another request"}`, "too-much", 409)
 }

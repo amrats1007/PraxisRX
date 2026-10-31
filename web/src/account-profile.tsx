@@ -23,12 +23,14 @@ export function AccountProfile({
   const [tab, setTab] = useState("personal");
   const guardian = actor?.portal === "guardian";
   const role = guardian ? "guardian" : staffWorkspaceRole(actor);
-  const roleName = {
-    guardian: ar ? "ولي الأمر" : "Guardian",
-    doctor: ar ? "الطبيب" : "Doctor",
-    assistant: ar ? "الاستقبال" : "Reception",
-    admin: ar ? "الإدارة" : "Administration",
-  }[role];
+  const roleName =
+    (ar ? actor?.roleNameAr : actor?.roleNameEn) ||
+    {
+      guardian: ar ? "ولي الأمر" : "Guardian",
+      doctor: ar ? "الطبيب" : "Doctor",
+      assistant: ar ? "الاستقبال" : "Reception",
+      admin: ar ? "الإدارة" : "Administration",
+    }[role];
   const path = guardian ? "/guardian/profile" : "/staff/auth/profile";
   const profile = useResource<Row>(path, "page");
   const access = useApplicationAccess(

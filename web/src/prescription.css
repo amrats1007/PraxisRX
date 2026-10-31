@@ -16,10 +16,21 @@
   min-width: 0;
   overflow: hidden;
 }
-.prescription-list h3 {
+.prescription-list .prescription-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  margin: 0;
   padding: 2px 10px;
   background: var(--bg);
   line-height: var(--line-body);
+  text-align: center;
+}
+.prescription-list .prescription-list-heading > svg {
+  flex-shrink: 0;
+  color: var(--teal);
 }
 .prescription-options {
   flex: 1;
@@ -46,6 +57,54 @@
   width: 18px;
   min-width: 18px;
   height: 18px;
+}
+.prescription-test-picker {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding-block: 14px;
+  border-block-start: 1px solid var(--border);
+}
+.prescription-test-picker h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.prescription-test-picker p {
+  margin: 0;
+}
+.prescription-test-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+.prescription-test-option {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.prescription-test-option:has(input:checked) {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+}
+.prescription-test-option input {
+  flex: 0 0 18px;
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+}
+.prescription-test-option > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .prescription-selected {
   display: grid;
@@ -180,7 +239,7 @@
   .prescription-options {
     padding: 8px;
   }
-  .prescription-list h3 {
+  .prescription-list .prescription-list-heading {
     padding: 2px 8px;
     font-size: var(--font-size-section);
   }

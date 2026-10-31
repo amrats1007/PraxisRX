@@ -7,12 +7,10 @@ async function fixture(
   page: Page,
   {
     lang = "en",
-    legacy = false,
     levels = { team: 5, administrators: 5, roles: 5, patients: 5, clinic: 5 },
     fail = false,
     targetPermissions = ["patients.read", "growth.manage"],
     actorPermissions = ["*"],
-    managedActor = true,
     denyRoles = false,
   } = {},
 ) {
@@ -41,25 +39,40 @@ async function fixture(
     permissions: targetPermissions,
     accessVersion: 3,
     applicationAccess: {
-      managed: !legacy,
+      managed: true,
       version: 3,
-      roleId: "reader",
-      roleName: "Reader",
+      roleId: "assistant",
+      roleName: "Reception",
       overrides: {},
       levels: { patients: 1 },
     },
   };
   const roles = [
+    { id: "doctor", nameAr: "طبيب", nameEn: "Doctor", levels: { patients: 3 } },
     {
-      id: "reader",
-      nameAr: "قارئ",
-      nameEn: "Reader",
-      description: "Read patients",
-      version: 2,
+      id: "assistant",
+      nameAr: "استقبال",
+      nameEn: "Reception",
       levels: { patients: 1 },
-      assignedAccounts: [{ id: "target", name: "Nour", username: "nour" }],
     },
-  ];
+    {
+      id: "admin",
+      nameAr: "مدير النظام",
+      nameEn: "System administrator",
+      levels: { patients: 5, team: 5 },
+    },
+    { id: "guardian", nameAr: "ولي الأمر", nameEn: "Guardian", levels: {} },
+  ].map((role) => ({
+    ...role,
+    description: "",
+    configured: true,
+    version: 2,
+    applications: apps,
+    assignedAccounts:
+      role.id === "assistant"
+        ? [{ id: "target", name: "Nour", username: "nour" }]
+        : [],
+  }));
   const locks = new Map<string, { closed: boolean; version: number }>();
   const lockKey = (value: any) =>
     [
@@ -74,7 +87,11 @@ async function fixture(
       path = url.pathname;
     let data: any = [];
     if (req.method() === "GET") reads.push(path);
-    if (req.method() === "GET" && path.endsWith("/access-roles") && denyRoles)
+    if (
+      req.method() === "GET" &&
+      /\/(access-roles|system-roles)$/.test(path) &&
+      denyRoles
+    )
       return route.fulfill({
         status: 403,
         json: { error: { code: "forbidden", message: "Role catalog denied" } },
@@ -104,32 +121,10 @@ async function fixture(
           canOpen: closed && levels.team >= 4,
         };
       } else if (path.endsWith("/access")) {
-        const previousAccess = target.applicationAccess;
         Object.assign(target, body);
         target.accessVersion++;
-        if (body.applicationAccess)
-          target.applicationAccess = {
-            ...previousAccess,
-            ...body.applicationAccess,
-            managed: true,
-            version: target.accessVersion,
-            roleName:
-              roles.find((role) => role.id === body.applicationAccess.roleId)
-                ?.nameEn || "",
-            levels: {
-              ...(roles.find(
-                (role) => role.id === body.applicationAccess.roleId,
-              )?.levels || {}),
-              ...body.applicationAccess.overrides,
-            },
-          };
+        target.applicationAccess.version = target.accessVersion;
         data = { updated: true };
-      } else if (
-        path.endsWith("/access-roles") ||
-        path.endsWith("/access-roles/reader")
-      ) {
-        Object.assign(roles[0], body, { version: 3 });
-        data = roles[0];
       } else data = { id: "new-account" };
     } else if (path.endsWith("/setup"))
       data = { required: false, development: true };
@@ -141,7 +136,7 @@ async function fixture(
           portal: "staff",
           workspaceRole: "admin",
           permissions: actorPermissions,
-          applicationLevels: managedActor ? levels : undefined,
+          applicationLevels: levels,
         },
         csrf: "fixture",
       };
@@ -149,6 +144,19 @@ async function fixture(
       data = { clinic: { nameEn: "Test clinic" }, policies: [] };
     else if (path.endsWith("/access-applications")) data = apps;
     else if (path.endsWith("/access-roles")) data = roles;
+    else if (path.endsWith("/system-roles")) data = roles;
+    else if (path.endsWith("/system-role-options"))
+      data =
+        levels.team >= 2
+          ? roles
+              .filter((role) => role.id === "doctor" || role.id === "assistant")
+              .map((role) => ({
+                id: role.id,
+                nameAr: role.nameAr,
+                nameEn: role.nameEn,
+                baseRole: role.id,
+              }))
+          : [];
     else if (path.endsWith("/data-access")) {
       const state = locks.get(
         lockKey(Object.fromEntries(url.searchParams.entries())),
@@ -214,10 +222,15 @@ for (const lang of ["ar", "en"] as const)
   test(`${lang} administrator account shows both names outside clinic identity and saves them with the access version`, async ({
     page,
   }) => {
-    const { target, writes } = await fixture(page, { lang, legacy: true });
+    const { target, writes } = await fixture(page, { lang });
     Object.assign(target, {
       workspaceRole: "admin",
       nameEn: "Clinic Administrator",
+    });
+    Object.assign(target.applicationAccess, {
+      roleId: "admin",
+      roleName: "System administrator",
+      levels: { patients: 5, team: 5 },
     });
     await page.goto("/staff/admin/administrators?section=accounts");
     await expect(
@@ -253,41 +266,26 @@ for (const lang of ["ar", "en"] as const)
       fullPage: true,
     });
   });
-test("per-application cumulative levels inherit live role and retain explicit zero override", async ({
+test("account identity edits leave raw stored grants untouched while displaying automatic shared access", async ({
   page,
-}, testInfo) => {
+}) => {
   const { writes } = await fixture(page);
   const card = await editAccount(page);
   await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("inherit");
-  await card
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("0");
-  await card
-    .getByRole("combobox", { name: "Clinic", exact: true })
-    .selectOption("5");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body.applicationAccess).toEqual({
-    version: 3,
-    roleId: "reader",
-    overrides: { patients: 0, clinic: 5 },
-  });
-  expect(writes[0].body.accessVersion).toBe(3);
-  await page.screenshot({
-    path: testInfo.outputPath("account-matrix-en-desktop.png"),
-    fullPage: true,
-  });
-});
-test("legacy identity edits preserve special grants until explicit conversion", async ({
-  page,
-}) => {
-  const { writes } = await fixture(page, { legacy: true });
-  const card = await editAccount(page);
-  await expect(
     card.getByText("Legacy custom permissions", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    card.getByText(
+      "This role's shared permissions apply automatically to all its current and future accounts.",
+      { exact: true },
+    ),
   ).toBeVisible();
+  await expect(
+    card.getByRole("combobox", { name: "Patients", exact: true }),
+  ).toHaveValue("1");
+  await expect(
+    card.getByRole("combobox", { name: "Patients", exact: true }),
+  ).toBeDisabled();
   await card
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Nour updated");
@@ -296,37 +294,37 @@ test("legacy identity edits preserve special grants until explicit conversion", 
   expect(writes[0].body).not.toHaveProperty("permissions");
   expect(writes[0].body).not.toHaveProperty("applicationAccess");
 });
-test("failed versioned save keeps draft and cancel restores saved matrix", async ({
+test("failed versioned identity save keeps draft and cancel restores saved values", async ({
   page,
 }) => {
   const { target } = await fixture(page, { fail: true });
   const card = await editAccount(page);
   await card
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("3");
+    .getByRole("textbox", { name: "Phone", exact: true })
+    .fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByText("Changed elsewhere; refresh before saving."),
   ).toBeVisible();
   await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("3");
+    card.getByRole("textbox", { name: "Phone", exact: true }),
+  ).toHaveValue("01022222222");
   await card.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("inherit");
+    card.getByRole("textbox", { name: "Phone", exact: true }),
+  ).toHaveValue("01011111111");
   await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
+    card.getByRole("textbox", { name: "Phone", exact: true }),
   ).toBeDisabled();
   target.accessVersion = 4;
   target.applicationAccess.version = 4;
-  target.applicationAccess.overrides = { patients: 2 };
+  target.phone = "01033333333";
   await card
     .getByRole("button", { name: "Reload saved values", exact: true })
     .click();
   await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("2");
+    card.getByRole("textbox", { name: "Phone", exact: true }),
+  ).toHaveValue("01033333333");
 });
 test("record close blocks account edits and offers only reopen for closed data", async ({
   page,
@@ -359,7 +357,7 @@ test("record close blocks account edits and offers only reopen for closed data",
   ).toBeEnabled();
 });
 for (const group of ["team", "administrators"])
-  test(`new ${group} account sends workspace and application matrix without wildcard`, async ({
+  test(`new ${group} account sends its system role without permission overrides`, async ({
     page,
   }) => {
     const { writes } = await fixture(page);
@@ -373,38 +371,15 @@ for (const group of ["team", "administrators"])
     await card
       .getByRole("textbox", { name: "Username", exact: true })
       .fill("new.person");
-    await card
-      .getByRole("combobox", { name: "Access role", exact: true })
-      .selectOption("reader");
-    await card
-      .getByRole("combobox", { name: "Clinic", exact: true })
-      .selectOption("2");
+    await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
     await card.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0].body).toMatchObject({
       workspaceRole: group === "team" ? "assistant" : "admin",
-      applicationAccess: { roleId: "reader", overrides: { clinic: 2 } },
     });
-    expect(writes[0].body.permissions || []).not.toContain("*");
+    expect(writes[0].body).not.toHaveProperty("permissions");
+    expect(writes[0].body).not.toHaveProperty("applicationAccess");
   });
-test("role details show linked-account impact and save exact version and levels", async ({
-  page,
-}) => {
-  const { writes } = await fixture(page);
-  await page.goto("/staff/admin/roles");
-  await page.getByRole("button", { name: "Reader", exact: true }).click();
-  const card = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "Role: Reader", exact: true }),
-  });
-  await expect(card.getByText("Nour (nour)")).toBeVisible();
-  await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("3");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body).toMatchObject({ version: 2, levels: { patients: 3 } });
-});
 test("managed explicit denied sibling applications stay absent despite shared legacy grants", async ({
   page,
 }) => {
@@ -429,7 +404,7 @@ test("managed explicit denied sibling applications stay absent despite shared le
     }),
   ).toHaveCount(0);
 });
-test("Arabic mobile account matrix remains contained and searchable", async ({
+test("Arabic mobile inherited account access remains contained and searchable", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -518,17 +493,15 @@ test("closing a saved catalog item blocks its fields while its neighbor remains 
     closed: true,
   });
 });
-test("legacy wildcard identity edits never convert or resubmit historical grants", async ({
+test("account identity edits never resubmit a raw stored wildcard grant", async ({
   page,
 }) => {
   const { writes, target } = await fixture(page, {
-    legacy: true,
     targetPermissions: ["*"],
-    managedActor: false,
   });
   const card = await editAccount(page);
   await card
-    .getByRole("combobox", { name: "Account workspace", exact: true })
+    .getByRole("combobox", { name: "Role", exact: true })
     .selectOption("doctor");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
@@ -536,47 +509,21 @@ test("legacy wildcard identity edits never convert or resubmit historical grants
   expect(writes[0].body).not.toHaveProperty("permissions");
   expect(target.permissions).toEqual(["*"]);
 });
-test("explicit legacy conversion replaces historical grants only after save", async ({
-  page,
-}) => {
-  const { writes } = await fixture(page, {
-    legacy: true,
-    targetPermissions: ["*"],
-  });
-  const card = await editAccount(page);
-  await card
-    .getByRole("button", { name: "Convert to application levels", exact: true })
-    .click();
-  await expect(
-    card.getByText(
-      "Saving replaces legacy permissions with these levels. Review applications before saving.",
-    ),
-  ).toBeVisible();
-  await card
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("3");
-  expect(writes.length).toBe(0);
-  await card.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body.applicationAccess.overrides).toEqual({ patients: 3 });
-  expect(writes[0].body).not.toHaveProperty("permissions");
-});
-test("finite legacy manager preserves retired grants without conversion", async ({
+test("account manager preserves raw retired grants while using shared effective access", async ({
   page,
 }) => {
   const { writes, target } = await fixture(page, {
-    legacy: true,
+    levels: { team: 5, administrators: 0, roles: 0, patients: 3, clinic: 0 },
     actorPermissions: [
       "users.read",
       "users.manage",
       "users.delete",
       "patients.read",
     ],
-    managedActor: false,
   });
   const card = await editAccount(page);
   await card
-    .getByRole("combobox", { name: "Account workspace", exact: true })
+    .getByRole("combobox", { name: "Role", exact: true })
     .selectOption("doctor");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
@@ -650,59 +597,6 @@ test("saved settings section closes independently and reopens before editing", a
     closed: true,
   });
 });
-test("roles can be created with cumulative levels and deleted only while unassigned", async ({
-  page,
-}) => {
-  const { roles, writes } = await fixture(page);
-  await page.route("**/api/v1/staff/access-roles", async (route) => {
-    if (route.request().method() === "GET")
-      return route.fulfill({ json: { data: roles } });
-    const body = route.request().postDataJSON();
-    writes.push({ path: "/staff/access-roles", body });
-    const role = { ...body, id: "new-role", version: 1, assignedAccounts: [] };
-    roles.push(role);
-    await route.fulfill({ json: { data: role } });
-  });
-  await page.route("**/api/v1/staff/access-roles/new-role", async (route) => {
-    writes.push({
-      path: "/staff/access-roles/new-role",
-      body: route.request().postDataJSON(),
-    });
-    roles.splice(
-      roles.findIndex((role) => role.id === "new-role"),
-      1,
-    );
-    await route.fulfill({ json: { data: { deleted: true } } });
-  });
-  await page.goto("/staff/admin/roles");
-  await page.getByRole("button", { name: "Reader", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Delete role", exact: true }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "New role", exact: true }).click();
-  const create = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "New role", exact: true }),
-  });
-  await create
-    .getByRole("textbox", { name: "Arabic name", exact: true })
-    .fill("دور مخصص");
-  await create
-    .getByRole("textbox", { name: "English name", exact: true })
-    .fill("Custom");
-  await create
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("5");
-  await create.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Role: Custom", exact: true }),
-  ).toBeVisible();
-  expect(writes[0].body).toMatchObject({ version: 0, levels: { patients: 5 } });
-  await page.getByRole("button", { name: "Delete role", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Custom", exact: true }),
-  ).toHaveCount(0);
-  expect(writes[1].body).toEqual({ version: 1 });
-});
 test("delegation rejection identifies the application and keeps the new-account draft", async ({
   page,
 }) => {
@@ -732,8 +626,8 @@ test("delegation rejection identifies the application and keeps the new-account 
     .getByRole("textbox", { name: "Username", exact: true })
     .fill("draft.person");
   await card
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("5");
+    .getByRole("combobox", { name: "Role", exact: true })
+    .selectOption("doctor");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByText("Cannot delegate this level — Patients", { exact: true }),
@@ -742,8 +636,8 @@ test("delegation rejection identifies the application and keeps the new-account 
     card.getByRole("textbox", { name: "Name", exact: true }),
   ).toHaveValue("Draft person");
   await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("5");
+    card.getByRole("combobox", { name: "Role", exact: true }),
+  ).toHaveValue("doctor");
 });
 test("create-only clinic access cannot change saved scalar settings through a sibling grant", async ({
   page,
@@ -826,87 +720,4 @@ test("dedicated backup-export read access downloads without local backup mutatio
   await button.click();
   await downloaded;
   expect(requests).toEqual(["POST"]);
-});
-test("account managers without role catalog access create and edit a direct application matrix", async ({
-  page,
-}) => {
-  const { writes, target, reads } = await fixture(page, {
-    levels: { team: 3, administrators: 0, roles: 0, patients: 5, clinic: 0 },
-    denyRoles: true,
-  });
-  target.applicationAccess.roleId = "";
-  target.applicationAccess.roleName = "";
-  target.applicationAccess.overrides = { patients: 1 };
-  await page.goto("/staff/admin/team?section=new");
-  const create = page.locator(".card").filter({
-    has: page.getByRole("textbox", { name: "Username", exact: true }),
-  });
-  await expect(
-    create.getByRole("combobox", { name: "Access role", exact: true }),
-  ).toHaveCount(0);
-  await create
-    .getByRole("textbox", { name: "Name", exact: true })
-    .fill("Direct account");
-  await create
-    .getByRole("textbox", { name: "Username", exact: true })
-    .fill("direct.account");
-  await create
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("3");
-  await create.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body.applicationAccess).toMatchObject({
-    roleId: "",
-    overrides: { patients: 3 },
-  });
-  await page.goto("/staff/admin/team?section=accounts");
-  const edit = await editAccount(page);
-  await edit
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("4");
-  await edit.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(2);
-  expect(writes[1].body.applicationAccess).toMatchObject({
-    roleId: "",
-    overrides: { patients: 4 },
-  });
-  expect(reads.filter((path) => path.endsWith("/access-roles"))).toEqual([]);
-});
-test("an unreadable assigned role is retained during identity edits and targeted overrides", async ({
-  page,
-}) => {
-  const { writes, reads } = await fixture(page, {
-    levels: { team: 3, administrators: 0, roles: 0, patients: 5, clinic: 0 },
-    denyRoles: true,
-  });
-  let card = await editAccount(page);
-  await expect(
-    card.getByRole("combobox", { name: "Access role", exact: true }),
-  ).toHaveCount(0);
-  await card
-    .getByRole("textbox", { name: "Phone", exact: true })
-    .fill("01022222222");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body.applicationAccess).toMatchObject({
-    roleId: "reader",
-    overrides: {},
-  });
-  card = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "Account access: Nour",
-      exact: true,
-    }),
-  });
-  await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card
-    .getByRole("combobox", { name: "Patients", exact: true })
-    .selectOption("0");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.length).toBe(2);
-  expect(writes[1].body.applicationAccess).toMatchObject({
-    roleId: "reader",
-    overrides: { patients: 0 },
-  });
-  expect(reads.filter((path) => path.endsWith("/access-roles"))).toEqual([]);
 });

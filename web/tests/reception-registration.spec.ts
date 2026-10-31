@@ -10,7 +10,7 @@ const code = buildSync({
   stdin: {
     contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {RegistrationDialog} from './src/registration-dialog';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {sanitizeReceptionDrafts} from './src/reception-state';import {ApplicationAccessProvider} from './src/application-access';
 const drafts={current:{}};const clinic={visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500,urgentPriceMinor:document.body.dataset.zerofee==='true'?0:4500}]};
-function Fixture(){const [open,setOpen]=useState(false),[mode,setMode]=useState('arrival'),[actor,setActor]=useState({id:'synthetic',portal:'staff',permissions:document.body.dataset.registeronly==='true'?['patients.register','queue.manage']:document.body.dataset.queueonly==='true'?['queue.manage','visits.create']:['*']}),[selected,setSelected]=useState(null),[pending,setPending]=useState(false),[newPatient,setNewPatient]=useState(false);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:pending,changed:()=>{},notify:()=>{}};return <AppContext.Provider value={context}><ApplicationAccessProvider><button onClick={()=>{setNewPatient(false);setMode('arrival');setOpen(true)}}>Register arrival</button><button onClick={()=>{setNewPatient(false);setMode('booking');setOpen(true)}}>Register booking</button><button onClick={()=>{setNewPatient(true);setMode('arrival');setOpen(true)}}>Register new arrival</button><button onClick={()=>{setNewPatient(true);setMode('booking');setOpen(true)}}>Register new booking</button><button onClick={()=>{const next={...actor,permissions:['appointments.manage','patients.read']};sanitizeReceptionDrafts(drafts,next);setActor(next)}}>Revoke arrival</button><button onClick={()=>{drafts.current={};setActor({...actor,id:'other-actor'});}}>Change actor</button><button onClick={()=>{const next={...actor,permissions:["queue.read"]};sanitizeReceptionDrafts(drafts,next);setActor(next);}}>Limit to queue</button><button onClick={()=>{const next={...actor,permissions:["patients.register","appointments.manage","queue.manage"]};sanitizeReceptionDrafts(drafts,next);setActor(next);}}>Revoke patient read</button><button onClick={()=>{setActor({...actor,permissions:["*"]});}}>Restore full access</button><button onClick={()=>setPending(true)}>Start access refresh</button><button onClick={()=>{setSelected({id:'appt',patientId:'child-a',patientName:'Maya Hassan',version:3,visitType:'exam',priority:document.body.dataset.pinnedfee?'urgent':'normal',...(document.body.dataset.pinnedfee?{priceMinor:Number(document.body.dataset.pinnedfee)}:{}),startAt:'2030-01-14T09:00:00Z',notes:'Reviewed original',doctorNote:'Original booking doctor note'});setMode('arrival');setOpen(true)}}>Appointment arrival</button>{open&&<RegistrationDialog clinic={clinic} appointment={selected} newPatient={newPatient} initialMode={mode} onClose={()=>setOpen(false)} onSaved={c=>{window.saved=c;setOpen(false)}}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);window.drafts=drafts;window.offlineEvents=0;window.addEventListener('praxisrx-connection',e=>{if(e.detail===false)window.offlineEvents++});`,
+function Fixture(){const [open,setOpen]=useState(false),[mode,setMode]=useState('arrival'),[actor,setActor]=useState({id:'synthetic',portal:'staff',permissions:document.body.dataset.registeronly==='true'?['patients.register','queue.manage']:document.body.dataset.queueonly==='true'?['queue.manage','visits.create']:['*']}),[selected,setSelected]=useState(null),[pending,setPending]=useState(false),[newPatient,setNewPatient]=useState(false);const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:pending,changed:()=>{},notify:()=>{}};return <AppContext.Provider value={context}><ApplicationAccessProvider><button onClick={()=>{setNewPatient(false);setMode('arrival');setOpen(true)}}>Register arrival</button><button onClick={()=>{setNewPatient(false);setMode('booking');setOpen(true)}}>Register booking</button><button onClick={()=>{setNewPatient(true);setMode('arrival');setOpen(true)}}>Register new arrival</button><button onClick={()=>{setNewPatient(true);setMode('booking');setOpen(true)}}>Register new booking</button><button onClick={()=>{const next={...actor,permissions:['appointments.manage','patients.read']};sanitizeReceptionDrafts(drafts,next);setActor(next)}}>Revoke arrival</button><button onClick={()=>{drafts.current={};setActor({...actor,id:'other-actor'});}}>Change actor</button><button onClick={()=>{const next={...actor,permissions:["queue.read"]};sanitizeReceptionDrafts(drafts,next);setActor(next);}}>Limit to queue</button><button onClick={()=>{const next={...actor,permissions:["patients.register","appointments.manage","queue.manage"]};sanitizeReceptionDrafts(drafts,next);setActor(next);}}>Revoke patient read</button><button onClick={()=>{setActor({...actor,permissions:["*"]});}}>Restore full access</button><button onClick={()=>setPending(true)}>Start access refresh</button><button onClick={()=>{setSelected({id:'appt',patientId:'child-a',patientName:'Maya Hassan',version:3,...(document.body.dataset.historicalpayment==='true'?{paymentMode:'transfer',transferType:'wallet'}:{}),visitType:'exam',priority:document.body.dataset.pinnedfee?'urgent':'normal',...(document.body.dataset.pinnedfee?{priceMinor:Number(document.body.dataset.pinnedfee)}:{}),startAt:'2030-01-14T09:00:00Z',notes:'Reviewed original',doctorNote:'Original booking doctor note'});setMode('arrival');setOpen(true)}}>Appointment arrival</button>{open&&<RegistrationDialog clinic={clinic} appointment={selected} newPatient={newPatient} initialMode={mode} onClose={()=>setOpen(false)} onSaved={c=>{window.saved=c;setOpen(false)}}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);window.drafts=drafts;window.offlineEvents=0;window.addEventListener('praxisrx-connection',e=>{if(e.detail===false)window.offlineEvents++});`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -57,6 +57,7 @@ async function fixture(
     pinnedFee = undefined as string | undefined,
     doctorOrderPatientId = undefined as string | undefined,
     uncertainResultUpload = false,
+    historicalPayment = false,
   } = {},
 ) {
   const posts: { path: string; key: string; body: any }[] = [];
@@ -81,7 +82,7 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html><body data-queueonly="${queueOnly}" data-registeronly="${registerOnly}" data-zerofee="${zeroFee}" data-pinnedfee="${pinnedFee ?? ""}"><div id="root"></div></body></html>`,
+          body: `<html><body data-queueonly="${queueOnly}" data-registeronly="${registerOnly}" data-zerofee="${zeroFee}" data-pinnedfee="${pinnedFee ?? ""}" data-historicalpayment="${historicalPayment}"><div id="root"></div></body></html>`,
         });
       if (req.method() === "POST" || req.method() === "PUT") {
         posts.push({
@@ -1470,3 +1471,36 @@ test("a completed registration requires fresh patient selection before another b
   expect(posts[1].body.patientId).toBe("child-a");
   expect(posts[1].key).not.toBe(posts[0].key);
 });
+
+for (const replacement of [undefined, "cash", "later"] as const)
+  test(`booked arrival preserves archived transfer unless ${replacement || "unchanged"} is selected`, async ({
+    page,
+  }) => {
+    const posts = await fixture(page, { historicalPayment: true });
+    await page.getByText("Appointment arrival", { exact: true }).click();
+    const payment = page.getByRole("combobox", {
+      name: "Payment treatment",
+      exact: true,
+    });
+    const initialMode = await payment.inputValue();
+    if (replacement) await payment.selectOption(replacement);
+    await page
+      .getByLabel("Organizational notes", { exact: true })
+      .fill("Arrival notes updated without changing historical receipt");
+    await page
+      .getByRole("button", {
+        name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+        exact: true,
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const arrival = posts.find((post) => post.path === "/api/v1/staff/visits");
+    expect(arrival?.body).toMatchObject({
+      appointmentId: "appt",
+      appointmentVersion: 3,
+    });
+    expect(arrival?.body).not.toHaveProperty("transferType");
+    if (replacement) expect(arrival?.body.paymentMode).toBe(replacement);
+    else expect(arrival?.body).not.toHaveProperty("paymentMode");
+    expect(initialMode).toBe("transfer");
+  });

@@ -49,6 +49,7 @@ func TestReceptionPreferencesValidateViewsAndCapabilities(t *testing.T) {
 		{strings.Replace(preferenceBody, `"columns":["name","status","queueOrder"]`, `"columns":["patientId"]`, 1), 400},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Urgent","panel":"queue","filters":{"search":"child"},"sort":"queue"}]`, 1), 400},
 		{strings.Replace(preferenceBody, `"views":[]`, `"views":[{"id":"mine","name":"Urgent","panel":"queue","filters":{"priority":"urgent"},"sort":"queue"}]`, 1), 200},
+		{strings.Replace(strings.Replace(preferenceBody, `"version":0`, `"version":1`, 1), `"views":[]`, `"views":[{"id":"retired","name":"Retired","panel":"queue","filters":{"payment":"transfer_pending"},"sort":"queue"}]`, 1), 400},
 	} {
 		code, out := h.call("staff", "PUT", "reception/preferences", tc.body, "validate"+string(rune('a'+i)))
 		if code != tc.want {
@@ -60,7 +61,11 @@ func TestReceptionPreferencesValidateViewsAndCapabilities(t *testing.T) {
 		r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{permission}}))
 		w := httptest.NewRecorder()
 		h.mux.ServeHTTP(w, r)
-		if w.Code != 200 {
+		want := 200
+		if permission == "payments.verify" {
+			want = 403
+		}
+		if w.Code != want {
 			t.Fatal(permission, w.Code, w.Body.String())
 		}
 	}

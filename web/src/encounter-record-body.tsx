@@ -1,6 +1,7 @@
 import { parse, type Row } from "./api";
 import { Rows, useApp, useResource } from "./ui";
 import { examinationAnswer, examinationLabel } from "./examination-fields";
+import { emptyValueProps } from "./empty-value";
 import {
   diagnosisDisplayValues,
   diagnosisTypeLabel,
@@ -57,24 +58,34 @@ export function EncounterRecordBody({
         </div>
         <div>
           <dt>{ar ? "التشخيص" : "Recorded diagnosis"}</dt>
-          <dd dir="auto">{diagnosisIdentity}</dd>
+          <dd
+            dir="auto"
+            {...emptyValueProps(diagnosisParts.length ? "recorded" : "—", lang)}
+          >
+            {diagnosisIdentity}
+          </dd>
         </div>
         <div>
           <dt>{ar ? "الوصف التفصيلي" : "Detailed description"}</dt>
-          <dd dir="auto">{body.description || "—"}</dd>
+          <dd dir="auto" {...emptyValueProps(body.description, lang)}>
+            {body.description || "—"}
+          </dd>
         </div>
       </dl>
     );
   return record.kind === "medical_examination" && Array.isArray(body.fields) ? (
     <div className="examination-saved-fields">
-      {body.fields.map((field: Row) => (
-        <div key={field.id} data-field-type={field.type}>
-          <strong>{examinationLabel(field, ar)}</strong>
-          <p dir="auto">
-            {examinationAnswer(field, body.answers?.[field.id], ar)}
-          </p>
-        </div>
-      ))}
+      {body.fields.map((field: Row) => {
+        const answer = examinationAnswer(field, body.answers?.[field.id], ar);
+        return (
+          <div key={field.id} data-field-type={field.type}>
+            <strong>{examinationLabel(field, ar)}</strong>
+            <p dir="auto" {...emptyValueProps(answer, lang)}>
+              {answer}
+            </p>
+          </div>
+        );
+      })}
     </div>
   ) : record.kind === "medical_examination" ? (
     <Rows
@@ -94,12 +105,21 @@ export function EncounterRecordBody({
         </div>
         <div>
           <dt>{ar ? "التشخيص" : "Diagnosis"}</dt>
-          <dd>{diagnosisIdentity}</dd>
+          <dd
+            {...emptyValueProps(diagnosisParts.length ? "recorded" : "—", lang)}
+          >
+            {diagnosisIdentity}
+          </dd>
         </div>
       </dl>
       <div className="encounter-diagnosis-description">
         <strong>{ar ? "الوصف التفصيلي" : "Detailed description"}</strong>
-        <p className="preserve-lines">{body.description}</p>
+        <p
+          className="preserve-lines"
+          {...emptyValueProps(body.description, lang)}
+        >
+          {body.description}
+        </p>
       </div>
     </div>
   );

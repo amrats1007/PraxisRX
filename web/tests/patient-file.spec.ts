@@ -1,4 +1,10 @@
-import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import {
+  test,
+  expect,
+  type Locator,
+  type Page,
+  type WebSocketRoute,
+} from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import {
@@ -7,6 +13,53 @@ import {
   attachLayoutFrames,
 } from "./helpers/layout-sampling";
 test.use({ serviceWorkers: "block" });
+async function expectClinicalDetailTypography(card: Locator) {
+  const differences = await card.evaluate((root) => {
+    const body = root.querySelector(
+      ".clinical-history-dialog-body, .clinical-history-test-groups",
+    )!;
+    // Compare the same fields in the clinical detail dialog's real CSS context.
+    const dialog = document.createElement("dialog");
+    dialog.className =
+      "app-modal clinical-summary-dialog clinical-details-dialog " +
+      (root.getAttribute("class") || "").replace("clinical-history-visit", "");
+    dialog.style.cssText =
+      "display:block;position:fixed;visibility:hidden;pointer-events:none;inset:0";
+    const content = document.createElement("div");
+    content.className = "modal-content";
+    const reference = body.cloneNode(true) as HTMLElement;
+    content.append(reference);
+    dialog.append(content);
+    document.body.append(dialog);
+    const selector =
+      "dt,dd,p,h3,h4,th,td,.record-body strong,.examination-saved-fields strong,.medical-history-summary-field > strong";
+    const fields = Array.from(body.querySelectorAll(selector));
+    const referenceFields = Array.from(reference.querySelectorAll(selector));
+    const typography = (field: Element) => {
+      const style = getComputedStyle(field);
+      return {
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+      };
+    };
+    const differences = fields
+      .map((field, index) => ({
+        field: field.textContent?.trim().slice(0, 100),
+        inline: typography(field),
+        dialog: typography(referenceFields[index]),
+      }))
+      .filter(
+        (field) =>
+          JSON.stringify(field.inline) !== JSON.stringify(field.dialog),
+      );
+    dialog.remove();
+    return differences;
+  });
+  expect(differences).toEqual([]);
+}
 async function fixture(
   page: Page,
   options: {
@@ -837,7 +890,16 @@ for (const lang of ["ar", "en"] as const)
         await expect(card).toContainText(
           `${101 + index} ${ar ? "سنتيمتر" : "cm"}`,
         );
-        await expect(card).toContainText(ar ? "واقف" : "Standing");
+        await expect(
+          card.getByRole("img", {
+            name: ar
+              ? "وضع قياس الطول: واقف"
+              : "Height measurement position: Standing",
+          }),
+        ).toHaveCount(1);
+        await expect(
+          card.locator(".clinical-measurement-detail dd").first(),
+        ).toHaveCSS("border-radius", "14px");
         await expect(card).toContainText(
           ar ? "علامة مرتبطة: لا" : "Linked flag: No",
         );
@@ -847,6 +909,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(card.locator(".file-history-lifecycle")).toHaveCount(0);
         await expect(card).not.toContainText("Cough");
       }
+      await expectClinicalDetailTypography(cards.first());
       await page.screenshot({
         path: testInfo.outputPath(`inline-measurements-${lang}-${width}.png`),
         fullPage: true,
@@ -904,12 +967,6 @@ for (const lang of ["ar", "en"] as const)
           expected: "Complete medicine instructions",
         },
         {
-          label: ar ? "التطعيم" : "Vaccination",
-          kind: "vaccination_history",
-          body: { text: "Complete vaccination history" },
-          expected: "Complete vaccination history",
-        },
-        {
           label: ar ? "متابعة" : "Follow-up",
           kind: "followup",
           body: {
@@ -934,8 +991,29 @@ for (const lang of ["ar", "en"] as const)
             exact: true,
           }),
         ).toHaveCount(0);
-        for (const card of await cards.all())
+        for (const card of await cards.all()) {
           await expect(card).toContainText(section.expected);
+          if (section.kind === "diagnosis") {
+            await expect(card).toContainText("Cough");
+            await expect(
+              card.locator(".clinical-summary-diagnosis-details"),
+            ).toHaveCount(1);
+          }
+          if (section.kind === "longitudinal_history")
+            await expect(
+              card.locator(".medical-history-summary-field > p").first(),
+            ).toHaveCSS("border-radius", "14px");
+          if (section.kind === "medical_examination")
+            await expect(
+              card.locator(".examination-saved-fields > div > p").first(),
+            ).toHaveCSS("border-radius", "14px");
+          if (section.kind === "treatment_plan")
+            await expect(card.locator(".clinical-summary-full-text")).toHaveCSS(
+              "border-radius",
+              "14px",
+            );
+        }
+        await expectClinicalDetailTypography(cards.first());
         await expect(page.locator(".clinical-history-strip")).toHaveCount(0);
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(
@@ -949,6 +1027,439 @@ for (const lang of ["ar", "en"] as const)
       }
       expect(f.posts).toEqual([]);
     });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} empty clinical values follow the interface direction at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const ar = lang === "ar";
+      const f = await fixture(page, { lang });
+      const sections = [
+        {
+          label: ar ? "التاريخ المرضى" : "Medical history",
+          kind: "longitudinal_history",
+          body: { profile: { familyHistory: "Recorded history" } },
+        },
+        {
+          label: ar ? "الفحص الطبى" : "Medical examination",
+          kind: "medical_examination",
+          body: {
+            fields: [
+              {
+                id: "empty",
+                type: "textarea",
+                nameAr: "بند فارغ",
+                nameEn: "Empty finding",
+              },
+              { id: "zero", type: "number", nameAr: "عدد", nameEn: "Count" },
+              { id: "flag", type: "checkbox", nameAr: "علامة", nameEn: "Flag" },
+              {
+                id: "english",
+                type: "text",
+                nameAr: "نص إنجليزي",
+                nameEn: "English text",
+              },
+              {
+                id: "arabic",
+                type: "text",
+                nameAr: "نص عربي",
+                nameEn: "Arabic text",
+              },
+            ],
+            answers: {
+              zero: 0,
+              flag: false,
+              english: "Recorded text",
+              arabic: "نص محفوظ",
+            },
+          },
+        },
+        {
+          label: ar ? "التشخيص" : "Diagnosis",
+          kind: "diagnosis",
+          body: { diagnosisType: "provisional" },
+        },
+        {
+          label: ar ? "خطة العلاج" : "Treatment plan",
+          kind: "treatment_plan",
+          body: { instructions: null },
+        },
+        {
+          label: ar ? "الروشتة" : "Prescription",
+          kind: "prescription",
+          body: { medicines: [{ name: "Recorded medicine" }] },
+        },
+        {
+          label: ar ? "متابعة" : "Follow-up",
+          kind: "followup",
+          body: { targetDate: null, instructions: null },
+        },
+      ];
+      await select(page, lang);
+      for (const section of sections) {
+        f.resources["/staff/records"] = [
+          {
+            ...f.record,
+            id: section.kind,
+            kind: section.kind,
+            body: section.body,
+          },
+        ];
+        await openMedicalTab(page, section.label, lang);
+        const card = page.locator(".clinical-history-visit");
+        await expect(card).toHaveCount(1);
+        const empty = card.locator("p,dd,td").filter({ hasText: /^—$/ });
+        await expect(empty.first()).toBeVisible();
+        const misplaced = await empty.evaluateAll(
+          (elements, rtl) =>
+            elements.flatMap((element) => {
+              const box = element.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const text = range.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              const gap = rtl
+                ? box.right -
+                  text.right -
+                  parseFloat(style.paddingRight) -
+                  parseFloat(style.borderRightWidth)
+                : text.left -
+                  box.left -
+                  parseFloat(style.paddingLeft) -
+                  parseFloat(style.borderLeftWidth);
+              return Math.abs(gap) > 2 ? [{ tag: element.tagName, gap }] : [];
+            }),
+          ar,
+        );
+        expect.soft(misplaced, section.kind).toEqual([]);
+        if (section.kind === "medical_examination") {
+          await expect(card.locator('[data-field-type="number"] p')).toHaveText(
+            "0",
+          );
+          await expect(
+            card.locator('[data-field-type="checkbox"] p'),
+          ).toHaveText(ar ? "لا" : "No");
+          await expect(
+            card.getByText("Recorded text", { exact: true }),
+          ).toHaveCSS("direction", "ltr");
+          await expect(card.getByText("نص محفوظ", { exact: true })).toHaveCSS(
+            "direction",
+            "rtl",
+          );
+          await card.screenshot({
+            path: info.outputPath(`empty-fields-${lang}-${width}.png`),
+          });
+        }
+      }
+      expect(f.posts).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} patient vaccination section shows the schedule without registration at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const ar = lang === "ar";
+      const f = await fixture(page, {
+        lang,
+        permissions: ["patients.read", "clinical.read", "clinical.create"],
+      });
+      const birthDose = {
+        id: "birth",
+        nameAr: "تطعيم الولادة",
+        nameEn: "Birth vaccine",
+        doseAr: "الأولى",
+        doseEn: "First",
+        age: 0,
+        ageUnit: "days",
+        enabled: true,
+      };
+      f.resources["/staff/clinical-master-data"] = {
+        today: "2030-01-14",
+        version: 1,
+        value: {
+          vaccinationSchedule: {
+            rows: [
+              birthDose,
+              {
+                ...birthDose,
+                id: "future",
+                nameAr: "تطعيم قادم",
+                nameEn: "Future vaccine",
+                age: 12,
+                ageUnit: "years",
+              },
+              { ...birthDose, id: "disabled", enabled: false },
+            ],
+          },
+        },
+      };
+      f.resources["/staff/records"] = [
+        {
+          ...f.record,
+          kind: "vaccination_history",
+          body: {
+            scheduleDoseId: "birth",
+            scheduleDose: birthDose,
+            administrationLocation: "outside",
+            fields: [
+              {
+                id: "notes",
+                nameAr: "ملاحظات",
+                nameEn: "Notes",
+                type: "textarea",
+              },
+            ],
+            answers: { notes: "Vaccination documented outside the clinic" },
+          },
+        },
+      ];
+      await select(page, lang);
+      await openMedicalTab(page, ar ? "التطعيم" : "Vaccination", lang);
+      const panel = page.locator(".file-medical-panel");
+      const table = panel.getByRole("table", {
+        name: ar ? "التطعيمات" : "Vaccinations",
+        exact: true,
+      });
+      await expect(table).toBeVisible();
+      await expect(
+        panel.locator(".clinical-history-section,.clinical-history-visit"),
+      ).toHaveCount(0);
+      await expect(panel.locator(".file-clinical-section > *")).toHaveCount(1);
+      await expect(table.locator("tbody > tr")).toHaveCount(2);
+      const recorded = table.locator('[data-dose-id="birth"]');
+      await expect(recorded.locator(".vaccination-dose-status")).toHaveText(
+        ar ? "مسجّلة" : "Recorded",
+      );
+      await expect(recorded).toContainText(
+        ar ? "خارج العيادة" : "Outside clinic",
+      );
+      await expect(table.locator('[data-dose-id="future"]')).toContainText(
+        "12/05/2032",
+      );
+      await expect(table.locator('[data-dose-id="future"]')).toContainText(
+        ar ? "قادمة" : "Upcoming",
+      );
+      await expect(
+        panel.getByRole("button", {
+          name: ar ? "تسجيل" : "Register",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await panel.screenshot({
+        path: info.outputPath(`patient-vaccinations-${lang}-${width}.png`),
+      });
+      await recorded
+        .getByRole("button", {
+          name: ar ? "عرض" : "View",
+          exact: true,
+        })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(
+        "Vaccination documented outside the clinic",
+      );
+      await expect(dialog.locator("form,input,textarea,select")).toHaveCount(0);
+      expect(f.posts).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} patient medical tests retain all visit results in clinical detail groups`, async ({
+    page,
+  }, info) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang });
+    f.resources["/staff/visits"] = ["open", "closed"].map((id) => ({
+      ...f.visit,
+      id,
+      lifecycle: id,
+    }));
+    f.resources["/staff/test-orders"] = ["open", "closed"].map((visitId) => ({
+      id: `order-${visitId}`,
+      patientId: "child",
+      visitId,
+      name: `Test ${visitId}`,
+      category: "lab",
+      status: "resulted",
+      instructions: `Sample instructions ${visitId}`,
+      result: { text: `Complete result ${visitId}` },
+      createdAt: f.visit.createdAt,
+    }));
+    f.resources["/staff/external-results"] = ["open", "closed", undefined].map(
+      (visitId) => ({
+        id: `external-${visitId || "unlinked"}`,
+        patientId: "child",
+        visitId,
+        name: `External ${visitId || "unlinked"}`,
+        category: "lab",
+        status: "captured",
+        result: { text: `External findings ${visitId || "unlinked"}` },
+        createdAt: f.visit.createdAt,
+        attachmentIds: [],
+        version: 1,
+      }),
+    );
+    for (const result of f.resources["/staff/external-results"])
+      f.resources[`/staff/external-results/${result.id}`] = result;
+    f.resources["/staff/attachments"] = [
+      {
+        id: "report",
+        name: "Complete-report.pdf",
+        createdAt: f.visit.createdAt,
+      },
+    ];
+    await select(page, lang);
+    await openMedicalTab(page, ar ? "الفحوصات" : "Tests", lang);
+    const panel = page.locator(".file-medical-panel");
+    await expect(panel.locator(".clinical-history-visit")).toHaveCount(3);
+    await expectClinicalDetailTypography(
+      panel.locator(".clinical-history-visit").first(),
+    );
+    for (const visitId of ["open", "closed"]) {
+      const card = panel.locator(
+        `.clinical-history-visit[data-visit-id="${visitId}"]`,
+      );
+      await expect(
+        card.getByRole("heading", {
+          name: ar ? "فحوصات مطلوبة" : "Requested tests",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        card.getByRole("heading", {
+          name: ar ? "فحوصات خارجية" : "External tests",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(card).toContainText(`Sample instructions ${visitId}`);
+      await card
+        .locator(".visit-result-details > summary")
+        .filter({ hasText: `External ${visitId}` })
+        .click();
+      await expect(
+        card.getByText(`External findings ${visitId}`, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        card.getByText(`Complete result ${visitId}`, { exact: true }),
+      ).toBeVisible();
+    }
+    await expect(panel).toContainText(
+      ar ? "سجل غير مرتبط بزيارة" : "Record without a linked visit",
+    );
+    await expect(
+      panel.getByRole("button", { name: /Complete-report.pdf/ }).first(),
+    ).toBeVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(
+        await panel.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await panel.screenshot({
+        path: info.outputPath(`medical-tests-${lang}-${width}.png`),
+      });
+    }
+    await expect(
+      panel.locator("form,input,textarea,select,[contenteditable=true]"),
+    ).toHaveCount(0);
+    expect(f.posts).toEqual([]);
+  });
+
+test("medical data retains older measurement visits and independent test result pages", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const visits = ["open", "closed"].map((id, index) => ({
+    ...f.visit,
+    id,
+    lifecycle: id,
+    observations: { weight: { value: 20 + index, unit: "kg" } },
+  }));
+  for (const resource of ["visits", "test-orders", "external-results"]) {
+    await page.route(`**/api/v1/staff/${resource}?**`, (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const index = query.has("offset") ? 1 : 0;
+      const visit = visits[index];
+      const data =
+        resource === "visits"
+          ? query.has("id")
+            ? visits.filter((item) => item.id === query.get("id"))
+            : [visit]
+          : resource === "test-orders"
+            ? [
+                {
+                  id: `order-${visit.id}`,
+                  patientId: "child",
+                  visitId: visit.id,
+                  name: `Requested ${visit.id}`,
+                  status: "resulted",
+                  result: { text: `Saved ${visit.id}` },
+                },
+              ]
+            : [
+                {
+                  id: `external-${visit.id}`,
+                  patientId: "child",
+                  visitId: visit.id,
+                  name: `External ${visit.id}`,
+                },
+              ];
+      return route.fulfill({
+        json: { data },
+        headers: {
+          "X-Has-More": String(index === 0 && !query.has("id")),
+          "X-Page-Limit": "1",
+        },
+      });
+    });
+  }
+  for (const visit of visits)
+    f.resources[`/staff/external-results/external-${visit.id}`] = {
+      id: `external-${visit.id}`,
+      patientId: "child",
+      visitId: visit.id,
+      name: `External ${visit.id}`,
+      category: "lab",
+      status: "captured",
+      result: { text: `Outside ${visit.id}` },
+      attachmentIds: [],
+      version: 1,
+    };
+  await select(page);
+  await openMedicalTab(page, "Measurements and vital signs");
+  const cards = page.locator(".clinical-history-visit");
+  await expect(cards).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Load older data", exact: true })
+    .click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: "21 kg" })).toHaveCount(1);
+  await openMedicalTab(page, "Tests");
+  await expect(cards).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Load older tests", exact: true })
+    .click();
+  await expect(cards).toHaveCount(2);
+  const closed = page.locator(
+    '.clinical-history-visit[data-visit-id="closed"]',
+  );
+  await expect(closed).toContainText("Saved closed");
+  await page
+    .getByRole("button", { name: "Load older external results", exact: true })
+    .click();
+  await closed.locator(".visit-result-details > summary").click();
+  await expect(
+    closed.getByText("Outside closed", { exact: true }),
+  ).toBeVisible();
+  expect(f.posts).toEqual([]);
+});
 
 test("inline visit details retain independent retries pagination and unlinked records", async ({
   page,
@@ -2438,10 +2949,11 @@ test("test history resolves visit metadata outside the first visit page", async 
   await expect(page.locator(".file-medical-panel")).toContainText(
     "Older visit test",
   );
-  await expect(page.locator(".file-result-visit")).toContainText("1 Dec 2029");
-  await expect(page.locator(".file-result-visit")).not.toContainText(
-    "old-test-visit",
+  const caption = page.locator(
+    '.clinical-history-visit[data-visit-id="old-test-visit"] .clinical-history-date',
   );
+  await expect(caption).toContainText("01/12/2029");
+  await expect(caption).not.toContainText("old-test-visit");
   expect(f.reads.some((path) => path.includes("id=old-test-visit"))).toBe(true);
 });
 
@@ -2475,37 +2987,144 @@ test("linked booking schedule remains visible after registration", async ({
   ).toHaveText("7");
 });
 
-test("clinical-only growth uses visit demographics without a registry lookup or editor", async ({
-  page,
-}) => {
-  const f = await fixture(page, { permissions: ["clinical.read"] });
-  f.resources["/staff/visits"] = [
-    {
-      ...f.visit,
-      patientDob: "2020-05-12",
-      patientGender: "female",
-      observations: {
-        weight: { value: 18, unit: "kg", measuredAt: "2030-01-14T05:00:00Z" },
-      },
-    },
-  ];
-  await page
-    .getByRole("textbox", { name: "Known patient identifier", exact: true })
-    .fill("child");
-  await page
-    .getByRole("button", { name: "Open authorized sections", exact: true })
-    .click();
-  await openMedicalTab(page, "Growth");
-  await expect(page.locator(".growth-panel")).toBeVisible();
-  await expect(page.locator(".clinical-history-section")).toHaveCount(0);
-  await expect(page.locator(".growth-panel")).not.toContainText(
-    "Date of birth and sex are needed",
-  );
-  await expect(page.locator(".growth-editor")).toHaveCount(0);
-  expect(f.reads.some((path) => path.startsWith("/staff/patients/"))).toBe(
-    false,
-  );
-});
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} clinical-only growth uses visit demographics and matches clinical cards at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const ar = lang === "ar";
+      const f = await fixture(page, { permissions: ["clinical.read"], lang });
+      f.resources["/staff/visits"] = [
+        {
+          ...f.visit,
+          patientDob: "2020-05-12",
+          patientGender: "female",
+          observations: {
+            weight: {
+              value: 18,
+              unit: "kg",
+              measuredAt: "2030-01-14T05:00:00Z",
+            },
+          },
+        },
+        {
+          ...f.visit,
+          id: "previous-growth",
+          arrivedAt: "2029-12-14T05:00:00Z",
+          observations: {
+            weight: {
+              value: 16,
+              unit: "kg",
+              measuredAt: "2029-12-14T05:00:00Z",
+            },
+          },
+        },
+      ];
+      await page
+        .getByRole("textbox", {
+          name: ar ? "معرّف المريض المعروف" : "Known patient identifier",
+          exact: true,
+        })
+        .fill("child");
+      await page
+        .getByRole("button", {
+          name: ar ? "فتح الأقسام المخوّلة" : "Open authorized sections",
+          exact: true,
+        })
+        .click();
+      await openMedicalTab(page, ar ? "النمو" : "Growth", lang);
+      await expect(page.locator(".growth-panel")).toBeVisible();
+      await expect(page.locator(".clinical-history-section")).toHaveCount(0);
+      await expect(page.locator(".growth-panel")).not.toContainText(
+        "Date of birth and sex are needed",
+      );
+      await expect(page.locator(".growth-editor")).toHaveCount(0);
+      const overview = page.locator(".growth-overview");
+      await expect(overview).toBeVisible();
+      await expect(
+        overview.locator('[data-growth-metric="weight"] .growth-saved-value'),
+      ).toHaveText("18");
+      await expect(
+        overview.locator(
+          '[data-growth-metric="weight"] .growth-overview-comparison',
+        ),
+      ).toContainText("+2");
+      const differences = await overview.evaluate((root) => {
+        // The shared overview outside the patient file uses the clinical card styles.
+        const reference = document.createElement("section");
+        reference.className = "growth-panel";
+        reference.style.cssText =
+          "position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0";
+        reference.style.width = `${root.getBoundingClientRect().width}px`;
+        const copy = root.cloneNode(true) as HTMLElement;
+        reference.append(copy);
+        document.body.append(reference);
+        const selector = ".growth-overview-card,.growth-overview-card *";
+        const originals = Array.from(root.querySelectorAll(selector));
+        const copies = Array.from(copy.querySelectorAll(selector));
+        const properties = [
+          "display",
+          "grid-template-areas",
+          "align-items",
+          "justify-content",
+          "column-gap",
+          "row-gap",
+          "padding-top",
+          "padding-right",
+          "padding-bottom",
+          "padding-left",
+          "border-radius",
+          "border-width",
+          "border-color",
+          "background-color",
+          "color",
+          "font-family",
+          "font-size",
+          "font-weight",
+          "line-height",
+          "text-align",
+        ];
+        const styles = (element: Element) => {
+          const style = getComputedStyle(element);
+          return Object.fromEntries(
+            properties.map((property) => [
+              property,
+              style.getPropertyValue(property),
+            ]),
+          );
+        };
+        const differences = originals.flatMap((element, index) => {
+          const patientFile = styles(element);
+          const clinical = styles(copies[index]);
+          const changes = Object.fromEntries(
+            properties
+              .filter(
+                (property) => patientFile[property] !== clinical[property],
+              )
+              .map((property) => [
+                property,
+                {
+                  patientFile: patientFile[property],
+                  clinical: clinical[property],
+                },
+              ]),
+          );
+          return Object.keys(changes).length
+            ? [{ element: element.className, changes }]
+            : [];
+        });
+        reference.remove();
+        return differences;
+      });
+      expect(differences).toEqual([]);
+      await overview.screenshot({
+        path: info.outputPath(`patient-growth-cards-${lang}-${width}.png`),
+      });
+      expect(f.reads.some((path) => path.startsWith("/staff/patients/"))).toBe(
+        false,
+      );
+    });
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
@@ -2920,7 +3539,7 @@ test("clinical-only file reader uses known child context without registry lookup
   expect(f.reads.some((p) => p.startsWith("/staff/patients"))).toBe(false);
   expect(f.posts).toEqual([]);
 });
-test("payment verifier sees patient details without fees or finance fetches", async ({
+test("retired payment verifier grant exposes no fees or finance fetches", async ({
   page,
 }) => {
   const f = await fixture(page, {
@@ -3166,6 +3785,7 @@ test("opened patient file sections receive live appointment result and attachmen
   f.emit("appointment.update");
   await expect(page.locator('[data-booking-day="2026-10-27"]')).toBeVisible();
   await openMedicalTab(page, "Tests");
+  await page.locator(".external-result-card .visit-result-heading").click();
   await expect(
     page.getByText("External result detail", { exact: true }),
   ).toBeVisible();
@@ -3206,6 +3826,7 @@ test("reconnecting an open patient file catches up external results and preserve
   const f = await fixture(page, { tabDesign: true });
   await select(page);
   await openMedicalTab(page, "Tests");
+  await page.locator(".external-result-card .visit-result-heading").click();
   await expect(
     page.getByText("External result detail", { exact: true }),
   ).toBeVisible();

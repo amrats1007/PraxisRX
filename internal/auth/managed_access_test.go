@@ -24,7 +24,7 @@ func TestBackupExportAdmissionUsesDedicatedReadOnlyApplication(t *testing.T) {
 	wantStatus(t, f.request(legacy, "POST", "/api/v1/staff/backups/export", "legacy", `{}`), 200)
 }
 
-func TestManagedLiveRoleChatRecipientsAndMembershipUseResolvedAccess(t *testing.T) {
+func TestManagedRoleChangesDoNotRevokeMessagingButInactiveAccountsAreExcluded(t *testing.T) {
 	f := fixture(t)
 	clinic.New(f.svc.e).Register(f.mux, f.svc.Middleware)
 	owner := f.actor("owner", "staff", []string{"*"})
@@ -62,10 +62,20 @@ func TestManagedLiveRoleChatRecipientsAndMembershipUseResolvedAccess(t *testing.
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/access-roles/"+roleID, "revoke-chat", `{"version":1,"nameAr":"محادثات","levels":{"chat":0}}`), 200)
 	recipients = f.request(parent, "GET", "/api/v1/guardian/chat/recipients?patientId=child", "", "")
 	wantStatus(t, recipients, 200)
-	if strings.Contains(recipients.Body.String(), workerID) {
-		t.Fatalf("revoked role recipient leaked %s", recipients.Body.String())
+	if !strings.Contains(recipients.Body.String(), workerID) {
+		t.Fatalf("role change revoked intrinsic messaging %s", recipients.Body.String())
 	}
-	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite-again", threadBody), 400)
+	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite-again", threadBody), 200)
+	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite", threadBody), 200)
+	if _, err := f.db.Exec("UPDATE users SET active=0 WHERE id=?", workerID); err != nil {
+		t.Fatal(err)
+	}
+	recipients = f.request(parent, "GET", "/api/v1/guardian/chat/recipients?patientId=child", "", "")
+	wantStatus(t, recipients, 200)
+	if strings.Contains(recipients.Body.String(), workerID) {
+		t.Fatalf("inactive recipient leaked %s", recipients.Body.String())
+	}
+	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "inactive-invite", threadBody), 400)
 	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite", threadBody), 400)
 }
 
@@ -81,7 +91,7 @@ func TestManagedClinicalConsumerCanReadOrdersWithoutResultsAdministration(t *tes
 	wantStatus(t, login, 200)
 	client := responseClient(t, login)
 	wantStatus(t, f.request(client, "GET", "/api/v1/staff/test-orders?patientId=child", "", ""), 200)
-	wantStatus(t, f.request(client, "GET", "/api/v1/staff/stock", "", ""), 403)
+	wantStatus(t, f.request(client, "GET", "/api/v1/staff/stock", "", ""), 404)
 }
 
 func TestApplicationRoleHTTPRoundTripAndExplicitDeny(t *testing.T) {

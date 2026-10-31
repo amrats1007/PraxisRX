@@ -338,8 +338,7 @@ for (const [lang, width] of [
     await dialog
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
-    await dialog.locator("[name=paymentMode]").selectOption("transfer");
-    await dialog.locator("[name=transferType]").selectOption("wallet");
+    await dialog.locator("[name=paymentMode]").selectOption("cash");
     await dialog
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -347,8 +346,7 @@ for (const [lang, width] of [
     expect(writes).toHaveLength(1);
     expect(writes[0].body).toEqual({
       version: 2,
-      paymentMode: "transfer",
-      transferType: "wallet",
+      paymentMode: "cash",
     });
     expect(writes[0].key).toBeTruthy();
     expect(f.records[2].status).toBe("cancelled");
@@ -357,8 +355,8 @@ for (const [lang, width] of [
       "غياب المريض",
     );
     dialog = await open();
-    await expect(dialog.locator("[name=paymentMode]")).toHaveValue("transfer");
-    await expect(dialog.locator("[name=transferType]")).toHaveValue("wallet");
+    await expect(dialog.locator("[name=paymentMode]")).toHaveValue("cash");
+    await expect(dialog.locator("[name=transferType]")).toHaveCount(0);
     await expect(dialog.locator("[name=paymentMode]")).toBeDisabled();
     await expect(dialog.getByRole("alert")).toHaveCount(0);
     await dialog.screenshot({

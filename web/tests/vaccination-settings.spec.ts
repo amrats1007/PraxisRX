@@ -815,9 +815,7 @@ for (const lang of ["ar", "en"] as const) {
       const rows = details.locator(
         ".clinical-summary-vaccination-details > dl",
       );
-      await expect(rows).toHaveCount(4);
-      for (const [index, count] of [2, 2, 2, 1].entries())
-        await expect(rows.nth(index).locator("dt")).toHaveCount(count);
+      await expect(rows).toHaveCount(1);
       const displayedFields = rows.locator(":scope > div");
       await expect(displayedFields).toHaveCount(7);
       for (const field of await displayedFields.all()) {
@@ -834,13 +832,21 @@ for (const lang of ["ar", "en"] as const) {
       const fields = await rows.locator(":scope > div").evaluateAll((nodes) =>
         nodes.map((node) => {
           const bounds = node.getBoundingClientRect();
-          return { top: bounds.top, bottom: bounds.bottom };
+          return {
+            top: bounds.top,
+            bottom: bounds.bottom,
+            width: bounds.width,
+          };
         }),
       );
-      for (let index = 1; index < fields.length; index++)
-        expect(fields[index].top).toBeGreaterThanOrEqual(
-          fields[index - 1].bottom,
+      for (const index of [0, 2, 4]) {
+        expect(fields[index].top).toBeCloseTo(fields[index + 1].top, 0);
+        expect(fields[index].width).toBeCloseTo(fields[index + 1].width, 0);
+        expect(fields[index + 2].top).toBeGreaterThanOrEqual(
+          Math.max(fields[index].bottom, fields[index + 1].bottom),
         );
+      }
+      expect(fields[6].width).toBeCloseTo((await rows.boundingBox())!.width, 0);
       expect(
         await details.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
@@ -895,6 +901,92 @@ for (const lang of ["ar", "en"] as const) {
     await f.openClinical();
     await expect(preview).toHaveText(expected);
     expect(f.writes).toHaveLength(1);
+  });
+
+  test(`${lang} latest vaccination details give overflowing content its own row and adapt while open`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang),
+      ar = lang === "ar";
+    const name = ar
+      ? "تطعيم وقائي ضد العدوى"
+      : "Preventive combination vaccine";
+    const notes = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".repeat(3);
+    f.records.push({
+      id: "responsive-dose",
+      patientId: "p1",
+      kind: "vaccination_administration",
+      status: "saved",
+      createdAt: "2026-10-16T09:00:00Z",
+      body: {
+        scheduleDoseId: "saved-dose",
+        scheduleDose: {
+          id: "saved-dose",
+          nameAr: name,
+          nameEn: name,
+          doseAr: "أولى",
+          doseEn: "First",
+          targetAge: { years: 0, months: 3, days: 0 },
+          doseAmount: 0.5,
+          doseUnit: "ml",
+          site: ar ? "الذراع" : "Arm",
+          notes,
+        },
+      },
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await f.openClinical();
+    await page
+      .locator(".clinical-overview-vaccines")
+      .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog"),
+      grid = dialog.locator(".clinical-summary-vaccination-details > dl"),
+      fields = grid.locator(":scope > div");
+    await expect(fields).toHaveCount(7);
+    await expect(fields.first().locator("dd")).toHaveText(name);
+    await expect(fields.last().locator("dd")).toHaveText(notes);
+    for (const width of [1440, 320, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const narrow = width === 320;
+      await expect
+        .poll(async () => {
+          const first = (await fields.first().boundingBox())!;
+          const bounds = (await grid.boundingBox())!;
+          return first.width > bounds.width * 0.9;
+        })
+        .toBe(narrow);
+      const boxes = await fields.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { top, bottom, width } = node.getBoundingClientRect();
+          return { top, bottom, width };
+        }),
+      );
+      const gridWidth = (await grid.boundingBox())!.width;
+      expect(boxes[6].width).toBeCloseTo(gridWidth, 0);
+      expect(boxes[6].top).toBeGreaterThanOrEqual(boxes[5].bottom);
+      if (narrow) {
+        expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+        expect(boxes[1].top).toBeCloseTo(boxes[2].top, 0);
+      } else {
+        expect(boxes[0].top).toBeCloseTo(boxes[1].top, 0);
+        expect(boxes[2].top).toBeCloseTo(boxes[3].top, 0);
+      }
+      expect(
+        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      for (const value of await grid.locator("dd").all())
+        expect(
+          await value.evaluate(
+            (node) => node.scrollWidth <= node.clientWidth + 1,
+          ),
+        ).toBe(true);
+      await page.screenshot({
+        path: test.info().outputPath(`vaccination-paired-fields-${width}.png`),
+      });
+    }
+    await page.keyboard.press("Escape");
+    expect(f.writes).toHaveLength(0);
   });
 
   test(`${lang} latest vaccination summary ignores recommendations and supports outside records without a birth date`, async ({

@@ -1,5 +1,7 @@
 package notifications
 
+import "github.com/misktech/praxisrx/internal/core"
+
 type Category struct {
 	ID      string `json:"id"`
 	TitleAr string `json:"titleAr"`
@@ -15,7 +17,7 @@ type CatalogEvent struct {
 }
 
 func Categories() []Category {
-	return []Category{{"registration", "التسجيل والأسرة", "Registration and family"}, {"booking", "الحجز والمواعيد", "Booking and appointments"}, {"attendance", "الحضور والانتظار والغرفة", "Attendance, queue and room"}, {"clinical", "السجلات والنتائج والقياسات", "Clinical records, results and measurements"}, {"chat", "المحادثات", "Conversations"}, {"finance", "المدفوعات والاسترداد", "Payments and refunds"}, {"inventory", "المخزون", "Inventory"}, {"administration", "الإدارة والسياسات والنسخ", "Administration, policies and backups"}, {"other", "تحديثات أخرى", "Other updates"}}
+	return []Category{{"registration", "التسجيل والأسرة", "Registration and family"}, {"booking", "الحجز والمواعيد", "Booking and appointments"}, {"attendance", "الحضور والانتظار والغرفة", "Attendance, queue and room"}, {"clinical", "السجلات والنتائج والقياسات", "Clinical records, results and measurements"}, {"chat", "المحادثات", "Conversations"}, {"finance", "المدفوعات والاسترداد", "Payments and refunds"}, {"administration", "الإدارة والسياسات والنسخ", "Administration, policies and backups"}, {"other", "تحديثات أخرى", "Other updates"}}
 }
 
 // catalogLabels retains labels for current producers, privacy projections and
@@ -61,7 +63,7 @@ var labelOnlyEvents = map[string]bool{
 func Catalog() []CatalogEvent {
 	out := []CatalogEvent{}
 	for _, event := range catalogLabels() {
-		if !labelOnlyEvents[event.ID] {
+		if !labelOnlyEvents[event.ID] && !core.RetiredBusinessCommand(event.ID) {
 			out = append(out, event)
 		}
 	}

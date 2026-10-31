@@ -71,20 +71,21 @@ type Template struct {
 	TestedBy   *string `json:"testedBy"`
 	TestReason string  `json:"testReason"`
 	Version    int64   `json:"version"`
+	Revision   int64   `json:"revision"`
 	CreatedAt  string  `json:"createdAt"`
 }
 
 func scanTemplate(row interface{ Scan(...any) error }) (Template, error) {
 	var t Template
 	var body string
-	err := row.Scan(&t.ID, &t.Name, &body, &t.Status, &t.TestedAt, &t.TestedBy, &t.TestReason, &t.Version, &t.CreatedAt)
+	err := row.Scan(&t.ID, &t.Name, &body, &t.Status, &t.TestedAt, &t.TestedBy, &t.TestReason, &t.Version, &t.Revision, &t.CreatedAt)
 	if err == nil {
 		err = json.Unmarshal([]byte(body), &t.Body)
 	}
 	return t, err
 }
 
-const templateCols = "id,name,body,status,tested_at,tested_by,test_reason,version,created_at"
+const templateCols = "id,name,body,status,tested_at,tested_by,test_reason,version,revision,created_at"
 
 func (s *Service) templates(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
@@ -137,6 +138,7 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 			return nil, e
 		}
 		id := core.ID()
+		revision := int64(1)
 		p.Body.FamilyID = id
 		p.Body.SourceTemplateID = ""
 		if clone {
@@ -152,9 +154,13 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 				p.Body.FamilyID = old.ID
 			}
 			p.Body.SourceTemplateID = old.ID
+			if err = tx.QueryRowContext(r.Context(), `SELECT COALESCE(MAX(revision),0)+1 FROM print_templates
+WHERE COALESCE(CASE WHEN json_valid(body) THEN NULLIF(json_extract(body,'$.familyId'),'') END,id)=?`, p.Body.FamilyID).Scan(&revision); err != nil {
+				return nil, err
+			}
 		}
-		t := Template{ID: id, Name: p.Name, Body: p.Body, Status: "draft", Version: 1, CreatedAt: core.Time(s.e.Now())}
-		_, err := tx.ExecContext(r.Context(), "INSERT INTO print_templates(id,name,body,status,version,created_at) VALUES(?,?,?,?,?,?)", t.ID, t.Name, core.JSON(t.Body), t.Status, t.Version, t.CreatedAt)
+		t := Template{ID: id, Name: p.Name, Body: p.Body, Status: "draft", Version: 1, Revision: revision, CreatedAt: core.Time(s.e.Now())}
+		_, err := tx.ExecContext(r.Context(), "INSERT INTO print_templates(id,name,body,status,version,revision,created_at) VALUES(?,?,?,?,?,?,?)", t.ID, t.Name, core.JSON(t.Body), t.Status, t.Version, t.Revision, t.CreatedAt)
 		return t, err
 	})
 }
@@ -165,10 +171,12 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p struct {
-		Body      Layout                 `json:"body"`
-		Values    map[string]string      `json:"values"`
-		Format    string                 `json:"format"`
-		Medicines []PrescriptionMedicine `json:"medicines,omitempty"`
+		Body        Layout                   `json:"body"`
+		Values      map[string]string        `json:"values"`
+		Format      string                   `json:"format"`
+		Medicines   []PrescriptionMedicine   `json:"medicines,omitempty"`
+		Tests       []PrescriptionTest       `json:"tests,omitempty"`
+		TestContext *prescriptionTestContext `json:"testContext,omitempty"`
 	}
 	if err := core.Decode(r, &p); err != nil {
 		core.Fail(w, r, err)
@@ -202,6 +210,17 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Medicines != nil {
 		p.Values["medicines"] = prescriptionMedicineText(p.Medicines)
+	}
+	if p.Body.testsStyle() != nil {
+		if p.TestContext != nil && p.Body.testsVisible() {
+			var err error
+			p.Tests, err = s.previewPrescriptionTests(r.Context(), *p.TestContext)
+			if err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+		}
+		p.Values["tests"] = p.Body.requestedTestsText(p.Tests, r.Header.Get("Accept-Language"))
 	}
 	if p.Body.Preprinted {
 		visible := map[string]bool{}
@@ -331,10 +350,10 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
 			return nil, core.E("forbidden", 403)
 		}
-		var patient, body, status, name, dob, createdAt, physician string
+		var patient, visit, body, status, name, dob, createdAt, physician string
 		var dobEstimated bool
 		var version int64
-		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,r.created_at,coalesce(creator.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&patient, &body, &status, &version, &name, &dob, &dobEstimated, &createdAt, &physician)
+		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,COALESCE(r.visit_id,''),r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,r.created_at,coalesce(creator.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&patient, &visit, &body, &status, &version, &name, &dob, &dobEstimated, &createdAt, &physician)
 		if err != nil {
 			return nil, err
 		}
@@ -375,6 +394,20 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		}
 		values["medicines"] = medicineText(clinical["medicines"])
 		values["tests"] = testText(clinical["tests"])
+		if t.Body.testsStyle() != nil {
+			values["tests"] = ""
+			if t.Body.testsVisible() {
+				selectedIDs, err := prescriptionTestSelection(body)
+				if err != nil {
+					return nil, err
+				}
+				tests, err := visitPrescriptionTests(r.Context(), tx, patient, visit, selectedIDs)
+				if err != nil {
+					return nil, err
+				}
+				values["tests"] = t.Body.requestedTestsText(tests, r.Header.Get("Accept-Language"))
+			}
+		}
 		present := map[string]bool{}
 		for _, field := range t.Body.Fields {
 			if field.Visible && field.Key != "" {

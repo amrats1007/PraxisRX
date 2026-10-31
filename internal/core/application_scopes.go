@@ -27,7 +27,7 @@ func SettingsApplications(key string, previous, incoming any) []string {
 	case "registrationSources":
 		return []string{"registration-sources"}
 	default:
-		application := map[string]string{"notifications": "notifications", "clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "refundPolicy": "refund-policy", "paymentChannels": "payment-channels", "stock": "expiry-alerts", "backup": "backups-local", "r2": "backups-cloud"}[key]
+		application := map[string]string{"notifications": "notifications", "clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "backup": "backups-local", "r2": "backups-cloud"}[key]
 		if application == "" {
 			return nil // Unknown keys are rejected by settings validation.
 		}
@@ -120,7 +120,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		return found, err
 	}
 	appointmentEffects := func(id string) error {
-		funding, err := exists(`SELECT EXISTS(SELECT 1 FROM appointment_advances WHERE appointment_id=? AND state='held') OR EXISTS(SELECT 1 FROM appointment_transfer_reports WHERE appointment_id=? AND state='linked')`, id, id)
+		funding, err := exists(`SELECT EXISTS(SELECT 1 FROM appointment_advances WHERE appointment_id=? AND state='held')`, id)
 		if err != nil {
 			return err
 		}
@@ -128,18 +128,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 			add("payments")
 		}
 		return nil
-	}
-	vaccination := func() {
-		add("clinical")
-		if text("containerId") != "" {
-			add("containers", "stock-movements")
-		}
-		// Invalid/unselected stock with an explicit reason creates a discrepancy.
-		// With selected stock and a reason, usability can depend on Engine.Now;
-		// conservatively retain both possible effects rather than using wall time.
-		if text("containerId") == "" || text("discrepancyReason") != "" {
-			add("stock-reconciliation")
-		}
 	}
 	account := func(portal, role string) {
 		if portal == "guardian" {
@@ -155,8 +143,43 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("system-health")
 	case "notification.policy.update":
 		add("notifications")
-	case "access_role.create", "access_role.update", "access_role.delete":
+	case "access_role.create", "access_role.update", "access_role.delete", "system_role.create", "system_role.delete":
 		add("roles")
+	case "system_role.update":
+		add("roles")
+		if tx == nil {
+			add("team", "administrators", "guardians")
+			break
+		}
+		rows, err := tx.QueryContext(ctx, "SELECT id,portal FROM users")
+		if err != nil {
+			return nil, err
+		}
+		type member struct{ id, portal string }
+		members := []member{}
+		for rows.Next() {
+			var m member
+			if err = rows.Scan(&m.id, &m.portal); err != nil {
+				break
+			}
+			members = append(members, m)
+		}
+		if err == nil {
+			err = rows.Err()
+		}
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range members {
+			role, err := ResolveSystemRoleID(ctx, tx, m.id)
+			if err != nil {
+				return nil, err
+			}
+			if role == resource {
+				account(m.portal, role)
+			}
+		}
 	case "clinic.setup", "administrator.recover", "password.change", "policies.acknowledge", "reception.preferences":
 		return nil, nil // Bootstrap, recovery and personal/session state remain usable.
 	case "guardian.register", "profile.update":
@@ -192,6 +215,10 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		var portal, role string
 		if err := tx.QueryRowContext(ctx, "SELECT portal,COALESCE((SELECT workspace_role FROM staff_workspace_roles WHERE user_id=users.id),'') FROM users WHERE id=?", resource).Scan(&portal, &role); err != nil {
 			return nil, applicationScopeError(err)
+		}
+		role, err := ResolveSystemRoleID(ctx, tx, resource)
+		if err != nil {
+			return nil, err
 		}
 		account(portal, role)
 		if action == "user.access" {
@@ -323,19 +350,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		} else if text("threadId") != "" {
 			add("chat")
 		}
-	case "vaccine.administer":
-		vaccination()
-	case "stock.product.create":
-		add("products")
-	case "stock.receive":
-		add("stock-receipts", "containers", "stock-movements")
-	case "stock.containers.open", "stock.containers.quarantine", "stock.containers.release", "stock.lots.quarantine", "stock.lots.release":
-		add("containers", "stock-movements")
-	case "stock.containers.waste":
-		add("stock-movements", "containers")
-	case "stock.containers.adjust", "stock.discrepancy.resolve":
-		add("stock-reconciliation", "stock-movements", "containers")
-	case "payment.cash", "payment.advance", "payment.allocate", "transfer.report", "transfer.verify", "transfer.reject", "register.open", "register.close":
+	case "payment.cash", "payment.advance", "payment.allocate", "register.open", "register.close":
 		add("payments")
 	case "charge.adjust":
 		add("charges")
@@ -378,7 +393,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		// Preserve a safe owner for newly added actions in established domains.
 		// Authentication and infrastructure actions intentionally have no owner.
 		for prefix, applications := range map[string][]string{
-			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "stock.": {"products", "stock-receipts", "containers", "stock-reconciliation", "stock-movements"}, "payment.": {"payments"}, "transfer.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "chat.": {"chat"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
+			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "payment.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "chat.": {"chat"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
 			"backup.": {"backups-local", "backups-cloud", "recovery-package"}, "user.": {"team", "administrators", "guardians"}, "policy.": {"policies"}, "branding.": {"clinic"},
 		} {
 			if strings.HasPrefix(action, prefix) {

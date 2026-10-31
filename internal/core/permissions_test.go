@@ -148,16 +148,16 @@ func TestAdditionalIntakeRequirementsRetainClinicalEditAuthorityOnReplay(t *test
 	}
 }
 
-func TestDirectVaccinationRequiresClinicalCreationOrDoctorAdministrationGrant(t *testing.T) {
+func TestRetiredDirectVaccinationNeverInvokesMutation(t *testing.T) {
 	for _, test := range []struct {
 		name        string
 		permissions []string
-		allowed     bool
 	}{
-		{"creator", []string{"clinical.create"}, true},
-		{"doctor with administration", []string{"clinical.write", "vaccinations.administer"}, true},
-		{"editor alone", []string{"clinical.write"}, false},
-		{"assistant administration", []string{"vaccinations.administer"}, false},
+		{"wildcard", []string{"*"}},
+		{"creator", []string{"clinical.create"}},
+		{"doctor with retired administration", []string{"clinical.write", "vaccinations.administer"}},
+		{"editor alone", []string{"clinical.write"}},
+		{"retired assistant administration", []string{"vaccinations.administer"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e, db := engine(t)
@@ -167,8 +167,8 @@ func TestDirectVaccinationRequiresClinicalCreationOrDoctorAdministrationGrant(t 
 			a := core.Actor{ID: "staff", Portal: "staff", Permissions: test.permissions}
 			called := false
 			_, err := e.Command(context.Background(), a, "vaccinate", "vaccine.administer", "p", nil, func(*sql.Tx) (any, error) { called = true; return true, nil })
-			if (err == nil) != test.allowed || called != test.allowed {
-				t.Fatalf("allowed=%t called=%t err=%v", test.allowed, called, err)
+			if err == nil || called {
+				t.Fatalf("retired vaccination reached mutation: called=%t err=%v", called, err)
 			}
 		})
 	}

@@ -1,0 +1,348 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Actor } from "../src/api";
+import {
+  resolveWorkspaceLocation,
+  staffWorkspaceRole,
+  workspaceNavigation,
+} from "../src/workspace-model";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
+
+test.use({ serviceWorkers: "block" });
+
+function guardian(applicationLevels?: Record<string, number>): Actor {
+  return {
+    id: "guardian-role-user",
+    name: "Role Guardian",
+    portal: "guardian",
+    permissions: [],
+    mustChangePassword: false,
+    ...(applicationLevels === undefined ? {} : { applicationLevels }),
+  };
+}
+
+test("guardian roles expose only enabled features and keep account access", () => {
+  expect(
+    workspaceNavigation(guardian({}), "guardian").map(({ id }) => id),
+  ).toEqual(["home", "chat", "profile"]);
+  expect(
+    workspaceNavigation(
+      guardian({ "guardian-records": 1, "guardian-chat": 1 }),
+      "guardian",
+    ).map(({ id }) => id),
+  ).toEqual(["home", "records", "chat", "profile"]);
+  expect(
+    workspaceNavigation(
+      guardian({ "guardian-appointments": 1, "guardian-payments": 1 }),
+      "guardian",
+    ).map(({ id }) => id),
+  ).toEqual(["home", "appointments", "finance", "chat", "profile"]);
+  expect(
+    workspaceNavigation(guardian(), "guardian").map(({ id }) => id),
+  ).toEqual([
+    "home",
+    "children",
+    "appointments",
+    "records",
+    "documents",
+    "finance",
+    "chat",
+    "profile",
+  ]);
+});
+
+test("disabled guardian deep links resolve to home before resource components mount", () => {
+  for (const page of [
+    "children",
+    "appointments",
+    "records",
+    "documents",
+    "finance",
+  ]) {
+    expect(
+      resolveWorkspaceLocation(guardian({}), { surface: "guardian", page }),
+    ).toEqual({ surface: "guardian", page: "home" });
+  }
+  expect(
+    resolveWorkspaceLocation(guardian({ "guardian-records": 1 }), {
+      surface: "guardian",
+      page: "records",
+    }),
+  ).toEqual({ surface: "guardian", page: "records" });
+});
+
+test("documents are reachable without medical-record access", () => {
+  const actor = guardian({ "guardian-documents": 1 });
+  expect(workspaceNavigation(actor, "guardian").map(({ id }) => id)).toEqual([
+    "home",
+    "documents",
+    "chat",
+    "profile",
+  ]);
+  expect(
+    resolveWorkspaceLocation(actor, { surface: "guardian", page: "documents" }),
+  ).toEqual({ surface: "guardian", page: "documents" });
+  expect(
+    resolveWorkspaceLocation(actor, { surface: "guardian", page: "records" }),
+  ).toEqual({ surface: "guardian", page: "home" });
+});
+
+test("legacy staff role inference follows administrator, clinical and assistant authority", () => {
+  const staff = (
+    permissions: string[],
+    workspaceRole?: Actor["workspaceRole"],
+  ): Actor => ({
+    ...guardian(),
+    portal: "staff",
+    permissions,
+    ...(workspaceRole ? { workspaceRole } : {}),
+  });
+  expect(staffWorkspaceRole(staff(["*"]))).toBe("admin");
+  expect(
+    staffWorkspaceRole(
+      staff(["users.manage", "settings.manage", "clinical.read"]),
+    ),
+  ).toBe("admin");
+  expect(staffWorkspaceRole(staff(["clinical.create"]))).toBe("doctor");
+  expect(staffWorkspaceRole(staff(["clinical.read"]))).toBe("doctor");
+  expect(staffWorkspaceRole(staff(["clinical.write"]))).toBe("doctor");
+  expect(staffWorkspaceRole(staff(["users.manage"]))).toBe("assistant");
+  expect(staffWorkspaceRole(staff(["*"], "assistant"))).toBe("assistant");
+  expect(staffWorkspaceRole(staff([], "admin"))).toBe("admin");
+});
+
+async function portal(
+  page: Page,
+  levels: Record<string, number>,
+  path = "home",
+) {
+  await serveRegistrationBuild(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("praxisrx-language", "en");
+    localStorage.setItem("praxisrx-theme", "light");
+  });
+  const calls: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
+    calls.push(path);
+    let data: unknown = [];
+    if (path === "/setup") data = { required: false, development: true };
+    else if (path === "/public/clinic")
+      data = {
+        guardianPortalEnabled: true,
+        clinic: {
+          nameEn: "Role test clinic",
+          nameAr: "عيادة اختبار",
+          phone: "01000000000",
+        },
+        schedule: {},
+        visitTypes: [],
+        policies: [],
+      };
+    else if (path === "/guardian/auth/me")
+      data = {
+        actor: guardian(levels),
+        csrf: "synthetic-csrf",
+        policiesAcknowledged: true,
+      };
+    else if (path === "/guardian/children")
+      data = {
+        patients: [
+          {
+            id: "role-child",
+            name: "Role Child",
+            dob: "2023-05-02",
+            gender: "female",
+            verified: true,
+            version: 1,
+          },
+        ],
+        requests: [],
+        patientsHasMore: false,
+        requestsHasMore: false,
+      };
+    else if (path === "/guardian/profile")
+      data = {
+        id: "guardian-role-user",
+        name: "Role Guardian",
+        phone: "01000000000",
+      };
+    else if (path === "/guardian/print-artifacts")
+      data = [{ id: "issued-note", createdAt: "2026-10-31T08:00:00Z" }];
+    else if (
+      path === "/guardian/print-artifacts/issued-note" ||
+      path === "/guardian/records/export"
+    ) {
+      await route.fulfill({
+        body: "synthetic document",
+        contentType: "application/octet-stream",
+      });
+      return;
+    } else if (path === "/guardian/clinical-profile") data = {};
+    else if (path === "/guardian/application-access")
+      data = openApplicationStates([]);
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto("/guardian/" + path);
+  return calls;
+}
+
+test("a guardian home with no optional features keeps messaging and makes no feature data requests", async ({
+  page,
+}) => {
+  const calls = await portal(page, {});
+  await expect(page.locator(".guardian-home")).toBeVisible();
+  await expect(page.locator(".guardian-help")).toBeVisible();
+  await expect(page.locator(".sidebar nav button")).toHaveCount(3);
+  await expect(page.locator(".guardian-shortcut")).toHaveCount(1);
+  await expect(page.locator(".system-chat")).toBeVisible();
+  expect(
+    calls.filter(
+      (path) =>
+        path.startsWith("/guardian/") &&
+        ![
+          "/guardian/auth/me",
+          "/guardian/application-access",
+          "/guardian/notifications",
+        ].includes(path),
+    ),
+  ).toEqual([]);
+});
+
+test("disabled guardian deep links cannot fetch their feature resources", async ({
+  page,
+}) => {
+  const calls = await portal(page, {}, "finance");
+  await expect(page).toHaveURL(/\/guardian\/home$/);
+  await expect(page.locator(".guardian-home")).toBeVisible();
+  expect(
+    calls.filter((path) =>
+      /children|financial|payments|charges|refunds/.test(path),
+    ),
+  ).toEqual([]);
+});
+
+test("patient access keeps clinical and financial actions disabled while messaging is available", async ({
+  page,
+}) => {
+  const calls = await portal(page, { "guardian-children": 1 });
+  await expect(page.locator(".guardian-child-card")).toBeVisible();
+  await expect(page.locator(".guardian-child-actions button")).toHaveCount(0);
+  await expect(page.locator(".guardian-shortcut")).toHaveCount(1);
+  await expect(page.locator(".system-chat")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Book an appointment", exact: true }),
+  ).toHaveCount(0);
+  expect(calls).toContain("/guardian/children");
+  expect(
+    calls.filter((path) => /appointments|booking-requests|chat/.test(path)),
+  ).toEqual([]);
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "Patients", exact: true })
+    .click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(
+    page.getByRole("table").locator(".row-actions button"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+});
+
+test("guardian profile editing remains available with no optional features", async ({
+  page,
+}) => {
+  await portal(page, {}, "profile");
+  await expect(
+    page.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toBeEditable();
+});
+
+test("enabled guardian chat can start conversations at feature level one", async ({
+  page,
+}) => {
+  await portal(page, { "guardian-chat": 1 }, "chat");
+  await expect(
+    page.getByRole("button", { name: "Add thread", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Add thread", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "New conversation", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+});
+
+test("record access works without patient management and does not fetch document resources", async ({
+  page,
+}) => {
+  const calls = await portal(page, { "guardian-records": 1 }, "records");
+  await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
+  await expect(
+    page.getByText("No clinical records are available", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Export clinical timeline",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  expect(calls).toContain("/guardian/records");
+  expect(calls).not.toContain("/guardian/print-artifacts");
+  await expect(
+    page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "Patients", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("documents-only guardian can download and export without fetching medical-record screens", async ({
+  page,
+}) => {
+  const calls = await portal(page, { "guardian-documents": 1 }, "documents");
+  await expect(page).toHaveURL(/\/guardian\/documents$/);
+  await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
+  await expect(
+    page.getByRole("heading", {
+      name: "Export clinical timeline",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const issued = page.getByRole("button", { name: /Download issued PDF/ });
+  await expect(issued).toBeVisible();
+  const file = page.waitForEvent("download");
+  await issued.click();
+  const issuedDownload = await file;
+  expect(issuedDownload.suggestedFilename()).toBe(
+    "PraxisRX-record-issued-note.pdf",
+  );
+  await issuedDownload.saveAs(test.info().outputPath("issued-note.pdf"));
+  await page.getByLabel("From", { exact: true }).fill("2026-10-01");
+  await page.getByLabel("To", { exact: true }).fill("2026-10-31");
+  await page.getByLabel("File format", { exact: true }).selectOption("docx");
+  const timeline = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const timelineDownload = await timeline;
+  expect(timelineDownload.suggestedFilename()).toBe(
+    "PraxisRX-timeline-role-child.docx",
+  );
+  await timelineDownload.saveAs(test.info().outputPath("clinical-timeline.docx"));
+  expect(calls).toContain("/guardian/print-artifacts");
+  expect(calls).toContain("/guardian/records/export");
+  expect(
+    calls.filter((path) =>
+      /^\/guardian\/(records$|test-orders|clinical-profiles?|external-results|growth|visits|vaccination)/.test(
+        path,
+      ),
+    ),
+  ).toEqual([]);
+  await expect(
+    page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "Medical records", exact: true }),
+  ).toHaveCount(0);
+});

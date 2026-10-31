@@ -1,18 +1,25 @@
-import { ChevronDown, Clock3, FileText, FlaskConical } from "lucide-react";
+import { FileText, FlaskConical } from "lucide-react";
 import { parse, type Row } from "./api";
-import { Attachments } from "./communication";
 import { investigationCategoryLabel } from "./investigation-categories";
-import { LocalizedDateTime } from "./localized-date-time";
 import {
-  PatientExternalResult,
-  PatientRecordBody,
-} from "./patient-record-card";
-import { resultStatusLabel } from "./result-history-card";
+  ExternalResultCard,
+  ExternalResultDetailsCard,
+  type ExternalResult,
+} from "./external-result-form";
 import { emptyDataText } from "./i18n";
+import { emptyValueProps } from "./empty-value";
 import { State, useApp, type useResource } from "./ui";
+import { Attachments } from "./communication";
+import { LocalizedDateTime } from "./localized-date-time";
+import { resultStatusLabel } from "./result-history-card";
+import "./clinical-investigations.css";
+import "./visit-results.css";
 import "./clinical-history-test-card.css";
 
 type HistoryResource = ReturnType<typeof useResource<Row[]>>;
+export type ExternalResultsResource = ReturnType<
+  typeof useResource<ExternalResult[]>
+>;
 
 export function ClinicalHistoryTestGroups({
   patientId,
@@ -20,14 +27,18 @@ export function ClinicalHistoryTestGroups({
   orders,
   recordsResource,
   ordersResource,
-  resultRecordedAt,
+  externalResults,
+  showOrderResults = false,
+  paginate = true,
 }: {
   patientId: string;
   records: Row[];
   orders: Row[];
   recordsResource: HistoryResource;
   ordersResource: HistoryResource;
-  resultRecordedAt: (order: Row) => string;
+  externalResults?: ExternalResultsResource;
+  showOrderResults?: boolean;
+  paginate?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -38,6 +49,10 @@ export function ClinicalHistoryTestGroups({
     (record) => record.kind === "external_test_result",
   );
   const recordsReady = !recordsResource.loading && !recordsResource.error;
+  const externalResource = externalResults || recordsResource;
+  const externalCount = externalResults
+    ? (externalResults.data || []).length
+    : external.length;
   const requestedTitle = ar ? "فحوصات مطلوبة" : "Requested tests";
   const externalTitle = ar ? "فحوصات خارجية" : "External tests";
   return (
@@ -51,15 +66,18 @@ export function ClinicalHistoryTestGroups({
           {requestedTitle}
         </h3>
         <State
-          resource={ordersResource}
+          resource={{
+            ...ordersResource,
+            hasMore: paginate && ordersResource.hasMore,
+          }}
           moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
         >
           {orders.map((order) => (
-            <ClinicalHistoryTestCard
+            <ClinicalHistoryTestRequest
               key={order.id}
               order={order}
               patientId={patientId}
-              resultRecordedAt={resultRecordedAt(order)}
+              showResult={showOrderResults}
             />
           ))}
           {recordsReady && !orders.length && !requested.length && (
@@ -75,15 +93,11 @@ export function ClinicalHistoryTestGroups({
         </State>
         {recordsReady &&
           requested.map((record) => (
-            <ClinicalHistoryTestCard
-              key={record.id}
-              record={record}
-              patientId={patientId}
-            />
+            <ClinicalHistoryTestRequest key={record.id} record={record} />
           ))}
       </section>
       <section
-        className="clinical-history-test-group"
+        className="clinical-history-test-group visit-test-groups"
         aria-label={externalTitle}
       >
         <h3>
@@ -91,21 +105,35 @@ export function ClinicalHistoryTestGroups({
           {externalTitle}
         </h3>
         <State
-          resource={recordsResource}
+          resource={{
+            ...externalResource,
+            hasMore: paginate && externalResource.hasMore,
+          }}
           moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
         >
-          {external.map((record) => (
-            <ClinicalHistoryTestCard
-              key={record.id}
-              record={record}
-              patientId={patientId}
-            />
-          ))}
-          {!external.length && (
+          {externalResults
+            ? (externalResults.data || []).map((result) => (
+                <ExternalResultDetailsCard
+                  key={result.id}
+                  result={result}
+                  recordId={result.recordId}
+                  clinical
+                  readOnly
+                  onSaved={() => {}}
+                />
+              ))
+            : external.map((record) => (
+                <HistoricalExternalResult
+                  key={record.id}
+                  record={record}
+                  patientId={patientId}
+                />
+              ))}
+          {!externalCount && (
             <p className="muted" data-empty-state="true">
               {emptyDataText(
                 ar,
-                recordsResource.hasMore
+                externalResource.hasMore
                   ? "clinicalLoadedHistory"
                   : "clinicalHistoricalExternalTests",
               )}
@@ -117,185 +145,129 @@ export function ClinicalHistoryTestGroups({
   );
 }
 
-/** Read-only presentation of a historical order or saved result. */
-export function ClinicalHistoryTestCard({
+function ClinicalHistoryTestRequest({
+  order,
+  record,
   patientId,
-  resultRecordedAt,
-  ...props
-}: {
-  patientId: string;
-  resultRecordedAt?: string;
-} & ({ order: Row; record?: never } | { record: Row; order?: never })) {
+  showResult = false,
+}: ({ order: Row; record?: never } | { record: Row; order?: never }) & {
+  patientId?: string;
+  showResult?: boolean;
+}) {
   const { lang } = useApp();
   const ar = lang === "ar";
-  const order = props.order;
-  const record = props.record;
-  const external = record?.kind === "external_test_result";
-  const body = order
-    ? {
-        category: order.category,
-        instructions: order.instructions,
-      }
-    : parse(record?.body) || {};
-  const kindLabel = order
-    ? ar
-      ? "فحص مطلوب"
-      : "Requested test"
-    : external
-      ? ar
-        ? "نتيجة فحص خارجي"
-        : "External test result"
-      : ar
-        ? "نتيجة فحص"
-        : "Test result";
-  const status = order?.status || "captured";
-  const Icon = external ? FileText : FlaskConical;
-  const result = parse(order ? order.result : body.result);
-  const fields = Object.fromEntries(
-    Object.entries(body)
-      .filter(
-        ([key, value]) =>
-          ![
-            "name",
-            "result",
-            "externalResultId",
-            "attachmentIds",
-            "testOrderId",
-          ].includes(key) &&
-          value !== undefined &&
-          value !== null &&
-          value !== "",
-      )
-      .map(([key, value]) => [
-        key,
-        key === "category"
-          ? investigationCategoryLabel(String(value), ar)
-          : value,
-      ]),
-  );
-  const resultBody =
-    result && typeof result === "object" && !Array.isArray(result)
-      ? result
-      : null;
-  const textOnly =
-    resultBody && Object.keys(resultBody).length === 1 && "text" in resultBody;
-  const hasResult = resultBody
-    ? Object.keys(resultBody).length > 0 &&
-      !(textOnly && (resultBody.text == null || resultBody.text === ""))
-    : result !== undefined && result !== null && result !== "";
-  const plainResult =
-    textOnly &&
-    (resultBody.text === null || typeof resultBody.text !== "object")
-      ? resultBody.text
-      : resultBody
-        ? undefined
-        : Array.isArray(result)
-          ? JSON.stringify(result, null, 2)
-          : result;
+  const request = order || parse(record?.body) || {};
+  const result = parse(request.result);
+  const text =
+    typeof result?.text === "string"
+      ? result.text
+      : result == null
+        ? ""
+        : JSON.stringify(result, null, 2);
   return (
     <article
-      className="clinical-history-detail-record clinical-history-test-card"
+      className="clinical-history-detail-record clinical-history-test-request"
       data-record-kind={record?.kind || "test_order"}
-      data-status={status}
     >
-      <details className="clinical-history-test-disclosure">
-        <summary className="clinical-history-test-heading">
-          <span className="clinical-history-test-icon">
-            <Icon size={21} aria-hidden="true" />
-          </span>
-          <div className="clinical-history-test-title">
+      <dl>
+        <div>
+          <dt>{ar ? "الفحص:" : "Test:"}</dt>
+          <dd>
             <h4>
-              <bdi dir="auto">{order?.name || body.name || kindLabel}</bdi>
+              <bdi dir="auto">{request.name || "—"}</bdi>
             </h4>
-          </div>
-          <span className="clinical-history-test-status">
-            <span aria-hidden="true" />
-            {resultStatusLabel(status, ar)}
-          </span>
-          <ChevronDown
-            className="clinical-history-test-chevron"
-            size={18}
-            aria-hidden="true"
-          />
-        </summary>
-        <div className="clinical-history-test-body">
-          {Object.keys(fields).length > 0 && (
-            <PatientRecordBody
-              record={{ kind: record?.kind || "test_order", body: fields }}
-            />
-          )}
-          {(hasResult || order || "result" in body) && (
-            <section className="clinical-history-test-result">
-              <h5>
-                <FileText size={17} aria-hidden="true" />
-                {ar ? "النتيجة" : "Result"}
-              </h5>
-              {hasResult ? (
-                plainResult !== undefined ? (
-                  <p dir="auto">{String(plainResult ?? "—")}</p>
-                ) : (
-                  <PatientRecordBody
-                    record={{ kind: "test_result", body: resultBody }}
-                  />
-                )
-              ) : (
-                <p className="muted" data-empty-state="true">
-                  {status === "ordered"
-                    ? ar
-                      ? "لم تُسجل نتيجة لهذا الفحص بعد."
-                      : "No result has been recorded for this test yet."
-                    : ar
-                      ? "لا توجد نتيجة نصية مسجلة. يمكنك مراجعة المرفقات."
-                      : "No text result is recorded. You can check the attachments."}
-                </p>
-              )}
-            </section>
-          )}
-          <div className="clinical-history-test-dates">
-            {(order?.createdAt || record?.createdAt) && (
-              <p>
-                <Clock3 size={15} aria-hidden="true" />
-                <span>
-                  {order
-                    ? ar
-                      ? "تاريخ الطلب: "
-                      : "Requested at: "
-                    : ar
-                      ? "وقت تسجيل النتيجة: "
-                      : "Result recorded at: "}
-                </span>
-                <LocalizedDateTime
-                  value={order?.createdAt || record?.createdAt}
-                  lang={lang}
-                />
-              </p>
-            )}
-            {order && resultRecordedAt && (
-              <p>
-                <Clock3 size={15} aria-hidden="true" />
-                <span>
-                  {ar ? "وقت تسجيل النتيجة: " : "Result recorded at: "}
-                </span>
-                <LocalizedDateTime value={resultRecordedAt} lang={lang} />
-              </p>
-            )}
-          </div>
-          <div className="clinical-history-test-attachments">
-            {external && body.externalResultId && (
-              <PatientExternalResult
-                id={body.externalResultId}
-                attachmentsOnly
-              />
-            )}
-            <Attachments
-              patientId={order?.patientId || record?.patientId || patientId}
-              testOrderId={order?.id}
-              recordId={record?.id}
-              readOnly
-            />
-          </div>
+          </dd>
         </div>
-      </details>
+        <div>
+          <dt>{ar ? "الفئة:" : "Category:"}</dt>
+          <dd>
+            <bdi dir="auto">
+              {investigationCategoryLabel(request.category || "other", ar)}
+            </bdi>
+          </dd>
+        </div>
+        <div>
+          <dt>{ar ? "ملاحظات:" : "Notes:"}</dt>
+          <dd>
+            <bdi dir="auto">{request.instructions || request.notes || "—"}</bdi>
+          </dd>
+        </div>
+      </dl>
+      {showResult && order && (
+        <div className="clinical-history-test-saved-result clinical-ordered-test-result">
+          <p className="muted">{resultStatusLabel(order.status, ar)}</p>
+          <div className="clinical-ordered-test-preview">
+            <strong>{ar ? "النتيجة" : "Result"}</strong>
+            <p
+              className="preserve-lines clinical-result-text"
+              dir="auto"
+              {...emptyValueProps(text, lang)}
+            >
+              {text || "—"}
+            </p>
+          </div>
+          {order.createdAt && (
+            <p className="muted">
+              {ar ? "تاريخ الطلب: " : "Requested at: "}
+              <LocalizedDateTime value={order.createdAt} lang={lang} />
+            </p>
+          )}
+          <Attachments
+            patientId={order.patientId || patientId || ""}
+            testOrderId={order.id}
+            readOnly
+          />
+        </div>
+      )}
     </article>
+  );
+}
+
+function HistoricalExternalResult({
+  record,
+  patientId,
+}: {
+  record: Row;
+  patientId: string;
+}) {
+  const body = parse(record.body) || {};
+  if (body.externalResultId)
+    return (
+      <ExternalResultCard
+        id={body.externalResultId}
+        recordId={record.id}
+        clinical
+        readOnly
+      />
+    );
+  const value = parse(body.result);
+  const result: ExternalResult = {
+    id: record.id,
+    patientId: record.patientId || patientId,
+    visitId: record.visitId,
+    recordId: record.id,
+    name: body.name || "—",
+    category: body.category || "other",
+    testDate: body.testDate,
+    provider: body.provider,
+    source: body.source,
+    result:
+      value != null && typeof value !== "object"
+        ? { text: String(value) }
+        : value || {},
+    status: "captured",
+    version: record.version || 1,
+    recordVersion: record.version || 1,
+    restricted: !!record.restricted,
+    attachmentIds: Array.isArray(body.attachmentIds) ? body.attachmentIds : [],
+  };
+  return (
+    <ExternalResultDetailsCard
+      result={result}
+      recordId={record.id}
+      clinical
+      readOnly
+      onSaved={() => {}}
+    />
   );
 }

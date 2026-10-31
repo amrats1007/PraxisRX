@@ -96,7 +96,7 @@ func (l Layout) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, f := range l.Fields {
-		flowSection := flow != nil && (f.Key == "medicines" || f.Key == "instructions")
+		flowSection := flow != nil && (f.Key == "medicines" || f.Key == "instructions" || (f.Key == "tests" && l.testsStyle() != nil))
 		geometry := []float64{f.FontSize, f.LineSpacing}
 		if !flowSection {
 			geometry = append(geometry, f.X, f.Y, f.Width, f.Height)

@@ -98,7 +98,6 @@ export function useLive(
           "records",
           "tests",
           "external-results",
-          "stock",
           "finance",
           "chat",
           "attachments",
@@ -179,6 +178,14 @@ export function useLive(
               result.actor.mustChangePassword !== actor.mustChangePassword ||
               result.actor.permissions.join("|") !==
                 actor.permissions.join("|") ||
+              JSON.stringify(result.actor.applicationLevels) !==
+                JSON.stringify(actor.applicationLevels) ||
+              JSON.stringify(result.actor.applicationScopes) !==
+                JSON.stringify(actor.applicationScopes) ||
+              result.actor.applicationScopesConfigured !==
+                actor.applicationScopesConfigured ||
+              JSON.stringify(result.actor.applicationBaseLevels) !==
+                JSON.stringify(actor.applicationBaseLevels) ||
               result.actor.workspaceRole !== actor.workspaceRole ||
               (actor.portal === "guardian" &&
                 result.policiesAcknowledged === false)
@@ -213,6 +220,7 @@ export function useLive(
     actor?.portal,
     actor?.mustChangePassword,
     actor?.permissions.join("|"),
+    JSON.stringify(actor?.applicationLevels),
     actor?.workspaceRole,
     online,
   ]);

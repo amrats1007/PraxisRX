@@ -1,11 +1,8 @@
 package clinic
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/core"
-	"strings"
 	"sync"
 	"testing"
 )
@@ -98,10 +95,9 @@ func TestVisitReadinessUsesAllocatedConsultationCharge(t *testing.T) {
 	h.expect("staff", "payments/"+p+"/allocations", `{"chargeId":"c","amountMinor":10000,"reason":"settle visit"}`, "allocate", 200)
 	check(true, 0)
 	h.expect("staff", "payments/"+p+"/allocations", `{"chargeId":"c","amountMinor":-10000,"reason":"release"}`, "release", 200)
-	if _, err := h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels','[{"id":"bank","enabled":true}]','now')`); err != nil {
+	if _, err := h.db.Exec(`INSERT INTO payment_reports(id,patient_id,visit_id,amount_minor,channel_id,channel_snapshot,reference,transferred_at,created_by,created_at) VALUES('old-pending','p','v',10000,'retired','{}','pending','2026-10-06T08:00:00Z','s','now')`); err != nil {
 		t.Fatal(err)
 	}
-	h.create("transfer-reports", `{"patientId":"p","visitId":"v","amountMinor":10000,"channelId":"bank","reference":"pending","transferredAt":"2026-10-06T08:00:00Z"}`, "pending")
 	check(false, 10000)
 }
 func TestAdvanceRefundReducesPledgeAndReadiness(t *testing.T) {
@@ -135,23 +131,6 @@ func TestAdvanceRefundReducesPledgeAndReadiness(t *testing.T) {
 	}
 }
 
-func TestAdvanceGuardianContractAndLegacyTransferHash(t *testing.T) {
-	h := setup(t)
-	if _, err := h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('paymentChannels','[{"id":"bank","enabled":true}]','now')`); err != nil {
-		t.Fatal(err)
-	}
-	h.expect("guardian", "transfer-reports", `{"patientId":"p","appointmentId":"","amountMinor":100,"channelId":"bank","reference":"g","transferredAt":"2026-10-06T08:00:00Z"}`, "guardian", 400)
-	body := `{"patientId":"p","visitId":"","amountMinor":100,"channelId":"bank","reference":"legacy","transferredAt":"2026-10-06T08:00:00Z","proofId":""}`
-	h.expect("staff", "transfer-reports", body, "legacy", 200)
-	var hash string
-	if err := h.db.QueryRow(`SELECT payload_hash FROM commands WHERE command_key='legacy'`).Scan(&hash); err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256([]byte(body))
-	if hash != hex.EncodeToString(digest[:]) {
-		t.Fatal("legacy idempotency hash changed", hash)
-	}
-}
 func TestAdvanceStoredAuthorityAndCanonicalPatientBoundary(t *testing.T) {
 	h, p := advanceFixture(t)
 	body := fmt.Sprintf(`{"paymentId":%q,"amountMinor":6000,"reason":"advance"}`, p)
@@ -203,37 +182,5 @@ func TestVisitReadinessMissingOriginalAndAdjustmentAreTransactional(t *testing.T
 	var count int
 	if err = h.db.QueryRow(`SELECT COUNT(*) FROM charges`).Scan(&count); err != nil || count != 1 {
 		t.Fatal(count, err)
-	}
-}
-
-// Regression: a no-match visit must not walk unrelated transfer-report history.
-// EXPLAIN uses the exact statement executed by PendingVisitTransferTx.
-func TestReadinessPendingVisitQueryUsesExactIndexedProbes(t *testing.T) {
-	h := setup(t)
-	rs, err := h.db.Query("EXPLAIN QUERY PLAN "+pendingVisitTransferQuery, "v", "v")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rs.Close()
-	var direct, links, visit bool
-	for rs.Next() {
-		var id, parent, unused int
-		var detail string
-		if err = rs.Scan(&id, &parent, &unused, &detail); err != nil {
-			t.Fatal(err)
-		}
-		t.Log(detail)
-		if strings.Contains(detail, "SCAN r") || strings.Contains(detail, "SCAN l") {
-			t.Error("pending lookup scans global report/link history:", detail)
-		}
-		direct = direct || (strings.Contains(detail, "SEARCH r") && strings.Contains(detail, "visit_id=?"))
-		links = links || (strings.Contains(detail, "SEARCH l") && strings.Contains(detail, "appointment_id=?"))
-		visit = visit || (strings.Contains(detail, "SEARCH v") && strings.Contains(detail, "id=?"))
-	}
-	if err = rs.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if !direct || !links || !visit {
-		t.Errorf("exact indexed probes missing: direct=%v links=%v visit=%v", direct, links, visit)
 	}
 }

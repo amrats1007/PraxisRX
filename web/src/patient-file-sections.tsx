@@ -5,7 +5,6 @@ import {
   CreditCard,
   Download,
   FileText,
-  FlaskConical,
   MessageSquare,
   ReceiptText,
   UsersRound,
@@ -13,19 +12,11 @@ import {
   Wallet,
 } from "lucide-react";
 import { download, list, parse, type Row } from "./api";
-import {
-  Badge,
-  State,
-  More,
-  date,
-  day,
-  money,
-  useApp,
-  useResource,
-} from "./ui";
+import { State, More, date, day, money, useApp, useResource } from "./ui";
 import { PatientFileTimeline } from "./patient-file-timeline";
 import { useHistoryVisitMetadata } from "./clinical-tab-history";
-import { PatientExternalResult } from "./patient-record-card";
+import { clinicalHistoryEntries } from "./clinical-tab-history-model";
+import { ClinicalHistoryTestGroups } from "./clinical-history-test-card";
 import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
 import { hasPermission } from "./workspace-model";
 import { resourceAccess } from "./permissions";
@@ -39,6 +30,7 @@ import { patientBirthDate } from "./patient-birth";
 import { patientNationalId } from "./patient-national-id-badge";
 import { PatientFileLedger } from "./patient-file-ledger";
 import { LocalizedDateTime } from "./localized-date-time";
+import { fileDate } from "./patient-file-date";
 
 export function PatientDetails({ patient }: { patient: Row }) {
   const { lang, t } = useApp(),
@@ -201,115 +193,72 @@ export function PatientResultHistory({
     visits,
     canReadVisits ? [...(tests.data || []), ...(external.data || [])] : [],
   );
-  const visitCaption = (row: Row) => {
-    const visit = [...visits, ...missingVisits.data].find(
-      (item) => item.id === row.visitId,
-    );
-    return (
-      <p className="file-result-visit">
-        {row.visitId ? (
-          <>
-            {ar ? "الزيارة: " : "Visit: "}
-            <bdi>
-              {visit
-                ? date(visit.arrivedAt || visit.slotAt || visit.createdAt, lang)
-                : row.visitId}
-            </bdi>
-            {visit && (
-              <>
-                {" "}
-                ·{" "}
-                {visit.lifecycle === "closed"
-                  ? ar
-                    ? "زيارة مغلقة"
-                    : "Closed visit"
-                  : ar
-                    ? "زيارة مفتوحة"
-                    : "Open visit"}
-              </>
-            )}
-          </>
-        ) : ar ? (
-          "سجل غير مرتبط بزيارة"
-        ) : (
-          "Record without a linked visit"
-        )}
-      </p>
-    );
-  };
+  const entries = clinicalHistoryEntries({
+    tab: "test",
+    currentVisit: { id: "patient-file-all-visits" },
+    visits: [...visits, ...missingVisits.data],
+    orders: tests.data || [],
+    records: (external.data || []).map((result) => ({
+      id: result.id,
+      visitId: result.visitId,
+      kind: "external_test_result",
+      createdAt: result.createdAt || result.testDate,
+      body: { externalResultId: result.id },
+    })),
+  });
+  const groups = (orders: Row[], records: Row[]) => (
+    <ClinicalHistoryTestGroups
+      patientId={patientId}
+      orders={orders}
+      records={records}
+      ordersResource={tests}
+      recordsResource={external}
+      showOrderResults
+      paginate={false}
+    />
+  );
   return (
-    <div className="file-results-layout">
+    <div className="file-section-stack file-clinical-section">
       <State resource={missingVisits}>{null}</State>
-      <div className="file-section-stack">
-        <PatientFilePanel
-          title={ar ? "طلبات الفحوص ونتائجها" : "Test orders and results"}
-          icon={FlaskConical}
-        >
-          <State resource={tests}>
-            {tests.data?.length === 0 && (
-              <PatientFileEmpty>
-                {emptyDataText(
-                  ar,
-                  visitId ? "patientVisitTestOrders" : "patientTestOrders",
-                )}
-              </PatientFileEmpty>
-            )}
-            {(tests.data || []).map((test) => (
-              <article className="file-test-result" key={test.id}>
-                <header>
-                  <h3>{test.name}</h3>
-                  <Badge status={test.status}>
-                    {(
-                      {
-                        ordered: ar ? "مطلوبة" : "Ordered",
-                        resulted: ar ? "نتيجة مستلمة" : "Result received",
-                      } as Row
-                    )[test.status] || test.status}
-                  </Badge>
-                </header>
-                {visitCaption(test)}
-                {test.instructions && <p>{test.instructions}</p>}
-                {test.result && (
-                  <pre>
-                    {typeof test.result.text === "string"
-                      ? test.result.text
-                      : JSON.stringify(test.result, null, 2)}
-                  </pre>
-                )}
-              </article>
-            ))}
-            <More resource={tests} />
-          </State>
-        </PatientFilePanel>
-        <PatientFilePanel
-          title={
-            ar
-              ? "الفحوص المرفوعة والنتائج الخارجية"
-              : "Uploaded and external results"
-          }
-          icon={FlaskConical}
-        >
-          <State resource={external}>
-            {external.data?.length === 0 && (
-              <PatientFileEmpty>
-                {emptyDataText(
-                  ar,
-                  visitId
-                    ? "patientVisitExternalResults"
-                    : "patientExternalResults",
-                )}
-              </PatientFileEmpty>
-            )}
-            {(external.data || []).map((result) => (
-              <div className="file-external-result" key={result.id}>
-                {visitCaption(result)}
-                <PatientExternalResult id={result.id} />
-              </div>
-            ))}
-            <More resource={external} />
-          </State>
-        </PatientFilePanel>
+      <div className="clinical-history-visits">
+        {entries.map((entry) => (
+          <article
+            key={entry.id}
+            className="clinical-history-visit clinical-details-content clinical-history-test-dialog"
+            data-visit-id={entry.visitId}
+          >
+            <header className="clinical-history-visit-heading">
+              <h4 className="clinical-history-date">
+                <CalendarDays size={18} aria-hidden="true" />
+                <time dateTime={entry.date || undefined} dir="ltr">
+                  {fileDate(entry.date)}
+                </time>
+              </h4>
+              {!entry.visitId && (
+                <span className="file-history-lifecycle">
+                  {ar
+                    ? "سجل غير مرتبط بزيارة"
+                    : "Record without a linked visit"}
+                </span>
+              )}
+            </header>
+            {groups(entry.orders, entry.records)}
+          </article>
+        ))}
+        {!entries.length && (
+          <div className="clinical-details-content clinical-history-test-dialog">
+            {groups([], [])}
+          </div>
+        )}
       </div>
+      <More
+        resource={tests}
+        label={ar ? "تحميل فحوصات أقدم" : "Load older tests"}
+      />
+      <More
+        resource={external}
+        label={ar ? "تحميل نتائج خارجية أقدم" : "Load older external results"}
+      />
       <PatientFilePanel
         title={ar ? "المرفقات المخوّلة" : "Authorized attachments"}
         icon={FileText}

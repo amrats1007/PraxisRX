@@ -155,7 +155,7 @@ for (const lang of ["ar", "en"]) {
   }) => {
     const f = await fixture(page, lang, true, false, {
       role: "doctor",
-      applicationLevels: { clinical: 1, patients: 1, "report-visits": 1 },
+      applicationLevels: { clinical: 1, patients: 1, "report-finance": 1 },
     });
     const name = lang === "ar" ? "التحصيل والزيارات" : "Collections and visits";
     await expect(page.locator(".doctor-app-cards")).toBeVisible();

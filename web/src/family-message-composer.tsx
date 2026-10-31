@@ -5,6 +5,7 @@ import { useApplicationGate } from "./application-access";
 import { api, ApiError, type Row } from "./api";
 import { useApp } from "./ui";
 import { receptionCapabilities } from "./reception-model";
+import { hasOperation } from "./permissions";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
   runReceptionAttempt,
@@ -72,9 +73,7 @@ export function FamilyMessageComposer({ thread }: { thread: Row }) {
   const owns = () =>
     mounted.current &&
     live.current.actor?.id === owner &&
-    !!live.current.actor?.permissions.some(
-      (p) => p === "*" || p === "chat.create",
-    ) &&
+    hasOperation(live.current.actor, "chat.create") &&
     !live.current.receptionAccessPending &&
     !live.current.actor?.mustChangePassword &&
     receptionDrafts.current[key] === draft;

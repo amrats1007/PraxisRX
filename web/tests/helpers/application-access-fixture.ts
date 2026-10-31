@@ -19,21 +19,10 @@ for (const id of [
   "investigations",
   "policies",
   "notifications",
-  "payment-channels",
-  "refund-policy",
-  "expiry-alerts",
 ])
   edit[id] = ["settings.manage"];
 for (const id of ["team", "administrators", "roles"])
   edit[id] = ["users.manage"];
-for (const id of [
-  "products",
-  "stock-receipts",
-  "containers",
-  "stock-reconciliation",
-  "stock-movements",
-])
-  edit[id] = ["stock.manage"];
 for (const id of ["backups-local", "backups-cloud", "recovery-package"])
   edit[id] = ["backup.manage"];
 Object.assign(edit, {
@@ -45,7 +34,7 @@ Object.assign(edit, {
   intake: ["visits.intake", "clinical.write"],
   clinical: ["clinical.write"],
   results: ["results.capture", "clinical.write"],
-  payments: ["payments.record", "payments.verify"],
+  payments: ["payments.record"],
   charges: ["payments.record"],
   refunds: ["refunds.approve", "refunds.execute"],
   chat: ["chat.create"],
@@ -61,19 +50,11 @@ const deletePermission = (id: string) =>
         ? ["payments.delete"]
         : ["team", "administrators", "roles"].includes(id)
           ? ["users.delete"]
-          : [
-                "products",
-                "stock-receipts",
-                "containers",
-                "stock-reconciliation",
-                "stock-movements",
-              ].includes(id)
-            ? ["stock.delete"]
-            : id.startsWith("backups-") || id === "recovery-package"
-              ? ["backup.delete"]
-              : id === "print-templates"
-                ? ["printing.delete"]
-                : [id + ".delete"];
+          : id.startsWith("backups-") || id === "recovery-package"
+            ? ["backup.delete"]
+            : id === "print-templates"
+              ? ["printing.delete"]
+              : [id + ".delete"];
 
 /** Explicit open-state API fixture; it never broadens the actor's action grants. */
 export function openApplicationStates(permissions: string[]) {

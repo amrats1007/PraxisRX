@@ -18,6 +18,12 @@ func (a *App) projectEvent(ctx context.Context, user core.Actor, actor string, e
 }
 
 func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor, actor string, event Event, applications *sql.NullString) (Event, bool, error) {
+	if core.RetiredBusinessCommand(event.Action) {
+		return event, false, nil
+	}
+	if !guardianEventAllowed(user, event.Action) {
+		return event, false, nil
+	}
 	if event.Action == "notification.policy.update" {
 		// Configuration-change metadata refreshes every open portal. The policy
 		// body stays behind the notification administration application's read gate.
@@ -48,7 +54,7 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 	}
 	if user.Portal == "guardian" {
 		switch event.Action {
-		case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "vaccine.administer", "external.capture":
+		case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "external.capture":
 			return a.initialGuardianClinicalEvent(ctx, user, actor, event)
 		}
 	}
@@ -172,7 +178,7 @@ func (a *App) initialGuardianClinicalEvent(ctx context.Context, user core.Actor,
 	response, _ := core.DecodeJSON([]byte(responses[0])).(map[string]any)
 	ids := []string{}
 	external := event.Action == "external.capture"
-	if external || event.Action == "vaccine.administer" {
+	if external {
 		id, _ := response["recordId"].(string)
 		ids = append(ids, id)
 	} else if event.Action == "record.vaccination_encounter" {
@@ -243,9 +249,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	// Report readers get a coarse refresh, never payment/visit identifiers that
 	// their operational grants do not already expose.
 	if user.Can("reports.read") {
-		financialRead := core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
+		financialRead := core.CanAny(user, core.ReadPermissionEntry("payments.record|refunds.approve|refunds.execute"))
 		identityChange := event.Action == "patient.create" || event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics"
-		if (prefix("payment.", "transfer.", "refund.", "charge.", "register.") && !financialRead) ||
+		if (prefix("payment.", "refund.", "charge.", "register.") && !financialRead) ||
 			(prefix("visit.", "room.", "queue.") && !user.Can("patients.read") && !user.Can("clinical.read")) ||
 			(prefix("appointment.") && !user.Can("patients.read") && !core.CanAny(user, core.ReadPermissionEntry("appointments.manage"))) ||
 			(identityChange && !user.Can("patients.read")) {
@@ -324,7 +330,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
 		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
-			for _, permission := range []string{"clinical.read", "results.capture", "attachments.upload", "payments.record", "payments.verify", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
+			for _, permission := range []string{"clinical.read", "results.capture", "attachments.upload", "payments.record", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
 				if core.CanAny(user, core.ReadPermissionEntry(permission)) {
 					event.Action = "patient.family.changed"
 					event.Resource = "patients"
@@ -354,9 +360,9 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 			return event, false, true, nil
 		}
 	}
-	financial := prefix("payment.", "transfer.", "refund.", "charge.", "register.")
+	financial := prefix("payment.", "refund.", "charge.", "register.")
 	clinical := prefix("record.", "clinical.", "test.", "external.")
-	financialAllowed := core.CanAny(user, core.ReadPermissionEntry("payments.record|payments.verify|refunds.approve|refunds.execute"))
+	financialAllowed := core.CanAny(user, core.ReadPermissionEntry("payments.record|refunds.approve|refunds.execute"))
 	clinicalAllowed := user.Can("clinical.read") || ((prefix("test.", "external.")) && core.CanAny(user, core.ReadPermissionEntry("results.capture")))
 	limitedRefresh := (financial && !financialAllowed) || (clinical && !clinicalAllowed)
 	if limitedRefresh && clinical && booking && !queue {

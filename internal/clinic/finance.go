@@ -3,7 +3,6 @@ package clinic
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
@@ -18,23 +17,11 @@ func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "POST", "staff/appointments/{id}/advance-payments", "payments.record", false, s.advancePayment)
 	s.route(mux, mw, "GET", "staff/appointments/{id}/advance-payments", paymentProofRead, false, s.advanceProof)
 	s.route(mux, mw, "GET", "staff/register/{id}", "payments.record|refunds.execute", false, s.registerProof)
-	const financeRead = "payments.record|payments.verify|refunds.request|refunds.approve|refunds.execute"
+	const financeRead = "payments.record|refunds.request|refunds.approve|refunds.execute"
 	for _, portal := range []string{"staff", "guardian"} {
 		guardian := portal == "guardian"
 		s.route(mux, mw, "GET", portal+"/financial-summary", financeRead, guardian, s.financialSummary)
-		for _, resource := range []string{"payments", "transfer-reports"} {
-			resource := resource
-			table := resource
-			if table == "transfer-reports" {
-				table = "payment_reports"
-			}
-			permission := financeRead
-			if resource == "transfer-reports" {
-				permission = "payments.record|payments.verify"
-			}
-			s.route(mux, mw, "GET", portal+"/"+resource, permission, guardian, func(w http.ResponseWriter, r *http.Request) { s.financeList(w, r, table, guardian) })
-		}
-		s.route(mux, mw, "POST", portal+"/transfer-reports", "payments.record", guardian, s.transferReport)
+		s.route(mux, mw, "GET", portal+"/payments", financeRead, guardian, func(w http.ResponseWriter, r *http.Request) { s.financeList(w, r, "payments", guardian) })
 	}
 	s.route(mux, mw, "GET", "staff/charges", financeRead, false, func(w http.ResponseWriter, r *http.Request) { s.financeList(w, r, "charges", false) })
 	s.route(mux, mw, "POST", "staff/charges/{id}/adjust", "payments.record", false, s.adjustCharge)
@@ -44,10 +31,6 @@ func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "POST", "staff/payments/cash", "payments.record", false, s.cash)
 	s.route(mux, mw, "GET", "staff/payments/{id}/allocations", financeRead, false, s.getAllocations)
 	s.route(mux, mw, "POST", "staff/payments/{id}/allocations", "payments.record", false, s.allocatePayment)
-	for _, action := range []string{"verify", "reject"} {
-		action := action
-		s.route(mux, mw, "POST", "staff/transfer-reports/{id}/"+action, "payments.verify", false, func(w http.ResponseWriter, r *http.Request) { s.reviewTransfer(w, r, action) })
-	}
 	s.route(mux, mw, "GET", "staff/refunds", "refunds.request|refunds.approve|refunds.execute", false, func(w http.ResponseWriter, r *http.Request) {
 		where, args := "1=1", []any{}
 		if p := r.URL.Query().Get("paymentId"); p != "" {
@@ -94,10 +77,6 @@ func (s *Service) registerFinance(mux *http.ServeMux, mw core.Middleware) {
 	s.route(mux, mw, "POST", "staff/register/{id}/close", "payments.record", false, s.closeRegister)
 }
 func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table string, guardian bool) {
-	if !guardian && table == "payment_reports" && r.URL.Query().Get("appointmentId") != "" {
-		s.bookingReportProof(w, r)
-		return
-	}
 	where, args := "1=1", []any{}
 	p := r.URL.Query().Get("patientId")
 	if guardian {
@@ -113,10 +92,6 @@ func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table stri
 			where = "patient_id IN (SELECT patient_id FROM bindings WHERE guardian_id=? AND revoked_at IS NULL AND verified_by<>'' AND verified_at<>'')"
 			args = append(args, a.ID)
 		}
-		if table == "payment_reports" {
-			where += " AND created_by=?"
-			args = append(args, a.ID)
-		}
 	} else if p != "" {
 		root, err := staffFamilyRoot(r.Context(), s.E.DB, p)
 		if err != nil {
@@ -130,11 +105,7 @@ func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table stri
 		where += " AND visit_id=?"
 		args = append(args, visit)
 	}
-	columns := "*"
-	if !guardian && table == "payment_reports" {
-		columns = "payment_reports.*,(SELECT l.appointment_id FROM appointment_transfer_reports l WHERE l.report_id=payment_reports.id) AS appointment_id"
-	}
-	out, err := pageRows(w, r, s.E.DB, "SELECT "+columns+" FROM "+table+" WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
+	out, err := pageRows(w, r, s.E.DB, "SELECT * FROM "+table+" WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
 	if err == nil {
 		for _, item := range out {
 			if table == "payments" {
@@ -155,13 +126,6 @@ func (s *Service) financeList(w http.ResponseWriter, r *http.Request, table stri
 				item["adjustedMinor"] = state.AdjustedMinor
 				item["allocatedMinor"] = state.AllocatedMinor
 				item["outstandingMinor"] = state.OutstandingMinor
-			}
-		}
-	}
-	if !guardian && table == "payment_reports" && err == nil {
-		for _, x := range out {
-			if x["appointmentId"] == nil {
-				delete(x, "appointmentId")
 			}
 		}
 	}
@@ -206,241 +170,6 @@ func (s *Service) cash(w http.ResponseWriter, r *http.Request) {
 			err = s.autoAllocateVisit(r.Context(), tx, id, in.VisitID)
 		}
 		return map[string]any{"id": id}, err
-	})
-}
-func channel(ctx context.Context, q queryer, id string) (map[string]any, error) {
-	var raw string
-	err := q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='paymentChannels'").Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, core.E("payment_channels_not_configured", 409)
-	}
-	if err != nil {
-		return nil, err
-	}
-	var list []map[string]any
-	if json.Unmarshal([]byte(raw), &list) != nil {
-		return nil, core.E("payment_channels_invalid", 409)
-	}
-	for _, c := range list {
-		if c["id"] == id && c["enabled"] == true {
-			return c, nil
-		}
-	}
-	return nil, core.E("payment_channel_unavailable", 400)
-}
-
-type legacyTransferReportInput struct {
-	PatientID     string `json:"patientId"`
-	VisitID       string `json:"visitId"`
-	AmountMinor   int64  `json:"amountMinor"`
-	ChannelID     string `json:"channelId"`
-	Reference     string `json:"reference"`
-	TransferredAt string `json:"transferredAt"`
-	ProofID       string `json:"proofId"`
-}
-type staffTransferReportInput struct {
-	legacyTransferReportInput
-	AppointmentID      string `json:"appointmentId,omitempty"`
-	AppointmentVersion *int64 `json:"appointmentVersion,omitempty"`
-}
-
-func (s *Service) transferReport(w http.ResponseWriter, r *http.Request) {
-	var in staffTransferReportInput
-	var payload any = &in
-	if core.ActorFrom(r.Context()).Portal == "guardian" {
-		payload = &in.legacyTransferReportInput
-	}
-	if err := core.Decode(r, payload); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-
-	if in.AppointmentID != "" || in.AppointmentVersion != nil {
-		if core.ActorFrom(r.Context()).Portal != "staff" || in.AppointmentID == "" {
-			core.Fail(w, r, core.E("invalid_input", 400))
-			return
-		}
-		ctx := financeAuthority(r.Context(), "payments.create", func(tx *sql.Tx) error {
-			if err := appointmentReportIdentity(r.Context(), tx, in.AppointmentID, in.PatientID, in.VisitID); err != nil {
-				return err
-			}
-			if in.ProofID != "" {
-				var n int
-				if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=attachments.id)`, in.ProofID, in.PatientID, core.ActorFrom(r.Context()).ID).Scan(&n); err != nil {
-					return err
-				}
-				if n != 1 {
-					return core.E("invalid_proof", 400)
-				}
-			}
-			return nil
-		})
-		r = r.WithContext(ctx)
-	}
-	if in.ProofID != "" {
-		r = r.WithContext(core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
-			var n int
-			if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=attachments.id)`, in.ProofID, in.PatientID, core.ActorFrom(r.Context()).ID).Scan(&n); err != nil {
-				return err
-			}
-			if n != 1 {
-				return core.E("invalid_proof", 400)
-			}
-			return nil
-		}))
-	}
-	s.command(w, r, "transfer.report", in.PatientID, in, func(tx *sql.Tx) (any, error) {
-		ctx := r.Context()
-		a := core.ActorFrom(ctx)
-		if !money(in.AmountMinor) || !required(in.Reference) || len(in.Reference) > 200 {
-			return nil, core.E("invalid_input", 400)
-		}
-		transferred, err := parseTime(in.TransferredAt)
-		if err != nil {
-			return nil, err
-		}
-		if transferred.After(s.E.Now()) {
-			return nil, core.E("future_transfer", 400)
-		}
-		if err = visitPatient(ctx, tx, in.PatientID, in.VisitID); err != nil {
-			return nil, err
-		}
-		if a.Portal == "guardian" {
-			if err = binding(ctx, tx, a, in.PatientID); err != nil {
-				return nil, err
-			}
-		}
-		c, err := channel(ctx, tx, in.ChannelID)
-		if err != nil {
-			return nil, err
-		}
-		var n int
-		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports WHERE channel_id=? AND reference=? AND status<>'rejected'", in.ChannelID, in.Reference).Scan(&n); err != nil {
-			return nil, err
-		}
-		if n != 0 {
-			return nil, core.E("duplicate_transfer_reference", 409)
-		}
-		if in.ProofID != "" {
-			if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM attachments WHERE id=? AND patient_id=? AND uploaded_by=? AND record_id IS NULL AND test_order_id IS NULL AND thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=attachments.id)", in.ProofID, in.PatientID, a.ID).Scan(&n); err != nil {
-				return nil, err
-			}
-			if n != 1 {
-				return nil, core.E("invalid_proof", 400)
-			}
-		}
-
-		if in.AppointmentID != "" {
-			var status string
-			var version int64
-			if err = tx.QueryRowContext(ctx, `SELECT status,version FROM appointments WHERE id=?`, in.AppointmentID).Scan(&status, &version); err != nil {
-				return nil, err
-			}
-			if status == "cancelled" {
-				return nil, core.E("appointment_unavailable", 409)
-			}
-			if in.AppointmentVersion != nil && *in.AppointmentVersion != version {
-				return nil, core.E("conflict", 409)
-			}
-		}
-		id := core.ID()
-		_, err = tx.ExecContext(ctx, "INSERT INTO payment_reports(id,patient_id,visit_id,amount_minor,channel_id,channel_snapshot,reference,transferred_at,proof_id,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, in.PatientID, nullable(in.VisitID), in.AmountMinor, in.ChannelID, core.JSON(c), in.Reference, core.Time(transferred), nullable(in.ProofID), a.ID, s.stamp())
-		if err == nil && in.AppointmentID != "" {
-			err = s.linkAppointmentReportTx(ctx, tx, id, in.AppointmentID)
-		}
-		if err == nil && in.VisitID != "" && in.AppointmentID == "" {
-			err = s.visitFinanceEventTx(ctx, tx, in.VisitID)
-		}
-		return map[string]any{"id": id}, err
-	})
-}
-func (s *Service) reviewTransfer(w http.ResponseWriter, r *http.Request, action string) {
-	var in struct {
-		Reason string `json:"reason"`
-	}
-	if err := core.Decode(r, &in); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	id := r.PathValue("id")
-
-	// Linked verification authority and immutable anchor checks also precede replay.
-	var linked int
-	if err := s.E.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM appointment_transfer_reports WHERE report_id=?`, id).Scan(&linked); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	if linked != 0 {
-		ctx := financeAuthority(r.Context(), "payments.verify", func(tx *sql.Tx) error {
-			var appointment, patient, visit string
-			if err := tx.QueryRowContext(r.Context(), `SELECT l.appointment_id,r.patient_id,COALESCE(r.visit_id,'') FROM appointment_transfer_reports l JOIN payment_reports r ON r.id=l.report_id WHERE r.id=?`, id).Scan(&appointment, &patient, &visit); err != nil {
-				return err
-			}
-			return appointmentReportIdentity(r.Context(), tx, appointment, patient, visit)
-		})
-		r = r.WithContext(ctx)
-	}
-	s.command(w, r, "transfer."+action, id, in, func(tx *sql.Tx) (any, error) {
-		ctx := r.Context()
-		var patient, visit, status, reference, channelID string
-		var amount int64
-		err := tx.QueryRowContext(ctx, "SELECT patient_id,COALESCE(visit_id,''),status,reference,channel_id,amount_minor FROM payment_reports WHERE id=?", id).Scan(&patient, &visit, &status, &reference, &channelID, &amount)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, core.E("not_found", 404)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if status != "pending" {
-			return nil, core.E("conflict", 409)
-		}
-		a := core.ActorFrom(ctx)
-		out := map[string]any{"id": id}
-		if action == "reject" {
-			if !required(in.Reason) {
-				return nil, core.E("reason_required", 400)
-			}
-			status = "rejected"
-		} else {
-			var n int
-			if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports WHERE channel_id=? AND reference=? AND status='verified'", channelID, reference).Scan(&n); err != nil {
-				return nil, err
-			}
-			if n != 0 {
-				return nil, core.E("duplicate_transfer_reference", 409)
-			}
-			status = "verified"
-			payment := core.ID()
-			if _, err = tx.ExecContext(ctx, "INSERT INTO payments(id,patient_id,visit_id,report_id,method,amount_minor,reference,actor_id,created_at) VALUES(?,?,?,?,'transfer',?,?,?,?)", payment, patient, nullable(visit), id, amount, reference, a.ID, s.stamp()); err != nil {
-				return nil, err
-			}
-			out["paymentId"] = payment
-			if err = s.applyVerifiedAppointmentReportTx(ctx, tx, id, payment, amount); err != nil {
-				return nil, err
-			}
-			if err = s.autoAllocateVisit(ctx, tx, payment, visit); err != nil {
-				return nil, err
-			}
-		}
-		if _, err = tx.ExecContext(ctx, "UPDATE payment_reports SET status=?,reason=?,verified_by=?,verified_at=? WHERE id=?", status, in.Reason, a.ID, s.stamp(), id); err != nil {
-			return nil, err
-		}
-		if linked != 0 {
-			var appointment string
-			if err = tx.QueryRowContext(ctx, `SELECT appointment_id FROM appointment_transfer_reports WHERE report_id=?`, id).Scan(&appointment); err != nil {
-				return nil, err
-			}
-			if err = s.advanceEventTx(ctx, tx, appointment); err != nil {
-				return nil, err
-			}
-		}
-		if visit != "" && linked == 0 {
-			if err = s.visitFinanceEventTx(ctx, tx, visit); err != nil {
-				return nil, err
-			}
-		}
-		out["status"] = status
-		return out, nil
 	})
 }
 func refundCapacity(ctx context.Context, q queryer, payment, exclude string, includeRequested bool) (int64, error) {
@@ -554,9 +283,9 @@ func (s *Service) changeRefund(w http.ResponseWriter, r *http.Request, action st
 		if err := core.Version(tx, ctx, "refunds", id, in.Version); err != nil {
 			return nil, err
 		}
-		var status, payment, requester string
+		var status, payment string
 		var amount int64
-		if err := tx.QueryRowContext(ctx, "SELECT status,payment_id,amount_minor,requested_by FROM refunds WHERE id=?", id).Scan(&status, &payment, &amount, &requester); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT status,payment_id,amount_minor FROM refunds WHERE id=?", id).Scan(&status, &payment, &amount); err != nil {
 			return nil, err
 		}
 		a := core.ActorFrom(ctx)
@@ -571,22 +300,6 @@ func (s *Service) changeRefund(w http.ResponseWriter, r *http.Request, action st
 			}
 			if remaining < amount {
 				return nil, core.E("refund_exceeds_payment", 409)
-			}
-			var policyRaw string
-			err = tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key='refundPolicy'").Scan(&policyRaw)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return nil, err
-			}
-			var policy struct {
-				RequireSeparateApprover bool `json:"requireSeparateApprover"`
-			}
-			if policyRaw != "" {
-				if err = json.Unmarshal([]byte(policyRaw), &policy); err != nil {
-					return nil, core.E("refund_policy_invalid", 409)
-				}
-			}
-			if policy.RequireSeparateApprover && requester == a.ID {
-				return nil, core.E("separate_approver_required", 403)
 			}
 			status = "approved"
 			if _, err = tx.ExecContext(ctx, "UPDATE refunds SET status=?,approved_by=?,approved_at=?,version=version+1 WHERE id=?", status, a.ID, s.stamp(), id); err != nil {
