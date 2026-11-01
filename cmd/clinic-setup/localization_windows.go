@@ -296,8 +296,10 @@ var installerProgress = []installerText{
 	{"تثبيت شهادة العيادة العامة على هذا الجهاز", "Trusting the clinic’s public certificate on this computer"},
 	{"تعريف اسم PraxisRX على هذا الكمبيوتر", "Registering the PraxisRX name on this computer"},
 	{"تحديث عنوان هذا الجهاز إلى PraxisRX مع الاحتفاظ ببيانات العيادة", "Updating this computer’s address to PraxisRX while retaining clinic data"},
+	{"تثبيت عنوان الشبكة المختارة والتحقق منه", "Applying and verifying the selected network address"},
 	{"السماح لأجهزة الشبكة المحلية الخاصة بالاتصال", "Allowing connections from devices on the private clinic network"},
 	{"بدء الخدمة والتحقق من الاتصال الآمن", "Starting the service and checking the secure connection"},
+	{"تجهيز حزمة أجهزة العيادة الأخرى", "Preparing the package for other clinic devices"},
 	{"اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين", "Setup completed. Store the recovery package and secret phrase in separate places"},
 }
 

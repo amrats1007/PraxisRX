@@ -27,6 +27,7 @@ func (b networkFormBox) pixels(t *wizardTheme) themeRect {
 type networkFormLayout struct {
 	adapter, trust                      networkFormBox
 	labels, inputs                      map[int]networkFormBox
+	summaryWidths                       map[string]int
 	description, summary, address, hint networkFormBox
 	height, comboHeight, bodyTop        int
 }
@@ -77,7 +78,7 @@ func hostNetworkTrustText(language string, a setup.NetworkAdapter) string {
 // Measure every wrapping native caption with its installed font. The geometry
 // remains stable when selecting another adapter, including a longer NIC name.
 func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networkFormLayout, error) {
-	l := networkFormLayout{labels: map[int]networkFormBox{}, inputs: map[int]networkFormBox{}}
+	l := networkFormLayout{labels: map[int]networkFormBox{}, inputs: map[int]networkFormBox{}, summaryWidths: map[string]int{}}
 	var measureErr error
 	measure := func(text string, width int, font uintptr) int {
 		h, err := networkTextHeight(t, text, width, font)
@@ -87,6 +88,7 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 		return h
 	}
 	const left, width = 28, networkDialogWidth - 56
+	const addressWidth = 136
 	label := measure(uiText(t.Language, "networkAdapter"), width-28, t.LabelTextFont())
 	header, headerErr := setupHeadingLayoutFor(t, networkDialogWidth, uiText(t.Language, "networkHeading"), uiText(t.Language, "networkDetails"), false)
 	if headerErr != nil {
@@ -105,9 +107,17 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	l.inputs[networkAdapterControl] = networkFormBox{left + 14, y, width - 28, l.comboHeight}
 	y += l.comboHeight + 6
 	descriptionHeight, summaryHeight, trustHeight := 0, 0, 0
+	dc, _, _ := themeCreateCompatibleDC.Call(0)
+	if dc == 0 {
+		return l, fmt.Errorf("measure clinic network summary width")
+	}
+	defer themeDeleteDC.Call(dc)
 	for _, a := range adapters {
 		descriptionHeight = max(descriptionHeight, measure(a.Description, width-28, t.LatinSmallFont))
-		summaryHeight = max(summaryHeight, measure(hostNetworkSummary(t.Language, a), width-28-136-8, t.SmallTextFont()))
+		summary := hostNetworkSummary(t.Language, a)
+		summaryPixels := t.textWidth(dc, summary, t.SmallTextFont(), t.Language == "ar")
+		l.summaryWidths[summary] = int((summaryPixels*96+int32(t.DPI)-1)/int32(t.DPI)) + 2
+		summaryHeight = max(summaryHeight, measure(summary, width-28-addressWidth-8, t.SmallTextFont()))
 		trustHeight = max(trustHeight, measure(hostNetworkTrustText(t.Language, a), width-68, t.LabelTextFont()))
 	}
 	if descriptionHeight == 0 {
@@ -118,7 +128,6 @@ func measureNetworkForm(t *wizardTheme, adapters []setup.NetworkAdapter) (networ
 	}
 	l.description = networkFormBox{left + 14, y, width - 28, descriptionHeight}
 	y += descriptionHeight + 2
-	const addressWidth = 136
 	summaryHeight = max(summaryHeight, measure("255.255.255.255", addressWidth, t.LatinSmallFont))
 	summaryX, addressX := left+14, left+width-14-addressWidth
 	if t.Language == "ar" {
@@ -171,6 +180,28 @@ type networkForm struct {
 	dialog   *setupErrorDialog
 	layout   networkFormLayout
 	controls map[int]uintptr
+}
+
+// Keep the current address beside its caption as adapter profile labels change.
+// The numeric control stays LTR; Arabic aligns its digits toward the caption.
+func (f *networkForm) positionCurrentAddress(caption string) {
+	summary, address := f.layout.summary, f.layout.address
+	if width, ok := f.layout.summaryWidths[caption]; ok {
+		summary.width = min(summary.width, width)
+	}
+	if f.theme.Language == "ar" {
+		summary.x += f.layout.summary.width - summary.width
+		address.x = summary.x - 8 - address.width
+	} else {
+		address.x = summary.x + summary.width + 8
+	}
+	for _, control := range []struct {
+		id  int
+		box networkFormBox
+	}{{networkCurrentControl, summary}, {networkAddressControl, address}} {
+		b := control.box
+		procMoveWindow.Call(f.controls[control.id], uintptr(f.theme.px(b.x)), uintptr(f.theme.px(b.y)), uintptr(f.theme.px(b.width)), uintptr(f.theme.px(b.height)), 1)
+	}
 }
 
 var networkFormNative struct {

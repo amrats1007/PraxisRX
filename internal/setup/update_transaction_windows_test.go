@@ -215,7 +215,11 @@ func TestUpdateNativeTransactionRestoresCheckpointAfterFailedTargetWrites(t *tes
 						}
 					}
 				}
-				return n.Step(ctx, m, step)
+				stepErr := n.Step(ctx, m, step)
+				if stepErr != nil {
+					t.Logf("native update step %q failed: %v", step, stepErr)
+				}
+				return stepErr
 			}
 			proposal := newUpdateProposal(m, updateDependencies{verify: func(ctx context.Context, m *updateManifest) error { return n.verifyServices(ctx, m) }, save: n.Save, step: step, close: n.Close})
 			defer proposal.Close()

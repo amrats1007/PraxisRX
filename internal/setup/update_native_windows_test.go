@@ -17,6 +17,7 @@ import (
 func nativeUpdateReceiptFixture(t *testing.T) (Locations, updateManifest) {
 	t.Helper()
 	loc, files, _ := repairFixture(t)
+	allowNativeUpdateFixtureOwnerRestore(t, filepath.Dir(loc.ProgramData))
 	p, hashes, _, err := authenticateUninstall(context.Background(), loc, files)
 	if err != nil {
 		t.Fatal(err)

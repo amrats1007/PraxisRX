@@ -17,6 +17,7 @@ func TestUpdateNativeRestorePublisherResumesBothPublicationCuts(t *testing.T) {
 		t.Run(map[int]string{3: "before-rename", 4: "after-rename-before-completion"}[cut], func(t *testing.T) {
 			ctx := context.Background()
 			base := t.TempDir()
+			allowNativeUpdateFixtureOwnerRestore(t, base)
 			data := filepath.Join(base, "live")
 			stage := filepath.Join(base, ".praxisrx-update-123456")
 			os.Mkdir(data, 0700)
@@ -30,19 +31,17 @@ func TestUpdateNativeRestorePublisherResumesBothPublicationCuts(t *testing.T) {
 			}
 			var durable []byte
 			calls := 0
+			powerCut := errors.New("simulated power cut")
 			n.saveFixture = func(_ context.Context, m *updateManifest) error {
 				calls++
 				if calls == cut {
-					return errors.New("simulated power cut")
+					return powerCut
 				}
 				durable, _ = json.Marshal(m)
 				return nil
 			}
-			if e := n.publishRestoreStage(ctx, &m, stage); e == nil {
-				t.Fatal("publication cut not reached")
-			}
-			if calls != cut {
-				t.Fatalf("failed before intended cut: calls %d want %d", calls, cut)
+			if e := n.publishRestoreStage(ctx, &m, stage); !errors.Is(e, powerCut) || calls != cut {
+				t.Fatalf("publication did not reach intended cut: calls %d want %d, error: %v", calls, cut, e)
 			}
 			m = updateManifest{}
 			if e := json.Unmarshal(durable, &m); e != nil {
@@ -73,6 +72,7 @@ func TestUpdateNativeRestorePublisherResumesBothPublicationCuts(t *testing.T) {
 func TestUpdateNativeRestorePreparationFailureRetainsDurableStageAuthority(t *testing.T) {
 	ctx := context.Background()
 	base := t.TempDir()
+	allowNativeUpdateFixtureOwnerRestore(t, base)
 	data := filepath.Join(base, "live")
 	stage := filepath.Join(base, ".praxisrx-update-123456")
 	os.Mkdir(data, 0700)
@@ -103,6 +103,7 @@ func TestUpdateNativeRestorePreparationFailureRetainsDurableStageAuthority(t *te
 func TestUpdateNativeRestoreRejectsUnexpectedChildDuringPreparation(t *testing.T) {
 	ctx := context.Background()
 	base := t.TempDir()
+	allowNativeUpdateFixtureOwnerRestore(t, base)
 	data := filepath.Join(base, "live")
 	stage := filepath.Join(base, ".praxisrx-update-123456")
 	os.Mkdir(data, 0700)
@@ -133,6 +134,7 @@ func TestUpdateNativeRestoreRejectsMutationAfterMetadataAssembly(t *testing.T) {
 		t.Run(mutation, func(t *testing.T) {
 			ctx := context.Background()
 			base := t.TempDir()
+			allowNativeUpdateFixtureOwnerRestore(t, base)
 			data := filepath.Join(base, "live")
 			stage := filepath.Join(base, ".praxisrx-update-123456")
 			os.Mkdir(data, 0700)
@@ -180,6 +182,7 @@ func TestUpdateNativeRestoreRejectsMutationAfterMetadataAssembly(t *testing.T) {
 func TestUpdateNativeRestoreRejectsSameIdentityLegacyMetadataRewrite(t *testing.T) {
 	ctx := context.Background()
 	base := t.TempDir()
+	allowNativeUpdateFixtureOwnerRestore(t, base)
 	data := filepath.Join(base, "live")
 	stage := filepath.Join(base, ".praxisrx-update-123456")
 	checkpoint := filepath.Join(base, "checkpoint")

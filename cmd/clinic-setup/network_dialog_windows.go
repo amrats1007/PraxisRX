@@ -167,6 +167,9 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		style := uint32(0x80 | 0x2000) // SS_NOPREFIX | SS_EDITCONTROL
 		if id == networkAddressControl {
 			style = 0x80 | 0x200
+			if w.lang == "ar" {
+				style |= 2 // SS_RIGHT keeps the LTR number next to its RTL caption.
+			}
 		} // one numeric line, vertically centered
 		return create(id, "STATIC", uiText(w.lang, key), style, b.x, b.y, b.width, b.height)
 	}
@@ -248,7 +251,9 @@ func newHostNetworkDialog(w *wizard, adapters []setup.NetworkAdapter, current *s
 		setChecked(controls[networkPrivateControl], p.MakePrivate && a.Snapshot.Category != "DomainAuthenticated")
 		enable(controls[networkPrivateControl], a.Snapshot.Category == "Public")
 		setText(controls[networkDescriptionControl], a.Description)
-		setText(controls[networkCurrentControl], hostNetworkSummary(w.lang, a))
+		summary := hostNetworkSummary(w.lang, a)
+		form.positionCurrentAddress(summary)
+		setText(controls[networkCurrentControl], summary)
 		address := hostNetworkDefaults(a).IPv4
 		if address == "" {
 			address = "—"
