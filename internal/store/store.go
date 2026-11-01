@@ -99,6 +99,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyRegistrationSourcesAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applySettingsApplicationAccessUpgrade(ctx, tx, "payment-methods-open-permission-v1", "applications.payment-methods.open"); err != nil {
+		return fail(err)
+	}
 	if err = applySettingsApplicationAccessUpgrade(ctx, tx, "notifications-open-permission-v1", "applications.notifications.open"); err != nil {
 		return fail(err)
 	}

@@ -122,11 +122,16 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		if err = saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
 			return nil, err
 		}
-		paymentMode, transferType := old["paymentMode"], old["transferType"]
-		if in.PaymentMode != nil {
-			paymentMode, transferType = *in.PaymentMode, in.TransferType
+		payment, err := one(ctx, tx, `SELECT v.id`+visitPaymentFields+` FROM visits v WHERE v.id=?`, id)
+		if err != nil {
+			return nil, err
 		}
-		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg, "paymentMode": old["paymentMode"], "transferType": old["transferType"]}, "after": map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes, "doctorNote": note, "paymentMode": paymentMode, "transferType": transferType}}); err != nil {
+		before := map[string]any{"visitType": old["visitType"], "priority": old["priority"], "requirements": old["requirements"], "registration": reg}
+		after := map[string]any{"visitType": in.VisitType, "priority": in.Priority, "requirements": required, "source": in.Source, "notes": in.Notes, "doctorNote": note}
+		for _, field := range []string{"paymentMode", "transferType", "paymentLabelAr", "paymentLabelEn"} {
+			before[field], after[field] = old[field], payment[field]
+		}
+		if err = s.history(ctx, tx, old["patientId"].(string), map[string]any{"action": "visit_registration", "visitId": id, "reason": in.Reason, "before": before, "after": after}); err != nil {
 			return nil, err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO visit_registration(visit_id,operating_day,source,notes) VALUES(?,?,?,?) ON CONFLICT(visit_id) DO UPDATE SET source=excluded.source,notes=excluded.notes`, id, reg["operatingDay"], in.Source, in.Notes); err != nil {

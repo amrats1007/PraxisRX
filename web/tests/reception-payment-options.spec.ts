@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
+import { defaultPaymentMethods } from "../src/payment-methods-model";
 
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -12,6 +13,7 @@ import {createRoot} from 'react-dom/client';
 import {RegistrationDialog} from './src/registration-dialog';
 import {AppContext} from './src/ui';
 import {ApplicationAccessProvider} from './src/application-access';
+import {PaymentMethodsProvider} from './src/payment-methods';
 import {dictionary} from './src/i18n';
 const drafts={current:{}};
 const patient={id:'child-a',name:'Synthetic child',dob:'2022-02-15',gender:'female',phone:'01000000001',version:1};
@@ -23,13 +25,13 @@ function Fixture(){
   const context={lang,t:k=>dictionary[lang][k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:()=>{}};
   window.seedUnknownGender=()=>{drafts.current['registration:patient-only:create']={key:'registration:patient-only:create',context:{},completedStages:[],versions:{},attempts:{},sections:{patient:{name:'Synthetic new child',dob:'2023-02-15',phone:'01000000002',gender:'unknown'}}}};
   window.seedLateReason=()=>{drafts.current['registration:patient:child-a']={key:'registration:patient:child-a',context:{patientId:patient.id,patientName:patient.name},completedStages:[],versions:{},attempts:{},sections:{arrival:{lateArrivalReason:'Stale reason from the former form'}}}};
-  return <AppContext.Provider value={context}><ApplicationAccessProvider>
+  return <AppContext.Provider value={context}><ApplicationAccessProvider><PaymentMethodsProvider>
     <button onClick={()=>{setNewPatient(false);setMode('arrival');setOpen(true)}}>Open arrival</button>
     <button onClick={()=>{setNewPatient(false);setMode('booking');setOpen(true)}}>Open booking</button>
     <button onClick={()=>{setNewPatient(true);setMode('arrival');setOpen(true)}}>Open patient registration</button>
     <output aria-label="Saved context">{saved?JSON.stringify(saved):''}</output>
     {open&&<RegistrationDialog clinic={clinic} patient={newPatient?undefined:patient} newPatient={newPatient} patientOnly={newPatient} initialMode={mode} onClose={()=>setOpen(false)} onSaved={value=>{setSaved(value);setOpen(false)}}/>}
-  </ApplicationAccessProvider></AppContext.Provider>
+  </PaymentMethodsProvider></ApplicationAccessProvider></AppContext.Provider>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
@@ -43,7 +45,7 @@ createRoot(document.getElementById('root')).render(<Fixture/>);`,
   write: false,
 }).outputFiles[0].text;
 
-async function fixture(page: Page, lang: "ar" | "en" = "en") {
+async function fixture(page: Page, lang: "ar" | "en" = "en", custom = false) {
   const writes: { path: string; body: any; key: string }[] = [];
   const requests: string[] = [];
   await page.clock.install({ time: new Date("2030-01-15T09:00:00Z") });
@@ -87,6 +89,30 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
         return route.fulfill({ json: { data } });
       }
       let data: any = [];
+      if (path.endsWith("/payment-methods"))
+        data = {
+          value: custom
+            ? {
+                methods: [
+                  {
+                    id: "card",
+                    nameAr: "بطاقة",
+                    nameEn: "Card",
+                    enabled: true,
+                    children: [
+                      {
+                        id: "visa",
+                        nameAr: "فيزا",
+                        nameEn: "Visa",
+                        enabled: true,
+                      },
+                    ],
+                  },
+                ],
+              }
+            : defaultPaymentMethods(),
+          version: 1,
+        };
       if (path.endsWith("/application-access"))
         data = openApplicationStates(["*"]);
       if (path.endsWith("/holidays/availability"))
@@ -119,7 +145,7 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
 }
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} registration offers cash and unpaid without retired transfers`, async ({
+  test(`${lang} registration offers managed methods and optional transfer child`, async ({
     page,
   }) => {
     const f = await fixture(page, lang);
@@ -136,14 +162,17 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       }),
     ).toHaveCount(0);
-    await expect(payment.locator("option")).toHaveCount(2);
-    await expect(payment.locator('option[value="transfer"]')).toHaveCount(0);
+    await expect(payment.locator("option")).toHaveCount(3);
+    await expect(payment.locator('option[value="transfer"]')).toHaveCount(1);
     const transfer = page.getByRole("combobox", {
-      name: lang === "ar" ? "نوع التحويل" : "Transfer type",
+      name: lang === "ar" ? "طريقة فرعية (اختياري)" : "Submethod (optional)",
       exact: true,
     });
     await expect(transfer).toHaveCount(0);
     await expect(payment).toBeEnabled();
+    await payment.selectOption("transfer");
+    await expect(transfer).toHaveValue("");
+    await transfer.selectOption("instapay");
     await payment.selectOption("later");
     await expect(payment).toHaveValue("later");
     await payment.selectOption("cash");
@@ -190,7 +219,7 @@ for (const mode of ["arrival", "booking"] as const)
   });
 
 for (const mode of ["arrival", "booking"] as const)
-  for (const method of ["cash"] as const)
+  for (const method of ["cash", "transfer"] as const)
     test(`${method} ${mode} saves only its payment choice and closes the dialog`, async ({
       page,
     }) => {
@@ -243,6 +272,43 @@ for (const mode of ["arrival", "booking"] as const)
         }),
       ).toHaveCount(0);
     });
+
+for (const mode of ["arrival", "booking"] as const)
+  test(`managed child ${mode} persists both selected IDs without a receipt`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, "en", true);
+    await page
+      .getByRole("button", {
+        name: mode === "arrival" ? "Open arrival" : "Open booking",
+        exact: true,
+      })
+      .click();
+    const payment = page.getByRole("combobox", {
+      name: "Payment treatment",
+      exact: true,
+    });
+    await expect(payment).toBeEnabled();
+    await payment.selectOption("card");
+    await page
+      .getByRole("combobox", { name: "Submethod (optional)", exact: true })
+      .selectOption("visa");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0].body).toMatchObject({
+      paymentMode: "card",
+      transferType: "visa",
+    });
+    expect(f.writes[0].path).toBe(
+      `/api/v1/staff/${mode === "arrival" ? "visits" : "appointments"}`,
+    );
+    expect(
+      f.requests.some((request) =>
+        /\/payments(?:\/|$)|transfer-reports|\/register(?:\/|$)/.test(request),
+      ),
+    ).toBe(false);
+  });
 
 test("registration gender requires an explicit male or female choice even for a stale unknown draft", async ({
   page,

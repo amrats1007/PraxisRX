@@ -14,9 +14,18 @@ import (
 )
 
 func (a *App) ensureNotificationPolicy(ctx context.Context) error {
+	// New installations start with the five "All event types" overrides off.
+	// Keep the general defaults available for later opt-in and never replace a
+	// clinic's saved policy when initialization runs again.
+	policy := notifications.DefaultPolicy()
+	off := false
+	policy.Rules = []notifications.Rule{{
+		ID: "default-all-event-types", Scope: "all", Recipient: "everyone",
+		Enabled: &off, Bell: &off, Popup: &off, Sound: &off, IncludeOwn: &off,
+	}}
 	// The INSERT serializes with business commands, making the legacy boundary
 	// durable even when no recipient opens their bell until much later.
-	_, err := a.Engine.Exec(ctx, `INSERT OR IGNORE INTO notification_policy_versions(version,from_seq,policy,created_at) SELECT 1,COALESCE(MAX(seq),0)+1,?,? FROM outbox`, core.JSON(notifications.DefaultPolicy()), core.Time(a.Engine.Now()))
+	_, err := a.Engine.Exec(ctx, `INSERT OR IGNORE INTO notification_policy_versions(version,from_seq,policy,created_at) SELECT 1,COALESCE(MAX(seq),0)+1,?,? FROM outbox`, core.JSON(policy), core.Time(a.Engine.Now()))
 	if err != nil {
 		return err
 	}

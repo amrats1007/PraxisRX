@@ -26,9 +26,9 @@ func TestPermissionFreeMessagingKeepsMembershipAndClinicalBoundaries(t *testing.
 	family := fileJSON(t, a, doctor, "POST", "/api/v1/staff/chat", "family-thread", `{"title":"Family conversation","patientId":"child","guardianId":"guardian","memberIds":["sender"]}`)
 	fileStatus(t, family, 200)
 	familyID := fileData(t, family)["id"].(string)
-	// Historical zero grants cannot disable the fixed guardian role or messaging.
+	// Optional guardian applications can be disabled while messaging stays available.
 	execFixture(t, a, "INSERT INTO system_roles(id,version) VALUES('guardian',7)")
-	fileStatus(t, fileJSON(t, a, doctor, "PUT", "/api/v1/staff/system-roles/guardian", "no-guardian-grants", `{"version":7,"levels":{}}`), 403)
+	fileStatus(t, fileJSON(t, a, doctor, "PUT", "/api/v1/staff/system-roles/guardian", "no-guardian-grants", `{"version":7,"levels":{}}`), 200)
 	fileStatus(t, fileJSON(t, a, parent, "POST", "/api/v1/guardian/chat/"+familyID+"/messages", "guardian-without-grants", `{"body":"Synthetic family message"}`), 200)
 	fileStatus(t, fileJSON(t, a, parent, "POST", "/api/v1/guardian/chat", "guardian-new-thread", `{"title":"New family conversation","patientId":"child","memberIds":["sender"]}`), 200)
 	execFixture(t, a, "DELETE FROM chat_members WHERE thread_id=? AND user_id='sender'", familyID)

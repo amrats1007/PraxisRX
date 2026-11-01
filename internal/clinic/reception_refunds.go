@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 )
 
@@ -28,6 +29,8 @@ type receptionRefundState struct {
 	SlotAt          string               `json:"slotAt"`
 	PaymentMode     string               `json:"paymentMode"`
 	TransferType    string               `json:"transferType"`
+	PaymentLabelAr  string               `json:"paymentLabelAr"`
+	PaymentLabelEn  string               `json:"paymentLabelEn"`
 	FeeMinor        int64                `json:"feeMinor"`
 	RefundedMinor   int64                `json:"refundedMinor"`
 	RefundableMinor int64                `json:"refundableMinor"`
@@ -43,9 +46,9 @@ func readReceptionRefund(ctx context.Context, q queryer, kind, id string) (recep
 	var err error
 	switch kind {
 	case "visits":
-		err = q.QueryRowContext(ctx, `SELECT COALESCE(v.appointment_id,''),v.id,v.patient_id,p.name,n.number,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),v.status,v.arrived_at,COALESCE(a.price_minor,0),COALESCE(pc.payment_mode,''),COALESCE(pc.transfer_type,''),v.version,COALESCE(a.version,0) FROM visits v JOIN patients p ON p.id=v.patient_id JOIN patient_numbers n ON n.patient_id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointment_payment_choices pc ON pc.appointment_id=a.id WHERE v.id=?`, id).Scan(&out.AppointmentID, &out.VisitID, &out.PatientID, &out.PatientName, &out.PatientNumber, &out.VisitType, &out.Priority, &out.Source, &out.Status, &out.SlotAt, &out.FeeMinor, &out.PaymentMode, &out.TransferType, &version, &appointmentVersion)
+		err = q.QueryRowContext(ctx, `SELECT COALESCE(v.appointment_id,''),v.id,v.patient_id,p.name,n.number,v.visit_type,v.priority,COALESCE(reg.source,a.source,'walk-in'),v.status,v.arrived_at,COALESCE(a.price_minor,0),COALESCE(pc.payment_mode,''),COALESCE(pc.transfer_type,''),COALESCE(pc.payment_label_ar,''),COALESCE(pc.payment_label_en,''),v.version,COALESCE(a.version,0) FROM visits v JOIN patients p ON p.id=v.patient_id JOIN patient_numbers n ON n.patient_id=p.id LEFT JOIN appointments a ON a.id=v.appointment_id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointment_payment_choices pc ON pc.appointment_id=a.id WHERE v.id=?`, id).Scan(&out.AppointmentID, &out.VisitID, &out.PatientID, &out.PatientName, &out.PatientNumber, &out.VisitType, &out.Priority, &out.Source, &out.Status, &out.SlotAt, &out.FeeMinor, &out.PaymentMode, &out.TransferType, &out.PaymentLabelAr, &out.PaymentLabelEn, &version, &appointmentVersion)
 	case "appointments":
-		err = q.QueryRowContext(ctx, `SELECT a.id,COALESCE(v.id,''),a.patient_id,p.name,n.number,a.visit_type,COALESCE(v.priority,a.priority),COALESCE(reg.source,a.source),COALESCE(v.status,a.status),CASE WHEN a.start_at<>'' THEN a.start_at ELSE a.created_at END,a.price_minor,COALESCE(pc.payment_mode,''),COALESCE(pc.transfer_type,''),COALESCE(v.version,0),a.version FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN patient_numbers n ON n.patient_id=p.id LEFT JOIN visits v ON v.appointment_id=a.id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointment_payment_choices pc ON pc.appointment_id=a.id WHERE a.id=?`, id).Scan(&out.AppointmentID, &out.VisitID, &out.PatientID, &out.PatientName, &out.PatientNumber, &out.VisitType, &out.Priority, &out.Source, &out.Status, &out.SlotAt, &out.FeeMinor, &out.PaymentMode, &out.TransferType, &version, &appointmentVersion)
+		err = q.QueryRowContext(ctx, `SELECT a.id,COALESCE(v.id,''),a.patient_id,p.name,n.number,a.visit_type,COALESCE(v.priority,a.priority),COALESCE(reg.source,a.source),COALESCE(v.status,a.status),CASE WHEN a.start_at<>'' THEN a.start_at ELSE a.created_at END,a.price_minor,COALESCE(pc.payment_mode,''),COALESCE(pc.transfer_type,''),COALESCE(pc.payment_label_ar,''),COALESCE(pc.payment_label_en,''),COALESCE(v.version,0),a.version FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN patient_numbers n ON n.patient_id=p.id LEFT JOIN visits v ON v.appointment_id=a.id LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN appointment_payment_choices pc ON pc.appointment_id=a.id WHERE a.id=?`, id).Scan(&out.AppointmentID, &out.VisitID, &out.PatientID, &out.PatientName, &out.PatientNumber, &out.VisitType, &out.Priority, &out.Source, &out.Status, &out.SlotAt, &out.FeeMinor, &out.PaymentMode, &out.TransferType, &out.PaymentLabelAr, &out.PaymentLabelEn, &version, &appointmentVersion)
 	default:
 		return out, core.E("not_found", 404)
 	}
@@ -69,13 +72,14 @@ func readReceptionRefund(ctx context.Context, q queryer, kind, id string) (recep
 	// The first refund fixes the original paid fee; subsequent fee edits cannot
 	// replenish a refunded balance.
 	var originalFee int64
-	var originalMode, originalTransfer string
-	err = q.QueryRowContext(ctx, `SELECT fee_minor,payment_mode,transfer_type FROM reception_refunds WHERE scope_id=? ORDER BY created_at,id LIMIT 1`, out.ScopeID).Scan(&originalFee, &originalMode, &originalTransfer)
+	var originalMode, originalTransfer, originalLabelAr, originalLabelEn string
+	err = q.QueryRowContext(ctx, `SELECT fee_minor,payment_mode,transfer_type,payment_label_ar,payment_label_en FROM reception_refunds WHERE scope_id=? ORDER BY created_at,id LIMIT 1`, out.ScopeID).Scan(&originalFee, &originalMode, &originalTransfer, &originalLabelAr, &originalLabelEn)
 	hasOriginalFee := err == nil
 	if err == nil {
 		out.FeeMinor = originalFee
 		if out.PaymentMode == "" {
 			out.PaymentMode, out.TransferType = originalMode, originalTransfer
+			out.PaymentLabelAr, out.PaymentLabelEn = originalLabelAr, originalLabelEn
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return out, err
@@ -136,14 +140,14 @@ func readReceptionRefund(ctx context.Context, q queryer, kind, id string) (recep
 				}
 			}
 		}
-	} else if out.PaymentMode != "cash" && out.PaymentMode != "transfer" {
+	} else if !config.IsPaidRegistrationChoice(out.PaymentMode) {
 		out.RefundableMinor = 0
 	}
-	out.Refunds, err = rows(ctx, q, `SELECT id,kind,amount_minor,payment_mode,transfer_type,reason,created_at,'executed' AS status FROM reception_refunds WHERE scope_id=? ORDER BY created_at DESC,id DESC LIMIT 200`, out.ScopeID)
+	out.Refunds, err = rows(ctx, q, `SELECT id,kind,amount_minor,payment_mode,transfer_type,payment_label_ar,payment_label_en,reason,created_at,'executed' AS status FROM reception_refunds WHERE scope_id=? ORDER BY created_at DESC,id DESC LIMIT 200`, out.ScopeID)
 	if err != nil {
 		return out, err
 	}
-	hash := sha256.Sum256([]byte(core.JSON([]any{out.ScopeID, version, appointmentVersion, out.FeeMinor, out.PaymentMode, out.TransferType, out.RefundedMinor, out.RefundableMinor, out.Payments})))
+	hash := sha256.Sum256([]byte(core.JSON([]any{out.ScopeID, version, appointmentVersion, out.FeeMinor, out.PaymentMode, out.TransferType, out.PaymentLabelAr, out.PaymentLabelEn, out.RefundedMinor, out.RefundableMinor, out.Payments})))
 	out.Snapshot = hex.EncodeToString(hash[:])
 	return out, nil
 }
@@ -157,7 +161,7 @@ func (s *Service) receptionRefundOptions(w http.ResponseWriter, r *http.Request)
 	defer tx.Rollback()
 	out, err := readReceptionRefund(r.Context(), tx, r.PathValue("kind"), r.PathValue("id"))
 	if err == nil && r.URL.Query().Get("refundId") != "" {
-		out.Refunds, err = rows(r.Context(), tx, `SELECT id,kind,amount_minor,payment_mode,transfer_type,reason,created_at,'executed' AS status FROM reception_refunds WHERE scope_id=? AND id=?`, out.ScopeID, r.URL.Query().Get("refundId"))
+		out.Refunds, err = rows(r.Context(), tx, `SELECT id,kind,amount_minor,payment_mode,transfer_type,payment_label_ar,payment_label_en,reason,created_at,'executed' AS status FROM reception_refunds WHERE scope_id=? AND id=?`, out.ScopeID, r.URL.Query().Get("refundId"))
 	}
 	core.Handle(w, r, out, err)
 }
@@ -259,7 +263,7 @@ func (s *Service) executeReceptionRefund(w http.ResponseWriter, r *http.Request)
 				return nil, core.E("refund_exceeds_payment", 409)
 			}
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO reception_refunds(id,scope_id,appointment_id,visit_id,patient_id,fee_minor,payment_mode,transfer_type,kind,amount_minor,ledger_minor,reason,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, group, options.ScopeID, nullable(options.AppointmentID), nullable(options.VisitID), options.PatientID, options.FeeMinor, options.PaymentMode, options.TransferType, in.Kind, in.AmountMinor, ledgerMinor, in.Reason, actor, s.stamp())
+		_, err = tx.ExecContext(ctx, `INSERT INTO reception_refunds(id,scope_id,appointment_id,visit_id,patient_id,fee_minor,payment_mode,transfer_type,payment_label_ar,payment_label_en,kind,amount_minor,ledger_minor,reason,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, group, options.ScopeID, nullable(options.AppointmentID), nullable(options.VisitID), options.PatientID, options.FeeMinor, options.PaymentMode, options.TransferType, options.PaymentLabelAr, options.PaymentLabelEn, in.Kind, in.AmountMinor, ledgerMinor, in.Reason, actor, s.stamp())
 		return map[string]any{"id": group, "appointmentId": options.AppointmentID, "visitId": options.VisitID, "patientId": options.PatientID, "amountMinor": in.AmountMinor, "status": "executed"}, err
 	})
 }

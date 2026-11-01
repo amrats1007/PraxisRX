@@ -19,7 +19,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".reception-home")).toBeVisible();
     await expect(
       page.locator(".reception-home .reception-app-cards button"),
-    ).toHaveCount(5);
+    ).toHaveCount(6);
     await expect(
       page.locator(".reception-home .reception-app-cards").getByRole("button", {
         name: ar ? "طلبات الحجز" : "Booking requests",

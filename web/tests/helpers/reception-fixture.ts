@@ -2,6 +2,7 @@ import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { openApplicationStates } from "./application-access-fixture";
 import { allAllowedHolidayAvailability } from "./holiday-availability-fixture";
 import { defaultRegistrationSources } from "../../src/registration-sources-model";
+import { defaultPaymentMethods } from "../../src/payment-methods-model";
 export const defaultIntakeSettings = {
   fields: [
     {
@@ -171,6 +172,8 @@ export async function receptionFixture(
       data = openApplicationStates(permissions);
     else if (path.endsWith("/registration-sources"))
       data = { value: defaultRegistrationSources(), version: 0 };
+    else if (path.endsWith("/payment-methods"))
+      data = { value: defaultPaymentMethods(), version: 0 };
     else if (path.endsWith("/setup"))
       data = { required: false, development: true };
     else if (path.endsWith("/public/clinic"))

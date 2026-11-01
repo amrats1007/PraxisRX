@@ -1,3 +1,4 @@
+import { displayLocale } from "./i18n";
 import { emptyDataText } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -16,7 +17,6 @@ import {
 } from "lucide-react";
 import { download, list, type Row } from "./api";
 import { day, date, money, State, useApp, useResource } from "./ui";
-import { displayLocale } from "./i18n";
 import Modal from "./modal";
 import { PatientName } from "./patient-name";
 import { PageHeading } from "./page-heading";
@@ -118,17 +118,32 @@ export function DoctorCollections({
     })[value] ||
     value ||
     "—";
-  const methodName = (value: string) =>
-    ({
-      cash: text("نقدي", "Cash"),
-      transfer: text("تحويل إلكتروني", "Transfer"),
-      instapay: text("إنستاباي", "InstaPay"),
-      wallet: text("محفظة إلكترونية", "E-wallet"),
-      later: text("لم يُدفع", "Unpaid"),
-      mixed: text("أكثر من طريقة", "Mixed"),
-    })[value] ||
-    value ||
-    text("غير مسجل", "Not recorded");
+  const methodName = (value: string, row?: Row) => {
+    const recorded =
+      row ||
+      [
+        ...(report?.visits || []),
+        ...(report?.refunds || []),
+        ...(report?.movements || []),
+      ].find(
+        (item) =>
+          (item.paymentMethod || item.transferType || item.method) === value,
+      );
+    const snapshot = recorded?.[ar ? "paymentLabelAr" : "paymentLabelEn"];
+    if (snapshot) return String(snapshot);
+    return (
+      {
+        cash: text("نقدي", "Cash"),
+        transfer: text("تحويل إلكتروني", "Transfer"),
+        instapay: text("إنستاباي", "InstaPay"),
+        wallet: text("محفظة إلكترونية", "E-wallet"),
+        later: text("لم يُدفع", "Unpaid"),
+        mixed: text("أكثر من طريقة", "Mixed"),
+      }[value] ||
+      value ||
+      text("غير مسجل", "Not recorded")
+    );
+  };
   const basisName = (value: string) =>
     ({
       registration: text("التسجيل في الاستقبال", "Reception registration"),
@@ -234,7 +249,7 @@ export function DoctorCollections({
             date(r.occurredAt, lang),
             r.patientName,
             money(r.amountMinor, lang),
-            methodName(r.paymentMethod || r.transferType || r.method),
+            methodName(r.paymentMethod || r.transferType || r.method, r),
             basisName(r.source),
             r.actorName,
             r.reason || r.reference,
@@ -249,7 +264,7 @@ export function DoctorCollections({
             money(r.paidMinor, lang),
             money(r.refundedMinor, lang),
             money(r.unpaidMinor, lang),
-            methodName(r.paymentMethod),
+            methodName(r.paymentMethod, r),
           ]);
     const context = [
       filters.search,
@@ -891,6 +906,7 @@ export function DoctorCollections({
                           <td>
                             {methodName(
                               r.paymentMethod || r.transferType || r.method,
+                              r,
                             )}
                           </td>
                           <td>
@@ -949,7 +965,7 @@ export function DoctorCollections({
                           >
                             {r.unpaidMinor ? money(r.unpaidMinor, lang) : "—"}
                           </td>
-                          <td>{methodName(r.paymentMethod)}</td>
+                          <td>{methodName(r.paymentMethod, r)}</td>
                           <td className="collections-row-action">
                             <button
                               type="button"
@@ -1022,7 +1038,7 @@ export function DoctorCollections({
               [text("الحالة", "Status"), statusName(selected.status)],
               [
                 text("طريقة الدفع", "Payment method"),
-                methodName(selected.paymentMethod),
+                methodName(selected.paymentMethod, selected),
               ],
               [
                 text("مصدر حالة الدفع", "Payment basis"),

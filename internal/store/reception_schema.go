@@ -17,6 +17,9 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []strin
 	if _, err := tx.ExecContext(ctx, receptionSchema); err != nil {
 		return err
 	}
+	if err := applyPaymentMethodChoices(ctx, tx); err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM patients WHERE id NOT IN (SELECT patient_id FROM patient_search_terms)`)
 	if err != nil {
 		return err

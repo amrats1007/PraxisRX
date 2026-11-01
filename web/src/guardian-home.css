@@ -1,6 +1,6 @@
 .guardian-home {
   display: grid;
-  gap: 24px;
+  gap: 20px;
 }
 .guardian-welcome {
   position: relative;
@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 28px;
-  padding: 32px 36px;
+  padding: 24px 28px;
   border: 1px solid var(--border);
   border-radius: 20px;
   background: linear-gradient(120deg, var(--surface), var(--teal-soft));
@@ -34,17 +34,22 @@
   overflow-wrap: anywhere;
 }
 .guardian-welcome p {
-  margin: 0 0 22px;
+  margin: 0 0 16px;
   max-width: 600px;
   color: var(--muted);
 }
 .guardian-welcome button {
   min-height: 44px;
 }
+.guardian-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .guardian-welcome-art {
   position: relative;
-  width: 156px;
-  height: 148px;
+  width: 132px;
+  height: 128px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -177,8 +182,8 @@
   font-size: var(--font-size-action);
   min-height: 42px;
   padding: 7px 10px;
-  flex: 1;
-  white-space: nowrap;
+  flex: 1 1 120px;
+  white-space: normal;
 }
 .guardian-pending {
   margin-top: 24px;
@@ -279,7 +284,7 @@
 }
 .guardian-shortcuts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .guardian-home .guardian-shortcut {

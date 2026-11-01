@@ -41,6 +41,8 @@ export function ClinicalSummaryValue({
   const [overflow, setOverflow] = useState(false);
   const [opened, setOpened] = useState(false);
   const id = useId();
+  const empty = !children && isEmptyDataText(text);
+  const showDetails = !empty && (forceDetails || overflow);
   useLayoutEffect(() => {
     const node = preview.current!;
     const container = node.parentElement!;
@@ -66,17 +68,15 @@ export function ClinicalSummaryValue({
       <p
         ref={preview}
         className="clinical-summary-preview"
-        data-empty-state={
-          !children && isEmptyDataText(text) ? "compact" : undefined
-        }
+        data-empty-state={empty ? "compact" : undefined}
         dir={children ? undefined : "auto"}
         {...(!children ? emptyValueProps(text, lang) : {})}
       >
         {children || text}
       </p>
-      {(forceDetails || overflow || actions) && (
+      {(showDetails || actions) && (
         <div className="clinical-summary-actions">
-          {(forceDetails || overflow) && (
+          {showDetails && (
             <button
               type="button"
               className="clinical-overview-link clinical-summary-view"

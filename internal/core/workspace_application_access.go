@@ -24,6 +24,7 @@ func ApplicationScopeCatalog() []ApplicationScopeDefinition {
 		{"doctor/chat", append([]string{}, chat...)},
 		{"reception/reception", []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "payments", "charges", "refunds", "chat"}},
 		{"reception/booking-requests", []string{"patients", "guardians", "appointments", "visits", "intake"}},
+		{"reception/guardian-portal", append([]string{}, patients...)},
 		{"reception/patients", append([]string{}, patients...)},
 		{"reception/patient-file", append([]string{}, files...)},
 		{"reception/patient-merge", []string{"patients", "guardians"}},

@@ -1,3 +1,4 @@
+import { displayLocale } from "./i18n";
 import { emptyDataText } from "./i18n";
 import {
   ArrowLeft,
@@ -17,7 +18,6 @@ import {
 import { children, field, list, type Row } from "./api";
 import { ClinicContactDetails } from "./clinic-presentation";
 import { Badge, Card, day, State, useApp, useResource } from "./ui";
-import { displayLocale } from "./i18n";
 import {
   AppointmentSchedule,
   compareAppointmentSchedule,
@@ -49,7 +49,9 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
     canBook ? "/guardian/booking-requests?status=pending&limit=25" : null,
   );
   const linked = children(childResource.data);
-  const requests = list(childResource.data?.requests);
+  const requests = list(childResource.data?.requests).filter(
+    (request) => field(request, "status", "pending") === "pending",
+  );
   const today = list(appointments.data)
     .slice()
     .sort(compareAppointmentSchedule);
@@ -90,13 +92,21 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
               ? "تابع خدمات العيادة المتاحة لحسابك وتواصل مع فريق العيادة للمساعدة."
               : "Access the clinic services available to your account and contact the clinic team for help."}
           </p>
-          {canBook && (
-            <button className="primary" onClick={() => go("appointments")}>
-              <CalendarDays size={19} aria-hidden="true" />
-              {arabic ? "حجز موعد" : "Book an appointment"}
-              <Arrow size={17} aria-hidden="true" />
-            </button>
-          )}
+          <div className="guardian-welcome-actions">
+            {canBook && (
+              <button className="primary" onClick={() => go("appointments")}>
+                <CalendarDays size={19} aria-hidden="true" />
+                {arabic ? "حجز موعد" : "Book an appointment"}
+                <Arrow size={17} aria-hidden="true" />
+              </button>
+            )}
+            {canManageChildren && (
+              <button onClick={() => go("children")}>
+                <Users size={18} aria-hidden="true" />
+                {arabic ? "المرضى وطلبات الإضافة" : "Patients and requests"}
+              </button>
+            )}
+          </div>
         </div>
         <div className="guardian-welcome-art" aria-hidden="true">
           <div>
@@ -186,6 +196,19 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               {arabic ? "الحسابات" : "Payments"}
                             </button>
                           )}
+                          {canReadDocuments && (
+                            <button
+                              aria-label={
+                                arabic
+                                  ? `المستندات للمريض ${child.name}`
+                                  : `Documents for ${child.name}`
+                              }
+                              onClick={() => go("documents", child)}
+                            >
+                              <FileText size={17} aria-hidden="true" />
+                              {arabic ? "المستندات" : "Documents"}
+                            </button>
+                          )}
                           {canBook && (
                             <button
                               aria-label={
@@ -197,6 +220,19 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                             >
                               <CalendarDays size={17} aria-hidden="true" />
                               {arabic ? "حجز موعد" : "Book"}
+                            </button>
+                          )}
+                          {canChat && (
+                            <button
+                              aria-label={
+                                arabic
+                                  ? `محادثة عن المريض ${child.name}`
+                                  : `Message about ${child.name}`
+                              }
+                              onClick={() => go("chat", child)}
+                            >
+                              <MessageCircle size={17} aria-hidden="true" />
+                              {arabic ? "محادثة" : "Message"}
                             </button>
                           )}
                         </div>

@@ -30,6 +30,10 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
       "طلبات متابعة الطبيب وبوابة ولي الأمر",
       "Doctor follow-up and guardian portal requests",
     ],
+    "guardian-portal": [
+      "ربط أولياء الأمور وطلبات تسجيل الأطفال وإدارة الدخول",
+      "Guardian links, child registration and account access",
+    ],
     "patient-file": [
       "بيانات المريض وزياراته وسجلاته",
       "Patient details, visits and records",

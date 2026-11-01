@@ -11,6 +11,7 @@ import { EncounterRecordBody } from "./encounter-record-body";
 import { examinationLabel, examinationAnswer } from "./examination-values";
 import { vaccinationDoseUnitLabel } from "./vaccination-model";
 import { medicineName, medicineDoseText } from "./prescription-labels";
+import { PrescriptionRequestedTests } from "./prescription-requested-tests";
 import "./prescription-record-body.css";
 export function PatientRecordBody({
   record,
@@ -89,6 +90,7 @@ export function PatientRecordBody({
             },
           ]}
         />
+        <PrescriptionRequestedTests record={record} />
         <dl className="prescription-instructions">
           <dt>{t("instructions")}</dt>
           <dd dir="auto" {...emptyValueProps(body.instructions, lang)}>

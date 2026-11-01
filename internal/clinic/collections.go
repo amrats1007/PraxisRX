@@ -9,15 +9,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/identity"
 )
 
 // One read-only snapshot. Registration choices are not receipts; the two bases
 // remain separate. Refunds backed by ledger rows appear once, by request group.
-const collectionRefundsSQL = `SELECT r.id,r.scope_id,COALESCE(r.visit_id,v.id,'') AS visit_id,r.patient_id,r.amount_minor,r.payment_mode AS method,r.transfer_type,r.reason,r.actor_id,r.created_at AS occurred_at,'registration' AS source
+const collectionRefundsSQL = `SELECT r.id,r.scope_id,COALESCE(r.visit_id,v.id,'') AS visit_id,r.patient_id,r.amount_minor,r.payment_mode AS method,r.transfer_type,r.reason,r.actor_id,r.created_at AS occurred_at,'registration' AS source,r.payment_label_ar,r.payment_label_en
  FROM reception_refunds r LEFT JOIN visits v ON v.appointment_id=r.appointment_id
- UNION ALL SELECT r.id,COALESCE(v.appointment_id,r.visit_id,''),COALESCE(r.visit_id,''),p.patient_id,r.amount_minor,p.method,'',r.reason,COALESCE(r.executed_by,r.requested_by),r.executed_at,'ledger'
+ UNION ALL SELECT r.id,COALESCE(v.appointment_id,r.visit_id,''),COALESCE(r.visit_id,''),p.patient_id,r.amount_minor,p.method,'',r.reason,COALESCE(r.executed_by,r.requested_by),r.executed_at,'ledger','',''
  FROM refunds r JOIN payments p ON p.id=r.payment_id LEFT JOIN visits v ON v.id=r.visit_id
  WHERE r.status='executed' AND NOT EXISTS(SELECT 1 FROM reception_refunds x WHERE x.id=r.request_group_id)`
 
@@ -26,7 +27,7 @@ const collectionRefundsSQL = `SELECT r.id,r.scope_id,COALESCE(r.visit_id,v.id,''
 // to visit balances; the original refund remains one full period movement.
 const collectionIdentity = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id), returned AS (` + collectionRefundsSQL + `), visit_returns AS (
  SELECT r.*,r.id AS refund_id FROM returned r WHERE r.scope_id<>''
- UNION ALL SELECT r.id||':visit:'||v.id,COALESCE(v.appointment_id,v.id),v.id,r.patient_id,-SUM(a.amount_minor),r.method,r.transfer_type,r.reason,r.actor_id,r.occurred_at,r.source,r.id
+ UNION ALL SELECT r.id||':visit:'||v.id,COALESCE(v.appointment_id,v.id),v.id,r.patient_id,-SUM(a.amount_minor),r.method,r.transfer_type,r.reason,r.actor_id,r.occurred_at,r.source,r.payment_label_ar,r.payment_label_en,r.id
  FROM returned r JOIN refunds original ON original.id=r.id
  JOIN payment_allocations a ON a.payment_id=original.payment_id AND a.amount_minor<0 AND a.reason='Refund '||r.id||': '||r.reason
  JOIN charges c ON c.id=a.charge_id AND c.original_id IS NULL AND c.description='consultation'
@@ -102,6 +103,7 @@ func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map
 	visits, err := rows(ctx, tx, collectionIdentity+`SELECT v.id,COALESCE(v.appointment_id,v.id) AS scope_id,f.root_id AS patient_id,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,
  v.arrived_at,v.visit_type,v.status,v.priority,COALESCE(reg.source,a.source,'walk-in') AS source,
  COALESCE(pc.payment_mode,'') AS payment_mode,COALESCE(pc.transfer_type,'') AS transfer_type,
+ COALESCE(pc.payment_label_ar,'') AS payment_label_ar,COALESCE(pc.payment_label_en,'') AS payment_label_en,
  CASE WHEN pc.payment_mode IS NULL AND c.id IS NOT NULL THEN max(0,c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0))
  ELSE COALESCE((SELECT fee_minor FROM reception_refunds x WHERE x.scope_id=COALESCE(v.appointment_id,v.id) ORDER BY x.created_at,x.id LIMIT 1),a.price_minor,c.amount_minor,0) END AS fee_minor,
  CASE WHEN a.id IS NOT NULL OR c.id IS NOT NULL OR EXISTS(SELECT 1 FROM reception_refunds x WHERE x.scope_id=COALESCE(v.appointment_id,v.id)) THEN 1 ELSE 0 END AS fee_known,
@@ -130,7 +132,7 @@ func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map
 		method := collectionText(v, "paymentMode")
 		if method != "" {
 			basis = "registration"
-			if method == "cash" || method == "transfer" {
+			if config.IsPaidRegistrationChoice(method) {
 				paid = max(fee, refunded)
 			}
 		} else if collectionInt(v, "hasLedger") == 1 {
@@ -141,7 +143,7 @@ func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map
 				method = "mixed"
 			}
 		}
-		if method == "transfer" && collectionText(v, "transferType") != "" {
+		if collectionText(v, "transferType") != "" {
 			method = collectionText(v, "transferType")
 		}
 		unpaid := max(int64(0), fee-paid)
@@ -188,8 +190,8 @@ func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map
 		}
 	}
 	movements, err := rows(ctx, tx, collectionIdentity+`, movements AS (
- SELECT p.id,p.patient_id,COALESCE(p.visit_id,'') AS visit_id,p.amount_minor,p.method,'' AS transfer_type,p.reference,'' AS reason,p.actor_id,p.created_at AS occurred_at,'receipt' AS kind,'ledger' AS source FROM payments p
- UNION ALL SELECT id,patient_id,visit_id,-amount_minor,method,transfer_type,'',reason,actor_id,occurred_at,'refund',source FROM returned
+ SELECT p.id,p.patient_id,COALESCE(p.visit_id,'') AS visit_id,p.amount_minor,p.method,'' AS transfer_type,p.reference,'' AS reason,p.actor_id,p.created_at AS occurred_at,'receipt' AS kind,'ledger' AS source,'' AS payment_label_ar,'' AS payment_label_en FROM payments p
+ UNION ALL SELECT id,patient_id,visit_id,-amount_minor,method,transfer_type,'',reason,actor_id,occurred_at,'refund',source,payment_label_ar,payment_label_en FROM returned
  ) SELECT m.*,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,COALESCE(u.name,'') AS actor_name,COALESCE(v.visit_type,'') AS visit_type,COALESCE(v.status,'') AS status
  FROM movements m JOIN family f ON f.id=m.patient_id JOIN patients p ON p.id=f.root_id LEFT JOIN patient_numbers n ON n.patient_id=p.id LEFT JOIN users u ON u.id=m.actor_id LEFT JOIN visits v ON v.id=m.visit_id
  WHERE substr(m.occurred_at,1,19)>=substr(?,1,19) AND substr(m.occurred_at,1,19)<substr(?,1,19) ORDER BY m.occurred_at DESC,m.id DESC LIMIT 10001`, a, b)
@@ -203,7 +205,7 @@ func (s *Service) collectionSnapshot(ctx context.Context, query url.Values) (map
 	receiptTotal, refundTotal, registrationRefundTotal := int64(0), int64(0), int64(0)
 	for _, m := range movements {
 		method := collectionText(m, "method")
-		if method == "transfer" && collectionText(m, "transferType") != "" {
+		if collectionText(m, "transferType") != "" {
 			method = collectionText(m, "transferType")
 		}
 		m["paymentMethod"] = method

@@ -402,12 +402,10 @@ test("new guardian sees an actionable child verification state", async ({
     .getByRole("button", { name: "Request patient registration", exact: true })
     .click();
   await expect(page).toHaveURL(/\/guardian\/children$/);
-  await expect(
-    page.getByRole("heading", {
-      name: "Request patient registration",
-      exact: true,
-    }),
-  ).toBeVisible();
+  const registration = page.locator(".guardian-child-registration > summary");
+  await expect(registration).toBeVisible();
+  await registration.click();
+  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
 });
 
 test("guardian home offers continued child results without claiming a complete count", async ({

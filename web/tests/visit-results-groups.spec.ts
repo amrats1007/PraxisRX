@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 test.use({ serviceWorkers: "block" });
 const script = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{VisitResults}from'./src/visit-results';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';import Modal from './src/modal';
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{VisitResults}from'./src/visit-results';import{AppContext}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';import Modal from './src/modal';import{observePlaceholderAlignment}from'./src/placeholder-alignment';observePlaceholderAlignment();
 const drafts={current:{}};window.notices=[];function Fixture(){const lang=document.documentElement.lang;const[visitId,setVisitId]=useState('current');window.changeResultVisit=setVisitId;const[refresh,setRefresh]=useState(0);window.reloadTests=()=>setRefresh(x=>x+1);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'operator',portal:'staff',permissions:window.testPermissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},notify:message=>window.notices.push(message),changed:()=>setRefresh(x=>x+1)}}><ApplicationAccessProvider><Modal title={lang==='ar'?'نتائج الفحوصات':'Test results'} closeLabel="Close" onClose={()=>{}}><VisitResults key={visitId} patientId="canonical" visitId={visitId} draftKey="results:canonical" compact/></Modal></ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -20,7 +20,11 @@ const drafts={current:{}};window.notices=[];function Fixture(){const lang=docume
 }).outputFiles[0].text;
 const styles = [
   "style.css",
+  "design-system.css",
+  "system-theme.css",
+  "placeholder-alignment.css",
   "modal.css",
+  "reception-dialogs.css",
   "clinical-investigations.css",
   "visit-results.css",
 ]
@@ -87,6 +91,7 @@ async function fixture(
     { ...base, id: "unlinked", name: "Unlinked test" },
   ];
   const writes: any[] = [];
+  const externalResults: any[] = [];
   let failOrderRead = false;
   const uploads = new Map<string, { id: string }>();
   const permissionsStates = openApplicationStates(permissions);
@@ -113,7 +118,15 @@ async function fixture(
       }
       if (req.method() === "GET")
         return route.fulfill({
-          json: { data: pathname.endsWith("/test-orders") ? orders : [] },
+          json: {
+            data: pathname.endsWith("/test-orders")
+              ? orders
+              : pathname.endsWith("/external-results")
+                ? externalResults
+                : externalResults.find((result) =>
+                    pathname.endsWith("/external-results/" + result.id),
+                  ) || [],
+          },
         });
       if (pathname.endsWith("/attachments")) {
         writes.push({
@@ -156,6 +169,18 @@ async function fixture(
         body,
         key: req.headers()["idempotency-key"],
       });
+      if (pathname.endsWith("/external-results")) {
+        const result = {
+          ...body,
+          id: "captured-external",
+          status: "captured",
+          recordId: "external-record",
+          version: 1,
+          attachmentIds: [],
+        };
+        externalResults.push(result);
+        return route.fulfill({ json: { data: result } });
+      }
       const order = orders.find((o) =>
         pathname.endsWith(`/test-orders/${o.id}/result`),
       );
@@ -181,6 +206,126 @@ async function fixture(
     },
   };
 }
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} reception external capture saves selected reports and cancels unsaved inputs like the doctor form`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
+    const { writes } = await fixture(page, lang);
+    await page.locator(".app-modal").evaluate((node) => {
+      node.id = "reception-preparation-dialog";
+    });
+    await page
+      .getByRole("tab", {
+        name: ar ? /فحوصات خارجية/ : /External test results/,
+      })
+      .click();
+    const capture = page.getByRole("button", {
+      name: ar ? "تسجيل نتيجة" : "Capture external result",
+      exact: true,
+    });
+    await capture.click();
+    const name = page.getByLabel(ar ? "اسم الفحص" : "Test name", {
+      exact: true,
+    });
+    const attachments = page.getByLabel(ar ? "مرفقات" : "Attachments", {
+      exact: true,
+    });
+    await expect(attachments).toBeEnabled();
+    await name.fill("Discard this result");
+    await attachments.setInputFiles({
+      name: "discard.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 discarded"),
+    });
+    const save = page.getByRole("button", {
+      name: ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    const cancel = save
+      .locator("..")
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true });
+    await cancel.click();
+    await expect(name).toHaveCount(0);
+    await expect(capture).toBeFocused();
+    expect(writes).toEqual([]);
+    await capture.click();
+    await expect(name).toHaveValue("");
+    expect(
+      await attachments.evaluate(
+        (node: HTMLInputElement) => node.files?.length,
+      ),
+    ).toBe(0);
+    await name.fill("External CBC");
+    await page
+      .getByRole("tabpanel", {
+        name: ar ? /فحوصات خارجية/ : /External test results/,
+      })
+      .getByLabel(ar ? "النتيجة" : "Result text", { exact: true })
+      .fill("Hb 12");
+    await attachments.setInputFiles([
+      {
+        name: "report.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 external report"),
+      },
+      {
+        name: "image.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("synthetic image"),
+      },
+    ]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.locator(".app-modal").screenshot({
+      path: test.info().outputPath(`external-capture-${lang}.png`),
+    });
+    await save.click();
+    await expect(name).toHaveCount(0);
+    await expect(page.locator(".external-result-card")).toContainText(
+      "External CBC",
+    );
+    expect(writes).toHaveLength(3);
+    expect(writes[0]).toMatchObject({
+      path: "/api/v1/staff/external-results",
+      body: {
+        patientId: "canonical",
+        visitId: "current",
+        name: "External CBC",
+        result: { text: "Hb 12" },
+      },
+    });
+    for (const upload of writes.slice(1)) {
+      expect(upload.path).toBe("/api/v1/staff/attachments");
+      expect(upload.body).toContain(
+        'name="externalResultId"\r\n\r\ncaptured-external',
+      );
+      expect(upload.body).toContain('name="patientId"\r\n\r\ncanonical');
+      expect(upload.body).not.toContain("discard.pdf");
+    }
+  });
+
+test("reception external capture allows text-only entry without upload permission", async ({
+  page,
+}) => {
+  const { writes } = await fixture(page, "en", ["results.create"]);
+  await page.getByRole("tab", { name: /External test results/ }).click();
+  await page
+    .getByRole("button", { name: "Capture external result", exact: true })
+    .click();
+  await expect(page.getByLabel("Attachments", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Test name", { exact: true }).fill("Text-only report");
+  await page.getByLabel("Result text", { exact: true }).fill("Normal");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Test name", { exact: true })).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body.result).toEqual({ text: "Normal" });
+});
 
 for (const lang of ["ar", "en"])
   test(`${lang} pending tests group by their original visit and reuse the doctor's entry layout`, async ({

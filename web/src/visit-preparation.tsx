@@ -197,9 +197,8 @@ export function VisitPreparation({
                   source: v.source,
                   notes: v.notes || "",
                   doctorNote: v.doctorNote ?? current.doctorNote ?? "",
-                  ...(v.paymentMode === "transfer"
-                    ? {}
-                    : { paymentMode: v.paymentMode }),
+                  paymentMode: v.paymentMode,
+                  ...(v.transferType ? { transferType: v.transferType } : {}),
                   reason: ar ? "تعديل بيانات الزيارة" : "Visit details updated",
                 };
               }}
@@ -256,7 +255,7 @@ export function VisitPreparation({
                   <CreditCard size={18} aria-hidden="true" />
                   {ar ? "بيانات الدفع" : "Payment details"}
                 </h3>
-                <RegistrationPaymentChoice draftKey={key} />
+                <RegistrationPaymentChoice draftKey={key} recorded={current} />
               </section>
               <section
                 className="reception-visit-edit-section reception-visit-edit-notes-grid wide"
@@ -412,7 +411,13 @@ export function VisitPreparation({
   );
 }
 
-function RegistrationPaymentChoice({ draftKey }: { draftKey: string }) {
+function RegistrationPaymentChoice({
+  draftKey,
+  recorded,
+}: {
+  draftKey: string;
+  recorded: Row;
+}) {
   const draft = usePreparationDraft(draftKey);
   const [, render] = useState(0);
   const fields = draft.sections.registration || {};
@@ -425,7 +430,10 @@ function RegistrationPaymentChoice({ draftKey }: { draftKey: string }) {
     <VisitPaymentChoice
       mode={fields.paymentMode || "later"}
       transferType={fields.transferType}
-      onModeChange={(paymentMode) => edit({ paymentMode })}
+      recorded={recorded}
+      onModeChange={(paymentMode, transferType) =>
+        edit({ paymentMode, transferType: transferType || "" })
+      }
     />
   );
 }

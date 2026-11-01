@@ -59,7 +59,7 @@ export function EncounterRecordBody({
         <div>
           <dt>{ar ? "التشخيص" : "Recorded diagnosis"}</dt>
           <dd
-            dir="auto"
+            dir={ar ? "rtl" : "ltr"}
             {...emptyValueProps(diagnosisParts.length ? "recorded" : "—", lang)}
           >
             {diagnosisIdentity}

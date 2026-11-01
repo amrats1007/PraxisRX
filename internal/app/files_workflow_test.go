@@ -247,6 +247,7 @@ func TestLabRevisionRetainsRestrictedAncestryAcrossDownloadAndAPI(t *testing.T) 
 
 func TestLabAttachmentNotifiesResultCaptureStaffAndBoundGuardian(t *testing.T) {
 	a, _, guardian := fileFixture(t)
+	enableFixtureNotifications(t, a)
 	capture := fileActor(t, a, "capture", "staff", []string{"results.capture"})
 	fileStatus(t, filePNG(t, a, guardian, "notify-lab", map[string]string{"testOrderId": "order"}), 200)
 	notified := fileJSON(t, a, capture, "GET", "/api/v1/staff/notifications", "", "")

@@ -14,7 +14,7 @@ import {
   type ReceptionRow,
   type ReceptionFilters,
 } from "./reception-model";
-import { visitPaymentLabel } from "./visit-payment-choice";
+import { isPaidVisitChoice, visitPaymentLabel } from "./visit-payment-choice";
 import { PatientName } from "./patient-name";
 import type { Row } from "./api";
 import type { ReactNode } from "react";
@@ -202,11 +202,7 @@ export function QueuePanel({
     <ReceptionPill
       className="reception-payment-method"
       Icon={CreditCard}
-      tone={
-        row.paymentMode === "cash" || row.paymentMode === "transfer"
-          ? "teal"
-          : "danger"
-      }
+      tone={isPaidVisitChoice(row) ? "teal" : "danger"}
       label={visitPaymentLabel(row, lang)}
     >
       {visitPaymentLabel(row, lang)}

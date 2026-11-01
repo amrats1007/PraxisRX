@@ -184,7 +184,7 @@ function RoleDetails({
   const { actor, lang } = useApp();
   const ar = lang === "ar";
   const [levels, setLevels] = useState(role.levels);
-  const fixedRole = role.id === "admin" || role.id === "guardian";
+  const fixedRole = role.id === "admin";
   const [applicationScopes, setApplicationScopes] = useState(() =>
     seedApplicationScopes(
       role.levels,
@@ -204,11 +204,15 @@ function RoleDetails({
   const mutable = useApplicationMutation("roles");
   const canEdit =
     mutable &&
+    (role.id !== "guardian" ||
+      (actor?.applicationLevels
+        ? (actor.applicationLevels.guardians || 0) >= 3
+        : hasOperation(actor, "guardians.manage"))) &&
     (actor?.applicationLevels
       ? (actor.applicationLevels.roles || 0) >= 3
       : hasOperation(actor, "users.manage"));
   const lock = useDataLock(
-    fixedRole
+    fixedRole || role.id === "guardian"
       ? null
       : {
           applicationId: "roles",
@@ -220,6 +224,23 @@ function RoleDetails({
   const RoleIcon =
     roleIcons[(role.baseRole || role.id) as keyof typeof roleIcons] || Users;
   const protectedRole = role.id === "admin" || guardian || role.protected;
+  const workspace = role.baseRole || role.id;
+  const workspaceLabel =
+    workspace === "doctor"
+      ? ar
+        ? "مساحة الطبيب"
+        : "Doctor workspace"
+      : workspace === "assistant"
+        ? ar
+          ? "مساحة الاستقبال"
+          : "Reception workspace"
+        : workspace === "guardian"
+          ? ar
+            ? "بوابة ولي الأمر"
+            : "Guardian portal"
+          : ar
+            ? "مساحة الإدارة"
+            : "Administration workspace";
   const inUse = role.inUse ?? role.assignedAccounts.length > 0;
   const canDelete =
     mutable &&
@@ -296,8 +317,8 @@ function RoleDetails({
         <p>
           {guardian
             ? ar
-              ? "صلاحيات ثابتة للاطلاع على بيانات الأطفال المرتبطين بالحساب."
-              : "Fixed read-only access to children linked to the account."
+              ? "حدد التطبيقات المتاحة لولي الأمر للاطلاع على بيانات الأطفال المرتبطين بالحساب."
+              : "Choose the guardian's available applications for children linked to the account."
             : fixedRole
               ? ar
                 ? "صلاحيات ثابتة بأعلى مستوى متاح لكل تطبيق."
@@ -307,6 +328,14 @@ function RoleDetails({
                 : "Choose available applications and access levels in each workspace."}
         </p>
       </div>
+      <div className="system-role-workspace-field">
+        <Field
+          name="roleWorkspace"
+          label={ar ? "مساحة العمل" : "Workspace"}
+          defaultValue={workspaceLabel}
+          readOnly
+        />
+      </div>
       <div ref={setPermissionToolbar} />
       {accountsOpen && (
         <Modal
@@ -314,36 +343,61 @@ function RoleDetails({
           className="system-role-accounts-dialog"
           title={`${accountsLabel}: ${ar ? role.nameAr : role.nameEn}`}
           titleIcon={<Users size={20} aria-hidden="true" />}
+          titleBadge={
+            <span className="system-role-accounts-total" aria-hidden="true">
+              <bdi>{role.assignedAccounts.length}</bdi>
+            </span>
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setAccountsOpen(false)}
         >
           {role.assignedAccounts.length ? (
-            <table className="system-role-accounts-table">
-              <thead>
-                <tr>
-                  <th scope="col">{ar ? "الاسم" : "Name"}</th>
-                  <th scope="col">{ar ? "اسم المستخدم" : "Username"}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {role.assignedAccounts.map((account) => (
-                  <tr key={account.id}>
-                    <td>
-                      <bdi>{account.name}</bdi>
-                    </td>
-                    <td>
-                      <bdi>{account.username}</bdi>
-                    </td>
+            <div className="system-role-accounts-list">
+              <table className="system-role-accounts-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{ar ? "الاسم" : "Name"}</th>
+                    <th scope="col">{ar ? "اسم المستخدم" : "Username"}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {role.assignedAccounts.map((account) => (
+                    <tr key={account.id}>
+                      <td>
+                        <span className="system-role-account-identity">
+                          <span
+                            className="system-role-account-avatar"
+                            aria-hidden="true"
+                          >
+                            <UserRound size={18} />
+                          </span>
+                          <bdi>{account.name}</bdi>
+                        </span>
+                      </td>
+                      <td>
+                        <bdi className="system-role-account-username" dir="ltr">
+                          {account.username}
+                        </bdi>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <p className="muted">
-              {ar
-                ? "لا توجد حسابات مرتبطة يمكنك عرضها."
-                : "No linked accounts are available to view."}
-            </p>
+            <div className="system-role-accounts-empty">
+              <span
+                className="system-role-accounts-empty-icon"
+                aria-hidden="true"
+              >
+                <Users size={28} />
+              </span>
+              <p className="muted">
+                {ar
+                  ? "لا توجد حسابات مرتبطة يمكنك عرضها."
+                  : "No linked accounts are available to view."}
+              </p>
+            </div>
           )}
         </Modal>
       )}
@@ -356,7 +410,9 @@ function RoleDetails({
           reset={false}
           minimumLevel={3}
           recordClosed={lock.state?.closed}
-          actionControls={<DataLockControl lock={lock} />}
+          actionControls={
+            guardian ? undefined : <DataLockControl lock={lock} />
+          }
           actionsTarget={actionsTarget}
           disabled={!canEdit || !lock.writable}
           onCancel={() => {

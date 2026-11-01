@@ -15,7 +15,7 @@ import { ReceptionEventTimeBadge } from "./reception-event-time";
 import { ReceptionPagination } from "./reception-pagination";
 import { useReceptionListReorder } from "./reception-list-reorder";
 import { displayLocale, westernDigits } from "./i18n";
-import { visitPaymentLabel } from "./visit-payment-choice";
+import { isPaidVisitChoice, visitPaymentLabel } from "./visit-payment-choice";
 import {
   UserCheck,
   RotateCcw,
@@ -416,11 +416,7 @@ export function AppointmentsPanel({
     <ReceptionPill
       className="reception-payment-method"
       Icon={CreditCard}
-      tone={
-        row.paymentMode === "cash" || row.paymentMode === "transfer"
-          ? "teal"
-          : "danger"
-      }
+      tone={isPaidVisitChoice(row) ? "teal" : "danger"}
       label={visitPaymentLabel(row, lang)}
     >
       {visitPaymentLabel(row, lang)}

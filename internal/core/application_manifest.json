@@ -32,6 +32,14 @@
     "administrationId": "registration-sources"
   },
   {
+    "id": "payment-methods",
+    "nameAr": "طرق الدفع",
+    "nameEn": "Payment methods",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "payment-methods"
+  },
+  {
     "id": "daily-capacity",
     "nameAr": "سعة الحجز اليومية",
     "nameEn": "Daily capacity",

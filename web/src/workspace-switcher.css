@@ -7,7 +7,8 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(260px, calc(100vw - 16px));
+  width: max-content;
+  max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow: auto;
   padding: 8px;
@@ -35,5 +36,9 @@
   background: color-mix(in srgb, var(--teal) 10%, var(--surface));
 }
 .workspace-switch-option > svg {
+  flex-shrink: 0;
   color: var(--teal);
+}
+.workspace-switch-option > span {
+  white-space: nowrap;
 }

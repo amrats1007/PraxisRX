@@ -7,8 +7,8 @@ import { children, field, list, type Row } from "./api";
 import {
   Card,
   State,
-  Rows,
-  More,
+  Badge,
+  Empty,
   SelectPatient,
   day,
   date,
@@ -19,6 +19,8 @@ import {
 import Modal from "./modal";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
+import { GuardianPatientSummary } from "./guardian-patient-context";
+import "./guardian-booking-requests.css";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
 import {
@@ -238,6 +240,29 @@ export function GuardianBookingRequests({
   const verified = children(linked.data).filter((child) =>
     field(child, "verified", true),
   );
+  const contextPatient = initialPatient ?? workflowContext?.patientId ?? "";
+  const previousContext = useRef(contextPatient);
+  useEffect(() => {
+    if (busy || uncertain || previousContext.current === contextPatient) return;
+    previousContext.current = contextPatient;
+    setPatient(contextPatient);
+    setSlot("");
+  }, [contextPatient, busy, uncertain]);
+  // Context may identify a patient beyond the first loaded page. Resolve that
+  // identity without silently choosing a different linked patient.
+  useEffect(() => {
+    if (
+      patientId &&
+      !verified.some((row) => row.id === patientId) &&
+      linked.hasMore &&
+      !linked.fetching &&
+      !linked.error &&
+      linked.data?.patientsHasMore !== false
+    )
+      linked.loadMore();
+  }, [patientId, linked.data, linked.hasMore, linked.fetching, linked.error]);
+  const selectedPatient = verified.find((row) => row.id === patientId);
+  const selectedSlot = slots.data?.find((row) => row.startAt === slot);
   const patientIdentity = (row: Row) => (
     <span className="patient-name-with-badges">
       <PatientName>{row.patientName}</PatientName>
@@ -258,8 +283,9 @@ export function GuardianBookingRequests({
       !online ||
       !canContinue() ||
       (!exact &&
-        (!verified.some((p) => p.id === patientId) ||
-          !slot ||
+        (!selectedPatient ||
+          !selectedSlot ||
+          !!slots.error ||
           slots.fetching ||
           uncertain))
     )
@@ -320,6 +346,40 @@ export function GuardianBookingRequests({
     actor.mustChangePassword
   )
     return null;
+  const requestRows = (rows: BookingRequest[]) => (
+    <div className="guardian-booking-request-list">
+      {rows.map((row) => (
+        <article className="guardian-booking-request-item" key={row.id}>
+          <header>
+            <strong>{patientIdentity(row)}</strong>
+            <span className="badge">
+              {receptionLabel(row.effectiveStatus, lang)}
+            </span>
+          </header>
+          <p>
+            {ar ? "الوقت المطلوب: " : "Requested time: "}
+            {date(row.startAt, lang)}
+          </p>
+          {row.appointmentId && (
+            <p className="current-booking-state">
+              {ar ? "الموعد الحالي: " : "Current appointment: "}
+              {receptionLabel(row.appointmentStatus || "", lang)} ·{" "}
+              <LinkedAppointmentSchedule appointment={row} lang={lang} />
+            </p>
+          )}
+          {row.reason && <p>{row.reason}</p>}
+          {row.effectiveStatus === "pending" && (
+            <ActionButton
+              action="cancel"
+              onClick={() => setCancel({ row, request: true })}
+            >
+              {ar ? "إلغاء طلب الحجز" : "Cancel booking request"}
+            </ActionButton>
+          )}
+        </article>
+      ))}
+    </div>
+  );
   return (
     <div className="guardian-booking-requests">
       <p className="callout" role="status">
@@ -351,7 +411,14 @@ export function GuardianBookingRequests({
             }}
           >
             <fieldset disabled={busy || uncertain || !online}>
-              <State resource={linked}>
+              <State
+                resource={{
+                  ...linked,
+                  hasMore:
+                    linked.hasMore && linked.data?.patientsHasMore !== false,
+                }}
+                moreLabel={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
+              >
                 <SelectPatient
                   patients={verified}
                   value={patientId}
@@ -365,10 +432,21 @@ export function GuardianBookingRequests({
                     });
                   }}
                 />
-                <More
-                  resource={linked}
-                  label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
-                />
+                {!verified.length && (
+                  <p className="callout">
+                    {ar
+                      ? "يتطلب طلب الموعد ارتباطًا موثّقًا بالمريض من العيادة."
+                      : "Requesting an appointment requires a clinic-verified patient link."}
+                  </p>
+                )}
+                {patientId && !selectedPatient && !linked.hasMore && (
+                  <p className="callout" role="status">
+                    {ar
+                      ? "المريض المحدد غير موجود ضمن الروابط الحالية. اختر مريضًا مرتبطًا."
+                      : "The selected patient is not in your current links. Choose a linked patient."}
+                  </p>
+                )}
+                <GuardianPatientSummary patient={selectedPatient} />
               </State>
               <HolidayDateField
                 action="guardianRequest"
@@ -426,33 +504,58 @@ export function GuardianBookingRequests({
                   {ar ? "وقت الحجز" : "Booking time"}
                   <RequiredMark />
                 </legend>
-                <State resource={slots}>
-                  <div className="slots">
-                    {(slots.data || []).map((item) => (
-                      <button
-                        type="button"
-                        key={item.startAt}
-                        disabled={holidayBlocked}
-                        className={slot === item.startAt ? "selected" : ""}
-                        onClick={() => setSlot(item.startAt)}
-                      >
-                        {date(item.startAt, lang)}
-                      </button>
-                    ))}
-                  </div>
-                </State>
+                {!visitType ? (
+                  <p className="state" role="status">
+                    {ar
+                      ? "اختر نوع الزيارة لعرض الأوقات المتاحة"
+                      : "Choose a visit type to view available times"}
+                  </p>
+                ) : holidayBlocked ? (
+                  <p className="callout" role="status">
+                    {ar
+                      ? "العيادة في إجازة في اليوم المختار. اختر يومًا آخر."
+                      : "The clinic is on holiday on the selected day. Choose another day."}
+                  </p>
+                ) : (
+                  <State resource={slots}>
+                    {!slots.data?.length && (
+                      <p className="state" role="status">
+                        {ar
+                          ? "لا توجد أوقات متاحة لهذا اليوم ونوع الزيارة. اختر يومًا أو نوع زيارة آخر."
+                          : "No available times for this day and visit type. Choose another day or visit type."}
+                      </p>
+                    )}
+                    <div className="slots">
+                      {(slots.data || []).map((item) => (
+                        <button
+                          type="button"
+                          key={item.startAt}
+                          disabled={holidayBlocked}
+                          className={slot === item.startAt ? "selected" : ""}
+                          aria-pressed={slot === item.startAt}
+                          onClick={() => setSlot(item.startAt)}
+                        >
+                          {date(item.startAt, lang)}
+                        </button>
+                      ))}
+                    </div>
+                  </State>
+                )}
                 <small>
                   {ar
                     ? "التوفر والسعر المعروضان إرشاديان حتى مراجعة العيادة"
                     : "Availability and price are indicative until clinic review"}
                 </small>
-                {slot && (
-                  <p>
-                    {money(
-                      slots.data?.find((s) => s.startAt === slot)?.priceMinor ||
-                        0,
-                      lang,
-                    )}
+                {selectedSlot && (
+                  <p className="guardian-booking-summary" role="status">
+                    <strong>
+                      {ar ? "الوقت المختار: " : "Selected time: "}
+                      {date(selectedSlot.startAt, lang)}
+                    </strong>
+                    <span>
+                      {ar ? "السعر الإرشادي: " : "Indicative price: "}
+                      {money(selectedSlot.priceMinor || 0, lang)}
+                    </span>
                   </p>
                 )}
               </fieldset>
@@ -482,7 +585,8 @@ export function GuardianBookingRequests({
                 type="submit"
                 disabled={
                   holidayBlocked ||
-                  !slot ||
+                  !selectedSlot ||
+                  !!slots.error ||
                   slots.fetching ||
                   !verified.some((p) => p.id === patientId)
                 }
@@ -492,60 +596,46 @@ export function GuardianBookingRequests({
             </fieldset>
           </form>
         </Card>
-        <Card title={ar ? "سجل طلبات المواعيد" : "Appointment request history"}>
+        <Card title={ar ? "طلبات المواعيد" : "Appointment requests"}>
           <State resource={requests}>
-            <Rows
-              emptyContext="guardianBookingRequestHistory"
-              rows={requests.data || []}
-              columns={[
-                {
-                  key: "patientName",
-                  title: ar ? "المريض" : "Patient",
-                  render: patientIdentity,
-                },
-                {
-                  key: "startAt",
-                  title: ar ? "الوقت المطلوب" : "Requested time",
-                  render: (r) => date(r.startAt, lang),
-                },
-                {
-                  key: "effectiveStatus",
-                  title: t("status"),
-                  render: (r) => (
-                    <>
-                      {receptionLabel(r.effectiveStatus, lang)}
-                      {r.appointmentId && (
-                        <small className="current-booking-state">
-                          {ar ? "الموعد الحالي: " : "Current appointment: "}
-                          {receptionLabel(
-                            r.appointmentStatus || "",
-                            lang,
-                          )} ·{" "}
-                          <LinkedAppointmentSchedule
-                            appointment={r}
-                            lang={lang}
-                          />
-                        </small>
-                      )}
-                      {r.reason && <small>{r.reason}</small>}
-                    </>
+            <h3>{ar ? "بانتظار مراجعة العيادة" : "Awaiting clinic review"}</h3>
+            {requests.data?.some((row) => row.effectiveStatus === "pending") ? (
+              requestRows(
+                requests.data.filter(
+                  (row) => row.effectiveStatus === "pending",
+                ),
+              )
+            ) : (
+              <p className="muted">
+                {requests.hasMore
+                  ? ar
+                    ? "لا توجد طلبات معلقة ضمن النتائج المعروضة. حمّل المزيد من الطلبات لمتابعة المراجعة."
+                    : "No pending requests in the loaded results. Load more requests to continue reviewing."
+                  : ar
+                    ? "لا توجد طلبات بانتظار المراجعة."
+                    : "No requests awaiting review."}
+              </p>
+            )}
+            <details className="guardian-booking-history">
+              <summary>
+                {ar ? "سجل طلبات المواعيد" : "Appointment request history"}
+              </summary>
+              {requests.data?.some(
+                (row) => row.effectiveStatus !== "pending",
+              ) ? (
+                requestRows(
+                  requests.data.filter(
+                    (row) => row.effectiveStatus !== "pending",
                   ),
-                },
-                {
-                  key: "actions",
-                  title: t("actions"),
-                  render: (r) =>
-                    r.effectiveStatus === "pending" ? (
-                      <ActionButton
-                        action="cancel"
-                        onClick={() => setCancel({ row: r, request: true })}
-                      >
-                        {ar ? "إلغاء طلب الحجز" : "Cancel booking request"}
-                      </ActionButton>
-                    ) : null,
-                },
-              ]}
-            />
+                )
+              ) : (
+                <p className="muted">
+                  {ar
+                    ? "لا توجد طلبات سابقة ضمن النتائج المحملة."
+                    : "No past requests in the loaded results."}
+                </p>
+              )}
+            </details>
           </State>
         </Card>
       </div>
@@ -563,42 +653,33 @@ export function GuardianBookingRequests({
               : "Requests awaiting review do not appear in this calendar"}
           </p>
           <State resource={appointments}>
-            <Rows
-              emptyContext="guardianSelectedDayAppointments"
-              rows={appointments.data || []}
-              columns={[
-                {
-                  key: "patientName",
-                  title: ar ? "المريض" : "Patient",
-                  render: patientIdentity,
-                },
-                {
-                  key: "startAt",
-                  title: ar ? "الحجز" : "Booking",
-                  render: (r) => (
-                    <AppointmentSchedule appointment={r} lang={lang} />
-                  ),
-                },
-                {
-                  key: "status",
-                  title: t("status"),
-                  render: (r) => receptionLabel(r.status, lang),
-                },
-                {
-                  key: "actions",
-                  title: t("actions"),
-                  render: (r) =>
-                    r.status === "scheduled" ? (
+            {!appointments.data?.length ? (
+              <Empty context="guardianSelectedDayAppointments" />
+            ) : (
+              <div className="guardian-confirmed-list">
+                {appointments.data.map((row) => (
+                  <article key={row.id}>
+                    <div className="guardian-confirmed-heading">
+                      <strong>{patientIdentity(row)}</strong>
+                      <Badge status={row.status}>
+                        {receptionLabel(row.status, lang)}
+                      </Badge>
+                    </div>
+                    <p>
+                      <AppointmentSchedule appointment={row} lang={lang} />
+                    </p>
+                    {row.status === "scheduled" && (
                       <ActionButton
                         action="cancel"
-                        onClick={() => setCancel({ row: r, request: false })}
+                        onClick={() => setCancel({ row, request: false })}
                       >
                         {ar ? "إلغاء الموعد" : "Cancel appointment"}
                       </ActionButton>
-                    ) : null,
-                },
-              ]}
-            />
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
           </State>
         </Card>
       </section>

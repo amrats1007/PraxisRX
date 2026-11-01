@@ -25,7 +25,7 @@ type DataLockState struct {
 
 func readDataLock(ctx context.Context, q AccessQueryer, resource DataResource) (DataLockState, error) {
 	state := DataLockState{DataResource: resource}
-	if resource.ApplicationID == "roles" && resource.Type == "system-role" && IsFixedSystemRole(resource.ID) {
+	if resource.ApplicationID == "roles" && resource.Type == "system-role" && IsProtectedSystemRole(resource.ID) {
 		return state, nil
 	}
 	err := q.QueryRowContext(ctx, `SELECT closed,version,closed_by,closed_at FROM data_locks WHERE application_id=? AND resource_type=? AND resource_id=? AND item_key=?`, resource.ApplicationID, resource.Type, resource.ID, resource.Key).Scan(&state.Closed, &state.Version, &state.ClosedBy, &state.ClosedAt)
@@ -53,7 +53,7 @@ func ReadDataLock(ctx context.Context, q AccessQueryer, a Actor, resource DataRe
 	// Authorization and response use the requested screen's application; only
 	// storage uses the canonical identity shared by every route to this entity.
 	state.DataResource = resource
-	if resource.ApplicationID == "roles" && resource.Type == "system-role" && IsFixedSystemRole(resource.ID) {
+	if resource.ApplicationID == "roles" && resource.Type == "system-role" && IsProtectedSystemRole(resource.ID) {
 		return state, nil
 	}
 	state.CanClose = !state.Closed && RequireApplicationLevel(a, resource.ApplicationID, 3) == nil
@@ -62,7 +62,7 @@ func ReadDataLock(ctx context.Context, q AccessQueryer, a Actor, resource DataRe
 }
 
 func (e *Engine) SetDataLock(ctx context.Context, a Actor, key string, resource DataResource, version int64, closed bool) (DataLockState, error) {
-	if resource.ApplicationID == "roles" && resource.Type == "system-role" && IsFixedSystemRole(resource.ID) {
+	if resource.ApplicationID == "roles" && resource.Type == "system-role" && IsProtectedSystemRole(resource.ID) {
 		return DataLockState{}, E("protected_system_role", 403)
 	}
 	action := "data.open"

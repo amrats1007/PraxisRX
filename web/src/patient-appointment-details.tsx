@@ -53,7 +53,7 @@ export const PatientAppointmentDetails = memo(
     ];
     const schedule: VisitDetail[] = [
       [
-        ar ? "موعد الزيارة" : "Visit date",
+        ar ? "تاريخ الزيارة" : "Visit date",
         appointment.bookingDay ? (
           <time
             dateTime={appointment.bookingDay}
@@ -84,14 +84,7 @@ export const PatientAppointmentDetails = memo(
       [ar ? "وقت الحضور" : "Arrival time", timestamp(appointment.arrivedAt)],
       [
         ar ? "طريقة الدفع" : "Payment method",
-        appointment.paymentMode === "transfer" &&
-        !["wallet", "instapay"].includes(appointment.transferType)
-          ? ar
-            ? "تحويل"
-            : "Transfer"
-          : ["cash", "later", "transfer"].includes(appointment.paymentMode)
-            ? visitPaymentLabel(appointment, lang)
-            : null,
+        appointment.paymentMode ? visitPaymentLabel(appointment, lang) : null,
       ],
     ];
     return (

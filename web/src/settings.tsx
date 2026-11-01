@@ -21,6 +21,7 @@ import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
+import { PaymentMethodsSettings } from "./payment-methods-settings";
 import { MedicationSettings } from "./medication-settings";
 import { VisitTypeSettings } from "./visit-type-settings";
 import { InvestigationSettingsResource } from "./investigation-settings";
@@ -82,6 +83,7 @@ const applicationSettings: Record<string, string> = {
   hours: "schedule",
   "visit-types": "schedule",
   "registration-sources": "registrationSources",
+  "payment-methods": "paymentMethods",
   "daily-capacity": "schedule",
   "portal-capacity": "schedule",
   team: "users",
@@ -145,6 +147,7 @@ export function Settings({
     "clinic",
     "schedule",
     "registrationSources",
+    "paymentMethods",
     "vitals",
     "growthStandards",
     "clinicalMasterData",
@@ -185,6 +188,7 @@ export function Settings({
       "clinic",
       "schedule",
       "registrationSources",
+      "paymentMethods",
       "vitals",
       "growthStandards",
       "clinicalMasterData",
@@ -217,6 +221,8 @@ export function Settings({
                       lang === "ar"
                         ? "مصادر التسجيل والحجز"
                         : "Registration & booking sources",
+                    paymentMethods:
+                      lang === "ar" ? "طرق الدفع" : "Payment methods",
                     vitals: lang === "ar" ? "القياسات" : "Vitals",
                     growthStandards:
                       lang === "ar"
@@ -321,6 +327,18 @@ export function Settings({
                 />
               ))}
           </State>
+        ) : selectedTab === "paymentMethods" ? (
+          r.data ? (
+            <PaymentMethodsSettings
+              key={actor?.id}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>{null}</State>
+          )
         ) : selectedTab === "registrationSources" ? (
           r.data ? (
             <RegistrationSourcesSettings

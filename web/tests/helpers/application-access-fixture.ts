@@ -6,6 +6,7 @@ for (const id of [
   "hours",
   "visit-types",
   "registration-sources",
+  "payment-methods",
   "daily-capacity",
   "portal-capacity",
   "security",

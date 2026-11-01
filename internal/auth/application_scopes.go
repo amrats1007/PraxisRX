@@ -14,7 +14,8 @@ import (
 // authorizes the request. Bootstrap and administration keep global authority.
 func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) {
 	scope := r.Header.Get("X-PraxisRX-Application")
-	operational := operationalRequest(r)
+	guardianAccount := guardianPortalAccountRequest(r)
+	operational := operationalRequest(r) || guardianAccount
 	globalMetadata := false
 	if a.ApplicationScopesConfigured {
 		metadataOperational, metadataGlobal, err := metadataRequestAuthority(r)
@@ -35,7 +36,7 @@ func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) 
 		return a, err
 	}
 	administrative := strings.HasPrefix(scope, "administration/")
-	if (!administrative && (globalMetadata || accountAdministrationRequest(r))) || (administrative && operational && !strings.HasPrefix(r.URL.Path, "/api/v1/staff/print-templates/")) {
+	if (!administrative && (globalMetadata || accountAdministrationRequest(r) && !guardianAccount)) || (administrative && operational && !strings.HasPrefix(r.URL.Path, "/api/v1/staff/print-templates/")) {
 		return a, core.E("forbidden", http.StatusForbidden)
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")
@@ -46,6 +47,20 @@ func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) 
 		return projected, nil
 	}
 	return a, nil
+}
+
+// Reception owns these two guardian-only actions inside its independent portal
+// application. Other account routes retain their global administration authority.
+func guardianPortalAccountRequest(r *http.Request) bool {
+	if r.Header.Get("X-PraxisRX-Application") != "reception/guardian-portal" || r.Method != http.MethodPost {
+		return false
+	}
+	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")
+	if path == "guardian-accounts" {
+		return true
+	}
+	parts := strings.Split(path, "/")
+	return len(parts) == 3 && parts[0] == "guardians" && parts[1] != "" && parts[2] == "temporary-password"
 }
 
 func metadataRequestAuthority(r *http.Request) (operational, global bool, err error) {
@@ -114,7 +129,7 @@ func operationalRequest(r *http.Request) bool {
 func contextualMetadataRequest(path string) bool {
 	first, _, _ := strings.Cut(path, "/")
 	switch first {
-	case "application-access", "data-access", "clinic-settings", "clinical-master-data", "workflow-settings", "registration-sources", "growth-standards", "print-templates", "print-paper-assets", "holidays":
+	case "application-access", "data-access", "clinic-settings", "clinical-master-data", "workflow-settings", "registration-sources", "payment-methods", "growth-standards", "print-templates", "print-paper-assets", "holidays":
 		return true
 	}
 	return false

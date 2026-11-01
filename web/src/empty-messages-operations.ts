@@ -1,4 +1,12 @@
 export const operationsEmptyMessages = {
+  guardianDirectoryMatches: [
+    "لا يوجد أولياء أمور مطابقون للبحث.",
+    "No guardians match your search.",
+  ],
+  pendingChildRegistrationRequests: [
+    "لا توجد طلبات تسجيل أطفال بانتظار المراجعة.",
+    "No child registration requests are awaiting review.",
+  ],
   receptionWorkdayVisits: [
     "لا توجد زيارات في قائمة يوم العمل.",
     "No visits are listed for this workday.",

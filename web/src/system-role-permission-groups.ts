@@ -104,6 +104,10 @@ const workspaces: WorkspaceDefinition[] = [
           "intake",
         ],
       },
+      {
+        id: "guardian-portal",
+        permissions: ["patients", "guardians", "visits"],
+      },
       patientRegistry,
       patientFiles,
       { id: "patient-merge", permissions: ["patients", "guardians"] },

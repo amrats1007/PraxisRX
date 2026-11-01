@@ -184,16 +184,16 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if a.ID == "" {
 		return nil, E("unauthorized", 401)
 	}
-	// Fixed role authority cannot be edited or locked, including by
-	// replaying a receipt saved before the role became immutable.
-	if IsFixedSystemRole(resource) && (action == "system_role.update" || action == "system_role.delete") {
+	// Protected identities cannot be deleted or locked, including by replaying
+	// historical receipts. Only the administrator's permissions remain fixed.
+	if action == "system_role.update" && IsFixedSystemRole(resource) || action == "system_role.delete" && IsProtectedSystemRole(resource) {
 		return nil, E("protected_system_role", 403)
 	}
 	if action == "data.close" || action == "data.open" {
 		body := applicationMap(DecodeJSON([]byte(JSON(payload))))
 		target := applicationMap(body["resource"])
 		roleID, _ := target["resourceId"].(string)
-		if target["applicationId"] == "roles" && target["resourceType"] == "system-role" && IsFixedSystemRole(roleID) {
+		if target["applicationId"] == "roles" && target["resourceType"] == "system-role" && IsProtectedSystemRole(roleID) {
 			return nil, E("protected_system_role", 403)
 		}
 	}

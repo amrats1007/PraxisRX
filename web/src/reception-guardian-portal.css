@@ -1,0 +1,29 @@
+.reception-guardian-portal,
+.reception-guardian-portal-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  align-content: start;
+}
+.reception-guardian-portal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+}
+.reception-guardian-portal :is(section, .card, form, .field, .patient-picker) {
+  min-width: 0;
+}
+.reception-guardian-portal :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.reception-guardian-portal .callout {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .reception-guardian-portal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -72,10 +72,12 @@
   max-width: 100%;
   min-width: 0;
   padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--teal) 28%, var(--border));
   border-radius: 8px;
-  background: var(--teal-soft);
-  color: var(--teal);
+  background: color-mix(in srgb, var(--teal-soft) 80%, var(--surface));
+  color: var(--text);
   font-size: var(--font-size-small);
+  font-weight: 600;
   line-height: var(--line-label);
 }
 .investigation-picker-chip > bdi {
@@ -92,6 +94,23 @@
   border: 0;
   background: transparent;
   color: inherit;
+}
+/* Selection-chip removal uses the chip palette, including hover and focus. */
+:root .investigation-picker-chip > button[data-action="delete"] {
+  color: var(--teal) !important;
+  border: 1px solid color-mix(in srgb, var(--teal) 28%, transparent) !important;
+  background: color-mix(in srgb, var(--surface) 65%, transparent) !important;
+}
+:root
+  .investigation-picker-chip
+  > button[data-action="delete"]:hover:not(:disabled) {
+  color: var(--on-primary) !important;
+  border-color: var(--teal) !important;
+  background: var(--teal) !important;
+}
+:root .investigation-picker-chip > button[data-action="delete"]:focus-visible {
+  outline: 2px solid var(--teal) !important;
+  outline-offset: 2px;
 }
 .investigation-picker-popup {
   box-sizing: border-box;

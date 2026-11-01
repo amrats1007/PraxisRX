@@ -1,9 +1,8 @@
-import { ActionButton } from "./action-button";
 import { emptyDataText } from "./i18n";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FileText, FlaskConical, Plus, ShieldCheck } from "lucide-react";
 import { type Row } from "./api";
-import { State, useApp, useResource } from "./ui";
+import { Card, State, useApp, useResource } from "./ui";
 import {
   ExternalResultForm,
   ExternalResultCard,
@@ -60,6 +59,14 @@ export function VisitResults({
     [create, setCreate] = useState(false),
     [tab, setTab] = useState<"doctor" | "external">("doctor"),
     tabsId = useId();
+  const captureId = useId();
+  const captureButtonRef = useRef<HTMLButtonElement>(null);
+  const wasCreating = useRef(false);
+  useEffect(() => {
+    if (!create && wasCreating.current)
+      captureButtonRef.current?.focus({ preventScroll: true });
+    wasCreating.current = create;
+  }, [create]);
   const [pendingSaves, setPendingSaves] = useState<Set<string>>(new Set());
   const visitGroups = pendingVisitTestGroups(
     tests.data || [],
@@ -71,12 +78,14 @@ export function VisitResults({
     0,
   );
   if (!allowed) return null;
-  const captureButton = can("results.create") && (
+  const captureButton = can("results.create") && !create && (
     <button
+      ref={captureButtonRef}
       type="button"
       className={compact ? "primary" : undefined}
       aria-expanded={create}
-      onClick={() => setCreate((v) => !v)}
+      aria-controls={captureId}
+      onClick={() => setCreate(true)}
     >
       {compact && <Plus size={18} aria-hidden="true" />}
       {ar ? "تسجيل نتيجة" : "Capture external result"}
@@ -237,37 +246,23 @@ export function VisitResults({
           </div>
         )}
         {create && can("results.create") && (
-          <div className="visit-results-external-form">
-            {compact && (
-              <div className="visit-results-external-heading">
-                <h4>
-                  <FileText size={20} aria-hidden="true" />
-                  {ar ? "تسجيل نتيجة" : "Capture external result"}
-                </h4>
-                <ActionButton
-                  action="cancel"
-                  type="button"
-                  onClick={() => setCreate(false)}
-                >
-                  {ar ? "إلغاء" : "Cancel"}
-                </ActionButton>
+          <div className="clinical-investigations">
+            <Card className="clinical-external-capture">
+              <div id={captureId}>
+                <ExternalResultForm
+                  key={actor?.id + "|" + patientId + "|" + visitId}
+                  patientId={patientId}
+                  visitId={visitId}
+                  captureAttachment
+                  saveLabel={ar ? "حفظ" : "Save"}
+                  onCancel={() => setCreate(false)}
+                  onSaved={() => {
+                    setCreate(false);
+                    external.reload();
+                  }}
+                />
               </div>
-            )}
-            {can("attachments.upload") && (
-              <p>
-                {ar
-                  ? "احفظ بيانات النتيجة، ثم ارفع ملفها من بطاقة النتيجة."
-                  : "Save the result details, then upload its document from the result card."}
-              </p>
-            )}
-            <ExternalResultForm
-              patientId={patientId}
-              visitId={visitId}
-              onSaved={() => {
-                setCreate(false);
-                external.reload();
-              }}
-            />
+            </Card>
           </div>
         )}
         <State resource={external}>

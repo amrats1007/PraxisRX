@@ -8,15 +8,13 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-func TestGuardianRoleIsImmutableThroughHTTP(t *testing.T) {
+func TestGuardianRoleIdentityIsProtectedThroughHTTP(t *testing.T) {
 	a, administrator, guardian := fileFixture(t)
 	execFixture(t, a, "INSERT INTO system_roles(id,version) VALUES('guardian',7)")
 	execFixture(t, a, "INSERT INTO system_role_grants(role_id,application_id,level) VALUES('guardian','guardian-records',0),('guardian','patients',5)")
 	execFixture(t, a, "INSERT INTO system_role_scope_grants(role_id,scope_id,application_id,level) VALUES('guardian','doctor/patients','patients',5)")
 	execFixture(t, a, "INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('roles','system-role','guardian',1,4)")
 	for _, attempt := range []struct{ method, path, key, body string }{
-		{"PUT", "/api/v1/staff/system-roles/guardian", "reduce-guardian", `{"version":7,"levels":{}}`},
-		{"PUT", "/api/v1/staff/system-roles/guardian", "staff-grants", `{"version":7,"levels":{"patients":5}}`},
 		{"PUT", "/api/v1/staff/system-roles/guardian", "rename-guardian", `{"version":7,"nameEn":"Changed","levels":{}}`},
 		{"DELETE", "/api/v1/staff/system-roles/guardian", "delete-guardian", `{"version":7}`},
 		{"POST", "/api/v1/staff/data-access", "close-guardian", `{"applicationId":"roles","resourceType":"system-role","resourceId":"guardian","version":4,"closed":true}`},

@@ -1,0 +1,80 @@
+.guardian-finance {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.guardian-finance .finance-context {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.guardian-finance .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+.guardian-finance .metrics > .card {
+  margin: 0;
+  min-width: 0;
+}
+.guardian-finance .metrics p {
+  margin-block: 0 0.5rem;
+  color: var(--muted);
+}
+.guardian-finance .metrics strong {
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+.guardian-finance .guardian-account-balance {
+  border-color: var(--primary);
+  grid-column: 1 / -1;
+}
+.guardian-finance .guardian-account-balance strong {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+.guardian-finance .transfer-row {
+  gap: 0.75rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.guardian-finance .tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.guardian-finance .tabs button {
+  min-height: 44px;
+}
+.guardian-financial-list {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.guardian-financial-list > li {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guardian-financial-row-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.guardian-financial-list dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-block: 0.75rem 0;
+}
+.guardian-financial-list dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.guardian-financial-list dd {
+  margin: 0.2rem 0 0;
+}

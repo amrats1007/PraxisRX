@@ -92,7 +92,7 @@ export function ClinicalExternalResult({
                 minimumLevel={mayCorrect ? 3 : 2}
                 editKey={result.id + ":" + result.version}
                 reset={false}
-                actionsTarget={actionsTarget}
+                actionsTarget={editActionsTarget ?? actionsTarget}
                 editActionsTarget={editActionsTarget}
                 cancelDisabled={savePending}
                 onEditingChange={setEditing}

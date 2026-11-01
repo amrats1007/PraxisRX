@@ -579,6 +579,7 @@ export function Field({
   name: string;
   label: string;
   type?: string;
+  dir?: "ltr" | "rtl" | "auto";
   required?: boolean;
   options?: { value: string; label: string; disabled?: boolean }[];
   defaultValue?: any;

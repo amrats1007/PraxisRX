@@ -26,6 +26,7 @@ func TestGuardianReceivesSanitizedClinicalVisibilityInvalidations(t *testing.T) 
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _, guardian := fileFixture(t)
+			enableFixtureNotifications(t, a)
 			kind, body := "note", `{"text":"protected content"}`
 			if strings.HasPrefix(tc.action, "test.") {
 				kind, body = "test_result", `{"testOrderId":"order","text":"protected result"}`

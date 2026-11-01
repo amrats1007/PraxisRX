@@ -1,20 +1,62 @@
+import { useEffect } from "react";
 import { useApp } from "./ui";
+import { usePaymentMethods } from "./payment-methods";
+import {
+  paymentMethodName,
+  paymentMethodOptions,
+  paymentSubmethodOptions,
+  type VisitPaymentValue,
+} from "./payment-methods-model";
+export { visitPaymentLabel, isPaidVisitChoice } from "./payment-methods-model";
+export type { VisitPaymentValue } from "./payment-methods-model";
 
-export type VisitPaymentMode = "later" | "cash";
+export type VisitPaymentMode = string;
 
 export function VisitPaymentChoice({
   mode,
   transferType,
   onModeChange,
   disabled = false,
+  recorded,
 }: {
   mode: string;
   transferType?: string;
-  onModeChange: (mode: VisitPaymentMode) => void;
+  onModeChange: (mode: string, transferType?: string) => void;
   disabled?: boolean;
+  recorded?: VisitPaymentValue;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
+  const methods = usePaymentMethods();
+  const retained =
+    recorded?.paymentMode === mode &&
+    (recorded.transferType || "") === (transferType || "")
+      ? recorded
+      : undefined;
+  const roots = paymentMethodOptions(methods.catalog, retained);
+  const children = paymentSubmethodOptions(methods.catalog, mode, retained);
+  const active = methods.catalog.methods.find(
+    (method) => method.id === mode && method.enabled,
+  );
+  useEffect(() => {
+    if (!methods.ready || disabled || retained || mode === "later") return;
+    if (!active) onModeChange("later", "");
+    else if (
+      transferType &&
+      !active.children.some(
+        (child) => child.id === transferType && child.enabled,
+      )
+    )
+      onModeChange(mode, "");
+  }, [
+    methods.ready,
+    active,
+    disabled,
+    retained,
+    mode,
+    transferType,
+    onModeChange,
+  ]);
   return (
     <div className="visit-payment-choice">
       <label className="field">
@@ -23,37 +65,48 @@ export function VisitPaymentChoice({
           name="paymentMode"
           aria-label={ar ? "طريقة الدفع" : "Payment treatment"}
           value={mode}
-          disabled={disabled}
-          onChange={(event) =>
-            onModeChange(event.target.value as VisitPaymentMode)
-          }
+          disabled={disabled || !methods.ready}
+          onChange={(event) => onModeChange(event.target.value, "")}
         >
           <option value="later">{ar ? "غير مدفوع" : "Unpaid"}</option>
-          <option value="cash">{ar ? "كاش" : "Cash"}</option>
-          {mode === "transfer" && (
-            <option value="transfer" disabled>
-              {visitPaymentLabel({ paymentMode: mode, transferType }, lang)}
+          {roots.map((method) => (
+            <option
+              key={method.id}
+              value={method.id}
+              disabled={!method.enabled}
+            >
+              {paymentMethodName(method, lang)}
             </option>
-          )}
+          ))}
         </select>
       </label>
+      {children.length > 0 && (
+        <label className="field">
+          <span>{ar ? "طريقة فرعية (اختياري)" : "Submethod (optional)"}</span>
+          <select
+            name="transferType"
+            aria-label={ar ? "طريقة فرعية (اختياري)" : "Submethod (optional)"}
+            value={transferType || ""}
+            disabled={disabled || !methods.ready || !active}
+            onChange={(event) => onModeChange(mode, event.target.value)}
+          >
+            <option value="">{ar ? "بدون طريقة فرعية" : "No submethod"}</option>
+            {children.map((child) => (
+              <option key={child.id} value={child.id} disabled={!child.enabled}>
+                {paymentMethodName(child, lang)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {methods.error && (
+        <small role="alert">
+          {methods.error}{" "}
+          <button type="button" onClick={methods.reload}>
+            {ar ? "إعادة المحاولة" : "Retry"}
+          </button>
+        </small>
+      )}
     </div>
   );
-}
-
-export function visitPaymentLabel(
-  value: { paymentMode?: string; transferType?: string },
-  lang: string,
-) {
-  const ar = lang === "ar";
-  if (value.paymentMode === "cash") return ar ? "كاش" : "Cash";
-  if (value.paymentMode === "transfer")
-    return value.transferType === "wallet"
-      ? ar
-        ? "محفظة الكترونية"
-        : "Electronic wallet"
-      : ar
-        ? "انستاباى"
-        : "InstaPay";
-  return ar ? "غير مدفوع" : "Unpaid";
 }

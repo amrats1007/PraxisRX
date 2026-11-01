@@ -128,7 +128,7 @@ func TestSystemRoleRejectedAdministratorChangePreservesEverySession(t *testing.T
 	}
 }
 
-func TestFixedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) {
+func TestEditedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("owner", "staff", []string{"*"})
 	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
@@ -143,7 +143,7 @@ func TestFixedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) {
 		createPropagationMember(t, f, owner, "guardian", "first-guardian"),
 		createPropagationMember(t, f, owner, "guardian", "second-guardian"),
 	}
-	// Simulate an old saved reduction without using a forbidden role edit.
+	// Older inert grant rows retain the current defaults until the first edit.
 	if _, err := f.db.Exec("UPDATE system_role_grants SET level=0 WHERE role_id='guardian'"); err != nil {
 		t.Fatal(err)
 	}
@@ -153,14 +153,12 @@ func TestFixedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) {
 			t.Fatalf("historical grant reduced canonical guardian %s: %+v", app.ID, original)
 		}
 	}
-	out := f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "reduce-guardian", core.JSON(map[string]any{"version": original.Version, "levels": map[string]int{}}))
-	wantStatus(t, out, 403)
-	if !strings.Contains(out.Body.String(), "protected_system_role") {
-		t.Fatalf("guardian update failed for another reason: %s", out.Body.String())
-	}
+	levels := clonePropagationLevels(original.Levels)
+	levels["guardian-payments"] = 0
+	saved := savePropagationRole(t, f, owner, "guardian", original.Version, levels, "reduce-guardian")
 	members = append(members, createPropagationMember(t, f, owner, "guardian", "future-guardian"))
 	for _, member := range members {
-		assertPropagationMember(t, f, member, original.Levels, 200)
+		assertPropagationMember(t, f, member, saved.Levels, 403)
 		for _, session := range member.sessions {
 			me := f.request(session, "GET", "/api/v1/guardian/auth/me", "", "")
 			wantStatus(t, me, 200)
@@ -173,8 +171,8 @@ func TestFixedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) {
 	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := readPropagationRole(t, f, "guardian"); !reflect.DeepEqual(got, original) {
-		t.Fatalf("restart changed fixed guardian authority: before=%+v after=%+v", original, got)
+	if got := readPropagationRole(t, f, "guardian"); !reflect.DeepEqual(got, saved) {
+		t.Fatalf("restart changed edited guardian authority: before=%+v after=%+v", saved, got)
 	}
 }
 

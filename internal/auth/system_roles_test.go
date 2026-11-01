@@ -73,9 +73,8 @@ func TestSystemRoleCatalogAndSharedAuthority(t *testing.T) {
 	}
 }
 
-func TestGuardianSystemRoleFixedAuthorityOnExistingSession(t *testing.T) {
+func TestUneditedGuardianSystemRolePreservesExistingSessionAuthority(t *testing.T) {
 	f := fixture(t)
-	owner := f.actor("owner", "staff", []string{"*"})
 	guardian := f.actor("parent", "guardian", []string{"*"})
 	for _, kind := range []string{"terms", "privacy", "refund"} {
 		publishPolicyFixture(t, f, kind, kind, 1)
@@ -110,18 +109,6 @@ func TestGuardianSystemRoleFixedAuthorityOnExistingSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertAuthority()
-	for _, change := range []struct{ key, body string }{
-		{"disable-chat", `{"version":7,"levels":{"guardian-children":1}}`},
-		{"staff-feature", `{"version":7,"levels":{"patients":5}}`},
-		{"disable-all", `{"version":7,"levels":{}}`},
-	} {
-		out := f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", change.key, change.body)
-		wantStatus(t, out, 403)
-		if !strings.Contains(out.Body.String(), "protected_system_role") {
-			t.Fatalf("guardian change failed for the wrong reason: %s", out.Body.String())
-		}
-		assertAuthority()
-	}
 	if _, err := f.db.Exec("UPDATE system_role_grants SET level=0 WHERE role_id='guardian'"); err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/misktech/praxisrx/internal/clinic"
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 )
 
@@ -12,9 +13,9 @@ type ReceptionReadiness struct {
 	CanEnterRoom      bool   `json:"canEnterRoom"`
 	PaymentStatus     string `json:"paymentStatus"`
 	// Retained for historical clients; new operational projections omit these fields.
-	Settled            *bool                         `json:"settled,omitempty"`
-	Reason             string                        `json:"reason,omitempty"`
-	Payment            *clinic.VisitPaymentReadiness `json:"payment,omitempty"`
+	Settled *bool                         `json:"settled,omitempty"`
+	Reason  string                        `json:"reason,omitempty"`
+	Payment *clinic.VisitPaymentReadiness `json:"payment,omitempty"`
 }
 
 func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, _ core.Actor, row *ReceptionRow) error {
@@ -26,7 +27,7 @@ func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, _ core.Act
 		return err
 	}
 	status := "unpaid"
-	if row.PaymentMode == "cash" || row.PaymentMode == "transfer" {
+	if config.IsPaidRegistrationChoice(row.PaymentMode) {
 		status = "paid"
 	}
 	row.Readiness = &ReceptionReadiness{PreparationStatus: preparation, CanEnterRoom: canEnterRoom, PaymentStatus: status}
@@ -34,7 +35,7 @@ func (s *Service) receptionFinanceTx(ctx context.Context, tx *sql.Tx, _ core.Act
 }
 
 func receptionPaymentMatches(row ReceptionRow, filter string) bool {
-	paid := row.PaymentMode == "cash" || row.PaymentMode == "transfer"
+	paid := config.IsPaidRegistrationChoice(row.PaymentMode)
 	switch filter {
 	case "", "all":
 		return true

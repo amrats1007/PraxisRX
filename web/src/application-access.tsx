@@ -309,10 +309,7 @@ export function commandApplication(stage: string): string | null {
     return "results";
   if (stage.startsWith("attachment.")) return "attachments";
   if (stage.startsWith("refund.")) return "refunds";
-  if (
-    stage.startsWith("payment.") ||
-    stage.startsWith("register.")
-  )
+  if (stage.startsWith("payment.") || stage.startsWith("register."))
     return "payments";
   return null;
 }
@@ -346,8 +343,7 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/(?:chat|threads|messages)(\/|$)/.test(path)) return "chat";
   if (/\/refunds(\/|$)/.test(path)) return "refunds";
   if (/\/charges(\/|$)/.test(path)) return "charges";
-  if (/\/(?:payments|register)(\/|$)/.test(path))
-    return "payments";
+  if (/\/(?:payments|register)(\/|$)/.test(path)) return "payments";
   if (/\/print-templates/.test(path)) return "print-templates";
   if (/\/policies/.test(path)) return "policies";
   if (/\/users/.test(path)) return "team";
@@ -357,6 +353,8 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/settings\/vitals/.test(path)) return "vitals";
   if (/\/settings\/growthStandards(?:[/?]|$)/.test(path))
     return "growth-standards";
+  if (/\/settings\/paymentMethods(?:[/?]|$)/.test(path))
+    return "payment-methods";
   // Shared settings payloads are scoped by their application boundary; the
   // server derives every affected application from its saved-data comparison.
   void body;

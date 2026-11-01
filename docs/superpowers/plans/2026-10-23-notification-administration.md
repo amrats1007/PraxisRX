@@ -57,7 +57,7 @@ type Recipient = { id: string; name: string; username: string; portal: string; w
 - `POST /{portal}/notifications/{id}/read` remains; `POST /{portal}/notifications/read-all` marks only eligible bell notifications; `POST /{portal}/notifications/{id}/present` → `{claimed:boolean}` provides a server-side atomic once-only presentation claim across tabs/devices.
 - All `api` response bodies retain the existing `{data: ...}` envelope. Error codes follow standard `core.Handle` behaviour. New history/recipient DTOs expose safe display names, not protected source contents.
 - Recipient precedence is everyone → workspaceRole → accessRole → account; within each recipient layer specificity is all → category → exact event. Reject duplicate selectors; list order never changes precedence. Global enabled/portal switches remain hard limits.
-- Initial defaults: enabled/portals/bell/includeOwn true, popup/sound false; quiet disabled with `22:00`–`08:00`; mute empty/allChannels false; duration 6 seconds, volume 0.35.
+- Initial general defaults: enabled/portals/bell/includeOwn true, popup/sound false; quiet disabled with `22:00`–`08:00`; mute empty/allChannels false; duration 6 seconds, volume 0.35. New installations also seed an everyone/all-event rule with enabled/bell/popup/sound/includeOwn explicitly false, matching the five "All event types" controls. Existing saved policies are preserved.
 - Backend owns all event and category labels. Frontend does not invent an action catalog.
 
 ## Task 1: Server policy, delivery and administration APIs

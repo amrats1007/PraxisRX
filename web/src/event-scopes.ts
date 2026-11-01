@@ -18,6 +18,7 @@ export function resourceScope(path: string | null) {
   if (path.includes("/clinical-master-data")) return "settings";
   if (path.includes("/growth-standards")) return "settings";
   if (path.includes("/registration-sources")) return "settings";
+  if (path.includes("/payment-methods")) return "settings";
   if (path.includes("/reception/preferences")) return "reception-preferences";
   if (path.includes("/reception/booking-position")) return "appointments";
   if (path.includes("/reception/followups")) return "followups";
@@ -81,6 +82,7 @@ function baseEventScopes(action: string): string[] {
       "reports",
     ];
   if (action === "registration.sources.changed") return ["settings"];
+  if (action === "payment.methods.changed") return ["settings"];
   if (action === "reports.collections.changed")
     return [
       "reports",

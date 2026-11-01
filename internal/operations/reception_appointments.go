@@ -185,6 +185,8 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		row.VisitID, _ = item["visitId"].(string)
 		row.PaymentMode, _ = item["paymentMode"].(string)
 		row.TransferType, _ = item["transferType"].(string)
+		row.PaymentLabelAr, _ = item["paymentLabelAr"].(string)
+		row.PaymentLabelEn, _ = item["paymentLabelEn"].(string)
 		if err = s.receptionFinanceTx(r.Context(), tx, a, &row); err != nil {
 			core.Fail(w, r, err)
 			return
@@ -255,6 +257,8 @@ func (s *Service) receptionBookingCounts(r *http.Request, tx *sql.Tx, actor core
 		row.VisitID, _ = item["visitId"].(string)
 		row.PaymentMode, _ = item["paymentMode"].(string)
 		row.TransferType, _ = item["transferType"].(string)
+		row.PaymentLabelAr, _ = item["paymentLabelAr"].(string)
+		row.PaymentLabelEn, _ = item["paymentLabelEn"].(string)
 		if err := s.receptionFinanceTx(r.Context(), tx, actor, &row); err != nil {
 			return nil, err
 		}

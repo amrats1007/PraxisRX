@@ -17,9 +17,11 @@ import (
 // This projection reads historical evidence, never today's mutable registration
 // as the original booking/attendance snapshot. Receipts stay private to storage.
 type visitTimelineChange struct {
-	Field  string `json:"field"`
-	Before any    `json:"before"`
-	After  any    `json:"after"`
+	Field         string         `json:"field"`
+	Before        any            `json:"before"`
+	After         any            `json:"after"`
+	BeforePayment map[string]any `json:"beforePayment,omitempty"`
+	AfterPayment  map[string]any `json:"afterPayment,omitempty"`
 }
 
 type visitTimelineEvent struct {
@@ -46,7 +48,7 @@ type visitTimelineEvent struct {
 	intakeOrder       int64
 }
 
-var visitTimelineFields = []string{"createdAt", "bookingDay", "bookingOrder", "startAt", "endAt", "slotAt", "operatingDay", "visitType", "priority", "source", "chiefComplaint", "notes", "doctorNote", "status", "arrivedAt", "paymentMode", "transferType", "queueOrder", "cancellationReason", "observations", "lifecycle", "closeReason"}
+var visitTimelineFields = []string{"createdAt", "bookingDay", "bookingOrder", "startAt", "endAt", "slotAt", "operatingDay", "visitType", "priority", "source", "chiefComplaint", "notes", "doctorNote", "status", "arrivedAt", "paymentMode", "transferType", "paymentLabelAr", "paymentLabelEn", "queueOrder", "cancellationReason", "observations", "lifecycle", "closeReason"}
 
 var visitTimelineActions = map[string]bool{
 	"appointment.book": true, "appointment.update": true, "appointment.reorder": true, "appointment.swap": true, "appointment.restore": true, "appointment.position_shift": true, "appointment.position_assigned": true, "appointment.cancel": true, "appointment.no_show": true,
@@ -129,10 +131,28 @@ func timelineDetails(row map[string]any) map[string]any {
 func timelineChanges(before, after map[string]any) []visitTimelineChange {
 	out := []visitTimelineChange{}
 	for _, field := range visitTimelineFields {
+		// Labels describe the saved method snapshot; ID changes already represent
+		// the user's edit and should not produce duplicate bilingual change rows.
+		if field == "paymentLabelAr" || field == "paymentLabelEn" {
+			continue
+		}
 		old, oldOK := before[field]
 		next, nextOK := after[field]
 		if oldOK && nextOK && !reflect.DeepEqual(old, next) {
-			out = append(out, visitTimelineChange{field, old, next})
+			change := visitTimelineChange{Field: field, Before: old, After: next}
+			if field == "paymentMode" || field == "transferType" {
+				payment := func(row map[string]any) map[string]any {
+					value := map[string]any{}
+					for _, key := range []string{"paymentMode", "transferType", "paymentLabelAr", "paymentLabelEn"} {
+						if text, ok := row[key].(string); ok {
+							value[key] = text
+						}
+					}
+					return value
+				}
+				change.BeforePayment, change.AfterPayment = payment(before), payment(after)
+			}
+			out = append(out, change)
 		}
 	}
 	return out

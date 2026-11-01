@@ -486,7 +486,13 @@ func (n networkScriptController) request(ctx context.Context, req networkScriptR
 	if e != nil {
 		return nil, e
 	}
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	timeout := 45 * time.Second
+	if req.Action == "restore" {
+		// DHCP lease acquisition and NLA reidentification can outlast normal
+		// commands. Cover the bounded restore wait plus category verification.
+		timeout = 2 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	out, e := n.run(ctx, networkPowerShellScript, in)
 	if e != nil {

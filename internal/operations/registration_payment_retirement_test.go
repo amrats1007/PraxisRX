@@ -6,11 +6,12 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-func TestRetiredTransferCannotBeSelectedForNewRegistration(t *testing.T) {
+func TestDisabledTransferCannotBeSelectedForNewRegistration(t *testing.T) {
 	for _, path := range []string{"appointments", "visits"} {
 		for _, subtype := range []string{"instapay", "wallet"} {
 			t.Run(path+"/"+subtype, func(t *testing.T) {
 				h := setup(t)
+				setManagedPaymentCatalog(t, h, `{"methods":[{"id":"transfer","nameAr":"تحويل","nameEn":"Transfer","enabled":false,"children":[{"id":"instapay","nameAr":"إنستاباي","nameEn":"InstaPay","enabled":true},{"id":"wallet","nameAr":"محفظة إلكترونية","nameEn":"Electronic wallet","enabled":true}]}]}`)
 				body := map[string]any{"patientId": "p", "visitType": "consult", "priority": "normal", "paymentMode": "transfer", "transferType": subtype}
 				if path == "appointments" {
 					body["day"], body["source"] = "2026-10-06", "staff"

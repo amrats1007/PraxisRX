@@ -177,7 +177,12 @@ export function ExternalResultForm({
         },
       })}
     >
-      <Field name="name" label={ar ? "اسم الفحص" : "Test name"} required />
+      <Field
+        name="name"
+        label={ar ? "اسم الفحص" : "Test name"}
+        dir="auto"
+        required
+      />
       <Field
         name="category"
         label={ar ? "الفئة" : "Category"}
@@ -195,15 +200,24 @@ export function ExternalResultForm({
         label={ar ? "تاريخ الفحص" : "Test date"}
         type="date"
       />
-      <Field name="source" label={ar ? "مصدر النتيجة" : "Result source"} />
-      <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} />
+      <Field
+        name="source"
+        label={ar ? "مصدر النتيجة" : "Result source"}
+        dir="auto"
+      />
+      <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} dir="auto" />
       <Field
         name="text"
         label={ar ? "النتيجة" : "Result text"}
         type="textarea"
+        dir="auto"
       />
       {result && (
-        <Field name="reason" label={ar ? "سبب التصحيح" : "Correction reason"} />
+        <Field
+          name="reason"
+          label={ar ? "سبب التصحيح" : "Correction reason"}
+          dir="auto"
+        />
       )}
       {mayAttach && (
         <div className="external-result-attachment wide">
@@ -447,7 +461,7 @@ export function ExternalResultDetailsCard({
       compact
       clinical={clinical}
       external
-      visitSymbol="<"
+      visitSymbol=">"
       status={
         !readOnly && result.status === "superseded"
           ? resultStatusLabel(result.status, ar)

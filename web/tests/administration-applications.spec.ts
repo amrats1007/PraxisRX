@@ -10,6 +10,7 @@ const applicationIds = [
   "hours",
   "visit-types",
   "registration-sources",
+  "payment-methods",
   "daily-capacity",
   "portal-capacity",
   "team",

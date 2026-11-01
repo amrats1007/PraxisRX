@@ -1,11 +1,4 @@
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import type { Row } from "./api";
 import { State, useApp, useResource } from "./ui";
@@ -69,24 +62,6 @@ export function PatientFileTimeline({
       : null;
   const data = timeline.data || retained?.data;
   const displayed: Row[] = data?.items || [];
-  // Stable booking props let unchanged detail tables skip layout measurement.
-  const linkedBookings = useMemo(
-    () =>
-      new Map(
-        displayed.map((row) => [
-          row,
-          row.appointmentId
-            ? {
-                bookingDay: row.bookingDay,
-                bookingOrder: row.bookingOrder,
-                startAt: row.bookingStartAt,
-                status: row.bookingStatus,
-              }
-            : undefined,
-        ]),
-      ),
-    [data?.items],
-  );
   const details = usePatientVisitDetails(
     displayed.filter((row) => row.kind === "visit"),
   );
@@ -240,7 +215,6 @@ export function PatientFileTimeline({
                       visit={row}
                       clinic={clinic}
                       {...details}
-                      booking={linkedBookings.get(row)}
                     />
                   ) : (
                     <PatientAppointmentDetails

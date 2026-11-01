@@ -51,17 +51,23 @@ export function WorkspaceSwitcher({
     popup.showPopover();
     const position = () => {
       const anchor = button.getBoundingClientRect();
+      popup.style.width = "max-content";
+      popup.style.minWidth = `${Math.min(anchor.width, innerWidth - 16)}px`;
       const bounds = popup.getBoundingClientRect();
       const left = ar ? anchor.right - bounds.width : anchor.left;
       popup.style.left = `${Math.max(8, Math.min(left, innerWidth - bounds.width - 8))}px`;
       popup.style.top = `${Math.max(8, Math.min(anchor.bottom + 8, innerHeight - bounds.height - 8))}px`;
     };
     position();
+    const resize = new ResizeObserver(position);
+    resize.observe(popup);
+    resize.observe(button);
     const buttons = popup.querySelectorAll<HTMLButtonElement>("button");
     buttons[last.current ? buttons.length - 1 : 0]?.focus();
     window.addEventListener("resize", position);
     document.addEventListener("scroll", position, true);
     return () => {
+      resize.disconnect();
       window.removeEventListener("resize", position);
       document.removeEventListener("scroll", position, true);
       if (popup.matches(":popover-open")) popup.hidePopover();

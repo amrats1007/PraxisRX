@@ -1,0 +1,124 @@
+.guardian-children {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.guardian-children .card {
+  margin: 0;
+  min-width: 0;
+}
+.guardian-child-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+.guardian-child-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  min-width: 0;
+}
+.guardian-child-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.guardian-child-identity h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.guardian-child-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  margin-block: 10px;
+}
+.guardian-child-card dl {
+  display: grid;
+  gap: 10px;
+  margin-block: 10px 20px;
+}
+.guardian-child-card dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guardian-child-card dt {
+  color: var(--muted);
+}
+.guardian-child-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.guardian-child-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guardian-child-actions button {
+  min-height: 44px;
+  flex: 1 1 auto;
+  white-space: normal;
+}
+.guardian-child-requests {
+  display: grid;
+  gap: 10px;
+}
+.guardian-child-request {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.guardian-child-request > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guardian-child-request > div > span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.guardian-child-request p {
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.guardian-child-request.submitted {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.guardian-child-request-history {
+  margin-block-start: 18px;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 12px;
+}
+.guardian-child-request-history > summary,
+.guardian-child-registration > summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+  font-weight: 600;
+}
+.guardian-child-request-history[open] > summary,
+.guardian-child-registration[open] > summary {
+  margin-block-end: 12px;
+}
+@media (max-width: 390px) {
+  .guardian-child-card {
+    padding: 14px;
+  }
+  .guardian-children .guardian-child-actions button {
+    flex-basis: 100%;
+  }
+}

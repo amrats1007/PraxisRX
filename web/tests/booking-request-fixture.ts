@@ -69,6 +69,31 @@ export async function bookingRequestFixture(
       url = new URL(req.url()),
       path = url.pathname.replace("/api/v1", "");
     let data: any = [];
+    if (req.method() === "GET" && path.endsWith("/application-access")) {
+      return route.fulfill({
+        json: {
+          data: [
+            "patients",
+            "guardians",
+            "appointments",
+            "clinical",
+            "results",
+            "documents",
+            "payments",
+            "charges",
+            "refunds",
+            "chat",
+            "attachments",
+          ].map((id) => ({
+            id,
+            closed: false,
+            version: 1,
+            canClose: false,
+            canOpen: false,
+          })),
+        },
+      });
+    }
     if (req.method() === "GET") reads.push(path + url.search);
     if (req.method() !== "GET") {
       const body = req.postDataJSON();

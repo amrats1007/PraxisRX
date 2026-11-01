@@ -30,8 +30,8 @@ The user approved approach 2 and this design.
 - Master enable/disable for all automatic notifications.
 - Independent staff and guardian portal switches.
 - Independent delivery channels: notification centre/bell, on-screen alert, sound.
-- Initial defaults preserve the current bell-only behaviour; new sound and automatic visual alerts begin disabled.
-- Enable/disable notifications caused by the recipient's own operations. The initial default preserves existing behaviour.
+- New installations seed an explicit everyone/all-event rule with enabled, bell, popup, sound and includeOwn all false. The inherited general settings retain bell-only delivery and includeOwn true for later customization. Initialization preserves existing saved policies.
+- Enable/disable notifications caused by the recipient's own operations. The initial all-event rule excludes them.
 - Optional quiet hours using Africa/Cairo time. Quiet hours suppress automatic popups and sound while notifications remain in the bell. Support intervals crossing midnight.
 - Optional temporary mute with an explicit end time. The UI states whether it mutes all channels or only popup/sound.
 - Automatic visual alert duration and one supported local sound with volume and an explicit preview button. No remote audio dependency.

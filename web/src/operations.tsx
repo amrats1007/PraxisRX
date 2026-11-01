@@ -111,9 +111,10 @@ export function GuardianCredentialRecovery({
 }: {
   guardians: Row[];
 }) {
-  const { t, lang } = useApp();
+  const { lang, actor } = useApp();
   const [id, setId] = useState("");
   const selected = guardians.find((user) => user.id === id);
+  if (!hasOperation(actor, "guardians.manage")) return null;
   return (
     <Card
       title={
@@ -124,7 +125,7 @@ export function GuardianCredentialRecovery({
     >
       <Field
         name="recoveryGuardianId"
-        label={t("guardian")}
+        label={lang === "ar" ? "ولي الأمر" : "Guardian"}
         onValue={setId}
         options={guardians.map((user) => ({
           value: user.id,
@@ -157,9 +158,7 @@ export function VerifyBinding({
   const visits = useResource<Row[]>(
     selectedPatient &&
       (canReadPatients || resourceAccess(actor, "guardians.manage"))
-      ? canReadPatients
-        ? "/staff/visits?patientId=" + encodeURIComponent(selectedPatient)
-        : "/staff/patients/" +
+      ? "/staff/patients/" +
           encodeURIComponent(selectedPatient) +
           "/attended-visits?limit=25"
       : null,
@@ -191,13 +190,14 @@ export function VerifyBinding({
             patients={patients.data || []}
             value={selectedPatient}
             onChange={setPatient}
+            required
           />
         </div>
       )}
       {!guardianId && (
         <Field
           name="guardianId"
-          label={t("guardian")}
+          label={lang === "ar" ? "ولي الأمر" : "Guardian"}
           required
           options={(guardians || []).map((g) => ({
             value: g.id,
@@ -362,42 +362,49 @@ export function ProvisionGuardian() {
   );
 }
 export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
-  const { t, lang, actor } = useApp();
+  const { lang, actor } = useApp();
   const allowed = resourceAccess(actor, "guardians.manage");
   const r = useResource<Row[]>(allowed ? "/staff/child-requests" : null);
-  const patients = useResource<Row[]>(
-    allowed && hasPermission(actor, "patients.read")
-      ? "/staff/patients?search="
-      : null,
-  );
   if (!allowed) return null;
+  const pending = (r.data || []).filter((q) => q.status === "pending");
   return (
     <Card
       title={
-        lang === "ar" ? "طلبات تسجيل المرضى" : "Patient registration requests"
+        lang === "ar" ? "طلبات تسجيل الأطفال" : "Child registration requests"
       }
     >
       <State resource={r}>
-        {(r.data || [])
-          .filter((q) => q.status === "pending")
-          .map((q) => (
-            <details key={q.id}>
-              <summary>
-                <PatientName>{q.name}</PatientName> · {q.dob} · {q.relationship}
-              </summary>
-              <p className="muted">
-                {lang === "ar"
-                  ? "طابق المريض مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
-                  : "Match the patient to the actual patient registry, or register the patient first, then record verification evidence."}
-              </p>
-              <VerifyBinding
-                patientId={patientId}
-                guardianId={field(q, "guardianId")}
-                requestId={q.id}
-                relationship={q.relationship}
-              />
-            </details>
-          ))}
+        {pending.length === 0 && (
+          <Empty context="pendingChildRegistrationRequests" />
+        )}
+        {pending.map((q) => (
+          <details key={q.id}>
+            <summary>
+              <PatientName>{q.name}</PatientName> · {q.dob} · {q.relationship}
+            </summary>
+            <p>
+              {lang === "ar" ? "ولي الأمر" : "Guardian"}:{" "}
+              {field(q, "guardianName", field(q, "guardianId"))}
+              {field(q, "guardianPhone") && (
+                <>
+                  {" "}
+                  · <bdi dir="ltr">{field(q, "guardianPhone")}</bdi>
+                </>
+              )}
+            </p>
+            <p className="muted">
+              {lang === "ar"
+                ? "طابق المريض مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
+                : "Match the patient to the actual patient registry, or register the patient first, then record verification evidence."}
+            </p>
+            <VerifyBinding
+              patientId={patientId}
+              guardianId={field(q, "guardianId")}
+              requestId={q.id}
+              relationship={q.relationship}
+            />
+          </details>
+        ))}
       </State>
     </Card>
   );

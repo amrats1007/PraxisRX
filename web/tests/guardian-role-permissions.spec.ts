@@ -184,6 +184,7 @@ async function portal(
     await route.fulfill({ json: { data } });
   });
   await page.goto("/guardian/" + path);
+  await expect(page.locator(".sidebar nav")).toBeVisible();
   return calls;
 }
 
@@ -227,7 +228,14 @@ test("patient access keeps clinical and financial actions disabled while messagi
 }) => {
   const calls = await portal(page, { "guardian-children": 1 });
   await expect(page.locator(".guardian-child-card")).toBeVisible();
-  await expect(page.locator(".guardian-child-actions button")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Message about Role Child", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".guardian-child-actions")
+      .getByRole("button", { name: /Medical records|Payments|Book|Documents/ }),
+  ).toHaveCount(0);
   await expect(page.locator(".guardian-shortcut")).toHaveCount(1);
   await expect(page.locator(".system-chat")).toBeVisible();
   await expect(
@@ -241,10 +249,21 @@ test("patient access keeps clinical and financial actions disabled while messagi
     .locator(".sidebar nav")
     .getByRole("button", { name: "Patients", exact: true })
     .click();
-  await expect(page.getByRole("table")).toBeVisible();
   await expect(
-    page.getByRole("table").locator(".row-actions button"),
+    page.locator(".guardian-children .guardian-child-card"),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".guardian-children .guardian-child-actions")
+      .getByRole("button", { name: /Medical records|Finance|Book|Documents/ }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: "Edit contact information for Role Child",
+      exact: true,
+    }),
+  ).toBeEnabled();
+  await page.locator(".guardian-child-registration > summary").click();
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeEnabled();
@@ -258,7 +277,9 @@ test("guardian profile editing remains available with no optional features", asy
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByLabel("Name", { exact: true })).toBeEditable();
+  await expect(
+    page.getByRole("textbox", { name: "Full name", exact: true }),
+  ).toBeEditable();
 });
 
 test("enabled guardian chat can start conversations at feature level one", async ({
@@ -330,7 +351,9 @@ test("documents-only guardian can download and export without fetching medical-r
   expect(timelineDownload.suggestedFilename()).toBe(
     "PraxisRX-timeline-role-child.docx",
   );
-  await timelineDownload.saveAs(test.info().outputPath("clinical-timeline.docx"));
+  await timelineDownload.saveAs(
+    test.info().outputPath("clinical-timeline.docx"),
+  );
   expect(calls).toContain("/guardian/print-artifacts");
   expect(calls).toContain("/guardian/records/export");
   expect(

@@ -55,6 +55,16 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 		}
 		return fmt.Sprint(value)
 	}
+	paymentLabel := func(row map[string]any, fallback any) string {
+		key := "paymentLabelEn"
+		if ar {
+			key = "paymentLabelAr"
+		}
+		if name := collectionText(row, key); name != "" {
+			return name
+		}
+		return label(fallback)
+	}
 	loc, _ := time.LoadLocation("Africa/Cairo")
 	stamp := func(value any) string {
 		raw, _ := value.(string)
@@ -91,7 +101,7 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 		if v["feeKnown"] == false {
 			fee = text("غير مسجل", "Not recorded")
 		}
-		vs.Rows = append(vs.Rows, []any{v["patientName"], v["patientNumber"], stamp(v["arrivedAt"]), visitType(v["visitType"]), label(v["status"]), fee, collectionAmount(v["paidMinor"]), collectionAmount(v["refundedMinor"]), collectionAmount(v["unpaidMinor"]), collectionAmount(v["netMinor"]), label(v["paymentMethod"]), label(v["paymentBasis"])})
+		vs.Rows = append(vs.Rows, []any{v["patientName"], v["patientNumber"], stamp(v["arrivedAt"]), visitType(v["visitType"]), label(v["status"]), fee, collectionAmount(v["paidMinor"]), collectionAmount(v["refundedMinor"]), collectionAmount(v["unpaidMinor"]), collectionAmount(v["netMinor"]), paymentLabel(v, v["paymentMethod"]), label(v["paymentBasis"])})
 	}
 	sheets = append(sheets, vs)
 	for _, section := range []struct {
@@ -104,7 +114,7 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 			if transfer, ok := v["transferType"].(string); ok && transfer != "" {
 				method = transfer
 			}
-			sheet.Rows = append(sheet.Rows, []any{stamp(v["occurredAt"]), v["patientName"], v["patientNumber"], collectionAmount(v["amountMinor"]), label(method), label(v["kind"]), label(v["source"]), v["actorName"], v["reason"], v["reference"]})
+			sheet.Rows = append(sheet.Rows, []any{stamp(v["occurredAt"]), v["patientName"], v["patientNumber"], collectionAmount(v["amountMinor"]), paymentLabel(v, method), label(v["kind"]), label(v["source"]), v["actorName"], v["reason"], v["reference"]})
 		}
 		sheets = append(sheets, sheet)
 	}

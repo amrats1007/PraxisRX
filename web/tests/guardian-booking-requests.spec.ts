@@ -68,3 +68,66 @@ test("approved legacy booking remains confirmed and cancellable", async ({
   await expect.poll(() => fixture.posts.length).toBe(1);
   expect(fixture.posts[0].path).toBe("/guardian/appointments/legacy/cancel");
 });
+
+test("guardian patient pagination has one control and reaches additional linked patients", async ({
+  page,
+}) => {
+  await bookingRequestFixture(page, { guardian: true });
+  await page.route("**/api/v1/guardian/children?**", (route) => {
+    const more = !new URL(route.request().url()).searchParams.has("offset");
+    return route.fulfill({
+      json: {
+        data: {
+          patients: [
+            {
+              id: more ? "child" : "second",
+              name: more ? "First Child" : "Second Child",
+              verified: true,
+            },
+          ],
+          requests: [],
+          patientsHasMore: more,
+        },
+      },
+      headers: { "X-Has-More": String(more), "X-Page-Limit": "25" },
+    });
+  });
+  await page.reload();
+  const pagination = page.locator(
+    ".guardian-booking-requests form .pagination button",
+  );
+  await expect(pagination).toHaveCount(1);
+  await pagination.click();
+  await page.locator(".patient-picker select").selectOption("second");
+  await expect(page.locator(".patient-picker select")).toHaveValue("second");
+});
+
+test("guardian sees a specific no-times state and selected slots expose their state", async ({
+  page,
+}) => {
+  await bookingRequestFixture(page, { guardian: true });
+  await expect(
+    page.getByText("Choose a visit type to view available times", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.locator(".patient-picker select").selectOption("child");
+  await page.getByLabel("Visit type", { exact: true }).selectOption("consult");
+  const slot = page.locator(".slots button").first();
+  await expect(slot).toHaveAttribute("aria-pressed", "false");
+  await slot.click();
+  await expect(slot).toHaveAttribute("aria-pressed", "true");
+  await page.route("**/api/v1/guardian/appointments/slots?**", (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
+  await expect(
+    page.getByText(
+      "No available times for this day and visit type. Choose another day or visit type.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Send booking request", exact: true }),
+  ).toBeDisabled();
+});

@@ -27,7 +27,7 @@ func SystemRoleRemoved(ctx context.Context, q AccessQueryer, id string) (bool, e
 func readSystemRoleDefinition(ctx context.Context, q AccessQueryer, id string) (SystemRole, error) {
 	role, builtin := SystemRoleByID(id)
 	role.BaseRole = id
-	role.Protected = IsFixedSystemRole(id)
+	role.Protected = IsProtectedSystemRole(id)
 	var base, ar, en string
 	var version int64
 	var deleted bool
@@ -147,6 +147,11 @@ func PersistSystemRole(ctx context.Context, tx *sql.Tx, role SystemRole) (System
 					return role, err
 				}
 			}
+		}
+	}
+	if role.ID == "guardian" {
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO system_role_customizations(role_id) VALUES(?)", role.ID); err != nil {
+			return role, err
 		}
 	}
 	return ReadSystemRole(ctx, tx, role.ID)

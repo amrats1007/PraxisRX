@@ -1,0 +1,211 @@
+.family-workspace {
+  min-width: 0;
+}
+.family-workspace > .workspace-page-heading {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.family-workspace .page-heading-description {
+  max-width: 760px;
+}
+.family-workspace :is(.card, form, fieldset, .toolbar, .clinical-workspace) {
+  min-width: 0;
+}
+.family-workspace .card {
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.family-workspace .card-title {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.family-workspace .card-title h2 {
+  overflow-wrap: anywhere;
+}
+.family-workspace .toolbar {
+  align-items: end;
+  gap: 14px;
+}
+.family-workspace :is(input, select, textarea) {
+  max-width: 100%;
+}
+.family-workspace :is(button, .button) {
+  min-height: 44px;
+}
+.family-workspace
+  :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+.guardian-patient-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+  margin-block: 0 20px;
+  padding: 17px 20px;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--teal);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.guardian-context-avatar,
+.guardian-empty-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-radius: 14px;
+}
+.guardian-context-identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.guardian-context-identity > strong {
+  font-size: var(--font-size-section);
+  overflow-wrap: anywhere;
+}
+.guardian-context-label {
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.guardian-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guardian-selection-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px 24px;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+}
+.guardian-selection-empty :is(h2, p) {
+  margin: 0;
+  max-width: 520px;
+}
+.guardian-selection-empty h2 {
+  font-size: var(--font-size-section);
+}
+.guardian-selection-empty p {
+  color: var(--muted);
+}
+.guardian-records .tabs {
+  padding: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+.guardian-records .guardian-record-tabs {
+  width: 100%;
+}
+.guardian-records .guardian-record-tabs > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.guardian-records .guardian-record-tabs button {
+  flex: 1 1 auto;
+  border-radius: 10px;
+  justify-content: center;
+}
+.guardian-records .timeline {
+  display: grid;
+  gap: 16px;
+  margin-block-end: 18px;
+}
+.guardian-record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.guardian-records .timeline > .card {
+  margin: 0;
+}
+.guardian-test-result {
+  margin-block: 16px;
+  padding: 15px 18px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 12px;
+  background: var(--info-bg);
+}
+.guardian-test-result h3 {
+  margin: 0 0 10px;
+  font-size: var(--font-size-body);
+  color: var(--info-text);
+}
+.guardian-test-result p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.guardian-result-fields {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.guardian-result-fields > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.4fr) minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.guardian-result-fields > div:last-child {
+  border-bottom: 0;
+}
+.guardian-result-fields dt {
+  color: var(--muted);
+}
+.guardian-result-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 700px) {
+  .family-workspace > .workspace-page-heading {
+    margin-bottom: 18px;
+  }
+  .family-workspace .toolbar {
+    align-items: stretch;
+  }
+  .family-workspace .toolbar > .patient-picker {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .guardian-patient-summary {
+    padding: 14px;
+    gap: 10px;
+  }
+  .guardian-context-actions {
+    width: 100%;
+  }
+  .guardian-context-actions button {
+    flex: 1;
+  }
+  .guardian-records .guardian-record-tabs button {
+    padding-inline: 9px;
+  }
+  .guardian-result-fields > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .family-workspace .account-profile-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

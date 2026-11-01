@@ -119,12 +119,7 @@ export function ReceptionRefundDialog({
                     ? ar
                       ? "طرق دفع متعددة"
                       : "Multiple payment methods"
-                    : current.paymentMode === "transfer" &&
-                        !current.transferType
-                      ? ar
-                        ? "تحويل"
-                        : "Transfer"
-                      : visitPaymentLabel(current, lang)}
+                    : visitPaymentLabel(current, lang)}
                 </dd>
               </div>
               <div>

@@ -309,7 +309,7 @@
 .growth-history th {
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--info-bg) 55%, var(--surface));
   color: var(--muted);
   font-size: 0.8rem;
   z-index: 1;

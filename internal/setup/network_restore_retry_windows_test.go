@@ -123,7 +123,7 @@ func TestNetworkNativeRestoreRetryRefusesForeignOrUninspectedStateWithoutMutatio
 	}
 }
 
-func TestNetworkNativeRestoreRetryMissingLeaseUsesNormalRestore(t *testing.T) {
+func TestNetworkNativeRestoreRetryMissingLeaseWaitsWithoutNetworkWrites(t *testing.T) {
 	for _, addressPresent := range []bool{false, true} {
 		name := "missing_address"
 		alter := "$global:Fixture.ActiveStore=@();$global:Fixture.ActiveRoutes=@()\n"
@@ -140,14 +140,16 @@ func TestNetworkNativeRestoreRetryMissingLeaseUsesNormalRestore(t *testing.T) {
 					current.IPv4 = nil
 				}
 			})
-			// The sentinel proves the incomplete lease cannot take the no-write
-			// success path. It stops normal restoration before any host effect.
+			// Original configuration sources must remain untouched while the
+			// missing or registry-mismatched DHCP address remains unverified.
 			script := strings.Replace(networkPowerShellScript, "switch($request.Action){", "try { switch($request.Action){", 1) + `
 }catch{$global:RestoreFailure=$_.Exception.Message}
-if($global:RestoreFailure -cne 'unnecessary network write: Set-NetIPInterface' -or ($global:Fixture.NetworkWrites -join ',') -cne 'Set-NetIPInterface' -or $global:Fixture.ProfileCalls -ne 0 -or $global:Fixture.Category -ne 'Private'){throw ('incomplete lease bypassed normal restoration: '+$global:RestoreFailure)}
+if($global:RestoreFailure -notlike '*restoration could not be verified; DHCP lease or network identification may still be pending*' -or $global:Fixture.NetworkWrites.Count -ne 0 -or $global:Fixture.ProfileCalls -ne 0 -or $global:Fixture.Category -ne 'Private'){throw ('incomplete lease was accepted or original configuration was rewritten: '+$global:RestoreFailure)}
+$elapsed=((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds
+if($elapsed -lt 90 -or $elapsed -ge 91){throw ('missing lease did not obey the bounded restoration deadline: '+$elapsed)}
 'fixture passed'
 `
-			out, err := networkFixtureRun(t, context.Background(), networkPowerShellFixture+networkLeaseGatewayPowerShellFixture+networkRestoreRetryFixture+alter+script, raw)
+			out, err := networkFixtureRun(t, context.Background(), networkPowerShellFixture+networkLeaseGatewayPowerShellFixture+networkRestoreRetryFixture+networkRestoreClockFixture+alter+networkRestoreClockScript(script), raw)
 			if err != nil || !strings.Contains(string(out), "fixture passed") {
 				t.Fatalf("retry must retain existing lease-readiness requirement: %v %s", err, out)
 			}

@@ -6,6 +6,8 @@ import {
   useApplicationMutation,
 } from "./application-access";
 import { FamilyMessageComposer } from "./family-message-composer";
+import { AccountProfile } from "./account-profile";
+import { GuardianPatientSummary } from "./guardian-patient-context";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { hasPermission } from "./workspace-model";
@@ -13,6 +15,7 @@ import { guardianPageAccess } from "./guardian-permissions";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { api, download, field, list, children, type Row } from "./api";
 import "./administration-operations.css";
+import "./guardian-chat.css";
 import {
   Action,
   Badge,
@@ -29,17 +32,35 @@ import {
 } from "./ui";
 export function Chat({ guardian = false }: { guardian?: boolean }) {
   const applicationWritable = useApplicationMutation("chat");
-  const { t, lang, actor, accessRevision, applicationScope } = useApp();
+  const {
+    t,
+    lang,
+    actor,
+    accessRevision,
+    applicationScope,
+    workflowContext,
+    updateWorkflowContext,
+  } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const lookup = (permission: string) =>
     guardian || hasPermission(actor, permission);
   const [selected, setSelected] = useState<Row | null>(null);
-  const [newPatient, setNewPatient] = useState("");
+  const [newPatient, setNewPatient] = useState(
+    guardian ? workflowContext?.patientId || "" : "",
+  );
+  const [memberIds, setMemberIds] = useState<string[]>([]);
   const [threadSearch, setThreadSearch] = useState("");
   useEffect(() => {
     setSelected(null);
-    setNewPatient("");
+    setNewPatient(guardian ? workflowContext?.patientId || "" : "");
+    setMemberIds([]);
   }, [accessRevision]);
+  useEffect(() => {
+    if (guardian) {
+      setNewPatient(workflowContext?.patientId || "");
+      setMemberIds([]);
+    }
+  }, [guardian, workflowContext?.patientId]);
   const threads = useResource<Row[]>(prefix + "/chat");
 
   const patients = useResource<any>(
@@ -53,33 +74,111 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
     guardian || !lookup("guardians.manage") ? null : "/staff/guardians?search=",
   );
   const users = useResource<Row[]>(guardian ? null : "/staff/chat/staff");
+  const linkedPatients = children(patients.data);
+  const chosenPatient = linkedPatients.find(
+    (patient) => patient.id === newPatient,
+  );
+  const missingPatient = [newPatient, selected?.patientId].find(
+    (id) => id && !linkedPatients.some((patient) => patient.id === id),
+  );
+  const patientReady = !!chosenPatient && !patients.loading && !patients.error;
+  useEffect(() => {
+    // A context identity may be beyond the first page. Validate it against the
+    // current links before offering recipients or allowing creation.
+    if (
+      guardian &&
+      missingPatient &&
+      patients.hasMore &&
+      !patients.loading &&
+      !patients.fetching &&
+      !patients.error
+    )
+      patients.loadMore();
+  }, [
+    guardian,
+    missingPatient,
+    patients.hasMore,
+    patients.loading,
+    patients.fetching,
+    patients.error,
+  ]);
   const recipients = useResource<Row[]>(
-    guardian && newPatient
-      ? "/guardian/chat/recipients?patientId=" + newPatient
+    guardian && patientReady
+      ? "/guardian/chat/recipients?patientId=" + encodeURIComponent(newPatient)
       : null,
   );
   const [create, setCreate] = useState(false);
   const role = useActiveWorkspaceRole();
   const doctor = !guardian && role === "doctor";
+  const searchable = doctor || guardian;
+  const matchingThreads = (threads.data || []).filter(
+    (thread) =>
+      !searchable ||
+      String(thread.title || "")
+        .toLocaleLowerCase()
+        .includes(threadSearch.trim().toLocaleLowerCase()),
+  );
   const newConversation = (guardian || hasPermission(actor, "chat.create")) &&
     (!guardian || children(patients.data).length > 0) && (
       <button
         className="primary"
         disabled={!applicationWritable}
         aria-expanded={create}
-        onClick={() => setCreate(!create)}
+        onClick={() => {
+          setCreate(!create);
+          setMemberIds([]);
+        }}
       >
         {t("new")} {lang === "ar" ? "محادثة" : "thread"}
       </button>
     );
   return (
-    <div className={doctor ? "doctor-chat" : ""}>
-      {!doctor && <div className="toolbar">{newConversation}</div>}
+    <div className={guardian ? "guardian-chat" : doctor ? "doctor-chat" : ""}>
+      {guardian ? (
+        <State
+          resource={patients}
+          moreLabel={
+            lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+          }
+        >
+          <div className="toolbar">{newConversation}</div>
+          {!linkedPatients.length && (
+            <p className="callout">
+              {lang === "ar"
+                ? "يمكن بدء محادثة بعد التحقق من صلة القرابة في العيادة وربط المريض بحسابك."
+                : "New conversations are available after the clinic verifies your relationship and links the patient to your account."}
+            </p>
+          )}
+        </State>
+      ) : (
+        !doctor && <div className="toolbar">{newConversation}</div>
+      )}
       {create && (
         <Card title={lang === "ar" ? "محادثة جديدة" : "New conversation"}>
           <CommandForm
+            reset={false}
             onSubmit={async (v, form) => {
-              const memberIds = new FormData(form).getAll("memberIds");
+              const submittedMembers = guardian
+                ? memberIds
+                : new FormData(form).getAll("memberIds");
+              if (
+                guardian &&
+                (!patientReady ||
+                  recipients.loading ||
+                  !!recipients.error ||
+                  !submittedMembers.length ||
+                  submittedMembers.some(
+                    (id) =>
+                      !(recipients.data || []).some(
+                        (recipient) => recipient.id === id,
+                      ),
+                  ))
+              )
+                throw new Error(
+                  lang === "ar"
+                    ? "اختر مستلمًا واحدًا على الأقل من أعضاء الفريق."
+                    : "Select at least one staff recipient.",
+                );
               const data = await api(
                 prefix + "/chat",
                 "POST",
@@ -89,27 +188,88 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
                   ...(!guardian
                     ? { guardianId: v.guardianId || undefined }
                     : {}),
-                  memberIds,
+                  memberIds: submittedMembers,
                 },
                 undefined,
                 undefined,
                 { applicationScope },
               );
-              setSelected({ ...data, title: v.title });
+              setSelected({
+                ...data,
+                title: v.title,
+                patientId: guardian
+                  ? newPatient
+                  : v.patientId || data.patientId,
+                patientName: chosenPatient?.name || data.patientName,
+              });
               setCreate(false);
             }}
           >
             <Field name="title" label={t("title")} required />
-            <Field
-              name="patientId"
-              label={t("patient")}
-              required={guardian}
-              onValue={setNewPatient}
-              options={children(patients.data).map((p) => ({
-                value: p.id,
-                label: p.name,
-              }))}
-            />
+            {guardian ? (
+              <label className="field">
+                <span>
+                  {t("patient")}{" "}
+                  <b className="required" aria-hidden="true">
+                    *
+                  </b>
+                </span>
+                <select
+                  name="patientId"
+                  required
+                  value={patientReady ? newPatient : ""}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    setNewPatient(id);
+                    setMemberIds([]);
+                    const patient = linkedPatients.find((row) => row.id === id);
+                    updateWorkflowContext?.(
+                      patient
+                        ? { patientId: id, patientName: patient.name }
+                        : null,
+                    );
+                  }}
+                >
+                  <option value="">
+                    {lang === "ar" ? "اختر المريض" : "Choose a patient"}
+                  </option>
+                  {linkedPatients.map((patient) => (
+                    <option key={patient.id} value={patient.id}>
+                      {patient.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <Field
+                name="patientId"
+                label={t("patient")}
+                required={guardian}
+                onValue={setNewPatient}
+                options={children(patients.data).map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                }))}
+              />
+            )}
+            {guardian && (
+              <div className="wide">
+                <GuardianPatientSummary
+                  patient={patientReady ? chosenPatient : undefined}
+                />
+                {newPatient &&
+                  !patients.loading &&
+                  !patients.error &&
+                  !patients.hasMore &&
+                  !chosenPatient && (
+                    <p className="callout" role="status">
+                      {lang === "ar"
+                        ? "المريض المحدد غير متاح ضمن الروابط الحالية. اختر مريضًا مرتبطًا بحسابك."
+                        : "The selected patient is unavailable in your current links. Choose a patient linked to your account."}
+                    </p>
+                  )}
+              </div>
+            )}
             {!guardian && (
               <Field
                 name="guardianId"
@@ -122,32 +282,75 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
             )}
             <div className="wide">
               <p>{lang === "ar" ? "أعضاء الفريق" : "Staff members"}</p>
-              <State resource={guardian ? recipients : users}>
-                {(guardian ? recipients.data : users.data || [])
-                  ?.filter((u) => guardian || u.id !== actor!.id)
-                  .map((u) => (
-                    <label className="check" key={u.id}>
-                      <input name="memberIds" type="checkbox" value={u.id} />
-                      {u.name}
-                    </label>
-                  ))}
-              </State>
+              {guardian && !patientReady ? (
+                <p className="muted">
+                  {lang === "ar"
+                    ? "اختر المريض لعرض المستلمين المتاحين."
+                    : "Choose a patient to see available recipients."}
+                </p>
+              ) : (
+                <State
+                  resource={
+                    guardian ? { ...recipients, hasMore: false } : users
+                  }
+                >
+                  {(guardian ? recipients.data : users.data || [])
+                    ?.filter((u) => guardian || u.id !== actor!.id)
+                    .map((u) => (
+                      <label
+                        className="check"
+                        key={(guardian ? newPatient + ":" : "") + u.id}
+                      >
+                        <input
+                          name="memberIds"
+                          type="checkbox"
+                          value={u.id}
+                          {...(guardian
+                            ? {
+                                checked: memberIds.includes(u.id),
+                                onChange: (
+                                  event: React.ChangeEvent<HTMLInputElement>,
+                                ) =>
+                                  setMemberIds((current) =>
+                                    event.target.checked
+                                      ? [...current, u.id]
+                                      : current.filter((id) => id !== u.id),
+                                  ),
+                              }
+                            : {})}
+                        />
+                        <bdi>{u.name}</bdi>
+                      </label>
+                    ))}
+                  {guardian && !(recipients.data || []).length && (
+                    <p className="callout" role="status">
+                      {lang === "ar"
+                        ? "لا يوجد مستلم متاح لهذا المريض حاليًا."
+                        : "No staff recipient is currently available for this patient."}
+                    </p>
+                  )}
+                  {guardian && recipients.hasMore && (
+                    <button
+                      type="button"
+                      disabled={recipients.loadingMore || recipients.fetching}
+                      onClick={recipients.loadMore}
+                    >
+                      {lang === "ar"
+                        ? "تحميل مستلمين إضافيين"
+                        : "Load more recipients"}
+                    </button>
+                  )}
+                </State>
+              )}
             </div>
           </CommandForm>
         </Card>
       )}
-      {guardian && !children(patients.data).length && (
-        <p className="callout">
-          {lang === "ar"
-            ? "يمكن بدء محادثة بعد التحقق من صلة القرابة في العيادة وربط المريض بحسابك."
-            : "New conversations are available after the clinic verifies your relationship and links the patient to your account."}
-        </p>
-      )}
       <div className="chat-layout">
         <Card title={t("chat")}>
-          {doctor && (
+          {searchable && (
             <>
-              <div className="toolbar">{newConversation}</div>
+              {doctor && <div className="toolbar">{newConversation}</div>}
               <label className="field thread-search">
                 <span>
                   {lang === "ar"
@@ -169,37 +372,23 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
             </>
           )}
           <State resource={threads}>
-            {(threads.data || [])
-              .filter(
-                (thread) =>
-                  !doctor ||
-                  String(thread.title || "")
-                    .toLocaleLowerCase()
-                    .includes(threadSearch.toLocaleLowerCase()),
-              )
-              .map((thread) => (
-                <button
-                  key={thread.id}
-                  className={
-                    "thread " + (selected?.id === thread.id ? "active" : "")
-                  }
-                  aria-pressed={selected?.id === thread.id}
-                  onClick={() => setSelected(thread)}
-                >
-                  <strong>{thread.title}</strong>
-                  <small>{date(field(thread, "createdAt"), lang)}</small>
-                </button>
-              ))}
-            {!(threads.data || []).filter(
-              (thread) =>
-                !doctor ||
-                String(thread.title || "")
-                  .toLocaleLowerCase()
-                  .includes(threadSearch.toLocaleLowerCase()),
-            ).length && (
+            {matchingThreads.map((thread) => (
+              <button
+                key={thread.id}
+                className={
+                  "thread " + (selected?.id === thread.id ? "active" : "")
+                }
+                aria-pressed={selected?.id === thread.id}
+                onClick={() => setSelected(thread)}
+              >
+                <strong>{thread.title}</strong>
+                <small>{date(field(thread, "createdAt"), lang)}</small>
+              </button>
+            ))}
+            {!matchingThreads.length && (
               <Empty
                 context={
-                  doctor && threadSearch
+                  searchable && threadSearch
                     ? "messageThreadSearch"
                     : "messageThreads"
                 }
@@ -212,6 +401,9 @@ export function Chat({ guardian = false }: { guardian?: boolean }) {
             key={selected.id}
             thread={{
               ...selected,
+              patient: linkedPatients.find(
+                (patient) => patient.id === selected.patientId,
+              ),
               patientName:
                 children(patients.data).find(
                   (patient) => patient.id === selected.patientId,
@@ -251,6 +443,19 @@ export function Conversation({
   return (
     <Card className="conversation-card" title={thread.title || t("chat")}>
       <>
+        {guardian && (
+          <GuardianPatientSummary
+            patient={
+              thread.patient ||
+              (thread.patientName
+                ? {
+                    id: thread.patientId || patientId,
+                    name: thread.patientName,
+                  }
+                : undefined)
+            }
+          />
+        )}
         {!guardian && !reception && thread.patientName && (
           <p className="conversation-context">
             {t("patient")}: <PatientName>{thread.patientName}</PatientName>
@@ -520,7 +725,10 @@ export function GuardianChildren() {
                   </span>
                 ),
               },
-              { key: "dob", title: t("dob") },
+              {
+                key: "dob",
+                title: t("dob"),
+              },
               { key: "relationship", title: t("relationship") },
               {
                 key: "status",
@@ -631,44 +839,23 @@ export function GuardianChildren() {
     </>
   );
 }
-export function Profile() {
-  const { t, actor } = useApp();
-  const r = useResource<Row>("/guardian/profile");
+export function Profile({
+  workspace,
+  onUpdated,
+  onAuthUpdated,
+}: {
+  workspace?: string;
+  onUpdated?: (profile: Row) => void;
+  onAuthUpdated?: (result: Row) => void;
+} = {}) {
+  const { lang } = useApp();
   return (
-    <Card title={t("profile")}>
-      <State resource={r}>
-        <CommandForm
-          editFirst
-          editKey={actor?.id + ":" + r.data?.version}
-          reset={false}
-          onSubmit={(v) =>
-            api("/guardian/profile", "PUT", {
-              name: v.name,
-              phone: v.phone,
-              address: v.address,
-            })
-          }
-        >
-          <Field
-            name="name"
-            label={t("name")}
-            required
-            defaultValue={r.data?.name || actor?.name}
-          />
-          <Field
-            name="phone"
-            label={t("phone")}
-            required
-            defaultValue={r.data?.phone}
-          />
-          <Field
-            name="address"
-            label={t("address")}
-            type="textarea"
-            defaultValue={r.data?.address}
-          />
-        </CommandForm>
-      </State>
-    </Card>
+    <AccountProfile
+      workspace={
+        workspace || (lang === "ar" ? "مساحة العائلة" : "Family workspace")
+      }
+      onUpdated={onUpdated || (() => {})}
+      onAuthUpdated={onAuthUpdated || (() => {})}
+    />
   );
 }

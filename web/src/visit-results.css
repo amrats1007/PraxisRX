@@ -76,8 +76,7 @@
 .visit-results-group-heading > p {
   flex-basis: 100%;
 }
-.visit-results-group-heading h4,
-.visit-results-external-heading h4 {
+.visit-results-group-heading h4 {
   margin: 0;
   font-size: var(--font-size-section);
 }
@@ -93,7 +92,6 @@
   margin-block-start: 6px;
 }
 :is(.visit-results, .visit-test-groups) .visit-result-card,
-.visit-results-external-form,
 .visit-results-empty {
   min-width: 0;
   margin: 0;
@@ -224,17 +222,44 @@
 .external-result-heading-actions {
   flex-shrink: 0;
 }
-.external-result-heading-actions:empty,
+.external-result-heading-actions:empty {
+  display: none;
+}
 .visit-result-details:not([open])
   > .visit-result-heading
   .external-result-heading-actions {
-  display: none;
+  visibility: hidden;
 }
 .external-result-heading-actions > .form-actions {
   justify-content: flex-end;
   margin: 0;
   padding: 0;
   border: 0;
+}
+@media (max-width: 699px) {
+  .visit-result-card.external-result-card
+    > .visit-result-details
+    > .visit-result-heading:has(
+      .external-result-heading-actions > .form-actions
+    ) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .external-result-heading-actions > .form-actions {
+    flex-wrap: nowrap;
+  }
+  .visit-result-heading:has(.external-result-heading-actions > .form-actions)
+    > .visit-result-name {
+    grid-column: 2 / -1;
+  }
+  .external-result-heading-actions {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .visit-result-heading:has(.external-result-heading-actions > .form-actions)
+    > .visit-result-chevron {
+    grid-column: 3;
+  }
 }
 .external-result-summary {
   display: flex;
@@ -378,8 +403,7 @@
   border-inline-start: 1px solid var(--border);
   padding-inline-start: 24px;
 }
-.visit-result-entry > h5,
-.visit-results-external-heading h4 {
+.visit-result-entry > h5 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -467,41 +491,12 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.visit-results-external-form {
-  padding: 20px;
-}
-.visit-results-external-heading h4 {
-  padding-block-end: 16px;
-  border-bottom: 1px solid var(--border);
-}
-.visit-results-external-form > p {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-:root .visit-results-external-form .form-grid > fieldset {
+:root .visit-results .clinical-external-capture .form-grid > fieldset {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-column: 1 / -1;
 }
-.visit-results-external-form .field:has([name="name"]) {
-  order: 1;
-}
-.visit-results-external-form .field:has([name="category"]) {
-  order: 2;
-}
-.visit-results-external-form .field:has([name="testDate"]) {
-  order: 3;
-}
-.visit-results-external-form .field:has([name="provider"]) {
-  order: 4;
-}
-.visit-results-external-form .field:has([name="source"]) {
-  order: 5;
-  grid-column: 1/-1;
-}
-.visit-results-external-form .field:has([name="text"]) {
-  order: 6;
-  grid-column: 1/-1;
+.visit-results .clinical-external-capture textarea {
+  min-height: 90px;
 }
 .visit-results-empty {
   padding: 22px;
@@ -567,23 +562,11 @@
     border-top: 1px solid var(--border);
     padding-block-start: 18px;
   }
-  :root .visit-results-external-form .form-grid > fieldset {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .visit-results .visit-result-entry button,
   .visit-results .result-upload fieldset > button {
     width: 100%;
     justify-self: stretch;
   }
-  .visit-results-external-form {
-    padding: 16px;
-  }
-}
-
-.visit-results-external-form button[type="submit"] {
-  background: var(--teal);
-  color: var(--surface);
-  border-color: var(--teal);
 }
 
 .app-modal:has(.visit-results) .modal-heading {
@@ -602,26 +585,6 @@
 .visit-results-meta,
 .visit-result-status {
   font-size: 12px;
-}
-.visit-results-external-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-block-end: 16px;
-  padding-block-end: 16px;
-  border-bottom: 1px solid var(--border);
-}
-.visit-results-external-heading h4 {
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-:root .visit-results-external-form .form-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-:root .visit-results-external-form .form-grid > fieldset {
-  grid-column: 1/-1;
 }
 .result-upload-picker {
   justify-items: center;

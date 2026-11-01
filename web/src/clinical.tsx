@@ -1,6 +1,11 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { guardianFeatureAccess } from "./guardian-permissions";
+import {
+  GuardianPatientSummary,
+  GuardianSelectionEmpty,
+} from "./guardian-patient-context";
+import { GuardianTestResult } from "./guardian-test-result";
 import { ClinicalTimelineExport } from "./clinical-timeline-export";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
@@ -295,7 +300,7 @@ function ClinicalWorkspace({
         : !guardian && !doctor
           ? clinicalContext
           : null;
-    if (context || doctor) {
+    if (context || doctor || guardian) {
       const nextPatient = context?.patientId || "";
       const nextVisit = guardian ? "" : context?.visitId || "";
       if (nextPatient !== patientId || nextVisit !== visitId)
@@ -348,6 +353,27 @@ function ClinicalWorkspace({
       : null,
   );
   const patientOptions = [...children(patients.data)];
+  useEffect(() => {
+    if (
+      guardian &&
+      patientId &&
+      patients.data &&
+      !patients.loading &&
+      !patients.error &&
+      patients.hasMore &&
+      !patients.fetching &&
+      !patientOptions.some((patient) => patient.id === patientId)
+    )
+      patients.loadMore();
+  }, [
+    guardian,
+    patientId,
+    patients.data,
+    patients.loading,
+    patients.error,
+    patients.hasMore,
+    patients.fetching,
+  ]);
   if (
     !guardian &&
     patientId &&
@@ -574,7 +600,7 @@ function ClinicalWorkspace({
         aria-controls={!guardian ? "clinical-tab-panel" : undefined}
         onClick={() => selectTab(key)}
       >
-        {!guardian && <Icon size={18} aria-hidden="true" />}
+        <Icon size={18} aria-hidden="true" />
         <span>
           {key === "visitIntake"
             ? lang === "ar"
@@ -620,7 +646,7 @@ function ClinicalWorkspace({
       }
     >
       <div
-        className="clinical-workspace"
+        className={`clinical-workspace${guardian ? " guardian-records" : ""}`}
         onChange={() => setDraftRevision((revision) => revision + 1)}
       >
         {doctor && (
@@ -679,23 +705,31 @@ function ClinicalWorkspace({
         )}
         {!doctor && (
           <div className="toolbar">
-            <SelectPatient
-              patients={patientOptions}
-              value={patientId}
-              clinical={doctor}
-              searchable={!doctor}
-              onChange={(v) => {
-                setPatient(v);
-                setVisit("");
-                updateWorkflowContext?.({
-                  patientId: v,
-                  patientName: patientOptions.find(
-                    (patient) => patient.id === v,
-                  )?.name,
-                  visitId: "",
-                });
-              }}
-            />
+            <State
+              resource={
+                guardian
+                  ? { ...patients, hasMore: false }
+                  : { loading: false, error: "", reload: () => {} }
+              }
+            >
+              <SelectPatient
+                patients={patientOptions}
+                value={patientId}
+                clinical={doctor}
+                searchable={!doctor}
+                onChange={(v) => {
+                  setPatient(v);
+                  setVisit("");
+                  updateWorkflowContext?.({
+                    patientId: v,
+                    patientName: patientOptions.find(
+                      (patient) => patient.id === v,
+                    )?.name,
+                    visitId: "",
+                  });
+                }}
+              />
+            </State>
             {!guardian && !doctor && (
               <label className="field">
                 <span>{t("clinical")}</span>
@@ -811,11 +845,22 @@ function ClinicalWorkspace({
               )}
           </div>
         )}
-        {guardian && <p className="callout">{t("savedRecordsVisible")}</p>}
+        {guardian && patientId && (
+          <GuardianPatientSummary
+            patient={patientOptions.find((patient) => patient.id === patientId)}
+          />
+        )}
+        {guardian && patientId && (
+          <p className="callout">{t("savedRecordsVisible")}</p>
+        )}
         {!patientId && !doctor ? (
-          <Card>
-            <Empty context="clinicalPatientSelection" />
-          </Card>
+          guardian ? (
+            <GuardianSelectionEmpty />
+          ) : (
+            <Card>
+              <Empty context="clinicalPatientSelection" />
+            </Card>
+          )
         ) : (
           <div className={guardian ? undefined : "clinical-tabbed-surface"}>
             <nav
@@ -1542,7 +1587,24 @@ function Record({
       </p>
     );
   return (
-    <Card title={t(r.kind === "note" ? "clinicalNote" : r.kind)}>
+    <Card
+      title={t(r.kind === "note" ? "clinicalNote" : r.kind)}
+      aside={
+        guardian ? (
+          <div className="guardian-record-meta">
+            {r.createdAt && (
+              <time dateTime={r.createdAt}>{date(r.createdAt, lang)}</time>
+            )}
+            {r.version != null && (
+              <span>
+                {lang === "ar" ? "إصدار السجل" : "Record revision"} ·{" "}
+                <bdi>{r.version}</bdi>
+              </span>
+            )}
+          </div>
+        ) : undefined
+      }
+    >
       {artifacts.length > 0 && (
         <div className="row-actions">
           {artifacts.map((item) => (
@@ -1690,13 +1752,26 @@ function Tests({
           lang === "ar" ? "تحميل طلبات فحوص أقدم" : "Load older test orders"
         }
       >
+        {guardian && !(resource.data || []).length && (
+          <div className="guardian-selection-empty" data-empty-state="true">
+            <Stethoscope size={30} aria-hidden="true" />
+            <h3>
+              {lang === "ar" ? "لا توجد فحوصات مسجلة" : "No tests recorded"}
+            </h3>
+            <p>
+              {lang === "ar"
+                ? "ستظهر هنا الفحوصات ونتائجها عند تسجيلها في العيادة."
+                : "Tests and received results will appear here when recorded by the clinic."}
+            </p>
+          </div>
+        )}
         {(resource.data || []).map((test) => (
           <Card
             key={test.id}
             title={test.name}
             aside={<Badge>{test.status}</Badge>}
           >
-            <p>{test.instructions}</p>
+            {test.instructions && <p>{test.instructions}</p>}
             {(guardian ||
               can("clinical.read") ||
               can("results.read") ||
@@ -1714,11 +1789,15 @@ function Tests({
                 }
               />
             )}
-            {test.result && (
-              <p className="preserve-lines">
-                {parse(test.result)?.text || JSON.stringify(parse(test.result))}
-              </p>
-            )}
+            {test.result &&
+              (guardian ? (
+                <GuardianTestResult result={test.result} />
+              ) : (
+                <p className="preserve-lines">
+                  {parse(test.result)?.text ||
+                    JSON.stringify(parse(test.result))}
+                </p>
+              ))}
             {!guardian &&
               (test.status === "ordered"
                 ? can("clinical.create") || can("results.create")

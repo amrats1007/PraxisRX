@@ -3,6 +3,11 @@ import { PatientName } from "./patient-name";
 import { ApplicationScope } from "./application-access";
 import { api, field, children, type Row } from "./api";
 import {
+  GuardianPatientSummary,
+  GuardianSelectionEmpty,
+} from "./guardian-patient-context";
+import "./guardian-finance.css";
+import {
   AdministrationSection,
   AdministrationSummary,
   AdministrationToolbar,
@@ -17,13 +22,78 @@ import {
   date,
   Field,
   money,
-  More,
   Rows,
   SelectPatient,
   State,
   useApp,
   useResource,
 } from "./ui";
+
+function GuardianFinancialRows({
+  rows,
+  kind,
+}: {
+  rows: Row[];
+  kind: "payments" | "charges";
+}) {
+  const { lang, t } = useApp();
+  if (!rows.length)
+    return (
+      <div className="empty" data-empty-state="true">
+        {kind === "payments"
+          ? lang === "ar"
+            ? "لا توجد مدفوعات مؤكدة لهذا المريض."
+            : "There are no settled payments for this patient."
+          : lang === "ar"
+            ? "لا توجد رسوم مسجلة لهذا المريض."
+            : "There are no posted charges for this patient."}
+      </div>
+    );
+  return (
+    <ul className="guardian-financial-list">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <div className="guardian-financial-row-heading">
+            <strong>
+              {kind === "charges"
+                ? row.description
+                : row.reference ||
+                  (lang === "ar" ? "دفعة مؤكدة" : "Settled payment")}
+            </strong>
+            <strong>
+              <bdi>{money(field(row, "amountMinor"), lang)}</bdi>
+            </strong>
+          </div>
+          <dl>
+            <div>
+              <dt>{t("date")}</dt>
+              <dd>
+                <bdi>{date(field(row, "createdAt"), lang)}</bdi>
+              </dd>
+            </div>
+            {kind === "payments" ? (
+              <div>
+                <dt>{lang === "ar" ? "الطريقة" : "Method"}</dt>
+                <dd>{row.method || "—"}</dd>
+              </div>
+            ) : (
+              <div>
+                <dt>
+                  {lang === "ar" ? "رسوم غير مسددة" : "Outstanding charge"}
+                </dt>
+                <dd>
+                  <bdi>
+                    {row.originalId ? "—" : money(row.outstandingMinor, lang)}
+                  </bdi>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
 function PaymentAllocations({
   payment,
   charges,
@@ -116,16 +186,27 @@ export function Finance({
   administrative?: boolean;
   administrativeView?: "payments" | "charges" | "refunds";
 }) {
-  const { t, lang, actor, workflowContext, updateWorkflowContext } = useApp();
+  const {
+    t,
+    lang,
+    actor,
+    workflowContext,
+    updateWorkflowContext,
+    accessRevision,
+  } = useApp();
   const administrationDesign = useAdministrationDesign();
   const Panel = administrationDesign ? AdministrationSection : Card;
   const Toolbar = administrationDesign ? AdministrationToolbar : "div";
   const Summary = administrationDesign ? AdministrationSummary : "div";
   const can = (permission: string) =>
     !!actor?.permissions.some((item) => item === "*" || item === permission);
-  const [patientId, setPatient] = useState(
+  const [selectedPatientId, setPatient] = useState(
     administrative ? "" : workflowContext?.patientId || "",
   );
+  // History restores workflow context without remounting an unchanged page.
+  const patientId = guardian
+    ? workflowContext?.patientId || ""
+    : selectedPatientId;
   const isolated = administrative && !!administrativeView;
   const canReadFinance =
     guardian ||
@@ -155,11 +236,40 @@ export function Finance({
         ? "/staff/patients?search="
         : null,
   );
+  const guardianPatient = guardian
+    ? children(patients.data).find((patient) => patient.id === patientId)
+    : undefined;
+  useEffect(() => {
+    if (
+      guardian &&
+      patientId &&
+      !guardianPatient &&
+      patients.hasMore &&
+      !patients.fetching &&
+      !patients.error
+    )
+      patients.loadMore();
+  }, [
+    guardian,
+    patientId,
+    guardianPatient,
+    patients.hasMore,
+    patients.fetching,
+    patients.error,
+  ]);
+  useEffect(() => {
+    setAllocationPayment(null);
+  }, [patientId, accessRevision]);
+  const readablePatientId = guardian
+    ? !patients.error && guardianPatient
+      ? patientId
+      : ""
+    : patientId;
   const charges = useResource<Row[]>(
     !reads("charges")
       ? null
-      : patientId
-        ? prefix + "/charges?patientId=" + patientId
+      : readablePatientId
+        ? prefix + "/charges?patientId=" + encodeURIComponent(readablePatientId)
         : !guardian
           ? "/staff/charges"
           : null,
@@ -168,12 +278,14 @@ export function Finance({
   const payments = useResource<Row[]>(
     !reads("payments")
       ? null
-      : patientId
-        ? prefix + "/payments?patientId=" + patientId
+      : readablePatientId
+        ? prefix +
+          "/payments?patientId=" +
+          encodeURIComponent(readablePatientId)
         : !guardian
           ? "/staff/payments"
           : null,
-    "page",
+    guardian ? "append" : "page",
   );
   const refunds = useResource<Row[]>(
     !reads("refunds") ||
@@ -185,8 +297,8 @@ export function Finance({
           can("refunds.execute")
         ))
       ? null
-      : patientId
-        ? prefix + "/refunds?patientId=" + patientId
+      : readablePatientId
+        ? prefix + "/refunds?patientId=" + encodeURIComponent(readablePatientId)
         : !guardian
           ? "/staff/refunds"
           : null,
@@ -205,8 +317,10 @@ export function Finance({
       : null,
   );
   const summary = useResource<Row>(
-    patientId && (!isolated || canReadFinance)
-      ? prefix + "/financial-summary?patientId=" + patientId
+    readablePatientId && (!isolated || canReadFinance)
+      ? prefix +
+          "/financial-summary?patientId=" +
+          encodeURIComponent(readablePatientId)
       : null,
   );
   const patientOptions = [...children(patients.data)];
@@ -229,229 +343,627 @@ export function Finance({
             : "payments"
       }
     >
-      {(!administrative || can("patients.read")) && (
-        <Toolbar className="toolbar finance-toolbar">
-          <SelectPatient
-            patients={patientOptions}
-            value={patientId}
-            onChange={(id) => {
-              setPatient(id);
-              if (!administrative)
-                updateWorkflowContext?.({
-                  patientId: id,
-                  patientName: children(patients.data).find(
-                    (patient) => patient.id === id,
-                  )?.name,
-                  visitId: "",
-                });
-            }}
-          />
-          {guardian && (
-            <More
+      <div className={guardian ? "guardian-finance" : undefined}>
+        {(!administrative || can("patients.read")) &&
+          (guardian ? (
+            <State
               resource={patients}
-              label={
+              moreLabel={
                 lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
               }
-            />
+            >
+              <div className="toolbar finance-toolbar guardian-service-selector">
+                <SelectPatient
+                  patients={patientOptions}
+                  value={patientId}
+                  onChange={(id) =>
+                    updateWorkflowContext?.({
+                      patientId: id,
+                      patientName: children(patients.data).find(
+                        (patient) => patient.id === id,
+                      )?.name,
+                      visitId: "",
+                    })
+                  }
+                />
+              </div>
+              {!patientId ? (
+                <GuardianSelectionEmpty />
+              ) : guardianPatient ? (
+                <GuardianPatientSummary patient={guardianPatient} />
+              ) : (
+                <p className="callout" role="status">
+                  {patients.hasMore || patients.fetching
+                    ? lang === "ar"
+                      ? "جارٍ التحقق من ارتباط المريض…"
+                      : "Checking the patient's current link…"
+                    : lang === "ar"
+                      ? "المريض المختار غير متاح ضمن الروابط الحالية. اختر مريضًا مرتبطًا أو أعد تحميل القائمة."
+                      : "The selected patient is unavailable in your current links. Choose a linked patient or reload the list."}
+                  {!patients.hasMore && !patients.fetching && (
+                    <button type="button" onClick={patients.reload}>
+                      {lang === "ar" ? "إعادة تحميل المرضى" : "Reload patients"}
+                    </button>
+                  )}
+                </p>
+              )}
+            </State>
+          ) : (
+            <Toolbar className="toolbar finance-toolbar">
+              <SelectPatient
+                patients={patientOptions}
+                value={patientId}
+                onChange={(id) => {
+                  setPatient(id);
+                  if (!administrative)
+                    updateWorkflowContext?.({
+                      patientId: id,
+                      patientName: children(patients.data).find(
+                        (patient) => patient.id === id,
+                      )?.name,
+                      visitId: "",
+                    });
+                }}
+              />
+            </Toolbar>
+          ))}
+        {!guardian &&
+          !administrative &&
+          patientId &&
+          workflowContext?.patientId === patientId && (
+            <p className="callout">
+              <PatientName>
+                {workflowContext?.patientName || t("patient")}
+              </PatientName>
+              {workflowContext?.visitId
+                ? lang === "ar"
+                  ? " · تحصيل للزيارة المحددة"
+                  : " · Payment for the selected visit"
+                : ""}
+            </p>
           )}
-        </Toolbar>
-      )}
-      {!administrative &&
-        patientId &&
-        workflowContext?.patientId === patientId && (
+        {administrative && (!isolated || administrativeView === "refunds") && (
           <p className="callout">
-            <PatientName>
-              {workflowContext?.patientName || t("patient")}
-            </PatientName>
-            {workflowContext?.visitId
-              ? lang === "ar"
-                ? " · تحصيل للزيارة المحددة"
-                : " · Payment for the selected visit"
-              : ""}
+            {lang === "ar"
+              ? "مراجعة واعتماد وتنفيذ طلبات الاسترداد بحسب صلاحيتك."
+              : "Review, approve and execute refund requests according to your permissions."}
           </p>
         )}
-      {administrative && (!isolated || administrativeView === "refunds") && (
-        <p className="callout">
-          {lang === "ar"
-            ? "مراجعة واعتماد وتنفيذ طلبات الاسترداد بحسب صلاحيتك."
-            : "Review, approve and execute refund requests according to your permissions."}
-        </p>
-      )}
-      <div
-        key={patientId}
-        className={`finance-context${administrationDesign ? " administration-finance" : ""}`}
-      >
-        {patientId && (
-          <State resource={summary}>
-            <Summary className="metrics">
-              {[
-                ["chargesMinor", "رسوم مسجلة", "Posted charges"],
-                ["receiptsMinor", "مقبوضات مؤكدة", "Confirmed receipts"],
-                ["accountBalanceMinor", "رصيد الحساب", "Account balance"],
-                [
-                  "chargeOutstandingMinor",
-                  "رسوم غير مسددة",
-                  "Outstanding charges",
-                ],
-                [
-                  "unallocatedCreditMinor",
-                  "رصيد مقدم غير مخصص",
-                  "Unallocated advance credit",
-                ],
-              ].map(([key, ar, en]) => (
-                <Card key={key}>
-                  <p>{lang === "ar" ? ar : en}</p>
-                  <strong>
-                    {summary.data ? money(summary.data[key], lang) : "—"}
-                  </strong>
-                </Card>
-              ))}
-            </Summary>
-          </State>
-        )}
-        {!isolated && (
-          <nav className="tabs">
-            {[
-              ...(administrative
-                ? ["refunds", "payments", "charges"]
-                : [
-                    "payments",
-                    "charges",
-                    ...(guardian || can("refunds.request") ? ["refunds"] : []),
-                  ]),
-              ...(!guardian && !administrative && can("payments.record")
-                ? ["register"]
-                : []),
-            ].map((k) => (
-              <button
-                key={k}
-                className={tab === k ? "active" : ""}
-                onClick={() => setTab(k)}
-              >
-                {
-                  (
-                    {
-                      payments: lang === "ar" ? "المدفوعات" : "Payments",
-                      charges: lang === "ar" ? "الرسوم" : "Charges",
-                      refunds: lang === "ar" ? "الاسترداد" : "Refunds",
-                      register: lang === "ar" ? "الخزنة" : "Cash register",
-                    } as Row
-                  )[k]
-                }
-              </button>
-            ))}
-          </nav>
-        )}
-        {tab === "payments" && (
-          <>
-            <Panel
-              title={lang === "ar" ? "المدفوعات المؤكدة" : "Settled payments"}
-            >
-              <State resource={payments}>
-                <Rows
-                  emptyContext={
-                    guardian && !patientId
-                      ? "guardianFinanceSelection"
-                      : patientId
-                        ? "patientSettledPayments"
-                        : "settledPayments"
-                  }
-                  rows={payments.data || []}
-                  onSelect={
-                    !guardian && !administrative && can("payments.record")
-                      ? (row) =>
-                          setAllocationPayment({
-                            ...row,
-                            selectedPatientId: patientId,
-                          })
-                      : undefined
-                  }
-                  columns={[
-                    {
-                      key: "createdAt",
-                      title: t("date"),
-                      render: (r) => date(field(r, "createdAt"), lang),
-                    },
-                    {
-                      key: "method",
-                      title: lang === "ar" ? "الطريقة" : "Method",
-                    },
-                    {
-                      key: "amountMinor",
-                      title: t("amount"),
-                      render: (r) => money(field(r, "amountMinor"), lang),
-                    },
-                    {
-                      key: "reference",
-                      title: lang === "ar" ? "المرجع" : "Reference",
-                    },
-                    ...(!guardian && can("payments.record")
+        {(!guardian || readablePatientId) && (
+          <div
+            key={patientId + "|" + accessRevision}
+            className={`finance-context${administrationDesign ? " administration-finance" : ""}`}
+          >
+            {patientId && (
+              <State resource={summary}>
+                <Summary className="metrics">
+                  {[
+                    ...(guardian
                       ? [
-                          {
-                            key: "allocatedMinor",
-                            title: lang === "ar" ? "مخصص للرسوم" : "Allocated",
-                            render: (r: Row) => money(r.allocatedMinor, lang),
-                          },
-                          {
-                            key: "unallocatedMinor",
-                            title:
-                              lang === "ar" ? "رصيد مقدم" : "Advance credit",
-                            render: (r: Row) => money(r.unallocatedMinor, lang),
-                          },
+                          [
+                            "accountBalanceMinor",
+                            "رصيد الحساب",
+                            "Account balance",
+                          ],
                         ]
                       : []),
-                  ]}
-                />
+                    ["chargesMinor", "رسوم مسجلة", "Posted charges"],
+                    ["receiptsMinor", "مقبوضات مؤكدة", "Confirmed receipts"],
+                    ...(!guardian
+                      ? [
+                          [
+                            "accountBalanceMinor",
+                            "رصيد الحساب",
+                            "Account balance",
+                          ],
+                        ]
+                      : [
+                          [
+                            "refundsMinor",
+                            "استردادات منفذة",
+                            "Executed refunds",
+                          ],
+                        ]),
+                    [
+                      "chargeOutstandingMinor",
+                      "رسوم غير مسددة",
+                      "Outstanding charges",
+                    ],
+                    [
+                      "unallocatedCreditMinor",
+                      "رصيد مقدم غير مخصص",
+                      "Unallocated advance credit",
+                    ],
+                  ].map(([key, ar, en]) => (
+                    <Card
+                      key={key}
+                      className={
+                        guardian && key === "accountBalanceMinor"
+                          ? "guardian-account-balance"
+                          : undefined
+                      }
+                    >
+                      <p>{lang === "ar" ? ar : en}</p>
+                      <strong>
+                        <bdi>
+                          {summary.data ? money(summary.data[key], lang) : "—"}
+                        </bdi>
+                      </strong>
+                    </Card>
+                  ))}
+                </Summary>
               </State>
-            </Panel>
-            {!guardian &&
-              !administrative &&
-              can("payments.record") &&
-              allocationPayment &&
-              allocationPayment.selectedPatientId === patientId && (
-                <PaymentAllocations
-                  payment={allocationPayment}
-                  charges={charges.data || []}
-                />
-              )}
-            {patientId &&
-              !guardian &&
-              !administrative &&
-              can("payments.create") && (
-                <Panel title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}>
-                  <State resource={visits}>
+            )}
+            {!isolated && (
+              <nav className="tabs">
+                {[
+                  ...(administrative
+                    ? ["refunds", "payments", "charges"]
+                    : [
+                        "payments",
+                        "charges",
+                        ...(guardian || can("refunds.request")
+                          ? ["refunds"]
+                          : []),
+                      ]),
+                  ...(!guardian && !administrative && can("payments.record")
+                    ? ["register"]
+                    : []),
+                ].map((k) => (
+                  <button
+                    key={k}
+                    className={tab === k ? "active" : ""}
+                    onClick={() => setTab(k)}
+                  >
+                    {
+                      (
+                        {
+                          payments: lang === "ar" ? "المدفوعات" : "Payments",
+                          charges: lang === "ar" ? "الرسوم" : "Charges",
+                          refunds: lang === "ar" ? "الاسترداد" : "Refunds",
+                          register: lang === "ar" ? "الخزنة" : "Cash register",
+                        } as Row
+                      )[k]
+                    }
+                  </button>
+                ))}
+              </nav>
+            )}
+            {tab === "payments" && (
+              <>
+                <Panel
+                  title={
+                    lang === "ar" ? "المدفوعات المؤكدة" : "Settled payments"
+                  }
+                >
+                  <State
+                    resource={payments}
+                    moreLabel={
+                      guardian
+                        ? lang === "ar"
+                          ? "تحميل مدفوعات أقدم"
+                          : "Load older payments"
+                        : undefined
+                    }
+                  >
+                    {guardian ? (
+                      <GuardianFinancialRows
+                        rows={payments.data || []}
+                        kind="payments"
+                      />
+                    ) : (
+                      <Rows
+                        emptyContext={
+                          guardian && !patientId
+                            ? "guardianFinanceSelection"
+                            : patientId
+                              ? "patientSettledPayments"
+                              : "settledPayments"
+                        }
+                        rows={payments.data || []}
+                        onSelect={
+                          !guardian && !administrative && can("payments.record")
+                            ? (row) =>
+                                setAllocationPayment({
+                                  ...row,
+                                  selectedPatientId: patientId,
+                                })
+                            : undefined
+                        }
+                        columns={[
+                          {
+                            key: "createdAt",
+                            title: t("date"),
+                            render: (r) => date(field(r, "createdAt"), lang),
+                          },
+                          {
+                            key: "method",
+                            title: lang === "ar" ? "الطريقة" : "Method",
+                          },
+                          {
+                            key: "amountMinor",
+                            title: t("amount"),
+                            render: (r) => money(field(r, "amountMinor"), lang),
+                          },
+                          {
+                            key: "reference",
+                            title: lang === "ar" ? "المرجع" : "Reference",
+                          },
+                          ...(!guardian && can("payments.record")
+                            ? [
+                                {
+                                  key: "allocatedMinor",
+                                  title:
+                                    lang === "ar" ? "مخصص للرسوم" : "Allocated",
+                                  render: (r: Row) =>
+                                    money(r.allocatedMinor, lang),
+                                },
+                                {
+                                  key: "unallocatedMinor",
+                                  title:
+                                    lang === "ar"
+                                      ? "رصيد مقدم"
+                                      : "Advance credit",
+                                  render: (r: Row) =>
+                                    money(r.unallocatedMinor, lang),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    )}
+                  </State>
+                </Panel>
+                {!guardian &&
+                  !administrative &&
+                  can("payments.record") &&
+                  allocationPayment &&
+                  allocationPayment.selectedPatientId === patientId && (
+                    <PaymentAllocations
+                      payment={allocationPayment}
+                      charges={charges.data || []}
+                    />
+                  )}
+                {patientId &&
+                  !guardian &&
+                  !administrative &&
+                  can("payments.create") && (
+                    <Panel
+                      title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}
+                    >
+                      <State resource={visits}>
+                        <CommandForm
+                          onSubmit={(v) =>
+                            api("/staff/payments/cash", "POST", {
+                              patientId,
+                              amountMinor: Math.round(Number(v.amount) * 100),
+                              reference: v.reference,
+                              visitId: v.visitId || undefined,
+                            })
+                          }
+                        >
+                          <Field
+                            name="visitId"
+                            label={lang === "ar" ? "الزيارة" : "Visit"}
+                            defaultValue={
+                              workflowContext?.patientId === patientId
+                                ? workflowContext?.visitId || ""
+                                : ""
+                            }
+                            options={(visits.data || [])
+                              .filter(
+                                (v) =>
+                                  v.patientId === patientId && !v.cancelledAt,
+                              )
+                              .map((v) => ({
+                                value: v.id,
+                                label: date(v.arrivedAt, lang),
+                              }))}
+                            help={
+                              lang === "ar"
+                                ? "اتركها فارغة لدفعة مقدمة غير مخصصة"
+                                : "Leave blank for an unallocated advance payment"
+                            }
+                          />
+                          <Field
+                            name="amount"
+                            label={t("amount")}
+                            type="number"
+                            min={0.01}
+                            step="0.01"
+                            required
+                          />
+                          <Field
+                            name="reference"
+                            label={
+                              lang === "ar"
+                                ? "مرجع الإيصال"
+                                : "Receipt reference"
+                            }
+                          />
+                        </CommandForm>
+                      </State>
+                    </Panel>
+                  )}
+              </>
+            )}
+            {tab === "charges" && (
+              <Card title={lang === "ar" ? "الرسوم" : "Charges"}>
+                <State resource={charges}>
+                  {guardian ? (
+                    <GuardianFinancialRows
+                      rows={charges.data || []}
+                      kind="charges"
+                    />
+                  ) : (
+                    <Rows
+                      emptyContext={
+                        guardian && !patientId
+                          ? "guardianFinanceSelection"
+                          : patientId
+                            ? "patientCharges"
+                            : "charges"
+                      }
+                      rows={charges.data || []}
+                      columns={[
+                        { key: "description", title: t("description") },
+                        {
+                          key: "amountMinor",
+                          title: t("amount"),
+                          render: (r) => money(field(r, "amountMinor"), lang),
+                        },
+                        {
+                          key: "outstandingMinor",
+                          title:
+                            lang === "ar"
+                              ? "رسوم غير مسددة"
+                              : "Outstanding charge",
+                          render: (r) =>
+                            r.originalId
+                              ? "—"
+                              : money(r.outstandingMinor, lang),
+                        },
+                        {
+                          key: "createdAt",
+                          title: t("date"),
+                          render: (r) => date(field(r, "createdAt"), lang),
+                        },
+                        ...(!guardian &&
+                        !administrative &&
+                        can("payments.record")
+                          ? [
+                              {
+                                key: "actions",
+                                title: t("actions"),
+                                render: (r: Row) =>
+                                  !field(r, "originalId") ? (
+                                    <details>
+                                      <summary>
+                                        {lang === "ar"
+                                          ? "تسوية الرسوم"
+                                          : "Adjust charge"}
+                                      </summary>
+                                      <CommandForm
+                                        onSubmit={(v) =>
+                                          api(
+                                            "/staff/charges/" +
+                                              r.id +
+                                              "/adjust",
+                                            "POST",
+                                            {
+                                              amountMinor: Math.round(
+                                                Number(v.amount) * 100,
+                                              ),
+                                              reason: v.reason,
+                                            },
+                                          )
+                                        }
+                                      >
+                                        <Field
+                                          name="amount"
+                                          label={
+                                            lang === "ar"
+                                              ? "الفرق بالجنيه (موجب أو سالب)"
+                                              : "Difference in EGP (positive or negative)"
+                                          }
+                                          type="number"
+                                          step="0.01"
+                                          required
+                                        />
+                                        <Field
+                                          name="reason"
+                                          label={t("reason")}
+                                          required
+                                        />
+                                      </CommandForm>
+                                    </details>
+                                  ) : null,
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  )}
+                </State>
+              </Card>
+            )}
+            {tab === "refunds" && (
+              <>
+                <Panel
+                  title={lang === "ar" ? "طلبات الاسترداد" : "Refund requests"}
+                >
+                  <State resource={refunds}>
+                    {(guardian || administrationDesign) &&
+                      !(refunds.data || []).length && (
+                        <div className="empty" data-empty-state="true">
+                          {lang === "ar"
+                            ? "لا توجد طلبات استرداد لعرضها."
+                            : "There are no refund requests to display."}
+                        </div>
+                      )}
+                    {(refunds.data || []).map((refund) => (
+                      <div className="transfer-row" key={refund.id}>
+                        <div>
+                          <strong>
+                            {money(field(refund, "amountMinor"), lang)}
+                          </strong>
+                          <p>{refund.reason}</p>
+                          <Badge>
+                            {guardian
+                              ? (
+                                  {
+                                    requested:
+                                      lang === "ar"
+                                        ? "بانتظار المراجعة"
+                                        : "Awaiting review",
+                                    approved:
+                                      lang === "ar" ? "معتمد" : "Approved",
+                                    executed:
+                                      lang === "ar"
+                                        ? "تم الاسترداد"
+                                        : "Refunded",
+                                    rejected:
+                                      lang === "ar" ? "مرفوض" : "Rejected",
+                                  } as Row
+                                )[refund.status] || refund.status
+                              : refund.status}
+                          </Badge>
+                        </div>
+                        {!guardian &&
+                          administrative &&
+                          can("refunds.approve") &&
+                          refund.status === "requested" && (
+                            <Action
+                              path={"/staff/refunds/" + refund.id + "/approve"}
+                              body={{ version: refund.version }}
+                            >
+                              {lang === "ar" ? "اعتماد" : "Approve"}
+                            </Action>
+                          )}
+                        {!guardian &&
+                          administrative &&
+                          (can("refunds.approve") ||
+                            (can("refunds.execute") &&
+                              refund.status === "approved")) &&
+                          ["requested", "approved"].includes(refund.status) && (
+                            <details>
+                              <summary>{t("actions")}</summary>
+                              <CommandForm
+                                submitAction="confirm"
+                                onSubmit={(v) =>
+                                  api(
+                                    "/staff/refunds/" +
+                                      refund.id +
+                                      "/" +
+                                      v.action,
+                                    "POST",
+                                    {
+                                      version: refund.version,
+                                      reason: v.reason,
+                                      reference: v.reference,
+                                    },
+                                  )
+                                }
+                              >
+                                <Field
+                                  name="action"
+                                  label={t("actions")}
+                                  required
+                                  options={[
+                                    ...(can("refunds.approve")
+                                      ? [
+                                          {
+                                            value: "reject",
+                                            label:
+                                              lang === "ar" ? "رفض" : "Reject",
+                                          },
+                                        ]
+                                      : []),
+                                    ...(refund.status === "approved" &&
+                                    can("refunds.execute")
+                                      ? [
+                                          {
+                                            value: "execute",
+                                            label:
+                                              lang === "ar"
+                                                ? "توثيق التنفيذ"
+                                                : "Record execution",
+                                          },
+                                        ]
+                                      : []),
+                                  ]}
+                                />
+                                <Field
+                                  name="reason"
+                                  label={t("reason")}
+                                  required
+                                />
+                                <Field
+                                  name="reference"
+                                  label={
+                                    lang === "ar"
+                                      ? "مرجع التنفيذ"
+                                      : "Execution reference"
+                                  }
+                                />
+                              </CommandForm>
+                            </details>
+                          )}
+                      </div>
+                    ))}
+                  </State>
+                </Panel>
+                {(guardian
+                  ? !!patientId
+                  : !administrative && can("refunds.request")) && (
+                  <Panel
+                    title={lang === "ar" ? "طلب استرداد" : "Request refund"}
+                  >
                     <CommandForm
+                      disabled={
+                        guardian &&
+                        (payments.loading ||
+                          !!payments.error ||
+                          !payments.data?.length)
+                      }
                       onSubmit={(v) =>
-                        api("/staff/payments/cash", "POST", {
-                          patientId,
+                        api(prefix + "/refunds", "POST", {
+                          paymentId: v.paymentId,
                           amountMinor: Math.round(Number(v.amount) * 100),
-                          reference: v.reference,
-                          visitId: v.visitId || undefined,
+                          reason: v.reason,
                         })
                       }
                     >
                       <Field
-                        name="visitId"
-                        label={lang === "ar" ? "الزيارة" : "Visit"}
-                        defaultValue={
-                          workflowContext?.patientId === patientId
-                            ? workflowContext?.visitId || ""
-                            : ""
+                        name="paymentId"
+                        label={
+                          lang === "ar" ? "الإيصال الأصلي" : "Original payment"
                         }
-                        options={(visits.data || [])
-                          .filter(
-                            (v) => v.patientId === patientId && !v.cancelledAt,
-                          )
-                          .map((v) => ({
-                            value: v.id,
-                            label: date(v.arrivedAt, lang),
-                          }))}
-                        help={
-                          lang === "ar"
-                            ? "اتركها فارغة لدفعة مقدمة غير مخصصة"
-                            : "Leave blank for an unallocated advance payment"
-                        }
+                        required
+                        options={(payments.data || []).map((p) => ({
+                          value: p.id,
+                          label:
+                            money(field(p, "amountMinor"), lang) + " · " + p.id,
+                        }))}
                       />
+                      {guardian && (
+                        <State
+                          resource={payments}
+                          moreLabel={
+                            lang === "ar"
+                              ? "تحميل مدفوعات أقدم"
+                              : "Load older payments"
+                          }
+                        >
+                          {!payments.data?.length && (
+                            <p className="muted">
+                              {lang === "ar"
+                                ? "لا توجد دفعات متاحة لطلب استرداد."
+                                : "There are no payments available for a refund request."}
+                            </p>
+                          )}
+                        </State>
+                      )}
                       <Field
                         name="amount"
                         label={t("amount")}
@@ -460,310 +972,86 @@ export function Finance({
                         step="0.01"
                         required
                       />
-                      <Field
-                        name="reference"
-                        label={
-                          lang === "ar" ? "مرجع الإيصال" : "Receipt reference"
+                      <Field name="reason" label={t("reason")} required />
+                    </CommandForm>
+                  </Panel>
+                )}
+              </>
+            )}
+            {tab === "register" && (
+              <Panel
+                title={lang === "ar" ? "جلسة الخزنة" : "Cash register shift"}
+              >
+                <State resource={register}>
+                  {register.data ? (
+                    <>
+                      <p>
+                        {date(field(register.data, "openedAt"), lang)} ·{" "}
+                        {money(field(register.data, "openingMinor"), lang)}
+                      </p>
+                      <CommandForm
+                        submitAction="lock"
+                        onSubmit={(v) =>
+                          api(
+                            "/staff/register/" + register.data!.id + "/close",
+                            "POST",
+                            {
+                              countedMinor: Math.round(Number(v.amount) * 100),
+                              reason: v.reason,
+                            },
+                          )
                         }
+                      >
+                        <Field
+                          name="amount"
+                          label={
+                            lang === "ar"
+                              ? "المبلغ المعدود بالجنيه"
+                              : "Counted cash (EGP)"
+                          }
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          required
+                        />
+                        <Field
+                          name="reason"
+                          label={
+                            lang === "ar"
+                              ? "سبب الفرق / ملاحظة الإغلاق"
+                              : "Discrepancy reason / closing note"
+                          }
+                          type="textarea"
+                        />
+                      </CommandForm>
+                    </>
+                  ) : (
+                    <CommandForm
+                      submitAction="unlock"
+                      onSubmit={(v) =>
+                        api("/staff/register/open", "POST", {
+                          openingMinor: Math.round(Number(v.amount) * 100),
+                        })
+                      }
+                    >
+                      <Field
+                        name="amount"
+                        label={
+                          lang === "ar"
+                            ? "رصيد الافتتاح بالجنيه"
+                            : "Opening cash (EGP)"
+                        }
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        required
                       />
                     </CommandForm>
-                  </State>
-                </Panel>
-              )}
-          </>
-        )}
-        {tab === "charges" && (
-          <Card title={lang === "ar" ? "الرسوم" : "Charges"}>
-            <State resource={charges}>
-              <Rows
-                emptyContext={
-                  guardian && !patientId
-                    ? "guardianFinanceSelection"
-                    : patientId
-                      ? "patientCharges"
-                      : "charges"
-                }
-                rows={charges.data || []}
-                columns={[
-                  { key: "description", title: t("description") },
-                  {
-                    key: "amountMinor",
-                    title: t("amount"),
-                    render: (r) => money(field(r, "amountMinor"), lang),
-                  },
-                  {
-                    key: "outstandingMinor",
-                    title:
-                      lang === "ar" ? "رسوم غير مسددة" : "Outstanding charge",
-                    render: (r) =>
-                      r.originalId ? "—" : money(r.outstandingMinor, lang),
-                  },
-                  {
-                    key: "createdAt",
-                    title: t("date"),
-                    render: (r) => date(field(r, "createdAt"), lang),
-                  },
-                  ...(!guardian && !administrative && can("payments.record")
-                    ? [
-                        {
-                          key: "actions",
-                          title: t("actions"),
-                          render: (r: Row) =>
-                            !field(r, "originalId") ? (
-                              <details>
-                                <summary>
-                                  {lang === "ar"
-                                    ? "تسوية الرسوم"
-                                    : "Adjust charge"}
-                                </summary>
-                                <CommandForm
-                                  onSubmit={(v) =>
-                                    api(
-                                      "/staff/charges/" + r.id + "/adjust",
-                                      "POST",
-                                      {
-                                        amountMinor: Math.round(
-                                          Number(v.amount) * 100,
-                                        ),
-                                        reason: v.reason,
-                                      },
-                                    )
-                                  }
-                                >
-                                  <Field
-                                    name="amount"
-                                    label={
-                                      lang === "ar"
-                                        ? "الفرق بالجنيه (موجب أو سالب)"
-                                        : "Difference in EGP (positive or negative)"
-                                    }
-                                    type="number"
-                                    step="0.01"
-                                    required
-                                  />
-                                  <Field
-                                    name="reason"
-                                    label={t("reason")}
-                                    required
-                                  />
-                                </CommandForm>
-                              </details>
-                            ) : null,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </State>
-          </Card>
-        )}
-        {tab === "refunds" && (
-          <>
-            <Panel
-              title={lang === "ar" ? "طلبات الاسترداد" : "Refund requests"}
-            >
-              <State resource={refunds}>
-                {administrationDesign && !(refunds.data || []).length && (
-                  <div className="empty" data-empty-state="true">
-                    {lang === "ar"
-                      ? "لا توجد طلبات استرداد لعرضها."
-                      : "There are no refund requests to display."}
-                  </div>
-                )}
-                {(refunds.data || []).map((refund) => (
-                  <div className="transfer-row" key={refund.id}>
-                    <div>
-                      <strong>
-                        {money(field(refund, "amountMinor"), lang)}
-                      </strong>
-                      <p>{refund.reason}</p>
-                      <Badge>{refund.status}</Badge>
-                    </div>
-                    {!guardian &&
-                      administrative &&
-                      can("refunds.approve") &&
-                      refund.status === "requested" && (
-                        <Action
-                          path={"/staff/refunds/" + refund.id + "/approve"}
-                          body={{ version: refund.version }}
-                        >
-                          {lang === "ar" ? "اعتماد" : "Approve"}
-                        </Action>
-                      )}
-                    {!guardian &&
-                      administrative &&
-                      (can("refunds.approve") ||
-                        (can("refunds.execute") &&
-                          refund.status === "approved")) &&
-                      ["requested", "approved"].includes(refund.status) && (
-                        <details>
-                          <summary>{t("actions")}</summary>
-                          <CommandForm
-                            submitAction="confirm"
-                            onSubmit={(v) =>
-                              api(
-                                "/staff/refunds/" + refund.id + "/" + v.action,
-                                "POST",
-                                {
-                                  version: refund.version,
-                                  reason: v.reason,
-                                  reference: v.reference,
-                                },
-                              )
-                            }
-                          >
-                            <Field
-                              name="action"
-                              label={t("actions")}
-                              required
-                              options={[
-                                ...(can("refunds.approve")
-                                  ? [
-                                      {
-                                        value: "reject",
-                                        label: lang === "ar" ? "رفض" : "Reject",
-                                      },
-                                    ]
-                                  : []),
-                                ...(refund.status === "approved" &&
-                                can("refunds.execute")
-                                  ? [
-                                      {
-                                        value: "execute",
-                                        label:
-                                          lang === "ar"
-                                            ? "توثيق التنفيذ"
-                                            : "Record execution",
-                                      },
-                                    ]
-                                  : []),
-                              ]}
-                            />
-                            <Field name="reason" label={t("reason")} required />
-                            <Field
-                              name="reference"
-                              label={
-                                lang === "ar"
-                                  ? "مرجع التنفيذ"
-                                  : "Execution reference"
-                              }
-                            />
-                          </CommandForm>
-                        </details>
-                      )}
-                  </div>
-                ))}
-              </State>
-            </Panel>
-            {(guardian
-              ? !!patientId
-              : !administrative && can("refunds.request")) && (
-              <Panel title={lang === "ar" ? "طلب استرداد" : "Request refund"}>
-                <CommandForm
-                  onSubmit={(v) =>
-                    api(prefix + "/refunds", "POST", {
-                      paymentId: v.paymentId,
-                      amountMinor: Math.round(Number(v.amount) * 100),
-                      reason: v.reason,
-                    })
-                  }
-                >
-                  <Field
-                    name="paymentId"
-                    label={
-                      lang === "ar" ? "الإيصال الأصلي" : "Original payment"
-                    }
-                    required
-                    options={(payments.data || []).map((p) => ({
-                      value: p.id,
-                      label:
-                        money(field(p, "amountMinor"), lang) + " · " + p.id,
-                    }))}
-                  />
-                  <Field
-                    name="amount"
-                    label={t("amount")}
-                    type="number"
-                    min={0.01}
-                    step="0.01"
-                    required
-                  />
-                  <Field name="reason" label={t("reason")} required />
-                </CommandForm>
+                  )}
+                </State>
               </Panel>
             )}
-          </>
-        )}
-        {tab === "register" && (
-          <Panel title={lang === "ar" ? "جلسة الخزنة" : "Cash register shift"}>
-            <State resource={register}>
-              {register.data ? (
-                <>
-                  <p>
-                    {date(field(register.data, "openedAt"), lang)} ·{" "}
-                    {money(field(register.data, "openingMinor"), lang)}
-                  </p>
-                  <CommandForm
-                    submitAction="lock"
-                    onSubmit={(v) =>
-                      api(
-                        "/staff/register/" + register.data!.id + "/close",
-                        "POST",
-                        {
-                          countedMinor: Math.round(Number(v.amount) * 100),
-                          reason: v.reason,
-                        },
-                      )
-                    }
-                  >
-                    <Field
-                      name="amount"
-                      label={
-                        lang === "ar"
-                          ? "المبلغ المعدود بالجنيه"
-                          : "Counted cash (EGP)"
-                      }
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      required
-                    />
-                    <Field
-                      name="reason"
-                      label={
-                        lang === "ar"
-                          ? "سبب الفرق / ملاحظة الإغلاق"
-                          : "Discrepancy reason / closing note"
-                      }
-                      type="textarea"
-                    />
-                  </CommandForm>
-                </>
-              ) : (
-                <CommandForm
-                  submitAction="unlock"
-                  onSubmit={(v) =>
-                    api("/staff/register/open", "POST", {
-                      openingMinor: Math.round(Number(v.amount) * 100),
-                    })
-                  }
-                >
-                  <Field
-                    name="amount"
-                    label={
-                      lang === "ar"
-                        ? "رصيد الافتتاح بالجنيه"
-                        : "Opening cash (EGP)"
-                    }
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    required
-                  />
-                </CommandForm>
-              )}
-            </State>
-          </Panel>
+          </div>
         )}
       </div>
     </ApplicationScope>

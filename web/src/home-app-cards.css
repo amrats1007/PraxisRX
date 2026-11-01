@@ -8,6 +8,11 @@
   min-width: 0;
   margin: 0;
 }
+@media (min-width: 900px) {
+  .home-app-launch > .reception-app-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .app-shell .home-app-launch .home-app-cards .home-app-card {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) 17px;

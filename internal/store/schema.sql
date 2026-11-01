@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS account_application_overrides(user_id TEXT NOT NULL R
 CREATE INDEX IF NOT EXISTS account_application_role ON account_application_access(role_id);
 CREATE TABLE IF NOT EXISTS account_access_versions(user_id TEXT PRIMARY KEY REFERENCES users(id),version INTEGER NOT NULL CHECK(version>0));
 CREATE TABLE IF NOT EXISTS system_roles(id TEXT PRIMARY KEY CHECK(id IN ('doctor','assistant','admin','guardian')),version INTEGER NOT NULL CHECK(version>0));
+CREATE TABLE IF NOT EXISTS system_role_customizations(role_id TEXT PRIMARY KEY REFERENCES system_roles(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS system_role_grants(role_id TEXT NOT NULL REFERENCES system_roles(id) ON DELETE CASCADE,application_id TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 5),PRIMARY KEY(role_id,application_id));
 CREATE TABLE IF NOT EXISTS system_role_scope_grants(role_id TEXT NOT NULL REFERENCES system_roles(id) ON DELETE CASCADE,scope_id TEXT NOT NULL,application_id TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 5),PRIMARY KEY(role_id,scope_id,application_id));
 CREATE TABLE IF NOT EXISTS system_role_definitions(id TEXT PRIMARY KEY,base_role TEXT NOT NULL CHECK(base_role IN ('doctor','assistant')),name_ar TEXT NOT NULL,name_en TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL CHECK(version>0),deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1)));

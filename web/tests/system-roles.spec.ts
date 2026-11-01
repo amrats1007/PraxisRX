@@ -987,7 +987,7 @@ test("a conflicting role save retains the permission draft and reports the failu
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} guardian permissions show enabled features without edit or closure controls`, async ({
+  test(`${lang} guardian permissions can be edited and saved while role identity stays protected`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -1001,12 +1001,13 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     const details = page.locator(".system-role-details");
     await expandPermissionWorkspaces(page);
-    for (const action of ar
-      ? ["تعديل", "إغلاق", "حفظ"]
-      : ["Edit", "Close", "Save"])
+    for (const action of ar ? ["إغلاق", "حذف"] : ["Close", "Delete"])
       await expect(
         details.getByRole("button", { name: action, exact: true }),
       ).toHaveCount(0);
+    await expect(
+      details.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
     await expect(
       details.getByRole("combobox", { includeHidden: true }),
     ).toHaveCount(5);
@@ -1065,6 +1066,45 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "إغلاق" : "Close", exact: true })
       .click();
     await expect(accountsDialog).toHaveCount(0);
+    const recordsName = ar
+      ? "السجل الطبي والنتائج"
+      : "Medical records and results";
+    const records = details.getByRole("checkbox", {
+      name: recordsName,
+      exact: true,
+    });
+    await details
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await records.uncheck();
+    await details
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expandPermissionWorkspaces(page);
+    await expect(records).toBeChecked();
+    expect(writes).toEqual([]);
+    await details
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await records.uncheck();
+    await details
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toEqual({
+      path: "/api/v1/staff/system-roles/guardian",
+      body: {
+        version: 2,
+        levels: {
+          "guardian-children": 1,
+          "guardian-appointments": 1,
+          "guardian-records": 0,
+          "guardian-documents": 1,
+          "guardian-payments": 1,
+          "guardian-chat": 1,
+        },
+      },
+    });
     await page.reload();
     await page
       .locator(".system-role-navigation")
@@ -1076,12 +1116,40 @@ for (const lang of ["ar", "en"] as const) {
     const features = details.getByRole("combobox", { includeHidden: true });
     await expect(features).toHaveCount(5);
     for (const feature of await features.all()) {
-      await expect(feature).toHaveValue("1");
+      await expect(feature).toHaveValue(
+        (await feature.getAttribute("aria-label")) === recordsName ? "" : "1",
+      );
       await expect(feature).toBeDisabled();
     }
-    expect(writes).toEqual([]);
+    await expandPermissionWorkspaces(page);
+    await expect(records).not.toBeChecked();
+    await details
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await records.check();
+    await details
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1].body.version).toBe(3);
+    expect(writes[1].body.levels["guardian-records"]).toBe(1);
   });
 }
+
+test("guardian role editing requires guardian account management authority", async ({
+  page,
+}) => {
+  await roleFixture(page, "en", false, { actorLevels: { guardians: 1 } });
+  await page
+    .locator(".system-role-navigation")
+    .getByRole("button", { name: "Guardian", exact: true })
+    .click();
+  await expect(
+    page
+      .locator(".system-role-details")
+      .getByRole("button", { name: "Edit", exact: true }),
+  ).toBeDisabled();
+});
 
 for (const role of [
   {

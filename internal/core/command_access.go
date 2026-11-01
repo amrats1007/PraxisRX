@@ -77,6 +77,12 @@ func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, 
 		old := DecodeJSON([]byte(raw))
 		next := p["value"]
 		for _, id := range scopes {
+			// The first payment-method save creates its versioned catalog,
+			// including when the administrator chooses an empty catalog.
+			if resource == "paymentMethods" && err == sql.ErrNoRows {
+				levels[id] = 2
+				continue
+			}
 			before, after := settingsApplicationValue(resource, id, old), settingsApplicationValue(resource, id, next)
 			changes := JSONChanges(before, after)
 			level := 1

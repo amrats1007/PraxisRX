@@ -25,7 +25,7 @@ func TestCollectionsRegistrationSnapshotAndNoDoubleCount(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,actor_id,created_at) VALUES('future','p','','','review','normal','staff',15000,'s','2026-10-06T08:00:00Z'),('second','p','','','review','normal','staff',15000,'s','2026-10-06T08:00:00Z')`,
 		`INSERT INTO visits(id,patient_id,appointment_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('v2','p','second','review','normal','','2026-10-06T10:00:00Z',2,'[]','2026-10-06T10:00:00Z')`,
-		`INSERT INTO appointment_payment_choices VALUES('second','later','')`,
+		`INSERT INTO appointment_payment_choices(appointment_id,payment_mode,transfer_type) VALUES('second','later','')`,
 		`INSERT INTO reception_refunds(id,scope_id,appointment_id,visit_id,patient_id,fee_minor,payment_mode,kind,amount_minor,reason,actor_id,created_at) VALUES('rr','booking','booking','v','p',10000,'cash','partial',3000,'return part','s','2026-10-06T11:00:00Z')`,
 	} {
 		if _, err := h.db.Exec(q); err != nil {

@@ -2,7 +2,6 @@ import { memo, useEffect, useId, useState } from "react";
 import { parse, type Row } from "./api";
 import { date, useApp, useResource } from "./ui";
 import { RegistrationSourceName } from "./registration-sources";
-import { AppointmentSchedule } from "./appointment-schedule";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
 import { visitPaymentLabel } from "./visit-payment-choice";
@@ -68,14 +67,12 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
   definitions,
   showMeasurements,
   now,
-  booking,
 }: {
   visit: Row;
   clinic: Row;
   definitions?: Row | null;
   showMeasurements: boolean;
   now: number;
-  booking?: Row;
 }) {
   const { lang } = useApp();
   const tableId = useId();
@@ -133,20 +130,6 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
       ) : null,
     ],
   ];
-  const hasBookingSchedule = hasVisitDetail(
-    booking?.bookingDay || booking?.startAt || booking?.slotAt,
-  );
-  if (booking && (hasBookingSchedule || hasVisitDetail(booking.status)))
-    fields.push([
-      lang === "ar" ? "الحجز المرتبط" : "Linked booking",
-      <>
-        {hasBookingSchedule && (
-          <AppointmentSchedule appointment={booking} lang={lang} />
-        )}
-        {hasBookingSchedule && hasVisitDetail(booking.status) && " · "}
-        {hasVisitDetail(booking.status) && receptionLabel(booking.status, lang)}
-      </>,
-    ]);
   if (visit.registrationOrigin === "booking")
     fields.push([
       lang === "ar" ? "وقت الحجز" : "Booking time",
@@ -257,14 +240,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
           [
             [
               lang === "ar" ? "طريقة الدفع" : "Payment method",
-              visit.paymentMode === "transfer" &&
-              !["wallet", "instapay"].includes(visit.transferType)
-                ? lang === "ar"
-                  ? "تحويل"
-                  : "Transfer"
-                : ["cash", "later", "transfer"].includes(visit.paymentMode)
-                  ? visitPaymentLabel(visit, lang)
-                  : "—",
+              visit.paymentMode ? visitPaymentLabel(visit, lang) : "—",
             ],
             [lang === "ar" ? "الشكوى" : "Complaint", visit.chiefComplaint],
             [

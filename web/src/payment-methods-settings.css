@@ -1,0 +1,102 @@
+.payment-methods-list {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.payment-method-entry {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  overflow: hidden;
+}
+.payment-method-fields {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+  min-width: 0;
+}
+.payment-method-fields .field {
+  min-width: 0;
+  margin: 0;
+}
+.payment-method-fields input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+.payment-method-position {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--bg);
+  font-size: var(--font-size-small);
+}
+.payment-method-actions {
+  display: flex;
+  gap: 6px;
+}
+.payment-method-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  min-width: 36px;
+  min-height: 36px;
+}
+.payment-method-children {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 16px;
+  padding-inline-start: 58px;
+}
+.payment-submethod-entry {
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.payment-method-add-child {
+  justify-self: start;
+}
+.payment-methods-unpaid {
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .payment-method-fields {
+    grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .payment-method-fields .check {
+    grid-column: 2;
+  }
+  .payment-method-actions {
+    justify-content: end;
+  }
+}
+@media (max-width: 600px) {
+  .payment-method-fields {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .payment-method-fields .field,
+  .payment-method-actions,
+  .payment-method-fields .check {
+    grid-column: 2;
+  }
+  .payment-method-position {
+    grid-row: 1;
+    width: 24px;
+    height: 24px;
+  }
+  .payment-method-actions {
+    justify-content: start;
+  }
+  .payment-method-children {
+    padding: 0 12px 12px;
+  }
+}

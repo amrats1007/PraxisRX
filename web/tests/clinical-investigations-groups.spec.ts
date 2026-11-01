@@ -102,6 +102,20 @@ async function fixture(
     { ...base, id: "unlinked", name: "Unlinked test" },
   ];
   const writes: { path: string; key?: string; body: any }[] = [];
+  const external = {
+    id: "external-header",
+    patientId: "p",
+    visitId: "older",
+    name: "External report",
+    category: "lab",
+    status: "captured",
+    testDate: "2026-10-29",
+    provider: "Outside laboratory",
+    source: "Original report",
+    result: { text: "Recorded external result" },
+    version: 1,
+    attachmentIds: [],
+  };
   let failOrderRead = false;
   let savedFileRemoved = false;
   await page.route(
@@ -112,7 +126,7 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><style>${styles}</style></head><body><div id="root"></div><script>window.testPermissions=${JSON.stringify(permissions)};window.testApplicationLevels=${JSON.stringify(access.levels)}</script></body></html>`,
+          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body><div id="root"></div><script>window.testPermissions=${JSON.stringify(permissions)};window.testApplicationLevels=${JSON.stringify(access.levels)}</script></body></html>`,
         });
       if (path.endsWith("/application-access"))
         return route.fulfill({
@@ -159,20 +173,6 @@ async function fixture(
         access.externalResult &&
         path.includes("/external-results")
       ) {
-        const external = {
-          id: "external-header",
-          patientId: "p",
-          visitId: "older",
-          name: "External report",
-          category: "lab",
-          status: "captured",
-          testDate: "2026-10-29",
-          provider: "Outside laboratory",
-          source: "Original report",
-          result: { text: "Recorded external result" },
-          version: 1,
-          attachmentIds: [],
-        };
         return route.fulfill({
           json: {
             data: path.endsWith("/external-results") ? [external] : external,
@@ -218,6 +218,13 @@ async function fixture(
         ? req.postDataBuffer()!.toString()
         : req.postDataJSON();
       writes.push({ path, key: req.headers()["idempotency-key"], body });
+      if (path.endsWith("/external-results/external-header/correct")) {
+        Object.assign(external, {
+          result: body.result,
+          version: external.version + 1,
+        });
+        return route.fulfill({ json: { data: external } });
+      }
       if (path.endsWith("/attachments/saved-image/remove")) {
         savedFileRemoved = true;
         orders.find((order) => order.id === "saved").version += 1;
@@ -306,11 +313,16 @@ for (const lang of ["ar", "en"])
       const edit = heading.getByRole("button", {
         name: ar ? "تعديل" : "Edit",
         exact: true,
+        includeHidden: true,
       });
       await expect(card).toBeVisible();
+      await expect(edit).toHaveCount(1);
       await expect(edit).toBeHidden();
+      const closedHeight = (await heading.boundingBox())!.height;
       await heading.locator("h4").click();
       await expect(edit).toBeVisible();
+      const openHeight = (await heading.boundingBox())!.height;
+      expect(Math.abs(closedHeight - openHeight)).toBeLessThanOrEqual(1);
       await expect(
         card
           .locator(".visit-result-content")
@@ -322,17 +334,63 @@ for (const lang of ["ar", "en"])
       await expect(
         card.getByLabel(ar ? "النتيجة" : "Result", { exact: true }),
       ).toBeEditable();
-      await card
-        .locator(".visit-result-content")
+      await expect(
+        heading.getByRole("button", {
+          name: ar ? "حفظ" : "Save",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        card.locator(".visit-result-content .form-actions"),
+      ).toHaveCount(0);
+      expect(
+        Math.abs((await heading.boundingBox())!.height - openHeight),
+      ).toBeLessThanOrEqual(1);
+      if (width < 700)
+        expect(
+          (await heading.locator(".visit-result-name").boundingBox())!.width,
+        ).toBeGreaterThan(200);
+      await card.screenshot({
+        path: test
+          .info()
+          .outputPath(`external-header-editing-${lang}-${width}.png`),
+      });
+      await heading
         .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
         .click();
+      await expect(details).toHaveAttribute("open", "");
       await expect(edit).toBeVisible();
       await card.screenshot({
         path: test.info().outputPath(`external-header-${lang}-${width}.png`),
       });
       await heading.locator("h4").click();
       await expect(edit).toBeHidden();
+      expect(
+        Math.abs((await heading.boundingBox())!.height - openHeight),
+      ).toBeLessThanOrEqual(1);
       expect(f.writes).toEqual([]);
+      await heading.locator("h4").click();
+      await edit.click();
+      await card
+        .getByLabel(ar ? "النتيجة" : "Result", { exact: true })
+        .fill("Updated external result");
+      await heading
+        .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+        .click();
+      await expect(edit).toBeVisible();
+      await expect(details).toHaveAttribute("open", "");
+      await expect(card.locator(".clinical-result-text")).toHaveText(
+        "Updated external result",
+      );
+      expect(f.writes).toEqual([
+        expect.objectContaining({
+          path: "/api/v1/staff/external-results/external-header/correct",
+          body: {
+            version: 1,
+            result: { text: "Updated external result" },
+          },
+        }),
+      ]);
     });
 
 for (const lang of ["ar", "en"])

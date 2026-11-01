@@ -1,6 +1,7 @@
 import type { Actor, Row } from "./api";
 import { formatQuantity } from "./i18n";
 import { hasOperation } from "./permissions";
+import { isPaidVisitChoice } from "./payment-methods-model";
 export type ReceptionCapabilities = {
   queueRead: boolean;
   queueManage: boolean;
@@ -123,8 +124,7 @@ export function receptionRefundPaid(row: {
   appointmentFunding?: AppointmentFunding;
 }) {
   return (
-    row.paymentMode === "cash" ||
-    row.paymentMode === "transfer" ||
+    isPaidVisitChoice(row) ||
     (row.readiness?.payment?.allocatedMinor || 0) > 0 ||
     (row.appointmentFunding?.heldMinor || 0) > 0
   );
@@ -181,8 +181,10 @@ export type ReceptionRow = {
   address?: string;
   appointmentId?: string;
   registrationOrigin?: "direct" | "booking";
-  paymentMode?: "later" | "cash" | "transfer";
-  transferType?: "instapay" | "wallet";
+  paymentMode?: string;
+  transferType?: string;
+  paymentLabelAr?: string;
+  paymentLabelEn?: string;
   visitId?: string;
   version: number;
   status: string;
@@ -296,6 +298,7 @@ export const receptionAliases: Record<
 export const receptionTitles: Record<string, [string, string]> = {
   reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],
   "booking-requests": ["طلبات الحجز", "Booking requests"],
+  "guardian-portal": ["بوابة ولي الأمر", "Guardian portal"],
   "patient-file": ["ملفات المرضى", "Patient files"],
   "patient-merge": ["دمج المرضى", "Merge patient files"],
 };

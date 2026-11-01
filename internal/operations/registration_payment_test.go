@@ -9,7 +9,7 @@ import (
 )
 
 func TestRegistrationPaymentChoicePersistsWithoutCollection(t *testing.T) {
-	for _, mode := range []string{"later", "cash"} {
+	for _, mode := range []string{"later", "cash", "transfer"} {
 		for _, arrival := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/arrival=%t", mode, arrival), func(t *testing.T) {
 				h := setup(t)
@@ -198,7 +198,7 @@ func TestVisitRegistrationSavesPaymentChoiceAtomically(t *testing.T) {
 }
 
 func TestVisitRegistrationRejectsInvalidPaymentWithoutChangingDetails(t *testing.T) {
-	for _, extra := range []string{`"paymentMode":"card"`, `"paymentMode":"transfer"`, `"paymentMode":"cash","transferType":"wallet"`, `"transferType":"wallet"`} {
+	for _, extra := range []string{`"paymentMode":"card"`, `"paymentMode":"cash","transferType":"wallet"`, `"transferType":"wallet"`} {
 		t.Run(extra, func(t *testing.T) {
 			h := setup(t)
 			v := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","paymentMode":"cash"}`, "arrive", 200)["data"].(map[string]any)
@@ -265,7 +265,7 @@ func TestRegistrationPaymentChoiceUpdatePreservesOmittedChoice(t *testing.T) {
 }
 
 func TestRegistrationPaymentChoiceRejectsInvalidValuesAtomically(t *testing.T) {
-	for _, extra := range []string{`"paymentMode":"card"`, `"paymentMode":"transfer"`, `"paymentMode":"cash","transferType":"wallet"`, `"transferType":"wallet"`, `"paymentMode":"transfer","transferType":"bank"`} {
+	for _, extra := range []string{`"paymentMode":"card"`, `"paymentMode":"cash","transferType":"wallet"`, `"transferType":"wallet"`, `"paymentMode":"transfer","transferType":"bank"`} {
 		t.Run(extra, func(t *testing.T) {
 			h := setup(t)
 			body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","source":"staff",` + extra + `}`

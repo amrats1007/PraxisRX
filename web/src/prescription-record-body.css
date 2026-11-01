@@ -42,3 +42,77 @@
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
 }
+.prescription-requested-tests {
+  min-inline-size: 0;
+}
+.prescription-requested-tests > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  text-align: start;
+}
+.prescription-requested-tests > ul {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prescription-requested-tests > ul > li {
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
+.record-body-prescription .prescription-requested-tests li > dl {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+}
+.record-body-prescription .prescription-requested-tests li > dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+}
+.prescription-requested-tests li > dl > div + div::before {
+  content: "·";
+  margin-inline-end: 6px;
+  color: var(--muted);
+}
+.prescription-requested-tests dt {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.record-body-prescription .prescription-requested-tests li > dl dd {
+  min-inline-size: 0;
+  margin: 0;
+}
+.record-body-prescription .prescription-requested-tests li :is(dt, dd) {
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+}
+.record-body-prescription .prescription-requested-tests dd > strong {
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+}
+.prescription-requested-tests :is(dt, dd, p) {
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

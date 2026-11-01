@@ -53,6 +53,8 @@ type ReceptionRow struct {
 	CancellationReason     string                     `json:"cancellationReason,omitempty"`
 	PaymentMode            string                     `json:"paymentMode,omitempty"`
 	TransferType           string                     `json:"transferType,omitempty"`
+	PaymentLabelAr         string                     `json:"paymentLabelAr,omitempty"`
+	PaymentLabelEn         string                     `json:"paymentLabelEn,omitempty"`
 }
 type ReceptionCounts struct {
 	Expected         int `json:"expected"`
@@ -185,6 +187,8 @@ const receptionCandidates = `WITH candidates AS (
  COALESCE(CAST((SELECT number FROM patient_numbers WHERE patient_id=c.canonical_patient_id) AS TEXT),''),
  COALESCE((SELECT payment_mode FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),''),
  COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),''),
+ COALESCE((SELECT payment_label_ar FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),''),
+ COALESCE((SELECT payment_label_en FROM appointment_payment_choices WHERE appointment_id=c.appointment_id),''),
  COALESCE((SELECT gender FROM patients WHERE id=CASE WHEN c.occupied=1 THEN c.patient_id ELSE c.canonical_patient_id END),'unknown'),
  COALESCE((SELECT phone FROM patients WHERE id=c.canonical_patient_id),''),
  CASE WHEN c.occupied=1 THEN COALESCE((SELECT address FROM patients WHERE id=c.patient_id),'') ELSE '' END,
@@ -205,7 +209,7 @@ func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, err
 	var canonical sql.NullString
 	var order, bookingOrder sql.NullInt64
 	var occupied bool
-	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.Gender, &row.Phone, &row.Address, &row.DoctorNote, &row.RoomEnteredAt, &row.RoomExitedAt, &row.CancelledAt, &row.Lifecycle, &row.ClosedAt)
+	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.PaymentLabelAr, &row.PaymentLabelEn, &row.Gender, &row.Phone, &row.Address, &row.DoctorNote, &row.RoomEnteredAt, &row.RoomExitedAt, &row.CancelledAt, &row.Lifecycle, &row.ClosedAt)
 	if err != nil {
 		return row, false, err
 	}

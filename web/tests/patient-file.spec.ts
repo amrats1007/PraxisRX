@@ -1622,7 +1622,10 @@ test("selected visit timeline paginates and refreshes without mixing older visit
     .getByRole("button", { name: "Load older visits", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "View visit 01/12/2029", exact: true })
+    .getByRole("button", {
+      name: "View visit 01/12/2029",
+      exact: true,
+    })
     .click();
   await expect(timeline.getByRole("listitem")).toHaveCount(1);
   await expect(timeline).toContainText("Older visit receptionist");
@@ -2785,7 +2788,6 @@ for (const lang of ["ar", "en"] as const)
               "حالة الزيارة",
               "أولوية الزيارة",
               "المصدر",
-              "الحجز المرتبط",
               "وقت الحجز",
               "وقت الحضور",
               "دخول الغرفة",
@@ -2802,7 +2804,6 @@ for (const lang of ["ar", "en"] as const)
               "Visit status",
               "Visit priority",
               "Source",
-              "Linked booking",
               "Booking time",
               "Arrival time",
               "Room entry",
@@ -2891,7 +2892,7 @@ for (const lang of ["ar", "en"] as const)
               "حالة الزيارة",
               "أولوية الزيارة",
               "المصدر",
-              "موعد الزيارة",
+              "تاريخ الزيارة",
               "الدور",
               "وقت الحجز",
               "طريقة الدفع",
@@ -2935,7 +2936,7 @@ for (const lang of ["ar", "en"] as const)
         bookingValue(ar ? "وقت الحجز" : "Booking time").locator("time"),
       ).toHaveAttribute("datetime", "2030-01-10T06:00:00Z");
       await expect(
-        bookingValue(ar ? "موعد الزيارة" : "Visit date").locator("time"),
+        bookingValue(ar ? "تاريخ الزيارة" : "Visit date").locator("time"),
       ).toHaveAttribute("datetime", "2030-01-20");
       await expect(bookingValue(ar ? "الدور" : "Position")).toHaveText("4");
       await expect(bookingValue(ar ? "الشكوى" : "Complaint")).toHaveText(
@@ -3887,7 +3888,7 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("rowheader", { name: label, exact: true })
         .locator("xpath=following-sibling::td[1]");
     await expect(
-      value(timed, ar ? "موعد الزيارة" : "Visit date").locator("time"),
+      value(timed, ar ? "تاريخ الزيارة" : "Visit date").locator("time"),
     ).toHaveAttribute("datetime", "2030-01-21T08:00:00Z");
     await expect(
       value(timed, ar ? "نهاية الموعد" : "Scheduled end").locator("time"),
@@ -3989,9 +3990,7 @@ test("test history resolves visit metadata outside the first visit page", async 
   expect(f.reads.some((path) => path.includes("id=old-test-visit"))).toBe(true);
 });
 
-test("linked booking schedule remains visible after registration", async ({
-  page,
-}) => {
+test("registered visit details omit linked booking", async ({ page }) => {
   const f = await fixture(page);
   f.resources["/staff/visits"] = [
     {
@@ -4015,8 +4014,11 @@ test("linked booking schedule remains visible after registration", async ({
   await page.getByRole("tab", { name: "Visits", exact: true }).click();
   await expect(page.locator(".file-timeline-entry")).toHaveCount(1);
   await expect(
-    page.locator(".file-timeline-entry [data-booking-order]"),
-  ).toHaveText("7");
+    page.locator(".file-timeline-entry").getByRole("rowheader", {
+      name: "Linked booking",
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });
 
 for (const lang of ["ar", "en"] as const)
@@ -4653,7 +4655,10 @@ test("selecting an older visit replaces its records and closes the previous reco
     .getByRole("button", { name: "Load older visits", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "View visit 01/12/2029", exact: true })
+    .getByRole("button", {
+      name: "View visit 01/12/2029",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByText("Older visit assessment", { exact: true }),
@@ -4717,7 +4722,10 @@ test("an older selected visit keeps its timeline and selected row after tabs and
     .getByRole("button", { name: "Load older visits", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "View visit 01/12/2029", exact: true })
+    .getByRole("button", {
+      name: "View visit 01/12/2029",
+      exact: true,
+    })
     .click();
   const timeline = page.getByRole("region", {
     name: "Visit timeline",

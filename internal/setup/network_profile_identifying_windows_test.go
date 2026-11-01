@@ -203,6 +203,10 @@ if(!(SameState (Snapshot $adapter) $before)){throw 'original static configuratio
 	}
 }
 
+func shortenedNetworkProfileWaits(script string) string {
+	return strings.NewReplacer(".AddSeconds(12)", ".AddMilliseconds(600)", ".AddSeconds(90)", ".AddMilliseconds(600)").Replace(script)
+}
+
 func TestNetworkNativeIdentifyingSlowSnapshotCannotAcceptStateAfterDeadline(t *testing.T) {
 	for _, stage := range []string{"before_private", "after_ip", "restore"} {
 		t.Run(stage, func(t *testing.T) {
@@ -216,7 +220,7 @@ func TestNetworkNativeIdentifyingSlowSnapshotCannotAcceptStateAfterDeadline(t *t
 $global:OriginalSnapshot=${function:Snapshot};$global:SnapshotCalls=0
 function Snapshot($adapter){$global:SnapshotCalls++;$state=&$global:OriginalSnapshot $adapter;if($global:SnapshotCalls -eq %d){Start-Sleep -Milliseconds 800};return $state}
 try { switch($request.Action){`, count)
-			script := strings.ReplaceAll(networkPowerShellScript, ".AddSeconds(12)", ".AddMilliseconds(600)")
+			script := shortenedNetworkProfileWaits(networkPowerShellScript)
 			script = strings.Replace(script, "switch($request.Action){", prefix, 1) + `
 }catch{$global:ProfileFailure=$_.Exception.Message}
 if(!$global:ProfileFailure){throw 'slow snapshot accepted a state after its absolute deadline'}
@@ -240,9 +244,8 @@ if($global:SnapshotCalls -eq 2 -and $request.Action -eq 'apply' -and $global:Fix
 func TestNetworkNativeIdentifyingRetryRefusesDriftAndTimesOutWithoutIPv4(t *testing.T) {
 	for _, drift := range []string{"name", "id", "domain", "dns", "index", "persistent_MI7"} {
 		t.Run(drift, func(t *testing.T) {
-			// Only the isolated child fixture uses a shorter deadline. Production
-			// keeps its twelve-second absolute deadline for every profile wait.
-			script := strings.ReplaceAll(networkPowerShellScript, ".AddSeconds(12)", ".AddMilliseconds(600)")
+			// Only the isolated child fixture shortens the operation-specific waits.
+			script := shortenedNetworkProfileWaits(networkPowerShellScript)
 			script = strings.Replace(script, "switch($request.Action){", "try { switch($request.Action){", 1) + `
 }catch{$global:ProfileFailure=$_.Exception.Message}
 if(!$global:ProfileFailure -or $global:Fixture.DHCPCalls -ne 0 -or !$global:Fixture.DHCP){throw 'retry drift/timeout changed IPv4 or falsely succeeded'}
@@ -265,7 +268,7 @@ func TestNetworkNativeIdentifyingPostIPv4RefusesForeignProfileWithoutCategoryWri
 		t.Run(action, func(t *testing.T) {
 			for _, change := range []string{"name", "id", "domain"} {
 				t.Run(change, func(t *testing.T) {
-					script := strings.ReplaceAll(networkPowerShellScript, ".AddSeconds(12)", ".AddMilliseconds(600)")
+					script := shortenedNetworkProfileWaits(networkPowerShellScript)
 					script = strings.Replace(script, "switch($request.Action){", "try { switch($request.Action){", 1) + `
 }catch{$global:ProfileFailure=$_.Exception.Message}
 $expectedCalls=1;if($request.Action -eq 'restore'){$expectedCalls=0}

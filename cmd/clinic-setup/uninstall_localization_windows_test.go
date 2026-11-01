@@ -6,11 +6,75 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/misktech/praxisrx/internal/setup"
 )
+
+func TestUninstallCompletedNativeArtifactsKeepSuccessfulDisplayedSummary(t *testing.T) {
+	const fingerprint = "75530830ea7f8c576d97a169b14822171a51fcf804039e652747233732dc0da4"
+	for _, language := range []string{"ar", "en"} {
+		t.Run(language, func(t *testing.T) {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			result := setup.UninstallResult{Completed: []string{
+				"certificate:LocalMachine ROOT SHA256 " + fingerprint,
+				"firewall:exact PraxisRX Clinic LAN rule",
+			}}
+			heading, detail := localizedUninstallResult(language, result, nil)
+			// Exercise the final display boundary used by showUninstallResult,
+			// then inspect the selectable text in its actual native dialog.
+			detail = displayedInstallerDiagnostic(language, detail, setup.Result{})
+			dialog, err := newSetupDialog(nil, 0, uiText(language, "uninstallTitle"), detail, true, setupDialogCopy{
+				headingKey: heading, detailsKey: "uninstallResultDetails", dismissKey: "completionDismiss", language: language, minimumBodyHeight: 244,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			placeUninstallTestDialog(t, dialog)
+			text := windowText(dialog.detail)
+			if heading != "uninstallCompleteHeading" || strings.Contains(text, "ERR-") || strings.Contains(text, "غير مصنّف") || strings.Contains(text, "unclassified error") {
+				t.Fatalf("completed native artifacts gained a displayed failure: %q", text)
+			}
+			certificate, firewall := "certificate:LocalMachine ROOT SHA256 "+fingerprint, "firewall:exact PraxisRX Clinic LAN rule"
+			if language == "ar" {
+				certificate = "ثقة شهادة الجذر: LocalMachine ROOT SHA256 " + fingerprint
+				firewall = "قاعدة جدار الحماية المطابقة PraxisRX Clinic LAN"
+			}
+			for _, evidence := range []string{certificate, firewall} {
+				if !strings.Contains(text, evidence) {
+					t.Errorf("completed artifact label or exact native evidence was lost: %q in %q", evidence, text)
+				}
+			}
+			if result.Completed[0] != "certificate:LocalMachine ROOT SHA256 "+fingerprint || result.Completed[1] != "firewall:exact PraxisRX Clinic LAN rule" {
+				t.Fatal("display formatting changed authentic uninstall receipt keys")
+			}
+		})
+	}
+}
+
+func TestUninstallDisplayedSummaryStillClassifiesUnknownArtifactProse(t *testing.T) {
+	const fingerprint = "75530830ea7f8c576d97a169b14822171a51fcf804039e652747233732dc0da4"
+	const path = `C:\Clinic data\بيانات\clinic.db`
+	result := setup.UninstallResult{Completed: []string{
+		"certificate:LocalMachine ROOT SHA256 " + fingerprint + " unexpected foreign prose",
+		"firewall:exact PraxisRX Clinic LAN rule altered",
+	}}
+	_, detail := localizedUninstallResult("ar", result, errors.New("unknown cleanup failure: "+path+" native-code=5"))
+	text := displayedInstallerDiagnostic("ar", detail, setup.Result{})
+	for _, foreign := range []string{"unexpected foreign prose", "rule altered", "unknown cleanup failure"} {
+		if strings.Contains(text, foreign) {
+			t.Errorf("unrecognized diagnostic prose escaped classification: %q", text)
+		}
+	}
+	for _, evidence := range []string{fingerprint, path, "native-code=5", "رمز النظام: 5", "ERR-"} {
+		if !strings.Contains(text, evidence) {
+			t.Errorf("unknown diagnostic lost technical evidence %q: %q", evidence, text)
+		}
+	}
+}
 
 func TestUninstallResultExplainsWrappedServiceDeletionPending(t *testing.T) {
 	result := setup.UninstallResult{

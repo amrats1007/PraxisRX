@@ -3,8 +3,11 @@ package operations
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"net/http"
 
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 )
 
@@ -20,16 +23,39 @@ func saveRegistrationPayment(ctx context.Context, tx *sql.Tx, appointment string
 	if core.ActorFrom(ctx).Portal != "staff" {
 		return core.E("forbidden", 403)
 	}
-	if !receptionChoice(*mode, "later", "cash") || transferType != "" {
+	var previousMode, previousSub string
+	err := tx.QueryRowContext(ctx, `SELECT payment_mode,transfer_type FROM appointment_payment_choices WHERE appointment_id=?`, appointment).Scan(&previousMode, &previousSub)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	// An exact retained choice is historical metadata, including its original
+	// labels. Catalog removal, disabling or renaming must not block other edits.
+	if err == nil && previousMode == *mode && previousSub == transferType {
+		return nil
+	}
+	catalog := config.DefaultPaymentMethods()
+	var raw string
+	err = tx.QueryRowContext(ctx, `SELECT value FROM settings WHERE key='paymentMethods'`).Scan(&raw)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil {
+		catalog, err = config.ParsePaymentMethods(json.RawMessage(raw))
+		if err != nil {
+			return err
+		}
+	}
+	ar, en, ok := catalog.Resolve(*mode, transferType, true)
+	if !ok {
 		return core.E("invalid_input", 400)
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO appointment_payment_choices(appointment_id,payment_mode,transfer_type) VALUES(?,?,?)
- ON CONFLICT(appointment_id) DO UPDATE SET payment_mode=excluded.payment_mode,transfer_type=excluded.transfer_type`, appointment, *mode, transferType)
+	_, err = tx.ExecContext(ctx, `INSERT INTO appointment_payment_choices(appointment_id,payment_mode,transfer_type,payment_label_ar,payment_label_en) VALUES(?,?,?,?,?)
+ ON CONFLICT(appointment_id) DO UPDATE SET payment_mode=excluded.payment_mode,transfer_type=excluded.transfer_type,payment_label_ar=excluded.payment_label_ar,payment_label_en=excluded.payment_label_en`, appointment, *mode, transferType, ar, en)
 	return err
 }
 
-const appointmentPaymentFields = `,COALESCE((SELECT payment_mode FROM appointment_payment_choices WHERE appointment_id=a.id),'') AS payment_mode,COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=a.id),'') AS transfer_type`
-const visitPaymentFields = `,COALESCE((SELECT payment_mode FROM appointment_payment_choices WHERE appointment_id=v.appointment_id),'') AS payment_mode,COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=v.appointment_id),'') AS transfer_type`
+const appointmentPaymentFields = `,COALESCE((SELECT payment_mode FROM appointment_payment_choices WHERE appointment_id=a.id),'') AS payment_mode,COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=a.id),'') AS transfer_type,COALESCE((SELECT payment_label_ar FROM appointment_payment_choices WHERE appointment_id=a.id),'') AS payment_label_ar,COALESCE((SELECT payment_label_en FROM appointment_payment_choices WHERE appointment_id=a.id),'') AS payment_label_en`
+const visitPaymentFields = `,COALESCE((SELECT payment_mode FROM appointment_payment_choices WHERE appointment_id=v.appointment_id),'') AS payment_mode,COALESCE((SELECT transfer_type FROM appointment_payment_choices WHERE appointment_id=v.appointment_id),'') AS transfer_type,COALESCE((SELECT payment_label_ar FROM appointment_payment_choices WHERE appointment_id=v.appointment_id),'') AS payment_label_ar,COALESCE((SELECT payment_label_en FROM appointment_payment_choices WHERE appointment_id=v.appointment_id),'') AS payment_label_en`
 
 // Recording a method never creates a charge, payment, allocation or receipt.
 func (s *Service) visitPaymentChoice(w http.ResponseWriter, r *http.Request) {

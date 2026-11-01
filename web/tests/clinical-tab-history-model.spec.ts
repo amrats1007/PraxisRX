@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fileDate } from "../src/patient-file-date";
 import {
   clinicalHistoryEntries,
   clinicalHistoryRecordedAt,
@@ -9,6 +10,152 @@ import {
 } from "../src/clinical-tab-history-model";
 
 const currentVisit = { id: "current", arrivedAt: "2026-10-20T09:00:00Z" };
+
+for (const registrationOrigin of ["booking", "direct"])
+  test(`${registrationOrigin} visit keeps its registered date when room entry happens the following day`, () => {
+    const visit = {
+      id: "registered-visit",
+      registrationOrigin,
+      ...(registrationOrigin === "booking" ? { bookingDay: "2026-11-01" } : {}),
+      slotAt: "2026-11-01T21:00:00+02:00",
+      arrivedAt: "2026-11-01T23:30:00+02:00",
+      createdAt: "2026-11-01T23:30:00+02:00",
+      roomEnteredAt: "2026-11-02T00:15:00+02:00",
+      roomSessions: [
+        {
+          enteredAt: "2026-11-02T00:15:00+02:00",
+          exitedAt: "2026-11-02T00:45:00+02:00",
+        },
+      ],
+    };
+    const entries = clinicalHistoryEntries({
+      tab: "diagnosis",
+      currentVisit: { id: "current", arrivedAt: "2026-11-03T10:00:00+02:00" },
+      visits: [visit],
+      records: [
+        {
+          id: "next-day-diagnosis",
+          kind: "diagnosis",
+          visitId: visit.id,
+          createdAt: "2026-11-02T00:25:00+02:00",
+        },
+      ],
+    });
+    expect(entries).toHaveLength(1);
+    expect(fileDate(entries[0].date)).toBe("01/11/2026");
+    expect(clinicalHistoryRecordedAt(entries[0], "diagnosis")).toBe(
+      "2026-11-02T00:25:00+02:00",
+    );
+  });
+
+test("previous visit history uses the booked day when attendance is recorded after midnight", () => {
+  const previous = {
+    id: "booked-previous",
+    registrationOrigin: "booking",
+    bookingDay: "2026-11-01",
+    bookingStartAt: "2026-11-01T18:00:00Z",
+    slotAt: "2026-11-01T18:00:00Z",
+    arrivedAt: "2026-11-02T00:15:00+02:00",
+    createdAt: "2026-11-02T00:15:00+02:00",
+  };
+  const original = structuredClone(previous);
+  for (const tab of [
+    "visitIntake",
+    "growth",
+    "clinicalProfile",
+    "medicalExamination",
+    "diagnosis",
+    "treatmentPlan",
+    "prescription",
+    "vaccine",
+    "followup",
+    "test",
+  ]) {
+    const entries = clinicalHistoryEntries({
+      tab,
+      currentVisit: { id: "current", arrivedAt: "2026-11-02T10:00:00+02:00" },
+      visits: [previous],
+      records: [
+        {
+          id: "diagnosis",
+          visitId: previous.id,
+          kind: "diagnosis",
+          createdAt: "2026-11-02T00:20:00+02:00",
+        },
+      ],
+      includeEmptyVisits: true,
+    });
+    expect(
+      entries.map((entry) => [entry.visitId, entry.date]),
+      tab,
+    ).toEqual([["booked-previous", "2026-11-01"]]);
+    if (tab === "diagnosis")
+      expect(clinicalHistoryRecordedAt(entries[0], tab)).toBe(
+        "2026-11-02T00:20:00+02:00",
+      );
+  }
+  expect(previous).toEqual(original);
+});
+
+test("booked-day labels preserve attendance ordering for visits sharing a booking date", () => {
+  const entries = clinicalHistoryEntries({
+    tab: "diagnosis",
+    currentVisit: { id: "current", arrivedAt: "2026-11-03T10:00:00+02:00" },
+    includeEmptyVisits: true,
+    visits: [
+      {
+        id: "a-earlier",
+        bookingDay: "2026-11-01",
+        arrivedAt: "2026-11-01T23:00:00+02:00",
+      },
+      {
+        id: "z-later",
+        bookingDay: "2026-11-01",
+        arrivedAt: "2026-11-02T00:15:00+02:00",
+      },
+    ],
+  });
+  expect(entries.map((entry) => [entry.visitId, entry.date])).toEqual([
+    ["z-later", "2026-11-01"],
+    ["a-earlier", "2026-11-01"],
+  ]);
+});
+
+test("visit history keeps the original booking date for record-backed entries and falls back for legacy visits", () => {
+  const entries = clinicalHistoryEntries({
+    tab: "diagnosis",
+    currentVisit: { id: "current", arrivedAt: "2026-11-03T10:00:00+02:00" },
+    visits: [
+      {
+        id: "schedule",
+        bookingStartAt: "2026-11-01T18:00:00Z",
+        slotAt: "2026-11-02T00:10:00+02:00",
+        arrivedAt: "2026-11-02T00:15:00+02:00",
+      },
+      {
+        id: "slot",
+        slotAt: "2026-10-31T18:00:00Z",
+        arrivedAt: "2026-11-01T00:15:00+02:00",
+      },
+      { id: "arrival-only", arrivedAt: "2026-10-30T09:00:00Z" },
+      { id: "created-only", createdAt: "2026-10-29T09:00:00Z" },
+    ],
+    records: ["schedule", "slot", "arrival-only", "created-only"].map(
+      (visitId) => ({
+        id: visitId + "-record",
+        visitId,
+        kind: "diagnosis",
+        createdAt: "2026-11-02T10:00:00Z",
+      }),
+    ),
+  });
+  expect(entries.map((entry) => [entry.visitId, entry.date])).toEqual([
+    ["schedule", "2026-11-01T18:00:00Z"],
+    ["slot", "2026-10-31T18:00:00Z"],
+    ["arrival-only", "2026-10-30T09:00:00Z"],
+    ["created-only", "2026-10-29T09:00:00Z"],
+  ]);
+});
 
 for (const tab of [
   "visitIntake",

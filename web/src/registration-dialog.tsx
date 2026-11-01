@@ -351,8 +351,7 @@ function RegularRegistrationDialog({
   const pinned = selectedAppointment;
   const editingBooking = !!appointment && initialMode === "booking";
   const paymentMode = fields.paymentMode ?? pinned?.paymentMode ?? "later";
-  const preserveRecordedTransfer =
-    pinned?.paymentMode === "transfer" && paymentMode === "transfer";
+  const paymentSubmethod = fields.transferType ?? pinned?.transferType ?? "";
   const bookingEdit = useFormEditMode(
     editingBooking,
     JSON.stringify([
@@ -1343,9 +1342,8 @@ function RegularRegistrationDialog({
           : {}),
         visitType,
         priority,
-        ...(preserveRecordedTransfer
-          ? {}
-          : { paymentMode: paymentMode === "cash" ? "cash" : "later" }),
+        paymentMode,
+        ...(paymentSubmethod ? { transferType: paymentSubmethod } : {}),
       };
       if (mode === "booking")
         Object.assign(body, {
@@ -2248,6 +2246,7 @@ function RegularRegistrationDialog({
         {!showPatientLookup && !editingBooking && patientIdentity}
         {editingBooking ? (
           <ReceptionBookingEditFields
+            recorded={pinned}
             existingDay={receptionAppointmentDay(appointment!)}
             types={types}
             values={{
@@ -2428,19 +2427,15 @@ function RegularRegistrationDialog({
                       </strong>
                     </div>
                     <VisitPaymentChoice
-                      mode={
-                        preserveRecordedTransfer
-                          ? "transfer"
-                          : paymentMode === "cash"
-                            ? "cash"
-                            : "later"
+                      mode={paymentMode}
+                      transferType={paymentSubmethod}
+                      recorded={pinned}
+                      onModeChange={(paymentMode, transferType) =>
+                        edited({
+                          paymentMode,
+                          transferType: transferType || "",
+                        })
                       }
-                      transferType={
-                        preserveRecordedTransfer
-                          ? (fields.transferType ?? pinned?.transferType)
-                          : undefined
-                      }
-                      onModeChange={(paymentMode) => edited({ paymentMode })}
                     />
                   </div>
                 </fieldset>

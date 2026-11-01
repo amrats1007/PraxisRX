@@ -46,20 +46,25 @@ export function VisitPaymentMethod({
       onSaved={onSaved}
       onCancel={() => render((value) => value + 1)}
       body={(v) => {
-        if (v.paymentMode !== "cash" && v.paymentMode !== "later")
+        if (!v.paymentMode)
           throw new Error(
-            ar
-              ? "اختر كاش أو غير مدفوع لتغيير طريقة الدفع."
-              : "Choose Cash or Unpaid to update the payment method.",
+            ar ? "اختر طريقة الدفع." : "Choose a payment method.",
           );
-        return { version: v.__version, paymentMode: v.paymentMode };
+        return {
+          version: v.__version,
+          paymentMode: v.paymentMode,
+          ...(v.transferType ? { transferType: v.transferType } : {}),
+        };
       }}
     >
       <div className="wide">
         <VisitPaymentChoice
           mode={fields.paymentMode}
           transferType={fields.transferType}
-          onModeChange={(paymentMode) => edit({ paymentMode })}
+          recorded={visit}
+          onModeChange={(paymentMode, transferType) =>
+            edit({ paymentMode, transferType: transferType || "" })
+          }
         />
       </div>
     </PreparationForm>

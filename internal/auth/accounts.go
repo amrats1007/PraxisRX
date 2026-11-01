@@ -96,6 +96,12 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		if err != nil {
 			return nil, err
 		}
+		if a.ApplicationScope == "reception/guardian-portal" {
+			fresh, err = core.ScopeActor(fresh, a.ApplicationScope)
+			if err != nil {
+				return nil, err
+			}
+		}
 		a = fresh
 		var inherited *core.SystemRole
 		if b.Portal == "staff" && b.WorkspaceRole != "" {
@@ -304,6 +310,12 @@ func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guar
 		fresh, _, err := accountTarget(tx, a.ID)
 		if err != nil {
 			return nil, err
+		}
+		if a.ApplicationScope == "reception/guardian-portal" {
+			fresh, err = core.ScopeActor(fresh, a.ApplicationScope)
+			if err != nil {
+				return nil, err
+			}
 		}
 		a = fresh
 		target, _, err := accountTarget(tx, id)

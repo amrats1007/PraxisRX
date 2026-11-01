@@ -15,6 +15,155 @@ import {
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} previous prescription visit details display its saved requested tests`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      previousVisits: [
+        {
+          id: "prescription-previous",
+          patientId: "p1",
+          arrivedAt: "2026-09-10T08:00:00Z",
+          status: "completed",
+        },
+      ],
+      summaryRecords: [
+        {
+          id: "previous-rx",
+          patientId: "p1",
+          visitId: "prescription-previous",
+          kind: "prescription",
+          status: "saved",
+          version: 1,
+          createdAt: "2026-09-10T08:15:00Z",
+          body: {
+            medicines: [{ name: "Historical medicine", amount: 2, unit: "ml" }],
+            selectedTestOrderIds: ["saved-request"],
+            instructions: "Historical instructions",
+          },
+        },
+      ],
+    });
+    await page.route("**/api/v1/staff/test-orders?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("visitId") !== "prescription-previous")
+        return route.fallback();
+      return route.fulfill({
+        json: {
+          data: [
+            {
+              id: "saved-request",
+              patientId: "p1",
+              visitId: "prescription-previous",
+              status: "ordered",
+              name: "Historical CBC",
+              instructions: "Historical test notes",
+            },
+            {
+              id: "not-selected",
+              patientId: "p1",
+              visitId: "prescription-previous",
+              status: "ordered",
+              name: "Not selected on this prescription",
+            },
+          ],
+        },
+      });
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("navigation", {
+        name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+      })
+      .getByRole("button", {
+        name: ar ? "الروشتة" : "Prescription",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("region", {
+        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        exact: true,
+      })
+      .locator('[data-visit-id="prescription-previous"]')
+      .getByRole("button", {
+        name: ar ? "عرض التفاصيل" : "View details",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const section = dialog.getByRole("region", {
+      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      exact: true,
+    });
+    await expect(section.getByRole("listitem")).toHaveCount(1);
+    await expect(section).toContainText("Historical CBC");
+    await expect(section).toContainText("Historical test notes");
+    await expect(section).not.toContainText(
+      "Not selected on this prescription",
+    );
+    await expect(dialog).toContainText("Historical instructions");
+    expect(f.writes).toEqual([]);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} previous visit strips retain the booked day after attendance crosses midnight`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const previous = {
+      id: "after-midnight-history",
+      patientId: "p1",
+      status: "completed",
+      registrationOrigin: "booking",
+      bookingDay: "2026-11-01",
+      slotAt: "2026-11-01T18:00:00Z",
+      arrivedAt: "2026-11-02T00:15:00+02:00",
+      createdAt: "2026-11-02T00:15:00+02:00",
+      observations: {},
+      version: 1,
+    };
+    const f = await fixture(page, { lang, previousVisits: [previous] });
+    f.visits[0].arrivedAt = "2026-11-02T10:00:00+02:00";
+    await page.waitForLoadState("networkidle");
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("navigation", {
+        name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+      })
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .click();
+    const strip = page
+      .getByRole("region", {
+        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        exact: true,
+      })
+      .locator('[data-visit-id="after-midnight-history"]');
+    await expect(strip.locator("time")).toHaveText("01/11/2026");
+    await strip
+      .getByRole("button", {
+        name: ar ? "عرض التفاصيل" : "View details",
+        exact: true,
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText(
+      ar
+        ? "لا توجد بيانات مسجلة في هذا القسم لهذه الزيارة."
+        : "No data is recorded in this section for this visit.",
+    );
+    await page.keyboard.press("Escape");
+    await strip.screenshot({
+      path: test.info().outputPath(`booked-visit-date-${lang}.png`),
+    });
+    expect(f.writes).toEqual([]);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} measurement details show localized value and unit pairs with fixed units, zero and legacy observations`, async ({
     page,
   }) => {

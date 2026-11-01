@@ -203,19 +203,30 @@ function PersonalDetails({
   const ar = lang === "ar";
   const [name, setName] = useState(profile.name || "");
   const [phone, setPhone] = useState(profile.phone || "");
+  const [address, setAddress] = useState(profile.address || "");
   const [baseline, setBaseline] = useState({
     name: profile.name || "",
     phone: profile.phone || "",
+    address: profile.address || "",
   });
   useEffect(() => {
     // Background refreshes must not overwrite an in-progress personal draft.
-    if (name === baseline.name && phone === baseline.phone) {
-      const next = { name: profile.name || "", phone: profile.phone || "" };
+    if (
+      name === baseline.name &&
+      phone === baseline.phone &&
+      address === baseline.address
+    ) {
+      const next = {
+        name: profile.name || "",
+        phone: profile.phone || "",
+        address: profile.address || "",
+      };
       setName(next.name);
       setPhone(next.phone);
+      setAddress(next.address);
       setBaseline(next);
     }
-  }, [profile.name, profile.phone]);
+  }, [profile.name, profile.phone, profile.address]);
   return (
     <>
       {!writable && (
@@ -235,15 +246,22 @@ function PersonalDetails({
         onCancel={() => {
           setName(baseline.name);
           setPhone(baseline.phone);
+          setAddress(baseline.address);
         }}
         onSubmit={async () => {
           const saved = await api<Row>(path, "PUT", {
             name,
             phone,
+            ...(guardian && address !== baseline.address ? { address } : {}),
           });
-          const next = { name: saved.name, phone: saved.phone };
+          const next = {
+            name: saved.name,
+            phone: saved.phone,
+            address: saved.address ?? address,
+          };
           setName(next.name);
           setPhone(next.phone);
+          setAddress(next.address);
           setBaseline(next);
           onSaved(saved);
         }}
@@ -290,6 +308,21 @@ function PersonalDetails({
             required
           />
         </label>
+        {guardian && (
+          <label className="field wide">
+            <span>{ar ? "العنوان" : "Address"}</span>
+            <textarea
+              name="address"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              autoComplete="street-address"
+              placeholder={fieldPlaceholder(
+                ar ? "العنوان" : "Address",
+                "textarea",
+              )}
+            />
+          </label>
+        )}
         <label className="field account-readonly">
           <span>{ar ? "اسم المستخدم" : "Username"}</span>
           <span className="account-locked-field">

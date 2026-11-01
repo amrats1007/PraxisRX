@@ -15,8 +15,8 @@ import (
 
 func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 	for _, role := range core.SystemRoleCatalog() {
-		if role.ID == "admin" || role.ID == "guardian" {
-			continue // These roles have fixed authority and cannot be revoked.
+		if core.IsFixedSystemRole(role.ID) {
+			continue // Administrator authority cannot be revoked.
 		}
 		t.Run(role.ID, func(t *testing.T) {
 			config, configDir := defaultPolicyRuntime(t)
@@ -28,7 +28,7 @@ func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 			owner := fileActor(t, a, "role-editor", "staff", []string{"*"})
 			portal, application := "staff", "patients"
 			if role.ID == "guardian" {
-				portal, application = "guardian", "guardian-chat"
+				portal, application = "guardian", "guardian-records"
 			}
 			server := httptest.NewServer(a.Handler("development"))
 			defer server.Close()

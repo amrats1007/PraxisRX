@@ -13,11 +13,13 @@ export function ReceptionBookingEditFields({
   types,
   onChange,
   existingDay,
+  recorded,
 }: {
   values: Row;
   types: Row[];
   onChange: (patch: Row) => void;
   existingDay?: string;
+  recorded?: Row;
 }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
@@ -102,7 +104,10 @@ export function ReceptionBookingEditFields({
         <VisitPaymentChoice
           mode={values.paymentMode || "later"}
           transferType={values.transferType}
-          onModeChange={(paymentMode) => onChange({ paymentMode })}
+          recorded={recorded}
+          onModeChange={(paymentMode, transferType) =>
+            onChange({ paymentMode, transferType: transferType || "" })
+          }
         />
       </section>
       <section

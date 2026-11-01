@@ -26,6 +26,8 @@ func SettingsApplications(key string, previous, incoming any) []string {
 		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations"}
 	case "registrationSources":
 		return []string{"registration-sources"}
+	case "paymentMethods":
+		return []string{"payment-methods"}
 	default:
 		application := map[string]string{"notifications": "notifications", "clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "backup": "backups-local", "r2": "backups-cloud"}[key]
 		if application == "" {

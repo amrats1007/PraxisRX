@@ -33,6 +33,17 @@ export function clinicalVisitTime(visit?: Row) {
   return visit?.arrivedAt || visit?.slotAt || visit?.createdAt || "";
 }
 
+// A visit keeps its booked day even when attendance is recorded after midnight.
+// Keep the actual attendance timestamp separate for chronology and recording times.
+function clinicalVisitDate(visit?: Row) {
+  return (
+    visit?.bookingDay ||
+    visit?.bookingStartAt ||
+    visit?.slotAt ||
+    clinicalVisitTime(visit)
+  );
+}
+
 export function historyMeasurements(
   visit: Row,
   tab: string,
@@ -195,7 +206,7 @@ export function clinicalHistoryEntries({
       entries.set(id, {
         id,
         visitId: item.visitId || undefined,
-        date: time,
+        date: clinicalVisitDate(visit) || time,
         visit,
         records: [],
         orders: [],
@@ -215,7 +226,7 @@ export function clinicalHistoryEntries({
       entries.set(visit.id, {
         id: visit.id,
         visitId: visit.id,
-        date: time,
+        date: clinicalVisitDate(visit) || time,
         visit,
         records: [],
         orders: [],
@@ -234,7 +245,8 @@ export function clinicalHistoryEntries({
     );
   return [...entries.values()].sort(
     (a, b) =>
-      (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0) ||
+      (Date.parse(clinicalVisitTime(b.visit) || b.date) || 0) -
+        (Date.parse(clinicalVisitTime(a.visit) || a.date) || 0) ||
       a.id.localeCompare(b.id),
   );
 }

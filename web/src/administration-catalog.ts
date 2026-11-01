@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   Clock,
   Database,
   DatabaseBackup,
@@ -202,6 +203,16 @@ export const administrationApplications: AdministrationApplication[] = [
       "Choices, order and default sources",
     ],
     ClipboardList,
+  ),
+  app(
+    "payment-methods",
+    "clinic",
+    ["طرق الدفع", "Payment methods"],
+    [
+      "الطرق الرئيسية والطرق الفرعية الاختيارية",
+      "Main methods and optional submethods",
+    ],
+    CreditCard,
   ),
   app(
     "portal-capacity",
@@ -418,7 +429,7 @@ export const administrationApplications: AdministrationApplication[] = [
   ),
   app(
     "print-templates",
-    "system",
+    "clinical",
     ["قوالب الطباعة", "Print templates"],
     ["التصميم والمعاينة والاعتماد", "Design, preview and publish"],
     Printer,

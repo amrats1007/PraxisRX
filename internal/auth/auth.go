@@ -313,6 +313,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("GET /api/v1/staff/settings", s.Middleware("settings.manage", s.settings))
 	m.Handle("GET /api/v1/staff/growth-standards", s.Middleware("clinical.read|clinical.write|clinical.create|settings.manage", s.growthStandards))
 	m.Handle("GET /api/v1/staff/registration-sources", s.Middleware("patients.read|appointments.manage|visits.manage|queue.read|queue.manage|visits.intake|clinical.read|reports.read|settings.manage", s.registrationSources))
+	m.Handle("GET /api/v1/staff/payment-methods", s.Middleware("patients.read|appointments.read|appointments.create|appointments.manage|visits.read|visits.create|visits.manage|queue.read|queue.manage|visits.intake.read|visits.intake|refunds.read|reports.read|settings.read|settings.manage", s.paymentMethods))
 	m.Handle("PUT /api/v1/staff/settings/{key}", s.Middleware("settings.manage", s.saveSetting))
 	m.Handle("GET /api/v1/staff/policies", s.Middleware("settings.manage", s.policies))
 	m.Handle("POST /api/v1/staff/policies", s.Middleware("settings.manage", s.savePolicy))
@@ -861,6 +862,20 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 				previous = core.JSON(canonical)
 			}
 			canonical, parseErr := config.ParseGrowthStandards(value)
+			if parseErr != nil {
+				return nil, core.E("invalid_configuration", 400)
+			}
+			value = json.RawMessage(core.JSON(canonical))
+		}
+		if key == "paymentMethods" {
+			if settingExists {
+				canonical, parseErr := config.ParsePaymentMethods(json.RawMessage(previous))
+				if parseErr != nil {
+					return nil, core.E("invalid_configuration", 409)
+				}
+				previous = core.JSON(canonical)
+			}
+			canonical, parseErr := config.ParsePaymentMethods(value)
 			if parseErr != nil {
 				return nil, core.E("invalid_configuration", 400)
 			}

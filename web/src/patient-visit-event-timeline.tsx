@@ -343,27 +343,23 @@ function EventSnapshotTable({
     );
     if (field === "status" && ar && raw === "scheduled")
       value = <span>حجز</span>;
-    if (
-      field === "paymentMode" &&
-      ["cash", "later", "transfer"].includes(String(raw))
-    ) {
+    if (field === "paymentMode") {
       value = (
         <span>
-          {raw === "transfer" &&
-          !["wallet", "instapay"].includes(String(values.get("transferType")))
-            ? ar
-              ? "تحويل"
-              : "Transfer"
-            : visitPaymentLabel(
-                {
-                  paymentMode: String(raw),
-                  transferType: String(values.get("transferType") || ""),
-                },
-                lang,
-              )}
+          {visitPaymentLabel(
+            {
+              paymentMode: String(raw),
+              transferType: String(values.get("transferType") || ""),
+              paymentLabelAr: String(values.get("paymentLabelAr") || ""),
+              paymentLabelEn: String(values.get("paymentLabelEn") || ""),
+            },
+            lang,
+          )}
         </span>
       );
       used.add("transferType");
+      used.add("paymentLabelAr");
+      used.add("paymentLabelEn");
     }
     fields.push([title, value]);
   };
@@ -558,12 +554,21 @@ export function PatientVisitEventTimeline({
                                     data-change-value={side}
                                     {...emptyValueProps(change[side], lang)}
                                   >
-                                    <EventValue
-                                      value={change[side]}
-                                      field={change.field}
-                                      clinic={clinic}
-                                      intakeFields={intakeFields}
-                                    />
+                                    {change[`${side}Payment`] ? (
+                                      <bdi dir="auto">
+                                        {visitPaymentLabel(
+                                          change[`${side}Payment`]!,
+                                          lang,
+                                        )}
+                                      </bdi>
+                                    ) : (
+                                      <EventValue
+                                        value={change[side]}
+                                        field={change.field}
+                                        clinic={clinic}
+                                        intakeFields={intakeFields}
+                                      />
+                                    )}
                                   </dd>
                                 </div>
                               ))}

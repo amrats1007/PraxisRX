@@ -33,6 +33,7 @@ func TestNotificationBatchAndCursorCommitTogether(t *testing.T) {
 
 func TestReadAllNotificationBatchRollsBackAfterFailure(t *testing.T) {
 	a := testApp(t)
+	enableFixtureNotifications(t, a)
 	reader := fileActor(t, a, "read-batch", "staff", []string{"patients.read"})
 	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('read-one','other','visit.room_entry','v','2026-10-24T08:00:00Z'),('read-two','other','visit.room_entry','v','2026-10-24T08:00:00Z'),('read-three','other','visit.room_entry','v','2026-10-24T08:00:00Z')`)
 	execFixture(t, a, `CREATE TRIGGER reject_read_batch BEFORE INSERT ON notification_reads WHEN NEW.event_id='read-two' BEGIN SELECT RAISE(ABORT,'synthetic interrupted read batch'); END`)
@@ -81,6 +82,7 @@ func TestUnreadQueryPlanUsesUnreadIndex(t *testing.T) {
 
 func TestManagedUnreadTotalsRemainExactAcrossPagesRevocationAndRestoration(t *testing.T) {
 	a := testApp(t)
+	enableFixtureNotifications(t, a)
 	reader := fileActor(t, a, "scoped-reader", "staff", []string{"*"})
 	execFixture(t, a, `INSERT INTO account_application_access(user_id,version) VALUES('scoped-reader',1);
  INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('scoped-reader','visits',1),('scoped-reader','intake',1),('scoped-reader','clinical',1);

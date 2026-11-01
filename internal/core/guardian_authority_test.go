@@ -16,7 +16,7 @@ func TestGuardianRoleCannotReplayHistoricalMutations(t *testing.T) {
 		t.Fatal(err)
 	}
 	actor := core.Actor{ID: "manager", Portal: "staff", Permissions: []string{"*"}}
-	for _, action := range []string{"system_role.update", "system_role.delete", "data.close", "data.open"} {
+	for _, action := range []string{"system_role.delete", "data.close", "data.open"} {
 		payload := map[string]any{"resource": core.DataResource{ApplicationID: "roles", Type: "system-role", ID: "guardian"}, "version": 0}
 		resource := "guardian"
 		if action == "data.close" || action == "data.open" {

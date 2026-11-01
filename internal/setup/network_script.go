@@ -175,6 +175,9 @@ function SetProfileCategory($before,$baseline,$category) {
 }
 function WaitConfiguredProfile($before,$expected,$otherCategory,$needsLease,$allowOtherCategory,$idx) {
  $deadline=[DateTime]::UtcNow.AddSeconds(12)
+ # Restoring DHCP can include its retry cycle followed by NLA identification.
+ # Apply keeps its shorter window; neither path can accept an unverified state.
+ if($request.Action -eq 'restore'){$deadline=[DateTime]::UtcNow.AddSeconds(90)}
  do{
   $state=Snapshot (Adapter $before.AdapterGUID)
   if([DateTime]::UtcNow -ge $deadline){throw 'Original network profile or configuration restoration could not be verified; DHCP lease or network identification may still be pending'}
@@ -281,8 +284,10 @@ switch($request.Action){
    $settled=WaitConfiguredProfile $before $want $before.Category $false $false $idx
   }else{
    $needsLease=@(LeaseGateways $before).Count -gt 0
-   if((SameProfileConfiguration $current $before) -and (!$needsLease -or (LeaseAddressReady $current))){
+   if(SameProfileConfiguration $current $before){
     $restored=$current
+    # An early retry must let DHCP finish instead of restarting acquisition.
+    if($needsLease -and !(LeaseAddressReady $current)){$restored=WaitConfiguredProfile $before $before $want.Category $needsLease $true $idx}
     if($plan.MakePrivate -and $before.Category -eq 'Public' -and $restored.Category -eq 'Private'){$restored=SetProfileCategory $before $restored 'Public'}
     $restored=Snapshot (Adapter $before.AdapterGUID)
     if($restored.InterfaceIndex -ne $idx -or !(SameState $restored $before) -or ($needsLease -and !(LeaseAddressReady $restored))){throw 'Original network state restoration could not be verified; settings retained'}

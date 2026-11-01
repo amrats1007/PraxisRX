@@ -4,6 +4,8 @@ export type VisitTimelineChange = {
   field: string;
   before: unknown;
   after: unknown;
+  beforePayment?: Row;
+  afterPayment?: Row;
 };
 export type VisitTimelineEvent = {
   id: string;
@@ -165,5 +167,10 @@ export function visitTimelineDetails(details: Row | undefined) {
     ...(details.appointment || {}),
     ...(details.visit || {}),
   };
-  return Object.entries(snapshot).filter(([key]) => Object.hasOwn(fields, key));
+  return Object.entries(snapshot).filter(
+    ([key]) =>
+      Object.hasOwn(fields, key) ||
+      key === "paymentLabelAr" ||
+      key === "paymentLabelEn",
+  );
 }

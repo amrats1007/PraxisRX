@@ -117,6 +117,10 @@ export function workspacePageDescription(page: string, lang: "ar" | "en") {
       "راجع الملفين وروابط الأسرة قبل تأكيد الدمج.",
       "Review both files and family links before confirming the merge.",
     ],
+    "guardian-portal": [
+      "اربط ولي الأمر بعد التحقق الحضوري، وراجع طلبات تسجيل الأطفال وأدر حسابات الدخول.",
+      "Verify guardian links in person, review child registration requests and manage account access.",
+    ],
     "patient-file": [
       "استعرض بيانات المريض وتابع زياراته ونتائجه السابقة.",
       "Find a patient and review the file sections available to your account.",

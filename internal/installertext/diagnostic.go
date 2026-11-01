@@ -216,6 +216,9 @@ func diagnostic(language, source string, depth int) string {
 }
 
 func knownCopy(language, text string) (string, bool) {
+	if translated, ok := uninstallArtifactCopy(language, text); ok {
+		return translated, true
+	}
 	for _, copy := range diagnosticCopies {
 		if (copy.raw != "" && text == copy.raw) || text == copy.ar || text == copy.en {
 			return selected(language, copy.ar, copy.en), true
