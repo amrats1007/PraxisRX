@@ -1,22 +1,18 @@
 import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
-import { emptyDataText } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, FileText, Stethoscope, UserRound } from "lucide-react";
 import { ApplicationScope } from "./application-access";
 import { type Row } from "./api";
-import { State, More, useApp, useResource } from "./ui";
+import { State, useApp, useResource } from "./ui";
 import { PatientSearch, PatientSearchResult } from "./patient-search";
 import { PatientFileVisits } from "./patient-file-visits";
 import { PatientFileTabs } from "./patient-file-tabs";
 import { PatientDetails, PatientAppointments } from "./patient-file-sections";
-import { PatientRecordCard } from "./patient-record-card";
-import Modal from "./modal";
 import {
   PatientFileClinical,
   patientClinicalTabs,
 } from "./patient-file-clinical";
-import { Attachments } from "./communication";
 import { hasPermission } from "./workspace-model";
 import {
   receptionCapabilities,
@@ -52,6 +48,9 @@ export function PatientFile({ clinic }: { clinic: Row }) {
             canonicalPatientNumber: workflowContext.canonicalPatientNumber,
             patientName: workflowContext.patientName,
             visitId: workflowContext.visitId,
+            appointmentId: workflowContext.visitId
+              ? undefined
+              : workflowContext.appointmentId,
           }
         : null,
     ),
@@ -128,6 +127,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       canonicalPatientNumber: row.canonicalPatientNumber,
       patientName: row.name || row.patientName,
       visitId: "",
+      appointmentId: "",
     };
     setSelection(value);
     setTab("details");
@@ -137,7 +137,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
   const openVisit = (visit: Row) => {
     if (!selection) return;
     const value = {
-      patientId: visit.patientId,
+      patientId: visit.patientId || selection.patientId,
       patientNumber: visit.patientNumber || selection.patientNumber,
       canonicalPatientId:
         visit.canonicalPatientId ||
@@ -148,7 +148,8 @@ export function PatientFile({ clinic }: { clinic: Row }) {
         patient.data?.canonicalPatientNumber ||
         selection.canonicalPatientNumber,
       patientName: visit.patientName || selection.patientName,
-      visitId: visit.id,
+      visitId: visit.kind === "appointment" ? "" : visit.id,
+      appointmentId: visit.kind === "appointment" ? visit.id : "",
     };
     setSelection(value);
     updateWorkflowContext?.(value);
@@ -290,18 +291,10 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                     <PatientFileVisits
                       patientId={selection.patientId}
                       selectedVisitId={selection.visitId}
-                      patientNumber={patientNumber}
+                      selectedAppointmentId={selection.appointmentId}
                       clinic={clinic}
                       onVisit={openVisit}
-                    >
-                      {selection.visitId && (
-                        <PatientClinicalHistory
-                          key={`${selection.patientId}|${selection.visitId}`}
-                          patientId={selection.patientId}
-                          visitId={selection.visitId}
-                        />
-                      )}
-                    </PatientFileVisits>
+                    />
                   )}
                   {activeTab === "medical" && (
                     <div className="file-workspace-layout">
@@ -377,70 +370,5 @@ function RetainedVisitsPanel({
     >
       {children}
     </section>
-  );
-}
-function PatientClinicalHistory({
-  patientId,
-  visitId,
-}: {
-  patientId: string;
-  visitId: string;
-}) {
-  const { actor, lang } = useApp(),
-    ar = lang === "ar",
-    allowed = hasPermission(actor, "clinical.read"),
-    [detailId, setDetail] = useState("");
-  const records = useResource<Row[]>(
-      allowed
-        ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId)}&limit=25`
-        : null,
-    ),
-    detail = useResource<Row>(
-      allowed && detailId ? `/staff/records/${detailId}` : null,
-    );
-  return (
-    <>
-      <State resource={{ ...records, hasMore: false }}>
-        {records.data?.length === 0 && (
-          <p data-empty-state="true" className="file-muted">
-            {emptyDataText(ar, "patientVisitClinicalRecords")}
-          </p>
-        )}
-        {(records.data || []).map((record) => (
-          <div className="file-record-with-attachments" key={record.id}>
-            <PatientRecordCard
-              key={record.id}
-              record={record}
-              presentation="file"
-              footer={
-                <button type="button" onClick={() => setDetail(record.id)}>
-                  <FileText size={16} aria-hidden="true" />
-                  {ar ? "عرض السجل" : "Review current record"}
-                </button>
-              }
-            />
-            <Attachments
-              patientId={record.patientId || patientId}
-              recordId={record.id}
-              readOnly
-            />
-          </div>
-        ))}
-        <More resource={records} />
-      </State>
-      {detailId && (
-        <Modal
-          title={ar ? "السجل السريري" : "Clinical record"}
-          closeLabel={ar ? "إغلاق" : "Close"}
-          onClose={() => setDetail("")}
-        >
-          <State resource={detail}>
-            {detail.data && (
-              <PatientRecordCard record={detail.data} presentation="file" />
-            )}
-          </State>
-        </Modal>
-      )}
-    </>
   );
 }

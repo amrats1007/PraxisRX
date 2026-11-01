@@ -382,6 +382,7 @@ export type PatientFileContext = {
   canonicalPatientId: string;
   canonicalPatientNumber?: string;
   visitId?: string;
+  appointmentId?: string;
 };
 
 export function patientFileAccess(actor: Actor | null) {

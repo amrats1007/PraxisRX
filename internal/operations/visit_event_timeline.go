@@ -46,11 +46,11 @@ type visitTimelineEvent struct {
 	intakeOrder       int64
 }
 
-var visitTimelineFields = []string{"bookingDay", "bookingOrder", "startAt", "endAt", "slotAt", "operatingDay", "visitType", "priority", "source", "chiefComplaint", "notes", "doctorNote", "status", "arrivedAt", "queueOrder", "cancellationReason", "observations", "lifecycle", "closeReason"}
+var visitTimelineFields = []string{"createdAt", "bookingDay", "bookingOrder", "startAt", "endAt", "slotAt", "operatingDay", "visitType", "priority", "source", "chiefComplaint", "notes", "doctorNote", "status", "arrivedAt", "paymentMode", "transferType", "queueOrder", "cancellationReason", "observations", "lifecycle", "closeReason"}
 
 var visitTimelineActions = map[string]bool{
 	"appointment.book": true, "appointment.update": true, "appointment.reorder": true, "appointment.swap": true, "appointment.restore": true, "appointment.position_shift": true, "appointment.position_assigned": true, "appointment.cancel": true, "appointment.no_show": true,
-	"booking_request.approve": true, "visit.arrive": true, "visit.registration": true, "visit.observations": true, "visit.room_entry": true, "visit.room_exit": true, "visit.finish": true, "visit.cancel": true, "visit.restore": true, "visit.carry_forward": true, "visit.queue": true, "visit.queue_reorder": true,
+	"booking_request.approve": true, "visit.arrive": true, "visit.registration": true, "visit.payment_choice": true, "visit.observations": true, "visit.room_entry": true, "visit.room_exit": true, "visit.finish": true, "visit.cancel": true, "visit.restore": true, "visit.carry_forward": true, "visit.queue": true, "visit.queue_reorder": true,
 }
 
 func timelineObject(value any) map[string]any { row, _ := value.(map[string]any); return row }
@@ -155,6 +155,14 @@ func timelineVersion(value any) int64 {
 }
 
 func (s *Service) visitEventTimeline(w http.ResponseWriter, r *http.Request) {
+	s.registrationEventTimeline(w, r, false)
+}
+
+func (s *Service) appointmentEventTimeline(w http.ResponseWriter, r *http.Request) {
+	s.registrationEventTimeline(w, r, true)
+}
+
+func (s *Service) registrationEventTimeline(w http.ResponseWriter, r *http.Request, bookingOnly bool) {
 	actor := core.ActorFrom(r.Context())
 	if actor.Portal != "staff" || !actor.Can("clinical.read") {
 		core.Fail(w, r, core.E("forbidden", 403))
@@ -171,12 +179,17 @@ func (s *Service) visitEventTimeline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	visit, err := one(r.Context(), tx, `SELECT v.id,v.patient_id,v.appointment_id,v.arrived_at,v.created_at,v.cancelled_at,v.observation_history,COALESCE(o.origin,'') AS registration_origin FROM visits v LEFT JOIN visit_registration_origins o ON o.visit_id=v.id WHERE v.id=?`, r.PathValue("id"))
+	var target map[string]any
+	if bookingOnly {
+		target, err = one(r.Context(), tx, `SELECT id,patient_id FROM appointments WHERE id=?`, r.PathValue("id"))
+	} else {
+		target, err = one(r.Context(), tx, `SELECT v.id,v.patient_id,v.appointment_id,v.arrived_at,v.created_at,v.cancelled_at,v.observation_history,COALESCE(o.origin,'') AS registration_origin FROM visits v LEFT JOIN visit_registration_origins o ON o.visit_id=v.id WHERE v.id=?`, r.PathValue("id"))
+	}
 	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	patient := timelineText(visit["patientId"])
+	patient := timelineText(target["patientId"])
 	root, err := canonicalPatient(r.Context(), tx, patient)
 	if err == nil && r.URL.Query().Has("patientId") {
 		var requested string
@@ -189,7 +202,12 @@ func (s *Service) visitEventTimeline(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	events, err := readVisitTimeline(r.Context(), tx, visit, root)
+	var events []*visitTimelineEvent
+	if bookingOnly {
+		events, err = readAppointmentTimeline(r.Context(), tx, target, root)
+	} else {
+		events, err = readVisitTimeline(r.Context(), tx, target, root)
+	}
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -272,6 +290,14 @@ func sortVisitTimeline(events []*visitTimelineEvent) {
 }
 
 func readVisitTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, root string) ([]*visitTimelineEvent, error) {
+	return readRegistrationTimeline(ctx, tx, visit, root, false)
+}
+
+func readAppointmentTimeline(ctx context.Context, tx *sql.Tx, appointment map[string]any, root string) ([]*visitTimelineEvent, error) {
+	return readRegistrationTimeline(ctx, tx, map[string]any{"patientId": appointment["patientId"], "appointmentId": appointment["id"], "registrationOrigin": "booking"}, root, true)
+}
+
+func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, root string, bookingOnly bool) ([]*visitTimelineEvent, error) {
 	id, patient, appointment := timelineText(visit["id"]), timelineText(visit["patientId"]), timelineText(visit["appointmentId"])
 	direct := visit["registrationOrigin"] == "direct"
 	if appointment != "" {
@@ -299,7 +325,7 @@ func readVisitTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, ro
 	previousVersion := map[string]int64{}
 	for _, command := range commands {
 		action := timelineText(command["action"])
-		if !visitTimelineActions[action] {
+		if !visitTimelineActions[action] || bookingOnly && strings.HasPrefix(action, "visit.") {
 			continue
 		}
 		result := timelineJSON(command["response"])
@@ -360,13 +386,13 @@ func readVisitTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, ro
 	}
 	// Audit proves that an operation happened even where its historical receipt
 	// is absent. It does not prove the contents of that operation.
-	audits, err := rows(ctx, tx, `SELECT id,actor_id,action,resource,created_at FROM audit WHERE resource IN (?,?) ORDER BY created_at,id`, id, appointment)
+	audits, err := rows(ctx, tx, `SELECT id,actor_id,action,resource,created_at FROM audit WHERE resource<>'' AND resource IN (?,?) ORDER BY created_at,id`, id, appointment)
 	if err != nil {
 		return nil, err
 	}
 	for _, audit := range audits {
 		action, resource := timelineText(audit["action"]), timelineText(audit["resource"])
-		if !visitTimelineActions[action] || action == "visit.arrive" || action == "appointment.book" || strings.HasPrefix(action, "appointment.") && (direct || appointment == "" || resource != appointment) || strings.HasPrefix(action, "visit.") && resource != id {
+		if !visitTimelineActions[action] || bookingOnly && strings.HasPrefix(action, "visit.") || action == "visit.arrive" || action == "appointment.book" || strings.HasPrefix(action, "appointment.") && (direct || appointment == "" || resource != appointment) || strings.HasPrefix(action, "visit.") && resource != id {
 			continue
 		}
 		found := false
@@ -380,7 +406,7 @@ func readVisitTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, ro
 			events = append(events, &visitTimelineEvent{ID: "audit:" + timelineText(audit["id"]), Action: action, OccurredAt: timelineText(audit["createdAt"]), ActorID: timelineText(audit["actorId"]), ResourceID: resource})
 		}
 	}
-	history, err := rows(ctx, tx, `SELECT id,body,actor_id,created_at FROM registry_history WHERE patient_id=? AND json_valid(body) AND (json_extract(body,'$.visitId')=? OR json_extract(body,'$.appointmentId')=?) ORDER BY created_at,id`, patient, id, appointment)
+	history, err := rows(ctx, tx, `SELECT id,body,actor_id,created_at FROM registry_history WHERE patient_id=? AND json_valid(body) AND ((?<>'' AND json_extract(body,'$.visitId')=?) OR (?<>'' AND json_extract(body,'$.appointmentId')=?)) ORDER BY created_at,id`, patient, id, id, appointment, appointment)
 	if err != nil {
 		return nil, err
 	}
@@ -501,59 +527,61 @@ func readVisitTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, ro
 			}
 		}
 	}
-	if snapshots, ok := visit["observationHistory"].([]any); ok {
-		matchedCorrections := map[*visitTimelineEvent]bool{}
-		for i, raw := range snapshots {
-			snapshot := timelineObject(raw)
-			stamp := timelineText(snapshot["createdAt"])
-			if stamp == "" {
-				continue
-			}
-			found := false
-			for _, event := range events {
-				if !matchedCorrections[event] && event.Action == "visit.observations" && event.ActorID == snapshot["actorId"] && timelineSameTime(event.OccurredAt, stamp) {
+	if !bookingOnly {
+		if snapshots, ok := visit["observationHistory"].([]any); ok {
+			matchedCorrections := map[*visitTimelineEvent]bool{}
+			for i, raw := range snapshots {
+				snapshot := timelineObject(raw)
+				stamp := timelineText(snapshot["createdAt"])
+				if stamp == "" {
+					continue
+				}
+				found := false
+				for _, event := range events {
+					if !matchedCorrections[event] && event.Action == "visit.observations" && event.ActorID == snapshot["actorId"] && timelineSameTime(event.OccurredAt, stamp) {
+						matchedCorrections[event] = true
+						event.intakeOrder = int64(i + 1)
+						found = true
+						break
+					}
+				}
+				if !found {
+					event := &visitTimelineEvent{ID: "intake:" + id + ":" + strconv.Itoa(i), Action: "visit.observations", OccurredAt: stamp, ActorID: timelineText(snapshot["actorId"]), ResourceID: id, Reason: timelineText(snapshot["reason"]), intakeOrder: int64(i + 1)}
 					matchedCorrections[event] = true
-					event.intakeOrder = int64(i + 1)
-					found = true
-					break
+					events = append(events, event)
 				}
 			}
-			if !found {
-				event := &visitTimelineEvent{ID: "intake:" + id + ":" + strconv.Itoa(i), Action: "visit.observations", OccurredAt: stamp, ActorID: timelineText(snapshot["actorId"]), ResourceID: id, Reason: timelineText(snapshot["reason"]), intakeOrder: int64(i + 1)}
-				matchedCorrections[event] = true
-				events = append(events, event)
+		}
+		if err = addTimelineRooms(ctx, tx, id, &events); err != nil {
+			return nil, err
+		}
+		// Historical record metadata is immutable even when the record has since
+		// been superseded; content is read through the existing clinical-detail API.
+		records, err := rows(ctx, tx, `SELECT r.id,r.kind,r.source_id,r.created_by,r.created_at,CASE WHEN EXISTS(SELECT 1 FROM records source WHERE source.id=r.source_id AND source.patient_id=r.patient_id AND source.visit_id=r.visit_id AND source.kind=r.kind) THEN 1 ELSE 0 END AS amendment FROM records r WHERE r.visit_id=? AND r.patient_id=? ORDER BY r.created_at,r.id`, id, patient)
+		if err != nil {
+			return nil, err
+		}
+		for _, record := range records {
+			action := "record.create"
+			source := ""
+			if record["amendment"] == int64(1) {
+				action = "record.amend"
+				source = timelineText(record["sourceId"])
 			}
+			events = append(events, &visitTimelineEvent{ID: "record:" + timelineText(record["id"]), Action: action, OccurredAt: timelineText(record["createdAt"]), ActorID: timelineText(record["createdBy"]), ResourceID: timelineText(record["id"]), RecordID: timelineText(record["id"]), Details: map[string]any{"kind": record["kind"]}, SnapshotAvailable: true, recordSourceID: source})
 		}
-	}
-	if err = addTimelineRooms(ctx, tx, id, &events); err != nil {
-		return nil, err
-	}
-	// Historical record metadata is immutable even when the record has since
-	// been superseded; content is read through the existing clinical-detail API.
-	records, err := rows(ctx, tx, `SELECT r.id,r.kind,r.source_id,r.created_by,r.created_at,CASE WHEN EXISTS(SELECT 1 FROM records source WHERE source.id=r.source_id AND source.patient_id=r.patient_id AND source.visit_id=r.visit_id AND source.kind=r.kind) THEN 1 ELSE 0 END AS amendment FROM records r WHERE r.visit_id=? AND r.patient_id=? ORDER BY r.created_at,r.id`, id, patient)
-	if err != nil {
-		return nil, err
-	}
-	for _, record := range records {
-		action := "record.create"
-		source := ""
-		if record["amendment"] == int64(1) {
-			action = "record.amend"
-			source = timelineText(record["sourceId"])
+		closure, err := rows(ctx, tx, `SELECT closed_at,close_reason FROM visit_lifecycle WHERE visit_id=? AND lifecycle='closed'`, id)
+		if err != nil {
+			return nil, err
 		}
-		events = append(events, &visitTimelineEvent{ID: "record:" + timelineText(record["id"]), Action: action, OccurredAt: timelineText(record["createdAt"]), ActorID: timelineText(record["createdBy"]), ResourceID: timelineText(record["id"]), RecordID: timelineText(record["id"]), Details: map[string]any{"kind": record["kind"]}, SnapshotAvailable: true, recordSourceID: source})
-	}
-	closure, err := rows(ctx, tx, `SELECT closed_at,close_reason FROM visit_lifecycle WHERE visit_id=? AND lifecycle='closed'`, id)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range closure {
-		action, actor := "visit.closed", ""
-		if row["closeReason"] == "workday_rollover" {
-			action = "workday_rollover"
-			actor = "system"
+		for _, row := range closure {
+			action, actor := "visit.closed", ""
+			if row["closeReason"] == "workday_rollover" {
+				action = "workday_rollover"
+				actor = "system"
+			}
+			events = append(events, &visitTimelineEvent{ID: "closure:" + id, Action: action, OccurredAt: timelineText(row["closedAt"]), ActorID: actor, ResourceID: id, Details: map[string]any{"lifecycle": "closed", "closeReason": row["closeReason"]}, SnapshotAvailable: true, closure: true})
 		}
-		events = append(events, &visitTimelineEvent{ID: "closure:" + id, Action: action, OccurredAt: timelineText(row["closedAt"]), ActorID: actor, ResourceID: id, Details: map[string]any{"lifecycle": "closed", "closeReason": row["closeReason"]}, SnapshotAvailable: true, closure: true})
 	}
 	arrival, booking, cancellation := false, false, false
 	for _, event := range events {
@@ -561,15 +589,17 @@ func readVisitTimeline(ctx context.Context, tx *sql.Tx, visit map[string]any, ro
 		booking = booking || event.Action == "appointment.book"
 		cancellation = cancellation || event.Action == "visit.cancel" && timelineSameTime(event.OccurredAt, timelineText(visit["cancelledAt"]))
 	}
-	if stamp := timelineText(visit["cancelledAt"]); stamp != "" && !cancellation {
-		events = append(events, &visitTimelineEvent{ID: "legacy-cancellation:" + id, Action: "visit.cancel", OccurredAt: stamp, ResourceID: id})
-	}
-	if !arrival {
-		stamp := timelineText(visit["arrivedAt"])
-		if stamp == "" {
-			stamp = timelineText(visit["createdAt"])
+	if !bookingOnly {
+		if stamp := timelineText(visit["cancelledAt"]); stamp != "" && !cancellation {
+			events = append(events, &visitTimelineEvent{ID: "legacy-cancellation:" + id, Action: "visit.cancel", OccurredAt: stamp, ResourceID: id})
 		}
-		events = append(events, &visitTimelineEvent{ID: "legacy-arrival:" + id, Action: "visit.arrive", OccurredAt: stamp, ResourceID: id})
+		if !arrival {
+			stamp := timelineText(visit["arrivedAt"])
+			if stamp == "" {
+				stamp = timelineText(visit["createdAt"])
+			}
+			events = append(events, &visitTimelineEvent{ID: "legacy-arrival:" + id, Action: "visit.arrive", OccurredAt: stamp, ResourceID: id})
+		}
 	}
 	if !booking && !direct && visit["registrationOrigin"] == "booking" && appointment != "" {
 		row, readErr := one(ctx, tx, `SELECT created_at,actor_id FROM appointments WHERE id=? AND patient_id=?`, appointment, patient)

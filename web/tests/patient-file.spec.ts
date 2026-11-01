@@ -216,7 +216,7 @@ async function fixture(
     }
     let data: any = [];
     let more = false;
-    if (/^\/staff\/visits\/[^/]+\/timeline$/.test(path)) {
+    if (/^\/staff\/(visits|appointments)\/[^/]+\/timeline$/.test(path)) {
       const events = resources[path] || [];
       const limit = Number(url.searchParams.get("limit") || 50);
       const offset = Number(url.searchParams.get("offset") || 0);
@@ -233,19 +233,29 @@ async function fixture(
       path === "/staff/patient-visit-history" &&
       !Object.hasOwn(resources, path)
     ) {
+      const clinicalContext = url.searchParams.get("context") === "clinical";
+      const clinicalRead = permissions.some((p) =>
+        ["*", "clinical.read"].includes(p),
+      );
       const canVisits = permissions.some((p) =>
         ["*", "clinical.read", "visits.read"].includes(p),
       );
-      const canBookings = permissions.some((p) =>
-        [
-          "*",
-          "appointments.read",
-          "appointments.manage",
-          "appointments.create",
-          "appointments.delete",
-        ].includes(p),
-      );
-      const historyVisits =
+      const canBookings =
+        (clinicalContext && clinicalRead) ||
+        permissions.some((p) =>
+          [
+            "*",
+            "appointments.read",
+            "appointments.manage",
+            "appointments.create",
+            "appointments.delete",
+          ].includes(p),
+        );
+      const legacyClinicalPages =
+        clinicalContext &&
+        !Object.hasOwn(resources, "/staff/visits") &&
+        !options.emptyVisits;
+      let historyVisits =
         resources["/staff/visits"] ||
         (options.emptyVisits
           ? []
@@ -266,7 +276,12 @@ async function fixture(
                 },
               ]
             : [visit]);
-      const historyBookings =
+      if (legacyClinicalPages)
+        historyVisits = [
+          ...historyVisits,
+          { ...visit, id: "older", arrivedAt: "2029-12-01T08:00:00Z" },
+        ];
+      let historyBookings =
         resources["/staff/appointments"] ||
         (options.tabDesign
           ? [
@@ -280,6 +295,19 @@ async function fixture(
               },
             ]
           : []);
+      const requestedPatient = url.searchParams.get("patientId");
+      const family = new Set(
+        requestedPatient === patient.id ||
+          requestedPatient === patient.canonicalId
+          ? [patient.id, patient.canonicalId].filter(Boolean)
+          : [requestedPatient],
+      );
+      historyVisits = historyVisits.filter(
+        (row: any) => !row.patientId || family.has(row.patientId),
+      );
+      historyBookings = historyBookings.filter(
+        (row: any) => !row.patientId || family.has(row.patientId),
+      );
       const linked = new Set(
         historyVisits.map((row: any) => row.appointmentId).filter(Boolean),
       );
@@ -322,13 +350,27 @@ async function fixture(
           ) || a.id.localeCompare(b.id),
       );
       const kind = url.searchParams.get("kind") || "all";
-      const filtered = all.filter((row) => kind === "all" || row.kind === kind);
+      const appointmentId = url.searchParams.get("appointmentId");
+      const filtered = all.filter(
+        (row) =>
+          (kind === "all" || row.kind === kind) &&
+          (!appointmentId ||
+            (row.kind === "appointment"
+              ? row.id === appointmentId
+              : row.appointmentId === appointmentId)),
+      );
       const limit = Number(url.searchParams.get("limit") || 10),
         offset = Number(url.searchParams.get("offset") || 0);
+      const pageItems =
+        legacyClinicalPages && !appointmentId
+          ? filtered.filter((row) =>
+              offset === 0 ? row.id !== "older" : row.id === "older",
+            )
+          : filtered.slice(offset, offset + limit);
       return route.fulfill({
         json: {
           data: {
-            items: filtered.slice(offset, offset + limit),
+            items: pageItems,
             counts: {
               all: all.length,
               visit: all.filter((row) => row.kind === "visit").length,
@@ -338,7 +380,11 @@ async function fixture(
           },
         },
         headers: {
-          "X-Has-More": String(filtered.length > offset + limit),
+          "X-Has-More": String(
+            legacyClinicalPages && !appointmentId
+              ? offset === 0
+              : filtered.length > offset + limit,
+          ),
           "X-Page-Limit": String(limit),
           "X-Page-Offset": String(offset),
         },
@@ -650,6 +696,497 @@ async function openMedicalTab(
     .click();
 }
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} visit details sidebar combines all bookings and deduplicates attended visits`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, {
+      lang,
+      nativeTimers: true,
+      permissions: ["patients.read", "clinical.read"],
+    });
+    f.resources["/staff/visits"] = [
+      { ...f.visit, id: "direct" },
+      {
+        ...f.visit,
+        id: "linked-visit",
+        appointmentId: "attended",
+        arrivedAt: "2030-01-13T08:00:00Z",
+      },
+    ];
+    f.resources["/staff/appointments"] = [
+      {
+        id: "future",
+        patientId: f.patient.id,
+        bookingDay: "2030-01-20",
+        createdAt: "2030-01-01T08:00:00Z",
+        status: "scheduled",
+      },
+      {
+        id: "cancelled",
+        patientId: f.patient.id,
+        startAt: "2030-01-16T08:00:00Z",
+        createdAt: "2030-01-02T08:00:00Z",
+        status: "cancelled",
+        notes: "Cancelled booking note",
+      },
+      {
+        id: "attended",
+        patientId: f.patient.id,
+        bookingDay: "2030-01-13",
+        status: "arrived",
+      },
+      {
+        id: "another-patient",
+        patientId: "another-child",
+        bookingDay: "2030-01-22",
+        status: "scheduled",
+      },
+    ];
+    f.resources["/staff/appointments/future/timeline"] = [
+      {
+        id: "future-booked",
+        action: "appointment.book",
+        occurredAt: "2030-01-01T08:00:00Z",
+        actorName: "Future booking receptionist",
+        snapshotAvailable: true,
+        details: {
+          visitType: "consult",
+          status: "scheduled",
+          priority: "normal",
+          source: "phone",
+          bookingDay: "2030-01-20",
+          bookingOrder: 2,
+          createdAt: "2030-01-01T08:00:00Z",
+          paymentMode: "cash",
+          chiefComplaint: "Original booked complaint",
+          notes: "Original booked notes",
+          doctorNote: "Original doctor note",
+          endAt: "",
+          arrivedAt: null,
+        },
+      },
+    ];
+    f.resources["/staff/appointments/cancelled/timeline"] = [
+      {
+        id: "cancelled-event",
+        action: "appointment.cancel",
+        occurredAt: "2030-01-02T08:00:00Z",
+        actorName: "Cancellation receptionist",
+        snapshotAvailable: true,
+      },
+    ];
+    await select(page, lang);
+    await page
+      .getByRole("tab", {
+        name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
+        exact: true,
+      })
+      .click();
+    const rows = page.locator(".file-visit-options button");
+    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveText([
+      "20/01/2030",
+      "16/01/2030",
+      "14/01/2030",
+      "13/01/2030",
+    ]);
+    await expect(
+      page.locator(
+        '[data-history-kind="appointment"][data-history-id="attended"]',
+      ),
+    ).toHaveCount(0);
+    await expect(
+      page.locator(
+        '[data-history-kind="visit"][data-history-id="linked-visit"]',
+      ),
+    ).toHaveCount(1);
+    const timeline = page.getByRole("region", {
+      name: lang === "ar" ? "السجل الزمني للزيارة" : "Visit timeline",
+      exact: true,
+    });
+    await expect(timeline).toContainText("Future booking receptionist");
+    await expect(timeline.locator(".visit-event-meta")).toHaveText(
+      lang === "ar"
+        ? "إضافة: 01/01/2030 10:00 ص، بواسطة: Future booking receptionist."
+        : "Added: 01/01/2030 10:00, by: Future booking receptionist.",
+    );
+    const bookingEvent = timeline.locator('[data-event-id="future-booked"]');
+    await bookingEvent.locator("summary").click();
+    const snapshot = bookingEvent.getByRole("table");
+    await expect(snapshot).toBeVisible();
+    await expect(snapshot.getByRole("rowheader")).toHaveText(
+      lang === "ar"
+        ? [
+            "نوع الزيارة",
+            "حالة الزيارة",
+            "أولوية الزيارة",
+            "المصدر",
+            "موعد الزيارة",
+            "الدور",
+            "وقت الحجز",
+            "طريقة الدفع",
+            "الشكوى",
+            "ملاحظات الزيارة",
+            "ملاحظة للطبيب",
+          ]
+        : [
+            "Visit type",
+            "Visit status",
+            "Visit priority",
+            "Source",
+            "Visit date",
+            "Position",
+            "Booking time",
+            "Payment method",
+            "Complaint",
+            "Visit notes",
+            "Note for the doctor",
+          ],
+    );
+    const snapshotValue = (label: string) =>
+      snapshot
+        .getByRole("rowheader", { name: label, exact: true })
+        .locator("xpath=following-sibling::td[1]");
+    await expect(
+      snapshotValue(lang === "ar" ? "نوع الزيارة" : "Visit type"),
+    ).toHaveText(lang === "ar" ? "كشف" : "Consultation");
+    await expect(
+      snapshotValue(lang === "ar" ? "حالة الزيارة" : "Visit status"),
+    ).toHaveText(lang === "ar" ? "حجز" : "Scheduled");
+    await expect(
+      snapshotValue(lang === "ar" ? "طريقة الدفع" : "Payment method"),
+    ).toHaveText(lang === "ar" ? "كاش" : "Cash");
+    await expect(
+      snapshotValue(lang === "ar" ? "موعد الزيارة" : "Visit date"),
+    ).toContainText("20/01/2030");
+    await expect(
+      snapshotValue(lang === "ar" ? "وقت الحجز" : "Booking time"),
+    ).toContainText("01/01/2030");
+    await expect(
+      snapshot.getByRole("rowheader", {
+        name: lang === "ar" ? "نهاية الموعد" : "Scheduled end",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      snapshot.getByRole("rowheader", {
+        name: lang === "ar" ? "وقت الحضور" : "Arrival time",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await snapshot.screenshot({
+      path: test.info().outputPath(`booking-history-table-${lang}.png`),
+      animations: "disabled",
+    });
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "عرض حجز 16/01/2030" : "View booking 16/01/2030",
+        exact: true,
+      })
+      .click();
+    await expect(timeline).toContainText("Cancellation receptionist");
+    await expect(timeline.locator(".visit-event-meta")).toHaveText(
+      lang === "ar"
+        ? "تعديل: 02/01/2030 10:00 ص، بواسطة: Cancellation receptionist."
+        : "Updated: 02/01/2030 10:00, by: Cancellation receptionist.",
+    );
+    expect(
+      f.reads.some(
+        (path) =>
+          path.startsWith("/staff/patient-visit-history?") &&
+          path.includes("context=clinical"),
+      ),
+    ).toBe(true);
+    expect(
+      f.reads.some((path) => path.startsWith("/staff/appointments?")),
+    ).toBe(false);
+    expect(f.posts).toEqual([]);
+  });
+
+test("visit details sidebar opens a booking-only timeline without treating it as a clinical visit", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    nativeTimers: true,
+    permissions: ["clinical.read"],
+    emptyVisits: true,
+  });
+  f.resources["/staff/appointments"] = [
+    {
+      id: "booking-only",
+      patientId: "child",
+      bookingDay: "2030-01-21",
+      createdAt: "2030-01-02T08:00:00Z",
+      status: "scheduled",
+    },
+  ];
+  f.resources["/staff/appointments/booking-only/timeline"] = [
+    {
+      id: "book",
+      action: "appointment.book",
+      occurredAt: "2030-01-02T08:00:00Z",
+      actorName: "Booking-only receptionist",
+      snapshotAvailable: true,
+      details: { notes: "Original booking-only notes" },
+    },
+    {
+      id: "edit",
+      action: "appointment.update",
+      occurredAt: "2030-01-03T08:00:00Z",
+      actorName: "Booking editor",
+      snapshotAvailable: true,
+      changes: [
+        {
+          field: "notes",
+          before: "Original booking-only notes",
+          after: "Updated booking-only notes",
+        },
+      ],
+    },
+  ];
+  await page
+    .getByLabel("Known patient identifier", { exact: true })
+    .fill("child");
+  await page
+    .getByRole("button", { name: "Open authorized sections", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "View booking 21/01/2030",
+      exact: true,
+      pressed: true,
+    }),
+  ).toBeVisible();
+  const timeline = page.getByRole("region", {
+    name: "Visit timeline",
+    exact: true,
+  });
+  await expect(timeline.locator(".visit-event-item")).toHaveCount(2);
+  await expect(timeline).toContainText("Booking-only receptionist");
+  const edit = timeline.locator('[data-event-id="edit"]');
+  await expect(edit.locator(".visit-event-content")).toBeHidden();
+  await edit.locator("summary").click();
+  await expect(edit.locator('[data-change-value="after"]')).toBeVisible();
+  await expect(edit.locator('[data-change-value="after"]')).toHaveText(
+    "Updated booking-only notes",
+  );
+  expect(f.reads).toContain(
+    "/staff/appointments/booking-only/timeline?patientId=child&limit=50",
+  );
+  expect(
+    f.reads.some(
+      (path) =>
+        path.startsWith("/staff/visits/booking-only/") ||
+        /^\/staff\/(records|test-orders|external-results|attachments)(\?|\/)/.test(
+          path,
+        ),
+    ),
+  ).toBe(false);
+  expect(f.reads.some((path) => path.startsWith("/staff/patients"))).toBe(
+    false,
+  );
+  expect(f.posts).toEqual([]);
+});
+
+test("visit details sidebar appends combined pages while preserving equal ids across kinds", async ({
+  page,
+}) => {
+  const f = await fixture(page, { nativeTimers: true });
+  f.resources["/staff/visits"] = [
+    ...Array.from({ length: 24 }, (_, index) => ({
+      ...f.visit,
+      id: `newer-${index}`,
+      arrivedAt: new Date(Date.UTC(2030, 0, 31 - index, 8)).toISOString(),
+    })),
+    { ...f.visit, id: "shared-id", arrivedAt: "2030-01-01T08:00:00Z" },
+  ];
+  f.resources["/staff/appointments"] = [
+    {
+      id: "shared-id",
+      patientId: f.patient.id,
+      bookingDay: "2030-01-02",
+      createdAt: "2029-12-20T08:00:00Z",
+      status: "scheduled",
+    },
+  ];
+  f.resources["/staff/records"] = [];
+  await select(page);
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
+  const rows = page.locator(".file-visit-options button");
+  await expect(rows).toHaveCount(25);
+  await expect(
+    page.locator(
+      '[data-history-kind="appointment"][data-history-id="shared-id"]',
+    ),
+  ).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Load older visits", exact: true })
+    .click();
+  await expect(rows).toHaveCount(26);
+  await expect(
+    page.locator('[data-history-kind="visit"][data-history-id="shared-id"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator(
+      '[data-history-kind="appointment"][data-history-id="shared-id"]',
+    ),
+  ).toHaveCount(1);
+  expect(
+    f.reads.some(
+      (path) =>
+        path.startsWith("/staff/patient-visit-history?") &&
+        path.includes("context=clinical") &&
+        path.includes("offset=25"),
+    ),
+  ).toBe(true);
+  expect(f.posts).toEqual([]);
+});
+
+test("visit details sidebar retains an off-page booking then follows attendance and isolates the next patient", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    nativeTimers: true,
+    permissions: ["patients.read", "clinical.read"],
+  });
+  const booking = {
+    id: "selected-booking",
+    patientId: f.patient.id,
+    bookingDay: "2030-01-20",
+    createdAt: "2030-01-01T08:00:00Z",
+    status: "scheduled",
+  };
+  f.resources["/staff/visits"] = [];
+  f.resources["/staff/appointments"] = [booking];
+  f.resources["/staff/records"] = [];
+  f.resources["/staff/appointments/selected-booking/timeline"] = [
+    {
+      id: "selected-booked",
+      action: "appointment.book",
+      occurredAt: "2030-01-01T08:00:00Z",
+      actorName: "Selected booking receptionist",
+      snapshotAvailable: true,
+    },
+  ];
+  await select(page);
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
+  const timeline = page.getByRole("region", {
+    name: "Visit timeline",
+    exact: true,
+  });
+  await expect(timeline).toContainText("Selected booking receptionist");
+  await page.getByRole("tab", { name: "Visits", exact: true }).click();
+  f.resources["/staff/appointments"] = [
+    ...Array.from({ length: 26 }, (_, index) => ({
+      ...booking,
+      id: `new-booking-${index}`,
+      bookingDay: `2030-02-${String(index + 1).padStart(2, "0")}`,
+    })),
+    booking,
+  ];
+  f.emit("appointment.book");
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "View booking 20/01/2030",
+      exact: true,
+      pressed: true,
+    }),
+  ).toBeVisible();
+  await expect(timeline).toContainText("Selected booking receptionist");
+  await expect
+    .poll(() =>
+      f.reads.some(
+        (path) =>
+          path.startsWith("/staff/patient-visit-history?") &&
+          path.includes("context=clinical") &&
+          path.includes("appointmentId=selected-booking"),
+      ),
+    )
+    .toBe(true);
+  const arrived = {
+    ...f.visit,
+    id: "arrived-from-booking",
+    appointmentId: booking.id,
+    arrivedAt: "2030-01-20T08:00:00Z",
+  };
+  f.resources["/staff/visits"] = [arrived];
+  f.resources["/staff/visits/arrived-from-booking/timeline"] = [
+    {
+      id: "arrival",
+      action: "visit.arrive",
+      occurredAt: "2030-01-20T08:00:00Z",
+      actorName: "Arrival nurse",
+      snapshotAvailable: true,
+    },
+  ];
+  booking.status = "arrived";
+  f.emit("visit.arrive");
+  await expect(
+    page.locator(
+      '[data-history-kind="visit"][data-history-id="arrived-from-booking"]',
+    ),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.locator(
+      '[data-history-kind="appointment"][data-history-id="selected-booking"]',
+    ),
+  ).toHaveCount(0);
+  await expect(timeline).toContainText("Arrival nurse");
+  expect(f.reads).toContain(
+    "/staff/visits/arrived-from-booking/timeline?patientId=child&limit=50",
+  );
+  const second = {
+    ...f.patient,
+    id: "second-child",
+    patientNumber: "5678",
+    name: "Second Child",
+  };
+  f.resources["/staff/patients"] = [f.patient, second];
+  f.resources["/staff/patients/second-child"] = second;
+  f.resources["/staff/appointments"].push({
+    id: "second-booking",
+    patientId: second.id,
+    bookingDay: "2030-02-28",
+    status: "scheduled",
+  });
+  f.resources["/staff/appointments/second-booking/timeline"] = [
+    {
+      id: "second-booked",
+      action: "appointment.book",
+      occurredAt: "2030-01-02T08:00:00Z",
+      actorName: "Second patient receptionist",
+      snapshotAvailable: true,
+    },
+  ];
+  await page
+    .getByRole("combobox", { name: "Find the patient first", exact: true })
+    .fill(second.name);
+  await page.getByRole("option").filter({ hasText: second.name }).click();
+  await page.getByRole("tab", { name: "Visit details", exact: true }).click();
+  await expect(page.locator(".file-visit-options button")).toHaveCount(1);
+  await expect(timeline).toContainText("Second patient receptionist");
+  await expect(timeline).not.toContainText("Arrival nurse");
+  await expect(
+    page.locator(
+      '[data-history-id="selected-booking"], [data-history-id="arrived-from-booking"]',
+    ),
+  ).toHaveCount(0);
+  expect(f.reads).toContain(
+    "/staff/appointments/second-booking/timeline?patientId=second-child&limit=50",
+  );
+  expect(
+    f.reads.some(
+      (path) =>
+        /^\/staff\/(records|test-orders|external-results)\?/.test(path) &&
+        path.includes("visitId=selected-booking"),
+    ),
+  ).toBe(false);
+  expect(f.posts).toEqual([]);
+});
+
 test("selected visit timeline presents booking actors and readable historical changes", async ({
   page,
 }) => {
@@ -685,8 +1222,16 @@ test("selected visit timeline presents booking actors and readable historical ch
         bookingDay: "2030-01-14",
         bookingOrder: 3,
         visitType: "consult",
+        status: "scheduled",
+        priority: "urgent",
+        source: "phone",
+        createdAt: "2030-01-12T08:15:00Z",
+        paymentMode: "cash",
+        endAt: "",
+        arrivedAt: null,
         chiefComplaint: "Original cough",
         notes: "Parent called\nConfirm on arrival",
+        doctorNote: "Original note for the doctor",
       },
     },
     {
@@ -775,6 +1320,14 @@ test("selected visit timeline presents booking actors and readable historical ch
       snapshotAvailable: true,
     },
   ];
+  Object.assign(f.visit, {
+    status: "cancelled",
+    source: "staff",
+    chiefComplaint: "Mutable current complaint",
+    notes: "Mutable current notes",
+    doctorNote: "Mutable current doctor note",
+    paymentMode: "later",
+  });
   await select(page);
   await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   const timeline = page.getByRole("region", {
@@ -782,6 +1335,40 @@ test("selected visit timeline presents booking actors and readable historical ch
     exact: true,
   });
   await expect(timeline.getByRole("listitem")).toHaveCount(9);
+  const selectedRecords = page.getByRole("region", {
+    name: "Selected visit records",
+    exact: true,
+  });
+  await expect(
+    selectedRecords.locator(".file-visit-record-list > *"),
+  ).toHaveCount(1);
+  await expect(
+    selectedRecords.getByText("Current visit details", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    selectedRecords.getByRole("heading", {
+      name: "Clinical records",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    selectedRecords.getByRole("heading", {
+      name: "Authorized attachments",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    selectedRecords.locator(
+      ".file-visit-current-details, .file-visit-clinical, .file-visit-results",
+    ),
+  ).toHaveCount(0);
+  expect(
+    f.reads.some((path) =>
+      /^\/staff\/(records|clinical-profiles|test-orders|external-results|attachments)(\?|\/)/.test(
+        path,
+      ),
+    ),
+  ).toBe(false);
   expect(
     await timeline
       .getByRole("listitem")
@@ -791,12 +1378,124 @@ test("selected visit timeline presents booking actors and readable historical ch
   ).toEqual(
     f.resources["/staff/visits/visit/timeline"].map((event: any) => event.id),
   );
+  await timeline.screenshot({
+    path: test.info().outputPath("visit-timeline-collapsed.png"),
+    animations: "disabled",
+  });
   const booking = timeline.locator('[data-event-id="booking-event"]');
+  const bookingSummary = booking.locator("summary");
+  await expect(booking.getByRole("heading")).toBeVisible();
+  await expect(booking.locator(".visit-event-meta")).toBeVisible();
+  await expect(bookingSummary.locator("time")).toContainText("12/01/2030");
+  await expect(bookingSummary.locator("time")).toContainText("10:15");
+  await expect(booking.locator(".visit-event-meta")).toHaveText(
+    "Added: 12/01/2030 10:15, by: Mona Reception.",
+  );
   await expect(booking).toContainText("Mona Reception");
+  await expect(
+    booking.getByText("Original cough", { exact: true }),
+  ).toBeHidden();
+  const change = timeline.locator('[data-event-id="booking-change"]');
+  await expect(change.locator(".visit-event-meta")).toHaveText(
+    "Updated: 12/01/2030 11:00, by: Second receptionist.",
+  );
+  await expect(
+    change.getByText("Parent requested a change", { exact: true }),
+  ).toBeHidden();
+  await bookingSummary.click();
+  await expect(
+    booking.getByText("Original cough", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    change.getByText("Parent requested a change", { exact: true }),
+  ).toBeHidden();
+  await bookingSummary.press("Enter");
+  await expect(
+    booking.getByText("Original cough", { exact: true }),
+  ).toBeHidden();
+  await bookingSummary.press("Space");
+  await expect(
+    booking.getByText("Original cough", { exact: true }),
+  ).toBeVisible();
+  const snapshot = booking.getByRole("table");
+  await expect(snapshot).toBeVisible();
+  await expect(snapshot.locator("colgroup col")).toHaveCount(4);
+  await expect(snapshot.getByRole("rowheader")).toHaveText([
+    "Visit type",
+    "Visit status",
+    "Visit priority",
+    "Source",
+    "Visit date",
+    "Position",
+    "Booking time",
+    "Payment method",
+    "Complaint",
+    "Visit notes",
+    "Note for the doctor",
+  ]);
+  const value = (label: string) =>
+    snapshot
+      .getByRole("rowheader", { name: label, exact: true })
+      .locator("xpath=following-sibling::td[1]");
+  await expect(value("Visit type")).toHaveText("Consultation");
+  await expect(value("Visit status")).toHaveText("Scheduled");
+  await expect(value("Visit priority")).toHaveText("Urgent");
+  await expect(value("Source")).toHaveText("Phone");
+  await expect(value("Visit date")).toContainText("14/01/2030");
+  await expect(value("Position")).toHaveText("3");
+  await expect(value("Booking time")).toContainText("12/01/2030");
+  await expect(value("Booking time")).toContainText("10:15");
+  await expect(value("Payment method")).toHaveText("Cash");
+  await expect(value("Visit notes")).toHaveText(
+    "Parent called\nConfirm on arrival",
+  );
+  await expect(value("Visit notes")).toHaveAttribute("colspan", "3");
+  await expect(value("Note for the doctor")).toHaveText(
+    "Original note for the doctor",
+  );
+  await expect(
+    snapshot.getByRole("rowheader", { name: "Scheduled end", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    snapshot.getByRole("rowheader", { name: "Arrival time", exact: true }),
+  ).toHaveCount(0);
+  await expect(snapshot).not.toContainText("Mutable current");
+  await expect(
+    snapshot.locator("tbody tr").first().locator("th,td"),
+  ).toHaveCount(4);
+  expect(
+    await snapshot.locator("td[headers]").evaluateAll((cells) =>
+      cells.every((cell) => {
+        const header = document.getElementById(
+          cell.getAttribute("headers") || "",
+        );
+        return (
+          header?.tagName === "TH" &&
+          header.getAttribute("scope") === "row" &&
+          header.closest("table") === cell.closest("table")
+        );
+      }),
+    ),
+  ).toBe(true);
+  await snapshot.screenshot({
+    path: test.info().outputPath("visit-timeline-booking-snapshot-table.png"),
+    animations: "disabled",
+  });
   await expect(booking).toContainText("Consultation");
   await expect(booking).toContainText("Original cough");
   await expect(booking).toContainText("Parent called\nConfirm on arrival");
-  const change = timeline.locator('[data-event-id="booking-change"]');
+  await change.locator("summary").click();
+  await expect(
+    change.getByText("Parent requested a change", { exact: true }),
+  ).toBeVisible();
+  await bookingSummary.press("Enter");
+  await expect(
+    booking.getByText("Original cough", { exact: true }),
+  ).toBeHidden();
+  await expect(
+    change.getByText("Parent requested a change", { exact: true }),
+  ).toBeVisible();
+  await bookingSummary.press("Space");
   await expect(change).toContainText("Second receptionist");
   await expect(change).toContainText("Parent requested a change");
   const complaint = change.locator('[data-change-field="chiefComplaint"]');
@@ -815,6 +1514,7 @@ test("selected visit timeline presents booking actors and readable historical ch
     change.locator('[data-change-field="notes"] [data-change-value="after"]'),
   ).toHaveAttribute("data-empty-value", "true");
   const intake = timeline.locator('[data-event-id="intake-event"]');
+  await intake.locator("summary").click();
   await expect(intake).toContainText("Oxygen saturation");
   await expect(intake).toContainText("97");
   await expect(intake).not.toContainText("[object Object]");
@@ -822,6 +1522,7 @@ test("selected visit timeline presents booking actors and readable historical ch
   await expect(
     timeline.locator('[data-event-id="legacy-event"]'),
   ).toContainText("Unknown actor");
+  await timeline.locator('[data-event-id="legacy-event"] summary').click();
   await expect(
     timeline.locator('[data-event-id="legacy-event"]'),
   ).toContainText("Original details were not recorded");
@@ -832,6 +1533,14 @@ test("selected visit timeline presents booking actors and readable historical ch
     path: test.info().outputPath("visit-timeline-events.png"),
     animations: "disabled",
   });
+  const clinicalEvent = timeline.locator('[data-event-id="clinical-event"]');
+  await expect(
+    clinicalEvent.getByRole("button", {
+      name: "View clinical record",
+      exact: true,
+    }),
+  ).toBeHidden();
+  await clinicalEvent.locator("summary").click();
   await timeline
     .locator('[data-event-id="clinical-event"]')
     .getByRole("button", { name: "View clinical record", exact: true })
@@ -849,6 +1558,13 @@ test("selected visit timeline presents booking actors and readable historical ch
   ).toHaveCount(0);
   await expect(dialog.locator(".data-lock-state")).toHaveCount(0);
   expect(f.reads).toContain("/staff/records/record");
+  expect(
+    f.reads.some((path) =>
+      /^\/staff\/(records|clinical-profiles|test-orders|external-results)\?/.test(
+        path,
+      ),
+    ),
+  ).toBe(false);
   expect(f.reads).toContain(
     "/staff/visits/visit/timeline?patientId=alias&limit=50",
   );
@@ -3118,7 +3834,7 @@ test("visits list combines bookings and direct visits and opens the selected det
   ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByRole("button", { name: /^View visit /, pressed: true }),
-  ).toContainText("Direct registration");
+  ).toHaveAttribute("data-history-id", "direct");
   expect(f.posts).toEqual([]);
 });
 
@@ -3768,7 +4484,10 @@ test("clinical reader sees paged visits and historical record details without im
   await expect
     .poll(() =>
       f.reads.some(
-        (p) => p.startsWith("/staff/visits?") && p.includes("offset=25"),
+        (p) =>
+          p.startsWith("/staff/patient-visit-history?") &&
+          p.includes("context=clinical") &&
+          p.includes("offset=25"),
       ),
     )
     .toBe(true);
@@ -3970,10 +4689,28 @@ test("record read failure stays retryable for the selected visit", async ({
   expect(f.posts).toEqual([]);
 });
 
-test("an older selected visit keeps its heading and selected row after tabs and live changes", async ({
+test("an older selected visit keeps its timeline and selected row after tabs and live changes", async ({
   page,
 }) => {
   const f = await fixture(page);
+  f.resources["/staff/visits/visit/timeline"] = [
+    {
+      id: "current-timeline-event",
+      action: "visit.arrive",
+      occurredAt: "2030-01-14T05:00:00Z",
+      actorName: "Current timeline receptionist",
+      snapshotAvailable: true,
+    },
+  ];
+  f.resources["/staff/visits/older/timeline"] = [
+    {
+      id: "older-timeline-event",
+      action: "visit.arrive",
+      occurredAt: "2029-12-01T08:00:00Z",
+      actorName: "Older timeline receptionist",
+      snapshotAvailable: true,
+    },
+  ];
   await select(page);
   await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
@@ -3982,32 +4719,41 @@ test("an older selected visit keeps its heading and selected row after tabs and 
   await page
     .getByRole("button", { name: "View visit 01/12/2029", exact: true })
     .click();
-  await expect(
-    page.getByText("Older visit assessment", { exact: true }),
-  ).toBeVisible();
+  const timeline = page.getByRole("region", {
+    name: "Visit timeline",
+    exact: true,
+  });
+  await expect(timeline).toContainText("Older timeline receptionist");
+  await expect(timeline).not.toContainText("Current timeline receptionist");
   await page.getByRole("tab", { name: "Visits", exact: true }).click();
   await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /^View visit /, pressed: true }),
   ).toContainText("01/12/2029");
-  await expect(
-    page
-      .getByRole("region", { name: "Selected visit records", exact: true })
-      .getByRole("heading", { level: 2 })
-      .first(),
-  ).toContainText("01/12/2029");
-  const before = f.reads.filter((path) =>
-    path.startsWith("/staff/visits?"),
+  await expect(timeline).toContainText("Older timeline receptionist");
+  expect(f.reads).toContain(
+    "/staff/visits/older/timeline?patientId=child&limit=50",
+  );
+  const before = f.reads.filter(
+    (path) =>
+      path.startsWith("/staff/patient-visit-history?") &&
+      path.includes("context=clinical"),
   ).length;
   f.emit("visit.update");
   await expect
     .poll(
-      () => f.reads.filter((path) => path.startsWith("/staff/visits?")).length,
+      () =>
+        f.reads.filter(
+          (path) =>
+            path.startsWith("/staff/patient-visit-history?") &&
+            path.includes("context=clinical"),
+        ).length,
     )
     .toBeGreaterThan(before);
   await expect(
     page.getByRole("button", { name: /^View visit /, pressed: true }),
   ).toContainText("01/12/2029");
+  await expect(timeline).toContainText("Older timeline receptionist");
   expect(f.posts).toEqual([]);
 });
 
@@ -4271,6 +5017,11 @@ for (const { width, lang, theme } of [
           bookingDay: "2026-10-18",
           bookingOrder: 0,
           visitType: "consult",
+          status: "scheduled",
+          priority: "normal",
+          source: "phone",
+          createdAt: "2026-10-17T07:00:00Z",
+          paymentMode: "cash",
           notes:
             "ملاحظات الحجز Booking notes\n" +
             "تفاصيل طويلة Mixed text 1234 ".repeat(12),
@@ -4298,17 +5049,113 @@ for (const { width, lang, theme } of [
         exact: true,
       })
       .click();
-    await expect(
-      page.getByText("تمت مراجعة الأعراض وخطة المتابعة.", { exact: true }),
-    ).toBeVisible({ timeout: 20_000 });
+    await page
+      .getByRole("button", { name: /^(عرض زيارة|View visit) / })
+      .first()
+      .click();
     const eventTimeline = page.getByRole("region", {
       name: lang === "ar" ? "السجل الزمني للزيارة" : "Visit timeline",
       exact: true,
     });
-    await expect(eventTimeline.locator(".visit-event-item")).toHaveCount(2);
+    await expect(eventTimeline.locator(".visit-event-item")).toHaveCount(2, {
+      timeout: 20_000,
+    });
     await expect(
       eventTimeline.locator('[data-event-id="responsive-booking"]'),
     ).toContainText("موظف استقبال العيادة Clinic receptionist");
+    await expect(
+      eventTimeline.locator(".visit-event-content").first(),
+    ).toBeHidden();
+    await eventTimeline
+      .locator('[data-event-id="responsive-booking"] summary')
+      .click();
+    await eventTimeline
+      .locator('[data-event-id="responsive-edit"] summary')
+      .click();
+    await expect(
+      eventTimeline.locator(".visit-event-content").first(),
+    ).toBeVisible();
+    const snapshot = eventTimeline
+      .locator('[data-event-id="responsive-booking"]')
+      .getByRole("table");
+    await expect(snapshot).toBeVisible();
+    await expect(snapshot.locator("colgroup col")).toHaveCount(4);
+    const notes = snapshot
+      .getByRole("rowheader", {
+        name: lang === "ar" ? "ملاحظات الزيارة" : "Visit notes",
+        exact: true,
+      })
+      .locator("xpath=following-sibling::td[1]");
+    await expect(notes).toHaveAttribute("colspan", "3");
+    await expect(notes).toContainText("ملاحظات الحجز Booking notes");
+    const bookingTime = snapshot
+      .getByRole("rowheader", {
+        name: lang === "ar" ? "وقت الحجز" : "Booking time",
+        exact: true,
+      })
+      .locator("xpath=following-sibling::td[1]");
+    if (width <= 390) {
+      await expect(bookingTime).toHaveAttribute("colspan", "3");
+      expect(
+        await bookingTime
+          .locator("time bdi")
+          .first()
+          .evaluate(
+            (date) =>
+              date.getBoundingClientRect().height <=
+              parseFloat(getComputedStyle(date).lineHeight) + 1,
+          ),
+      ).toBe(true);
+    }
+    if (width > 1100)
+      await expect(
+        snapshot.locator("tbody tr").first().locator("th,td"),
+      ).toHaveCount(4);
+    await snapshot.screenshot({
+      path: testInfo.outputPath(
+        `timeline-snapshot-table-${width}-${lang}-${theme}.png`,
+      ),
+      animations: "disabled",
+    });
+    const snapshotGeometry = await snapshot.evaluate((table) => {
+      const box = table.getBoundingClientRect();
+      return {
+        clientWidth: table.clientWidth,
+        scrollWidth: table.scrollWidth,
+        left: box.left,
+        right: box.right,
+        cells: Array.from(table.querySelectorAll("td[headers]")).map(
+          (cell) => ({
+            text: cell.textContent?.slice(0, 70),
+            clientWidth: cell.clientWidth,
+            scrollWidth: cell.scrollWidth,
+            left: cell.getBoundingClientRect().left,
+            right: cell.getBoundingClientRect().right,
+            children: Array.from(cell.querySelectorAll("time, bdi, span")).map(
+              (child) => ({
+                tag: child.tagName,
+                display: getComputedStyle(child).display,
+                whiteSpace: getComputedStyle(child).whiteSpace,
+                left: child.getBoundingClientRect().left,
+                right: child.getBoundingClientRect().right,
+              }),
+            ),
+          }),
+        ),
+      };
+    });
+    await testInfo.attach("timeline-snapshot-table-geometry", {
+      body: JSON.stringify(snapshotGeometry),
+      contentType: "application/json",
+    });
+    if (snapshotGeometry.scrollWidth > snapshotGeometry.clientWidth + 1)
+      console.log(
+        "Timeline snapshot table overflow:",
+        JSON.stringify(snapshotGeometry),
+      );
+    expect(
+      snapshotGeometry.scrollWidth <= snapshotGeometry.clientWidth + 1,
+    ).toBe(true);
     await expect(
       eventTimeline.locator('[data-change-value="before"]'),
     ).toContainText("سعال قديم Original cough");
@@ -4383,6 +5230,10 @@ for (const { width, lang, theme } of [
         name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
         exact: true,
       })
+      .click();
+    await page
+      .getByRole("button", { name: /^(عرض زيارة|View visit) / })
+      .first()
       .click();
     await expect(
       page.getByText("تمت مراجعة الأعراض وخطة المتابعة.", { exact: true }),

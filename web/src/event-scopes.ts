@@ -3,7 +3,8 @@ export function resourceScope(path: string | null) {
   if (path.includes("/notification-settings")) return "notification-settings";
   if (path.includes("/holidays/availability")) return "holiday-availability";
   if (path.includes("/data-access")) return "data-access";
-  if (/\/visits\/[^/?]+\/timeline(?:\?|$)/.test(path)) return "visit-timeline";
+  if (/\/(?:visits|appointments)\/[^/?]+\/timeline(?:\?|$)/.test(path))
+    return "visit-timeline";
   if (
     path.includes("/access-roles") ||
     path.includes("/system-roles") ||

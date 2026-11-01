@@ -1,18 +1,6 @@
 .file-visits-layout .visit-event-timeline {
   min-width: 0;
 }
-.visit-event-timeline > h3 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 16px;
-  color: var(--navy);
-  font-size: 1rem;
-}
-.visit-event-timeline > h3 svg {
-  color: var(--teal);
-  flex-shrink: 0;
-}
 .visit-event-list {
   list-style: none;
   margin: 0;
@@ -50,8 +38,39 @@
   overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 14px;
+  margin: 0;
+  padding: 0;
   background: var(--surface);
+}
+.visit-event-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  border-radius: inherit;
+  list-style: none;
+  cursor: pointer;
+}
+.visit-event-summary::marker {
+  content: "";
+}
+.visit-event-summary::-webkit-details-marker {
+  display: none;
+}
+.visit-event-summary-content {
+  min-width: 0;
+}
+.visit-event-chevron {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.visit-event-card[open] > .visit-event-summary .visit-event-chevron {
+  transform: rotate(180deg);
+}
+.visit-event-content {
+  padding: 0 14px 14px;
+  border-block-start: 1px solid var(--border);
 }
 .visit-event-card h4 {
   margin: 0 0 7px;
@@ -59,24 +78,16 @@
   line-height: 1.7;
 }
 .visit-event-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 14px;
+  display: block;
   color: var(--muted);
   font-size: 0.76rem;
   line-height: 1.7;
 }
-.visit-event-meta > span {
-  min-width: 0;
-}
-.visit-event-details,
 .visit-event-value-fields {
   display: grid;
   gap: 10px;
   margin: 12px 0 0;
 }
-.visit-event-details > div,
 .visit-event-value-fields > div,
 .visit-event-change > dl > div {
   display: block;
@@ -140,8 +151,19 @@
 .visit-event-legacy {
   color: var(--muted);
 }
-.visit-event-card > button {
+.visit-event-content > button {
   margin-block-start: 12px;
+}
+.visit-event-snapshot {
+  margin-block-start: 12px;
+}
+.visit-event-content .localized-date-time {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.visit-event-content .localized-date-time > bdi {
+  min-width: 0;
+  white-space: nowrap;
 }
 .visit-event-value-list {
   margin: 0;
@@ -160,8 +182,11 @@
     inset-inline-start: 13px;
     inset-block-start: 27px;
   }
-  .visit-event-card {
+  .visit-event-summary {
     padding: 11px;
+  }
+  .visit-event-content {
+    padding: 0 11px 11px;
   }
   .visit-event-change > dl {
     grid-template-columns: minmax(0, 1fr);

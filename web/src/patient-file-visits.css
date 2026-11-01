@@ -16,21 +16,6 @@
   max-height: none;
   overflow: visible;
 }
-.file-visits-layout .file-visits-list-heading {
-  padding: 18px;
-  border-block-end: 1px solid var(--visit-border);
-}
-.file-visits-layout .file-visits-list-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 1rem;
-}
-.file-visits-layout .file-visits-list-heading h2 > svg {
-  color: var(--teal);
-  flex-shrink: 0;
-}
 .file-visits-layout .file-visit-options {
   gap: 10px;
   padding: 12px;
@@ -364,9 +349,6 @@
 @media (max-width: 600px) {
   .patient-file .file-visits-layout {
     gap: 14px;
-  }
-  .file-visits-layout .file-visits-list-heading {
-    padding: 14px;
   }
   .file-visits-layout .file-visit-options {
     grid-template-columns: minmax(0, 1fr);

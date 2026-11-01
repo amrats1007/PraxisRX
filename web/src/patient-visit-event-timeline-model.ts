@@ -39,6 +39,7 @@ const actions: Record<string, [string, string]> = {
   ],
   "visit.arrive": ["حضور المريض", "Patient arrived"],
   "visit.registration": ["تعديل بيانات الزيارة", "Visit details updated"],
+  "visit.payment_choice": ["تعديل طريقة الدفع", "Payment method updated"],
   "visit.observations": ["حفظ بيانات الاستقبال", "Intake details saved"],
   "visit.room_entry": ["دخول غرفة الكشف", "Consultation room entered"],
   "visit.room_exit": ["الخروج من غرفة الكشف", "Consultation room exited"],
@@ -59,6 +60,7 @@ const actions: Record<string, [string, string]> = {
 };
 
 const fields: Record<string, [string, string]> = {
+  createdAt: ["وقت التسجيل", "Registration time"],
   bookingDay: ["يوم الحجز", "Booking day"],
   bookingOrder: ["دور الحجز", "Booking position"],
   startAt: ["موعد الحجز", "Booking time"],

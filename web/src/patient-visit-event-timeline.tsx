@@ -2,12 +2,12 @@ import { useId, useState } from "react";
 import {
   CalendarDays,
   CheckCheck,
+  ChevronDown,
   CircleDot,
   DoorClosed,
   DoorOpen,
   FilePenLine,
   FileText,
-  History,
   ListOrdered,
   LockKeyhole,
   LogIn,
@@ -25,9 +25,15 @@ import {
 import { LocalizedDateTime } from "./localized-date-time";
 import Modal from "./modal";
 import { PatientRecordCard } from "./patient-record-card";
-import { fileDate } from "./patient-file-date";
+import { fileDate, fileTime } from "./patient-file-date";
 import { receptionLabel } from "./reception-model";
 import { RegistrationSourceName } from "./registration-sources";
+import {
+  VisitDetailBody,
+  hasVisitDetail,
+  type VisitDetail,
+} from "./visit-detail-body";
+import { visitPaymentLabel } from "./visit-payment-choice";
 import { More, State, useApp, useResource } from "./ui";
 import {
   visitTimelineActor,
@@ -37,6 +43,7 @@ import {
   type VisitTimelineEvent,
 } from "./patient-visit-event-timeline-model";
 import "./patient-visit-event-timeline.css";
+import "./patient-visit-details.css";
 
 const kindNames: Record<string, [string, string]> = {
   note: ["ملاحظة سريرية", "Clinical note"],
@@ -53,6 +60,13 @@ const kindNames: Record<string, [string, string]> = {
   vaccination_history: ["تطعيم سابق", "Historical vaccination"],
   vaccination_recommendation: ["توصية بتطعيم", "Vaccination recommendation"],
 };
+
+const creationActions = new Set([
+  "appointment.book",
+  "booking_request.approve",
+  "visit.arrive",
+  "record.create",
+]);
 
 function eventIcon(action: string) {
   if (action.includes("room_entry")) return DoorOpen;
@@ -270,8 +284,8 @@ function EventValue({
     closed: ["مغلقة", "Closed"],
     direct: ["تسجيل مباشر", "Direct registration"],
     booking: ["حجز مسبق", "Booked registration"],
-    cash: ["نقدي", "Cash"],
-    later: ["لاحقًا", "Later"],
+    cash: ["كاش", "Cash"],
+    later: ["غير مدفوع", "Unpaid"],
     transfer: ["تحويل", "Transfer"],
     wallet: ["محفظة إلكترونية", "Wallet"],
     instapay: ["إنستاباي", "InstaPay"],
@@ -293,33 +307,145 @@ function EventValue({
   );
 }
 
+function EventSnapshotTable({
+  event,
+  details,
+  clinic,
+  intakeFields,
+}: {
+  event: VisitTimelineEvent;
+  details: [string, unknown][];
+  clinic: Row;
+  intakeFields: Row[];
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const tableId = useId();
+  const values = new Map(details);
+  const used = new Set<string>();
+  const fields: VisitDetail[] = [];
+  const booking =
+    event.action.startsWith("appointment.") ||
+    event.action === "booking_request.approve";
+  const add = (field: string, label?: string) => {
+    used.add(field);
+    if (!values.has(field)) return;
+    const raw = values.get(field);
+    const title = label || visitTimelineFieldLabel(field, lang, intakeFields);
+    if (!title) return;
+    let value = (
+      <EventValue
+        value={raw}
+        field={field}
+        clinic={clinic}
+        intakeFields={intakeFields}
+      />
+    );
+    if (field === "status" && ar && raw === "scheduled")
+      value = <span>حجز</span>;
+    if (
+      field === "paymentMode" &&
+      ["cash", "later", "transfer"].includes(String(raw))
+    ) {
+      value = (
+        <span>
+          {raw === "transfer" &&
+          !["wallet", "instapay"].includes(String(values.get("transferType")))
+            ? ar
+              ? "تحويل"
+              : "Transfer"
+            : visitPaymentLabel(
+                {
+                  paymentMode: String(raw),
+                  transferType: String(values.get("transferType") || ""),
+                },
+                lang,
+              )}
+        </span>
+      );
+      used.add("transferType");
+    }
+    fields.push([title, value]);
+  };
+  add("visitType", ar ? "نوع الزيارة" : "Visit type");
+  add("status", ar ? "حالة الزيارة" : "Visit status");
+  add("priority", ar ? "أولوية الزيارة" : "Visit priority");
+  add("source", ar ? "المصدر" : "Source");
+  if (values.has("bookingDay")) {
+    add("bookingDay", ar ? "موعد الزيارة" : "Visit date");
+    used.add("startAt");
+    used.add("endAt");
+  } else {
+    add(
+      values.has("slotAt") ? "slotAt" : "startAt",
+      ar ? "موعد الزيارة" : "Visit date",
+    );
+  }
+  add(booking ? "bookingOrder" : "queueOrder", ar ? "الدور" : "Position");
+  add(
+    "createdAt",
+    booking
+      ? ar
+        ? "وقت الحجز"
+        : "Booking time"
+      : ar
+        ? "وقت التسجيل"
+        : "Registration time",
+  );
+  add("paymentMode", ar ? "طريقة الدفع" : "Payment method");
+  add("chiefComplaint", ar ? "الشكوى" : "Complaint");
+  add("notes", ar ? "ملاحظات الزيارة" : "Visit notes");
+  add("doctorNote", ar ? "ملاحظة للطبيب" : "Note for the doctor");
+  for (const [field] of details) if (!used.has(field)) add(field);
+  return (
+    <table
+      className="patient-visit-details visit-event-snapshot"
+      aria-label={ar ? "بيانات الزيارة" : "Visit details"}
+    >
+      <colgroup>
+        <col className="visit-detail-label" />
+        <col />
+        <col className="visit-detail-label" />
+        <col />
+      </colgroup>
+      <VisitDetailBody
+        prefix={`${tableId}-${event.id}-snapshot`}
+        groups={[fields]}
+      />
+    </table>
+  );
+}
+
 export function PatientVisitEventTimeline({
   patientId,
   visitId,
+  appointmentId,
   clinic,
   intakeFields = [],
 }: {
   patientId: string;
-  visitId: string;
+  visitId?: string;
+  appointmentId?: string;
   clinic: Row;
   intakeFields?: Row[];
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
-  const titleId = useId();
   const [recordId, setRecordId] = useState("");
+  const targetId = appointmentId || visitId;
   const events = useResource<VisitTimelineEvent[]>(
-    `/staff/visits/${encodeURIComponent(visitId)}/timeline?patientId=${encodeURIComponent(patientId)}&limit=50`,
+    targetId
+      ? `/staff/${appointmentId ? "appointments" : "visits"}/${encodeURIComponent(targetId)}/timeline?patientId=${encodeURIComponent(patientId)}&limit=50`
+      : null,
   );
   const record = useResource<Row>(
     recordId ? `/staff/records/${encodeURIComponent(recordId)}` : null,
   );
   return (
-    <section className="visit-event-timeline" aria-labelledby={titleId}>
-      <h3 id={titleId}>
-        <History size={19} aria-hidden="true" />
-        {ar ? "السجل الزمني للزيارة" : "Visit timeline"}
-      </h3>
+    <section
+      className="visit-event-timeline"
+      aria-label={ar ? "السجل الزمني للزيارة" : "Visit timeline"}
+    >
       <State resource={{ ...events, hasMore: false }}>
         {events.data?.length === 0 && (
           <p className="file-muted" data-empty-state="compact">
@@ -331,7 +457,12 @@ export function PatientVisitEventTimeline({
         <ol className="visit-event-list">
           {(events.data || []).map((event) => {
             const Icon = eventIcon(event.action);
-            const details = visitTimelineDetails(event.details);
+            const details = visitTimelineDetails(event.details).filter(
+              ([, value]) =>
+                hasVisitDetail(value) &&
+                (typeof value !== "object" ||
+                  (value !== null && Object.keys(value).length > 0)),
+            );
             const kind =
               kindNames[event.details?.kind || event.details?.recordKind]?.[
                 ar ? 0 : 1
@@ -355,102 +486,127 @@ export function PatientVisitEventTimeline({
                 <span className="visit-event-icon">
                   <Icon size={17} aria-hidden="true" />
                 </span>
-                <article className="visit-event-card">
-                  <h4>{title}</h4>
-                  <div className="visit-event-meta">
-                    <LocalizedDateTime value={event.occurredAt} lang={lang} />
-                    <span>
-                      {ar ? "بواسطة " : "By "}
-                      <bdi dir="auto">{visitTimelineActor(event, lang)}</bdi>
-                    </span>
-                  </div>
-                  {details.length > 0 && (
-                    <dl className="visit-event-details">
-                      {details.map(([field, value]) => (
-                        <div key={field}>
-                          <dt>
-                            {visitTimelineFieldLabel(field, lang, intakeFields)}
-                          </dt>
-                          <dd>
-                            <EventValue
-                              value={value}
-                              field={field}
-                              clinic={clinic}
-                              intakeFields={intakeFields}
-                            />
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  {changes.length > 0 && (
-                    <div className="visit-event-changes">
-                      {changes.map((change, index) => (
-                        <section
-                          className="visit-event-change"
-                          data-change-field={change.field}
-                          key={`${change.field}-${index}`}
+                <details className="visit-event-card">
+                  <summary className="visit-event-summary">
+                    <span className="visit-event-summary-content">
+                      <h4>{title}</h4>
+                      <span className="visit-event-meta">
+                        {creationActions.has(event.action)
+                          ? ar
+                            ? "إضافة: "
+                            : "Added: "
+                          : ar
+                            ? "تعديل: "
+                            : "Updated: "}
+                        <time
+                          className="localized-date-time"
+                          dateTime={event.occurredAt}
+                          dir={ar ? "rtl" : "ltr"}
                         >
-                          <h5>
-                            {visitTimelineFieldLabel(
-                              change.field,
-                              lang,
-                              intakeFields,
-                            )}
-                          </h5>
-                          <dl>
-                            {(["before", "after"] as const).map((side) => (
-                              <div key={side}>
-                                <dt>
-                                  {side === "before"
-                                    ? ar
-                                      ? "قبل التعديل"
-                                      : "Before"
-                                    : ar
-                                      ? "بعد التعديل"
-                                      : "After"}
-                                </dt>
-                                <dd
-                                  data-change-value={side}
-                                  {...emptyValueProps(change[side], lang)}
-                                >
-                                  <EventValue
-                                    value={change[side]}
-                                    field={change.field}
-                                    clinic={clinic}
-                                    intakeFields={intakeFields}
-                                  />
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </section>
-                      ))}
-                    </div>
-                  )}
-                  {event.reason && (
-                    <p className="visit-event-reason">
-                      <strong>{ar ? "السبب: " : "Reason: "}</strong>
-                      <bdi dir="auto">{event.reason}</bdi>
-                    </p>
-                  )}
-                  {!event.snapshotAvailable && (
-                    <p className="visit-event-legacy">
-                      {ar
-                        ? "لم تُسجل التفاصيل الأصلية لهذا الحدث."
-                        : "Original details were not recorded for this event."}
-                    </p>
-                  )}
-                  {event.recordId && (
-                    <button
-                      type="button"
-                      onClick={() => setRecordId(event.recordId!)}
-                    >
-                      <FileText size={16} aria-hidden="true" />
-                      {ar ? "عرض السجل السريري" : "View clinical record"}
-                    </button>
-                  )}
-                </article>
+                          <bdi dir="ltr">{fileDate(event.occurredAt)}</bdi>{" "}
+                          <bdi dir={ar ? "rtl" : "ltr"}>
+                            {fileTime(event.occurredAt, lang)}
+                          </bdi>
+                        </time>
+                        {ar ? "، بواسطة: " : ", by: "}
+                        <bdi dir="auto">{visitTimelineActor(event, lang)}</bdi>.
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className="visit-event-chevron"
+                      size={18}
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="visit-event-content">
+                    {details.length > 0 && (
+                      <EventSnapshotTable
+                        event={event}
+                        details={details}
+                        clinic={clinic}
+                        intakeFields={intakeFields}
+                      />
+                    )}
+                    {changes.length > 0 && (
+                      <div className="visit-event-changes">
+                        {changes.map((change, index) => (
+                          <section
+                            className="visit-event-change"
+                            data-change-field={change.field}
+                            key={`${change.field}-${index}`}
+                          >
+                            <h5>
+                              {visitTimelineFieldLabel(
+                                change.field,
+                                lang,
+                                intakeFields,
+                              )}
+                            </h5>
+                            <dl>
+                              {(["before", "after"] as const).map((side) => (
+                                <div key={side}>
+                                  <dt>
+                                    {side === "before"
+                                      ? ar
+                                        ? "قبل التعديل"
+                                        : "Before"
+                                      : ar
+                                        ? "بعد التعديل"
+                                        : "After"}
+                                  </dt>
+                                  <dd
+                                    data-change-value={side}
+                                    {...emptyValueProps(change[side], lang)}
+                                  >
+                                    <EventValue
+                                      value={change[side]}
+                                      field={change.field}
+                                      clinic={clinic}
+                                      intakeFields={intakeFields}
+                                    />
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </section>
+                        ))}
+                      </div>
+                    )}
+                    {event.reason && (
+                      <p className="visit-event-reason">
+                        <strong>{ar ? "السبب: " : "Reason: "}</strong>
+                        <bdi dir="auto">{event.reason}</bdi>
+                      </p>
+                    )}
+                    {!event.snapshotAvailable && (
+                      <p className="visit-event-legacy">
+                        {ar
+                          ? "لم تُسجل التفاصيل الأصلية لهذا الحدث."
+                          : "Original details were not recorded for this event."}
+                      </p>
+                    )}
+                    {event.recordId && (
+                      <button
+                        type="button"
+                        onClick={() => setRecordId(event.recordId!)}
+                      >
+                        <FileText size={16} aria-hidden="true" />
+                        {ar ? "عرض السجل السريري" : "View clinical record"}
+                      </button>
+                    )}
+                    {event.snapshotAvailable &&
+                      !details.length &&
+                      !changes.length &&
+                      !event.reason &&
+                      !event.recordId && (
+                        <p className="visit-event-legacy">
+                          {ar
+                            ? "لا توجد تفاصيل إضافية لهذا الحدث."
+                            : "No additional details for this event."}
+                        </p>
+                      )}
+                  </div>
+                </details>
               </li>
             );
           })}

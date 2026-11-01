@@ -12,8 +12,19 @@ import (
 // and the selected page use one snapshot of the original patient family.
 func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
+	context := r.URL.Query().Get("context")
+	clinicalContext := context == "clinical"
+	if clinicalContext && !actor.Can("clinical.read") {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	appointmentID := r.URL.Query().Get("appointmentId")
+	if context != "" && !clinicalContext || r.URL.Query().Has("appointmentId") && (!clinicalContext || !req(appointmentID)) {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	visitsAllowed := core.CanAny(actor, "clinical.read|visits.read")
-	bookingsAllowed := core.CanAny(actor, core.ReadPermissionEntry("appointments.manage"))
+	bookingsAllowed := clinicalContext || core.CanAny(actor, core.ReadPermissionEntry("appointments.manage"))
 	kind := r.URL.Query().Get("kind")
 	if kind == "" {
 		kind = "all"
@@ -58,10 +69,10 @@ func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 	index := `WITH RECURSIVE family(id) AS (
  SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id
  ), timeline AS (
- SELECT v.id,'visit' AS kind,COALESCE(NULLIF(v.arrived_at,''),NULLIF(v.slot_at,''),v.created_at) AS sort_at
+ SELECT v.id,'visit' AS kind,COALESCE(NULLIF(v.arrived_at,''),NULLIF(v.slot_at,''),v.created_at) AS sort_at,v.appointment_id
  FROM visits v WHERE ?=1 AND v.patient_id IN (SELECT id FROM family)
  UNION ALL
- SELECT a.id,'appointment',COALESCE(NULLIF(bp.booking_day,''),NULLIF(a.start_at,''),a.created_at)
+ SELECT a.id,'appointment',COALESCE(NULLIF(bp.booking_day,''),NULLIF(a.start_at,''),a.created_at),a.id
  FROM appointments a LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  WHERE ?=1 AND a.patient_id IN (SELECT id FROM family)
  AND (?=0 OR NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id))
@@ -80,9 +91,17 @@ func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 	}
 	selection := "SELECT id,kind FROM timeline"
 	pageArgs := append([]any{}, args...)
+	filters := []string{}
 	if kind != "all" {
-		selection += " WHERE kind=?"
+		filters = append(filters, "kind=?")
 		pageArgs = append(pageArgs, kind)
+	}
+	if appointmentID != "" {
+		filters = append(filters, "appointment_id=?")
+		pageArgs = append(pageArgs, appointmentID)
+	}
+	if len(filters) > 0 {
+		selection += " WHERE " + strings.Join(filters, " AND ")
 	}
 	pageArgs = append(pageArgs, limit+1, offset)
 	selected, err := rows(r.Context(), tx, index+selection+" ORDER BY sort_at DESC,id,kind LIMIT ? OFFSET ?", pageArgs...)
@@ -136,7 +155,7 @@ func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, booking := range bookings {
-			if !receptionFinancialRead(actor) {
+			if clinicalContext || !receptionFinancialRead(actor) {
 				delete(booking, "priceMinor")
 			}
 			booking["kind"] = "appointment"

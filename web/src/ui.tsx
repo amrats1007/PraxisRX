@@ -75,10 +75,10 @@ export const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);
 function mergePages<T>(pages: T[]): T {
   const first = pages[0] as any;
-  const dedupe = (items: any[]) => {
+  const dedupe = (items: any[], key = (item: any) => item?.id) => {
     const ids = new Set();
     return items.filter((item) => {
-      const id = item?.id;
+      const id = key(item);
       if (!id) return true;
       if (ids.has(id)) return false;
       ids.add(id);
@@ -87,6 +87,15 @@ function mergePages<T>(pages: T[]): T {
   };
   if (Array.isArray(first))
     return dedupe(pages.flatMap((page) => page as any)) as T;
+  if (first && Array.isArray(first.items)) {
+    return {
+      ...first,
+      items: dedupe(
+        pages.flatMap((page) => (page as any).items || []),
+        (item) => (item?.id ? JSON.stringify([item.kind, item.id]) : undefined),
+      ),
+    } as T;
+  }
   if (first && Array.isArray(first.rows)) {
     const last = pages[pages.length - 1] as any;
     return {

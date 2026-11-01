@@ -1,6 +1,7 @@
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   table.patient-visit-details {
   width: 100%;
@@ -16,7 +17,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   :is(th, td) {
   padding: 4px 6px;
@@ -29,7 +31,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   .visit-detail-label {
   width: 21%;
@@ -37,7 +40,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   td.visit-detail-value {
   white-space: pre-wrap;
@@ -45,7 +49,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   th {
   color: var(--muted);
@@ -54,7 +59,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   :is(th, td) {
   border-bottom: 1px solid var(--border);
@@ -62,7 +68,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   tbody:last-child
   tr:last-child
@@ -72,7 +79,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   .patient-directory-measurements-heading
   th {
@@ -88,7 +96,8 @@
 
 :is(
     .patient-directory-visits,
-    .patient-file .file-timeline-panel .file-timeline-entry
+    .patient-file .file-timeline-panel .file-timeline-entry,
+    .visit-event-content
   )
   .patient-directory-visit-notes {
   white-space: pre-wrap;

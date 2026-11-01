@@ -96,7 +96,7 @@ func TestVisitEventTimelineImmutableSnapshotsChangesAndRedaction(t *testing.T) {
 			t.Fatal("inexact booking diff", change)
 		}
 	}
-	if strings.Contains(w.Body.String(), "priceMinor") || strings.Contains(w.Body.String(), "amountMinor") || strings.Contains(w.Body.String(), "paymentMode") {
+	if strings.Contains(w.Body.String(), "priceMinor") || strings.Contains(w.Body.String(), "amountMinor") || strings.Contains(w.Body.String(), `"payment":`) {
 		t.Fatal("financial leak", w.Body.String())
 	}
 	if _, err := h.db.Exec(`UPDATE appointments SET notes='later mutation',source='later' WHERE id='timeline-booking'`); err != nil {
@@ -105,6 +105,52 @@ func TestVisitEventTimelineImmutableSnapshotsChangesAndRedaction(t *testing.T) {
 	_, later, _ := timelineRead(t, h, "", timelineDoctor())
 	if later[0]["details"].(map[string]any)["notes"] != "original notes" {
 		t.Fatal("creation snapshot changed", later)
+	}
+}
+
+func TestVisitEventTimelinePreservesRegistrationTimesAndPaymentChoiceSnapshots(t *testing.T) {
+	h := setup(t)
+	timelineSeed(t, h)
+	timelineReceipt(t, h, "method-book", "s", "appointment.book", "p", "2026-10-05T08:00:00Z", `{"id":"timeline-booking","patientId":"p","createdAt":"2026-10-05T08:00:00Z","paymentMode":"cash","transferType":"","version":1,"priceMinor":10000,"payment":{"amountMinor":10000}}`)
+	timelineReceipt(t, h, "method-book-edit", "s", "appointment.update", "timeline-booking", "2026-10-05T09:00:00Z", `{"id":"timeline-booking","patientId":"p","createdAt":"2026-10-05T08:00:00Z","paymentMode":"later","transferType":"","version":2}`)
+	timelineReceipt(t, h, "method-arrival", "s", "visit.arrive", "p", "2026-10-06T08:05:00Z", `{"id":"timeline-visit","patientId":"p","createdAt":"2026-10-06T08:05:00Z","paymentMode":"later","transferType":"","version":1}`)
+	timelineReceipt(t, h, "method-choice", "s", "visit.payment_choice", "timeline-visit", "2026-10-06T08:06:00Z", `{"id":"timeline-visit","patientId":"p","createdAt":"2026-10-06T08:05:00Z","paymentMode":"cash","transferType":"","version":2,"payment":{"amountMinor":9000}}`)
+	// A later mutable registration choice must never become an old snapshot.
+	if _, err := h.db.Exec(`INSERT INTO appointment_payment_choices(appointment_id,payment_mode,transfer_type) VALUES('timeline-booking','transfer','wallet')`); err != nil {
+		t.Fatal(err)
+	}
+	code, events, w := timelineRead(t, h, "?patientId=p", timelineDoctor())
+	if code != 200 || len(events) != 4 {
+		t.Fatal(code, w.Body.String())
+	}
+	for i, event := range events {
+		details := event["details"].(map[string]any)
+		createdAt := "2026-10-05T08:00:00Z"
+		if i >= 2 {
+			createdAt = "2026-10-06T08:05:00Z"
+		}
+		if details["createdAt"] != createdAt || details["paymentMode"] != []string{"cash", "later", "later", "cash"}[i] || details["transferType"] != "" {
+			t.Fatal("historical registration fields changed", event)
+		}
+	}
+	for _, item := range []struct{ action, before, after string }{{"appointment.update", "cash", "later"}, {"visit.payment_choice", "later", "cash"}} {
+		matched := timelineAction(events, item.action)
+		if len(matched) != 1 {
+			t.Fatal("missing method event", item, events)
+		}
+		changes := matched[0]["changes"].([]any)
+		if len(changes) != 1 {
+			t.Fatal("incorrect method changes", matched)
+		}
+		change := changes[0].(map[string]any)
+		if change["field"] != "paymentMode" || change["before"] != item.before || change["after"] != item.after {
+			t.Fatal(change)
+		}
+	}
+	for _, blocked := range []string{"priceMinor", "amountMinor", `"payment":`, "wallet"} {
+		if strings.Contains(w.Body.String(), blocked) {
+			t.Fatal("unrelated current/financial data disclosed", blocked, w.Body.String())
+		}
 	}
 }
 

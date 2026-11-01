@@ -6,6 +6,9 @@ test("selected visit timelines refresh on every operational and clinical milesto
     "/staff/visits/original/timeline?patientId=alias&limit=50",
   );
   expect(scope).toBe("visit-timeline");
+  expect(
+    resourceScope("/staff/appointments/booking/timeline?patientId=alias"),
+  ).toBe("visit-timeline");
   for (const action of [
     "appointment.book",
     "appointment.update",

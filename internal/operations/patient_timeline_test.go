@@ -134,3 +134,57 @@ func TestPatientTimelinePreservesReadScopesAndFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestPatientTimelineClinicalContextIncludesBookingsWithoutGenericScopeExpansion(t *testing.T) {
+	h := setup(t)
+	seedPatientTimeline(t, h)
+	w, out := timelineRequest(t, h, "patientId=p&kind=all&context=clinical&limit=10", "clinical.read")
+	if w.Code != 200 {
+		t.Fatal(w.Code, out)
+	}
+	data := out["data"].(map[string]any)
+	counts := data["counts"].(map[string]any)
+	if counts["visit"] != float64(4) || counts["appointment"] != float64(3) || len(data["items"].([]any)) != 7 {
+		t.Fatal(data)
+	}
+	for _, raw := range data["items"].([]any) {
+		if raw.(map[string]any)["priceMinor"] != nil {
+			t.Fatal("clinical context included price", raw)
+		}
+	}
+	if w, out = timelineRequest(t, h, "patientId=p&kind=all&context=clinical", "appointments.read"); w.Code != 403 {
+		t.Fatal("nonclinical context admitted", w.Code, out)
+	}
+	if w, out = timelineRequest(t, h, "patientId=p&context=unknown", "clinical.read"); w.Code != 400 {
+		t.Fatal("unknown context admitted", w.Code, out)
+	}
+}
+
+func TestPatientTimelineClinicalAppointmentSelectionFindsBookingOrArrival(t *testing.T) {
+	h := setup(t)
+	seedPatientTimeline(t, h)
+	for _, tc := range []struct{ appointment, id, kind string }{
+		{"future", "future", "appointment"},
+		{"linked", "v-latest", "visit"},
+		{"outside", "", ""},
+		{"missing", "", ""},
+	} {
+		w, out := timelineRequest(t, h, "patientId=p&kind=all&context=clinical&appointmentId="+tc.appointment+"&limit=1", "clinical.read")
+		if w.Code != 200 {
+			t.Fatal(w.Code, out)
+		}
+		items := out["data"].(map[string]any)["items"].([]any)
+		if tc.id == "" {
+			if len(items) != 0 {
+				t.Fatal("foreign or missing appointment returned", tc, items)
+			}
+			continue
+		}
+		if len(items) != 1 || items[0].(map[string]any)["id"] != tc.id || items[0].(map[string]any)["kind"] != tc.kind || w.Header().Get("X-Has-More") != "false" {
+			t.Fatal(tc, items, w.Header())
+		}
+	}
+	if w, out := timelineRequest(t, h, "patientId=p&appointmentId=future", "appointments.read"); w.Code != 400 {
+		t.Fatal("exact booking selector accepted outside clinical context", w.Code, out)
+	}
+}
