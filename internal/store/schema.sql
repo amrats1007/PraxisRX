@@ -83,6 +83,9 @@ CREATE TABLE IF NOT EXISTS data_locks(application_id TEXT NOT NULL,resource_type
 CREATE TABLE IF NOT EXISTS command_access(actor_id TEXT NOT NULL,command_key TEXT NOT NULL,levels TEXT NOT NULL,resources TEXT NOT NULL,PRIMARY KEY(actor_id,command_key),FOREIGN KEY(actor_id,command_key) REFERENCES commands(actor_id,command_key));
 CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL, request_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS command_resource_history ON commands(resource,action,created_at);
+CREATE INDEX IF NOT EXISTS audit_resource_history ON audit(resource,action,created_at);
+CREATE INDEX IF NOT EXISTS room_visit_history ON room_sessions(visit_id,entered_at,id);
 CREATE TABLE IF NOT EXISTS notification_reads(user_id TEXT NOT NULL REFERENCES users(id), event_id TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY(user_id,event_id));
 CREATE TABLE IF NOT EXISTS notification_policy_versions(version INTEGER PRIMARY KEY,from_seq INTEGER NOT NULL,policy TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS notification_policy_boundary ON notification_policy_versions(from_seq,version);

@@ -198,11 +198,13 @@ export function PatientRecordCard({
   artifacts,
   presentation,
   footer,
+  readOnly = false,
 }: {
   record: Row;
   artifacts?: Row[];
   presentation?: "file";
   footer?: ReactNode;
+  readOnly?: boolean;
 }) {
   const { lang, t, actor, notify } = useApp(),
     ar = lang === "ar",
@@ -222,6 +224,7 @@ export function PatientRecordCard({
       ? "results"
       : "clinical";
   const lockTarget =
+    !readOnly &&
     actor?.portal === "staff" &&
     (actor.applicationLevels
       ? (actor.applicationLevels[lockApp] || 0) > 0

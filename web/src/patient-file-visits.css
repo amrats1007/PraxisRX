@@ -221,6 +221,31 @@
   gap: 18px;
   padding: 20px;
 }
+.file-visits-layout .file-visit-current-details {
+  min-width: 0;
+  border: 1px solid var(--visit-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.file-visits-layout .file-visit-current-details > summary {
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.file-visits-layout .file-visit-current-details > summary > svg {
+  margin-inline: 6px;
+  vertical-align: middle;
+  color: var(--teal);
+}
+.file-visits-layout .file-visit-current-details[open] > summary {
+  border-block-end: 1px solid var(--visit-border);
+}
+.file-visits-layout .file-visit-current-detail-sections {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
 .file-visits-layout .file-visit-section {
   min-width: 0;
   border: 1px solid var(--visit-border);

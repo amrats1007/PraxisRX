@@ -173,6 +173,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/reception/followups", "appointments.manage|appointments.review", s.receptionFollowups)
 	s.visits(m, mw)
 	s.route(m, mw, "GET", "staff/patient-visit-history", "clinical.read|visits.read|appointments.manage", s.patientTimeline)
+	s.route(m, mw, "GET", "staff/visits/{id}/timeline", "clinical.read", s.visitEventTimeline)
 }
 
 type versionInput struct {

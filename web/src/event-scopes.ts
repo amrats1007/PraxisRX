@@ -3,6 +3,7 @@ export function resourceScope(path: string | null) {
   if (path.includes("/notification-settings")) return "notification-settings";
   if (path.includes("/holidays/availability")) return "holiday-availability";
   if (path.includes("/data-access")) return "data-access";
+  if (/\/visits\/[^/?]+\/timeline(?:\?|$)/.test(path)) return "visit-timeline";
   if (
     path.includes("/access-roles") ||
     path.includes("/system-roles") ||
@@ -42,11 +43,7 @@ export function resourceScope(path: string | null) {
     return "records";
   if (path.includes("/attachments")) return "attachments";
   if (path.includes("/chat")) return "chat";
-  if (
-    /\/(charges|payments|refunds|register|financial-summary)/.test(
-      path,
-    )
-  )
+  if (/\/(charges|payments|refunds|register|financial-summary)/.test(path))
     return "finance";
   if (path.includes("/reports")) return "reports";
   if (path.includes("/appointments")) return "appointments";
@@ -55,7 +52,7 @@ export function resourceScope(path: string | null) {
     return "patients";
   return "identity";
 }
-export function eventScopes(action: string): string[] {
+function baseEventScopes(action: string): string[] {
   if (action.startsWith("system_role."))
     return ["settings", "identity", "data-access", "application-access"];
   if (action === "notification.policy.update")
@@ -240,4 +237,15 @@ export function eventScopes(action: string): string[] {
   if (/^(print|template)/.test(action)) return ["printing", "records"];
   if (/^backup\./.test(action)) return ["backup"];
   return [];
+}
+
+export function eventScopes(action: string): string[] {
+  const scopes = baseEventScopes(action);
+  const affectsVisitTimeline =
+    scopes.some((scope) =>
+      ["visits", "records", "appointments"].includes(scope),
+    ) || action === "reception.queue.changed";
+  return affectsVisitTimeline
+    ? Array.from(new Set([...scopes, "visit-timeline"]))
+    : scopes;
 }

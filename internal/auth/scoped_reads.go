@@ -31,6 +31,9 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 		apps = []string{"results", "clinical"}
 	case "visits":
 		apps = []string{"visits", "intake", "clinical"}
+		if len(parts) == 3 && parts[2] == "timeline" {
+			apps = []string{"clinical"}
+		}
 		if strings.Contains(path, "refund") {
 			apps = []string{"refunds"}
 		}
