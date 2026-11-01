@@ -281,6 +281,7 @@ export function InvestigationPicker({
             <span className="investigation-picker-chip" key={item.id}>
               <bdi dir="auto">{displayName(item)}</bdi>
               <button
+                data-action="delete"
                 type="button"
                 aria-label={(ar ? "إزالة " : "Remove ") + displayName(item)}
                 onPointerDown={(event) => event.preventDefault()}

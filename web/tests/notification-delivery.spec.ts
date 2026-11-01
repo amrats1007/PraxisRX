@@ -163,6 +163,7 @@ async function fixture(page: Page, lang: "ar" | "en" = "en", dark = false) {
   await page.goto("/staff/dashboard");
   await expect(page.locator(".notifications .notification-count")).toHaveText(
     "1",
+    { timeout: 15000 },
   );
   // The initial socket connection refreshes the feed again. Establish the
   // silent baseline through the rendered centre before emitting a new event;
@@ -215,6 +216,29 @@ async function fixture(page: Page, lang: "ar" | "en" = "en", dark = false) {
     },
     denyFeed() {
       denyFeed = true;
+    },
+    populate() {
+      seq = 30;
+      items = Array.from({ length: 30 }, (_, index) => ({
+        ...notification(30 - index, { bell: true, popup: false, sound: false }),
+        action: index % 2 ? "test.request" : "clinic.settings.changed",
+        titleAr:
+          index === 0
+            ? "تحديث إعدادات العيادة مع عنوان طويل يلتف داخل البطاقة ويحافظ على وضوح الأزرار"
+            : `إشعار اختبار ${30 - index}`,
+        titleEn:
+          index === 0
+            ? "Clinic settings updated with a long notification title that wraps without hiding the actions"
+            : `Synthetic notification ${30 - index}`,
+        createdAt: index < 15 ? "2026-10-28T10:30:00Z" : "2026-10-27T09:15:00Z",
+        read: index % 3 === 0,
+      }));
+      socket?.send(
+        JSON.stringify({
+          action: "clinic.settings.changed",
+          resource: "safe-resource",
+        }),
+      );
     },
   };
 }
@@ -354,7 +378,7 @@ test("bell pagination and read errors stay accessible on a narrow dark Arabic sc
     "إشعار اختبار 1",
   );
   f.failRead();
-  await page.getByRole("button", { name: "تمت القراءة", exact: true }).click();
+  await page.getByRole("button", { name: /^تحديد كمقروء:/ }).click();
   await expect(page.getByRole("alert")).toHaveText("تعذر تسجيل القراءة");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -364,6 +388,213 @@ test("bell pagination and read errors stay accessible on a narrow dark Arabic sc
     fullPage: true,
   });
 });
+
+for (const lang of ["ar", "en"] as const)
+  for (const dark of [false, true])
+    for (const width of [390, 1440])
+      test(`${lang} notification panel keeps actions visible and marks individual events at ${width}px in ${dark ? "dark" : "light"}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        const ar = lang === "ar";
+        const f = await fixture(page, lang, dark);
+        f.populate();
+        await expect(
+          page.locator(".notifications .notification-count"),
+        ).toHaveText("20");
+        const trigger = page.getByRole("button", {
+          name: ar ? "الإشعارات" : "Notifications",
+          exact: true,
+        });
+        await trigger.click();
+        const panel = page.getByRole("dialog", {
+          name: ar ? "الإشعارات" : "Notifications",
+          exact: true,
+        });
+        const close = panel.getByRole("button", {
+          name: ar ? "إغلاق الإشعارات" : "Close notifications",
+        });
+        await expect(close).toBeFocused();
+        await expect(panel.locator("article")).toHaveCount(30);
+        await expect(panel.locator(".notification-date-heading")).toHaveText([
+          "28/10/2026",
+          "27/10/2026",
+        ]);
+        await expect(
+          panel.locator(".notification-item[data-read=false]"),
+        ).toHaveCount(20);
+        await expect(
+          panel.locator("article").first().getByRole("button"),
+        ).toHaveCount(0);
+        const firstUnread = panel
+          .locator(".notification-item[data-read=false]")
+          .first();
+        await expect(firstUnread.getByRole("button")).toHaveAccessibleName(
+          ar
+            ? "تحديد كمقروء: إشعار اختبار 29"
+            : "Mark read: Synthetic notification 29",
+        );
+        await firstUnread.getByRole("button").click();
+        await expect(
+          page.locator(".notifications .notification-count"),
+        ).toHaveText("19");
+        expect(f.reads).toEqual(["/staff/notifications/event-29/read"]);
+        const viewport = panel.locator(".notification-list-viewport");
+        expect(
+          await viewport.evaluate(
+            (node) => node.scrollHeight > node.clientHeight,
+          ),
+        ).toBe(true);
+        const headerTop = await panel
+          .locator(".notification-panel-heading")
+          .evaluate((node) => node.getBoundingClientRect().top);
+        await viewport.evaluate((node) => {
+          node.scrollTop = node.scrollHeight;
+        });
+        expect(
+          await panel
+            .locator(".notification-panel-heading")
+            .evaluate((node) => node.getBoundingClientRect().top),
+        ).toBe(headerTop);
+        await expect(
+          panel.getByRole("button", {
+            name: ar ? "قراءة الكل" : "Mark all read",
+            exact: true,
+          }),
+        ).toBeInViewport();
+        await expect(
+          panel.getByRole("button", {
+            name: ar ? "الأقدم" : "Older",
+            exact: true,
+          }),
+        ).toBeInViewport();
+        expect(
+          await panel.evaluate((node) => {
+            const r = node.getBoundingClientRect();
+            return (
+              r.left >= 0 &&
+              r.right <= innerWidth &&
+              r.bottom <= innerHeight &&
+              node.scrollWidth <= node.clientWidth
+            );
+          }),
+        ).toBe(true);
+        await viewport.evaluate((node) => {
+          node.scrollTop = 0;
+        });
+        await panel.screenshot({
+          path: test
+            .info()
+            .outputPath(
+              `notification-panel-${lang}-${width}-${dark ? "dark" : "light"}.png`,
+            ),
+        });
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await trigger.click();
+        await panel
+          .getByRole("button", {
+            name: ar ? "قراءة الكل" : "Mark all read",
+            exact: true,
+          })
+          .click();
+        await expect(
+          page.locator(".notifications .notification-count"),
+        ).toHaveCount(0);
+        await expect(
+          panel.locator(".notification-item[data-read=false]"),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("button", {
+            name: ar ? "قراءة الكل" : "Mark all read",
+            exact: true,
+          }),
+        ).toBeDisabled();
+      });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} notification hints keep the panel open for keyboard and pointer access`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, lang);
+    await page
+      .getByRole("button", {
+        name: ar ? "الإشعارات" : "Notifications",
+        exact: true,
+      })
+      .click();
+    const panel = page.getByRole("dialog", {
+      name: ar ? "الإشعارات" : "Notifications",
+      exact: true,
+    });
+    const action = panel.getByRole("button", {
+      name: ar ? /^تحديد كمقروء:/ : /^Mark read:/,
+    });
+    await action.focus();
+    const hint = page.getByRole("tooltip");
+    await expect(hint).toBeVisible();
+    await action.press("Alt+ArrowDown");
+    await expect(hint.locator(".system-tooltip-content")).toBeFocused();
+    await expect(panel).toBeVisible();
+    await hint.click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(hint).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(action).toBeFocused();
+    await page.locator("main").getByRole("heading").first().click();
+    await expect(panel).toHaveCount(0);
+    expect(f.reads).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} notification panel keeps empty and offline states usable`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const ar = lang === "ar";
+    const f = await fixture(page, lang);
+    await page
+      .getByRole("button", {
+        name: ar ? "الإشعارات" : "Notifications",
+        exact: true,
+      })
+      .click();
+    const panel = page.getByRole("dialog", {
+      name: ar ? "الإشعارات" : "Notifications",
+      exact: true,
+    });
+    await page.context().setOffline(true);
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? "قراءة الكل" : "Mark all read",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? /^تحديد كمقروء:/ : /^Mark read:/,
+      }),
+    ).toBeDisabled();
+    await expect(
+      panel.getByRole("button", { name: ar ? "الأقدم" : "Older", exact: true }),
+    ).toBeDisabled();
+    await page.context().setOffline(false);
+    f.removeAll();
+    f.refresh();
+    await expect(panel.locator("article")).toHaveCount(0);
+    await expect(panel.locator(".notification-empty")).toContainText(
+      ar ? "لا توجد إشعارات" : "No notifications",
+    );
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? "إغلاق الإشعارات" : "Close notifications",
+      }),
+    ).toBeEnabled();
+    expect(f.reads).toEqual([]);
+  });
 
 test("all channels off still refreshes the operational dashboard", async ({
   page,

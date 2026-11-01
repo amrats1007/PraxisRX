@@ -11,7 +11,8 @@ import { emptyValueProps } from "./empty-value";
 import { State, useApp, type useResource } from "./ui";
 import { Attachments } from "./communication";
 import { LocalizedDateTime } from "./localized-date-time";
-import { resultStatusLabel } from "./result-history-card";
+import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
+import { useClinicalTestAttachments } from "./clinical-test-attachments";
 import "./clinical-investigations.css";
 import "./visit-results.css";
 import "./clinical-history-test-card.css";
@@ -29,6 +30,7 @@ export function ClinicalHistoryTestGroups({
   ordersResource,
   externalResults,
   showOrderResults = false,
+  expandOrderResults = false,
   paginate = true,
 }: {
   patientId: string;
@@ -38,6 +40,7 @@ export function ClinicalHistoryTestGroups({
   ordersResource: HistoryResource;
   externalResults?: ExternalResultsResource;
   showOrderResults?: boolean;
+  expandOrderResults?: boolean;
   paginate?: boolean;
 }) {
   const { lang } = useApp();
@@ -58,7 +61,7 @@ export function ClinicalHistoryTestGroups({
   return (
     <div className="clinical-history-test-groups">
       <section
-        className="clinical-history-test-group"
+        className={`clinical-history-test-group${expandOrderResults ? " visit-test-groups" : ""}`}
         aria-label={requestedTitle}
       >
         <h3>
@@ -72,14 +75,22 @@ export function ClinicalHistoryTestGroups({
           }}
           moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
         >
-          {orders.map((order) => (
-            <ClinicalHistoryTestRequest
-              key={order.id}
-              order={order}
-              patientId={patientId}
-              showResult={showOrderResults}
-            />
-          ))}
+          {orders.map((order) =>
+            expandOrderResults ? (
+              <ClinicalHistoryTestResult
+                key={order.id}
+                order={order}
+                patientId={patientId}
+              />
+            ) : (
+              <ClinicalHistoryTestRequest
+                key={order.id}
+                order={order}
+                patientId={patientId}
+                showResult={showOrderResults}
+              />
+            ),
+          )}
           {recordsReady && !orders.length && !requested.length && (
             <p className="muted" data-empty-state="true">
               {emptyDataText(
@@ -141,6 +152,83 @@ export function ClinicalHistoryTestGroups({
           )}
         </State>
       </section>
+    </div>
+  );
+}
+
+function ClinicalHistoryTestResult({
+  order,
+  patientId,
+}: {
+  order: Row;
+  patientId: string;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const result = parse(order.result);
+  const text =
+    typeof result?.text === "string"
+      ? result.text
+      : result == null
+        ? ""
+        : JSON.stringify(result, null, 2);
+  const attachments = useClinicalTestAttachments({
+    patientId: order.patientId || patientId,
+    testOrderId: order.id,
+    enabled: true,
+    readOnly: true,
+  });
+  return (
+    <div
+      className="clinical-history-test-request clinical-history-test-result clinical-ordered-test-result"
+      data-record-kind="test_order"
+      data-order-id={order.id}
+    >
+      <ResultHistoryCard
+        title={
+          <>
+            {ar ? "الفحص: " : "Test: "}
+            <bdi dir="auto">{order.name || "—"}</bdi>
+          </>
+        }
+        visitSymbol={ar ? "<" : ">"}
+        meta={
+          <>
+            <span>
+              <strong>{ar ? "الفئة: " : "Category: "}</strong>
+              <bdi dir="auto">
+                {investigationCategoryLabel(order.category || "other", ar)}
+              </bdi>
+            </span>
+            <span>
+              <strong>{ar ? "ملاحظات: " : "Notes: "}</strong>
+              <bdi dir="auto">{order.instructions || "—"}</bdi>
+            </span>
+          </>
+        }
+      >
+        <div className="clinical-saved-test-layout">
+          <div className="clinical-ordered-test-preview">
+            <strong>{ar ? "النتيجة" : "Result"}</strong>
+            <p
+              className="preserve-lines clinical-result-text"
+              dir="auto"
+              {...emptyValueProps(text, lang)}
+            >
+              {text || "—"}
+            </p>
+          </div>
+          <section
+            className="clinical-saved-test-attachments"
+            aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+          >
+            <strong>{ar ? "المرفقات" : "Attachments"}</strong>
+            <div className="clinical-saved-test-attachment-content">
+              {attachments.list}
+            </div>
+          </section>
+        </div>
+      </ResultHistoryCard>
     </div>
   );
 }

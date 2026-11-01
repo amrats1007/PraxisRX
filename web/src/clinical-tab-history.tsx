@@ -118,6 +118,7 @@ export function ClinicalTabHistory({
     kinds?.length
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${kinds.join(",")}&limit=25`
       : null,
+    allVisits ? "append" : "all",
   );
   const missingVisits = useHistoryVisitMetadata(patientId, visits, [
     ...(records.data || []),
@@ -129,6 +130,7 @@ export function ClinicalTabHistory({
     visits: [...visits, ...missingVisits.data],
     records: records.data || [],
     orders: ordersResource.data || [],
+    includeEmptyVisits: !allVisits,
   });
   const title = allVisits
     ? ar
@@ -179,56 +181,58 @@ export function ClinicalTabHistory({
             </h3>
           </header>
         )}
-        <State
-          resource={visitBased ? visitResource : records}
-          moreLabel={ar ? "تحميل بيانات أقدم" : "Load older data"}
-        >
-          <State resource={intakeFields}>
-            <State resource={missingVisits}>
-              {tab === "test" && (
-                <State resource={{ ...ordersResource, hasMore: false }}>
-                  {null}
-                </State>
-              )}
-              {visitEntries.length === 0 &&
-                !(
-                  tab === "test" &&
-                  (ordersResource.loading || ordersResource.error)
-                ) && (
-                  <p data-empty-state="true" className="muted">
-                    {emptyDataText(
-                      ar,
-                      hasMoreHistory
-                        ? "clinicalLoadedHistory"
-                        : historyEmptyContexts[tab]?.[allVisits ? 1 : 0] ||
-                            (allVisits
-                              ? "clinicalAllVisitSectionRecords"
-                              : "clinicalPreviousVisitSectionRecords"),
-                    )}
-                  </p>
+        <State resource={{ ...visitResource, hasMore: false }}>
+          <State
+            resource={visitBased ? visitResource : records}
+            moreLabel={ar ? "تحميل بيانات أقدم" : "Load older data"}
+          >
+            <State resource={intakeFields}>
+              <State resource={missingVisits}>
+                {tab === "test" && (
+                  <State resource={{ ...ordersResource, hasMore: false }}>
+                    {null}
+                  </State>
                 )}
-              <div
-                className={
-                  allVisits
-                    ? "clinical-history-visits"
-                    : "clinical-history-strips"
-                }
-              >
-                {visitEntries.map((entry) =>
-                  allVisits ? (
-                    <ClinicalVisitDetails
-                      key={entry.id}
-                      entry={entry}
-                      tab={tab}
-                      patientId={patientId}
-                      fields={intakeFields.data?.fields || []}
-                      inline
-                    />
-                  ) : (
-                    strip(entry)
-                  ),
-                )}
-              </div>
+                {visitEntries.length === 0 &&
+                  !(
+                    tab === "test" &&
+                    (ordersResource.loading || ordersResource.error)
+                  ) && (
+                    <p data-empty-state="true" className="muted">
+                      {emptyDataText(
+                        ar,
+                        hasMoreHistory
+                          ? "clinicalLoadedHistory"
+                          : historyEmptyContexts[tab]?.[allVisits ? 1 : 0] ||
+                              (allVisits
+                                ? "clinicalAllVisitSectionRecords"
+                                : "clinicalPreviousVisitSectionRecords"),
+                      )}
+                    </p>
+                  )}
+                <div
+                  className={
+                    allVisits
+                      ? "clinical-history-visits"
+                      : "clinical-history-strips"
+                  }
+                >
+                  {visitEntries.map((entry) =>
+                    allVisits ? (
+                      <ClinicalVisitDetails
+                        key={entry.id}
+                        entry={entry}
+                        tab={tab}
+                        patientId={patientId}
+                        fields={intakeFields.data?.fields || []}
+                        inline
+                      />
+                    ) : (
+                      strip(entry)
+                    ),
+                  )}
+                </div>
+              </State>
             </State>
           </State>
         </State>
@@ -356,11 +360,13 @@ export function ClinicalVisitDetails({
       kinds?.length
       ? `/staff/records?${query}&kind=${kinds.join(",")}&limit=25`
       : null,
+    inline ? "append" : "all",
   );
   const orders = useResource<Row[]>(
     !orderedResults && entry.visitId && tab === "test"
       ? `/staff/test-orders?${query}&limit=25`
       : null,
+    inline ? "append" : "all",
   );
   const exactVisit = useResource<Row[]>(
     entry.visitId && (visitBased || !entry.visit)
@@ -436,13 +442,22 @@ export function ClinicalVisitDetails({
               : detailRecordTitle(
                   tab === "treatmentPlan" ? "treatment_plan" : tab,
                 );
+  const emptySection = (
+    <p data-empty-state="true" className="muted">
+      {ar
+        ? "لا توجد بيانات مسجلة في هذا القسم لهذه الزيارة."
+        : "No data is recorded in this section for this visit."}
+    </p>
+  );
   const content = (
     <div className="clinical-history-dialog-body">
       <State resource={exactVisit}>
         {visitBased && (
           <State resource={intakeFields}>
             {visit ? (
-              tab === "visitIntake" ? (
+              !historyMeasurements(visit, tab).length ? (
+                emptySection
+              ) : tab === "visitIntake" ? (
                 <ClinicalMeasurementDetails
                   entries={historyMeasurements(
                     visit,
@@ -505,12 +520,17 @@ export function ClinicalVisitDetails({
           recordsResource={records}
           ordersResource={orderedResults || orders}
           externalResults={externalResults}
+          expandOrderResults={!!orderedResults}
         />
       ) : (
         <State
           resource={records}
           moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
         >
+          {!visitBased &&
+            tab !== "test" &&
+            !detailRecords.length &&
+            emptySection}
           {detailRecords.map((record) => (
             <article
               key={record.id}

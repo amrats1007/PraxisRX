@@ -199,7 +199,7 @@ export function ExternalResultForm({
       <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} />
       <Field
         name="text"
-        label={ar ? "نص النتيجة" : "Result text"}
+        label={ar ? "النتيجة" : "Result text"}
         type="textarea"
       />
       {result && (

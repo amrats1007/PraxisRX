@@ -317,17 +317,13 @@ function ClinicalWorkspace({
     !guardian && (can("patients.read") || can("clinical.read"));
   const committedSelection = useRef("");
   const selectionKey = `${patientId}|${visitId}`;
-  // These independent reads can start together before the first one suspends.
+  // Prepare exact identities together; complete history reads paginate separately.
   usePrepareResources(
     doctor && patientId && committedSelection.current !== selectionKey
       ? [
           can("patients.read") ? "/staff/patients/" + patientId : null,
-          mayReadVisits ? "/staff/visits?patientId=" + patientId : null,
           mayReadVisits && visitId
             ? "/staff/visits?id=" + encodeURIComponent(visitId)
-            : null,
-          mayReadTests
-            ? "/staff/test-orders?patientId=" + patientId + "&limit=25"
             : null,
         ]
       : [],
@@ -371,6 +367,7 @@ function ClinicalWorkspace({
     );
   const visitHistory = useResource<Row[]>(
     mayReadVisits && patientId ? "/staff/visits?patientId=" + patientId : null,
+    doctor ? "all" : "append",
   );
   const selectedVisit = useResource<Row[]>(
     mayReadVisits && visitId
@@ -549,6 +546,7 @@ function ClinicalWorkspace({
     patientId && mayReadTests
       ? prefix + "/test-orders?patientId=" + patientId + "&limit=25"
       : null,
+    doctor ? "all" : "append",
   );
   const tabIcons = {
     visitIntake: Stethoscope,
@@ -943,11 +941,11 @@ function ClinicalWorkspace({
                     {mayReadClinical &&
                       tab === "records" &&
                       mayReadDocuments && (
-                      <ClinicalTimelineExport
-                        prefix={prefix}
-                        patientId={patientId}
-                      />
-                    )}
+                        <ClinicalTimelineExport
+                          prefix={prefix}
+                          patientId={patientId}
+                        />
+                      )}
                     {mayReadClinical && tab === "clinicalProfile" && (
                       <ClinicalProfile
                         key={patientId + "|" + visitId}

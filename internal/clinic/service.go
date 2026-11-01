@@ -167,7 +167,7 @@ func (s *Service) Register(mux *http.ServeMux, mw core.Middleware) {
 const orderCols = "id,patient_id,visit_id,name,category,instructions,status,result,restricted,version,created_at"
 const staffOrderCols = orderCols + "," + core.TestResultVisitColumn
 
-const recordCols = "id,patient_id,visit_id,kind,body,status,restricted,restriction_reason,source_id,version,created_by,created_at"
+const recordCols = "id,patient_id,visit_id,kind,body,status,restricted,restriction_reason,source_id,version,created_by,created_at,(SELECT name FROM users WHERE users.id=records.created_by) AS created_by_name,(SELECT name_en FROM users WHERE users.id=records.created_by) AS created_by_name_en"
 const externalRecordIntegrity = "EXISTS(SELECT 1 FROM records r WHERE r.id=records.id AND " + core.ExternalRecordIntegrity + ")"
 const staffPatientFamily = "(WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
 
@@ -229,9 +229,7 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+",(SELECT name FROM stock_products WHERE records.kind='vaccination' AND id=json_extract(records.body,'$.productId')) AS product_name FROM records WHERE "+where+" AND "+externalRecordIntegrity+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {
 				for _, x := range out {
-					delete(x, "restricted")
-					delete(x, "restrictionReason")
-					delete(x, "createdBy")
+					projectGuardianRecord(x)
 				}
 			}
 			core.Handle(w, r, out, err)

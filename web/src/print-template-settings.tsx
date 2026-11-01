@@ -63,6 +63,8 @@ export function PrintLayouts() {
   ].map(([id, nameAr, nameEn]) => ({
     id,
     name: ar ? nameAr : nameEn,
+    nameAr,
+    nameEn,
     instructions: ar ? "تعليمات تجريبية للفحص" : "Sample test instructions",
   }));
   const testsVisible =
@@ -75,7 +77,12 @@ export function PrintLayouts() {
             selectedTestOrderIds === undefined ||
             selectedTestOrderIds.includes(test.id),
         )
-        .map(({ name, instructions }) => ({ name, instructions }))
+        .map(({ name, nameAr, nameEn, instructions }) => ({
+          name,
+          nameAr,
+          nameEn,
+          instructions,
+        }))
     : [];
   const [ready, setReady] = useState("");
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
@@ -229,6 +236,20 @@ export function PrintLayouts() {
                       {ar ? "لم يُختبر بعد" : "Not tested yet"}
                     </span>
                   ),
+              },
+              {
+                key: "testReason",
+                title: ar ? "ملاحظات اختبار الطباعة" : "Print-test notes",
+                render: (row) => {
+                  const notes = field(row, "testReason").trim();
+                  return notes ? (
+                    <span className="print-template-test-notes" dir="auto">
+                      {notes}
+                    </span>
+                  ) : (
+                    <span className="muted">—</span>
+                  );
+                },
               },
             ]}
           />
@@ -384,13 +405,6 @@ export function PrintLayouts() {
                     onChange={setLayout}
                   />
                 </CommandForm>
-                {dirty && (
-                  <p className="print-template-draft-notice">
-                    {ar
-                      ? "المعاينة تعرض تعديلاتك الحالية. احفظها كإصدار جديد لاعتمادها للطبيب."
-                      : "The preview shows your current changes. Save a new revision to make it available to the doctor."}
-                  </p>
-                )}
                 <section className="print-preview-inputs">
                   <h3>
                     <Eye size={19} aria-hidden="true" />

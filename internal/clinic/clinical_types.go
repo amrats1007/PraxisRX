@@ -184,9 +184,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 				return
 			}
 			if guardian {
-				for _, key := range []string{"createdBy", "restricted", "restrictionReason"} {
-					delete(out[0], key)
-				}
+				projectGuardianRecord(out[0])
 			}
 			core.Reply(w, 200, out[0])
 		})

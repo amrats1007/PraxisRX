@@ -19,7 +19,7 @@ func TestPrescriptionTemplateRequestedTestEditsPersistAfterReload(t *testing.T) 
 	if err := json.Unmarshal(raw, &edited); err != nil {
 		t.Fatal(err)
 	}
-	edited["prescriptionStyle"].(map[string]any)["tests"] = map[string]any{"position": "before_medicines", "showTitle": true, "title": "Requested investigations", "showInstructions": true, "marker": "number", "separator": "solid", "spacing": 6}
+	edited["prescriptionStyle"].(map[string]any)["tests"] = map[string]any{"position": "before_medicines", "showTitle": true, "title": "Requested investigations", "showInstructions": true, "marker": "number", "separator": "solid", "spacing": 6, "testsPerRow": 2, "nameLanguage": "en"}
 	edited["fields"] = append(edited["fields"].([]any), map[string]any{"id": "tests", "key": "tests", "x": 15, "y": 130, "width": 118, "height": 20, "font": "Amiri", "fontSize": 14, "alignment": "right", "rtl": true, "visible": true})
 	for _, position := range []string{"before_medicines", "after_instructions"} {
 		edited["prescriptionStyle"].(map[string]any)["tests"].(map[string]any)["position"] = position
@@ -50,7 +50,7 @@ func TestPrescriptionTemplateRequestedTestEditsPersistAfterReload(t *testing.T) 
 			}
 			found = true
 			style := row.Body["prescriptionStyle"].(map[string]any)["tests"].(map[string]any)
-			if row.Status != "draft" || row.Name != "Edited prescription" || style["position"] != position || style["title"] != "Requested investigations" || style["spacing"] != float64(6) || style["showInstructions"] != true {
+			if row.Status != "draft" || row.Name != "Edited prescription" || style["position"] != position || style["title"] != "Requested investigations" || style["spacing"] != float64(6) || style["showInstructions"] != true || style["testsPerRow"] != float64(2) || style["nameLanguage"] != "en" {
 				t.Fatalf("saved test formatting was not retained: %+v", row)
 			}
 			fields := row.Body["fields"].([]any)

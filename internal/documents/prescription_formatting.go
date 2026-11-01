@@ -56,6 +56,7 @@ type PrescriptionMedicine struct {
 	Schedule     string `json:"schedule,omitempty"`
 	Duration     string `json:"duration,omitempty"`
 	Instructions string `json:"instructions,omitempty"`
+	RowLayout    string `json:"rowLayout,omitempty"`
 	// Catalog identities are retained by the clinical editor, not interpreted by printing.
 	MedicineID string `json:"medicineId,omitempty"`
 	DoseID     string `json:"doseId,omitempty"`
@@ -69,6 +70,12 @@ func (m *PrescriptionMedicine) UnmarshalJSON(data []byte) error {
 	type displayFields PrescriptionMedicine
 	var fields displayFields
 	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if err := validatePrescriptionRowLayoutJSON(data); err != nil {
+		return err
+	}
+	if err := validatePrescriptionRowLayout(fields.RowLayout); err != nil {
 		return err
 	}
 	*m = PrescriptionMedicine(fields)
@@ -204,30 +211,43 @@ func shapeMedicines(field Field, style PrescriptionStyle, items []PrescriptionMe
 	if len(items) > 250 {
 		return nil, fmt.Errorf("too many medicine items")
 	}
-	var out []drawnLine
-	y := field.Y
+	modes := make([]string, len(items))
 	for i, m := range items {
 		if strings.TrimSpace(m.name()) == "" {
 			return nil, fmt.Errorf("medicine name required")
 		}
-		text := formattedMedicineText(style, m, i)
-		f := field
-		f.directionPrefix = medicineMarkerPrefix(style, i)
-		f.Y = y
-		f.Height = field.Y + field.Height - y
-		if f.Height <= 0 {
-			return nil, fmt.Errorf("medicine content overflows")
+		modes[i] = m.RowLayout
+	}
+	rows, err := prescriptionItemRows(modes, 1)
+	if err != nil {
+		return nil, err
+	}
+	var out []drawnLine
+	y := field.Y
+	for rowIndex, row := range rows {
+		bottom := y
+		width := (field.Width - float64(row.Columns-1)*prescriptionColumnGap) / float64(row.Columns)
+		for column, i := range row.Items {
+			if field.RTL {
+				column = row.Columns - 1 - column
+			}
+			f := field
+			f.directionPrefix = medicineMarkerPrefix(style, i)
+			f.X, f.Y, f.Width, f.Height = field.X+float64(column)*(width+prescriptionColumnGap), y, width, field.Y+field.Height-y
+			if f.Height <= 0 {
+				return nil, fmt.Errorf("medicine content overflows")
+			}
+			lines, err := shapeField(f, formattedMedicineText(style, items[i], i), paperHeight)
+			if err != nil {
+				return nil, err
+			}
+			if len(lines) == 0 {
+				return nil, fmt.Errorf("empty medicine content")
+			}
+			out = append(out, lines...)
+			bottom = max(bottom, lines[len(lines)-1].Bottom)
 		}
-		lines, err := shapeField(f, text, paperHeight)
-		if err != nil {
-			return nil, err
-		}
-		if len(lines) == 0 {
-			return nil, fmt.Errorf("empty medicine content")
-		}
-		out = append(out, lines...)
-		bottom := lines[len(lines)-1].Bottom
-		if i+1 < len(items) {
+		if rowIndex+1 < len(rows) {
 			if style.Separator != "" && style.Separator != "none" {
 				sy := bottom + style.MedicineSpacing/2
 				if sy+.1 > field.Y+field.Height {

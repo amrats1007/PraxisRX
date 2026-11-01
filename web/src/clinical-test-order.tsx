@@ -221,7 +221,11 @@ export function ClinicalTestOrder({
         testAttachments.hasPendingFiles &&
         !can("results.capture") &&
         !can("clinical.write") && (
-          <button type="button" onClick={testAttachments.clear}>
+          <button
+            data-action="delete"
+            type="button"
+            onClick={testAttachments.clear}
+          >
             {ar ? "إزالة المرفقات المحددة" : "Remove selected attachments"}
           </button>
         )}
@@ -318,13 +322,10 @@ export function ClinicalTestOrder({
           >
             <div className="clinical-saved-test-value">
               {preview}
-              {!savedResult &&
-                (compact
-                  ? !capture && testAttachments.list
-                  : canReadAttachments && attachments)}
+              {!savedResult && !compact && canReadAttachments && attachments}
               {resultForm}
             </div>
-            {savedResult && canReadAttachments && (
+            {(savedResult || (compact && !capture)) && canReadAttachments && (
               <section
                 className="clinical-saved-test-attachments"
                 aria-label={ar ? "مرفقات الفحص" : "Test attachments"}

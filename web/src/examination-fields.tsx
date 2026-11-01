@@ -103,7 +103,7 @@ export function ExaminationInput({
             disabled={disabled}
             onChange={(e) => onChange(e.target.checked)}
           />
-          {title}
+          <span>{title}</span>
         </label>
         {help && <small className="muted">{help}</small>}
       </div>

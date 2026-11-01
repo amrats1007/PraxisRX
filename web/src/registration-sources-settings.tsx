@@ -94,11 +94,6 @@ export function RegistrationSourcesSettings({
           {ar ? "المصادر" : "Sources"}: <strong>{draft.sources.length}</strong>
         </span>
       </AdministrationSummary>
-      <p className="registration-sources-description">
-        {ar
-          ? "حدّد الخيارات المتاحة للاستقبال ومصدر التسجيل والحجز الافتراضي. تعطيل مصدر يُخفيه من الاختيارات الجديدة ويحتفظ به في الزيارات السابقة."
-          : "Manage reception choices and defaults. Disabled sources remain on existing visits and are hidden from new selections."}
-      </p>
       {(stale || readError) && (
         <p role="alert" className="callout">
           {readError ||
@@ -201,6 +196,11 @@ export function RegistrationSourcesSettings({
         <AdministrationSection
           className="registration-sources-list wide administration-settings-collection"
           title={ar ? "المصادر المتاحة" : "Available sources"}
+          description={
+            ar
+              ? "حدّد الخيارات المتاحة للاستقبال ومصدر التسجيل والحجز الافتراضي. تعطيل مصدر يُخفيه من الاختيارات الجديدة ويحتفظ به في الزيارات السابقة."
+              : "Manage reception choices and defaults. Disabled sources remain on existing visits and are hidden from new selections."
+          }
           actions={<span className="muted">{draft.sources.length}</span>}
         >
           {draft.sources.map((source, index) => {
@@ -296,6 +296,7 @@ export function RegistrationSourcesSettings({
                   </button>
                   {!existing && (
                     <button
+                      data-action="delete"
                       type="button"
                       aria-label={
                         ar ? "حذف المصدر الجديد" : "Remove new source"

@@ -178,7 +178,7 @@ export function systemRolePermissionGroups(
       const applications = (workspace.applications || [])
         .filter((app) => app.id !== "chat")
         .map((app) => {
-          const title = `${ar ? "تطبيق " : ""}${applicationTitle(app.id)}`;
+          const title = applicationTitle(app.id);
           return {
             id: app.id,
             title,

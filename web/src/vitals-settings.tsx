@@ -588,6 +588,7 @@ export function VitalsSettings({
               </label>
               {removable && (
                 <button
+                  data-action="delete"
                   type="button"
                   disabled={unavailable}
                   aria-label={ar ? "حذف الخيار" : "Delete option"}
@@ -891,6 +892,7 @@ export function VitalsSettings({
                 <h2>{ar ? "تفاصيل القياس" : "Measurement details"}</h2>
                 {selected && (isNew ? canAdd : canDelete) && (
                   <button
+                    data-action="delete"
                     type="button"
                     className="vitals-settings-delete"
                     disabled={unavailable}
@@ -1087,6 +1089,7 @@ export function VitalsSettings({
                             </h4>
                             {(!oldField ? canAdd : canDelete) && (
                               <button
+                                data-action="delete"
                                 type="button"
                                 className="vitals-settings-delete"
                                 disabled={!linkRemovable}

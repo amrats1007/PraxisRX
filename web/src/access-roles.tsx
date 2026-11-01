@@ -1,5 +1,13 @@
 import { useId, useState } from "react";
-import { Plus, ShieldCheck, Stethoscope, UserRound, Users } from "lucide-react";
+import {
+  ChevronRight,
+  LockKeyhole,
+  Plus,
+  ShieldCheck,
+  Stethoscope,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { type Row } from "./api";
 import { hasOperation } from "./permissions";
 import { useApplicationMutation } from "./application-access";
@@ -63,7 +71,7 @@ export function AccessRoles() {
   const { actor, lang } = useApp();
   const ar = lang === "ar";
   const resource = useResource<SystemRole[]>("/staff/system-roles");
-  const [selectedId, setSelectedId] = useState<SystemRole["id"]>("doctor");
+  const [selectedId, setSelectedId] = useState<SystemRole["id"] | null>(null);
   const [creating, setCreating] = useState(false);
   const mutable = useApplicationMutation("roles");
   const canCreate =
@@ -74,7 +82,7 @@ export function AccessRoles() {
   const rank = (role: SystemRole) =>
     roleOrder.includes(role.id) ? roleOrder.indexOf(role.id) : roleOrder.length;
   const roles = [...(resource.data || [])].sort((a, b) => rank(a) - rank(b));
-  const selected = roles.find((role) => role.id === selectedId) || roles[0];
+  const selected = roles.find((role) => role.id === selectedId);
   const saved = async (id?: string) => {
     if (id) setSelectedId(id);
     setCreating(false);
@@ -85,7 +93,7 @@ export function AccessRoles() {
       <AdministrationEditorLayout
         className="system-roles"
         navigation={
-          <Card title={ar ? "أدوار النظام" : "System roles"}>
+          <Card className="system-role-sidebar">
             <div
               className="system-role-navigation"
               role="group"
@@ -107,8 +115,10 @@ export function AccessRoles() {
                       setCreating(false);
                     }}
                   >
-                    <Icon size={22} aria-hidden="true" />
-                    <span>
+                    <span className="system-role-navigation-icon">
+                      <Icon size={22} aria-hidden="true" />
+                    </span>
+                    <span className="system-role-navigation-copy">
                       <strong>{name}</strong>
                       <small>
                         {
@@ -117,6 +127,11 @@ export function AccessRoles() {
                         }
                       </small>
                     </span>
+                    <ChevronRight
+                      className="system-role-navigation-chevron"
+                      size={17}
+                      aria-hidden="true"
+                    />
                   </button>
                 );
               })}
@@ -179,6 +194,8 @@ function RoleDetails({
   );
   const [formKey, setFormKey] = useState(0);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [permissionToolbar, setPermissionToolbar] =
+    useState<HTMLDivElement | null>(null);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -200,6 +217,8 @@ function RoleDetails({
         },
   );
   const guardian = role.id === "guardian";
+  const RoleIcon =
+    roleIcons[(role.baseRole || role.id) as keyof typeof roleIcons] || Users;
   const protectedRole = role.id === "admin" || guardian || role.protected;
   const inUse = role.inUse ?? role.assignedAccounts.length > 0;
   const canDelete =
@@ -217,17 +236,25 @@ function RoleDetails({
         onScopeChange={setApplicationScopes}
         guardian={guardian}
         disabled={fixedRole}
+        toolbarTarget={permissionToolbar}
       />
     </div>
   );
   return (
     <Card
       className="system-role-details"
-      title={`${ar ? "صلاحيات الدور" : "Role permissions"}: ${ar ? role.nameAr : role.nameEn}`}
+      title={
+        <span className="system-role-heading">
+          <span className="system-role-heading-icon" aria-hidden="true">
+            <RoleIcon size={24} />
+          </span>
+          <span>{`${ar ? "صلاحيات الدور" : "Role permissions"}: ${ar ? role.nameAr : role.nameEn}`}</span>
+        </span>
+      }
       aside={
         <ActionButton
           action="open"
-          iconOnly
+          className="system-role-accounts-button"
           icon={<Users size={20} aria-hidden="true" />}
           type="button"
           aria-label={accountsLabel}
@@ -239,9 +266,48 @@ function RoleDetails({
             event.currentTarget.focus({ preventScroll: true });
             setAccountsOpen(true);
           }}
-        />
+        >
+          <span>{accountsLabel}</span>
+          <span className="system-role-account-count" aria-hidden="true">
+            {role.assignedAccounts.length}
+          </span>
+        </ActionButton>
       }
     >
+      <div className="system-role-context" data-fixed={fixedRole}>
+        <span className="system-role-kind">
+          {fixedRole ? (
+            <LockKeyhole size={15} aria-hidden="true" />
+          ) : (
+            <ShieldCheck size={15} aria-hidden="true" />
+          )}
+          {fixedRole
+            ? ar
+              ? "دور ثابت"
+              : "Fixed role"
+            : roleOrder.includes(role.id)
+              ? ar
+                ? "دور أساسي"
+                : "Built-in role"
+              : ar
+                ? "دور مخصص"
+                : "Custom role"}
+        </span>
+        <p>
+          {guardian
+            ? ar
+              ? "صلاحيات ثابتة للاطلاع على بيانات الأطفال المرتبطين بالحساب."
+              : "Fixed read-only access to children linked to the account."
+            : fixedRole
+              ? ar
+                ? "صلاحيات ثابتة بأعلى مستوى متاح لكل تطبيق."
+                : "Fixed permissions at the highest available level for each application."
+              : ar
+                ? "حدد التطبيقات المتاحة ومستوى الوصول داخل كل مساحة عمل."
+                : "Choose available applications and access levels in each workspace."}
+        </p>
+      </div>
+      <div ref={setPermissionToolbar} />
       {accountsOpen && (
         <Modal
           id={accountsDialogId}
@@ -348,7 +414,7 @@ function RoleDetails({
           actionsTarget={actionsTarget}
           minimumLevel={5}
           disabled={!lock.writable || inUse}
-          submitLabel={ar ? "حذف الدور" : "Delete role"}
+          submitLabel={ar ? "حذف" : "Delete"}
           onSubmit={async () => {
             await accessCommand(
               role.applications,
@@ -391,7 +457,13 @@ function NewRole({
   const [scopes, setScopes] = useState(() => seedApplicationScopes({}));
   return (
     <Card title={ar ? "دور جديد" : "New role"} className="system-role-details">
+      <p className="system-role-intro">
+        {ar
+          ? "حدد اسم الدور ومساحة العمل، ثم اختر التطبيقات وصلاحياتها."
+          : "Name the role and choose a workspace, then set its applications and permissions."}
+      </p>
       <CommandForm
+        submitAction="save"
         reset={false}
         minimumLevel={2}
         submitLabel={ar ? "إضافة الدور" : "Add role"}
@@ -449,9 +521,9 @@ function NewRole({
           />
         </div>
       </CommandForm>
-      <button type="button" onClick={onCancel}>
+      <ActionButton action="cancel" type="button" onClick={onCancel}>
         {ar ? "إلغاء" : "Cancel"}
-      </button>
+      </ActionButton>
     </Card>
   );
 }

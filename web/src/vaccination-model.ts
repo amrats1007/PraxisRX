@@ -124,11 +124,11 @@ export function vaccinationStatusLabel(
   today: string,
   ar: boolean,
 ): string {
-  if (entry.record) return ar ? "مسجّلة" : "Recorded";
-  if (entry.current) return ar ? "مناسبة للعمر الحالي" : "Current age stage";
+  if (entry.record) return ar ? "مسجل" : "Recorded";
+  if (entry.current) return ar ? "مناسب للعمر الحالي" : "Current age stage";
   if (entry.targetDate && today && entry.targetDate > today)
     return ar ? "قادمة" : "Upcoming";
-  return ar ? "غير مسجّلة" : "Unrecorded";
+  return ar ? "غير مسجل" : "Unrecorded";
 }
 export function vaccinationLocation(
   record: Row | undefined,

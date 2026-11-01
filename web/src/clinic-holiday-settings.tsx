@@ -446,6 +446,7 @@ export function ClinicHolidaySettings({
                         {entry.name || (ar ? "أجازة جديدة" : "New holiday")}
                       </strong>
                       <button
+                        data-action="delete"
                         type="button"
                         className="holiday-delete"
                         disabled={existing ? !canDelete : !canAdd}

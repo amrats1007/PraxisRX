@@ -151,6 +151,7 @@ export function SetupVisitTypeEditor({
               <h3>{title}</h3>
               {index > 0 && (
                 <button
+                  data-action="delete"
                   type="button"
                   className="setup-visit-type-remove"
                   aria-label={ar ? "حذف نوع الزيارة" : "Remove visit type"}

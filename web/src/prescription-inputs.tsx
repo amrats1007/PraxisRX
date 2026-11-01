@@ -4,15 +4,18 @@ import { Pill, Pipette, Trash2 } from "lucide-react";
 import { type Row } from "./api";
 import { useApp } from "./ui";
 import { medicineName, medicineDoseText } from "./prescription-labels";
+import { PrescriptionRowChoice } from "./prescription-print-options";
 
 export function MedicineDosePicker({
   all,
   medicines,
   onChange,
+  showPrintOptions = false,
 }: {
   all: Row[];
   medicines: Row[];
   onChange: (next: Row[]) => void;
+  showPrintOptions?: boolean;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
@@ -118,7 +121,28 @@ export function MedicineDosePicker({
               </span>
               <bdi>{medicineDoseText(m, lang)}</bdi>
             </p>
+            {showPrintOptions && (
+              <PrescriptionRowChoice
+                itemName={label(m)}
+                value={m.rowLayout}
+                withPreviousDisabled={
+                  i === 0 || medicines[i - 1].rowLayout === "alone"
+                }
+                onChange={(rowLayout) =>
+                  onChange(
+                    medicines.map((medicine, index) => {
+                      if (index !== i) return medicine;
+                      const next = { ...medicine };
+                      if (rowLayout) next.rowLayout = rowLayout;
+                      else delete next.rowLayout;
+                      return next;
+                    }),
+                  )
+                }
+              />
+            )}
             <button
+              data-action="delete"
               type="button"
               aria-label={(ar ? "حذف " : "Remove ") + label(m)}
               onClick={() => onChange(medicines.filter((_, j) => j !== i))}

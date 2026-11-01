@@ -1410,17 +1410,16 @@ for (const lang of ["ar", "en"] as const)
       "value",
       "other",
     );
-    const search = page.getByLabel(ar ? "البحث في القائمة" : "Search catalog", {
-      exact: true,
-    });
+    const search = page.getByLabel(
+      ar ? "البحث في الفحوصات" : "Search investigations",
+      {
+        exact: true,
+      },
+    );
     await search.fill("OLD-CBC");
-    await expect(
-      page.locator(".administration-catalog-entries > div:not([hidden])"),
-    ).toHaveCount(0);
+    await expect(page.locator(".investigation-select")).toHaveCount(0);
     await search.fill("وظائف القلب");
-    await expect(
-      page.locator(".administration-catalog-entry:visible"),
-    ).toHaveCount(1);
+    await expect(page.locator(".investigation-select")).toHaveCount(1);
     await search.clear();
     expect(
       await page.evaluate(
@@ -1464,7 +1463,7 @@ for (const lang of ["ar", "en"] as const)
     f.settings._versions.clinicalMasterData = 2;
     const retained = structuredClone(f.settings.clinicalMasterData);
     await page.goto("/staff/admin/investigations");
-    const entry = page.locator(".administration-catalog-entry").first();
+    const entry = page.locator(".investigation-details");
     const category = entry.getByLabel(ar ? "الفئة" : "Category", {
       exact: true,
     });
@@ -1544,10 +1543,15 @@ for (const lang of ["ar", "en"] as const)
       "value",
       "other",
     );
+    await page
+      .getByRole("button", {
+        name: ar ? "فحص قديم" : "Legacy test",
+        exact: true,
+      })
+      .click();
     await expect(
       page
-        .locator(".administration-catalog-entry")
-        .last()
+        .locator(".investigation-details")
         .getByLabel(ar ? "الفئة" : "Category", { exact: true })
         .locator("option")
         .filter({ hasText: custom }),

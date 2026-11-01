@@ -278,9 +278,7 @@
   margin: 0;
 }
 @media (min-width: 900px) {
-  .clinical-saved-test-layout[data-saved-result="true"]:has(
-      > .clinical-saved-test-attachments
-    ) {
+  .clinical-saved-test-layout:has(> .clinical-saved-test-attachments) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
@@ -289,6 +287,14 @@
   .clinical-test-result-form:not([data-edit-locked="true"])
 ) {
   grid-template-columns: minmax(0, 1fr);
+}
+.clinical-saved-test-layout:has(
+    .clinical-test-result-form:not([data-edit-locked="true"])
+  )
+  > .clinical-saved-test-attachments:has(
+    > .clinical-saved-test-attachment-content > [data-empty-value="true"]
+  ) {
+  display: none;
 }
 .clinical-saved-test-value:has(
     > .clinical-test-result-form:not([data-edit-locked="true"])

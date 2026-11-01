@@ -326,6 +326,9 @@ async function fixture(
             status: "saved",
             version: 1,
             sourceId: old?.id,
+            createdBy: "vaccination-recorder",
+            createdByName: "مسجّل التطعيم",
+            createdByNameEn: "Vaccination recorder",
             createdAt: "2026-10-17T07:31:00Z",
             body: JSON.stringify({
               fields,
@@ -617,7 +620,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(popup.locator("tbody tr").first()).toContainText("01/09/2026");
     await expect(popup.locator("tbody tr").first()).toContainText("Brand <B>");
     await expect(popup.locator("tbody tr").first()).toContainText("LOT&001");
-    await expect(popup.locator("tbody tr").first()).toContainText(
+    await expect(popup.locator("tbody tr").first()).not.toContainText(
       ar ? "تم أخذ التطعيم بالعيادة" : "Taken in the clinic",
     );
     const outsideDetails = popup.locator('tr[data-dose-id="six-b"] td').last();
@@ -1804,6 +1807,7 @@ for (const lang of ["ar", "en"] as const) {
     Object.assign(f.settings.clinicalMasterData.vaccinationSchedule.rows[1], {
       doseAmount: 5,
       doseUnit: "mg",
+      site: ar ? "الفخذ الأيسر" : "Left thigh",
       notes: doseNotes,
     });
     await f.openClinical();
@@ -1939,6 +1943,67 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.getByRole("dialog")).toContainText(
       "Recorded clinic notes\nSecond notes line",
     );
+    const doseDetails = dialog.getByRole("region", {
+      name: ar ? "بيانات الجرعة" : "Dose details",
+      exact: true,
+    });
+    await expect(
+      doseDetails.getByText(ar ? "أولى" : "First", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      doseDetails.getByText(ar ? "5 مليجرام" : "5 mg", { exact: true }),
+    ).toBeVisible();
+    await expect(dialog.locator(".vaccination-record-summary dl")).toHaveCount(
+      0,
+    );
+    const administration = dialog.getByRole("region", {
+      name: ar ? "بيانات الإعطاء" : "Administration details",
+      exact: true,
+    });
+    await expect(
+      administration.locator('[data-field-id="administeredDate"]'),
+    ).toHaveCount(0);
+    for (const section of [doseDetails, administration]) {
+      await expect(
+        section.locator(".clinical-summary-vaccination-details > dl"),
+      ).toHaveCount(1);
+      for (const field of await section.locator("dl > div").all()) {
+        await expect(field).toHaveCSS("border-top-width", "0px");
+        await expect(field.locator("dd")).toHaveCSS("border-top-width", "1px");
+        await expect(field.locator("dt")).toHaveCSS("border-top-width", "0px");
+      }
+    }
+    await expect(
+      dialog.getByText(ar ? "مسجّل" : "Recorded", { exact: true }),
+    ).toHaveCount(0);
+    await expect(dialog.locator('[data-field-id="dose.site"] dd')).toHaveText(
+      ar ? "الفخذ الأيسر" : "Left thigh",
+    );
+    await expect(dialog.locator('[data-field-id="dose.notes"] dd')).toHaveText(
+      doseNotes,
+    );
+    await expect(
+      dialog.locator('[data-field-id="dose.targetAge"] dd'),
+    ).toHaveText(ar ? "42 يوم" : "42 days");
+    await expect(
+      dialog.locator('[data-field-id="dose.targetDate"] dd'),
+    ).toHaveText("12/10/2026");
+    const footer = dialog.locator(":scope > .vaccination-record-footer");
+    const recorder = footer.locator(".vaccination-record-recorder");
+    const timestamp = footer.locator(".vaccination-record-timestamp");
+    await expect(recorder).toHaveText(
+      ar ? "بواسطة: مسجّل التطعيم" : "by: Vaccination recorder",
+    );
+    await expect(footer.locator("p")).toHaveCount(1);
+    await expect(footer).toHaveText(
+      ar
+        ? "إضافة/تعديل: 17/10/2026 10:31 ص، بواسطة: مسجّل التطعيم."
+        : "Added/updated: 17/10/2026 10:31, by: Vaccination recorder.",
+    );
+    await expect(timestamp.locator("time")).toHaveAttribute(
+      "datetime",
+      "2026-10-17T07:31:00Z",
+    );
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       const recorded = page.getByRole("dialog");
@@ -1956,6 +2021,8 @@ for (const lang of ["ar", "en"] as const) {
       expect(
         await recorded.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
+      await expect(recorder).toBeVisible();
+      await expect(timestamp).toBeVisible();
       await recorded.screenshot({
         path: test.info().outputPath(`recorded-clinic-${lang}-${width}.png`),
       });
@@ -2081,6 +2148,22 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       }),
     ).toHaveCount(0);
+    const recordedDetails = page.getByRole("dialog");
+    await expect(
+      recordedDetails.getByText(ar ? "مسجّل" : "Recorded", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      recordedDetails.locator('[data-field-id="dose.site"] dd'),
+    ).toHaveText("—");
+    await expect(
+      recordedDetails.locator('[data-field-id="dose.notes"] dd'),
+    ).toHaveText("—");
+    await expect(
+      recordedDetails.locator('[data-field-id="dose.targetAge"] dd'),
+    ).toHaveText(ar ? "42 يوم" : "42 days");
+    await expect(
+      recordedDetails.locator('[data-field-id="dose.targetDate"] dd'),
+    ).toHaveText("12/10/2026");
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       const recorded = page.getByRole("dialog");
@@ -2114,6 +2197,9 @@ for (const lang of ["ar", "en"] as const)
       ar = lang === "ar";
     const snapshot = {
       ...f.settings.clinicalMasterData.vaccinationSchedule.rows[1],
+      targetAge: { years: 0, months: 3, days: 0 },
+      site: ar ? "الفخذ الأيمن" : "Right thigh",
+      notes: "Saved dose notes\nSecond dose note",
     };
     f.records.push(
       {
@@ -2176,11 +2262,34 @@ for (const lang of ["ar", "en"] as const)
           doseUnit: "drop",
         },
       },
+      {
+        id: "legacy-field-vaccination",
+        patientId: "p1",
+        kind: "vaccination_history",
+        status: "saved",
+        body: {
+          scheduleDoseId: "six-b",
+          fields: [
+            {
+              id: "vaccineName",
+              type: "text",
+              nameAr: "التطعيم",
+              nameEn: "Vaccine",
+            },
+          ],
+          answers: { vaccineName: "Retained recorded name" },
+        },
+      },
     );
     f.settings.clinicalMasterData.vaccinationSchedule.rows[1].nameAr =
       "اسم لاحق";
     f.settings.clinicalMasterData.vaccinationSchedule.rows[1].nameEn =
       "Later renamed vaccine";
+    Object.assign(f.settings.clinicalMasterData.vaccinationSchedule.rows[1], {
+      targetAge: { years: 0, months: 6, days: 0 },
+      site: "Later site",
+      notes: "Later dose notes",
+    });
     await f.openClinical();
     const trigger = page
       .locator('tr[data-dose-id="six-a"]')
@@ -2197,8 +2306,31 @@ for (const lang of ["ar", "en"] as const)
       dialog.getByText(ar ? "0 ملليلتر" : "0 ml", { exact: true }),
     ).toBeVisible();
     await expect(
+      dialog.getByText(ar ? "مسجّل" : "Recorded", { exact: true }),
+    ).toHaveCount(0);
+    await expect(dialog.locator('[data-field-id="dose.site"] dt')).toHaveText(
+      ar ? "مكان الجرعة" : "Dose site",
+    );
+    await expect(dialog.locator('[data-field-id="dose.site"] dd')).toHaveText(
+      ar ? "الفخذ الأيمن" : "Right thigh",
+    );
+    await expect(dialog.locator('[data-field-id="dose.notes"] dt')).toHaveText(
+      ar ? "ملاحظات الجرعة" : "Dose notes",
+    );
+    await expect(dialog.locator('[data-field-id="dose.notes"] dd')).toHaveText(
+      "Saved dose notes\nSecond dose note",
+    );
+    await expect(
+      dialog.locator('[data-field-id="dose.targetAge"] dd'),
+    ).toHaveText(ar ? "3 شهور" : "3 months");
+    await expect(
+      dialog.locator('[data-field-id="dose.targetDate"] dd'),
+    ).toHaveText("30/11/2026");
+    await expect(dialog).not.toContainText("Later site");
+    await expect(dialog).not.toContainText("Later dose notes");
+    await expect(
       dialog.locator('[data-field-id="administeredDate"] dd'),
-    ).toHaveText("03/09/2026");
+    ).toHaveCount(0);
     await expect(dialog.locator('[data-field-id="reviewed"] dd')).toHaveText(
       ar ? "لا" : "No",
     );
@@ -2217,9 +2349,38 @@ for (const lang of ["ar", "en"] as const)
       .click();
     await expect(dialog).toContainText("Legacy retained vaccine");
     await expect(dialog).toContainText("Retained legacy notes");
+    await expect(dialog.locator(".vaccination-record-recorder bdi")).toHaveText(
+      "—",
+    );
     await expect(dialog.locator('[data-record-field="doseUnit"] p')).toHaveText(
       ar ? "نقطة" : "drop",
     );
+    await expect(dialog.locator('[data-field-id="dose.site"] dd')).toHaveText(
+      "—",
+    );
+    await expect(dialog.locator('[data-field-id="dose.notes"] dd')).toHaveText(
+      "—",
+    );
+    await expect(
+      dialog.locator('[data-field-id="dose.targetAge"] dd'),
+    ).toHaveText(ar ? "عند الولادة" : "At birth");
+    await expect(
+      dialog.locator('[data-field-id="dose.targetDate"] dd'),
+    ).toHaveText("31/08/2026");
+    await page.keyboard.press("Escape");
+    await page
+      .locator('tr[data-dose-id="six-b"]')
+      .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("heading", {
+        name: "Retained recorded name",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      dialog.locator('[data-field-id="dose.targetDate"] dd'),
+    ).toHaveText("12/10/2026");
     expect(f.writes).toHaveLength(0);
   });
 

@@ -82,9 +82,7 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
         ? [
             location === "outside"
               ? text("تم أخذ التطعيم خارج العيادة", "Taken outside the clinic")
-              : location === "clinic"
-                ? text("تم أخذ التطعيم بالعيادة", "Taken in the clinic")
-                : "",
+              : "",
             location === "outside"
               ? ""
               : `${text("تاريخ الإعطاء", "Given on")}: ${typeof administered === "string" ? fileDate(administered) : "—"}`,

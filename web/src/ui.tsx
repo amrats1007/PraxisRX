@@ -35,6 +35,7 @@ import {
 import { PageHeadingTitleContext } from "./page-heading";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useAdministrationDesign } from "./administration-design";
+import type { PrescriptionTestPrintOverrides } from "./prescription-print-options";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
   mutationApplication,
@@ -46,6 +47,7 @@ export type ClinicalDraft = {
   fields: Record<string, string>;
   medicines: Row[];
   selectedTestOrderIds?: string[];
+  testPrintOverrides?: PrescriptionTestPrintOverrides;
 };
 type Context = {
   lang: Lang;
@@ -685,6 +687,7 @@ export function CommandForm({
   draft,
   onDraft,
   onCancel,
+  showCancel = false,
   cancelDisabled = false,
   onEditingChange,
   submitHint,
@@ -711,6 +714,7 @@ export function CommandForm({
   draft?: Record<string, string>;
   onDraft?: (fields: Record<string, string>) => void;
   onCancel?: () => void;
+  showCancel?: boolean;
   cancelDisabled?: boolean;
   onEditingChange?: (editing: boolean) => void;
   submitHint?: ReactNode;
@@ -871,7 +875,7 @@ export function CommandForm({
             {submitLabel || t("save")}
           </ActionButton>
         )}
-        {saved && !closed && !edit.locked && (
+        {(saved || showCancel) && !closed && !edit.locked && (
           <ActionButton
             action="cancel"
             type="button"
@@ -958,6 +962,11 @@ export function Action({
   return (
     <button
       className={className}
+      data-action={
+        method === "DELETE" || /\/(?:remove|delete)$/.test(path)
+          ? "delete"
+          : undefined
+      }
       disabled={busy || !online || disabled}
       onClick={async () => {
         setBusy(true);

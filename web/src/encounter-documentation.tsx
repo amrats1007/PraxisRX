@@ -356,6 +356,7 @@ function EncounterEditor({
                   />
                 </label>
                 <button
+                  data-action="delete"
                   type="button"
                   className="encounter-remove"
                   aria-label={`${ar ? "حذف البند" : "Remove item"} ${index + 1}`}

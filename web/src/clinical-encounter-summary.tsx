@@ -5,12 +5,8 @@ import { parse, type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
-import {
-  ClinicalSummaryHistory,
-  useSummaryHistoryScan,
-} from "./clinical-summary-history";
+import { useSummaryHistoryScan } from "./clinical-summary-history";
 import { currentSummaryRecords } from "./clinical-summary-history-model";
-import { EncounterRecordBody } from "./encounter-record-body";
 import { diagnosisTypeLabel } from "./diagnosis-display";
 
 export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
@@ -143,32 +139,6 @@ function EncounterSummaryCard({
                     ? "clinicalPatientDiagnosis"
                     : "clinicalPatientTreatmentPlan",
                 )
-              }
-              actions={
-                <ClinicalSummaryHistory
-                  titleIcon={<Icon size={22} aria-hidden="true" />}
-                  label={
-                    diagnosis
-                      ? ar
-                        ? "كل التشخيصات"
-                        : "All diagnoses"
-                      : ar
-                        ? "كل خطط العلاج"
-                        : "All treatment plans"
-                  }
-                  entries={entries}
-                  resource={records}
-                  dateOf={(record) => record.createdAt || ""}
-                  renderEntry={(record) =>
-                    diagnosis ? (
-                      <EncounterRecordBody record={record} />
-                    ) : (
-                      <p className="preserve-lines">
-                        {parse(record.body)?.instructions || "—"}
-                      </p>
-                    )
-                  }
-                />
               }
             />
           </State>

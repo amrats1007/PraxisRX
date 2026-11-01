@@ -80,6 +80,39 @@
   display: inline;
   margin: 0;
 }
+.clinical-details-content.clinical-history-test-dialog
+  .clinical-history-test-result {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:root .clinical-history-test-result .visit-result-heading {
+  min-height: 44px;
+  padding: 6px 10px;
+  gap: 8px;
+}
+.clinical-history-test-result .visit-result-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.clinical-details-content
+  .clinical-history-test-result
+  .visit-result-name
+  > h4 {
+  margin: 0;
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+}
+.clinical-history-test-result .visit-results-meta {
+  min-width: 0;
+  line-height: var(--line-label);
+}
+.clinical-history-test-result .visit-results-meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .clinical-history-test-saved-result {
   display: grid;
   gap: 12px;

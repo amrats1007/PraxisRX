@@ -156,7 +156,8 @@ async function fixture(page: Page, config: any = {}) {
               .map((m) => ({ ...m, doses: m.doses.filter((d) => d.enabled) })),
           },
         };
-      else if (path.endsWith("/records")) data = [];
+      else if (path.endsWith("/records") || path.endsWith("/test-orders"))
+        data = [];
       else throw new Error(`Unexpected API ${req.method()} ${path}`);
       return route.fulfill({ json: { data } });
     },
@@ -166,6 +167,163 @@ async function fixture(page: Page, config: any = {}) {
   await expect(page.locator(".medication-settings")).toBeVisible();
   return { settings, writes };
 }
+
+for (const lang of ["ar", "en"]) {
+  test(`${lang} one medicine and its doses can be edited and saved independently`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang });
+    const original = structuredClone(f.settings.clinicalMasterData);
+    const actions = page.locator(".medication-item-actions");
+    const englishName = page.getByLabel(
+      ar ? "الاسم بالإنجليزية" : "English name",
+      {
+        exact: true,
+      },
+    );
+    await expect(englishName).toBeDisabled();
+    await actions
+      .getByRole("button", {
+        name: ar ? "تعديل الدواء" : "Edit medicine",
+        exact: true,
+      })
+      .click();
+    await englishName.fill("Updated Alpha");
+    await page
+      .getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+        exact: true,
+      })
+      .fill("Updated dose");
+    await expect(page.locator(".medication-select").nth(1)).toBeDisabled();
+    await expect(
+      page
+        .locator(".medication-catalog-item .medication-order-controls button")
+        .nth(1),
+    ).toBeDisabled();
+    await expect(page.locator(".medication-add")).toBeDisabled();
+    await page.locator(".medication-definition").screenshot({
+      path: test.info().outputPath(`individual-medicine-${lang}-desktop.png`),
+    });
+    await actions
+      .getByRole("button", {
+        name: ar ? "حفظ الدواء" : "Save medicine",
+        exact: true,
+      })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(1);
+    expect(f.writes[0].version).toBe(4);
+    expect(f.writes[0].value.medications[0].nameEn).toBe("Updated Alpha");
+    expect(f.writes[0].value.medications[0].doses[0].nameEn).toBe(
+      "Updated dose",
+    );
+    expect(f.writes[0].value.medications.slice(1)).toEqual(
+      original.medications.slice(1),
+    );
+    expect(f.writes[0].value.diagnoses).toEqual(original.diagnoses);
+    await expect(englishName).toBeDisabled();
+
+    await page.locator(".medication-select").nth(1).click();
+    await actions
+      .getByRole("button", {
+        name: ar ? "تعديل الدواء" : "Edit medicine",
+        exact: true,
+      })
+      .click();
+    await englishName.fill("Updated Beta");
+    await actions
+      .getByRole("button", {
+        name: ar ? "حفظ الدواء" : "Save medicine",
+        exact: true,
+      })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(2);
+    expect(f.writes[1].version).toBe(5);
+    expect(f.writes[1].value.medications[0]).toEqual(
+      f.writes[0].value.medications[0],
+    );
+    expect(f.writes[1].value.medications[1].nameEn).toBe("Updated Beta");
+    expect(f.writes[1].value.medications[2]).toEqual(original.medications[2]);
+    await page.reload();
+    await page.addScriptTag({ content: code });
+    await page.locator(".medication-select").nth(1).click();
+    await expect(englishName).toHaveValue("Updated Beta");
+    await expect(englishName).toBeDisabled();
+  });
+
+  test(`${lang} cancelling an individual medicine edit restores its names and doses`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 390, height: 1000 });
+    const f = await fixture(page, { lang });
+    const actions = page.locator(".medication-item-actions");
+    await actions
+      .getByRole("button", {
+        name: ar ? "تعديل الدواء" : "Edit medicine",
+        exact: true,
+      })
+      .click();
+    const englishName = page.getByLabel(
+      ar ? "الاسم بالإنجليزية" : "English name",
+      {
+        exact: true,
+      },
+    );
+    await englishName.fill("Unsaved medicine");
+    await page
+      .getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+        exact: true,
+      })
+      .fill("Unsaved dose");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+    ).toBe(false);
+    await page.locator(".medication-definition").screenshot({
+      path: test.info().outputPath(`individual-medicine-${lang}-mobile.png`),
+    });
+    await actions
+      .getByRole("button", {
+        name: ar ? "إلغاء تعديل الدواء" : "Cancel medicine edit",
+        exact: true,
+      })
+      .click();
+    await expect(englishName).toHaveValue("Alpha medicine");
+    await expect(englishName).toBeDisabled();
+    await expect(
+      page.getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+        exact: true,
+      }),
+    ).toHaveValue("First dose");
+    await expect(page.locator(".medication-select").nth(1)).toBeEnabled();
+    expect(f.writes).toEqual([]);
+  });
+}
+
+test("an individual medicine save failure retains its draft for retry", async ({
+  page,
+}) => {
+  const f = await fixture(page, { failSave: true });
+  const actions = page.locator(".medication-item-actions");
+  await actions
+    .getByRole("button", { name: "Edit medicine", exact: true })
+    .click();
+  const name = page.getByLabel("English name", { exact: true });
+  await name.fill("Retry Alpha");
+  await actions
+    .getByRole("button", { name: "Save medicine", exact: true })
+    .click();
+  await expect(page.locator(".toast")).toContainText("Save unavailable");
+  await expect(name).toHaveValue("Retry Alpha");
+  await expect(name).toBeEnabled();
+  await actions
+    .getByRole("button", { name: "Save medicine", exact: true })
+    .click();
+  await expect.poll(() => f.writes.length).toBe(2);
+  expect(f.writes[1].value.medications[0].nameEn).toBe("Retry Alpha");
+});
 
 for (const lang of ["ar", "en"]) {
   test(`${lang} English medicine and dose names keep leading numbers in LTR order after saving`, async ({
@@ -371,6 +529,12 @@ for (const config of [
       .locator(".medication-order-controls button")
       .all())
       await expect(button).toBeDisabled();
+    const individualEdit = page.getByRole("button", {
+      name: "Edit medicine",
+      exact: true,
+    });
+    if ("online" in config) await expect(individualEdit).toBeDisabled();
+    else await expect(individualEdit).toHaveCount(0);
     expect(f.writes).toHaveLength(0);
   });
 

@@ -1131,14 +1131,9 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
   ];
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const schedule = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "أنواع الزيارات والأسعار",
-      exact: true,
-      level: 2,
-    }),
-  });
-  const rows = schedule.locator(".edit-row");
+  const schedule = page.locator(".visit-type-settings");
+  const rows = schedule.locator(".visit-type-select");
+  const details = schedule.locator(".visit-type-details");
   const readSettings = async () =>
     (await (await page.request.get("/api/v1/staff/settings")).json()).data;
   const saveSchedule = async () => {
@@ -1151,8 +1146,8 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
     const saved = await response;
     expect(saved.ok(), await saved.text()).toBeTruthy();
     await expect(
-      schedule.getByRole("button", { name: "حفظ", exact: true }),
-    ).toBeEnabled();
+      schedule.getByRole("button", { name: "تعديل", exact: true }),
+    ).toBeVisible();
   };
   try {
     await page.goto("/staff/admin/visit-types");
@@ -1160,15 +1155,16 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
     expect(original.schedule.visitTypes.map((type: any) => type.id)).toEqual(
       expect.arrayContaining(["e2e-examination", "e2e-journey"]),
     );
-    await rows
-      .first()
+    await schedule.getByRole("button", { name: "تعديل", exact: true }).click();
+    await details
       .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
       .fill("Renamed existing type " + nonce);
+    await saveSchedule();
     for (const [index, name] of newNames.entries()) {
       await schedule
-        .getByRole("button", { name: "إضافة نوع الزيارة", exact: true })
+        .getByRole("button", { name: "إضافة نوع زيارة", exact: true })
         .click();
-      const row = rows.nth(original.schedule.visitTypes.length + index);
+      const row = details;
       await row
         .getByLabel("اسم نوع الزيارة بالعربية", { exact: true })
         .fill(name);
@@ -1184,10 +1180,10 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
       await row
         .getByLabel("أجر الزيارة العاجلة (بالجنيه)", { exact: true })
         .fill("150");
+      await saveSchedule();
     }
     // Staff can save complete visit types without entering or editing an internal code.
     await expect(schedule.getByLabel("الرمز", { exact: true })).toHaveCount(0);
-    await saveSchedule();
     const saved = await readSettings();
     const savedTypes = saved.schedule.visitTypes;
     expect(
@@ -1210,12 +1206,12 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
     await page.reload();
     await expect(rows).toHaveCount(savedTypes.length);
     const renamed = "نوع زيارة تلقائي معدل " + nonce;
-    await rows
-      .nth(original.schedule.visitTypes.length)
+    await rows.nth(original.schedule.visitTypes.length).click();
+    await schedule.getByRole("button", { name: "تعديل", exact: true }).click();
+    await details
       .getByLabel("اسم نوع الزيارة بالعربية", { exact: true })
       .fill(renamed);
-    await rows
-      .nth(original.schedule.visitTypes.length)
+    await details
       .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
       .fill("Renamed automatic visit type " + nonce);
     await saveSchedule();

@@ -166,6 +166,7 @@ export function GrowthStandardsTable({
                   <td>
                     {canDeleteRow(row.id) && (
                       <button
+                        data-action="delete"
                         type="button"
                         className="quiet"
                         aria-label={ar ? "حذف الصف" : "Delete row"}

@@ -60,35 +60,6 @@
   margin: 10px 0 0;
   color: var(--muted);
 }
-.notification-panel .notification-panel-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-block: 10px;
-  border-block-end: 1px solid var(--border);
-}
-.notification-panel .notification-panel-actions > span {
-  font-size: var(--font-size-small);
-  color: var(--muted);
-}
-.notification-panel .notification-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 12px;
-}
-.notification-panel .notification-pagination span {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.notification-panel .notification-inline-error {
-  margin-block: 10px;
-  color: var(--danger);
-  font-size: var(--font-size-small);
-}
 .notification-alert-stack button:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;

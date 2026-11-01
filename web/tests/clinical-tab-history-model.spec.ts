@@ -10,6 +10,45 @@ import {
 
 const currentVisit = { id: "current", arrivedAt: "2026-10-20T09:00:00Z" };
 
+for (const tab of [
+  "visitIntake",
+  "growth",
+  "clinicalProfile",
+  "medicalExamination",
+  "diagnosis",
+  "treatmentPlan",
+  "prescription",
+  "vaccine",
+  "followup",
+  "test",
+])
+  test(`${tab} examination history includes previous visits without section data`, () => {
+    const entries = clinicalHistoryEntries({
+      tab,
+      currentVisit,
+      includeEmptyVisits: true,
+      visits: [
+        currentVisit,
+        { id: "empty", arrivedAt: "2026-10-19T09:00:00Z" },
+        { id: "older", arrivedAt: "2026-09-01T09:00:00Z" },
+        { id: "future", arrivedAt: "2026-10-21T09:00:00Z" },
+      ],
+      records: [
+        {
+          id: "late",
+          visitId: "older",
+          kind: "diagnosis",
+          createdAt: "2026-10-22T09:00:00Z",
+        },
+      ],
+    });
+    expect(entries.map((entry) => entry.visitId)).toEqual(["empty", "older"]);
+    expect(entries[0].records).toEqual([]);
+    expect(entries[1].records.map((row) => row.id)).toEqual(
+      tab === "diagnosis" ? ["late"] : [],
+    );
+  });
+
 test("measurement history excludes complaints, complaint-only visits and legacy complaint observations", () => {
   const visit = {
     id: "measurements",

@@ -12,6 +12,9 @@ func TestSetupAndSettingsRetainDailyVisitLimits(t *testing.T) {
 	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup-limits", body)
 	wantStatus(t, out, 200)
 	admin := responseClient(t, out)
+	if err := f.db.QueryRow("SELECT value FROM settings WHERE key='schedule'").Scan(&schedule); err != nil {
+		t.Fatal(err)
+	}
 	for _, stage := range []string{"setup", "settings"} {
 		if stage == "settings" {
 			out = f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "save-limits", `{"version":1,"value":`+schedule+`}`)

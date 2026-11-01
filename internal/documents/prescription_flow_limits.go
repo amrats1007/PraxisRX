@@ -69,6 +69,9 @@ func validateFlowTypography(l Layout, bottom float64) error {
 		field.X, field.Y, field.Width, field.Height = flow.StartX, flow.StartY, width, bottom-flow.StartY
 		if field.Key == "medicines" {
 			field.Width = (width - float64(flow.MedicinesPerRow-1)*prescriptionColumnGap) / float64(flow.MedicinesPerRow)
+		} else if field.Key == "tests" {
+			columns := l.testsStyle().columns()
+			field.Width = (width - float64(columns-1)*prescriptionColumnGap) / float64(columns)
 		}
 		if field.Height <= 0 {
 			return fmt.Errorf("prescription flow cannot fit a line")

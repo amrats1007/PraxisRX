@@ -175,8 +175,8 @@ export function WeeklyVisitCapacityEditor({
       <h3>{lang === "ar" ? "حدود الحجز اليومية" : "Daily booking limits"}</h3>
       <p className="muted small" id={helpId}>
         {lang === "ar"
-          ? "حدود يومية للزيارات العادية والعاجلة، إجمالاً ولكل نوع زيارة. الحقل الفارغ بلا حد؛ الصفر يمنع الحجز لهذه الفئة إلا عند تأكيد الموظف تجاوز الحد. يُطبّق إجمالي اليوم وحد نوع الزيارة معاً."
-          : "Daily limits for normal and urgent visits, in total and for each visit type. Blank means no limit; zero prevents booking for that category unless staff confirm an override. Daily totals and visit-type limits both apply."}
+          ? "حدود يومية للزيارات العادية والعاجلة، إجمالاً ولكل نوع زيارة. الحقل الفارغ بلا حد؛ الصفر يوقف حجز بوابة المريض لهذه الفئة. يظل الحجز بواسطة الموظفين متاحاً. يُطبّق إجمالي اليوم وحد نوع الزيارة معاً."
+          : "Daily limits for normal and urgent visits, in total and for each visit type. Blank means no limit; zero stops patient-portal booking for that category. Staff booking remains available. Daily totals and visit-type limits both apply."}
       </p>
       {!days.some((day) => day.enabled) && (
         <p className="muted small">

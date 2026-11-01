@@ -3,6 +3,7 @@ import { emptyValueProps } from "./empty-value";
 import { useApp } from "./ui";
 
 export type VaccinationDetail = {
+  id?: string;
   label: string;
   value: string;
   date?: boolean;
@@ -82,8 +83,12 @@ export function ClinicalVaccinationDetails({
   return (
     <div className="clinical-summary-vaccination-details">
       <dl ref={gridRef}>
-        {fields.map(({ label, value, date }, index) => (
-          <div key={label} data-full-row={fullRows.has(index) || undefined}>
+        {fields.map(({ id, label, value, date }, index) => (
+          <div
+            key={id || label}
+            data-field-id={id}
+            data-full-row={fullRows.has(index) || undefined}
+          >
             <dt>{label}</dt>
             <dd {...emptyValueProps(value, lang)}>
               <bdi dir={date ? "ltr" : "auto"}>{value}</bdi>

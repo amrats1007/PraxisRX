@@ -103,6 +103,7 @@ export function ResultAttachment({
         </button>
         {onDelete && (
           <button
+            data-action="delete"
             type="button"
             aria-label={ar ? "حذف المرفق" : "Delete attachment"}
             data-tooltip={ar ? "حذف المرفق" : "Delete attachment"}

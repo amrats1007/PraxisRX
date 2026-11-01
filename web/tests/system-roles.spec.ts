@@ -253,7 +253,23 @@ async function roleFixture(
   );
   await page.goto("/staff/admin/roles");
   await catalogLoaded;
+  await expect(page.locator(".system-role-navigation button")).toHaveCount(4);
+  await expect(
+    page.locator('.system-role-navigation button[aria-pressed="true"]'),
+  ).toHaveCount(0);
+  await expect(page.locator(".system-role-details")).toHaveCount(0);
+  await selectDoctorRole(page, lang);
   return { writes, roles };
+}
+
+async function selectDoctorRole(page: Page, lang: "ar" | "en") {
+  await page
+    .locator(".system-role-navigation")
+    .getByRole("button", {
+      name: lang === "ar" ? "طبيب" : "Doctor",
+      exact: true,
+    })
+    .click();
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -278,19 +294,19 @@ for (const lang of ["ar", "en"] as const) {
       .first();
     const doctorRegistry = doctor
       .getByRole("region", {
-        name: ar ? "تطبيق المرضى" : "Patients",
+        name: ar ? "المرضى" : "Patients",
         exact: true,
       })
       .getByRole("combobox");
     const doctorFile = doctor
       .getByRole("region", {
-        name: ar ? "تطبيق ملفات المرضى" : "Patient files",
+        name: ar ? "ملفات المرضى" : "Patient files",
         exact: true,
       })
       .getByRole("combobox");
     const receptionFile = reception
       .getByRole("region", {
-        name: ar ? "تطبيق ملفات المرضى" : "Patient files",
+        name: ar ? "ملفات المرضى" : "Patient files",
         exact: true,
       })
       .getByRole("combobox");
@@ -319,6 +335,7 @@ for (const lang of ["ar", "en"] as const) {
       "reception/patients": { patients: 3 },
     });
     await page.reload();
+    await selectDoctorRole(page, lang);
     await expandPermissionApplications(page);
     await expect(doctorClinical).toHaveValue("1");
     await expect(doctorRegistry).toHaveValue("3");
@@ -394,6 +411,84 @@ async function expandPermissionApplications(page: Page) {
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} permission overview expands and collapses without changing role grants`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const { writes } = await roleFixture(page, lang);
+    const details = page.locator(".system-role-details");
+    await expect(details).toBeVisible();
+    const workspaces = details.locator(".system-role-workspace-disclosure");
+    const applications = details.locator(".system-role-application-disclosure");
+    const originalValues = await details
+      .locator("select")
+      .evaluateAll((selects) =>
+        selects.map((select) => (select as HTMLSelectElement).value),
+      );
+    await expect(workspaces.first()).toBeVisible();
+    await expect(
+      details.locator(".system-role-workspace-disclosure[open]"),
+    ).toHaveCount(0);
+    await details
+      .getByRole("button", {
+        name: ar ? "توسيع الكل" : "Expand all",
+        exact: true,
+      })
+      .click();
+    await expect(
+      details.locator(".system-role-workspace-disclosure:not([open])"),
+    ).toHaveCount(0);
+    await expect(
+      details.locator(".system-role-application-disclosure:not([open])"),
+    ).toHaveCount(0);
+    await expect(applications.first()).toBeVisible();
+    await details
+      .getByRole("button", {
+        name: ar ? "طي الكل" : "Collapse all",
+        exact: true,
+      })
+      .click();
+    await expect(
+      details.locator(".system-role-workspace-disclosure[open]"),
+    ).toHaveCount(0);
+    expect(
+      await details
+        .locator("select")
+        .evaluateAll((selects) =>
+          selects.map((select) => (select as HTMLSelectElement).value),
+        ),
+    ).toEqual(originalValues);
+    await page
+      .locator(".system-role-navigation")
+      .getByRole("button", {
+        name: ar ? "ولي الأمر" : "Guardian",
+        exact: true,
+      })
+      .click();
+    await expect(
+      details.getByText(
+        ar
+          ? "صلاحيات ثابتة للاطلاع على بيانات الأطفال المرتبطين بالحساب."
+          : "Fixed read-only access to children linked to the account.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await details
+      .getByRole("button", {
+        name: ar ? "توسيع الكل" : "Expand all",
+        exact: true,
+      })
+      .click();
+    await expect(details.getByRole("combobox").first()).toHaveValue("1");
+    await expect(details.getByRole("combobox").first()).toBeDisabled();
+    await page.locator(".system-roles").screenshot({
+      path: test.info().outputPath(`role-management-${lang}.png`),
+    });
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
   test(`${lang} application selection disables only its own scope and survives save and reload`, async ({
     page,
   }) => {
@@ -411,7 +506,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     const registry = doctor.getByRole("region", {
-      name: ar ? "تطبيق المرضى" : "Patients",
+      name: ar ? "المرضى" : "Patients",
       exact: true,
     });
     await registry.locator("summary").click();
@@ -459,6 +554,7 @@ for (const lang of ["ar", "en"] as const) {
       "reception/patients": { patients: 3 },
     });
     await page.reload({ waitUntil: "domcontentloaded" });
+    await selectDoctorRole(page, lang);
     await expandPermissionWorkspaces(page);
     await registry.locator("summary").click();
     await expect(enabled).not.toBeChecked();
@@ -731,7 +827,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveValue("1");
     await expect(
       details.getByRole("button", {
-        name: ar ? "حذف الدور" : "Delete role",
+        name: ar ? "حذف" : "Delete",
         exact: true,
       }),
     ).toBeDisabled();
@@ -822,6 +918,7 @@ for (const lang of ["ar", "en"] as const) {
       { assignedAccounts: [] },
     );
     await page.reload();
+    await selectDoctorRole(page, lang);
     await details
       .getByRole("button", {
         name: ar ? "الحسابات المرتبطة" : "Linked accounts",
@@ -1178,6 +1275,7 @@ for (const lang of ["ar", "en"] as const) {
       },
     );
     await page.reload();
+    await selectDoctorRole(page, lang);
     const details = page.locator(".system-role-details");
     await page.screenshot({
       path: test.info().outputPath(`workspaces-${lang}-collapsed.png`),
@@ -1191,7 +1289,7 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         })
         .getByRole("region", {
-          name: ar ? "تطبيق الكشف على المرضى" : "Clinical workspace",
+          name: ar ? "الكشف على المرضى" : "Clinical workspace",
           exact: true,
         }),
     ).toBeVisible();
@@ -1202,12 +1300,12 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         })
         .getByRole("region", {
-          name: ar ? "تطبيق مكتب حجز وتسجيل" : "Booking and registration desk",
+          name: ar ? "مكتب حجز وتسجيل" : "Booking and registration desk",
           exact: true,
         }),
     ).toBeVisible();
     for (const title of ar
-      ? ["تطبيق طلبات الحجز", "تطبيق دمج المرضى"]
+      ? ["طلبات الحجز", "دمج المرضى"]
       : ["Booking requests", "Merge patient files"])
       await expect(
         details
@@ -1276,9 +1374,7 @@ for (const lang of ["ar", "en"] as const) {
       path: test.info().outputPath(`workspace-permissions-${lang}-desktop.png`),
       fullPage: true,
     });
-    const deskTitle = ar
-      ? "تطبيق مكتب حجز وتسجيل"
-      : "Booking and registration desk";
+    const deskTitle = ar ? "مكتب حجز وتسجيل" : "Booking and registration desk";
     await expect(
       details.getByRole("region", { name: deskTitle, exact: true }),
     ).toBeVisible();
@@ -1318,7 +1414,7 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         })
         .getByRole("region", {
-          name: ar ? "تطبيق ملفات المرضى" : "Patient files",
+          name: ar ? "ملفات المرضى" : "Patient files",
           exact: true,
         }),
     ).toBeVisible();
@@ -1375,6 +1471,7 @@ test("an unset application stays disabled until it is selected", async ({
     { levels: { patients: 0 } },
   );
   await page.reload();
+  await selectDoctorRole(page, "en");
   await expandPermissionApplications(page);
   const details = page.locator(".system-role-details");
   const permission = details
@@ -1402,6 +1499,7 @@ test("an unset application stays disabled until it is selected", async ({
   expect(writes[0].body.levels).toEqual({ patients: 0 });
   expect(writes[0].body.applicationScopes["doctor/clinical"].patients).toBe(5);
   await page.reload();
+  await selectDoctorRole(page, "en");
   await expect(details.getByRole("switch")).toHaveCount(0);
   await expect(permission).toHaveValue("5");
 });
@@ -1447,7 +1545,7 @@ for (const lang of ["ar", "en"] as const) {
       ).toHaveCount(0);
       await expect(
         details.getByRole("button", {
-          name: ar ? "حذف الدور" : "Delete role",
+          name: ar ? "حذف" : "Delete",
           exact: true,
         }),
       ).toHaveCount(0);
@@ -1494,7 +1592,7 @@ for (const lang of ["ar", "en"] as const) {
     });
     await details
       .getByRole("button", {
-        name: ar ? "حذف الدور" : "Delete role",
+        name: ar ? "حذف" : "Delete",
         exact: true,
       })
       .click();

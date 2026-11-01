@@ -14,6 +14,7 @@ import (
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/measurements"
+	"github.com/misktech/praxisrx/internal/workday"
 	"golang.org/x/crypto/argon2"
 	"net/http"
 	"net/url"
@@ -346,6 +347,9 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.Clinic.NormalizeEmails()
+	if b.Schedule.Workday == nil {
+		b.Schedule.Workday = &workday.Definition{ClosesAt: "06:00", ClosesNextDay: true}
+	}
 	if b.Clinic.Validate() != nil || strings.TrimSpace(b.Clinic.AddressEn) == "" || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
 		core.Fail(w, r, core.E("configuration_required", 400))
 		return

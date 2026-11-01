@@ -8,6 +8,7 @@ import { useApplicationGate } from "./application-access";
 import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import { MedicineDosePicker } from "./prescription-inputs";
 import { PrescriptionTestPicker } from "./prescription-test-picker";
+import type { PrescriptionTestPrintOverrides } from "./prescription-print-options";
 import "./prescription.css";
 import { withDataLoading } from "./data-loading";
 import { useDataLock, DataLockControl } from "./data-lock";
@@ -110,12 +111,21 @@ function PrescriptionEditor({
       : null,
     "all",
   );
-  const visitTests = (orders.data || []).filter(
-    (test) =>
-      test.visitId === prescriptionVisitId &&
-      (test.status === "ordered" || test.status === "resulted") &&
-      !test.restricted,
-  );
+  const visitTests = (orders.data || [])
+    .filter(
+      (test) =>
+        test.visitId === prescriptionVisitId &&
+        (test.status === "ordered" || test.status === "resulted") &&
+        !test.restricted,
+    )
+    .sort((a, b) => {
+      for (const key of ["createdAt", "id"]) {
+        const left = String(a[key] || ""),
+          right = String(b[key] || "");
+        if (left !== right) return left < right ? -1 : 1;
+      }
+      return 0;
+    });
   const cached = drafts.current[key];
   const [medicines, setMedicines] = useState<Row[]>(
       (cached?.medicines || body.medicines || []).filter(
@@ -128,8 +138,17 @@ function PrescriptionEditor({
   );
   const [selectedTestOrderIds, setSelectedTestOrderIds] = useState<
     string[] | undefined
-  >(cached?.selectedTestOrderIds ?? body.selectedTestOrderIds);
+  >(
+    cached?.selectedTestOrderIds ??
+      body.selectedTestOrderIds ??
+      (current ? undefined : []),
+  );
   const selectedTestsRef = useRef(selectedTestOrderIds);
+  const [testPrintOverrides, setTestPrintOverrides] =
+    useState<PrescriptionTestPrintOverrides>(
+      cached?.testPrintOverrides ?? body.testPrintOverrides ?? {},
+    );
+  const testPrintOverridesRef = useRef(testPrintOverrides);
   const [templateId, setTemplateId] = useState(body.templateId || ""),
     [ready, setReady] = useState("");
   const [busy, setBusy] = useState(false),
@@ -168,7 +187,9 @@ function PrescriptionEditor({
     template?.id,
     template?.version,
     values,
+    medicines,
     selectedTestOrderIds,
+    testPrintOverrides,
     lang,
   ]);
   const retain = (
@@ -179,6 +200,7 @@ function PrescriptionEditor({
       fields,
       medicines: next,
       selectedTestOrderIds: selectedTestsRef.current,
+      testPrintOverrides: testPrintOverridesRef.current,
     };
     setArtifact(null);
     setPrintURL("");
@@ -260,6 +282,8 @@ function PrescriptionEditor({
             setInstructions(body.instructions || "");
             selectedTestsRef.current = body.selectedTestOrderIds;
             setSelectedTestOrderIds(body.selectedTestOrderIds);
+            testPrintOverridesRef.current = body.testPrintOverrides ?? {};
+            setTestPrintOverrides(testPrintOverridesRef.current);
             setEditing(false);
             setArtifact(null);
             setPrintURL("");
@@ -304,6 +328,7 @@ function PrescriptionEditor({
                     selectedTestOrderIds:
                       selectedTestsRef.current ??
                       visitTests.map((test) => test.id),
+                    testPrintOverrides: testPrintOverridesRef.current,
                   }
                 : {}),
               templateId,
@@ -330,6 +355,7 @@ function PrescriptionEditor({
           }}
         >
           <MedicineDosePicker
+            showPrintOptions
             all={catalog.data?.value?.medications || []}
             medicines={medicines}
             onChange={update}
@@ -338,6 +364,13 @@ function PrescriptionEditor({
             <PrescriptionTestPicker
               tests={visitTests}
               selectedTestOrderIds={selectedTestOrderIds}
+              printOverrides={testPrintOverrides}
+              onPrintOverridesChange={(overrides) => {
+                testPrintOverridesRef.current = overrides;
+                setTestPrintOverrides(overrides);
+                setEditing(true);
+                retain(medicineRef.current);
+              }}
               onChange={(ids) => {
                 selectedTestsRef.current = ids;
                 setSelectedTestOrderIds(ids);
@@ -420,12 +453,9 @@ function PrescriptionEditor({
                   setPrintURL("");
                 }}
               >
-                <option value="" data-field-placeholder="true">
-                  {ar ? "اختر القالب" : "Choose layout"}
-                </option>
                 {published.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name}
+                    {t.name} · {ar ? "الإصدار" : "Version"} {t.revision ?? 1}
                   </option>
                 ))}
               </select>
@@ -437,8 +467,17 @@ function PrescriptionEditor({
               testContext={
                 parse(template?.body)?.prescriptionStyle?.tests
                   ? current
-                    ? { recordId: current.id, selectedTestOrderIds }
-                    : { patientId, visitId, selectedTestOrderIds }
+                    ? {
+                        recordId: current.id,
+                        selectedTestOrderIds,
+                        testPrintOverrides,
+                      }
+                    : {
+                        patientId,
+                        visitId,
+                        selectedTestOrderIds,
+                        testPrintOverrides,
+                      }
                   : undefined
               }
               previewKey={previewKey}

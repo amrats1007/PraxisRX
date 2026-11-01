@@ -295,11 +295,6 @@ html {
   display: none;
 }
 
-.system-header .notification-panel {
-  max-width: calc(100vw - 32px);
-  max-height: min(520px, calc(100dvh - var(--system-header-height) - 16px));
-}
-
 #system-chat-dialog {
   width: min(1040px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);

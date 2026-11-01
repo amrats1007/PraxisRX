@@ -137,6 +137,7 @@ export function ClinicalVisitTestRequest({
             )}
             {deleteAllowed && (
               <button
+                data-action="delete"
                 type="button"
                 className="danger"
                 aria-label={ar ? "حذف" : "Delete"}

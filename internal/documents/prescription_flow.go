@@ -18,6 +18,10 @@ func (l Layout) prescriptionFlow() *PrescriptionFlow {
 // their original glyph coordinates; translated lines retain logical text and
 // searchable PDF coordinates on the allocated sheet.
 func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]PrescriptionMedicine) ([][]drawnLine, error) {
+	return prescriptionFlowPagesWithTests(l, values, nil, medicines...)
+}
+
+func prescriptionFlowPagesWithTests(l Layout, values map[string]string, testContent *prescriptionTestContent, medicines ...[]PrescriptionMedicine) ([][]drawnLine, error) {
 	flow, style := l.prescriptionFlow(), *l.PrescriptionStyle
 	bottom, err := prescriptionFlowBottom(l, values)
 	if err != nil {
@@ -186,9 +190,106 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 		}
 		return nil
 	}
+	appendRows := func(rows [][][]drawnLine, spacing, firstSpacing float64, rowSeparator, firstSeparator string) error {
+		printedRows := false
+		for _, row := range rows {
+			height := 0.0
+			for _, column := range row {
+				height = max(height, column[len(column)-1].Bottom)
+				for _, line := range column {
+					if line.Bottom-line.Top > capacity+.0001 {
+						return fmt.Errorf("prescription flow cannot fit an item line")
+					}
+				}
+			}
+			gap := 0.0
+			separator := rowSeparator
+			if printedContent && y > flow.StartY {
+				gap = spacing
+				if !printedRows {
+					gap = firstSpacing
+					separator = firstSeparator
+				}
+			}
+			// A normal row moves as a unit. An oversized row takes the available
+			// space and continues each column independently on subsequent sheets.
+			minimumHeight := height
+			if height > capacity {
+				minimumHeight = 0
+				for _, column := range row {
+					minimumHeight = max(minimumHeight, column[0].Bottom-column[0].Top)
+				}
+			}
+			if y+gap+minimumHeight > bottom+.0001 {
+				if err := newPage(); err != nil {
+					return err
+				}
+				gap = 0
+			}
+			if gap > 0 && separator != "" && separator != "none" {
+				if err := appendSeparator(separator, y+gap/2); err != nil {
+					return err
+				}
+			}
+			y += gap
+			if height <= capacity {
+				for _, column := range row {
+					for _, line := range column {
+						appendLine(line, y)
+					}
+				}
+				y += height
+			} else {
+				remaining := make([][]drawnLine, len(row))
+				copy(remaining, row)
+				for {
+					used, more := 0.0, false
+					for i, column := range remaining {
+						if len(column) == 0 {
+							continue
+						}
+						origin, consumed := column[0].Top, 0
+						for _, line := range column {
+							if y+line.Bottom-origin > bottom+.0001 {
+								break
+							}
+							appendLine(line, y-origin)
+							used = max(used, line.Bottom-origin)
+							consumed++
+						}
+						remaining[i] = column[consumed:]
+						more = more || len(remaining[i]) > 0
+					}
+					y += used
+					if !more {
+						break
+					}
+					if err := newPage(); err != nil {
+						return err
+					}
+				}
+			}
+			printedRows = true
+			printedContent = true
+		}
+		return nil
+	}
 	appendTests := func(position string) error {
 		if tests := l.testsStyle(); tests != nil && tests.Position == position {
-			return appendSection(testsField, values["tests"], tests.Separator, tests.Spacing)
+			if testsField == nil || testContent == nil {
+				return appendSection(testsField, values["tests"], tests.Separator, tests.Spacing)
+			}
+			field := *testsField
+			field.X, field.Width = flow.StartX, width
+			rows, err := shapeTestRows(field, *tests, *testContent, l.HeightMm, budget)
+			if err != nil {
+				return err
+			}
+			spacing := tests.Spacing
+			if tests.Separator != "" && tests.Separator != "none" {
+				spacing = max(spacing, 4)
+			}
+			return appendRows(rows, field.LineSpacing, spacing, "none", tests.Separator)
 		}
 		return nil
 	}
@@ -198,107 +299,45 @@ func prescriptionFlowPages(l Layout, values map[string]string, medicines ...[]Pr
 
 	var rows [][][]drawnLine
 	if medicineField != nil {
-		columnWidth := (width - float64(flow.MedicinesPerRow-1)*prescriptionColumnGap) / float64(flow.MedicinesPerRow)
-		for i, text := range texts {
-			column := i % flow.MedicinesPerRow
-			if column == 0 {
-				rows = append(rows, nil)
+		modes := make([]string, len(texts))
+		if len(medicines) > 0 {
+			for i, medicine := range medicines[0] {
+				modes[i] = medicine.RowLayout
 			}
-			if medicineField.RTL {
-				column = flow.MedicinesPerRow - 1 - column
-			}
-			field := *medicineField
-			if len(medicines) > 0 && medicines[0] != nil {
-				field.directionPrefix = medicineMarkerPrefix(style, i)
-			}
-			lines, err := shape(field, text, flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
-			if err != nil {
-				return nil, err
-			}
-			if len(lines) == 0 {
-				return nil, fmt.Errorf("empty medicine content")
-			}
-			rows[len(rows)-1] = append(rows[len(rows)-1], lines)
 		}
-	}
-	printedMedicines := false
-	for _, row := range rows {
-		height := 0.0
-		for _, column := range row {
-			height = max(height, column[len(column)-1].Bottom)
-			for _, line := range column {
-				if line.Bottom-line.Top > capacity+.0001 {
-					return nil, fmt.Errorf("prescription flow cannot fit a medicine line")
+		groups, err := prescriptionItemRows(modes, flow.MedicinesPerRow)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range groups {
+			columnWidth := (width - float64(row.Columns-1)*prescriptionColumnGap) / float64(row.Columns)
+			var shaped [][]drawnLine
+			for column, i := range row.Items {
+				if medicineField.RTL {
+					column = row.Columns - 1 - column
 				}
-			}
-		}
-		gap := 0.0
-		if printedContent && y > flow.StartY {
-			gap = style.MedicineSpacing
-			if !printedMedicines {
-				gap = l.testsStyle().Spacing
-			}
-		}
-		// A normal row moves as a unit. An oversized row takes the available
-		// space and continues each column independently on subsequent sheets.
-		minimumHeight := height
-		if height > capacity {
-			minimumHeight = 0
-			for _, column := range row {
-				minimumHeight = max(minimumHeight, column[0].Bottom-column[0].Top)
-			}
-		}
-		if y+gap+minimumHeight > bottom+.0001 {
-			if err := newPage(); err != nil {
-				return nil, err
-			}
-			gap = 0
-		}
-		if gap > 0 && style.Separator != "" && style.Separator != "none" {
-			if err := appendSeparator(style.Separator, y+gap/2); err != nil {
-				return nil, err
-			}
-		}
-		y += gap
-		if height <= capacity {
-			for _, column := range row {
-				for _, line := range column {
-					appendLine(line, y)
+				field := *medicineField
+				if len(medicines) > 0 && medicines[0] != nil {
+					field.directionPrefix = medicineMarkerPrefix(style, i)
 				}
-			}
-			y += height
-		} else {
-			remaining := make([][]drawnLine, len(row))
-			copy(remaining, row)
-			for {
-				used, more := 0.0, false
-				for i, column := range remaining {
-					if len(column) == 0 {
-						continue
-					}
-					origin, consumed := column[0].Top, 0
-					for _, line := range column {
-						if y+line.Bottom-origin > bottom+.0001 {
-							break
-						}
-						appendLine(line, y-origin)
-						used = max(used, line.Bottom-origin)
-						consumed++
-					}
-					remaining[i] = column[consumed:]
-					more = more || len(remaining[i]) > 0
-				}
-				y += used
-				if !more {
-					break
-				}
-				if err := newPage(); err != nil {
+				lines, err := shape(field, texts[i], flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
+				if err != nil {
 					return nil, err
 				}
+				if len(lines) == 0 {
+					return nil, fmt.Errorf("empty medicine content")
+				}
+				shaped = append(shaped, lines)
 			}
+			rows = append(rows, shaped)
 		}
-		printedMedicines = true
-		printedContent = true
+	}
+	firstMedicineSpacing := style.MedicineSpacing
+	if tests := l.testsStyle(); tests != nil {
+		firstMedicineSpacing = tests.Spacing
+	}
+	if err := appendRows(rows, style.MedicineSpacing, firstMedicineSpacing, style.Separator, style.Separator); err != nil {
+		return nil, err
 	}
 	if err := appendTests("after_medicines"); err != nil {
 		return nil, err

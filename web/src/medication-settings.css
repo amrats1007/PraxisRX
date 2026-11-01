@@ -1,6 +1,3 @@
-.medication-catalog-intro {
-  max-width: 85ch;
-}
 .medication-order-announcement {
   position: absolute;
   width: 1px;
@@ -126,9 +123,6 @@
 .medication-definition-header > div {
   min-width: 0;
 }
-.medication-definition-header h3 {
-  margin-block: 6px 0;
-}
 .medication-definition-fields {
   display: block;
   min-width: 0;
@@ -168,6 +162,11 @@
 }
 .medication-settings .toolbar {
   flex-wrap: wrap;
+}
+.medication-definition-fields + .toolbar,
+.medication-dose-definition > .examination-definition-grid + .toolbar {
+  align-items: center;
+  margin-block-start: var(--space-4);
 }
 @media (max-width: 850px) {
   .medication-catalog-list {

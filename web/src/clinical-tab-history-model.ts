@@ -163,12 +163,14 @@ export function clinicalHistoryEntries({
   visits = [],
   records = [],
   orders = [],
+  includeEmptyVisits = false,
 }: {
   tab: string;
   currentVisit: Row;
   visits?: Row[];
   records?: Row[];
   orders?: Row[];
+  includeEmptyVisits?: boolean;
 }): ClinicalHistoryEntry[] {
   const currentTime = Date.parse(clinicalVisitTime(currentVisit));
   const byVisit = new Map(visits.map((visit) => [visit.id, visit]));
@@ -201,10 +203,14 @@ export function clinicalHistoryEntries({
     const entry = entries.get(id)!;
     if (!entry[type].some((row) => row.id === item.id)) entry[type].push(item);
   };
-  if (tab === "visitIntake" || tab === "growth") {
+  const visitBased = tab === "visitIntake" || tab === "growth";
+  if (includeEmptyVisits || visitBased) {
     for (const visit of visits) {
       const time = clinicalVisitTime(visit);
-      if (!previous(visit.id, time) || !historyMeasurements(visit, tab).length)
+      if (
+        !previous(visit.id, time) ||
+        (!includeEmptyVisits && !historyMeasurements(visit, tab).length)
+      )
         continue;
       entries.set(visit.id, {
         id: visit.id,
@@ -215,7 +221,8 @@ export function clinicalHistoryEntries({
         orders: [],
       });
     }
-  } else {
+  }
+  if (!visitBased) {
     for (const record of records)
       if (clinicalHistoryKinds[tab]?.includes(record.kind))
         add(record, "records");

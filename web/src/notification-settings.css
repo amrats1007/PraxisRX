@@ -68,6 +68,18 @@
 .notification-settings-block p:last-child {
   margin-bottom: 0;
 }
+.notification-settings-toggles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.notification-settings-block
+  > .notification-settings-toggle
+  + .notification-settings-fields {
+  margin-block-start: var(--space-3);
+}
 .notification-settings-fields {
   display: flex;
   align-items: end;
@@ -138,6 +150,15 @@
 }
 .notification-settings-category .notification-settings-category-rule {
   background: var(--surface-soft, var(--surface));
+}
+.notification-settings-event {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-block-start: var(--space-4);
+}
+.notification-settings-event > .notification-settings-rule {
+  margin-block-start: 0;
 }
 .notification-settings-bulk {
   padding: 12px;

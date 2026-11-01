@@ -239,7 +239,7 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 		}
 		rs := []rune(paragraph)
 		paragraphDir := dir
-		if f.Key == "medicines" {
+		if f.Key == "medicines" || f.Key == "tests" {
 			// A prescription can put an English name above an Arabic dose
 			// (or the reverse). The field controls placement and column order;
 			// each paragraph needs its own base direction, ignoring leading
@@ -366,11 +366,15 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 	return lines, nil
 }
 func Render(l Layout, values map[string]string, medicines ...[]PrescriptionMedicine) ([]byte, string, error) {
+	return renderWithTests(l, values, nil, medicines...)
+}
+
+func renderWithTests(l Layout, values map[string]string, tests *prescriptionTestContent, medicines ...[]PrescriptionMedicine) ([]byte, string, error) {
 	if err := l.Validate(); err != nil {
 		return nil, "", err
 	}
 	if l.prescriptionFlow() != nil {
-		pages, err := prescriptionFlowPages(l, values, medicines...)
+		pages, err := prescriptionFlowPagesWithTests(l, values, tests, medicines...)
 		if err != nil {
 			return nil, "", err
 		}
@@ -390,6 +394,24 @@ func Render(l Layout, values map[string]string, medicines ...[]PrescriptionMedic
 		var err error
 		if f.Key == "medicines" && l.PrescriptionStyle != nil && len(medicines) > 0 && medicines[0] != nil {
 			ls, err = shapeMedicines(f, *l.PrescriptionStyle, medicines[0], l.HeightMm)
+		} else if f.Key == "tests" && l.testsStyle() != nil && tests != nil {
+			rows, shapeErr := shapeTestRows(f, *l.testsStyle(), *tests, l.HeightMm, nil)
+			err = shapeErr
+			y := f.Y
+			for _, row := range rows {
+				height := 0.0
+				for _, column := range row {
+					for _, line := range column {
+						ls = append(ls, translateFlowLine(line, y))
+						height = max(height, line.Bottom)
+					}
+				}
+				if y+height > f.Y+f.Height+.0001 {
+					err = fmt.Errorf("field %s overflows; increase its height", f.ID)
+					break
+				}
+				y += height + f.LineSpacing
+			}
 		} else {
 			ls, err = shapeField(f, text, l.HeightMm)
 		}

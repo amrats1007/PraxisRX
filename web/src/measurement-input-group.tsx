@@ -256,6 +256,7 @@ export function MeasurementInputGroup({
             />
             {canClearLinked?.(linked) && (
               <button
+                data-action="delete"
                 type="button"
                 className="measurement-clear"
                 onClick={() => onClearLinked?.(name)}

@@ -348,7 +348,12 @@ export function GrowthPlot({
                 height={24}
                 rx={6}
               />
-              <text x={transitionLabelX} y={top + 16} textAnchor="middle">
+              <text
+                x={transitionLabelX}
+                y={top + 16}
+                textAnchor="middle"
+                style={{ direction: ar ? "rtl" : "ltr" }}
+              >
                 {ar ? "24 شهرًا" : "24 months"}
               </text>
             </g>

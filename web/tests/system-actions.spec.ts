@@ -23,7 +23,8 @@ const code = buildSync({
     loader: "tsx",
     contents: `
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
-import {AppContext,CommandForm} from './src/ui';import {DataLockControl} from './src/data-lock';
+import {AppContext,CommandForm,Action} from './src/ui';import {DataLockControl} from './src/data-lock';
+import {Trash2} from 'lucide-react';
 import Modal from './src/modal';import {dictionary} from './src/i18n';
 import {ActionButton} from './src/action-button';import {AdministrationDesignScope} from './src/administration-design';
 function Fixture(){
@@ -35,6 +36,13 @@ function Fixture(){
  <div className="clinical-workspace"><div className="clinical-note-form file-record-actions registration-footer-actions">
  <Scope><CommandForm reset={false} editFirst editKey={cls} actionControls={<DataLockControl lock={lock}/>} onSubmit={async()=>{}}><label>Name<input name="name" defaultValue="value"/></label></CommandForm></Scope>
  </div></div>
+ <div className="system-roles"><div className="system-role-actions"><ActionButton action="delete" primary aria-label="Role delete">Delete</ActionButton></div></div>
+ <ActionButton action="delete" primary aria-label="Primary delete">Delete</ActionButton>
+ <button type="button" data-action="delete" aria-label="Inline delete">Delete</button>
+ <div className="registration-contact-fields"><button type="button" data-action="delete" className="registration-contact-remove" aria-label="Contact delete">Remove</button></div>
+ <button type="button" data-action="delete" className="medical-history-remove" aria-label="Icon delete"><Trash2 size={16}/></button>
+ <button type="button" data-action="delete" aria-label="Disabled delete" disabled>Delete</button>
+ <Action path="/staff/preview/remove">API remove</Action><Action method="DELETE" path="/staff/preview/item">API delete</Action>
  {i===4&&<div className="registration-identity-compact"><div className="registration-patient-heading"><ActionButton action="edit" aria-label="Compact edit">Edit</ActionButton><ActionButton action="cancel" aria-label="Compact cancel">Cancel</ActionButton></div></div>}
  </section>})}
  <div className="app-shell" data-doctor="true"><div className="staff-home"><div className="staff-home-person"><ActionButton action="open" aria-label="Home open">Open</ActionButton></div><div className="staff-home-current"><ActionButton action="open" aria-label="Home room">Open</ActionButton></div></div></div>
@@ -120,6 +128,76 @@ for (const touch of [false, true])
               open: ar ? "فتح" : "Reopen",
             };
           const surfaces = page.locator("[data-testid^=surface-]");
+          const referenceDelete = surfaces
+            .first()
+            .getByRole("button", { name: "Role delete", exact: true });
+          const deleteColors = (button: import("@playwright/test").Locator) =>
+            button.evaluate((element) => {
+              const style = getComputedStyle(element);
+              return {
+                color: style.color,
+                background: style.backgroundColor,
+                border: style.borderColor,
+              };
+            });
+          await page.mouse.move(0, 0);
+          const deleteStyle = await deleteColors(referenceDelete);
+          for (const surface of await surfaces.all()) {
+            for (const name of [
+              "Primary delete",
+              "Inline delete",
+              "Contact delete",
+              "Icon delete",
+              "Disabled delete",
+              "API remove",
+              "API delete",
+            ])
+              expect(
+                await deleteColors(
+                  surface.getByRole("button", { name, exact: true }),
+                ),
+              ).toEqual(deleteStyle);
+            await expect(
+              surface.getByRole("button", {
+                name: "Disabled delete",
+                exact: true,
+              }),
+            ).toHaveCSS("opacity", "0.5");
+          }
+          await referenceDelete.hover();
+          const hoveredDeleteStyle = await deleteColors(referenceDelete);
+          for (const button of [
+            surfaces
+              .first()
+              .getByRole("button", { name: "Inline delete", exact: true }),
+            surfaces
+              .first()
+              .getByRole("button", { name: "Primary delete", exact: true }),
+            surfaces
+              .last()
+              .getByRole("button", { name: "Contact delete", exact: true }),
+          ]) {
+            await button.hover();
+            expect(await deleteColors(button)).toEqual(hoveredDeleteStyle);
+          }
+          await page.mouse.move(0, 0);
+          await page.keyboard.press("Tab");
+          for (const surface of await surfaces.all()) {
+            const deletion = surface.getByRole("button", {
+              name: "Contact delete",
+              exact: true,
+            });
+            await deletion.focus();
+            await expect(deletion).toHaveCSS(
+              "outline-color",
+              deleteStyle.color,
+            );
+            await expect(deletion).toHaveCSS("outline-style", "solid");
+          }
+          if (lang === "ar" && theme === "light")
+            await surfaces
+              .first()
+              .screenshot({ path: testInfo.outputPath("delete-actions.png") });
           const editStyle = await presentation(
             surfaces
               .nth(0)

@@ -2181,7 +2181,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       requested.locator(".clinical-history-test-request"),
     ).toHaveCount(3);
-    await expect(requested.locator("h4")).toHaveText([
+    await expect(requested.locator("h4 bdi")).toHaveText([
       "captured-here",
       "legacy-here",
       "document-here",
@@ -2189,9 +2189,38 @@ for (const lang of ["ar", "en"] as const)
     await expect(requested).not.toContainText("pending-here");
     await expect(requested).not.toContainText("captured-elsewhere");
     await expect(requested).not.toContainText("Unmatched result record");
-    await expect(requested.locator("details,summary,button,form")).toHaveCount(
+    await expect(requested.locator(".visit-result-details")).toHaveCount(3);
+    await expect(requested.locator(".visit-result-details[open]")).toHaveCount(
       0,
     );
+    await expect(
+      requested.getByText("Saved here", { exact: true }),
+    ).toBeHidden();
+    const requestedHeadings = requested.locator(".visit-result-heading");
+    await requestedHeadings.first().focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      requested.getByText("Saved here", { exact: true }),
+    ).toBeVisible();
+    await requestedHeadings.nth(1).click();
+    await expect(
+      requested.getByText("Legacy result", { exact: true }),
+    ).toBeVisible();
+    await requestedHeadings.last().click();
+    await expect(
+      requested.getByText("current-visit-report.pdf", { exact: true }),
+    ).toBeVisible();
+    await expect(requested).not.toContainText("external-visit-report.pdf");
+    await expect(requested).not.toContainText("record-owned-report.pdf");
+    await expect(requested.locator("form,input,textarea,select")).toHaveCount(
+      0,
+    );
+    for (const name of ar
+      ? ["تعديل", "حفظ", "حذف"]
+      : ["Edit", "Save", "Delete"])
+      await expect(
+        requested.getByRole("button", { name, exact: true }),
+      ).toHaveCount(0);
     await expect(resultsDialog.locator(".external-result-card")).toHaveCount(2);
     const externalSection = resultsDialog.getByRole("region", {
       name: ar ? "فحوصات خارجية" : "External tests",
@@ -2220,7 +2249,6 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       externalSection.getByText("current-visit-report.pdf", { exact: true }),
     ).toHaveCount(0);
-    await expect(resultsDialog).not.toContainText("Legacy result");
     await resultsDialog
       .locator(".external-result-card summary")
       .first()
@@ -2267,6 +2295,13 @@ for (const lang of ["ar", "en"] as const)
       if (width === 320) {
         await view.click();
         await expect(resultsDialog).toBeVisible();
+        for (const heading of await requested
+          .locator(".visit-result-heading")
+          .all())
+          await heading.click();
+        await expect(
+          requested.getByText("current-visit-report.pdf", { exact: true }),
+        ).toBeVisible();
         expect(
           await resultsDialog.evaluate(
             (node) => node.scrollWidth <= node.clientWidth + 1,
@@ -2305,7 +2340,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       requested.locator(".clinical-history-test-request"),
     ).toHaveCount(4);
-    await expect(requested.locator("h4")).toHaveText([
+    await expect(requested.locator("h4 bdi")).toHaveText([
       "CRP",
       "captured-here",
       "legacy-here",
@@ -6927,6 +6962,14 @@ test("previous visit diagnosis strips group visits and open immutable full detai
   ).toHaveValue("Unsaved current diagnosis");
   expect(f.writes).toEqual([]);
   await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+  await expect(
+    page.locator('.clinical-room-list [data-visit-id="v2"]'),
+  ).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+  await expect(page.locator("#clinical-tab-panel")).toHaveAttribute(
+    "aria-busy",
+    "false",
+    { timeout: 15000 },
+  );
   await expect(history.locator(".clinical-history-strip")).toHaveCount(0);
 });
 
@@ -8114,7 +8157,7 @@ test("previous visit intake preserves configured labels, linked units, false and
   expect(f.writes).toEqual([]);
 });
 
-test("previous visit history retries failures and paginates both strips and full visit details", async ({
+test("previous visit history retries failures and automatically reads all strips and full visit details", async ({
   page,
 }) => {
   await fixture(page, { lang: "en" });
@@ -8176,20 +8219,6 @@ test("previous visit history retries failures and paginates both strips and full
   );
   fail = false;
   await history.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(history.locator(".clinical-history-strip")).toHaveCount(0);
-  await expect(history).toContainText(
-    "No records for this section are in the loaded data yet. Load older data to continue.",
-  );
-  await expect(history).not.toContainText(
-    "No diagnoses are recorded in previous visits.",
-  );
-  await history
-    .getByRole("button", { name: "Load older data", exact: true })
-    .click();
-  await expect(history.locator(".clinical-history-strip")).toHaveCount(1);
-  await history
-    .getByRole("button", { name: "Load older data", exact: true })
-    .click();
   await expect(history.locator(".clinical-history-strip")).toHaveCount(2);
   await history
     .locator('.clinical-history-strip[data-visit-id="old-1"]')
@@ -8197,19 +8226,6 @@ test("previous visit history retries failures and paginates both strips and full
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("First full details");
-  await dialog
-    .getByRole("button", { name: "Load remaining records", exact: true })
-    .click();
-  await expect(
-    dialog.getByRole("button", { name: "Load remaining records", exact: true }),
-  ).toBeVisible();
-  await expect(dialog).not.toContainText("Remaining earlier details");
-  await expect(dialog.locator(".clinical-history-detail-record")).toHaveCount(
-    1,
-  );
-  await dialog
-    .getByRole("button", { name: "Load remaining records", exact: true })
-    .click();
   await expect(dialog).toContainText("Independent earlier details");
   await expect(dialog).not.toContainText("Remaining earlier details");
   await expect(dialog.locator(".clinical-history-detail-record")).toHaveCount(
@@ -8265,7 +8281,7 @@ test("previous visit history resolves dates outside the loaded visit page and ex
     const query = new URL(route.request().url()).searchParams;
     if (!query.has("patientId")) return route.fallback();
     return route.fulfill({
-      headers: { "X-Has-More": "true", "X-Page-Limit": "25" },
+      headers: { "X-Has-More": "false", "X-Page-Limit": "25" },
       json: { data: f.visits.filter((v) => v.id === "v1") },
     });
   });
@@ -9677,7 +9693,7 @@ for (const lang of ["ar", "en"] as const)
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
-    test(`${lang} clinical summary archives keep intake visit-specific and show the latest patient diagnosis and plan at ${width}px`, async ({
+    test(`${lang} clinical summary keeps intake visit-specific and shows the latest diagnosis and plan without All buttons at ${width}px`, async ({
       page,
     }) => {
       const ar = lang === "ar";
@@ -9739,7 +9755,7 @@ for (const lang of ["ar", "en"] as const)
               diagnosisType: "final",
               diagnosisNameEn: "Latest diagnosis",
               diagnosisNameAr: "التشخيص الأحدث",
-              description: "Latest diagnosis details",
+              description: "Latest diagnosis details ".repeat(30),
             },
           },
           {
@@ -9758,7 +9774,7 @@ for (const lang of ["ar", "en"] as const)
             kind: "treatment_plan",
             status: "saved",
             createdAt: "2026-10-20T07:00:00Z",
-            body: { instructions: "Latest treatment plan" },
+            body: { instructions: "Latest treatment plan ".repeat(30) },
           },
         ],
       });
@@ -9789,34 +9805,21 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.locator(".clinical-plan-summary")).toContainText(
         "Latest treatment plan",
       );
-      for (const [selector, label, text, count] of [
-        [
-          ".clinical-diagnosis-summary",
-          ar ? "كل التشخيصات" : "All diagnoses",
-          "Earlier diagnosis details",
-          2,
-        ],
-        [
-          ".clinical-plan-summary",
-          ar ? "كل خطط العلاج" : "All treatment plans",
-          "Earlier treatment plan",
-          2,
-        ],
+      for (const [selector, text] of [
+        [".clinical-diagnosis-summary", "Latest diagnosis details"],
+        [".clinical-plan-summary", "Latest treatment plan"],
       ] as const) {
-        const button = page
-          .locator(selector)
-          .getByRole("button", { name: ar ? "الكل" : "All", exact: true });
-        await expect(button).toHaveAttribute("data-tooltip", label);
+        const card = page.locator(selector);
+        await expect(
+          card.getByRole("button", { name: ar ? "الكل" : "All", exact: true }),
+        ).toHaveCount(0);
+        const button = card.getByRole("button", {
+          name: ar ? "عرض" : "View",
+          exact: true,
+        });
         await button.click();
         const dialog = page.getByRole("dialog");
         await expect(dialog).toContainText(text);
-        await expect(
-          dialog.locator(".clinical-summary-history-entry"),
-        ).toHaveCount(count);
-        await expect(dialog.locator("time").first()).toHaveAttribute(
-          "datetime",
-          /2026-/,
-        );
         await expect(
           dialog.locator("input,textarea,form,[contenteditable=true]"),
         ).toHaveCount(0);
@@ -9902,7 +9905,7 @@ test("clinical summary archive buttons are absent for one recording and a saved 
   expect(f.writes).toEqual([]);
 });
 
-test("clinical summary archives find a second recording beyond sparse pages and load all older entries", async ({
+test("clinical summary finds the latest recording beyond sparse pages without an All button", async ({
   page,
 }) => {
   const f = await fixture(page, { lang: "en" });
@@ -9952,16 +9955,10 @@ test("clinical summary archives find a second recording beyond sparse pages and 
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   const card = page.locator(".clinical-diagnosis-summary");
   await expect(card).toContainText("Diagnosis 25");
-  await card.getByRole("button", { name: "All", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Diagnosis 50");
-  await dialog
-    .getByRole("button", { name: "Load older records", exact: true })
-    .click();
-  await expect(dialog).toContainText("Diagnosis 75");
-  await expect(dialog.locator(".clinical-summary-history-entry")).toHaveCount(
-    3,
-  );
+  await expect(
+    card.getByRole("button", { name: "All", exact: true }),
+  ).toHaveCount(0);
+  await expect(card).not.toContainText("Obsolete");
   expect(f.writes).toEqual([]);
 });
 
@@ -10052,12 +10049,13 @@ for (const lang of ["ar", "en"] as const)
         expect(f.writes).toEqual([]);
         return;
       }
-      await expect(history.locator(".clinical-history-strip")).toHaveCount(1, {
+      await expect(history.locator(".clinical-history-strip")).toHaveCount(2, {
         timeout: 15000,
       });
       await expect(history).not.toContainText(old.chiefComplaint);
       await expect(history).not.toContainText(complaintOnly.chiefComplaint);
       await history
+        .locator('[data-visit-id="completed-tab-history"]')
         .getByRole("button", {
           name: ar ? "عرض التفاصيل" : "View details",
           exact: true,
@@ -10066,7 +10064,14 @@ for (const lang of ["ar", "en"] as const)
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(ar ? "17 كيلوجرام" : "17 kg");
       await expect(dialog).toContainText(ar ? "101 سنتيمتر" : "101 cm");
-      await expect(dialog).toContainText(ar ? "واقف" : "Standing");
+      await expect(
+        dialog.getByRole("img", {
+          name: ar
+            ? "وضع قياس الطول: واقف"
+            : "Height measurement position: Standing",
+          exact: true,
+        }),
+      ).toBeVisible();
       await expect(dialog).not.toContainText(old.chiefComplaint);
       await expect(dialog).not.toContainText(
         ar ? "الشكوى الرئيسية" : "Chief complaint",
@@ -10082,6 +10087,264 @@ for (const lang of ["ar", "en"] as const)
       });
       await page.keyboard.press("Escape");
     });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} examination history lists every previous visit across pages including empty sections`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const previousVisits = [1, 2, 3, 4].map((index) => ({
+      id: `complete-old-${index}`,
+      patientId: "p1",
+      status: "completed",
+      arrivedAt: `2026-09-${14 - index}T08:00:00Z`,
+      chiefComplaint: `Saved complaint ${index}`,
+      observations: {},
+    }));
+    const f = await fixture(page, {
+      lang,
+      previousVisits: [
+        ...previousVisits,
+        {
+          id: "complete-future",
+          patientId: "p1",
+          status: "waiting",
+          arrivedAt: "2026-10-21T08:00:00Z",
+        },
+      ],
+    });
+    const requests: string[] = [];
+    const historicalRecords = [
+      {
+        id: "current-diagnosis",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "diagnosis",
+        status: "saved",
+        createdAt: "2026-10-17T09:00:00Z",
+        body: { description: "Current diagnosis only" },
+      },
+      {
+        id: "old-revision",
+        patientId: "p1",
+        visitId: "complete-old-4",
+        kind: "diagnosis",
+        status: "superseded",
+        createdAt: "2026-10-17T10:00:00Z",
+        body: { description: "Replaced diagnosis" },
+      },
+      {
+        id: "old-correction",
+        patientId: "p1",
+        visitId: "complete-old-4",
+        kind: "diagnosis",
+        status: "saved",
+        sourceId: "old-revision",
+        createdAt: "2026-10-18T10:00:00Z",
+        body: { description: "Complete saved diagnosis" },
+      },
+    ];
+    const historicalOrders = [
+      {
+        id: "current-order",
+        patientId: "p1",
+        visitId: "v1",
+        name: "Current test only",
+        category: "laboratory",
+        status: "ordered",
+        createdAt: "2026-10-17T08:00:00Z",
+        version: 1,
+      },
+      {
+        id: "old-order-first",
+        patientId: "p1",
+        visitId: "complete-old-4",
+        name: "First historical test",
+        category: "laboratory",
+        status: "ordered",
+        createdAt: "2026-09-10T09:00:00Z",
+        version: 1,
+      },
+      {
+        id: "old-order-last",
+        patientId: "p1",
+        visitId: "complete-old-4",
+        name: "Last historical test",
+        category: "laboratory",
+        status: "ordered",
+        createdAt: "2026-09-10T09:01:00Z",
+        version: 1,
+      },
+    ];
+    await page.route("**/api/v1/staff/test-orders?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("patientId") !== "p1") return route.fallback();
+      const orders = historicalOrders.filter(
+        (order) =>
+          !query.has("visitId") || order.visitId === query.get("visitId"),
+      );
+      const offset = Number(query.get("offset") || 0);
+      requests.push(`orders:${query.get("visitId") || "all"}:${offset}`);
+      return route.fulfill({
+        headers: {
+          "X-Has-More": String(offset + 1 < orders.length),
+          "X-Page-Limit": "1",
+        },
+        json: { data: orders.slice(offset, offset + 1) },
+      });
+    });
+    await page.route("**/api/v1/staff/visits?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("patientId") !== "p1" || query.has("id"))
+        return route.fallback();
+      const visits = [f.visits[0], ...f.visits.slice(3)];
+      const offset = Number(query.get("offset") || 0);
+      requests.push(`visits:${offset}`);
+      return route.fulfill({
+        headers: {
+          "X-Has-More": String(offset + 2 < visits.length),
+          "X-Page-Limit": "2",
+        },
+        json: { data: visits.slice(offset, offset + 2) },
+      });
+    });
+    await page.route("**/api/v1/staff/records?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("patientId") !== "p1" || query.get("kind") !== "diagnosis")
+        return route.fallback();
+      const records = historicalRecords.filter(
+        (record) =>
+          !query.has("visitId") || record.visitId === query.get("visitId"),
+      );
+      const offset = Number(query.get("offset") || 0);
+      requests.push(`records:${query.get("visitId") || "all"}:${offset}`);
+      return route.fulfill({
+        headers: {
+          "X-Has-More": String(offset + 1 < records.length),
+          "X-Page-Limit": "1",
+        },
+        json: { data: records.slice(offset, offset + 1) },
+      });
+    });
+    // Finish bootstrap reads before reload; WebKit reports aborted fetches as page errors.
+    await page.waitForLoadState("networkidle");
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const history = page.getByRole("region", {
+      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      exact: true,
+    });
+    const navigation = page.getByRole("navigation", {
+      name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+    });
+    const tabs = ar
+      ? [
+          "القياسات والعلامات الحيوية",
+          "التاريخ المرضى",
+          "الفحص الطبى",
+          "التشخيص",
+          "خطة العلاج",
+          "الفحوصات",
+          "الروشتة",
+          "متابعة",
+        ]
+      : [
+          "Measurements and vital signs",
+          "Medical history",
+          "Medical examination",
+          "Diagnosis",
+          "Treatment plan",
+          "Tests",
+          "Prescription",
+          "Follow-up",
+        ];
+    for (const name of tabs) {
+      const tabButton = navigation.getByRole("button", { name, exact: true });
+      await tabButton.click();
+      await expect(tabButton).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#clinical-tab-panel")).toHaveAttribute(
+        "aria-busy",
+        "false",
+      );
+      await expect(history.locator(".clinical-history-strip")).toHaveCount(4);
+      await expect
+        .poll(() =>
+          history
+            .locator(".clinical-history-strip")
+            .evaluateAll((nodes) =>
+              nodes.map((node) => node.getAttribute("data-visit-id")),
+            ),
+        )
+        .toEqual([
+          "complete-old-1",
+          "complete-old-2",
+          "complete-old-3",
+          "complete-old-4",
+        ]);
+    }
+    expect(requests).toContain("visits:4");
+    expect(requests).toContain("records:all:2");
+    expect(requests).toContain("orders:all:2");
+    await navigation
+      .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
+      .click();
+    await history.locator('[data-visit-id="complete-old-4"] button').click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "First historical test",
+    );
+    await expect(page.getByRole("dialog")).toContainText(
+      "Last historical test",
+    );
+    await expect(page.getByRole("dialog")).not.toContainText(
+      "Current test only",
+    );
+    expect(requests).toContain("orders:complete-old-4:1");
+    await page.keyboard.press("Escape");
+    await navigation
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .click();
+    await history.locator('[data-visit-id="complete-old-4"] button').click();
+    let dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Complete saved diagnosis");
+    await expect(dialog).not.toContainText("Replaced diagnosis");
+    await expect(dialog).not.toContainText("Current diagnosis only");
+    expect(requests).toContain("records:complete-old-4:1");
+    await page.keyboard.press("Escape");
+    await history.locator('[data-visit-id="complete-old-1"] button').click();
+    dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Saved complaint 1");
+    await expect(dialog).toContainText(
+      ar
+        ? "لا توجد بيانات مسجلة في هذا القسم لهذه الزيارة."
+        : "No data is recorded in this section for this visit.",
+    );
+    await expect(dialog.locator("form, input, textarea, select")).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await navigation
+      .getByRole("button", { name: tabs[0], exact: true })
+      .click();
+    await history.locator('[data-visit-id="complete-old-1"] button').click();
+    await expect(page.getByRole("dialog")).toContainText(
+      ar
+        ? "لا توجد بيانات مسجلة في هذا القسم لهذه الزيارة."
+        : "No data is recorded in this section for this visit.",
+    );
+    await page.keyboard.press("Escape");
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    await expect(
+      page.locator('.clinical-room-list [data-visit-id="v2"]'),
+    ).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+    await expect(page.locator("#clinical-tab-panel")).toHaveAttribute(
+      "aria-busy",
+      "false",
+      { timeout: 15000 },
+    );
+    await expect(history.locator(".clinical-history-strip")).toHaveCount(0);
+    expect(f.writes).toEqual([]);
+    expect(f.runtimeErrors).toEqual([]);
+  });
 
 async function fixture(
   page: Page,

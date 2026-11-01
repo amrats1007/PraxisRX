@@ -6,11 +6,14 @@ import ts from "typescript";
 const verb =
   /(?:["'](?:حفظ|تعديل|إلغاء|إغلاق|غلق|فتح)(?:[ "'])|["'](?:Save|Edit|Cancel|Close|Reopen|Open)(?:[ "'])|["'](?:تم|Done)["']|\bt\(["'](?:save|edit|cancel|close|open|done)["']\))/;
 const clearSelection = /إلغاء (?:الكتم|التحديد|اختيار الصورة)/;
+const deletionLabel =
+  /حذف|إزالة|\b(?:Delete|Remove|Trash2)\b|\bt\(["'](?:delete|remove)["']\)/i;
 const failures = [];
 let shared = 0;
 let sources = 0;
 let native = 0;
 let forms = 0;
+let deletions = 0;
 
 function scan(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -38,6 +41,37 @@ function scan(directory) {
         const tag = opening.tagName.getText(source);
         if (tag === "ActionButton") shared++;
         if (tag === "button") native++;
+        if (tag === "button") {
+          const attributes = opening.attributes.properties.filter(
+            ts.isJsxAttribute,
+          );
+          const labels = attributes
+            .filter((attribute) =>
+              ["aria-label", "title", "data-tooltip"].includes(
+                attribute.name.getText(source),
+              ),
+            )
+            .map((attribute) => attribute.getText(source))
+            .join(" ");
+          const contents = ts.isJsxElement(node)
+            ? node.children.map((child) => child.getText(source)).join(" ")
+            : "";
+          if (deletionLabel.test(`${contents} ${labels}`)) {
+            deletions++;
+            const action = attributes.find(
+              (attribute) => attribute.name.getText(source) === "data-action",
+            );
+            if (
+              action?.initializer
+                ?.getText(source)
+                .replace(/[{}"']/g, "")
+                .trim() !== "delete"
+            )
+              failures.push(
+                `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: deletion controls require data-action="delete" for shared styling`,
+              );
+          }
+        }
         if (tag === "CommandForm") {
           forms++;
           const attributes = new Set(
@@ -99,6 +133,6 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `Action button audit passed (${sources} TSX files; ${native} native buttons; ${shared} shared action controls; ${forms} command forms). Custom submit labels have explicit icon semantics and no literal action labels bypass the shared component.`,
+    `Action button audit passed (${sources} TSX files; ${native} native buttons; ${shared} shared action controls; ${forms} command forms; ${deletions} native deletion controls). Record actions and deletion controls follow the shared presentation contract.`,
   );
 }

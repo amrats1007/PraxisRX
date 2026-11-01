@@ -41,6 +41,7 @@ export function ClinicEmailFields({
             />
           </label>
           <button
+            data-action="delete"
             type="button"
             aria-label={
               ar

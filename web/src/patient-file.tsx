@@ -27,6 +27,7 @@ import "./patient-file.css";
 import "./reception-apps.css";
 import "./patient-file-design.css";
 import "./patient-file-tabs-design.css";
+import "./patient-file-visits.css";
 export function PatientFile({ clinic }: { clinic: Row }) {
   const {
       actor,

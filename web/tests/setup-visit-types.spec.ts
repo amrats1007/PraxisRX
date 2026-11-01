@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -14,6 +16,8 @@ const consultation = {
 };
 
 async function settingsFixture(page: Page, language: "ar" | "en" = "en") {
+  await serveRegistrationBuild(page);
+  await page.routeWebSocket("**/api/v1/staff/events", () => {});
   const requests: any[] = [];
   const settings: any = {
     clinic: { nameAr: "عيادة الاختبار", nameEn: "Test clinic" },
@@ -50,11 +54,20 @@ async function settingsFixture(page: Page, language: "ar" | "en" = "en") {
           name: "Synthetic administrator",
           portal: "staff",
           workspaceRole: "admin",
-          permissions: ["settings.manage"],
+          permissions: [
+            "settings.read",
+            "settings.create",
+            "settings.manage",
+            "settings.delete",
+          ],
           mustChangePassword: false,
         },
         csrf: "synthetic-csrf",
       };
+    else if (path.endsWith("/application-access"))
+      data = openApplicationStates(["*"]);
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (
       path.endsWith("/staff/settings/schedule") &&
@@ -69,7 +82,7 @@ async function settingsFixture(page: Page, language: "ar" | "en" = "en") {
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/visit-types");
-  await expect(page.locator(".edit-row")).toHaveCount(1);
+  await expect(page.locator(".visit-type-select")).toHaveCount(1);
   return { requests, settings };
 }
 
@@ -81,12 +94,11 @@ async function addVisit(
 ) {
   await page
     .getByRole("button", {
-      name: language === "ar" ? "إضافة نوع الزيارة" : "Add Visit type",
+      name: language === "ar" ? "إضافة نوع زيارة" : "Add visit type",
       exact: true,
     })
     .click();
-  const rows = page.locator(".edit-row");
-  const row = rows.nth((await rows.count()) - 1);
+  const row = page.locator(".visit-type-details");
   await row.locator('input[type="text"]').nth(0).fill(nameAr);
   await row.locator('input[type="text"]').nth(1).fill(nameEn);
   await row.locator('input[type="number"]').nth(0).fill("10");
@@ -104,7 +116,12 @@ async function save(page: Page, requests: any[], language: "ar" | "en") {
     })
     .click();
   await expect.poll(() => requests.length).toBe(next);
-  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  await expect(
+    page.getByRole("button", {
+      name: language === "ar" ? "تعديل" : "Edit",
+      exact: true,
+    }),
+  ).toBeVisible();
   return requests[next - 1].value;
 }
 
@@ -132,6 +149,12 @@ for (const language of ["ar", "en"] as const) {
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     await page.goto("/staff/admin/daily-capacity");
     await page
+      .getByRole("button", {
+        name: language === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    await page
       .getByLabel(
         language === "ar"
           ? "الحد اليومي للزيارات العادية لنوع الزيارة متابعة يوم الأحد"
@@ -150,6 +173,12 @@ for (const language of ["ar", "en"] as const) {
     await save(page, requests, language);
     await page.goto("/staff/admin/portal-capacity");
     await page
+      .getByRole("button", {
+        name: language === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    await page
       .getByLabel(
         language === "ar"
           ? "الحد اليومي لحجوزات البوابة لنوع الزيارة متابعة"
@@ -159,7 +188,19 @@ for (const language of ["ar", "en"] as const) {
       .fill("0");
     await save(page, requests, language);
     await page.goto("/staff/admin/visit-types");
-    const followup = page.locator(".edit-row").last();
+    await page
+      .getByRole("button", {
+        name: language === "ar" ? "متابعة" : "Follow-up",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: language === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    const followup = page.locator(".visit-type-details");
     await followup.locator('input[type="text"]').nth(0).fill("متابعة الطفل");
     await followup.locator('input[type="text"]').nth(1).fill("Child follow-up");
     const renamed = await save(page, requests, language);
@@ -185,8 +226,14 @@ for (const language of ["ar", "en"] as const) {
       { day: 0, opens: "09:00", closes: "17:00" },
     ]);
     await page.reload();
+    await page
+      .getByRole("button", {
+        name: language === "ar" ? "متابعة الطفل" : "Child follow-up",
+        exact: true,
+      })
+      .click();
     await expect(
-      page.locator(".edit-row").last().locator('input[type="text"]').nth(1),
+      page.locator(".visit-type-details").locator('input[type="text"]').nth(1),
     ).toHaveValue("Child follow-up");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -194,7 +241,7 @@ for (const language of ["ar", "en"] as const) {
   });
 }
 
-test("removing an unsaved visit type in Settings retains the other visit drafts and saved limits", async ({
+test("cancelling an unsaved visit type retains the saved types and limits", async ({
   page,
 }) => {
   const { requests, settings } = await settingsFixture(page);
@@ -202,14 +249,11 @@ test("removing an unsaved visit type in Settings retains the other visit drafts 
     dailyLimits: settings.schedule.dailyLimits,
     portalLimits: settings.schedule.portalLimits,
   });
-  const vaccination = await addVisit(page, "en", "تطعيم", "Vaccination");
+  await addVisit(page, "en", "تطعيم", "Vaccination");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await addVisit(page, "en", "متابعة", "Follow-up");
-  await vaccination.getByRole("button", { name: "×", exact: true }).click();
-  await expect(page.locator(".edit-row")).toHaveCount(2);
-  await expect(
-    page.locator(".edit-row").first().locator('input[type="number"]').nth(0),
-  ).toHaveValue("15");
   const saved = await save(page, requests, "en");
+  expect(saved.visitTypes[0]).toEqual(consultation);
   expect(saved.visitTypes.map((row: any) => row.nameEn)).toEqual([
     "Consultation",
     "Follow-up",
@@ -222,9 +266,9 @@ test("an incomplete added visit type prevents Settings from saving", async ({
 }) => {
   const { requests } = await settingsFixture(page);
   await page
-    .getByRole("button", { name: "Add Visit type", exact: true })
+    .getByRole("button", { name: "Add visit type", exact: true })
     .click();
-  const row = page.locator(".edit-row").last();
+  const row = page.locator(".visit-type-details");
   await row.locator('input[type="text"]').nth(0).fill("متابعة");
   await page.locator('button[type="submit"]').click();
   expect(

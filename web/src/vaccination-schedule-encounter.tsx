@@ -1,7 +1,7 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { useEffect, useRef, useState } from "react";
-import { Check, Printer, Syringe } from "lucide-react";
+import { Check, Eye, Printer, Syringe } from "lucide-react";
 import { api, type Row } from "./api";
 import { CommandForm, Field, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
@@ -13,7 +13,10 @@ import {
   vaccinationScheduleRows,
   vaccinationStatusLabel,
 } from "./vaccination-model";
-import { VaccinationRecordDetails } from "./vaccination-record-details";
+import {
+  VaccinationRecordDetails,
+  VaccinationRecordFooter,
+} from "./vaccination-record-details";
 import { fileDate } from "./patient-file-date";
 import Modal from "./modal";
 import "./vaccination.css";
@@ -192,7 +195,9 @@ export function VaccinationScheduleEncounter({
                   ? "تعذّر مطابقة العمر تلقائيًا؛ راجع تاريخ ميلاد المريض." +
                     (readOnly ? "" : " يمكن للطبيب اختيار الجرعة يدويًا.")
                   : "Age matching is unavailable; review the patient's birth date." +
-                    (readOnly ? "" : " Clinicians can still select a dose manually.")}
+                    (readOnly
+                      ? ""
+                      : " Clinicians can still select a dose manually.")}
               </p>
             )}
           {!entries.length ? (
@@ -270,8 +275,14 @@ export function VaccinationScheduleEncounter({
                         {entry.record ? (
                           <button
                             type="button"
-                            onClick={() => setDetail(entry.record!)}
+                            onClick={(event) => {
+                              event.currentTarget.focus({
+                                preventScroll: true,
+                              });
+                              setDetail(entry);
+                            }}
                           >
+                            <Eye size={16} aria-hidden="true" />
                             {ar ? "عرض" : "View"}
                           </button>
                         ) : readOnly ? (
@@ -571,11 +582,16 @@ export function VaccinationScheduleEncounter({
       {detail && (
         <Modal
           title={ar ? "التطعيم المسجّل" : "Recorded vaccination"}
-          className="vaccination-record-dialog"
+          className="vaccination-record-dialog clinical-details-content"
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setDetail(null)}
+          footer={<VaccinationRecordFooter record={detail.record} />}
         >
-          <VaccinationRecordDetails record={detail} />
+          <VaccinationRecordDetails
+            record={detail.record}
+            scheduleDose={detail}
+            birthDate={birthDate}
+          />
         </Modal>
       )}
     </div>

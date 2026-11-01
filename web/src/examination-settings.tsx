@@ -508,6 +508,7 @@ export function ExaminationSettings({
                           </label>
                         ))}
                         <button
+                          data-action="delete"
                           type="button"
                           disabled={
                             disabled ||
@@ -550,6 +551,7 @@ export function ExaminationSettings({
                 )}
                 <div className="examination-definition-tools">
                   <button
+                    data-action="delete"
                     type="button"
                     className="danger"
                     disabled={

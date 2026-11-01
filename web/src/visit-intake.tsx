@@ -291,6 +291,7 @@ export function VisitIntake({
         intake.chiefComplaint &&
         currentValues.chiefComplaint && (
           <button
+            data-action="delete"
             type="button"
             className="measurement-clear"
             onClick={() => updateValue("chiefComplaint", "")}
@@ -370,6 +371,7 @@ export function VisitIntake({
         observations[f.key] &&
         hasMeasurementValue(currentValues[f.key]) && (
           <button
+            data-action="delete"
             type="button"
             className="measurement-clear"
             onClick={() => updateValue(f.key, "")}

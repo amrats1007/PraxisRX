@@ -91,9 +91,10 @@ func TestProductionClinicSetupDefersConfigurationUntilSettings(t *testing.T) {
 
 	updatedClinic := strings.Replace(deferredSetupClinic, `"phone":"01000000000"`, `"phone":"01000000001"`, 1)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinic", "later-contact", `{"version":1,"value":`+updatedClinic+`}`), 200)
-	updatedHours := `{"weeklyHours":[{"day":3,"opens":"10:00","closes":"18:00"}],"visitTypes":[]}`
+	workday := core.JSON(settings["schedule"].(map[string]any)["workday"])
+	updatedHours := `{"weeklyHours":[{"day":3,"opens":"10:00","closes":"18:00"}],"visitTypes":[],"workday":` + workday + `}`
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "later-hours", `{"version":1,"value":`+updatedHours+`}`), 200)
-	configuredSchedule := `{"weeklyHours":[{"day":3,"opens":"10:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consultation","durationMinutes":20,"priceMinor":12345,"enabled":true}],"dailyLimits":[{"day":3,"normal":10,"urgent":2,"visitTypes":[{"visitType":"consult","normal":8}]}],"portalLimits":{"daily":5,"total":20,"visitTypes":[{"visitType":"consult","daily":3}]}}`
+	configuredSchedule := `{"weeklyHours":[{"day":3,"opens":"10:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consultation","durationMinutes":20,"priceMinor":12345,"enabled":true}],"dailyLimits":[{"day":3,"normal":10,"urgent":2,"visitTypes":[{"visitType":"consult","normal":8}]}],"portalLimits":{"daily":5,"total":20,"visitTypes":[{"visitType":"consult","daily":3}]},"workday":` + workday + `}`
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/schedule", "later-types-and-limits", `{"version":2,"value":`+configuredSchedule+`}`), 200)
 	// Protected system measurement definitions stay fixed; unrelated intake policy remains editable.
 	configured := settings["vitals"].(map[string]any)

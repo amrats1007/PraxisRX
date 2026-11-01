@@ -23,7 +23,7 @@ func pageRows(w http.ResponseWriter, r *http.Request, q queryer, statement strin
 	return out, nil
 }
 func projectGuardianRecord(record map[string]any) {
-	for _, key := range []string{"restricted", "restrictionReason", "createdBy"} {
+	for _, key := range []string{"restricted", "restrictionReason", "createdBy", "createdByName", "createdByNameEn"} {
 		delete(record, key)
 	}
 }

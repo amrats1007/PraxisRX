@@ -71,15 +71,20 @@ export function MedicationSettings({ values }: { values: Row }) {
   const canAdd = useApplicationOperation("settings.create"),
     canEdit = useApplicationOperation("settings.manage"),
     canDelete = useApplicationOperation("settings.delete");
-  const original: Row[] = values.clinicalMasterData?.medications || [];
+  const [snapshot, setSnapshot] = useState({
+    value: values.clinicalMasterData || {},
+    version: values._versions?.clinicalMasterData || 0,
+  });
+  const original: Row[] = snapshot.value.medications || [];
   const [medicines, setMedicines] = useState<Row[]>(original),
     [selected, setSelected] = useState(original[0]?.id),
     [search, setSearch] = useState(""),
     [announcement, setAnnouncement] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback();
+  const [individualDraft, setIndividualDraft] = useState<Row | null>(null);
   const saving = useRef(false),
-    version = values._versions?.clinicalMasterData || 0;
+    version = snapshot.version;
   const savedMedicine = original.find((m) => m.id === selected);
   const dataLock = useDataLock(
     savedMedicine
@@ -100,13 +105,28 @@ export function MedicationSettings({ values }: { values: Row }) {
       !!dataLock.state?.closed,
     ]),
   );
+  const individualEdit = useFormEditMode(
+    true,
+    JSON.stringify([
+      actor?.id,
+      accessRevision,
+      version,
+      selected,
+      !!dataLock.state?.closed,
+    ]),
+    undefined,
+    false,
+  );
+  const individualEditing = individualEdit.editing && edit.locked && canEdit;
   const disabled =
       busy ||
-      edit.locked ||
+      (edit.locked && !individualEditing) ||
       !online ||
       !applicationWritable ||
       !dataLock.writable,
-    medicine = medicines.find((m) => m.id === selected);
+    medicine = individualEditing
+      ? individualDraft
+      : medicines.find((m) => m.id === selected);
   const mayEditMedicine = canEdit || !original.some((m) => m.id === selected);
   const label = (item: Row, fallback: string) =>
     item[ar ? "nameAr" : "nameEn"] ||
@@ -124,9 +144,12 @@ export function MedicationSettings({ values }: { values: Row }) {
     (total, m) => total + (m.doses?.length || 0),
     0,
   );
-  const dirty = JSON.stringify(medicines) !== JSON.stringify(original);
+  const dirty =
+    JSON.stringify(medicines) !== JSON.stringify(original) ||
+    (individualEditing &&
+      JSON.stringify(individualDraft) !== JSON.stringify(savedMedicine));
   const moveMedicine = (id: string, offset: number) => {
-    if (disabled || !canEdit || query) return;
+    if (disabled || individualEditing || !canEdit || query) return;
     setMedicines((all) => {
       const index = all.findIndex((m) => m.id === id),
         target = index + offset;
@@ -154,10 +177,15 @@ export function MedicationSettings({ values }: { values: Row }) {
         : "Dose order changed. Save to apply the order.",
     );
   };
-  const update = (key: string, value: any) =>
-    setMedicines((all) =>
-      all.map((m) => (m.id === selected ? { ...m, [key]: value } : m)),
-    );
+  const update = (key: string, value: any) => {
+    if (individualEditing) {
+      setIndividualDraft((draft) => draft && { ...draft, [key]: value });
+    } else {
+      setMedicines((all) =>
+        all.map((m) => (m.id === selected ? { ...m, [key]: value } : m)),
+      );
+    }
+  };
   const updateDose = (index: number, key: string, value: any) =>
     update(
       "doses",
@@ -168,7 +196,10 @@ export function MedicationSettings({ values }: { values: Row }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (disabled || saving.current) return;
-    const invalid = medicines.find(
+    const nextMedicines = individualEditing
+      ? original.map((item) => (item.id === selected ? medicine! : item))
+      : medicines;
+    const invalid = (individualEditing ? [medicine!] : nextMedicines).find(
       (m) =>
         !m.nameAr?.trim() ||
         !m.nameEn?.trim() ||
@@ -190,12 +221,28 @@ export function MedicationSettings({ values }: { values: Row }) {
     setBusy(true);
     setError("");
     try {
-      await api("/staff/settings/clinicalMasterData", "PUT", {
-        version,
-        value: { ...values.clinicalMasterData, medications: medicines },
-      });
+      const result = await api<Row>(
+        "/staff/settings/clinicalMasterData",
+        "PUT",
+        {
+          version,
+          value: { ...snapshot.value, medications: nextMedicines },
+        },
+      );
+      setSnapshot({ value: result.value, version: result.version });
+      setMedicines(result.value.medications || []);
+      setIndividualDraft(null);
+      individualEdit.end();
       edit.end();
-      notify(ar ? "تم حفظ الأدوية والجرعات" : "Medicines and doses saved");
+      notify(
+        individualEditing
+          ? ar
+            ? "تم حفظ الدواء وجرعاته"
+            : "Medicine and doses saved"
+          : ar
+            ? "تم حفظ الأدوية والجرعات"
+            : "Medicines and doses saved",
+      );
       changed();
     } catch (e) {
       reportError(e);
@@ -209,15 +256,7 @@ export function MedicationSettings({ values }: { values: Row }) {
     nameEn: ["الاسم بالإنجليزية", "English name"],
   };
   return (
-    <Card
-      title={ar ? "الأدوية والجرعات" : "Medicines and doses"}
-      className="medication-settings"
-    >
-      <p className="muted medication-catalog-intro">
-        {ar
-          ? "نظّم الأدوية وجرعاتها بالترتيب الذي يناسب العيادة. يظهر الترتيب المحفوظ لجميع الأطباء في قوائم الروشتة."
-          : "Organize medicines and doses in the order that suits your clinic. The saved order appears in every physician’s prescription lists."}
-      </p>
+    <Card className="medication-settings">
       <AdministrationSummary className="medication-catalog-summary">
         <span>
           <Pill size={18} aria-hidden="true" />
@@ -286,6 +325,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                   !canAdd ||
                   !applicationWritable ||
                   edit.closed ||
+                  individualEditing ||
                   medicines.length >= 2000
                 }
                 onClick={() => {
@@ -319,6 +359,9 @@ export function MedicationSettings({ values }: { values: Row }) {
                         className="medication-select"
                         aria-label={name}
                         aria-pressed={m.id === selected}
+                        disabled={
+                          busy || (individualEditing && m.id !== selected)
+                        }
                         onClick={() => setSelected(m.id)}
                       >
                         <span className="medication-item-title">
@@ -350,7 +393,9 @@ export function MedicationSettings({ values }: { values: Row }) {
                         name={name}
                         index={index}
                         count={medicines.length}
-                        disabled={disabled || !canEdit || !!query}
+                        disabled={
+                          disabled || individualEditing || !canEdit || !!query
+                        }
                         onMove={(offset) => moveMedicine(m.id, offset)}
                       />
                     </div>
@@ -374,39 +419,11 @@ export function MedicationSettings({ values }: { values: Row }) {
         >
           {medicine ? (
             <section className="examination-definition medication-definition">
-              <div className="medication-definition-header">
+              <header className="admin-section-heading medication-definition-header">
                 <div>
-                  <span className="muted">
-                    {ar ? "بيانات الدواء" : "Medicine details"}
-                  </span>
-                  <h3 dir="auto">
-                    {label(medicine, ar ? "دواء جديد" : "New medicine")}
-                  </h3>
+                  <h3>{ar ? "بيانات الدواء" : "Medicine details"}</h3>
                 </div>
-                <div className="medication-item-actions">
-                  <AdministrationStatus
-                    tone={medicine.enabled ? "success" : "neutral"}
-                  >
-                    {medicine.enabled
-                      ? ar
-                        ? "مفعّل"
-                        : "Enabled"
-                      : ar
-                        ? "غير مفعّل"
-                        : "Disabled"}
-                  </AdministrationStatus>
-                  {savedMedicine && (
-                    <DataLockControl
-                      lock={dataLock}
-                      editing={!edit.locked}
-                      scopeLabel={label(
-                        medicine,
-                        ar ? "الدواء المحدد" : "Selected medicine",
-                      )}
-                    />
-                  )}
-                </div>
-              </div>
+              </header>
               <fieldset
                 disabled={disabled || !dataLock.writable}
                 className="medication-definition-fields"
@@ -435,6 +452,8 @@ export function MedicationSettings({ values }: { values: Row }) {
                     </label>
                   ))}
                 </div>
+              </fieldset>
+              <div className="toolbar">
                 <label className="check system-toggle">
                   <input
                     disabled={disabled || !mayEditMedicine}
@@ -444,6 +463,93 @@ export function MedicationSettings({ values }: { values: Row }) {
                   />
                   {ar ? "دواء مفعّل" : "Medicine enabled"}
                 </label>
+                <div className="medication-item-actions">
+                  {savedMedicine &&
+                    canEdit &&
+                    edit.locked &&
+                    !edit.closed &&
+                    !dataLock.state?.closed &&
+                    (individualEditing ? (
+                      <>
+                        <ActionButton
+                          action="save"
+                          type="submit"
+                          className="primary"
+                          aria-label={ar ? "حفظ الدواء" : "Save medicine"}
+                          disabled={disabled}
+                        >
+                          {ar ? "حفظ" : "Save"}
+                        </ActionButton>
+                        <ActionButton
+                          action="cancel"
+                          type="button"
+                          aria-label={
+                            ar ? "إلغاء تعديل الدواء" : "Cancel medicine edit"
+                          }
+                          disabled={busy}
+                          onClick={() => {
+                            setIndividualDraft(null);
+                            setError("");
+                            setAnnouncement("");
+                            individualEdit.end();
+                          }}
+                        >
+                          {ar ? "إلغاء" : "Cancel"}
+                        </ActionButton>
+                      </>
+                    ) : (
+                      <ActionButton
+                        action="edit"
+                        type="button"
+                        aria-label={ar ? "تعديل الدواء" : "Edit medicine"}
+                        disabled={
+                          busy ||
+                          !online ||
+                          !applicationWritable ||
+                          !dataLock.writable
+                        }
+                        onClick={() => {
+                          setIndividualDraft(structuredClone(savedMedicine));
+                          setError("");
+                          individualEdit.begin();
+                        }}
+                      >
+                        {ar ? "تعديل" : "Edit"}
+                      </ActionButton>
+                    ))}
+                  {savedMedicine && dataLock.state?.closed && (
+                    <DataLockControl
+                      lock={dataLock}
+                      editing={!edit.locked || individualEditing}
+                      scopeLabel={label(
+                        medicine,
+                        ar ? "الدواء المحدد" : "Selected medicine",
+                      )}
+                    />
+                  )}
+                  <button
+                    data-action="delete"
+                    type="button"
+                    disabled={
+                      disabled ||
+                      individualEditing ||
+                      (!canDelete && original.some((m) => m.id === selected))
+                    }
+                    onClick={() => {
+                      const all = medicines.filter((m) => m.id !== selected);
+                      setMedicines(all);
+                      setSelected(all[0]?.id);
+                    }}
+                  >
+                    <Trash2 size={17} />
+                    {ar ? "حذف" : "Delete"}
+                  </button>
+                </div>
+              </div>
+              <fieldset
+                disabled={disabled || !dataLock.writable}
+                className="medication-definition-fields"
+              >
                 <AdministrationSection
                   className="medication-dose-settings"
                   title={ar ? "جرعات الدواء" : "Medicine doses"}
@@ -536,6 +642,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                           {ar ? "جرعة مفعّلة" : "Dose enabled"}
                         </label>
                         <button
+                          data-action="delete"
                           type="button"
                           disabled={
                             disabled ||
@@ -581,21 +688,6 @@ export function MedicationSettings({ values }: { values: Row }) {
                     <Plus size={17} />
                     {ar ? "إضافة جرعة" : "Add dose"}
                   </button>
-                  <button
-                    type="button"
-                    disabled={
-                      disabled ||
-                      (!canDelete && original.some((m) => m.id === selected))
-                    }
-                    onClick={() => {
-                      const all = medicines.filter((m) => m.id !== selected);
-                      setMedicines(all);
-                      setSelected(all[0]?.id);
-                    }}
-                  >
-                    <Trash2 size={17} />
-                    {ar ? "حذف الدواء" : "Remove medicine"}
-                  </button>
                 </div>
               </fieldset>
             </section>
@@ -610,46 +702,48 @@ export function MedicationSettings({ values }: { values: Row }) {
             </p>
           )}
         </AdministrationEditorLayout>
-        <div className="form-actions admin-form-actions medication-form-actions">
-          <div className="medication-edit-actions">
-            {edit.closed || dataLock.state?.closed ? null : edit.locked ? (
-              <FormEditButton
-                lang={lang}
-                disabled={busy || !online}
-                onClick={edit.begin}
-              />
-            ) : (
-              <>
-                <ActionButton
-                  action="save"
-                  className="primary"
-                  disabled={disabled}
-                  type="submit"
-                >
-                  {ar ? "حفظ" : "Save"}
-                </ActionButton>
-                {edit.saved && (
+        {!individualEditing && (
+          <div className="form-actions admin-form-actions medication-form-actions">
+            <div className="medication-edit-actions">
+              {edit.closed || dataLock.state?.closed ? null : edit.locked ? (
+                <FormEditButton
+                  lang={lang}
+                  disabled={busy || !online}
+                  onClick={edit.begin}
+                />
+              ) : (
+                <>
                   <ActionButton
-                    action="cancel"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setMedicines(original);
-                      setSelected(original[0]?.id);
-                      setSearch("");
-                      setAnnouncement("");
-                      setError("");
-                      edit.end();
-                    }}
+                    action="save"
+                    className="primary"
+                    disabled={disabled}
+                    type="submit"
                   >
-                    {ar ? "إلغاء" : "Cancel"}
+                    {ar ? "حفظ" : "Save"}
                   </ActionButton>
-                )}
-              </>
-            )}
+                  {edit.saved && (
+                    <ActionButton
+                      action="cancel"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setMedicines(original);
+                        setSelected(original[0]?.id);
+                        setSearch("");
+                        setAnnouncement("");
+                        setError("");
+                        edit.end();
+                      }}
+                    >
+                      {ar ? "إلغاء" : "Cancel"}
+                    </ActionButton>
+                  )}
+                </>
+              )}
+            </div>
+            <FormActionControls editing={!edit.locked} saved={edit.saved} />
           </div>
-          <FormActionControls editing={!edit.locked} saved={edit.saved} />
-        </div>
+        )}
       </form>
     </Card>
   );

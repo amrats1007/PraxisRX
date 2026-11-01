@@ -231,11 +231,12 @@ async function unlock(page: Page, lang: "ar" | "en" = "en") {
 }
 
 async function save(page: Page, writes: Write[], lang: "ar" | "en" = "en") {
+  const count = writes.length + 1;
   await page
     .getByRole("button", { name: lang === "ar" ? "حفظ" : "Save", exact: true })
     .click();
-  await expect.poll(() => writes.length).toBe(1);
-  return writes[0];
+  await expect.poll(() => writes.length).toBe(count);
+  return writes[count - 1];
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -854,13 +855,16 @@ for (const lang of ["ar", "en"] as const)
           : "Available for doctor follow-up",
       exact: true,
     });
-    await expect(links).toHaveCount(3);
-    await expect(links.nth(0)).toBeDisabled();
-    await expect(links.nth(0)).not.toBeChecked();
-    await expect(links.nth(1)).toBeChecked();
+    await expect(links).toHaveCount(1);
+    await expect(links).toBeDisabled();
+    await expect(links).not.toBeChecked();
     await unlock(page, lang);
-    await links.nth(0).check();
-    await links.nth(1).uncheck();
+    await links.check();
+    await save(page, writes, lang);
+    await page.locator(".visit-type-select").nth(1).click();
+    await expect(links).toBeChecked();
+    await unlock(page, lang);
+    await links.uncheck();
     const saved = await save(page, writes, lang);
     expect(saved.body.value).toEqual({
       ...initial,
@@ -870,23 +874,22 @@ for (const lang of ["ar", "en"] as const)
       })),
     });
     await page.reload();
-    await expect(links.nth(0)).toBeChecked();
-    await expect(links.nth(1)).not.toBeChecked();
-    await expect(links.nth(2)).toBeChecked();
+    await expect(links).toBeChecked();
+    await page.locator(".visit-type-select").nth(1).click();
+    await expect(links).not.toBeChecked();
+    await page.locator(".visit-type-select").nth(2).click();
+    await expect(links).toBeChecked();
     await expect(
       page
         .getByRole("checkbox", {
           name: lang === "ar" ? "مفعل" : "Enabled",
           exact: true,
         })
-        .nth(2),
+        .first(),
     ).not.toBeChecked();
-    await page
-      .locator(".edit-row")
-      .first()
-      .screenshot({
-        path: test.info().outputPath(`followup-visit-type-${lang}.png`),
-      });
+    await page.locator(".visit-type-details").screenshot({
+      path: test.info().outputPath(`followup-visit-type-${lang}.png`),
+    });
   });
 
 test("required measurements remain editable in Settings after clinic creation", async ({
@@ -1075,20 +1078,20 @@ test("deleting a visit type removes only its daily and portal references while r
     "/staff/admin/visit-types",
     "en",
     initialSchedule,
+    clinic,
+    false,
   );
-  const rows = page.locator(".edit-row").filter({
-    has: page.getByRole("textbox", {
-      name: "Visit type name in English",
-      exact: true,
-    }),
-  });
+  const rows = page.locator(".visit-type-select");
   await expect(rows).toHaveCount(2);
-  await rows
-    .nth(1)
-    .getByRole("button", { name: "Remove item", exact: true })
+  await rows.nth(1).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(rows).toHaveCount(1);
-  const saved = await save(page, writes);
+  await expect.poll(() => writes.length).toBe(1);
+  const saved = writes[0];
   expect(saved.path).toBe("/api/v1/staff/settings/schedule");
   expect(saved.body.version).toBe(11);
   expect(saved.body.value).toEqual({

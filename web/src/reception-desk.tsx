@@ -656,6 +656,7 @@ export function ReceptionDesk({
               {view.name}
             </button>
             <button
+              data-action="delete"
               aria-label={(ar ? "حذف العرض " : "Delete view ") + view.name}
               onClick={() =>
                 change({

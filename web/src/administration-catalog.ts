@@ -343,7 +343,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "investigations",
     "clinical",
-    ["الفحوص والتحاليل", "Investigation catalog"],
+    ["الفحوصات", "Investigation catalog"],
     ["دليل أسماء الفحوص", "Investigation names"],
     FlaskConical,
   ),

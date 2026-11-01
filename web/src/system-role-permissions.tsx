@@ -1,5 +1,16 @@
 import { useId, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { createPortal } from "react-dom";
+import {
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Layers3,
+  LockKeyhole,
+  Settings2,
+  Stethoscope,
+  UserRound,
+  Users,
+} from "lucide-react";
 import type { Actor } from "./api";
 import type { ApplicationDefinition } from "./application-levels";
 import {
@@ -9,6 +20,13 @@ import {
 import { workspacePageTitle } from "./workspace-model";
 import { useApp } from "./ui";
 
+const workspaceIcons: Record<string, typeof Layers3> = {
+  doctor: Stethoscope,
+  reception: Users,
+  administration: Settings2,
+  family: UserRound,
+};
+
 export function SystemRolePermissions({
   applications,
   levels,
@@ -17,6 +35,7 @@ export function SystemRolePermissions({
   onScopeChange = () => {},
   disabled = false,
   guardian = false,
+  toolbarTarget,
 }: {
   applications: ApplicationDefinition[];
   levels: Record<string, number>;
@@ -25,6 +44,7 @@ export function SystemRolePermissions({
   onScopeChange?: (scopes: Record<string, Record<string, number>>) => void;
   disabled?: boolean;
   guardian?: boolean;
+  toolbarTarget?: HTMLDivElement | null;
 }) {
   const { actor, lang, t } = useApp();
   const ar = lang === "ar";
@@ -43,90 +63,176 @@ export function SystemRolePermissions({
   const changeLevel = (id: string, value: number) =>
     onChange({ ...levels, [id]: value });
   const rowProps = { levels, guardian, onChange: changeLevel, disabled };
+  const changeExpansion = (open: boolean) => {
+    setExpandedWorkspaces(
+      Object.fromEntries(groups.map((group) => [group.id, open])),
+    );
+    setExpandedApplications(
+      Object.fromEntries(
+        groups.flatMap((group) =>
+          group.applications.map((app) => [`${group.id}-${app.id}`, open]),
+        ),
+      ),
+    );
+  };
+  const anythingExpanded = Object.values(expandedWorkspaces).some(Boolean);
+  const everythingExpanded = groups.every(
+    (group) =>
+      expandedWorkspaces[group.id] &&
+      group.applications.every(
+        (app) => expandedApplications[`${group.id}-${app.id}`],
+      ),
+  );
+  const toolbar = (
+    <div className="system-role-permissions-toolbar">
+      <span className="system-role-permissions-caption">
+        <Layers3 size={17} aria-hidden="true" />
+        {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
+      </span>
+      <div className="system-role-disclosure-actions">
+        <button
+          type="button"
+          disabled={everythingExpanded}
+          onClick={() => changeExpansion(true)}
+        >
+          <ChevronsUpDown size={16} aria-hidden="true" />
+          {ar ? "توسيع الكل" : "Expand all"}
+        </button>
+        <button
+          type="button"
+          disabled={!anythingExpanded}
+          onClick={() => changeExpansion(false)}
+        >
+          <ChevronsDownUp size={16} aria-hidden="true" />
+          {ar ? "طي الكل" : "Collapse all"}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="system-role-permissions">
-      {groups.map((workspace) => (
-        <section
-          className="system-role-workspace"
-          key={workspace.id}
-          aria-labelledby={`${headingId}-${workspace.id}`}
-        >
-          <details
-            className="system-role-workspace-disclosure"
-            open={expandedWorkspaces[workspace.id] ?? false}
-            onToggle={(event) => {
-              const open = event.currentTarget.open;
-              setExpandedWorkspaces((current) =>
-                current[workspace.id] === open
-                  ? current
-                  : { ...current, [workspace.id]: open },
-              );
-            }}
+      {toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar}
+      {groups.map((workspace) => {
+        const WorkspaceIcon = workspaceIcons[workspace.id] || Layers3;
+        const total =
+          workspace.applications.length || workspace.permissions.length;
+        const active = workspace.applications.length
+          ? workspace.applications.filter((app) =>
+              app.permissions.some(
+                (permission) =>
+                  (applicationScopes[`${workspace.id}/${app.id}`]?.[
+                    permission.id
+                  ] || 0) > 0,
+              ),
+            ).length
+          : workspace.permissions.filter(
+              (permission) => (levels[permission.id] || 0) > 0,
+            ).length;
+        return (
+          <section
+            className="system-role-workspace"
+            key={workspace.id}
+            aria-labelledby={`${headingId}-${workspace.id}`}
           >
-            <summary
-              aria-expanded={expandedWorkspaces[workspace.id] ?? false}
-              aria-controls={`${headingId}-${workspace.id}-applications`}
+            <details
+              className="system-role-workspace-disclosure"
+              open={expandedWorkspaces[workspace.id] ?? false}
+              onToggle={(event) => {
+                const open = event.currentTarget.open;
+                setExpandedWorkspaces((current) =>
+                  current[workspace.id] === open
+                    ? current
+                    : { ...current, [workspace.id]: open },
+                );
+              }}
             >
-              <h4 id={`${headingId}-${workspace.id}`}>{workspace.title}</h4>
-              <ChevronDown
-                className="system-role-workspace-chevron"
-                size={20}
-                aria-hidden="true"
-              />
-            </summary>
-            <div id={`${headingId}-${workspace.id}-applications`}>
-              {workspace.applications.length > 0 ? (
-                <div className="system-role-application-list">
-                  {workspace.applications.map((app) => {
-                    const applicationKey = `${workspace.id}-${app.id}`;
-                    const scope = `${workspace.id}/${app.id}`;
-                    const scopeLevels = applicationScopes[scope] || {};
-                    const selected = app.permissions.some(
-                      (permission) => (scopeLevels[permission.id] || 0) > 0,
-                    );
-                    const canSelect = app.permissions.some(
-                      (permission) =>
-                        permissionLimit(actor, permission, guardian, scope) > 0,
-                    );
-                    const expanded =
-                      expandedApplications[applicationKey] ?? false;
-                    return (
-                      <section
-                        className="system-role-application"
-                        key={app.id}
-                        aria-labelledby={`${headingId}-${workspace.id}-${app.id}`}
-                      >
-                        <details
-                          className="system-role-application-disclosure"
-                          open={expanded}
-                          onToggle={(event) => {
-                            const open = event.currentTarget.open;
-                            setExpandedApplications((current) =>
-                              current[applicationKey] === open
-                                ? current
-                                : { ...current, [applicationKey]: open },
-                            );
-                          }}
+              <summary
+                aria-expanded={expandedWorkspaces[workspace.id] ?? false}
+                aria-controls={`${headingId}-${workspace.id}-applications`}
+              >
+                <span className="system-role-workspace-icon" aria-hidden="true">
+                  <WorkspaceIcon size={21} />
+                </span>
+                <div className="system-role-workspace-heading">
+                  <h4 id={`${headingId}-${workspace.id}`}>{workspace.title}</h4>
+                  <small>
+                    {workspace.applications.length
+                      ? ar
+                        ? "التطبيقات ومستويات الوصول"
+                        : "Applications and access levels"
+                      : ar
+                        ? "الخدمات المتاحة لهذا الدور"
+                        : "Features available to this role"}
+                  </small>
+                </div>
+                <span className="system-role-workspace-count">
+                  <bdi>
+                    {active} / {total}
+                  </bdi>
+                  <span>{ar ? "مفعّل" : "enabled"}</span>
+                </span>
+                <ChevronDown
+                  className="system-role-workspace-chevron"
+                  size={20}
+                  aria-hidden="true"
+                />
+              </summary>
+              <div id={`${headingId}-${workspace.id}-applications`}>
+                {workspace.applications.length > 0 ? (
+                  <div className="system-role-application-list">
+                    {workspace.applications.map((app) => {
+                      const applicationKey = `${workspace.id}-${app.id}`;
+                      const scope = `${workspace.id}/${app.id}`;
+                      const scopeLevels = applicationScopes[scope] || {};
+                      const selected = app.permissions.some(
+                        (permission) => (scopeLevels[permission.id] || 0) > 0,
+                      );
+                      const canSelect = app.permissions.some(
+                        (permission) =>
+                          permissionLimit(actor, permission, guardian, scope) >
+                          0,
+                      );
+                      const expanded =
+                        expandedApplications[applicationKey] ?? false;
+                      return (
+                        <section
+                          className="system-role-application"
+                          key={app.id}
+                          aria-labelledby={`${headingId}-${workspace.id}-${app.id}`}
                         >
-                          <summary
-                            aria-expanded={expanded}
-                            aria-controls={`${headingId}-${applicationKey}-permissions`}
+                          <details
+                            className="system-role-application-disclosure"
+                            open={expanded}
+                            onToggle={(event) => {
+                              const open = event.currentTarget.open;
+                              setExpandedApplications((current) =>
+                                current[applicationKey] === open
+                                  ? current
+                                  : { ...current, [applicationKey]: open },
+                              );
+                            }}
                           >
-                            <ApplicationSelection
-                              compact
-                              name={app.title}
-                              checked={selected}
-                              disabled={disabled || !canSelect}
-                              onChange={(checked) => {
-                                if (!checked)
-                                  previousScopes.current[scope] = {
-                                    ...scopeLevels,
-                                  };
-                                const previous = previousScopes.current[scope];
-                                const next = Object.fromEntries(
-                                  (applicationScopeResources[scope] || []).map(
-                                    (id) => {
+                            <summary
+                              aria-expanded={expanded}
+                              aria-controls={`${headingId}-${applicationKey}-permissions`}
+                            >
+                              <ApplicationSelection
+                                compact
+                                name={app.title}
+                                checked={selected}
+                                disabled={disabled || !canSelect}
+                                onChange={(checked) => {
+                                  if (!checked)
+                                    previousScopes.current[scope] = {
+                                      ...scopeLevels,
+                                    };
+                                  const previous =
+                                    previousScopes.current[scope];
+                                  const next = Object.fromEntries(
+                                    (
+                                      applicationScopeResources[scope] || []
+                                    ).map((id) => {
                                       const permission = app.permissions.find(
                                         (permission) => permission.id === id,
                                       );
@@ -144,59 +250,71 @@ export function SystemRolePermissions({
                                             )
                                           : 0,
                                       ];
+                                    }),
+                                  );
+                                  onScopeChange({
+                                    ...applicationScopes,
+                                    [scope]: next,
+                                  });
+                                }}
+                              />
+                              <h5 id={`${headingId}-${workspace.id}-${app.id}`}>
+                                {app.title}
+                              </h5>
+                              <span
+                                className="system-role-application-state"
+                                data-enabled={selected}
+                              >
+                                {selected
+                                  ? ar
+                                    ? "مفعّل"
+                                    : "Enabled"
+                                  : ar
+                                    ? "غير مفعّل"
+                                    : "Disabled"}
+                              </span>
+                              <ChevronDown
+                                className="system-role-application-chevron"
+                                size={18}
+                                aria-hidden="true"
+                              />
+                            </summary>
+                            <div
+                              id={`${headingId}-${applicationKey}-permissions`}
+                            >
+                              <PermissionRows
+                                applications={app.permissions}
+                                {...rowProps}
+                                disabled={disabled || !selected}
+                                scope={scope}
+                                levels={scopeLevels}
+                                onChange={(id, value) => {
+                                  onScopeChange({
+                                    ...applicationScopes,
+                                    [scope]: {
+                                      ...applicationScopes[scope],
+                                      [id]: value,
                                     },
-                                  ),
-                                );
-                                onScopeChange({
-                                  ...applicationScopes,
-                                  [scope]: next,
-                                });
-                              }}
-                            />
-                            <h5 id={`${headingId}-${workspace.id}-${app.id}`}>
-                              {app.title}
-                            </h5>
-                            <ChevronDown
-                              className="system-role-application-chevron"
-                              size={18}
-                              aria-hidden="true"
-                            />
-                          </summary>
-                          <div
-                            id={`${headingId}-${applicationKey}-permissions`}
-                          >
-                            <PermissionRows
-                              applications={app.permissions}
-                              {...rowProps}
-                              disabled={disabled || !selected}
-                              scope={scope}
-                              levels={scopeLevels}
-                              onChange={(id, value) => {
-                                onScopeChange({
-                                  ...applicationScopes,
-                                  [scope]: {
-                                    ...applicationScopes[scope],
-                                    [id]: value,
-                                  },
-                                });
-                              }}
-                            />
-                          </div>
-                        </details>
-                      </section>
-                    );
-                  })}
-                </div>
-              ) : (
-                <PermissionRows
-                  applications={workspace.permissions}
-                  {...rowProps}
-                />
-              )}
-            </div>
-          </details>
-        </section>
-      ))}
+                                  });
+                                }}
+                              />
+                            </div>
+                          </details>
+                        </section>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <PermissionRows
+                    applications={workspace.permissions}
+                    {...rowProps}
+                  />
+                )}
+              </div>
+            </details>
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -252,7 +370,17 @@ function PermissionRows({
                 )}
               </strong>
             </div>
-            <label className="field system-role-permission-field">
+            <label
+              className="field system-role-permission-field"
+              data-fixed={disabled}
+            >
+              {disabled && (
+                <LockKeyhole
+                  className="system-role-permission-lock"
+                  size={14}
+                  aria-hidden="true"
+                />
+              )}
               <select
                 aria-label={name}
                 value={levels[app.id] || ""}

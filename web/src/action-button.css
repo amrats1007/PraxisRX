@@ -53,3 +53,25 @@
 :root[dir="rtl"] button.system-action[data-action="continue"] > svg:not(.spin) {
   transform: scaleX(-1);
 }
+
+/* Shared deletion colors also cover compact controls and legacy dialog rules
+   scoped by IDs. Keep their layout sizes while enforcing this visual contract. */
+:root button[data-action="delete"] {
+  color: var(--danger) !important;
+  border: 1px solid var(--danger) !important;
+  background: var(--danger-soft) !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+:root button[data-action="delete"]:hover:not(:disabled) {
+  color: var(--surface) !important;
+  background: var(--danger) !important;
+}
+:root button[data-action="delete"]:focus-visible {
+  outline: 3px solid var(--danger) !important;
+  outline-offset: 3px;
+}
+:root button[data-action="delete"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -290,6 +290,7 @@ export function PatientDemographics({
                   </label>
                 ))}
                 <button
+                  data-action="delete"
                   type="button"
                   onClick={() =>
                     setContacts(contacts.filter((_, i) => i !== index))

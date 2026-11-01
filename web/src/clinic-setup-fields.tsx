@@ -420,6 +420,7 @@ export function ClinicContactFields({
                   <strong>{title}</strong>
                 </div>
                 <button
+                  data-action="delete"
                   className="clinic-phone-remove"
                   type="button"
                   disabled={phones.length === 1}

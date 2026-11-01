@@ -211,6 +211,13 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 	if p.Medicines != nil {
 		p.Values["medicines"] = prescriptionMedicineText(p.Medicines)
 	}
+	for _, test := range p.Tests {
+		if err := validatePrescriptionRowLayout(test.RowLayout); err != nil {
+			core.Fail(w, r, core.E("invalid_input", 400))
+			return
+		}
+	}
+	var testContent *prescriptionTestContent
 	if p.Body.testsStyle() != nil {
 		if p.TestContext != nil && p.Body.testsVisible() {
 			var err error
@@ -220,7 +227,9 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		p.Values["tests"] = p.Body.requestedTestsText(p.Tests, r.Header.Get("Accept-Language"))
+		content := p.Body.requestedTestContent(p.Tests, r.Header.Get("Accept-Language"))
+		testContent = &content
+		p.Values["tests"] = content.text()
 	}
 	if p.Body.Preprinted {
 		visible := map[string]bool{}
@@ -240,7 +249,7 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	b, svg, err := Render(prescriptionDisplayLayout(p.Body, r.Header.Get("Accept-Language")), p.Values, p.Medicines)
+	b, svg, err := renderWithTests(prescriptionDisplayLayout(p.Body, r.Header.Get("Accept-Language")), p.Values, testContent, p.Medicines)
 	if err != nil {
 		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
 		return
@@ -394,6 +403,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		}
 		values["medicines"] = medicineText(clinical["medicines"])
 		values["tests"] = testText(clinical["tests"])
+		var testContent *prescriptionTestContent
 		if t.Body.testsStyle() != nil {
 			values["tests"] = ""
 			if t.Body.testsVisible() {
@@ -405,7 +415,14 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					return nil, err
 				}
-				values["tests"] = t.Body.requestedTestsText(tests, r.Header.Get("Accept-Language"))
+				overrides, err := savedPrescriptionTestPrintOverrides(body)
+				if err != nil {
+					return nil, err
+				}
+				applyPrescriptionTestPrintOverrides(tests, overrides)
+				content := t.Body.requestedTestContent(tests, r.Header.Get("Accept-Language"))
+				testContent = &content
+				values["tests"] = content.text()
 			}
 		}
 		present := map[string]bool{}
@@ -422,7 +439,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if err = addClinicTemplateValues(r.Context(), tx, values); err != nil {
 			return nil, err
 		}
-		pdf, _, err := Render(prescriptionDisplayLayout(t.Body, r.Header.Get("Accept-Language")), values, recordMedicines(clinical["medicines"]))
+		pdf, _, err := renderWithTests(prescriptionDisplayLayout(t.Body, r.Header.Get("Accept-Language")), values, testContent, recordMedicines(clinical["medicines"]))
 		if err != nil {
 			return nil, core.E("layout_overflow_or_invalid", 422)
 		}

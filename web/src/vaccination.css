@@ -2,6 +2,9 @@
   margin-block: 1rem;
   overflow-x: auto;
 }
+.vaccination-settings .vaccination-enabled-toggle {
+  margin-block-start: var(--space-4);
+}
 .vaccination-settings .examination-field-list {
   grid-auto-rows: max-content;
   align-content: start;
@@ -295,41 +298,8 @@
 }
 .vaccination-record-badges svg,
 .vaccination-record-section-title svg,
-.vaccination-record-timestamp svg {
+.vaccination-record-footer svg {
   flex-shrink: 0;
-}
-.vaccination-record-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 14px 0 0;
-  padding-block-start: 12px;
-  border-block-start: 1px solid color-mix(in srgb, var(--teal) 20%, transparent);
-}
-.vaccination-record-facts > div,
-.vaccination-record-fields > div {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.vaccination-record-facts > div {
-  padding: 0;
-  border: 0;
-}
-.vaccination-record-details dt {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-weight: 500;
-}
-.vaccination-record-details dd {
-  margin: 5px 0 0;
-  color: var(--navy);
-  font-weight: 600;
-  white-space: pre-wrap;
-}
-.vaccination-record-facts dd {
-  font-size: var(--font-size-action);
-  font-weight: 700;
 }
 .vaccination-record-section-title {
   display: flex;
@@ -343,21 +313,6 @@
 .vaccination-record-section-title svg {
   color: var(--teal);
 }
-.vaccination-record-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-.vaccination-record-fields > div {
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg) 35%, var(--surface));
-}
-.vaccination-record-fields > [data-field-type="textarea"] {
-  grid-column: 1 / -1;
-}
 .vaccination-record-notes {
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
@@ -367,16 +322,18 @@
   margin: 0;
   line-height: var(--line-body);
 }
-.vaccination-record-timestamp {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding-block-start: 12px;
+.vaccination-record-footer {
+  flex-shrink: 0;
+  padding: 12px 20px;
   border-block-start: 1px solid var(--border);
+  background: var(--surface);
   color: var(--muted);
   font-size: var(--font-size-small);
+}
+.vaccination-record-footer > p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .vaccination-record-timestamp time {
   unicode-bidi: isolate;
@@ -561,9 +518,6 @@
   }
   .vaccination-record-summary {
     padding: 14px;
-  }
-  .vaccination-record-fields {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 600px) {

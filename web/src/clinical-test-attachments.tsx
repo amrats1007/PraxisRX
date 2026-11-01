@@ -261,33 +261,36 @@ export function useClinicalTestAttachments({
           file.patientId === patientId && file.testOrderId === testOrderId,
       );
   const uncertain = queue.some((item) => item.attempt?.status === "uncertain");
+  const visibleFiles = uploadedFiles.filter(
+    (file) => !removed.includes(file.id),
+  );
   const list = enabled && (
     <State resource={files}>
-      {!!uploadedFiles.length && (
+      {visibleFiles.length ? (
         <ul className="clinical-test-attachment-list">
-          {uploadedFiles
-            .filter((file) => !removed.includes(file.id))
-            .map((file) => (
-              <li key={file.id}>
-                <ResultAttachment
-                  path={`${prefix}/attachments/${encodeURIComponent(file.id)}`}
-                  filename={file.name}
-                  label={file.name}
-                  previewLabel={ar ? "معاينة" : "Preview"}
-                  iconOnly
-                  onDelete={
-                    editing && canDelete && deletionAllowed && !guardian
-                      ? () => {
-                          removals.current.push({ id: file.id });
-                          setRemoved(removals.current.map((item) => item.id));
-                        }
-                      : undefined
-                  }
-                  deleteDisabled={busy || !online || !writable("attachments")}
-                />
-              </li>
-            ))}
+          {visibleFiles.map((file) => (
+            <li key={file.id}>
+              <ResultAttachment
+                path={`${prefix}/attachments/${encodeURIComponent(file.id)}`}
+                filename={file.name}
+                label={file.name}
+                previewLabel={ar ? "معاينة" : "Preview"}
+                iconOnly
+                onDelete={
+                  editing && canDelete && deletionAllowed && !guardian
+                    ? () => {
+                        removals.current.push({ id: file.id });
+                        setRemoved(removals.current.map((item) => item.id));
+                      }
+                    : undefined
+                }
+                deleteDisabled={busy || !online || !writable("attachments")}
+              />
+            </li>
+          ))}
         </ul>
+      ) : (
+        <p data-empty-value="true">—</p>
       )}
     </State>
   );

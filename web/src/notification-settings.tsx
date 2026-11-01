@@ -536,12 +536,12 @@ function GeneralSettings({
     <>
       <div className="notification-settings-block">
         <h3>{ar ? "تشغيل الإشعارات" : "Notification delivery"}</h3>
-        <Toggle
-          label={ar ? "الإشعارات التلقائية" : "Automatic notifications"}
-          checked={draft.enabled}
-          onChange={(enabled) => setDraft({ ...draft, enabled })}
-        />
-        <div className="notification-settings-fields">
+        <div className="notification-settings-toggles">
+          <Toggle
+            label={ar ? "الإشعارات التلقائية" : "Automatic notifications"}
+            checked={draft.enabled}
+            onChange={(enabled) => setDraft({ ...draft, enabled })}
+          />
           <Toggle
             label={ar ? "بوابة فريق العيادة" : "Staff portal"}
             checked={draft.portals.staff}
@@ -566,14 +566,16 @@ function GeneralSettings({
       <div className="notification-settings-grid">
         <section className="notification-settings-block">
           <h3>{ar ? "القنوات الافتراضية" : "Default channels"}</h3>
-          {(["bell", "popup", "sound", "includeOwn"] as const).map((key) => (
-            <Toggle
-              key={key}
-              label={fieldLabels[key][ar ? 0 : 1]}
-              checked={draft.defaults[key]}
-              onChange={(value) => setDefault(key, value)}
-            />
-          ))}
+          <div className="notification-settings-toggles">
+            {(["bell", "popup", "sound", "includeOwn"] as const).map((key) => (
+              <Toggle
+                key={key}
+                label={fieldLabels[key][ar ? 0 : 1]}
+                checked={draft.defaults[key]}
+                onChange={(value) => setDefault(key, value)}
+              />
+            ))}
+          </div>
           <p className="muted">
             {ar
               ? "القنوات مستقلة. تعمل التنبيهات والصوت أثناء فتح PraxisRX، ويحتاج الصوت إلى سماح المتصفح."
@@ -662,25 +664,27 @@ function GeneralSettings({
               }
             />
           </Control>
-          <Toggle
-            label={
-              ar
-                ? "كتم جميع القنوات بما فيها مركز الإشعارات"
-                : "Mute all channels including notification centre"
-            }
-            checked={draft.mute.allChannels}
-            onChange={(allChannels) =>
-              setDraft({ ...draft, mute: { ...draft.mute, allChannels } })
-            }
-          />
-          <button
-            type="button"
-            onClick={() =>
-              setDraft({ ...draft, mute: { ...draft.mute, until: "" } })
-            }
-          >
-            {ar ? "إلغاء الكتم" : "Clear mute"}
-          </button>
+          <div className="notification-settings-toggles">
+            <Toggle
+              label={
+                ar
+                  ? "كتم جميع القنوات بما فيها مركز الإشعارات"
+                  : "Mute all channels including notification centre"
+              }
+              checked={draft.mute.allChannels}
+              onChange={(allChannels) =>
+                setDraft({ ...draft, mute: { ...draft.mute, allChannels } })
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setDraft({ ...draft, mute: { ...draft.mute, until: "" } })
+              }
+            >
+              {ar ? "إلغاء الكتم" : "Clear mute"}
+            </button>
+          </div>
           <p className="muted">
             {ar
               ? "بدون اختيار جميع القنوات، يُكتم التنبيه والصوت فقط. انتهاء الكتم يستأنف الأحداث الجديدة دون إعادة التنبيهات السابقة."
@@ -880,6 +884,7 @@ function RuleEditor({
         </div>
         {rule && (
           <button
+            data-action="delete"
             type="button"
             onClick={() =>
               setDraft({
@@ -1058,7 +1063,7 @@ function EventRules({
             {events.map((event) => {
               const title = ar ? event.titleAr : event.titleEn;
               return (
-                <div key={event.id}>
+                <div className="notification-settings-event" key={event.id}>
                   <Toggle
                     label={`${ar ? "تحديد" : "Select"}: ${title}`}
                     checked={selected.includes(event.id)}

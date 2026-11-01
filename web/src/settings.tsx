@@ -22,6 +22,9 @@ import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
 import { MedicationSettings } from "./medication-settings";
+import { VisitTypeSettings } from "./visit-type-settings";
+import { InvestigationSettingsResource } from "./investigation-settings";
+import { DailyCapacitySettings } from "./daily-capacity-settings";
 import { PrintLayouts } from "./print-template-settings";
 import {
   administrationApplication,
@@ -136,7 +139,7 @@ export function Settings({
   applicationId?: string;
   applicationSection?: string;
 } = {}) {
-  const { t, lang, actor } = useApp();
+  const { t, lang, actor, accessRevision } = useApp();
   const allowed = (permission: string) => resourceAccess(actor, permission);
   const choices = [
     "clinic",
@@ -273,6 +276,12 @@ export function Settings({
           />
         ) : selectedTab === "printing" ? (
           <PrintLayouts />
+        ) : selectedTab === "clinicalMasterData" &&
+          applicationId === "investigations" ? (
+          <InvestigationSettingsResource
+            key={`investigations:${actor?.id}:${accessRevision}`}
+            resource={r}
+          />
         ) : selectedTab === "clinicalMasterData" ? (
           <State resource={r}>
             {r.data &&
@@ -370,6 +379,30 @@ export function Settings({
             <State resource={r}>
               <Empty context="workdaySettings" />
             </State>
+          )
+        ) : selectedTab === "schedule" && applicationId === "visit-types" ? (
+          r.data ? (
+            <VisitTypeSettings
+              key={`visit-types:${actor?.id}`}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>{null}</State>
+          )
+        ) : selectedTab === "schedule" && applicationId === "daily-capacity" ? (
+          r.data ? (
+            <DailyCapacitySettings
+              key={`daily-capacity:${actor?.id}`}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>{null}</State>
           )
         ) : selectedTab === "backup" ? (
           <Backups view={applicationId} />
@@ -1081,6 +1114,7 @@ function EditRow({
         </label>
       )}
       <button
+        data-action="delete"
         type="button"
         className={administrative ? "danger" : undefined}
         aria-label={
@@ -1113,7 +1147,7 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
   return (
     <>
       {view !== "new" && (
-        <Card title={t("policies")}>
+        <Card>
           <State resource={r}>
             <Rows
               emptyContext="clinicPolicies"
@@ -1175,18 +1209,12 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
             </p>
           )}
           <CommandForm
+            className={editing ? "policy-edit-form" : undefined}
             submitAction="save"
-            editFirst={!!editing}
-            editKey={editing?.id}
             key={editing?.id || "new"}
             reset={!editing}
-            submitLabel={
-              editing
-                ? lang === "ar"
-                  ? "حفظ إصدار جديد"
-                  : "Save new version"
-                : undefined
-            }
+            minimumLevel={editing ? 3 : undefined}
+            showCancel={!!editing}
             onCancel={editing ? () => setEditing(null) : undefined}
             onSubmit={async (v) => {
               await api("/staff/policies", "POST", {

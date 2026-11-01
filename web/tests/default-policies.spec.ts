@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 const titles = {
   terms: { ar: "شروط الاستخدام", en: "Terms of use" },
@@ -34,6 +37,8 @@ async function clinicPolicies(
   lang: "ar" | "en",
   options: { publicPage?: boolean; setup?: boolean } = {},
 ) {
+  const permissions = ["settings.manage"];
+  let publicPage = !!options.publicPage;
   const policies = structuredClone(defaults);
   const writes: Record<string, unknown>[] = [];
   let failNextWrite = false;
@@ -60,7 +65,7 @@ async function clinicPolicies(
     if (path.endsWith("/setup"))
       data = { required: !!options.setup, development: true };
     else if (path.endsWith("/auth/me")) {
-      if (options.publicPage) {
+      if (publicPage) {
         await route.fulfill({
           status: 401,
           json: { error: { code: "unauthorized", message: "Sign in" } },
@@ -73,16 +78,19 @@ async function clinicPolicies(
           name: "Synthetic admin",
           portal: "staff",
           workspaceRole: "admin",
-          permissions: ["settings.manage"],
+          permissions,
           mustChangePassword: false,
         },
         csrf: "synthetic-csrf",
       };
-    } else if (path.endsWith("/public/clinic"))
+    } else if (path.endsWith("/staff/application-access"))
+      data = openApplicationStates(permissions);
+    else if (path.endsWith("/public/clinic"))
       data = {
         clinic: { nameAr: "عيادة اختبار", nameEn: "Test clinic" },
         policies: current(),
         visitTypes: [],
+        guardianPortalEnabled: true,
       };
     else if (path.endsWith("/public/policies")) data = current();
     else if (path.endsWith("/staff/policies")) {
@@ -137,6 +145,10 @@ async function clinicPolicies(
   return {
     policies,
     writes,
+    openPublicPage: async () => {
+      publicPage = true;
+      await page.goto("/guardian");
+    },
     failNext: () => {
       failNextWrite = true;
     },
@@ -193,6 +205,7 @@ for (const lang of ["ar", "en"] as const) {
   test(`${lang} administrator edits a default as a published new version and can cancel without saving`, async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const fixture = await clinicPolicies(page, lang);
     const original = defaults.find(
       (row) => row.kind === "terms" && row.language === lang,
@@ -210,6 +223,25 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     const form = page.locator("form");
+    await expect(
+      form.getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      form.getByRole("button", {
+        name: lang === "ar" ? "إلغاء" : "Cancel",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(form.locator(".form-actions")).toHaveCSS(
+      "border-block-start-width",
+      "0px",
+    );
+    await form.screenshot({
+      path: test.info().outputPath(`policy-edit-form-${lang}.png`),
+    });
     await expect(form.locator('[name="kind"]')).toHaveValue("terms");
     await expect(form.locator('[name="kind"]')).toBeDisabled();
     await expect(form.locator('[name="language"]')).toHaveValue(lang);
@@ -229,7 +261,7 @@ for (const lang of ["ar", "en"] as const) {
     await form.locator('[name="content"]').fill(content);
     await form
       .getByRole("button", {
-        name: lang === "ar" ? "حفظ إصدار جديد" : "Save new version",
+        name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
       })
       .click();
@@ -270,6 +302,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     await expect(page.locator("form")).toHaveCount(0);
     expect(fixture.writes).toHaveLength(1);
+    await fixture.openPublicPage();
     await page
       .locator("footer.attribution")
       .getByRole("button", {
@@ -309,7 +342,7 @@ for (const lang of ["ar", "en"] as const) {
     await form.locator('[name="published"]').selectOption("false");
     fixture.failNext();
     const save = form.getByRole("button", {
-      name: lang === "ar" ? "حفظ إصدار جديد" : "Save new version",
+      name: lang === "ar" ? "حفظ" : "Save",
       exact: true,
     });
     await save.click();
@@ -328,6 +361,7 @@ for (const lang of ["ar", "en"] as const) {
       published: false,
       version: 2,
     });
+    await fixture.openPublicPage();
     await page
       .locator("footer.attribution")
       .getByRole("button", {

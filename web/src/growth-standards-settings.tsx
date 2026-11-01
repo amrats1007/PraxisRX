@@ -440,6 +440,7 @@ export function GrowthStandardsSettings({
                 (originalReference ? canDelete : canAdd) &&
                 writable && (
                   <button
+                    data-action="delete"
                     type="button"
                     disabled={!canChange}
                     onClick={() => {
@@ -611,6 +612,7 @@ export function GrowthStandardsSettings({
                 (originalTable ? canDelete : canAdd) &&
                 writable && (
                   <button
+                    data-action="delete"
                     type="button"
                     disabled={!canChange}
                     onClick={() => {

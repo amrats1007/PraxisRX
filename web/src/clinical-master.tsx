@@ -72,7 +72,7 @@ export function MasterDataSettings({
   const names: Row = {
     medications: ["الأدوية", "Medications"],
     diagnoses: ["التشخيصات", "Diagnoses"],
-    investigations: ["الفحوص والتحاليل", "Investigations"],
+    investigations: ["الفحوصات", "Investigations"],
   };
   const activeCategory =
     isolated && names[initialCategory || ""] ? initialCategory! : category;
@@ -119,15 +119,11 @@ export function MasterDataSettings({
             : "Clinic clinical catalogs"
       }
     >
-      {activeCategory !== "investigations" && (
+      {activeCategory === "medications" && (
         <p className="callout">
-          {activeCategory === "diagnoses"
-            ? lang === "ar"
-              ? "التشخيصات التي يختار منها الطبيب في تابة التشخيص. أضف الأسماء أو عدّلها وحدّد التشخيصات المفعّلة."
-              : "Diagnoses available in the diagnosis tab. Add or edit names and choose which entries are enabled."
-            : lang === "ar"
-              ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
-              : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
+          {lang === "ar"
+            ? "اقتراحات أسماء يهيئها الطبيب. تبقى الجرعة والخطة والتشخيص مسؤولية الطبيب وتُدخل يدوياً."
+            : "Physician-configured name suggestions. Dose, treatment and diagnosis remain manually entered clinical decisions."}
         </p>
       )}
       {!isolated && (
@@ -451,6 +447,7 @@ export function MasterDataSettings({
                     {lang === "ar" ? "مفعل" : "Enabled"}
                   </label>
                   <button
+                    data-action="delete"
                     type="button"
                     className="danger"
                     disabled={

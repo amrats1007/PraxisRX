@@ -174,6 +174,11 @@ async function fixture(page: Page, config: any = {}) {
       rtl: true,
     });
   }
+  if (config.templateStyle)
+    templateRows[0].body.prescriptionStyle = {
+      ...templateRows[0].body.prescriptionStyle,
+      ...config.templateStyle,
+    };
   await page.route(
     "https://prescription.praxisrx.invalid/**",
     async (route) => {
@@ -383,6 +388,173 @@ async function fixture(page: Page, config: any = {}) {
     },
   };
 }
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} prescription item print overrides persist, reset and follow record editing`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 390, height: 1000 });
+    const f = await fixture(page, {
+      lang,
+      includeTests: true,
+      templateStyle: {
+        flow: {
+          startX: 15,
+          startY: 50,
+          medicinesPerRow: 2,
+          instructionSeparator: "none",
+        },
+        tests: {
+          position: "after_medicines",
+          testsPerRow: 2,
+          showTitle: true,
+          showInstructions: true,
+          marker: "bullet",
+          separator: "none",
+          spacing: 4,
+        },
+      },
+      testOrders: [
+        {
+          id: "later",
+          patientId: "p1",
+          visitId: "v1",
+          name: "Later test",
+          instructions: "Later note",
+          status: "ordered",
+          createdAt: "2026-11-01T10:00:00Z",
+        },
+        {
+          id: "earlier",
+          patientId: "p1",
+          visitId: "v1",
+          name: "Earlier test",
+          instructions: "Earlier note",
+          status: "ordered",
+          createdAt: "2026-11-01T09:00:00Z",
+        },
+      ],
+    });
+    for (const [medicine, dose] of ar
+      ? [
+          ["دواء اختبار أ", "جرعة أ"],
+          ["دواء اختبار ب", "جرعة ج"],
+        ]
+      : [
+          ["Test medicine A", "Dose A"],
+          ["Test medicine B", "Dose C"],
+        ]) {
+      await page.getByRole("button", { name: medicine, exact: true }).click();
+      await page.getByRole("button", { name: dose, exact: true }).click();
+    }
+    const medicines = page.locator(".prescription-selected-row");
+    const medicineRows = medicines.getByRole("combobox");
+    await expect(medicineRows).toHaveCount(2);
+    await expect(medicineRows.first()).toHaveValue("");
+    await expect(
+      medicineRows.first().locator('option[value="with_previous"]'),
+    ).toHaveAttribute("disabled", "");
+    await medicineRows.nth(1).selectOption("with_previous");
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[1]?.rowLayout)
+      .toBe("with_previous");
+    await medicineRows.nth(1).selectOption("alone");
+    const tests = page.locator(".prescription-test-option");
+    await expect(tests.first().getByRole("checkbox")).toHaveAttribute(
+      "aria-label",
+      "Earlier test",
+    );
+    const testRows = tests.locator('[data-print-choice="row"] select');
+    const notes = tests.locator('[data-print-choice="instructions"] select');
+    await expect(tests.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.selectedTestOrderIds)
+      .toEqual([]);
+    for (const checkbox of await tests.getByRole("checkbox").all())
+      await checkbox.check();
+    await expect(testRows.first()).toHaveValue("");
+    await expect(notes.first()).toHaveValue("");
+    await expect(notes.nth(1)).toHaveValue("");
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.testPrintOverrides)
+      .toEqual({});
+    await testRows.nth(1).selectOption("with_previous");
+    await notes.first().selectOption("show");
+    await notes.nth(1).selectOption("hide");
+    const overrides = {
+      earlier: { showInstructions: true },
+      later: { rowLayout: "with_previous", showInstructions: false },
+    };
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.testPrintOverrides)
+      .toEqual(overrides);
+    await page
+      .getByRole("button", { name: "Patient two", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Patient one", exact: true })
+      .click();
+    await expect(medicineRows.nth(1)).toHaveValue("alone");
+    await expect(notes.first()).toHaveValue("show");
+    const save = page.getByRole("button", {
+      name: ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    const edit = page.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await save.click();
+    await expect(edit).toBeEnabled();
+    expect(f.records[0].body.medicines[1].rowLayout).toBe("alone");
+    expect(f.records[0].body.testPrintOverrides).toEqual(overrides);
+    await expect(medicineRows.nth(1)).toBeDisabled();
+    await expect(notes.first()).toBeDisabled();
+    await edit.click();
+    await medicineRows.nth(1).selectOption("");
+    await notes.first().selectOption("");
+    await notes.nth(1).selectOption("");
+    await testRows.nth(1).selectOption("");
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.testPrintOverrides)
+      .toEqual({});
+    await expect(
+      page.getByRole("button", { name: ar ? "طباعة" : "Print", exact: true }),
+    ).toBeDisabled();
+    await page
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(medicineRows.nth(1)).toHaveValue("alone");
+    await expect(notes.first()).toHaveValue("show");
+    await page.reload();
+    await page.addScriptTag({ content: code });
+    await expect(medicineRows.nth(1)).toHaveValue("alone");
+    await expect(notes.nth(1)).toHaveValue("hide");
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.testPrintOverrides)
+      .toEqual(overrides);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`prescription-item-overrides-${lang}.png`),
+      fullPage: true,
+    });
+    await edit.click();
+    await medicineRows.nth(1).selectOption("");
+    await testRows.nth(1).selectOption("");
+    await notes.first().selectOption("");
+    await notes.nth(1).selectOption("");
+    await save.click();
+    await expect(edit).toBeEnabled();
+    expect(f.records[0].body.medicines[1].rowLayout).toBeUndefined();
+    expect(f.records[0].body.testPrintOverrides).toEqual({});
+  });
+}
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} selected prescription text follows display language without changing the saved snapshot`, async ({
     page,
@@ -662,12 +834,8 @@ for (const lang of ["ar", "en"]) {
     });
     await expect(output).toBeVisible();
     await page
-      .getByLabel(
-        ar
-          ? "قالب ورق الروشتة الجاهز"
-          : "Published preprinted prescription layout",
-      )
-      .selectOption("");
+      .getByRole("button", { name: "Patient two", exact: true })
+      .click();
     await expect(output).toHaveCount(0);
     await expect(print).toBeDisabled();
   });
@@ -789,16 +957,39 @@ test("manual prescription lock preserves its draft and allows qualified reopenin
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const input = page.getByLabel("Additional prescription instructions");
   await input.fill("Retained correction draft");
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  // A different screen can close the record while this editor holds a draft.
+  // The local Close action is intentionally hidden during editing.
+  await page.evaluate(async () => {
+    const response = await fetch("/api/v1/staff/data-access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        applicationId: "clinical",
+        resourceType: "record",
+        resourceId: "locked-rx",
+        version: 0,
+        closed: true,
+      }),
+    });
+    if (!response.ok) throw new Error("Could not close the fixture record");
+    window.dispatchEvent(new Event("praxisrx-data-closed"));
+  });
   await expect(input).toBeDisabled();
+  await expect(
+    page.getByRole("combobox", {
+      name: "Row for Test medicine A",
+      exact: true,
+    }),
+  ).toBeDisabled();
   await expect(input).toHaveValue("Retained correction draft");
   await expect(
     page.getByRole("button", { name: "Close", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Reopen", exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(input).toBeEnabled();
   await expect(input).toHaveValue("Retained correction draft");
   expect(
@@ -846,7 +1037,7 @@ test("closed prescription stays readable without reopen authority", async ({
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 });
 
 test("prescription failed or pending preview cannot print stale content", async ({
@@ -1000,6 +1191,18 @@ for (const lang of ["ar", "en"]) {
     );
     await expect(enabled).not.toBeChecked();
     await enabled.check();
+    const testsPerRow = page.getByRole("combobox", {
+      name: ar ? "عدد الفحوصات في الصف" : "Tests per row",
+      exact: true,
+    });
+    const nameLanguage = page.getByRole("combobox", {
+      name: ar ? "لغة اسم الفحص" : "Test name language",
+      exact: true,
+    });
+    await expect(testsPerRow).toHaveValue("1");
+    await expect(nameLanguage).toHaveValue("");
+    await testsPerRow.selectOption("2");
+    await nameLanguage.selectOption(ar ? "en" : "ar");
     await page
       .getByRole("combobox", {
         name: ar ? "موضع الفحوصات" : "Tests position",
@@ -1045,7 +1248,13 @@ for (const lang of ["ar", "en"]) {
     await expect.poll(() => f.previews.at(-1)?.tests?.length).toBe(2);
     expect(f.previews.at(-1).tests[0]).toMatchObject({
       name: expect.stringContaining("CBC"),
+      nameAr: "صورة دم كاملة (CBC)",
+      nameEn: "Complete blood count (CBC)",
       instructions: expect.any(String),
+    });
+    expect(f.previews.at(-1).body.prescriptionStyle.tests).toMatchObject({
+      testsPerRow: 2,
+      nameLanguage: ar ? "en" : "ar",
     });
     await examples.screenshot({
       path: test.info().outputPath(`requested-tests-preview-${lang}.png`),
@@ -1059,6 +1268,8 @@ for (const lang of ["ar", "en"]) {
       position: "before_medicines",
       title: "Lab requests",
       showInstructions: false,
+      testsPerRow: 2,
+      nameLanguage: ar ? "en" : "ar",
     });
     expect(
       saved.fields.find((field: any) => field.key === "tests"),
@@ -1115,6 +1326,8 @@ for (const lang of ["ar", "en"]) {
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await enabled.check();
+    await expect(testsPerRow).toHaveValue("2");
+    await expect(nameLanguage).toHaveValue(ar ? "en" : "ar");
     await expect(examples.getByRole("checkbox", { checked: true })).toHaveCount(
       4,
     );
@@ -1186,7 +1399,13 @@ for (const lang of ["ar", "en"]) {
     await expect(picker.getByRole("checkbox")).toHaveCount(3);
     await expect(
       picker.getByRole("checkbox", { name: "CBC", exact: true }),
-    ).toBeChecked();
+    ).not.toBeChecked();
+    await expect(picker.getByRole("checkbox", { checked: true })).toHaveCount(
+      0,
+    );
+    await expect
+      .poll(() => f.previews.at(-1)?.testContext?.selectedTestOrderIds)
+      .toEqual([]);
     expect(
       f.orderReads.some(
         (query) => query.includes("visitId=v1") && query.includes("offset=4"),
@@ -1206,12 +1425,7 @@ for (const lang of ["ar", "en"]) {
         );
       }),
     ).toBe(true);
-    await picker
-      .getByRole("checkbox", { name: "Urinalysis", exact: true })
-      .uncheck();
-    await picker
-      .getByRole("checkbox", { name: "Chest X-ray", exact: true })
-      .uncheck();
+    await picker.getByRole("checkbox", { name: "CBC", exact: true }).check();
     await expect
       .poll(() => f.previews.at(-1)?.testContext?.selectedTestOrderIds)
       .toEqual(["cbc"]);
@@ -1292,7 +1506,11 @@ for (const lang of ["ar", "en"]) {
     );
     await expect
       .poll(() => f.previews.at(-1)?.testContext)
-      .toEqual({ recordId: f.records[0].id, selectedTestOrderIds: [] });
+      .toEqual({
+        recordId: f.records[0].id,
+        selectedTestOrderIds: [],
+        testPrintOverrides: {},
+      });
   });
 }
 
@@ -1314,7 +1532,8 @@ test("prescription create permission can select existing visit requests", async 
   });
   await expect(
     page.getByRole("checkbox", { name: "CBC", exact: true }),
-  ).toBeChecked({ timeout: 15_000 });
+  ).not.toBeChecked({ timeout: 15_000 });
+  await page.getByRole("checkbox", { name: "CBC", exact: true }).check();
   await page
     .getByRole("button", { name: "Test medicine A", exact: true })
     .click();
@@ -1468,7 +1687,7 @@ test("clinical prescription preview uses the saved record visit and changes cont
   await page.getByRole("button", { name: "Doctor view", exact: true }).click();
   await expect
     .poll(() => f.previews.at(-1)?.testContext)
-    .toEqual({ recordId: "saved-visit-rx" });
+    .toEqual({ recordId: "saved-visit-rx", testPrintOverrides: {} });
   expect(
     f.orderReads.some((query) => query.includes("visitId=saved-visit")),
   ).toBe(true);
@@ -1479,7 +1698,12 @@ test("clinical prescription preview uses the saved record visit and changes cont
   await page.getByRole("button", { name: "Patient two", exact: true }).click();
   await expect
     .poll(() => f.previews.at(-1)?.testContext)
-    .toEqual({ patientId: "p2", visitId: "v2" });
+    .toEqual({
+      patientId: "p2",
+      visitId: "v2",
+      selectedTestOrderIds: [],
+      testPrintOverrides: {},
+    });
   await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
     "data-ready",
     "true",
@@ -1513,9 +1737,7 @@ test("legacy administration preview uses flow without changing the published rev
   expect(f.templateRows[0].body.prescriptionStyle).toBeUndefined();
   expect(f.writes).toHaveLength(0);
   await expect(
-    page.getByText(
-      "المعاينة تعرض تعديلاتك الحالية. احفظها كإصدار جديد لاعتمادها للطبيب.",
-    ),
+    page.getByText("تعديلات غير محفوظة", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "تعديل", exact: true }).click();
   await expect(page.getByLabel("عرض مساحة الأدوية (مم)")).toHaveCount(0);
@@ -1535,9 +1757,7 @@ test("legacy administration preview uses flow without changing the published rev
     f.templateRows.find((row) => row.id === "template").body.prescriptionStyle,
   ).toBeUndefined();
   await expect(
-    page.getByText(
-      "المعاينة تعرض تعديلاتك الحالية. احفظها كإصدار جديد لاعتمادها للطبيب.",
-    ),
+    page.getByText("تعديلات غير محفوظة", { exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByLabel("طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"),

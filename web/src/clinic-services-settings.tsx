@@ -129,6 +129,7 @@ export function ClinicServicesSettings({
                         : "Hidden"}
                   </AdministrationStatus>
                   <button
+                    data-action="delete"
                     type="button"
                     className="danger clinic-service-remove"
                     disabled={!removable}

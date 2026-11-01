@@ -34,20 +34,32 @@
 }
 .prescription-options {
   flex: 1;
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px;
   align-content: start;
   overflow-wrap: anywhere;
 }
+.prescription-options > p {
+  flex: 1 0 100%;
+}
 .prescription-options button {
+  flex: 1 0 calc((100% - 8px) / 2);
+  max-width: 100%;
   text-align: start;
   white-space: normal;
-  display: grid;
+  display: flex;
   min-height: 0;
   padding: 2px 10px;
   gap: 0;
   line-height: var(--line-body);
+}
+.prescription-options button strong {
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .prescription-options button[aria-pressed="true"] {
   border-color: var(--teal);
@@ -63,7 +75,6 @@
   display: grid;
   gap: 10px;
   padding-block: 14px;
-  border-block-start: 1px solid var(--border);
 }
 .prescription-test-picker h3 {
   display: flex;
@@ -80,13 +91,19 @@
   gap: 8px;
 }
 .prescription-test-option {
-  display: flex;
-  align-items: start;
+  display: grid;
+  align-content: start;
   gap: 10px;
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+.prescription-test-selection {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
   cursor: pointer;
 }
 .prescription-test-option:has(input:checked) {
@@ -100,7 +117,7 @@
   height: 18px;
   margin: 3px 0 0;
 }
-.prescription-test-option > span {
+.prescription-test-selection > span {
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -117,10 +134,51 @@
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.prescription-selected-row:has(> .prescription-print-choice) {
+  grid-template-columns: minmax(0, 1fr) max-content 28px;
+  align-items: center;
+}
+.prescription-item-print-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.prescription-print-choice {
+  display: grid;
+  gap: 2px;
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.prescription-selected-row
+  > .prescription-print-choice[data-print-choice="row"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.prescription-print-choice[data-print-choice="row"] > span {
+  white-space: nowrap;
+}
+.prescription-print-choice select {
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 0.75rem;
+  line-height: 1.25;
 }
 .prescription-selected-row p {
   flex: 1;
@@ -199,9 +257,6 @@
 }
 .medication-dose-definition h3 {
   margin-block-end: 14px;
-}
-.medication-settings .check {
-  margin-block: 14px;
 }
 .medication-dose-settings {
   margin-block-start: 18px;

@@ -90,6 +90,7 @@ export function ClinicServiceFields({
                 : "Show service on the clinic page"}
             </label>
             <button
+              data-action="delete"
               type="button"
               aria-label={
                 ar ? `حذف الخدمة ${index + 1}` : `Remove service ${index + 1}`

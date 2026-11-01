@@ -168,6 +168,7 @@ export function PatientRegistrationFields({
                     : `Contact person ${index + 1}`}
                 </span>
                 <button
+                  data-action="delete"
                   className="registration-contact-remove"
                   type="button"
                   aria-label={

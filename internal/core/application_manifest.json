@@ -153,7 +153,7 @@
   },
   {
     "id": "investigations",
-    "nameAr": "الفحوص والتحاليل",
+    "nameAr": "الفحوصات",
     "nameEn": "Investigation catalog",
     "edit": "settings.manage",
     "delete": "settings.delete",

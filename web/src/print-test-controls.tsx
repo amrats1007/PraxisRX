@@ -6,6 +6,8 @@ import { useApp } from "./ui";
 export function defaultPrescriptionTests(): Row {
   return {
     position: "after_medicines",
+    testsPerRow: 1,
+    nameLanguage: "",
     showTitle: true,
     title: "",
     showInstructions: true,
@@ -125,6 +127,25 @@ export function PrintTestControls({
       </h3>
       <fieldset disabled={!field.visible}>
         <div className="print-format-grid">
+          {select(
+            ar ? "عدد الفحوصات في الصف" : "Tests per row",
+            String(style.testsPerRow || 1),
+            [
+              ["1", ar ? "فحص واحد" : "One test"],
+              ["2", ar ? "فحصان" : "Two tests"],
+            ],
+            (value) => update({ testsPerRow: Number(value) }),
+          )}
+          {select(
+            ar ? "لغة اسم الفحص" : "Test name language",
+            style.nameLanguage || "",
+            [
+              ["", ar ? "لغة العرض" : "Display language"],
+              ["ar", ar ? "العربية" : "Arabic"],
+              ["en", ar ? "الإنجليزية" : "English"],
+            ],
+            (nameLanguage) => update({ nameLanguage }),
+          )}
           {select(
             ar ? "موضع الفحوصات" : "Tests position",
             style.position,

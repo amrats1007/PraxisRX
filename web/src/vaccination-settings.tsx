@@ -642,6 +642,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     </>
                   )}
                   <button
+                    data-action="delete"
                     type="button"
                     disabled={deleteDisabled}
                     onClick={removeDose}

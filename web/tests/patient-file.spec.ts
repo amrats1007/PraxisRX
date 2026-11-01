@@ -1232,7 +1232,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(table.locator("tbody > tr")).toHaveCount(2);
       const recorded = table.locator('[data-dose-id="birth"]');
       await expect(recorded.locator(".vaccination-dose-status")).toHaveText(
-        ar ? "مسجّلة" : "Recorded",
+        ar ? "مسجل" : "Recorded",
       );
       await expect(recorded).toContainText(
         ar ? "خارج العيادة" : "Outside clinic",

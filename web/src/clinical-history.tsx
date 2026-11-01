@@ -591,6 +591,7 @@ function ProfileForm({
             )}
             {i > 0 && (
               <button
+                data-action="delete"
                 type="button"
                 className="medical-history-remove"
                 aria-label={`${lang === "ar" ? "حذف" : "Remove"}: ${row.name || i + 1}`}

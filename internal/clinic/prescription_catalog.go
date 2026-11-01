@@ -13,6 +13,9 @@ func normalizePrescription(ctx context.Context, tx *sql.Tx, raw json.RawMessage,
 	if json.Unmarshal(raw, &body) != nil {
 		return raw, nil
 	}
+	if err := validatePrescriptionPrintOverrides(body); err != nil {
+		return nil, err
+	}
 	medicines, ok := body["medicines"].([]any)
 	if !ok {
 		return raw, nil
@@ -61,7 +64,12 @@ func normalizePrescription(ctx context.Context, tx *sql.Tx, raw json.RawMessage,
 			continue
 		}
 		if old := previous[mid+"|"+did]; old != nil {
-			medicines[i] = old
+			snapshot := make(map[string]any, len(old))
+			for key, value := range old {
+				snapshot[key] = value
+			}
+			applyPrescriptionRowLayout(snapshot, m)
+			medicines[i] = snapshot
 			continue
 		}
 		found := false
@@ -74,6 +82,7 @@ func normalizePrescription(ctx context.Context, tx *sql.Tx, raw json.RawMessage,
 					continue
 				}
 				snapshot := map[string]any{"medicineId": mid, "doseId": did, "name": medicine.NameEn, "nameAr": medicine.NameAr, "nameEn": medicine.NameEn, "doseNameAr": dose.NameAr, "doseNameEn": dose.NameEn}
+				applyPrescriptionRowLayout(snapshot, m)
 				if dose.Amount > 0 {
 					snapshot["amount"], snapshot["unit"], snapshot["schedule"] = dose.Amount, dose.Unit, dose.Schedule
 					snapshot["duration"], snapshot["instructions"] = dose.Duration, dose.Instructions

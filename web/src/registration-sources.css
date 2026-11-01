@@ -1,14 +1,8 @@
-.registration-sources-description {
-  color: var(--muted);
-  margin: 0 0 20px;
-  line-height: var(--line-body);
-}
 .registration-sources-defaults {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   padding-bottom: 18px;
-  border-bottom: 1px solid var(--border);
 }
 .registration-sources-list {
   display: grid;
