@@ -258,7 +258,7 @@ for (const lang of ["ar", "en"] as const)
       path: test.info().outputPath(`holidays-${lang}-desktop-dark.png`),
       fullPage: true,
     });
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: ar ? 390 : 320, height: 844 });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

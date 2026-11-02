@@ -1,11 +1,11 @@
 import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
+import { Layers3 } from "lucide-react";
 import { api, parse, type Actor, type Row } from "./api";
 import { hasOperation, isRetiredPermission } from "./permissions";
 import { useApplicationMutation } from "./application-access";
 import { CredentialReissue } from "./credentials";
 import {
-  Badge,
   Card,
   CommandForm,
   Field,
@@ -33,11 +33,16 @@ import {
   AdministrationToolbar,
   useAdministrationDesign,
 } from "./administration-design";
+import "./account-access.css";
 
 type WorkspaceRole = string;
 type AccountGroup = "team" | "administrators";
 type AccountRole = Pick<SystemRole, "id" | "nameAr" | "nameEn" | "baseRole"> &
   Partial<SystemRole>;
+const accountDisplayName = (account: Row, ar: boolean) =>
+  (ar ? [account.name, account.nameEn] : [account.nameEn, account.name])
+    .map((value) => String(value || "").trim())
+    .find(Boolean) || String(account.username || "");
 const accountPermissions = (account: Row): string[] => {
   const value = parse(account.permissions);
   return Array.isArray(value)
@@ -135,13 +140,11 @@ function InheritedRoleAccess({
   account,
   applications,
   roles,
-  canReadRoles,
 }: {
   workspace: string;
   account?: Row;
   applications: ApplicationDefinition[];
   roles: AccountRole[];
-  canReadRoles: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -173,25 +176,28 @@ function InheritedRoleAccess({
               : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
           </p>
         )}
-        {canReadRoles && (
-          <a href="/staff/admin/roles">
-            {ar ? "إدارة الأدوار" : "Role management"}
-          </a>
-        )}
+        <span className="system-role-permissions-caption">
+          <Layers3 size={17} aria-hidden="true" />
+          {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
+        </span>
       </div>
-      {levels && applications.length && role?.applicationScopesConfigured ? (
-        <SystemRolePermissions
-          applications={applications}
-          levels={levels}
-          onChange={() => {}}
-          applicationScopes={seedApplicationScopes(
-            levels,
-            role?.applicationScopes,
-            role?.applicationScopesConfigured,
-          )}
-          guardian={workspace === "guardian"}
-          disabled
-        />
+      {levels && applications.length && role?.levels ? (
+        <div className="wide account-role-permission-preview">
+          <SystemRolePermissions
+            key={workspace}
+            applications={applications}
+            levels={levels}
+            onChange={() => {}}
+            applicationScopes={seedApplicationScopes(
+              levels,
+              role.applicationScopes,
+              role.applicationScopesConfigured,
+            )}
+            guardian={(role.baseRole || workspace) === "guardian"}
+            showCaption={false}
+            disabled
+          />
+        </div>
       ) : levels && applications.length ? (
         <ApplicationLevelMatrix
           applications={applications}
@@ -227,6 +233,8 @@ export function AccountAccess({
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
   const [temporary, setTemporary] = useState("");
+  const [newActionsTarget, setNewActionsTarget] =
+    useState<HTMLDivElement | null>(null);
   const [newRole, setNewRole] = useState<WorkspaceRole>(
     accountGroup === "administrators" ? "admin" : "assistant",
   );
@@ -254,7 +262,7 @@ export function AccountAccess({
     if (accountGroup === "administrators" && accountRole(account) !== "admin")
       return false;
     if (status && String(!!account.active) !== status) return false;
-    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${account.roleNameAr || ""} ${account.roleNameEn || ""} ${workspaceLabel(accountRole(account), true)} ${workspaceLabel(accountRole(account), false)}`
+    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${account.email || ""} ${account.roleNameAr || ""} ${account.roleNameEn || ""} ${workspaceLabel(accountRole(account), true)} ${workspaceLabel(accountRole(account), false)}`
       .toLowerCase()
       .includes(search.toLowerCase());
   });
@@ -266,17 +274,7 @@ export function AccountAccess({
   };
   const accountNavigation =
     view !== "new" ? (
-      <Card
-        title={
-          accountGroup === "administrators"
-            ? ar
-              ? "حسابات إدارة النظام"
-              : "System administrator accounts"
-            : ar
-              ? "فريق العيادة"
-              : "Clinic team"
-        }
-      >
+      <Card className="account-access-sidebar">
         <AdministrationToolbar className="account-search">
           <label className="field">
             <span>{ar ? "بحث الحسابات" : "Search accounts"}</span>
@@ -304,6 +302,7 @@ export function AccountAccess({
             emptyContext={search || status ? "accountSearch" : "accounts"}
             rows={accounts}
             onSelect={setSelected}
+            rowLabel={(row) => accountDisplayName(row, ar)}
             selectedId={administrative ? selected?.id : undefined}
             columns={
               administrative
@@ -313,11 +312,7 @@ export function AccountAccess({
                       title: t("name"),
                       render: (row) => (
                         <span className="admin-account-row-name">
-                          <strong>{row.name}</strong>
-                          {row.nameEn && row.nameEn !== row.name && (
-                            <small dir="auto">{row.nameEn}</small>
-                          )}
-                          <small dir="auto">{row.username}</small>
+                          <strong>{accountDisplayName(row, ar)}</strong>
                         </span>
                       ),
                     },
@@ -325,7 +320,17 @@ export function AccountAccess({
                       key: "active",
                       title: t("status"),
                       render: (row) => (
-                        <Badge>{row.active ? "open" : "closed"}</Badge>
+                        <AdministrationStatus
+                          tone={row.active ? "success" : "danger"}
+                        >
+                          {row.active
+                            ? ar
+                              ? "نشط"
+                              : "Active"
+                            : ar
+                              ? "موقوف"
+                              : "Inactive"}
+                        </AdministrationStatus>
                       ),
                     },
                   ]
@@ -351,7 +356,17 @@ export function AccountAccess({
                       key: "active",
                       title: t("status"),
                       render: (row) => (
-                        <Badge>{row.active ? "open" : "closed"}</Badge>
+                        <AdministrationStatus
+                          tone={row.active ? "success" : "danger"}
+                        >
+                          {row.active
+                            ? ar
+                              ? "نشط"
+                              : "Active"
+                            : ar
+                              ? "موقوف"
+                              : "Inactive"}
+                        </AdministrationStatus>
                       ),
                     },
                     {
@@ -382,7 +397,6 @@ export function AccountAccess({
         group={accountGroup}
         applications={applications.data || []}
         roles={roles.data || []}
-        canReadRoles={canReadRoles}
         onSaved={refreshSelected}
       />
     ) : null;
@@ -390,7 +404,10 @@ export function AccountAccess({
     <>
       {view !== "new" &&
         (administrative ? (
-          <AdministrationEditorLayout navigation={accountNavigation}>
+          <AdministrationEditorLayout
+            className="account-access-layout"
+            navigation={accountNavigation}
+          >
             {accountEditor || (
               <Card title={ar ? "تفاصيل الحساب" : "Account details"}>
                 <p className="muted" role="status">
@@ -408,9 +425,10 @@ export function AccountAccess({
           </>
         ))}
       {view !== "accounts" && canCreate && (
-        <Card title={ar ? "حساب جديد" : "New account"}>
+        <Card className="account-access-new">
           <CommandForm
             reset={false}
+            actionsTarget={newActionsTarget}
             onSubmit={async (values) => {
               const result = await accessCommand(
                 applications.data || [],
@@ -425,7 +443,9 @@ export function AccountAccess({
                     : {}),
                   username: values.username,
                   name: values.name,
+                  nameEn: values.nameEn,
                   phone: values.phone,
+                  email: values.email,
                   password: values.password || undefined,
                   temporary: !values.password,
                 },
@@ -440,24 +460,31 @@ export function AccountAccess({
                 );
             }}
           >
-            <p className="wide callout">
-              {ar
-                ? "اختر دور الحساب. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
-                : "Choose the account's role. Its shared permissions apply automatically."}
-            </p>
             <AdministrationSection
               className="wide administration-settings-group"
-              title={ar ? "هوية الحساب" : "Account identity"}
+              title={ar ? "بيانات المستخدم" : "User data"}
             >
+              <Field name="name" label={t("name")} required />
+              <Field
+                name="nameEn"
+                label={ar ? "الاسم بالإنجليزية" : "Name in English"}
+                maxLength={1000}
+              />
+              <Field name="username" label={t("username")} required />
+              <Field name="phone" label={t("phone")} />
+              <Field
+                name="email"
+                label={ar ? "البريد الإلكتروني" : "Email"}
+                type="email"
+                dir="ltr"
+                maxLength={254}
+              />
               <WorkspaceField
                 group={accountGroup}
                 value={newRoleId}
                 onChange={setNewRole}
                 roles={roles.data || []}
               />
-              <Field name="name" label={t("name")} required />
-              <Field name="username" label={t("username")} required />
-              <Field name="phone" label={t("phone")} />
               <Field
                 name="password"
                 label={t("password")}
@@ -469,18 +496,23 @@ export function AccountAccess({
                 }
               />
             </AdministrationSection>
-            <AdministrationSection
-              className="wide administration-settings-group"
-              title={ar ? "الصلاحيات والتطبيقات" : "Access and applications"}
-            >
-              <InheritedRoleAccess
-                workspace={newRoleId}
-                applications={applications.data || []}
-                roles={roles.data || []}
-                canReadRoles={canReadRoles}
-              />
-            </AdministrationSection>
           </CommandForm>
+          <AdministrationSection
+            className="wide administration-settings-group account-role-access"
+            title={
+              ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
+            }
+          >
+            <InheritedRoleAccess
+              workspace={newRoleId}
+              applications={applications.data || []}
+              roles={roles.data || []}
+            />
+          </AdministrationSection>
+          <div
+            className="account-access-actions account-access-new-actions"
+            ref={setNewActionsTarget}
+          />
           {temporary && (
             <div className="callout">
               <strong>
@@ -503,17 +535,15 @@ function AccountDetails({
   group,
   applications,
   roles,
-  canReadRoles,
   onSaved,
 }: {
   selected: Row;
   group?: AccountGroup;
   applications: ApplicationDefinition[];
   roles: AccountRole[];
-  canReadRoles: boolean;
   onSaved: (id: string) => Promise<void>;
 }) {
-  const { t, lang, actor, notify, online } = useApp();
+  const { t, lang, actor } = useApp();
   const ar = lang === "ar";
   const app = accountRole(selected) === "admin" ? "administrators" : "team";
   const applicationMutable = useApplicationMutation(app);
@@ -535,6 +565,9 @@ function AccountDetails({
   const chosenWorkspace =
     roleOptions.find((role) => role.id === workspace)?.baseRole || workspace;
   const [formKey, setFormKey] = useState(0);
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const lock = useDataLock({
     applicationId: app,
     resourceType: "user",
@@ -571,25 +604,7 @@ function AccountDetails({
     setFormKey((value) => value + 1);
   };
   return (
-    <Card
-      title={(ar ? "صلاحيات الحساب: " : "Account access: ") + selected.name}
-    >
-      <AdministrationToolbar>
-        <button
-          type="button"
-          disabled={!online}
-          onClick={async () => {
-            try {
-              await onSaved(selected.id);
-              reset();
-            } catch (error) {
-              notify((error as Error).message, true);
-            }
-          }}
-        >
-          {ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values"}
-        </button>
-      </AdministrationToolbar>
+    <Card className="account-access-details">
       <AdministrationSummary>
         <AdministrationStatus tone={selected.active ? "success" : "warning"}>
           {selected.active
@@ -612,6 +627,7 @@ function AccountDetails({
         actionControls={<DataLockControl lock={lock} />}
         reset={false}
         disabled={!canEdit || !lock.writable}
+        actionsTarget={actionsTarget}
         onCancel={reset}
         onSubmit={async (values) => {
           await accessCommand(
@@ -621,9 +637,10 @@ function AccountDetails({
             "POST",
             {
               name: values.name,
-              ...(group === "administrators" ? { nameEn: values.nameEn } : {}),
+              nameEn: values.nameEn,
               username: values.username,
               phone: values.phone,
+              email: values.email,
               active: values.active === "true",
               workspaceRole: chosenWorkspace,
               ...(workspace !== chosenWorkspace ||
@@ -640,7 +657,7 @@ function AccountDetails({
       >
         <AdministrationSection
           className="wide administration-settings-group"
-          title={ar ? "هوية الحساب والدور" : "Account identity and role"}
+          title={ar ? "بيانات المستخدم" : "User data"}
         >
           <Field
             name="name"
@@ -648,13 +665,12 @@ function AccountDetails({
             defaultValue={selected.name}
             required
           />
-          {group === "administrators" && (
-            <Field
-              name="nameEn"
-              label={ar ? "الاسم بالإنجليزية" : "Name in English"}
-              defaultValue={selected.nameEn || ""}
-            />
-          )}
+          <Field
+            name="nameEn"
+            label={ar ? "الاسم بالإنجليزية" : "Name in English"}
+            defaultValue={selected.nameEn || ""}
+            maxLength={1000}
+          />
           <Field
             name="username"
             label={t("username")}
@@ -665,6 +681,14 @@ function AccountDetails({
             name="phone"
             label={t("phone")}
             defaultValue={selected.phone || ""}
+          />
+          <Field
+            name="email"
+            label={ar ? "البريد الإلكتروني" : "Email"}
+            type="email"
+            dir="ltr"
+            maxLength={254}
+            defaultValue={selected.email || ""}
           />
           <WorkspaceField
             group={group}
@@ -683,21 +707,19 @@ function AccountDetails({
             ]}
           />
         </AdministrationSection>
-        <AdministrationSection
-          className="wide administration-settings-group"
-          title={
-            ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
-          }
-        >
-          <InheritedRoleAccess
-            workspace={workspace || accountRole(selected)}
-            account={selected}
-            applications={applications}
-            roles={roles}
-            canReadRoles={canReadRoles}
-          />
-        </AdministrationSection>
       </CommandForm>
+      <AdministrationSection
+        className="wide administration-settings-group account-role-access"
+        title={ar ? "الدور ومستويات التطبيقات" : "Role and application levels"}
+      >
+        <InheritedRoleAccess
+          workspace={workspace || accountRole(selected)}
+          account={selected}
+          applications={applications}
+          roles={roles}
+        />
+      </AdministrationSection>
+      <div className="account-access-actions" ref={setActionsTarget} />
       {selected.id === actor?.id && (
         <p className="callout">
           {ar

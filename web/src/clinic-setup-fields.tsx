@@ -327,11 +327,6 @@ export function ClinicContactFields({
     );
   return (
     <>
-      <div className="wide divider">
-        {lang === "ar"
-          ? "عنوان العيادة ووسائل الاتصال"
-          : "Clinic address and contact details"}
-      </div>
       <div className="wide clinic-bilingual-fields">
         <Field
           name="address"
@@ -543,9 +538,11 @@ export function ClinicContactFields({
 export function WeeklyHoursEditor({
   days,
   onChange,
+  showHeading = true,
 }: {
   days: WorkingDay[];
   onChange: (days: WorkingDay[]) => void;
+  showHeading?: boolean;
 }) {
   const { lang } = useApp();
   const update = (day: number, value: Partial<WorkingDay>) =>
@@ -560,17 +557,21 @@ export function WeeklyHoursEditor({
           : "Clinic working days and hours"
       }
     >
-      <h3>
-        {lang === "ar"
-          ? "أيام وساعات عمل العيادة"
-          : "Clinic working days and hours"}
-        <RequiredMark />
-      </h3>
-      <p className="muted small">
-        {lang === "ar"
-          ? "اختر أيام العمل، ثم أدخل وقت الفتح والإغلاق لكل يوم. الأيام غير المحددة مغلقة."
-          : "Select working days, then enter each day's opening and closing times. Unselected days are closed."}
-      </p>
+      {showHeading && (
+        <>
+          <h3>
+            {lang === "ar"
+              ? "أيام وساعات عمل العيادة"
+              : "Clinic working days and hours"}
+            <RequiredMark />
+          </h3>
+          <p className="muted small">
+            {lang === "ar"
+              ? "اختر أيام العمل، ثم أدخل وقت الفتح والإغلاق لكل يوم. الأيام غير المحددة مغلقة."
+              : "Select working days, then enter each day's opening and closing times. Unselected days are closed."}
+          </p>
+        </>
+      )}
       <div className="clinic-hours-list">
         <div className="clinic-hours-header" aria-hidden="true">
           <span>{lang === "ar" ? "يوم العمل" : "Working day"}</span>

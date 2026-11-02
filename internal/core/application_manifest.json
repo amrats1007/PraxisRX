@@ -49,8 +49,8 @@
   },
   {
     "id": "portal-capacity",
-    "nameAr": "حجز بوابة العائلة",
-    "nameEn": "Family portal booking",
+    "nameAr": "حجز بوابة ولي الأمر",
+    "nameEn": "Guardian portal booking",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "portal-capacity"

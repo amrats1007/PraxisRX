@@ -165,13 +165,19 @@ for (const lang of ["ar", "en"] as const)
     await expect(payment.locator("option")).toHaveCount(3);
     await expect(payment.locator('option[value="transfer"]')).toHaveCount(1);
     const transfer = page.getByRole("combobox", {
-      name: lang === "ar" ? "طريقة فرعية (اختياري)" : "Submethod (optional)",
+      name: lang === "ar" ? "وسيلة الدفع" : "Payment option",
       exact: true,
     });
     await expect(transfer).toHaveCount(0);
     await expect(payment).toBeEnabled();
     await payment.selectOption("transfer");
     await expect(transfer).toHaveValue("");
+    await expect(
+      transfer.getByRole("option", {
+        name: lang === "ar" ? "بدون طريقة فرعية" : "No submethod",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await transfer.selectOption("instapay");
     await payment.selectOption("later");
     await expect(payment).toHaveValue("later");
@@ -291,7 +297,7 @@ for (const mode of ["arrival", "booking"] as const)
     await expect(payment).toBeEnabled();
     await payment.selectOption("card");
     await page
-      .getByRole("combobox", { name: "Submethod (optional)", exact: true })
+      .getByRole("combobox", { name: "Payment option", exact: true })
       .selectOption("visa");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

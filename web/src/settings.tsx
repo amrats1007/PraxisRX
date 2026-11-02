@@ -606,7 +606,7 @@ function SettingEditor({
     return (
       <>
         {(!applicationId || applicationId === "security") && (
-          <Card title={lang === "ar" ? "أمان الجلسات" : "Session security"}>
+          <Card>
             <CommandForm
               editFirst={canEdit}
               editKey={"security:" + (values._versions?.security ?? 0)}
@@ -889,6 +889,11 @@ function SettingEditor({
               <AdministrationSection
                 className="wide administration-settings-group"
                 title={lang === "ar" ? "هوية العيادة" : "Clinic identity"}
+                description={
+                  lang === "ar"
+                    ? "الاسم والشعار والتخصصات والعبارة التعريفية الخاصة بالعيادة."
+                    : "Clinic name, logo, specialties and welcome slogan."
+                }
               >
                 <Field
                   name="nameAr"
@@ -914,7 +919,14 @@ function SettingEditor({
             {showContact && (
               <AdministrationSection
                 className="wide administration-settings-group"
-                title={lang === "ar" ? "بيانات التواصل" : "Contact details"}
+                title={
+                  lang === "ar" ? "العنوان والتوصيل" : "Address & delivery"
+                }
+                description={
+                  lang === "ar"
+                    ? "عنوان العيادة وموقعها على الخرائط وأرقام الهاتف والبريد الإلكتروني."
+                    : "Clinic address, map location, phone numbers and email addresses."
+                }
               >
                 <ClinicContactFields
                   current={current}
@@ -936,7 +948,21 @@ function SettingEditor({
         {key === "schedule" && (
           <>
             {(!applicationId || applicationId === "hours") && (
-              <WeeklyHoursEditor days={days} onChange={setDays} />
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={lang === "ar" ? "مواعيد العمل" : "Working hours"}
+                description={
+                  lang === "ar"
+                    ? "حدد أيام العمل ووقت الفتح والإغلاق لكل يوم."
+                    : "Choose working days and opening and closing times for each day."
+                }
+              >
+                <WeeklyHoursEditor
+                  days={days}
+                  onChange={setDays}
+                  showHeading={false}
+                />
+              </AdministrationSection>
             )}
             {(!applicationId || applicationId === "daily-capacity") && (
               <WeeklyVisitCapacityEditor

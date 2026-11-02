@@ -1,6 +1,63 @@
+.clinic-holiday-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.46fr);
+  align-items: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.clinic-holiday-layout > .card {
+  margin: 0;
+}
 .clinic-holiday-settings,
 .clinic-holiday-preview {
   min-width: 0;
+}
+.holiday-intro {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.holiday-intro-icon,
+.holiday-entry-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.holiday-intro > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.holiday-intro h2 {
+  margin: 0;
+  font-size: var(--font-size-section);
+}
+.holiday-intro p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.holiday-policy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-block: var(--space-4) var(--space-5);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  background: var(--bg);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.holiday-policy-note > svg {
+  flex-shrink: 0;
+  margin-block-start: 3px;
 }
 .clinic-holiday-settings > .muted,
 .clinic-holiday-preview > .muted {
@@ -8,82 +65,138 @@
 }
 .holiday-settings-section {
   min-width: 0;
-  padding-block: 8px 20px;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
 }
 .clinic-holiday-settings .holiday-settings-section > fieldset,
 .clinic-holiday-settings .clinic-holiday-entry > fieldset {
   display: block;
 }
 .holiday-settings-section + .holiday-settings-section {
-  border-top: 1px solid var(--border);
-  padding-top: 20px;
+  margin-block-start: 0;
+  padding-block-start: var(--space-4);
 }
-.holiday-settings-section h3 {
-  margin: 0 0 16px;
+.holiday-settings-section > .admin-section-heading {
+  align-items: center;
+  margin-block-end: var(--space-4);
 }
-.holiday-section-heading,
+.holiday-section-title,
 .holiday-entry-heading,
-.holiday-entry-heading > strong,
+.holiday-entry-identity,
 .holiday-preview-status {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
-.holiday-section-heading,
+.holiday-section-title {
+  flex-wrap: wrap;
+}
+.holiday-section-title > svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.holiday-count {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding-inline: var(--space-2);
+  border-radius: 999px;
+  color: var(--teal);
+  background: var(--teal-soft);
+  font-size: var(--font-size-small);
+}
 .holiday-entry-heading {
   justify-content: space-between;
 }
-.holiday-section-heading h3 {
-  margin-bottom: 0;
-}
-.holiday-section-heading {
-  margin-bottom: 16px;
-}
+.holiday-general-fields,
 .holiday-default-rules,
 .holiday-override-rules,
 .holiday-entry-fields,
 .holiday-preview-rules {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
   min-width: 0;
 }
-.holiday-default-rules {
-  margin-top: 16px;
+.holiday-general-fields {
+  align-items: start;
 }
-.holiday-default-rules .check {
-  align-items: flex-start;
-  padding: 12px;
+.holiday-day-basis {
+  min-width: 0;
+}
+.holiday-day-basis > p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.holiday-default-rules {
+  margin-block-start: var(--space-4);
+}
+.clinic-holiday-settings .holiday-default-rules .system-toggle {
+  align-items: center;
+  inline-size: 100%;
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface);
   border-radius: var(--radius-control);
   margin: 0;
+  line-height: var(--line-body);
+  font-size: var(--font-size-small);
+}
+.clinic-holiday-settings
+  .holiday-default-rules
+  .system-toggle:has(> input:checked) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.holiday-default-rules .check > span {
+  min-width: 0;
 }
 .holiday-default-rules input {
   flex-shrink: 0;
-  margin-top: 4px;
+  margin: 0;
 }
 .holiday-preset {
-  max-width: 560px;
+  max-width: 100%;
 }
 .clinic-holiday-entries {
   display: grid;
   gap: 16px;
 }
-.clinic-holiday-entry {
-  padding: 18px;
+.clinic-holiday-settings .clinic-holiday-entries .clinic-holiday-entry {
+  padding: var(--space-4);
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
 }
 .holiday-entry-heading {
-  margin-bottom: 18px;
+  margin-block-end: var(--space-4);
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.holiday-entry-heading > strong {
+.holiday-entry-identity {
+  flex: 1 1 180px;
   min-width: 0;
+}
+.holiday-entry-identity > div {
+  min-width: 0;
+}
+.holiday-entry-identity h4 {
+  margin: 0;
+  font-size: var(--font-size-label);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
+}
+.holiday-entry-kind {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-size-small);
 }
 .holiday-entry-heading svg,
 .holiday-preview-status svg {
@@ -96,8 +209,31 @@
   justify-content: center;
   gap: 6px;
 }
-.holiday-add {
-  margin-top: 16px;
+.holiday-add,
+.holiday-delete {
+  min-height: var(--control-height-compact);
+  font-size: var(--font-size-small);
+}
+.holiday-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  text-align: center;
+}
+.holiday-empty > svg {
+  color: var(--teal);
+}
+.holiday-empty > p {
+  margin: var(--space-2) 0 0;
+  font-weight: 600;
+}
+.holiday-empty > span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
 }
 .holiday-entry-fields .field,
 .holiday-override-rules .field {
@@ -111,40 +247,89 @@
   width: 100%;
   min-width: 0;
 }
+.clinic-holiday-settings .field {
+  min-width: 0;
+}
+.clinic-holiday-settings .field :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+}
 .holiday-entry-toggles,
 .holiday-weekdays {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 22px;
-  margin-block: 18px;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+.holiday-entry-toggles {
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg);
 }
 .holiday-entry-toggles .check,
 .holiday-weekdays .check {
   margin: 0;
 }
 .holiday-inherited {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--muted);
-  margin-bottom: 0;
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+.holiday-inherited > svg {
+  flex-shrink: 0;
+}
+.holiday-annual-note {
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.holiday-custom-rules {
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border);
 }
 .holiday-override-rules {
   margin-top: 16px;
 }
 .holiday-preview-date {
-  max-width: 300px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+.holiday-preview-date input {
+  width: 100%;
+  min-width: 0;
+}
+.holiday-preview-intro,
+.holiday-preview-content > .muted,
+.clinic-holiday-preview .callout {
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.holiday-preview-names {
+  margin-block: var(--space-3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .holiday-preview-status {
   flex-wrap: wrap;
-  padding: 14px;
-  margin-top: 16px;
+  padding: var(--space-3);
+  margin-block-start: var(--space-4);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
 }
 .holiday-preview-status.is-holiday {
-  border-inline-start: 4px solid var(--primary);
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-soft);
 }
 .holiday-preview-rules {
-  margin-block: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-block: var(--space-4);
 }
 .holiday-preview-rule {
   display: flex;
@@ -156,6 +341,9 @@
   padding: 12px;
 }
 .holiday-preview-rule strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -163,31 +351,68 @@
   color: var(--primary);
 }
 .holiday-booking-count {
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg);
   font-weight: 700;
 }
 .holiday-booking-details {
   display: grid;
   gap: 8px;
-  padding-inline-start: 20px;
+  padding: 0;
+  list-style: none;
 }
-.holiday-booking-details li > * + * {
-  margin-inline-start: 12px;
+.holiday-booking-details li {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+.holiday-booking-details bdi {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+@media (max-width: 1180px) {
+  .clinic-holiday-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .holiday-preview-rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 650px) {
+  .holiday-general-fields,
   .holiday-default-rules,
   .holiday-override-rules,
   .holiday-entry-fields,
   .holiday-preview-rules {
     grid-template-columns: minmax(0, 1fr);
   }
-  .clinic-holiday-entry {
-    padding: 14px;
+  .holiday-settings-section,
+  .clinic-holiday-settings .clinic-holiday-entries .clinic-holiday-entry {
+    padding: var(--space-3);
   }
   .holiday-entry-heading {
     align-items: flex-start;
   }
   .holiday-entry-toggles {
     flex-direction: column;
+    align-items: stretch;
     gap: 12px;
+    padding: 0;
+    background: transparent;
+  }
+  .holiday-entry-toggles .system-toggle {
+    inline-size: 100%;
+    padding: var(--space-2);
+  }
+  .holiday-entry-identity {
+    flex-basis: 100%;
+  }
+  .holiday-delete {
+    margin-inline-start: auto;
   }
 }

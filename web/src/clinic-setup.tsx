@@ -156,6 +156,8 @@ export function Setup({
                 username: v.username,
                 password: v.password,
                 doctorName: v.doctorName,
+                phone: v.administratorPhone.trim() || undefined,
+                email: v.administratorEmail.trim() || undefined,
                 clinic: {
                   logo: logo || undefined,
                   nameAr: v.nameAr,
@@ -227,7 +229,11 @@ export function Setup({
             }
             icon={<Clock3 size={22} />}
           >
-            <WeeklyHoursEditor days={days} onChange={setDays} />
+            <WeeklyHoursEditor
+              days={days}
+              onChange={setDays}
+              showHeading={false}
+            />
           </SetupSection>
           <SetupSection
             id="setup-services"
@@ -260,6 +266,21 @@ export function Setup({
               name="physicianNameEn"
               label={ar ? "الاسم بالانجليزية" : "Name in English"}
               required
+            />
+            <Field
+              name="administratorPhone"
+              label={ar ? "رقم الهاتف" : "Phone number"}
+              type="tel"
+              dir="ltr"
+              autoComplete="tel"
+            />
+            <Field
+              name="administratorEmail"
+              label={ar ? "البريد الإلكتروني" : "Email"}
+              type="email"
+              dir="ltr"
+              autoComplete="email"
+              maxLength={254}
             />
             <Field name="username" label={t("username")} required />
             <Field

@@ -1,9 +1,89 @@
 package auth
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
+
+func TestSetupAdministratorContactPersistsSeparatelyFromClinicAndIsReadable(t *testing.T) {
+	f := productionSetupFixture(t)
+	clinic := strings.TrimSuffix(deferredSetupClinic, "}") + `,"emails":["reception@example.test"]}`
+	body := deferredSetupBody(clinic, deferredSetupHours, `,"phone":"  +201112345678  ","email":"  administrator@example.test  "`)
+	out := f.request(authClient{}, "POST", "/api/v1/setup", "setup-contact", body)
+	wantStatus(t, out, 200)
+	client := responseClient(t, out)
+	var phone, email string
+	if err := f.db.QueryRow("SELECT phone,email FROM users WHERE username='doctor'").Scan(&phone, &email); err != nil || phone != "+201112345678" || email != "administrator@example.test" {
+		t.Fatalf("administrator contacts = %q %q; err = %v", phone, email, err)
+	}
+	profile := f.request(client, "GET", "/api/v1/staff/auth/profile", "", "")
+	wantStatus(t, profile, 200)
+	if got := data(t, profile); got["phone"] != "+201112345678" || got["email"] != "administrator@example.test" {
+		t.Fatalf("profile lost administrator contacts: %v", got)
+	}
+	users := f.request(client, "GET", "/api/v1/staff/users", "", "")
+	wantStatus(t, users, 200)
+	var listed struct {
+		Data []struct {
+			Phone string `json:"phone"`
+			Email string `json:"email"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(users.Body.Bytes(), &listed); err != nil || len(listed.Data) != 1 || listed.Data[0].Phone != "+201112345678" || listed.Data[0].Email != "administrator@example.test" {
+		t.Fatalf("account list lost administrator contacts: %s; err = %v", users.Body, err)
+	}
+	settings := f.request(client, "GET", "/api/v1/staff/settings", "", "")
+	wantStatus(t, settings, 200)
+	savedClinic := data(t, settings)["clinic"].(map[string]any)
+	if savedClinic["phone"] != "01000000000" || savedClinic["email"] != "reception@example.test" {
+		t.Fatalf("administrator contact changed clinic contact: %v", savedClinic)
+	}
+}
+
+func TestSetupAdministratorContactIsOptional(t *testing.T) {
+	for _, tc := range []struct{ name, extra string }{
+		{"omitted", ""},
+		{"blank", `,"phone":"  ","email":"  "`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := productionSetupFixture(t)
+			out := f.request(authClient{}, "POST", "/api/v1/setup", "optional-contact", deferredSetupBody(deferredSetupClinic, deferredSetupHours, tc.extra))
+			wantStatus(t, out, 200)
+			var phone, email string
+			if err := f.db.QueryRow("SELECT phone,email FROM users WHERE username='doctor'").Scan(&phone, &email); err != nil || phone != "" || email != "" {
+				t.Fatalf("optional contacts = %q %q; err = %v", phone, email, err)
+			}
+		})
+	}
+}
+
+func TestSetupAdministratorRejectsInvalidContactBeforeCreatingData(t *testing.T) {
+	for _, tc := range []struct{ name, field, value string }{
+		{"invalid phone", "phone", "not-a-phone"},
+		{"short phone", "phone", "1234567"},
+		{"long phone", "phone", "1234567890123456"},
+		{"invalid email", "email", "invalid"},
+		{"display name", "email", "Administrator <admin@example.test>"},
+		{"email injection", "email", "admin@example.test\r\nBcc:other@example.test"},
+		{"non ASCII email", "email", "مدير@example.test"},
+		{"long email", "email", strings.Repeat("a", 245) + "@example.test"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := productionSetupFixture(t)
+			value, err := json.Marshal(tc.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := deferredSetupBody(deferredSetupClinic, deferredSetupHours, `,"`+tc.field+`":`+string(value))
+			wantStatus(t, f.request(authClient{}, "POST", "/api/v1/setup", "invalid-contact", body), 400)
+			var users, settings int
+			if err := f.db.QueryRow("SELECT (SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM settings)").Scan(&users, &settings); err != nil || users != 0 || settings != 0 {
+				t.Fatalf("invalid administrator contact created data: users=%d settings=%d err=%v", users, settings, err)
+			}
+		})
+	}
+}
 
 func TestSetupAdministratorKeepsFullAuthorityAndBilingualAccountIdentity(t *testing.T) {
 	f := productionSetupFixture(t)

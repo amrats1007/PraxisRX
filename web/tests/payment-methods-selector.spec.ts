@@ -73,7 +73,7 @@ test("root-only payment is valid and root changes clear optional children atomic
   await expect(page.locator("output")).toHaveText(
     '{"paymentMode":"transfer","transferType":""}',
   );
-  const child = page.getByLabel("Submethod (optional)", { exact: true });
+  const child = page.getByLabel("Payment option", { exact: true });
   await expect(child).toHaveValue("");
   await child.selectOption("instapay");
   await root.selectOption("cash");
@@ -105,18 +105,23 @@ test("only an unchanged recorded disabled method is retained, with its snapshot"
   await expect(root.locator('option[value="removed"]')).toHaveCount(0);
 });
 
-test("disabled saved child can remain or be cleared", async ({ page }) => {
+test("disabled saved child is retained until the payment method changes", async ({
+  page,
+}) => {
   const catalog = defaultPaymentMethods();
   catalog.methods[1].children[1].enabled = false;
   const recorded = { paymentMode: "transfer", transferType: "wallet" };
   await selector(page, catalog, recorded, recorded);
-  const child = page.getByLabel("Submethod (optional)", { exact: true });
+  const child = page.getByLabel("Payment option", { exact: true });
   await expect(child).toHaveValue("wallet");
   await expect(child.locator('option[value="wallet"]')).toHaveAttribute(
     "disabled",
     "",
   );
-  await child.selectOption("");
+  const root = page.getByLabel("Payment method", { exact: true });
+  await root.selectOption("cash");
+  await root.selectOption("transfer");
+  await expect(child).toHaveValue("");
   await expect(child.locator('option[value="wallet"]')).toHaveCount(0);
 });
 

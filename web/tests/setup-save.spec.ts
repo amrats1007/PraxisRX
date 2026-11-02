@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { expectFieldHints } from "./helpers/field-hint-checks";
+import { openApplicationStates } from "./helpers/application-access-fixture";
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 // These tests fulfill API requests with synthetic responses. A production
@@ -90,7 +91,7 @@ async function fillInitialSetup(page: Page, englishAddress = "Cairo") {
     password: "SyntheticPassword123!",
   }))
     await page.locator(`[name="${name}"]`).fill(value);
-  await page.locator('input[type="tel"]').fill("01012345678");
+  await page.locator('#setup-contact input[type="tel"]').fill("01012345678");
   const sunday = page.locator(".clinic-hours-row").first();
   await sunday.getByRole("checkbox").check();
   await sunday.locator('input[type="time"]').nth(0).fill("09:00");
@@ -242,6 +243,10 @@ test("clinic identity defers replacement-logo upload until save and retains the 
         },
         csrf: "test",
       };
+    else if (path.endsWith("/application-access"))
+      data = openApplicationStates(["*"]);
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (path.endsWith("/branding/logo"))
       data = { url: "/api/v1/public/branding/replacement" };
@@ -358,6 +363,10 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
         },
         csrf: "test",
       };
+    else if (path.endsWith("/application-access"))
+      data = openApplicationStates(["*"]);
+    else if (path.endsWith("/data-access"))
+      data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (path.endsWith("/staff/settings/clinic")) {
       saves.push(request.postDataJSON());
@@ -387,6 +396,8 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
     nameEn: "Updated clinic",
     sloganAr: "رعاية طفلك تبدأ هنا",
     sloganEn: "Your child's care starts here",
+  });
+  expect(settings.clinic).toMatchObject({
     physicianNameAr: "طبيب العيادة",
     physicianNameEn: "Clinic physician",
   });
@@ -399,6 +410,8 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
   expect(saves[1].value).toMatchObject({
     sloganAr: "",
     sloganEn: "Growing together",
+  });
+  expect(settings.clinic).toMatchObject({
     physicianNameAr: "طبيب العيادة",
     physicianNameEn: "Clinic physician",
   });
@@ -629,7 +642,7 @@ for (const [lang, theme, width] of [
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} initial clinic setup accepts multiple optional email addresses and preserves them on failed save`, async ({
+  test(`${lang} initial setup keeps clinic emails and administrator contacts separate across failed saves`, async ({
     page,
   }) => {
     await page.addInitScript(
@@ -638,6 +651,24 @@ for (const lang of ["ar", "en"] as const) {
     );
     const calls = await initialSetupFixture(page, { rejectedSaves: 1 });
     await fillInitialSetup(page);
+    const administrator = page.locator("#setup-admin");
+    const administratorPhone = administrator.getByRole("textbox", {
+      name: lang === "ar" ? "رقم الهاتف" : "Phone number",
+      exact: true,
+    });
+    const administratorEmail = administrator.getByRole("textbox", {
+      name: lang === "ar" ? "البريد الإلكتروني" : "Email",
+      exact: true,
+    });
+    await expect(administratorPhone).toBeVisible();
+    await expect(administratorEmail).toBeVisible();
+    await expect(administratorPhone).not.toHaveAttribute("required");
+    await expect(administratorEmail).not.toHaveAttribute("required");
+    await administratorPhone.fill(" +201022334455 ");
+    await administratorEmail.fill("admin@example.test");
+    await administrator.screenshot({
+      path: test.info().outputPath(`setup-administrator-${lang}-desktop.png`),
+    });
     const email = page.locator('#setup-contact input[type="email"]');
     await expect(email).toHaveCount(1);
     await expect(email).toBeEnabled();
@@ -671,6 +702,13 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('button[type="submit"]').click();
     expect(calls).toHaveLength(0);
     await email.nth(1).fill("doctor@example.test");
+    await administratorEmail.fill("invalid-address");
+    await page.locator('button[type="submit"]').click();
+    expect(calls).toHaveLength(0);
+    await administratorEmail.fill("admin@example.test");
+    await administrator.screenshot({
+      path: test.info().outputPath(`setup-administrator-${lang}-mobile.png`),
+    });
     await page.locator('button[type="submit"]').click();
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0].body.clinic.emails).toEqual([
@@ -678,10 +716,16 @@ for (const lang of ["ar", "en"] as const) {
       "doctor@example.test",
     ]);
     expect(calls[0].body.clinic.email).toBe("reception@example.test");
+    expect(calls[0].body.phone).toBe("+201022334455");
+    expect(calls[0].body.email).toBe("admin@example.test");
+    await expect(administratorPhone).toHaveValue(" +201022334455 ");
+    await expect(administratorEmail).toHaveValue("admin@example.test");
     await expect(email.nth(1)).toHaveValue("doctor@example.test");
     await page.locator('button[type="submit"]').click();
     await expect.poll(() => calls.length).toBe(2);
     expect(calls[1].body.clinic.emails).toEqual(calls[0].body.clinic.emails);
+    expect(calls[1].body.phone).toBe("+201022334455");
+    expect(calls[1].body.email).toBe("admin@example.test");
     await expect(page.locator(".setup-page")).toHaveCount(0);
   });
 }

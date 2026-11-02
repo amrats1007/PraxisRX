@@ -2,7 +2,15 @@ import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  Info,
+  Minus,
+  Plus,
+  Settings2,
+  Trash2,
+} from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { useApplicationOperation } from "./application-access";
 import { hasOperation } from "./permissions";
@@ -10,7 +18,6 @@ import { Card, CommandForm, date, day, State, useApp, useResource } from "./ui";
 import {
   AdministrationSection,
   AdministrationStatus,
-  AdministrationSummary,
 } from "./administration-design";
 import "./clinic-holiday-settings.css";
 
@@ -243,34 +250,41 @@ export function ClinicHolidaySettings({
     setEntryPresets({});
   };
   return (
-    <>
-      <Card
-        className="clinic-holiday-settings"
-        title={ar ? "أجازات العيادة" : "Clinic holidays"}
-      >
-        <AdministrationSummary>
-          <AdministrationStatus tone={stale ? "warning" : "neutral"}>
+    <div className="clinic-holiday-layout">
+      <Card className="clinic-holiday-settings">
+        <header className="holiday-intro">
+          <span className="holiday-intro-icon" aria-hidden="true">
+            <CalendarDays size={24} />
+          </span>
+          <div>
+            <h2>{ar ? "أجازات العيادة" : "Clinic holidays"}</h2>
+            <p>
+              {ar
+                ? "نظّم أيام الأجازة وحدد قواعد الحجز والحضور خلالها."
+                : "Organize holidays and set booking and attendance rules for those days."}
+            </p>
+          </div>
+          <AdministrationStatus tone={stale || dirty ? "warning" : "neutral"}>
             {stale
               ? ar
                 ? "توجد نسخة أحدث"
                 : "Newer version available"
-              : ar
-                ? "الإعدادات الحالية"
-                : "Current settings"}
+              : dirty
+                ? ar
+                  ? "تعديلات غير محفوظة"
+                  : "Unsaved changes"
+                : ar
+                  ? "الإعدادات المحفوظة"
+                  : "Saved settings"}
           </AdministrationStatus>
+        </header>
+        <p className="holiday-policy-note">
+          <Info size={18} aria-hidden="true" />
           <span>
-            {ar ? "الأجازات المسجلة" : "Registered holidays"}:{" "}
-            <strong>{draft.entries.length}</strong>
+            {ar
+              ? "السماح هنا يرفع قيد الأجازة فقط؛ تبقى الصلاحيات وساعات الحجز والسعة وبقية شروط الإجراء سارية."
+              : "Permission here removes only the holiday restriction; user permissions, booking hours, capacity and other requirements still apply."}
           </span>
-          <span>
-            {ar ? "الإصدار المحفوظ" : "Saved version"}:{" "}
-            <strong>{snapshot.version}</strong>
-          </span>
-        </AdministrationSummary>
-        <p className="muted">
-          {ar
-            ? "حدّد أيام الأجازة وما يمكن تنفيذه خلالها. السماح هنا يرفع قيد الأجازة فقط؛ تبقى الصلاحيات وساعات الحجز والسعة وبقية شروط الإجراء سارية."
-            : "Choose holiday dates and the actions available on them. Permission here removes only the holiday restriction; user permissions, booking hours, capacity and other requirements still apply."}
         </p>
         {(stale || readError) && (
           <div className="callout" role="alert">
@@ -346,59 +360,74 @@ export function ClinicHolidaySettings({
         >
           <AdministrationSection
             className="holiday-settings-section wide"
-            title={ar ? "القواعد العامة" : "General rules"}
+            title={
+              <span className="holiday-section-title">
+                <Settings2 size={19} aria-hidden="true" />
+                {ar ? "القواعد العامة" : "General rules"}
+              </span>
+            }
+            description={
+              ar
+                ? "قواعد تُطبّق على الأجازات ما لم تُخصص لها قواعد مستقلة."
+                : "Applies to holidays unless a holiday has its own custom rules."
+            }
           >
             <fieldset disabled={!canChangeGeneral}>
-              <label className="field">
-                <span>
-                  {ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"}
-                </span>
-                <select
-                  aria-label={
-                    ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"
-                  }
-                  value={draft.dayBasis || "workday"}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      dayBasis: event.target
-                        .value as HolidayCalendar["dayBasis"],
-                    })
-                  }
-                >
-                  <option value="workday">
-                    {ar ? "يوم تشغيل العيادة" : "Clinic operating day"}
-                  </option>
-                  <option value="calendar">
-                    {ar
-                      ? "اليوم التقويمي بتوقيت القاهرة"
-                      : "Calendar day in Cairo time"}
-                  </option>
-                </select>
-              </label>
-              <p className="muted">
-                {draft.dayBasis !== "calendar"
-                  ? snapshot.schedule.workday
-                    ? ar
-                      ? "تعتمد الأجازة يوم التشغيل المحفوظ للعيادة، حتى لو امتد بعد منتصف الليل."
-                      : "Holidays follow the clinic's saved operating day, including its extension after midnight."
-                    : ar
-                      ? "لم يُفعّل تعريف يوم العمل؛ يستخدم النظام اليوم التقويمي بتوقيت القاهرة حتى تفعيله."
-                      : "The workday definition is not activated; the system uses the calendar day in Cairo time until it is activated."
-                  : ar
-                    ? "يُحسب اليوم من بداية التاريخ إلى بداية التاريخ التالي بتوقيت القاهرة، حتى لو استمر يوم تشغيل سابق."
-                    : "The day runs from the start of this calendar date to the next in Cairo time, even while a previous operating day continues."}
-              </p>
-              <Preset
-                ar={ar}
-                value={generalPreset}
-                label={ar ? "قالب القواعد العامة" : "General rules preset"}
-                onChange={(value) => {
-                  setGeneralPreset(value);
-                  if (value !== "manual")
-                    setDraft({ ...draft, defaults: presetRules(value) });
-                }}
-              />
+              <div className="holiday-general-fields">
+                <div className="holiday-day-basis">
+                  <label className="field">
+                    <span>
+                      {ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"}
+                    </span>
+                    <select
+                      aria-label={
+                        ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"
+                      }
+                      value={draft.dayBasis || "workday"}
+                      aria-describedby="holiday-day-basis-help"
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          dayBasis: event.target
+                            .value as HolidayCalendar["dayBasis"],
+                        })
+                      }
+                    >
+                      <option value="workday">
+                        {ar ? "يوم تشغيل العيادة" : "Clinic operating day"}
+                      </option>
+                      <option value="calendar">
+                        {ar
+                          ? "اليوم التقويمي بتوقيت القاهرة"
+                          : "Calendar day in Cairo time"}
+                      </option>
+                    </select>
+                  </label>
+                  <p className="muted" id="holiday-day-basis-help">
+                    {draft.dayBasis !== "calendar"
+                      ? snapshot.schedule.workday
+                        ? ar
+                          ? "تعتمد الأجازة يوم التشغيل المحفوظ للعيادة، حتى لو امتد بعد منتصف الليل."
+                          : "Holidays follow the clinic's saved operating day, including its extension after midnight."
+                        : ar
+                          ? "لم يُفعّل تعريف يوم العمل؛ يستخدم النظام اليوم التقويمي بتوقيت القاهرة حتى تفعيله."
+                          : "The workday definition is not activated; the system uses the calendar day in Cairo time until it is activated."
+                      : ar
+                        ? "يُحسب اليوم من بداية التاريخ إلى بداية التاريخ التالي بتوقيت القاهرة، حتى لو استمر يوم تشغيل سابق."
+                        : "The day runs from the start of this calendar date to the next in Cairo time, even while a previous operating day continues."}
+                  </p>
+                </div>
+                <Preset
+                  ar={ar}
+                  value={generalPreset}
+                  label={ar ? "قالب القواعد العامة" : "General rules preset"}
+                  onChange={(value) => {
+                    setGeneralPreset(value);
+                    if (value !== "manual")
+                      setDraft({ ...draft, defaults: presetRules(value) });
+                  }}
+                />
+              </div>
               <div className="holiday-default-rules">
                 {actions.map(({ key, allow }) => (
                   <label className="check system-toggle" key={key}>
@@ -424,13 +453,55 @@ export function ClinicHolidaySettings({
           </AdministrationSection>
           <AdministrationSection
             className="holiday-settings-section wide"
-            title={ar ? "الأجازات المسجلة" : "Registered holidays"}
-            actions={<span className="muted">{draft.entries.length}</span>}
+            title={
+              <span className="holiday-section-title">
+                <CalendarDays size={19} aria-hidden="true" />
+                {ar ? "الأجازات المسجلة" : "Registered holidays"}
+                <span className="holiday-count">{draft.entries.length}</span>
+              </span>
+            }
+            description={
+              ar
+                ? "أضف يومًا محددًا أو فترة أو أجازة أسبوعية متكررة."
+                : "Add a single date, a date range or a recurring weekly holiday."
+            }
+            actions={
+              <button
+                type="button"
+                className="holiday-add"
+                disabled={!canAdd || !canInitializeCalendar}
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    entries: [
+                      ...draft.entries,
+                      {
+                        id: crypto.randomUUID(),
+                        name: "",
+                        enabled: true,
+                        kind: "date",
+                        startDate: day(),
+                        customized: false,
+                      },
+                    ],
+                  })
+                }
+              >
+                <Plus size={18} aria-hidden="true" />
+                {ar ? "إضافة أجازة" : "Add holiday"}
+              </button>
+            }
           >
             {!draft.entries.length && (
-              <p data-empty-state="true" className="muted">
-                {emptyDataText(ar, "registeredHolidays")}
-              </p>
+              <div data-empty-state="true" className="holiday-empty">
+                <CalendarDays size={30} aria-hidden="true" />
+                <p>{emptyDataText(ar, "registeredHolidays")}</p>
+                <span>
+                  {ar
+                    ? "ابدأ بإضافة أجازة وحدد موعدها والقواعد المناسبة لها."
+                    : "Add a holiday to choose its dates and applicable rules."}
+                </span>
+              </div>
             )}
             <div className="clinic-holiday-entries">
               {draft.entries.map((entry) => {
@@ -439,12 +510,47 @@ export function ClinicHolidaySettings({
                   ),
                   editable = existing ? canEdit : canAdd;
                 return (
-                  <section className="clinic-holiday-entry" key={entry.id}>
+                  <section
+                    className="clinic-holiday-entry"
+                    key={entry.id}
+                    role="group"
+                    aria-labelledby={`holiday-entry-${entry.id}`}
+                  >
                     <div className="holiday-entry-heading">
-                      <strong>
-                        <CalendarDays size={18} aria-hidden="true" />
-                        {entry.name || (ar ? "أجازة جديدة" : "New holiday")}
-                      </strong>
+                      <div className="holiday-entry-identity">
+                        <span className="holiday-entry-icon" aria-hidden="true">
+                          <CalendarDays size={20} />
+                        </span>
+                        <div>
+                          <h4 id={`holiday-entry-${entry.id}`}>
+                            {entry.name || (ar ? "أجازة جديدة" : "New holiday")}
+                          </h4>
+                          <span className="holiday-entry-kind">
+                            {entry.kind === "weekly"
+                              ? ar
+                                ? "أجازة أسبوعية متكررة"
+                                : "Recurring weekly holiday"
+                              : entry.kind === "range"
+                                ? ar
+                                  ? "فترة شاملة"
+                                  : "Inclusive date range"
+                                : ar
+                                  ? "يوم محدد"
+                                  : "Single date"}
+                          </span>
+                        </div>
+                      </div>
+                      <AdministrationStatus
+                        tone={entry.enabled ? "success" : "neutral"}
+                      >
+                        {entry.enabled
+                          ? ar
+                            ? "مفعّلة"
+                            : "Enabled"
+                          : ar
+                            ? "متوقفة"
+                            : "Disabled"}
+                      </AdministrationStatus>
                       <button
                         data-action="delete"
                         type="button"
@@ -667,14 +773,14 @@ export function ClinicHolidaySettings({
                         </label>
                       </div>
                       {entry.annual && (
-                        <p className="muted">
+                        <p className="muted holiday-annual-note">
                           {ar
                             ? "التكرار للتاريخ الميلادي المدخل. أجازة 29 فبراير المنفردة لا تطابق يومًا آخر في سنة غير كبيسة."
                             : "Repeats the entered Gregorian date. A single February 29 holiday does not match another date in a non-leap year."}
                         </p>
                       )}
                       {entry.customized ? (
-                        <>
+                        <div className="holiday-custom-rules">
                           <Preset
                             ar={ar}
                             value={entryPresets[entry.id] || "manual"}
@@ -732,9 +838,10 @@ export function ClinicHolidaySettings({
                               </label>
                             ))}
                           </div>
-                        </>
+                        </div>
                       ) : (
                         <p className="holiday-inherited">
+                          <Settings2 size={16} aria-hidden="true" />
                           {ar
                             ? "اتباع القواعد العامة"
                             : "Following general rules"}
@@ -745,35 +852,11 @@ export function ClinicHolidaySettings({
                 );
               })}
             </div>
-            <button
-              type="button"
-              className="holiday-add"
-              disabled={!canAdd || !canInitializeCalendar}
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  entries: [
-                    ...draft.entries,
-                    {
-                      id: crypto.randomUUID(),
-                      name: "",
-                      enabled: true,
-                      kind: "date",
-                      startDate: day(),
-                      customized: false,
-                    },
-                  ],
-                })
-              }
-            >
-              <Plus size={18} aria-hidden="true" />
-              {ar ? "إضافة أجازة" : "Add holiday"}
-            </button>
           </AdministrationSection>
         </CommandForm>
       </Card>
       <HolidayPreview />
-    </>
+    </div>
   );
 }
 
@@ -800,7 +883,7 @@ function HolidayPreview() {
       className="clinic-holiday-preview"
       title={ar ? "معاينة اليوم" : "Day preview"}
     >
-      <p className="muted">
+      <p className="muted holiday-preview-intro">
         {ar
           ? "تعرض المعاينة الإعدادات المحفوظة. احفظ تعديلاتك لتظهر هنا."
           : "The preview uses saved settings. Save your changes to include them here."}
@@ -820,7 +903,7 @@ function HolidayPreview() {
       </label>
       <State resource={resource}>
         {preview && (
-          <div aria-live="polite">
+          <div className="holiday-preview-content" aria-live="polite">
             <div
               className={`holiday-preview-status${preview.holiday ? " is-holiday" : ""}`}
             >
@@ -837,7 +920,9 @@ function HolidayPreview() {
               <bdi dir="ltr">{preview.date}</bdi>
             </div>
             {!!preview.holidayNames?.length && (
-              <p>{preview.holidayNames.join(ar ? "، " : ", ")}</p>
+              <p className="holiday-preview-names">
+                {preview.holidayNames.join(ar ? "، " : ", ")}
+              </p>
             )}
             {resource.data && (
               <p className="muted">
@@ -866,6 +951,11 @@ function HolidayPreview() {
                   >
                     <span>{label[ar ? 0 : 1]}</span>
                     <strong>
+                      {preview.actions![key] ? (
+                        <Check size={15} aria-hidden="true" />
+                      ) : (
+                        <Minus size={15} aria-hidden="true" />
+                      )}
                       {preview.actions![key]
                         ? ar
                           ? "مسموح"

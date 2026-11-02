@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   CalendarDays,
   CreditCard,
-  Download,
   FileText,
   MessageSquare,
   ReceiptText,
@@ -11,7 +10,7 @@ import {
   UserRound,
   Wallet,
 } from "lucide-react";
-import { download, list, parse, type Row } from "./api";
+import { list, parse, type Row } from "./api";
 import { State, More, date, day, money, useApp, useResource } from "./ui";
 import { PatientFileTimeline } from "./patient-file-timeline";
 import { useHistoryVisitMetadata } from "./clinical-tab-history";
@@ -159,7 +158,7 @@ export function PatientResultHistory({
   visitId?: string;
   visits?: Row[];
 }) {
-  const { actor, lang, notify } = useApp(),
+  const { actor, lang } = useApp(),
     ar = lang === "ar",
     can = (p: string) => hasPermission(actor, p);
   const query = `patientId=${encodeURIComponent(patientId)}${visitId ? "&visitId=" + encodeURIComponent(visitId) : ""}&limit=25`;
@@ -175,16 +174,6 @@ export function PatientResultHistory({
       resourceAccess(actor, permission),
     )
       ? `/staff/external-results?${query}`
-      : null,
-  );
-  const files = useResource<Row[]>(
-    [
-      "attachments.upload",
-      "clinical.read",
-      "results.capture",
-      "results.read",
-    ].some((permission) => resourceAccess(actor, permission))
-      ? `/staff/attachments?patientId=${encodeURIComponent(patientId)}${visitId ? `&visitId=${encodeURIComponent(visitId)}` : ""}&limit=25`
       : null,
   );
   const canReadVisits = ["clinical.read", "visits.read"].some(can);
@@ -259,41 +248,6 @@ export function PatientResultHistory({
         resource={external}
         label={ar ? "تحميل نتائج خارجية أقدم" : "Load older external results"}
       />
-      <PatientFilePanel
-        title={ar ? "المرفقات المخوّلة" : "Authorized attachments"}
-        icon={FileText}
-      >
-        <State resource={files}>
-          {files.data?.length === 0 && (
-            <PatientFileEmpty>
-              {emptyDataText(
-                ar,
-                visitId ? "patientVisitAttachments" : "patientAttachments",
-              )}
-            </PatientFileEmpty>
-          )}
-          {(files.data || []).map((file) => (
-            <button
-              type="button"
-              className="file-attachment"
-              key={file.id}
-              onClick={() =>
-                download(`/staff/attachments/${file.id}`, file.name).catch(
-                  (e) => notify(e.message, true),
-                )
-              }
-            >
-              <FileText size={20} aria-hidden="true" />
-              <span>
-                <strong>{file.name}</strong>
-                <small>{date(file.createdAt, lang)}</small>
-              </span>
-              <Download size={18} aria-hidden="true" />
-            </button>
-          ))}
-          <More resource={files} />
-        </State>
-      </PatientFilePanel>
     </div>
   );
 }

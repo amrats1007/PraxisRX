@@ -68,6 +68,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applySetupAdministrator(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyUserEmail(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyPatientBirthProvenance(ctx, tx); err != nil {
 		return fail(err)
 	}

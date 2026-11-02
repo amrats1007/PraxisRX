@@ -39,10 +39,10 @@ export type ResourcePage = {
   error?: string;
 };
 
-function createResourceCache() {
+function createResourceCache(preparing = true) {
   const pages = new Map<string, Promise<ResourcePage>>();
   return {
-    preparing: true,
+    preparing,
     pages,
     read(
       key: string,
@@ -113,10 +113,12 @@ function CommitResources({
 /** Prepare the next identity offscreen; commit its forms and data together. */
 export function ResourceTransitionBoundary({
   children,
+  prepareInitial = true,
 }: {
   children: ReactNode;
+  prepareInitial?: boolean;
 }) {
-  const [cache, setCache] = useState(createResourceCache);
+  const [cache, setCache] = useState(() => createResourceCache(prepareInitial));
   const [requested, setRequested] = useState<ReturnType<
     typeof createResourceCache
   > | null>(null);

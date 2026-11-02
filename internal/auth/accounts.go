@@ -18,7 +18,9 @@ type accountInput struct {
 	SystemRoleID      string                  `json:"systemRoleId,omitempty"`
 	Username          string                  `json:"username"`
 	Name              string                  `json:"name"`
+	NameEn            string                  `json:"nameEn,omitempty"`
 	Phone             string                  `json:"phone"`
+	Email             string                  `json:"email,omitempty"`
 	Identity          string                  `json:"identity"`
 	Address           string                  `json:"address"`
 	Password          string                  `json:"password"`
@@ -56,6 +58,12 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	}
 	b.Username = strings.ToLower(strings.TrimSpace(b.Username))
 	b.Name = strings.TrimSpace(b.Name)
+	b.NameEn = strings.TrimSpace(b.NameEn)
+	b.Email = strings.TrimSpace(b.Email)
+	if len(b.NameEn) > 1000 || (b.Email != "" && !validEmail(b.Email)) {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	temporary := b.Portal == "guardian"
 	if b.Temporary != nil {
 		temporary = *b.Temporary
@@ -78,6 +86,12 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	// Every supplied field participates in idempotency, including keyed credentials.
 	// Generated identifiers and temporary credentials exist only in the fresh callback.
 	payload := map[string]any{"portal": b.Portal, "username": b.Username, "name": b.Name, "phone": b.Phone, "identity": b.Identity, "address": b.Address, "temporary": temporary, "permissions": b.Permissions, "passwordFingerprint": s.opt.SecretFingerprint(b.Password)}
+	if b.NameEn != "" {
+		payload["nameEn"] = b.NameEn
+	}
+	if b.Email != "" {
+		payload["email"] = b.Email
+	}
 	if roleBased {
 		payload["inheritSystemRole"] = true
 	}
@@ -166,7 +180,7 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 			return nil, err
 		}
 		id := core.ID()
-		if _, err = tx.Exec("INSERT INTO users(id,portal,username,name,phone,identity,address,password_hash,permissions,must_change,temp_expires,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, b.Portal, username, b.Name, b.Phone, b.Identity, b.Address, hash, core.JSON(b.Permissions), temporary, expires, core.Time(s.e.Now())); err != nil {
+		if _, err = tx.Exec("INSERT INTO users(id,portal,username,name,name_en,phone,email,identity,address,password_hash,permissions,must_change,temp_expires,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", id, b.Portal, username, b.Name, b.NameEn, b.Phone, b.Email, b.Identity, b.Address, hash, core.JSON(b.Permissions), temporary, expires, core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
 		if err = saveWorkspaceRole(tx, id, b.WorkspaceRole); err != nil {

@@ -217,7 +217,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "portal-capacity",
     "clinic",
-    ["حجز بوابة العائلة", "Family portal booking"],
+    ["حجز بوابة ولي الأمر", "Guardian portal booking"],
     ["سعة الحجز الإلكتروني", "Online booking capacity"],
     CalendarDays,
   ),

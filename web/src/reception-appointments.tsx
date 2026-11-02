@@ -5,6 +5,7 @@ import { useRegistrationSources } from "./registration-sources";
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, type Row } from "./api";
 import { useApp, useResource, State } from "./ui";
+import { useResourceTransition } from "./resource-transition";
 import { useReceptionWorkday } from "./reception-day-clock";
 import type { ReceptionDay } from "./reception-model";
 import { PatientName } from "./patient-name";
@@ -101,6 +102,7 @@ export function AppointmentsPanel({
   presentation?: ReceptionPresentation;
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp();
+  const resourceTransition = useResourceTransition();
   const sourceSettings = useRegistrationSources();
   const c = receptionCapabilities(actor);
   const canRestore =
@@ -132,7 +134,7 @@ export function AppointmentsPanel({
   const [refunding, setRefunding] = useState<Row | null>(null);
   const canRefund = receptionVisitActionPermissions(actor).refund;
   const select = (row: Row) => {
-    if (r.fetching || r.error || receptionAccessPending) return;
+    if (fetching || r.error || receptionAccessPending) return;
     if (row.visitId || row.arrivedAt || row.receptionArrivedAt) {
       notify(attendedBookingMessage);
       return;
@@ -196,6 +198,7 @@ export function AppointmentsPanel({
       : null,
     "page",
   );
+  const fetching = resourceTransition.pending || r.fetching;
   const countsQuery = new URLSearchParams(query);
   countsQuery.delete("status");
   countsQuery.delete("sort");
@@ -228,7 +231,7 @@ export function AppointmentsPanel({
     day,
     scope: `${query.toString()}|page:${r.page}`,
     enabled: orderSort,
-    fetching: r.fetching || r.loading || r.loadingMore,
+    fetching: fetching || r.loading || r.loadingMore,
     error: r.error,
     snapshot: r.data,
     onReload: r.reload,
@@ -241,7 +244,7 @@ export function AppointmentsPanel({
     day,
     scope: `${query.toString()}|page:${r.page}`,
     enabled: orderSort && !hasOrderedBookings,
-    fetching: r.fetching || r.loading || r.loadingMore,
+    fetching: fetching || r.loading || r.loadingMore,
     error: r.error,
     snapshot: r.data,
     onReload: r.reload,
@@ -496,7 +499,7 @@ export function AppointmentsPanel({
       {row.status === "cancelled" && canRestore && (
         <ReceptionBookingRestore
           row={row}
-          disabled={r.fetching || !!r.error || receptionAccessPending}
+          disabled={fetching || !!r.error || receptionAccessPending}
           onSaved={() => r.reload()}
         />
       )}
@@ -507,7 +510,7 @@ export function AppointmentsPanel({
         row.status === "scheduled" && (
           <fieldset
             className="reception-appointment-attendance"
-            disabled={r.fetching || !!r.error || receptionAccessPending}
+            disabled={fetching || !!r.error || receptionAccessPending}
           >
             <PreparationForm
               draftKey={`appointment-attendance:${row.id}`}
@@ -545,7 +548,7 @@ export function AppointmentsPanel({
                   ? "هل تريد تسجيل حضور المريض وإضافته إلى قائمة الانتظار؟"
                   : "Record this patient's attendance and add them to the waiting list?",
                 confirmLabel: ar ? "تسجيل الحضور" : "Confirm attendance",
-                disabled: r.fetching || !!r.error || receptionAccessPending,
+                disabled: fetching || !!r.error || receptionAccessPending,
               }}
               body={(v) => ({
                 patientId: row.patientId,
@@ -565,7 +568,7 @@ export function AppointmentsPanel({
           type="button"
           className="reception-menu-action"
           disabled={
-            r.fetching || !!r.error || receptionAccessPending || !canRestore
+            fetching || !!r.error || receptionAccessPending || !canRestore
           }
           onClick={() => select(row)}
         >
@@ -577,7 +580,7 @@ export function AppointmentsPanel({
               type="button"
               className="reception-menu-action"
               disabled={
-                r.fetching ||
+                fetching ||
                 !!r.error ||
                 receptionAccessPending ||
                 !receptionRefundPaid(row)
@@ -594,7 +597,7 @@ export function AppointmentsPanel({
             type="button"
             className="reception-menu-action reception-icon-action-danger"
             disabled={
-              r.fetching ||
+              fetching ||
               !!r.error ||
               receptionAccessPending ||
               row.status === "cancelled"
@@ -860,7 +863,7 @@ export function AppointmentsPanel({
           page={r.page}
           hasPrevious={r.hasPrevious}
           hasMore={r.hasMore}
-          loading={r.loading || r.loadingMore}
+          loading={resourceTransition.pending || r.loading || r.loadingMore}
           onPrevious={r.previousPage}
           onNext={r.loadMore}
         />

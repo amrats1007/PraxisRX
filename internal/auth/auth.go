@@ -17,11 +17,13 @@ import (
 	"github.com/misktech/praxisrx/internal/workday"
 	"golang.org/x/crypto/argon2"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -335,6 +337,8 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		Username   string          `json:"username"`
 		Password   string          `json:"password"`
 		DoctorName string          `json:"doctorName"`
+		Phone      string          `json:"phone"`
+		Email      string          `json:"email"`
 		Clinic     config.Clinic   `json:"clinic"`
 		Schedule   config.Schedule `json:"schedule"`
 		Vitals     json.RawMessage `json:"vitals,omitempty"`
@@ -345,6 +349,12 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.opt.Development && (s.opt.BootstrapToken == "" || subtle.ConstantTimeCompare([]byte(b.Token), []byte(s.opt.BootstrapToken)) != 1) {
 		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	b.Phone = strings.TrimSpace(b.Phone)
+	b.Email = strings.TrimSpace(b.Email)
+	if (b.Phone != "" && !validPhone(b.Phone)) || (b.Email != "" && !validEmail(b.Email)) {
+		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
 	b.Clinic.NormalizeEmails()
@@ -364,7 +374,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := core.Actor{ID: core.ID(), Name: strings.TrimSpace(b.DoctorName), Portal: "staff", WorkspaceRole: "admin", Permissions: append([]string{}, Permissions...)}
-	_, err = s.e.Command(r.Context(), a, core.Key(r), "clinic.setup", "", map[string]any{"username": b.Username, "clinic": b.Clinic, "schedule": b.Schedule}, func(tx *sql.Tx) (any, error) {
+	_, err = s.e.Command(r.Context(), a, core.Key(r), "clinic.setup", "", map[string]any{"username": b.Username, "phone": b.Phone, "email": b.Email, "clinic": b.Clinic, "schedule": b.Schedule}, func(tx *sql.Tx) (any, error) {
 		var n int
 		if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&n); err != nil {
 			return nil, err
@@ -380,7 +390,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("configuration_required", 400)
 			}
 		}
-		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,name_en,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, strings.TrimSpace(b.Clinic.PhysicianNameEn), hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
+		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,name_en,phone,email,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, strings.TrimSpace(b.Clinic.PhysicianNameEn), b.Phone, b.Email, hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
 		if err := saveWorkspaceRole(tx, a.ID, a.WorkspaceRole); err != nil {
@@ -421,6 +431,10 @@ func validUsername(v string) bool {
 }
 func validPhone(v string) bool {
 	return regexp.MustCompile(`^\+?[0-9]{8,15}$`).MatchString(strings.ReplaceAll(v, " ", ""))
+}
+func validEmail(v string) bool {
+	address, err := mail.ParseAddress(v)
+	return err == nil && len(v) <= 254 && address.Name == "" && address.Address == v && strings.IndexFunc(v, func(r rune) bool { return r > 127 || unicode.IsSpace(r) || unicode.IsControl(r) }) < 0
 }
 func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 	if s.limited(r) {

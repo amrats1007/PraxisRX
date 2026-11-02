@@ -35,6 +35,7 @@ export function SystemRolePermissions({
   onScopeChange = () => {},
   disabled = false,
   guardian = false,
+  showCaption = true,
   toolbarTarget,
 }: {
   applications: ApplicationDefinition[];
@@ -44,6 +45,7 @@ export function SystemRolePermissions({
   onScopeChange?: (scopes: Record<string, Record<string, number>>) => void;
   disabled?: boolean;
   guardian?: boolean;
+  showCaption?: boolean;
   toolbarTarget?: HTMLDivElement | null;
 }) {
   const { actor, lang, t } = useApp();
@@ -85,10 +87,12 @@ export function SystemRolePermissions({
   );
   const toolbar = (
     <div className="system-role-permissions-toolbar">
-      <span className="system-role-permissions-caption">
-        <Layers3 size={17} aria-hidden="true" />
-        {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
-      </span>
+      {showCaption && (
+        <span className="system-role-permissions-caption">
+          <Layers3 size={17} aria-hidden="true" />
+          {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
+        </span>
+      )}
       <div className="system-role-disclosure-actions">
         <button
           type="button"

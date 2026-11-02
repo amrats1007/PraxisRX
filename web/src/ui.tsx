@@ -1117,6 +1117,7 @@ export function Rows({
   columns,
   onSelect,
   selectedId,
+  rowLabel,
   scrollLabel,
   emptyContext,
 }: {
@@ -1124,6 +1125,7 @@ export function Rows({
   columns: { key: string; title: string; render?: (r: Row) => ReactNode }[];
   onSelect?: (r: Row) => void;
   selectedId?: string;
+  rowLabel?: (row: Row) => string;
   scrollLabel?: string;
   emptyContext: EmptyMessageContext;
 }) {
@@ -1184,17 +1186,20 @@ export function Rows({
                           ? undefined
                           : selectedId === r.id
                       }
-                      aria-label={String(
-                        field(
-                          r,
-                          "patientName",
+                      aria-label={
+                        rowLabel?.(r) ??
+                        String(
                           field(
                             r,
-                            "name",
-                            field(r, "reference", field(r, c.key, "—")),
+                            "patientName",
+                            field(
+                              r,
+                              "name",
+                              field(r, "reference", field(r, c.key, "—")),
+                            ),
                           ),
-                        ),
-                      )}
+                        )
+                      }
                       onClick={(event) => {
                         event.stopPropagation();
                         onSelect(r);

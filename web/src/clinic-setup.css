@@ -121,11 +121,6 @@
   direction: ltr;
   font-family: var(--font-latin);
 }
-.setup-section .divider:first-of-type {
-  border: 0;
-  padding-top: 0;
-  display: none;
-}
 .setup-form .form-actions {
   justify-content: flex-end;
   padding: 2px 0 8px;

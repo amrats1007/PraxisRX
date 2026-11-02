@@ -78,7 +78,51 @@ async function expectNoDialogOverflow(dialog: Locator) {
   expect(widths.viewport).toBeLessThanOrEqual(1);
 }
 
+async function expectPaymentFieldsTogether(dialog: Locator, ar: boolean) {
+  const method = dialog.getByRole("combobox", {
+    name: ar ? "طريقة الدفع" : "Payment method",
+    exact: true,
+  });
+  await method.selectOption("transfer");
+  const option = dialog.getByRole("combobox", {
+    name: ar ? "وسيلة الدفع" : "Payment option",
+    exact: true,
+  });
+  await expect(option).toHaveValue("");
+  await expect(
+    option.getByRole("option", {
+      name: ar ? "بدون طريقة فرعية" : "No submethod",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expectReachable(method);
+  await expectReachable(option);
+  const methodBox = (await method.boundingBox())!;
+  const optionBox = (await option.boundingBox())!;
+  expect(Math.abs(methodBox.y - optionBox.y)).toBeLessThanOrEqual(2);
+  if (ar) expect(optionBox.x + optionBox.width).toBeLessThan(methodBox.x);
+  else expect(methodBox.x + methodBox.width).toBeLessThan(optionBox.x);
+  await option.selectOption("instapay");
+  await expect(option).toHaveValue("instapay");
+}
+
 for (const lang of ["ar", "en"] as const) {
+  for (const width of [1440, 390]) {
+    test(`${lang} payment fields at ${width}px stay adjacent without an empty payment choice`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { ar, mutations } = await registrationDesignFixture(page, { lang });
+      const dialog = await openCreation(page, false, ar);
+      await expectPaymentFieldsTogether(dialog, ar);
+      await expectNoDialogOverflow(dialog);
+      await dialog.locator(".registration-payment").screenshot({
+        path: test.info().outputPath(`payment-${lang}-${width}.png`),
+      });
+      expect(mutations).toEqual([]);
+    });
+  }
+
   test(`${lang} search-first registration explains the next action and cannot save without a patient`, async ({
     page,
   }) => {
@@ -440,13 +484,33 @@ for (const lang of ["ar", "en"] as const) {
       const { ar } = await registrationDesignFixture(page, { lang });
       const dialog = await openCreation(page, false, ar);
       const fields = dialog.locator("#registration-new-patient-fields");
+      await page.evaluate(() => document.fonts.ready);
+      const name = fields.locator('input[name="name"]');
+      const dob = fields.locator('input[name="dob"]');
+      const dateNameBox = (await name.boundingBox())!;
+      const dateBox = (await dob.boundingBox())!;
+      if (width === 1440) {
+        expect(
+          Math.abs(dateBox.y - dateNameBox.y),
+          "Birth date and name inputs should share a baseline",
+        ).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(dateBox.height - dateNameBox.height),
+        ).toBeLessThanOrEqual(2);
+      } else {
+        expect(dateBox.y).toBeGreaterThanOrEqual(
+          dateNameBox.y + dateNameBox.height,
+        );
+      }
+      await fields.locator(".registration-new-grid").screenshot({
+        path: test.info().outputPath(`birth-date-${lang}-${width}.png`),
+      });
       await fields
         .getByRole("radio", {
           name: ar ? "إدخال السن" : "Enter age",
           exact: true,
         })
         .check();
-      const name = fields.locator('input[name="name"]');
       const phone = fields.locator('input[name="phone"]');
       const units = ar
         ? ["السنوات", "الشهور", "الأيام"]
@@ -471,7 +535,13 @@ for (const lang of ["ar", "en"] as const) {
         expect(
           Math.abs(ageBottom - nameBottom),
           "Age and name inputs should share a baseline",
-        ).toBeLessThanOrEqual(6);
+        ).toBeLessThanOrEqual(2);
+        for (const box of ageBoxes) {
+          expect(Math.abs(box!.y - nameBox!.y)).toBeLessThanOrEqual(2);
+          expect(Math.abs(box!.height - nameBox!.height)).toBeLessThanOrEqual(
+            2,
+          );
+        }
         expect(
           nextRowTop - Math.max(nameBottom, ageBottom),
           "The next patient row should follow without an oversized gap",
@@ -515,6 +585,9 @@ for (const lang of ["ar", "en"] as const) {
       );
       await expectReachable(dialog.locator(".registration-save"));
       await expectNoDialogOverflow(dialog);
+      await fields.locator(".registration-new-grid").screenshot({
+        path: test.info().outputPath(`birth-age-${lang}-${width}.png`),
+      });
     });
   }
 }

@@ -127,6 +127,16 @@
   grid-row: 2;
 }
 
+@media (min-width: 641px) {
+  #reception-registration-dialog.registration-design:not(
+      .registration-design--patient-only
+    )
+    .registration-new-grid
+    > .registration-name-field {
+    align-self: end;
+  }
+}
+
 #reception-registration-dialog.registration-design
   .registration-new-grid
   > .patient-birth-fields {
@@ -525,6 +535,11 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
+}
+
+#reception-registration-dialog.registration-design
+  .registration-payment:has(select[name="transferType"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 #reception-registration-dialog.registration-design
@@ -1169,6 +1184,19 @@
   font-variant-numeric: tabular-nums;
   line-height: var(--line-body);
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  #reception-registration-dialog.registration-design
+    .registration-payment:has(select[name="transferType"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #reception-registration-dialog.registration-design
+    .registration-payment:has(select[name="transferType"])
+    .registration-visit-price {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 420px) {

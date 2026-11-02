@@ -930,7 +930,18 @@
 .file-clinical-section {
   min-width: 0;
 }
-.patient-file .file-vaccination-schedule .vaccination-schedule-table :is(th, td) {
+.file-clinical-section .clinical-history-test-request,
+.file-clinical-section .clinical-history-test-saved-result,
+.file-clinical-section .clinical-history-test-saved-result > details {
+  min-width: 0;
+}
+.file-clinical-section .clinical-history-test-saved-result {
+  grid-template-columns: minmax(0, 1fr);
+}
+.patient-file
+  .file-vaccination-schedule
+  .vaccination-schedule-table
+  :is(th, td) {
   padding: 12px;
 }
 .file-vaccination-schedule .vaccination-dose-status {

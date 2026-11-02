@@ -189,8 +189,8 @@ export function FamilyMessages({ clinic }: { clinic: Row }) {
     <section className="family-messages reception-app-panel">
       <p>
         {ar
-          ? "رسائل داخل بوابة الأسرة؛ راجع المريض والمتلقي قبل الإرسال."
-          : "Messages inside the family portal; review the patient and recipient before sending."}
+          ? "رسائل داخل بوابة ولي الأمر؛ راجع المريض والمتلقي قبل الإرسال."
+          : "Messages inside the guardian portal; review the patient and recipient before sending."}
       </p>
       {c.registryRead ? (
         <fieldset

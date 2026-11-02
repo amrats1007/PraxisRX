@@ -26,6 +26,10 @@ import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import "./reception-list-design.css";
 import { useApp, useResource, State } from "./ui";
+import {
+  ResourceTransitionBoundary,
+  useResourceTransition,
+} from "./resource-transition";
 import { Results } from "./clinical";
 import {
   AppointmentsPanel,
@@ -91,13 +95,20 @@ function headerMinimumWidths(panels: (HTMLElement | null)[]) {
   return widths;
 }
 
-export function ReceptionDesk({
-  clinic,
-  section,
-}: {
+type ReceptionDeskProps = {
   clinic: Row;
   section?: "intake" | "results";
-}) {
+};
+
+export function ReceptionDesk(props: ReceptionDeskProps) {
+  return (
+    <ResourceTransitionBoundary prepareInitial={false}>
+      <ReceptionDeskContent {...props} />
+    </ResourceTransitionBoundary>
+  );
+}
+
+function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
   const {
     actor,
     lang,
@@ -109,6 +120,7 @@ export function ReceptionDesk({
   } = useApp();
   const c = receptionCapabilities(actor),
     ar = lang === "ar";
+  const resourceTransition = useResourceTransition();
   const sourceSettings = useRegistrationSources();
   const patientWritable = useApplicationMutation("patients");
   const canDay = c.queueRead || c.intakeRead;
@@ -462,9 +474,20 @@ export function ReceptionDesk({
       if (arrangementMounted.current) setLayoutSaving(false);
     }
   };
-  const setFilter = (key: string, value: string) =>
-    setFilters((current) => ({ ...current, [key]: value }));
+  const setFilter = (key: string, value: string) => {
+    const update = () =>
+      setFilters((current) => ({ ...current, [key]: value }));
+    if (key === "status") resourceTransition.run(update);
+    else update();
+  };
+  const changeAppointmentFilters = (next: ReceptionFilters) => {
+    const update = () => setAppointmentFilters(next);
+    if (next.status !== appointmentFilters.status || resourceTransition.pending)
+      resourceTransition.run(update);
+    else update();
+  };
   const select = (row: ReceptionRow, action: ReceptionVisitAction) => {
+    if (resourceTransition.pending) return;
     if (
       row.visitId &&
       (["waiting", "in_room", "post_consultation"].includes(row.status) ||
@@ -851,44 +874,55 @@ export function ReceptionDesk({
                 </label>
               </div>
             </div>
-            <State
-              resource={{
-                loading: day.loading,
-                error: day.error,
-                reload: day.reload,
-              }}
+            <div
+              className="reception-list-content"
+              aria-busy={resourceTransition.pending}
+              inert={resourceTransition.pending || undefined}
             >
-              {day.data && (
-                <QueuePanel
-                  clinic={clinic}
-                  day={day.data}
-                  filters={authorizedFilters}
-                  columns={prefs.columns}
-                  density={prefs.density}
-                  presentation={layout === "split" ? "compact" : "ledger"}
-                  reorderSort={authorizedFilters.sort || "queue"}
-                  reorderScope={`${queueDay}|${query.toString()}|page:${day.page}`}
-                  reorderFetching={
-                    day.fetching || day.loading || day.loadingMore
-                  }
-                  onReordered={day.reload}
-                  reorderError={day.error}
-                  onAction={(row, action) => select(row, action)}
-                />
-              )}
-            </State>
-            <ReceptionPagination
-              page={day.page}
-              hasPrevious={day.hasPrevious}
-              hasMore={day.hasMore}
-              loading={day.loading || day.loadingMore}
-              onPrevious={day.previousPage}
-              onNext={day.loadMore}
-              previousLabel={
-                ar ? "الصفحة السابقة للدور" : "Previous queue page"
-              }
-              nextLabel={ar ? "الصفحة التالية للدور" : "Next queue page"}
-            />
+              <State
+                resource={{
+                  loading: day.loading,
+                  error: day.error,
+                  reload: day.reload,
+                }}
+              >
+                {day.data && (
+                  <QueuePanel
+                    clinic={clinic}
+                    day={day.data}
+                    filters={authorizedFilters}
+                    columns={prefs.columns}
+                    density={prefs.density}
+                    presentation={layout === "split" ? "compact" : "ledger"}
+                    reorderSort={authorizedFilters.sort || "queue"}
+                    reorderScope={`${queueDay}|${query.toString()}|page:${day.page}`}
+                    reorderFetching={
+                      resourceTransition.pending ||
+                      day.fetching ||
+                      day.loading ||
+                      day.loadingMore
+                    }
+                    onReordered={day.reload}
+                    reorderError={day.error}
+                    onAction={(row, action) => select(row, action)}
+                  />
+                )}
+              </State>
+              <ReceptionPagination
+                page={day.page}
+                hasPrevious={day.hasPrevious}
+                hasMore={day.hasMore}
+                loading={
+                  resourceTransition.pending || day.loading || day.loadingMore
+                }
+                onPrevious={day.previousPage}
+                onNext={day.loadMore}
+                previousLabel={
+                  ar ? "الصفحة السابقة للدور" : "Previous queue page"
+                }
+                nextLabel={ar ? "الصفحة التالية للدور" : "Next queue page"}
+              />
+            </div>
           </section>
         )}
         {canDay && c.booking && layout === "split" && splitResizable && (
@@ -972,10 +1006,12 @@ export function ReceptionDesk({
                           : "scheduled") === status
                       }
                       onClick={() =>
-                        setAppointmentFilters((current) => ({
-                          ...current,
-                          status,
-                        }))
+                        resourceTransition.run(() =>
+                          setAppointmentFilters((current) => ({
+                            ...current,
+                            status,
+                          })),
+                        )
                       }
                     >
                       <b>{bookingCounts?.[status] ?? "—"}</b>
@@ -1015,34 +1051,43 @@ export function ReceptionDesk({
                 )}
               </div>
             </header>
-            <AppointmentsPanel
-              clinic={clinic}
-              day={bookingDay}
-              attendanceClock={day.data}
-              attendanceAvailable={!day.fetching && !day.error}
-              refreshWorkday={day.reload}
-              filtersOpen={filtersOpen.appointments}
-              filterId="reception-appointment-filters"
-              onCountsChange={setBookingCounts}
-              onSelect={(appointment) => {
-                updateWorkflowContext?.({
-                  patientId: appointment.patientId,
-                  patientNumber: appointment.patientNumber,
-                  canonicalPatientId: appointment.canonicalPatientId,
-                  canonicalPatientNumber: appointment.canonicalPatientNumber,
-                  patientName: appointment.patientName,
-                  appointmentId: appointment.id,
-                  appointmentDay: receptionAppointmentDay(appointment),
-                  visitId: "",
-                });
-                setRegistration({ mode: "booking", appointment });
-              }}
-              filters={appointmentFilters}
-              onFiltersChange={setAppointmentFilters}
-              columns={prefs.columns}
-              density={prefs.density}
-              presentation={layout === "split" ? "compact" : "ledger"}
-            />
+            <div
+              className="reception-list-content"
+              aria-busy={resourceTransition.pending}
+              inert={resourceTransition.pending || undefined}
+            >
+              <AppointmentsPanel
+                clinic={clinic}
+                day={bookingDay}
+                attendanceClock={day.data}
+                attendanceAvailable={
+                  !resourceTransition.pending && !day.fetching && !day.error
+                }
+                refreshWorkday={day.reload}
+                filtersOpen={filtersOpen.appointments}
+                filterId="reception-appointment-filters"
+                onCountsChange={setBookingCounts}
+                onSelect={(appointment) => {
+                  if (resourceTransition.pending) return;
+                  updateWorkflowContext?.({
+                    patientId: appointment.patientId,
+                    patientNumber: appointment.patientNumber,
+                    canonicalPatientId: appointment.canonicalPatientId,
+                    canonicalPatientNumber: appointment.canonicalPatientNumber,
+                    patientName: appointment.patientName,
+                    appointmentId: appointment.id,
+                    appointmentDay: receptionAppointmentDay(appointment),
+                    visitId: "",
+                  });
+                  setRegistration({ mode: "booking", appointment });
+                }}
+                filters={appointmentFilters}
+                onFiltersChange={changeAppointmentFilters}
+                columns={prefs.columns}
+                density={prefs.density}
+                presentation={layout === "split" ? "compact" : "ledger"}
+              />
+            </div>
           </section>
         )}
       </div>

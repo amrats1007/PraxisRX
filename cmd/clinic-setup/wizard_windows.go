@@ -405,6 +405,7 @@ func showError(hwnd uintptr, text string) {
 	if ownerWizard != nil {
 		detail = ownerWizard.errorDetail(text)
 	}
+	detail = appendInstallerNetworkDiagnosticLog(lang, text, result, detail, os.TempDir())
 	title := uiText(lang, "errorTitle")
 	if dialog, err := newSetupErrorDialog(ownerWizard, hwnd, title, detail, false); err == nil {
 		if err = dialog.runModal(); err == nil {

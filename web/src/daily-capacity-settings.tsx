@@ -19,6 +19,7 @@ import {
   visitCapacityDrafts,
   type VisitCapacityDraft,
 } from "./visit-capacity-fields";
+import "./visit-type-settings.css";
 import "./daily-capacity-settings.css";
 
 function CapacityField({
@@ -223,16 +224,6 @@ export function DailyCapacitySettings({
       setBusy(false);
     }
   }
-  const summary = (value: string) =>
-    value === ""
-      ? ar
-        ? "بلا حد"
-        : "No limit"
-      : value === "0"
-        ? ar
-          ? "0 · حجز الموظفين فقط"
-          : "0 · Staff booking only"
-        : value;
   function field(priority: "normal" | "urgent", type?: Row) {
     const typeDraft = type
       ? current.visitTypes.find((row) => row.visitType === type.id)
@@ -304,61 +295,39 @@ export function DailyCapacitySettings({
         className="daily-capacity-builder"
         navigation={
           <Card className="daily-capacity-sidebar">
-            <h3>{ar ? "أيام الأسبوع" : "Weekdays"}</h3>
             <nav
               className="daily-capacity-day-list"
               aria-label={ar ? "اختر يوم الحجز" : "Choose booking day"}
             >
-              {days.map((day) => {
-                const limits = capacities[day.day];
-                const custom = limits.visitTypes.filter(
-                  (type) => type.normal !== "" || type.urgent !== "",
-                ).length;
-                return (
-                  <button
-                    type="button"
-                    className="daily-capacity-day-select"
-                    key={day.day}
-                    aria-label={weekdayLabel(day.day, lang)}
-                    aria-pressed={selectedDay === day.day}
-                    disabled={editing || busy}
-                    onClick={() => {
-                      setSelectedDay(day.day);
-                      setError("");
-                    }}
-                  >
-                    <span className="daily-capacity-day-title">
-                      <strong>{weekdayLabel(day.day, lang)}</strong>
-                      <AdministrationStatus
-                        tone={day.enabled ? "success" : "neutral"}
-                      >
-                        {day.enabled
-                          ? ar
-                            ? "يوم عمل"
-                            : "Working day"
-                          : ar
-                            ? "مغلق"
-                            : "Closed"}
-                      </AdministrationStatus>
-                    </span>
-                    <span className="daily-capacity-day-summary">
-                      <span>
-                        {ar ? "عادية" : "Normal"}: {summary(limits.normal)}
-                      </span>
-                      <span>
-                        {ar ? "عاجلة" : "Urgent"}: {summary(limits.urgent)}
-                      </span>
-                    </span>
-                    {custom > 0 && (
-                      <span className="muted small">
-                        {ar
-                          ? `أنواع لها حدود: ${custom}`
-                          : `Types with limits: ${custom}`}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              {days.map((day) => (
+                <button
+                  type="button"
+                  className="daily-capacity-day-select visit-type-select"
+                  key={day.day}
+                  aria-label={weekdayLabel(day.day, lang)}
+                  aria-pressed={selectedDay === day.day}
+                  disabled={editing || busy}
+                  onClick={() => {
+                    setSelectedDay(day.day);
+                    setError("");
+                  }}
+                >
+                  <span className="daily-capacity-day-title visit-type-list-title">
+                    <strong>{weekdayLabel(day.day, lang)}</strong>
+                    <AdministrationStatus
+                      tone={day.enabled ? "success" : "neutral"}
+                    >
+                      {day.enabled
+                        ? ar
+                          ? "يوم عمل"
+                          : "Working day"
+                        : ar
+                          ? "مغلق"
+                          : "Closed"}
+                    </AdministrationStatus>
+                  </span>
+                </button>
+              ))}
             </nav>
           </Card>
         }

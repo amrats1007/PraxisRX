@@ -62,8 +62,8 @@ const roleDescriptions = {
     "System, account and settings administration",
   ],
   guardian: [
-    "بوابة العائلة والأطفال المرتبطون بالحساب",
-    "Family portal and children linked to the account",
+    "بوابة ولي الأمر والأطفال المرتبطون بالحساب",
+    "Guardian portal and children linked to the account",
   ],
 };
 
@@ -181,7 +181,7 @@ function RoleDetails({
   onSaved: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }) {
-  const { actor, lang } = useApp();
+  const { actor, lang, online } = useApp();
   const ar = lang === "ar";
   const [levels, setLevels] = useState(role.levels);
   const fixedRole = role.id === "admin";
@@ -194,6 +194,7 @@ function RoleDetails({
   );
   const [formKey, setFormKey] = useState(0);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [permissionToolbar, setPermissionToolbar] =
     useState<HTMLDivElement | null>(null);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
@@ -247,19 +248,51 @@ function RoleDetails({
     (actor?.applicationLevels
       ? (actor.applicationLevels.roles || 0) >= 5
       : hasOperation(actor, "users.delete"));
-  const permissions = (
-    <div className="wide admin-section">
-      <SystemRolePermissions
-        applications={role.applications}
-        levels={levels}
-        onChange={setLevels}
-        applicationScopes={applicationScopes}
-        onScopeChange={setApplicationScopes}
-        guardian={guardian}
-        disabled={fixedRole}
-        toolbarTarget={permissionToolbar}
+  const identityFields = (
+    <>
+      <Field
+        name="nameAr"
+        label={ar ? "اسم الدور بالعربية" : "Arabic role name"}
+        defaultValue={role.nameAr}
+        readOnly={protectedRole}
+        required={!protectedRole}
+        maxLength={80}
       />
-    </div>
+      <Field
+        name="nameEn"
+        label={ar ? "اسم الدور بالإنجليزية" : "English role name"}
+        defaultValue={role.nameEn}
+        readOnly={protectedRole}
+        maxLength={250}
+      />
+      <div className="wide system-role-workspace-field">
+        <Field
+          name="roleWorkspace"
+          label={ar ? "مساحة العمل" : "Workspace"}
+          defaultValue={workspaceLabel}
+          readOnly
+        />
+      </div>
+    </>
+  );
+  const permissions = (
+    <fieldset
+      key={`permissions-${formKey}`}
+      disabled={fixedRole || !editing || !online || !canEdit || !lock.writable}
+    >
+      <div className="wide admin-section">
+        <SystemRolePermissions
+          applications={role.applications}
+          levels={levels}
+          onChange={setLevels}
+          applicationScopes={applicationScopes}
+          onScopeChange={setApplicationScopes}
+          guardian={guardian}
+          disabled={fixedRole}
+          toolbarTarget={permissionToolbar}
+        />
+      </div>
+    </fieldset>
   );
   return (
     <Card
@@ -328,15 +361,6 @@ function RoleDetails({
                 : "Choose available applications and access levels in each workspace."}
         </p>
       </div>
-      <div className="system-role-workspace-field">
-        <Field
-          name="roleWorkspace"
-          label={ar ? "مساحة العمل" : "Workspace"}
-          defaultValue={workspaceLabel}
-          readOnly
-        />
-      </div>
-      <div ref={setPermissionToolbar} />
       {accountsOpen && (
         <Modal
           id={accountsDialogId}
@@ -402,7 +426,9 @@ function RoleDetails({
         </Modal>
       )}
       {fixedRole ? (
-        permissions
+        <div className="form-grid">
+          <fieldset>{identityFields}</fieldset>
+        </div>
       ) : (
         <CommandForm
           key={formKey}
@@ -415,6 +441,7 @@ function RoleDetails({
           }
           actionsTarget={actionsTarget}
           disabled={!canEdit || !lock.writable}
+          onEditingChange={setEditing}
           onCancel={() => {
             setLevels(role.levels);
             setApplicationScopes(
@@ -444,26 +471,11 @@ function RoleDetails({
             await onSaved();
           }}
         >
-          {!protectedRole && (
-            <>
-              <Field
-                name="nameAr"
-                label={ar ? "اسم الدور بالعربية" : "Arabic role name"}
-                defaultValue={role.nameAr}
-                required
-                maxLength={80}
-              />
-              <Field
-                name="nameEn"
-                label={ar ? "اسم الدور بالإنجليزية" : "English role name"}
-                defaultValue={role.nameEn}
-                maxLength={250}
-              />
-            </>
-          )}
-          {permissions}
+          {identityFields}
         </CommandForm>
       )}
+      <div ref={setPermissionToolbar} />
+      {permissions}
       {!protectedRole && canDelete && (
         <CommandForm
           submitAction="delete"
@@ -512,12 +524,17 @@ function NewRole({
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [scopes, setScopes] = useState(() => seedApplicationScopes({}));
   return (
-    <Card title={ar ? "دور جديد" : "New role"} className="system-role-details">
-      <p className="system-role-intro">
-        {ar
-          ? "حدد اسم الدور ومساحة العمل، ثم اختر التطبيقات وصلاحياتها."
-          : "Name the role and choose a workspace, then set its applications and permissions."}
-      </p>
+    <Card
+      title={ar ? "دور جديد" : "New role"}
+      className="system-role-details system-role-new"
+      aside={
+        <p className="system-role-intro">
+          {ar
+            ? "حدد اسم الدور ومساحة العمل، ثم اختر التطبيقات وصلاحياتها."
+            : "Name the role and choose a workspace, then set its applications and permissions."}
+        </p>
+      }
+    >
       <CommandForm
         submitAction="save"
         reset={false}

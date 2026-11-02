@@ -1,0 +1,44 @@
+@media (min-width: 851px) {
+  .admin-editor-layout.account-access-layout {
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+  }
+}
+
+.account-access-sidebar .account-search.admin-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 0.65fr);
+  align-items: end;
+  gap: var(--space-3, 0.75rem);
+}
+
+.account-access-sidebar .account-search > .field,
+.account-access-sidebar .account-search :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+
+.account-access-sidebar .admin-table :is(th, td):last-child {
+  width: 100px;
+  text-align: center;
+}
+
+.account-access-sidebar .admin-table .row-select {
+  justify-content: flex-start;
+}
+
+.account-access-sidebar .admin-status {
+  white-space: nowrap;
+}
+
+.account-access-details .account-role-access,
+.account-access-new .account-role-access {
+  border-block-start: 1px solid var(--border);
+}
+
+.account-role-permission-preview {
+  min-width: 0;
+}
+
+.account-access-actions > .form-actions {
+  margin-block-start: var(--space-4, 1rem);
+}

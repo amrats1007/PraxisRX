@@ -23,9 +23,9 @@ func (s *Service) staffAccountProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		var username, name, phone string
-		err = s.e.DB.QueryRowContext(r.Context(), "SELECT username,name,phone FROM users WHERE id=? AND portal='staff'", a.ID).Scan(&username, &name, &phone)
-		core.Handle(w, r, map[string]any{"id": a.ID, "username": username, "name": name, "phone": phone}, err)
+		var username, name, phone, email string
+		err = s.e.DB.QueryRowContext(r.Context(), "SELECT username,name,phone,email FROM users WHERE id=? AND portal='staff'", a.ID).Scan(&username, &name, &phone, &email)
+		core.Handle(w, r, map[string]any{"id": a.ID, "username": username, "name": name, "phone": phone, "email": email}, err)
 		return
 	}
 	var b struct {

@@ -47,7 +47,7 @@ func SystemRoleCatalog() []SystemRole {
 		{ID: "doctor", NameAr: "طبيب", NameEn: "Doctor", Description: "Shared clinical staff permissions", Applications: ApplicationCatalog()},
 		{ID: "assistant", NameAr: "استقبال", NameEn: "Reception", Description: "Shared reception staff permissions", Applications: ApplicationCatalog()},
 		{ID: "admin", NameAr: "مدير النظام", NameEn: "System administrator", Description: "Shared system administration permissions", Applications: ApplicationCatalog()},
-		{ID: "guardian", NameAr: "ولي الأمر", NameEn: "Guardian", Description: "Shared family portal features; patient bindings remain required", Applications: GuardianApplicationCatalog()},
+		{ID: "guardian", NameAr: "ولي الأمر", NameEn: "Guardian", Description: "Shared guardian portal features; patient bindings remain required", Applications: GuardianApplicationCatalog()},
 	}
 }
 

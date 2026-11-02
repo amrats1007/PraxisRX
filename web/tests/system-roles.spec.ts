@@ -401,13 +401,10 @@ async function expandPermissionWorkspaces(page: Page) {
 }
 
 async function expandPermissionApplications(page: Page) {
-  await expandPermissionWorkspaces(page);
-  for (const summary of await page
-    .locator(".system-role-application summary")
-    .all()) {
-    if ((await summary.getAttribute("aria-expanded")) === "false")
-      await summary.click();
-  }
+  const expandAll = page.getByRole("button", {
+    name: /^(توسيع الكل|Expand all)$/,
+  });
+  if (await expandAll.isEnabled()) await expandAll.click();
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -1469,12 +1466,12 @@ for (const lang of ["ar", "en"] as const) {
       name: ar ? "المرضى" : "Patients",
       exact: true,
     });
-    await expect(patientFields).toHaveCount(8);
+    await expect(patientFields).toHaveCount(9);
     const values = await patientFields.evaluateAll((fields) =>
       fields.map((field) => (field as HTMLSelectElement).value),
     );
     expect(values.filter((value) => value === "2")).toHaveLength(1);
-    expect(values.filter((value) => value === "3")).toHaveLength(7);
+    expect(values.filter((value) => value === "3")).toHaveLength(8);
     await expect(
       details
         .getByRole("region", {
@@ -1608,9 +1605,14 @@ for (const lang of ["ar", "en"] as const) {
       ? ["مدير النظام", "ولي الأمر"]
       : ["System administrator", "Guardian"]) {
       await nav.getByRole("button", { name, exact: true }).click();
-      await expect(
-        details.getByRole("textbox", { name: nameAr, exact: true }),
-      ).toHaveCount(0);
+      for (const label of [nameAr, nameEn]) {
+        const field = details.getByRole("textbox", {
+          name: label,
+          exact: true,
+        });
+        await expect(field).toBeVisible();
+        await expect(field).toHaveAttribute("readonly", "");
+      }
       await expect(
         details.getByRole("button", {
           name: ar ? "حذف" : "Delete",

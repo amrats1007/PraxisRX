@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
@@ -208,15 +208,124 @@ function createCard(page: Page) {
     .filter({ has: page.locator('input[name="username"]') });
 }
 
-async function selectedCard(page: Page, lang: "ar" | "en" = "en") {
+async function selectedCard(page: Page, _lang: "ar" | "en" = "en") {
   await page.getByRole("button", { name: "Nour", exact: true }).click();
-  return page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: lang === "ar" ? "صلاحيات الحساب: Nour" : "Account access: Nour",
-      exact: true,
-    }),
-  });
+  return page.locator(".account-access-details");
 }
+
+async function inheritedPatients(card: Locator, ar = false) {
+  const expand = card.getByRole("button", {
+    name: ar ? "توسيع الكل" : "Expand all",
+    exact: true,
+  });
+  if (await expand.isEnabled()) await expand.click();
+  return card
+    .getByRole("region", {
+      name: ar ? "مساحة الطبيب" : "Doctor workspace",
+      exact: true,
+    })
+    .getByRole("region", {
+      name: ar ? "الكشف على المرضى" : "Clinical workspace",
+      exact: true,
+    })
+    .getByRole("combobox", { name: ar ? "المرضى" : "Patients", exact: true });
+}
+
+for (const lang of ["ar", "en"] as const)
+  for (const configured of [false, true])
+    test(`${lang} saved account grouped preview preserves ${configured ? "configured zero" : "seeded legacy"} levels before editing`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      const { roles, writes } = await fixture(page, { lang });
+      Object.assign(
+        roles[1],
+        configured
+          ? {
+              applicationScopesConfigured: true,
+              applicationScopes: {
+                "doctor/clinical": { patients: 0 },
+                "doctor/patients": { patients: 2 },
+                "reception/patients": { patients: 4 },
+              },
+            }
+          : { applicationScopesConfigured: false },
+      );
+      await page.goto("/staff/admin/team?section=accounts");
+      const card = await selectedCard(page, lang);
+      const preview = card.locator(".system-role-permissions");
+      await expect(preview).toBeVisible();
+      await expect(card.locator('input[name="name"]')).toBeDisabled();
+      const patients = await inheritedPatients(card, ar);
+      await expect(patients).toHaveValue(configured ? "" : "1");
+      await expect(patients).toBeDisabled();
+      if (configured) {
+        const clinical = card
+          .getByRole("region", {
+            name: ar ? "مساحة الطبيب" : "Doctor workspace",
+            exact: true,
+          })
+          .getByRole("region", {
+            name: ar ? "الكشف على المرضى" : "Clinical workspace",
+            exact: true,
+          });
+        await expect(clinical.getByRole("checkbox")).not.toBeChecked();
+        await expect(clinical.getByRole("checkbox")).toBeDisabled();
+        await expect(patients.locator("option:checked")).toHaveText(
+          ar ? "اختر الصلاحية" : "Choose permission",
+        );
+        await expect(
+          card
+            .getByRole("region", {
+              name: ar ? "مساحة الطبيب" : "Doctor workspace",
+              exact: true,
+            })
+            .getByRole("region", {
+              name: ar ? "المرضى" : "Patients",
+              exact: true,
+            })
+            .getByRole("combobox"),
+        ).toHaveValue("2");
+        await expect(
+          card
+            .getByRole("region", {
+              name: ar ? "مساحة الاستقبال" : "Reception workspace",
+              exact: true,
+            })
+            .getByRole("region", {
+              name: ar ? "المرضى" : "Patients",
+              exact: true,
+            })
+            .getByRole("combobox"),
+        ).toHaveValue("4");
+      }
+      for (const control of await preview
+        .locator("select, input[type=checkbox]")
+        .all())
+        await expect(control).toBeDisabled();
+      await card
+        .getByRole("button", {
+          name: ar ? "طي الكل" : "Collapse all",
+          exact: true,
+        })
+        .click();
+      await expect(patients).not.toBeVisible();
+      await inheritedPatients(card, ar);
+      await expect(patients).toBeVisible();
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `account-grouped-preview-${lang}-${configured ? "configured" : "seeded"}.png`,
+          ),
+        fullPage: true,
+      });
+      await card
+        .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+        .click();
+      await expect(patients).toBeDisabled();
+      expect(writes).toHaveLength(0);
+    });
 
 for (const lang of ["ar", "en"] as const) {
   for (const canManage of [true, false]) {
@@ -290,12 +399,7 @@ test("account role preview shows independently saved workspace and application l
     .getByRole("combobox", { name: "Role", exact: true })
     .selectOption("doctor");
   await expect(card.locator(".system-role-permissions")).toBeVisible();
-  for (const selector of [
-    ".system-role-workspace-disclosure > summary",
-    ".system-role-application-disclosure > summary",
-  ])
-    for (const summary of await card.locator(selector).all())
-      await summary.click();
+  await card.getByRole("button", { name: "Expand all", exact: true }).click();
   const doctor = card.getByRole("region", {
     name: "Doctor workspace",
     exact: true,
@@ -348,25 +452,29 @@ for (const lang of ["ar", "en"] as const)
       ),
     ).toBeVisible();
     await role.selectOption("doctor");
-    await expect(
-      card.getByRole("combobox", {
-        name: lang === "ar" ? "المرضى" : "Patients",
-        exact: true,
-      }),
-    ).toHaveValue("3");
-    await expect(
-      card.getByRole("combobox", {
-        name: lang === "ar" ? "المرضى" : "Patients",
-        exact: true,
-      }),
-    ).toBeDisabled();
+    const patients = await inheritedPatients(card, lang === "ar");
+    await expect(patients).toHaveValue("3");
+    await expect(patients).toBeDisabled();
     await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
     await expect(
       card.getByRole("link", {
         name: lang === "ar" ? "إدارة الأدوار" : "Role management",
         exact: true,
       }),
-    ).toHaveAttribute("href", "/staff/admin/roles");
+    ).toHaveCount(0);
+    const captionText =
+      lang === "ar" ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace";
+    await expect(card.getByText(captionText, { exact: true })).toHaveCount(1);
+    const caption = card
+      .locator(".callout")
+      .getByText(captionText, { exact: true });
+    await expect(caption).toBeVisible();
+    expect(
+      await caption.evaluate(
+        (element) =>
+          element.closest('a, button, [role="link"], [role="button"]') === null,
+      ),
+    ).toBeTruthy();
     await card.locator('input[name="name"]').fill("New doctor");
     await card.locator('input[name="username"]').fill("new.doctor");
     await card
@@ -467,9 +575,7 @@ test("account identity changes retain access version and never submit permission
   await page.goto("/staff/admin/team?section=accounts");
   let card = await selectedCard(page);
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toBeDisabled();
+  await expect(await inheritedPatients(card)).toBeDisabled();
   await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
   await card.locator('input[name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
@@ -484,18 +590,10 @@ test("account identity changes retain access version and never submit permission
   roles[1].levels.patients = 3;
   target.applicationAccess.levels.patients = 3;
   target.accessVersion = 5;
-  card = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "Account access: Nour",
-      exact: true,
-    }),
-  });
-  await card
-    .getByRole("button", { name: "Reload saved values", exact: true })
-    .click();
-  await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("3");
+  card = page.locator(".account-access-details");
+  await page.reload();
+  await page.getByRole("button", { name: "Nour", exact: true }).click();
+  await expect(await inheritedPatients(card)).toHaveValue("3");
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   await card.locator('input[name="phone"]').fill("01033333333");
   await card.getByRole("button", { name: "Save", exact: true }).click();
@@ -580,12 +678,9 @@ test("existing accounts automatically inherit shared permissions even while raw 
   await expect(
     card.getByText("Legacy custom permissions", { exact: true }),
   ).toHaveCount(0);
-  await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("1");
-  await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toBeDisabled();
+  const patients = await inheritedPatients(card);
+  await expect(patients).toHaveValue("1");
+  await expect(patients).toBeDisabled();
   await expect(
     card.getByRole("button", {
       name: "Convert to application levels",

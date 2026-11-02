@@ -14,7 +14,14 @@ type diagnosticCopy struct{ raw, ar, en string }
 
 const publicNetworkRaw = "selected clinic network is Public; choose the explicit trusted Private option or use a Private/Domain clinic network"
 
+var networkClassUnavailableCopy = diagnosticCopy{
+	"",
+	"فئة Windows WMI المطلوبة لإدارة الشبكة غير متاحة في هذه البيئة. راجع مكوّنات Windows وموفّر إدارة الشبكة قبل إعادة المحاولة. إذا كنت تختبر داخل Windows Sandbox، اختر «هذا الجهاز فقط»؛ واختبر استضافة شبكة العيادة على نظام Windows كامل أو جهاز Windows افتراضي كامل.",
+	"A required Windows WMI network management class is unavailable in this environment. Check the Windows components and network management provider before retrying. If testing in Windows Sandbox, choose “This computer only”; test clinic LAN hosting on a full Windows installation or a full Windows virtual machine.",
+}
+
 var diagnosticCopies = []diagnosticCopy{
+	networkClassUnavailableCopy,
 	{publicNetworkRaw, "يصنّف Windows هذه الشبكة بأنها عامة. فعّل خيار تحويلها إلى شبكة خاصة إذا كنت تثق بشبكة العيادة، أو اختر شبكة خاصة/مُدارة.", "Windows classifies this network as Public. If this is your trusted clinic network, allow changing it to Private, or choose a Private/Domain network."},
 	{"invalid subnet mask or prefix", "قناع الشبكة أو طول البادئة غير صالح.", "The subnet mask or prefix length is invalid."},
 	{"subnet mask must be contiguous", "يجب أن يكون قناع الشبكة متصلًا دون فجوات.", "The subnet mask must be contiguous."},
@@ -110,9 +117,10 @@ var (
 	pathFileEnd        = regexp.MustCompile(`(?i)\.(?:exe|json|crt|zip|dll|db(?:-shm|-wal)?|pem|ini|xml|txt|pending|bak|log|pfx|key|sql|yaml|yml|toml)\b`)
 	pathCausalSuffix   = regexp.MustCompile(`(?i)[ \t]+(?:because[ \t]+|due to[ \t]+|failed[ \t]+|could not[ \t]+|cannot[ \t]+|access (?:was )?denied\b|was (?:denied|not|unavailable|missing)\b|بسبب[ \t]+|لأن[ \t]+|تعذّر[ \t]+|تعذر[ \t]+|لم (?:يتم|يمكن)[ \t]+)`)
 	urlEvidence        = regexp.MustCompile(`(?i)\bhttps?://[^\s<>()]+`)
-	identifierEvidence = regexp.MustCompile(`\bS-[0-9]+(?:-[0-9]+)+\b|\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}?|\b[A-Z][A-Za-z]+(?:Ex)?W\b`)
+	identifierEvidence = regexp.MustCompile(`\bS-[0-9]+(?:-[0-9]+)+\b|\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}?|\b[A-Z][A-Za-z]+(?:Ex)?W\b|\b(?:Get-NetAdapter|(?:Get|Set)-NetConnectionProfile|(?:Get|Set)-NetIPInterface|(?:Get|New|Remove)-NetIPAddress|(?:Get|New|Remove)-NetRoute|(?:Get|Set)-DnsClientServerAddress|MSFT_(?:Net|DNSClient)[A-Za-z0-9_]*)\b`)
 	addressEvidence    = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?::[0-9]{1,5}|/[0-9]{1,2})?\b`)
-	dataEvidence       = regexp.MustCompile(`\b(?:0x[0-9a-fA-F]+|[a-fA-F0-9]{64}|(?:mask|flags|native-code|errno|mod4|mod8|bytes)=(?:0x[0-9a-fA-F]+|[0-9]+))\b`)
+	dataEvidence       = regexp.MustCompile(`\b(?:0[xX][0-9a-fA-F]+|[a-fA-F0-9]{64}|(?:mask|flags|native-code|errno|mod4|mod8|bytes)=(?:0[xX][0-9a-fA-F]+|[0-9]+))\b`)
+	invalidClassCode   = regexp.MustCompile(`(?i)\b0x80041010\b`)
 	codeEvidence       = regexp.MustCompile(`(?i)(?:windows error|native-code|errno|error|code)[ =:]+([0-9]+)\b|\(([0-9]{1,10})\)`)
 	fileEvidence       = regexp.MustCompile(`(?i)\b[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:exe|json|crt|zip|dll|db|pem|ini|xml|txt|pending|bak)\b`)
 	referenceEvidence  = regexp.MustCompile(`\bERR-[A-F0-9]{12}\b`)
@@ -155,6 +163,11 @@ func diagnostic(language, source string, depth int) string {
 		for _, wrapper := range diagnosticWrappers {
 			for _, prefix := range []string{wrapper.raw, wrapper.ar, wrapper.en} {
 				if cause, found := strings.CutPrefix(source, prefix); found && cause != "" {
+					// This HRESULT identifies an unavailable WMI class, not an empty
+					// adapter query. Keep the entire native cause as one evidence block.
+					if wrapper.raw == "Windows network operation failed: " && invalidClassCode.MatchString(cause) {
+						return withEvidence(language, selected(language, networkClassUnavailableCopy.ar, networkClassUnavailableCopy.en), cause, true)
+					}
 					return strings.TrimSpace(selected(language, wrapper.ar, wrapper.en)) + "\r\n" + diagnostic(language, cause, depth+1)
 				}
 			}

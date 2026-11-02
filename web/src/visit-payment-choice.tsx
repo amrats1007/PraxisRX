@@ -82,15 +82,15 @@ export function VisitPaymentChoice({
       </label>
       {children.length > 0 && (
         <label className="field">
-          <span>{ar ? "طريقة فرعية (اختياري)" : "Submethod (optional)"}</span>
+          <span>{ar ? "وسيلة الدفع" : "Payment option"}</span>
           <select
             name="transferType"
-            aria-label={ar ? "طريقة فرعية (اختياري)" : "Submethod (optional)"}
+            aria-label={ar ? "وسيلة الدفع" : "Payment option"}
             value={transferType || ""}
             disabled={disabled || !methods.ready || !active}
             onChange={(event) => onModeChange(mode, event.target.value)}
           >
-            <option value="">{ar ? "بدون طريقة فرعية" : "No submethod"}</option>
+            <option value="" hidden disabled />
             {children.map((child) => (
               <option key={child.id} value={child.id} disabled={!child.enabled}>
                 {paymentMethodName(child, lang)}

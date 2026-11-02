@@ -7,9 +7,6 @@
   gap: 12px;
   min-width: 0;
 }
-.daily-capacity-sidebar h3 {
-  margin: 0;
-}
 .daily-capacity-day-list {
   display: grid;
   grid-auto-rows: max-content;
@@ -20,24 +17,6 @@
   padding: 2px;
   scrollbar-gutter: stable;
 }
-.daily-capacity-day-select {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  text-align: start;
-  white-space: normal;
-  padding: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-.daily-capacity-day-select[aria-pressed="true"] {
-  border-color: var(--teal);
-  background: var(--teal-soft);
-  box-shadow: inset -3px 0 var(--teal);
-}
-.daily-capacity-day-title,
 .daily-capacity-type-title {
   display: flex;
   align-items: center;
@@ -45,13 +24,6 @@
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
-}
-.daily-capacity-day-summary {
-  display: grid;
-  gap: 4px;
-  font-size: var(--font-size-small);
-  font-weight: 400;
-  color: var(--muted);
 }
 .daily-capacity-details {
   min-width: 0;

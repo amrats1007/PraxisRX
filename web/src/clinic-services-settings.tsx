@@ -208,17 +208,28 @@ export function ClinicServicesSettings({
                     />
                   </label>
                 </div>
-                <label className="check system-toggle clinic-service-visibility">
-                  <input
-                    type="checkbox"
-                    checked={visible}
-                    disabled={!editable}
-                    onChange={(event) =>
-                      update(index, { enabled: event.target.checked })
-                    }
-                  />
-                  {ar ? "إظهار في صفحة العيادة" : "Show on the clinic page"}
-                </label>
+                <div className="clinic-service-visibility-row">
+                  <label className="check system-toggle clinic-service-visibility">
+                    <input
+                      type="checkbox"
+                      checked={visible}
+                      disabled={!editable}
+                      aria-describedby={`clinic-service-visibility-help-${row.key}`}
+                      onChange={(event) =>
+                        update(index, { enabled: event.target.checked })
+                      }
+                    />
+                    {ar ? "إظهار في صفحة العيادة" : "Show on the clinic page"}
+                  </label>
+                  <p
+                    className="muted clinic-service-visibility-help"
+                    id={`clinic-service-visibility-help-${row.key}`}
+                  >
+                    {ar
+                      ? "يمكنك إخفاء الخدمة مؤقتًا مع الاحتفاظ ببياناتها."
+                      : "Hide a service temporarily while keeping its details."}
+                  </p>
+                </div>
               </section>
             );
           })}
@@ -230,11 +241,6 @@ export function ClinicServicesSettings({
           <Plus size={17} aria-hidden="true" />
           {ar ? "إضافة خدمة" : "Add service"}
         </button>
-        <p className="muted">
-          {ar
-            ? "يمكنك إخفاء الخدمة مؤقتًا مع الاحتفاظ ببياناتها."
-            : "Hide a service temporarily while keeping its details."}
-        </p>
       </div>
     </AdministrationSection>
   );

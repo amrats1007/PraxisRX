@@ -534,6 +534,8 @@ async function fixture(
       data = [
         {
           id: "attachment",
+          patientId: patient.id,
+          testOrderId: "test",
           name: "Laboratory-report.pdf",
           createdAt: "2026-10-18T07:30:00Z",
         },
@@ -2347,6 +2349,8 @@ for (const lang of ["ar", "en"] as const)
     f.resources["/staff/attachments"] = [
       {
         id: "report",
+        patientId: "child",
+        testOrderId: "order-open",
         name: "Complete-report.pdf",
         createdAt: f.visit.createdAt,
       },
@@ -2389,9 +2393,19 @@ for (const lang of ["ar", "en"] as const)
     await expect(panel).toContainText(
       ar ? "سجل غير مرتبط بزيارة" : "Record without a linked visit",
     );
+    const orderAttachments = panel.locator(
+      '.clinical-history-visit[data-visit-id="open"] .clinical-history-test-saved-result details',
+    );
+    await orderAttachments.locator("summary").click();
     await expect(
-      panel.getByRole("button", { name: /Complete-report.pdf/ }).first(),
+      orderAttachments.getByText("Complete-report.pdf", { exact: true }),
     ).toBeVisible();
+    await expect(
+      orderAttachments.getByRole("button", {
+        name: ar ? "تنزيل" : "Download",
+        exact: true,
+      }),
+    ).toBeEnabled();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       expect(
@@ -4861,14 +4875,16 @@ test("opened patient file sections receive live appointment result and attachmen
   ).toBeVisible();
   f.resources["/staff/external-results/external"] = {
     id: "external",
+    patientId: "child",
     name: "Corrected laboratory report",
     status: "captured",
     result: { text: "Corrected external result" },
-    attachmentIds: [],
+    attachmentIds: ["new-attachment"],
   };
   f.resources["/staff/attachments"] = [
     {
       id: "new-attachment",
+      patientId: "child",
       name: "New-report.pdf",
       createdAt: "2026-10-21T07:30:00Z",
     },
@@ -4879,7 +4895,9 @@ test("opened patient file sections receive live appointment result and attachmen
     page.getByText("Corrected external result", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /New-report.pdf/ }),
+    page
+      .locator(".external-result-attachments")
+      .getByText("New-report.pdf", { exact: true }),
   ).toBeVisible();
   expect(
     f.reads.some((p) => /^\/staff\/(charges|payments|account-summary)/.test(p)),
@@ -5244,7 +5262,10 @@ for (const { width, lang, theme } of [
       .first()
       .click();
     await expect(
-      page.getByText("تمت مراجعة الأعراض وخطة المتابعة.", { exact: true }),
+      page.getByRole("region", {
+        name: lang === "ar" ? "السجل الزمني للزيارة" : "Visit timeline",
+        exact: true,
+      }),
     ).toBeVisible();
     for (const name of [
       lang === "ar" ? "نظرة عامة" : "Overview",
@@ -5352,11 +5373,18 @@ for (const { width, lang, theme } of [
         await expect(
           panel.getByText("Recorded laboratory result", { exact: true }),
         ).toBeVisible();
+        await panel
+          .locator(".external-result-card .visit-result-heading")
+          .click();
         await expect(
           panel.getByText("External result detail", { exact: true }),
         ).toBeVisible();
+        const attachments = panel
+          .locator(".clinical-history-test-saved-result details")
+          .first();
+        await attachments.locator("summary").click();
         await expect(
-          panel.getByRole("button", { name: /Laboratory-report.pdf/ }),
+          attachments.getByText("Laboratory-report.pdf", { exact: true }),
         ).toBeVisible();
       }
       expect(

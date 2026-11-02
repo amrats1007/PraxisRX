@@ -169,7 +169,7 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} weekday summaries and independent saves preserve other days and hidden type limits`, async ({
+  test(`${lang} weekday selection and independent saves preserve other days and hidden type limits`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({

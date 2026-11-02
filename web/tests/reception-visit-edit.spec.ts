@@ -147,6 +147,25 @@ for (const lang of ["ar", "en"] as const)
       await dialog
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();
+      const paymentMethod = dialog.getByRole("combobox", {
+        name: ar ? "طريقة الدفع" : "Payment method",
+        exact: true,
+      });
+      await paymentMethod.selectOption("transfer");
+      const paymentOption = dialog.getByRole("combobox", {
+        name: ar ? "وسيلة الدفع" : "Payment option",
+        exact: true,
+      });
+      await expect(paymentOption).toHaveValue("");
+      const methodBox = (await paymentMethod.boundingBox())!;
+      const optionBox = (await paymentOption.boundingBox())!;
+      expect(Math.abs(methodBox.y - optionBox.y)).toBeLessThanOrEqual(2);
+      if (ar) expect(optionBox.x + optionBox.width).toBeLessThan(methodBox.x);
+      else expect(methodBox.x + methodBox.width).toBeLessThan(optionBox.x);
+      await paymentOption.selectOption("instapay");
+      await dialog.screenshot({
+        path: test.info().outputPath(`visit-payment-${lang}-${width}.png`),
+      });
       await dialog.locator("[name=paymentMode]").selectOption("cash");
       await dialog.locator("[name=notes]").fill("Cancelled visit draft");
       await dialog

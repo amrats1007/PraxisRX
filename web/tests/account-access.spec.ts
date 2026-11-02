@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
@@ -31,6 +31,7 @@ async function fixture(
     id: "target",
     name: "Nour",
     nameEn: "",
+    email: "",
     username: "nour",
     phone: "01011111111",
     portal: "staff",
@@ -202,21 +203,266 @@ async function fixture(
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/team?section=accounts");
+  if (levels.team > 0)
+    await page.locator(".account-access-sidebar").waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
   return { writes, target, roles, reads };
 }
-async function editAccount(page: Page, ar = false) {
-  await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: ar ? "صلاحيات الحساب: Nour" : "Account access: Nour",
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} account sidebar pairs filters and shows localized identity and status`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const { target, writes } = await fixture(page, { lang });
+    Object.assign(target, { name: "نور أحمد", nameEn: "Nour Ahmed" });
+    await page.reload();
+    const sidebar = page.locator(".account-access-sidebar");
+    await expect(sidebar).toBeVisible({ timeout: 30_000 });
+    await expect(sidebar.getByRole("heading")).toHaveCount(0);
+    const select = sidebar.getByRole("button", {
+      name: ar ? "نور أحمد" : "Nour Ahmed",
       exact: true,
-    }),
+    });
+    const row = sidebar.getByRole("row").filter({
+      has: page.getByRole("button", {
+        name: ar ? "نور أحمد" : "Nour Ahmed",
+        exact: true,
+      }),
+    });
+    await expect(select).toBeVisible();
+    await expect(
+      row.getByText(ar ? "Nour Ahmed" : "نور أحمد", { exact: true }),
+    ).toHaveCount(0);
+    await expect(row.getByText("nour", { exact: true })).toHaveCount(0);
+    await expect(
+      row.getByText(ar ? "نشط" : "Active", { exact: true }),
+    ).toBeVisible();
+    const search = sidebar.getByRole("searchbox", {
+      name: ar ? "بحث الحسابات" : "Search accounts",
+      exact: true,
+    });
+    const status = sidebar.locator(".account-search select");
+    const [searchBox, statusBox, sidebarBox] = await Promise.all([
+      search.boundingBox(),
+      status.boundingBox(),
+      sidebar.boundingBox(),
+    ]);
+    expect(searchBox).not.toBeNull();
+    expect(statusBox).not.toBeNull();
+    expect(sidebarBox!.width).toBeGreaterThanOrEqual(340);
+    expect(sidebarBox!.width).toBeLessThanOrEqual(400);
+    expect(Math.abs(searchBox!.y - statusBox!.y)).toBeLessThanOrEqual(2);
+    await select.click();
+    const card = page.locator(".account-access-details");
+    await expect(
+      card.getByRole("heading", { name: /^(Account access|صلاحيات الحساب):/ }),
+    ).toHaveCount(0);
+    await expect(
+      card.getByRole("heading", {
+        name: ar ? "بيانات المستخدم" : "User data",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      card.getByRole("button", {
+        name: ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: test.info().outputPath(`account-sidebar-${lang}-desktop.png`),
+      fullPage: true,
+    });
+    target.active = false;
+    await page.reload();
+    await expect(
+      row.getByText(ar ? "موقوف" : "Inactive", { exact: true }),
+    ).toBeVisible();
+    await status.selectOption("true");
+    await expect(row).toHaveCount(0);
+    await status.selectOption("false");
+    await expect(row).toBeVisible();
+    Object.assign(target, ar ? { name: "" } : { nameEn: "" });
+    await page.reload();
+    await expect(
+      sidebar.getByRole("button", {
+        name: ar ? "Nour Ahmed" : "نور أحمد",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(writes).toHaveLength(0);
   });
+async function editAccount(page: Page, ar = false, name = "Nour") {
+  await page.getByRole("button", { name, exact: true }).click();
+  const card = page.locator(".account-access-details");
   await card
     .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
     .click();
   return card;
 }
+
+async function inheritedPatients(card: Locator, ar = false) {
+  const expand = card.getByRole("button", {
+    name: ar ? "توسيع الكل" : "Expand all",
+    exact: true,
+  });
+  if (await expand.isEnabled()) await expand.click();
+  return card
+    .getByRole("region", {
+      name: ar ? "مساحة الطبيب" : "Doctor workspace",
+      exact: true,
+    })
+    .getByRole("region", {
+      name: ar ? "الكشف على المرضى" : "Clinical workspace",
+      exact: true,
+    })
+    .getByRole("combobox", { name: ar ? "المرضى" : "Patients", exact: true });
+}
+
+async function expectWorkspacePermissionCaption(card: Locator, ar: boolean) {
+  await expect(
+    card.getByRole("link", {
+      name: ar ? "إدارة الأدوار" : "Role management",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  const text = ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace";
+  await expect(card.getByText(text, { exact: true })).toHaveCount(1);
+  const caption = card.locator(".callout").getByText(text, { exact: true });
+  await expect(caption).toBeVisible();
+  expect(
+    await caption.evaluate(
+      (element) =>
+        element.closest('a, button, [role="link"], [role="button"]') === null,
+    ),
+  ).toBeTruthy();
+}
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} staff user data saves English name and optional email without changing grants`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const { target, writes } = await fixture(page, { lang });
+    Object.assign(target, {
+      name: "نور أحمد",
+      nameEn: "Nour Ahmed",
+      email: "nour@example.test",
+    });
+    await page.reload();
+    const card = await editAccount(page, ar, ar ? "نور أحمد" : "Nour Ahmed");
+    const english = card.getByRole("textbox", {
+      name: ar ? "الاسم بالإنجليزية" : "Name in English",
+      exact: true,
+    });
+    const email = card.getByRole("textbox", {
+      name: ar ? "البريد الإلكتروني" : "Email",
+      exact: true,
+    });
+    await expect(
+      card.getByRole("heading", {
+        name: ar ? "بيانات المستخدم" : "User data",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      card.getByRole("textbox", { name: ar ? "الاسم" : "Name", exact: true }),
+    ).toHaveValue("نور أحمد");
+    await expect(english).toHaveValue("Nour Ahmed");
+    await expect(email).toHaveValue("nour@example.test");
+    await expect(email).toHaveAttribute("type", "email");
+    await expect(email).toHaveAttribute("maxlength", "254");
+    await expect(email).not.toHaveAttribute("required");
+    await english.fill("Nour Updated");
+    await email.fill("nour.updated@example.test");
+    await card
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].body).toMatchObject({
+      name: "نور أحمد",
+      nameEn: "Nour Updated",
+      email: "nour.updated@example.test",
+      accessVersion: 3,
+    });
+    expect(writes[0].body).not.toHaveProperty("permissions");
+    expect(writes[0].body).not.toHaveProperty("applicationAccess");
+    expect(target.permissions).toEqual(["patients.read", "growth.manage"]);
+    await page.reload();
+    await page
+      .getByRole("button", {
+        name: ar ? "نور أحمد" : "Nour Updated",
+        exact: true,
+      })
+      .click();
+    await expect(english).toHaveValue("Nour Updated");
+    await expect(email).toHaveValue("nour.updated@example.test");
+    await expect(english).toBeDisabled();
+    await expect(email).toBeDisabled();
+    await card
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await email.fill("");
+    await card
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1].body).toMatchObject({
+      name: "نور أحمد",
+      nameEn: "Nour Updated",
+      email: "",
+      accessVersion: 4,
+    });
+    await page.reload();
+    await page
+      .getByRole("button", {
+        name: ar ? "نور أحمد" : "Nour Updated",
+        exact: true,
+      })
+      .click();
+    await expect(email).toHaveValue("");
+  });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [320, 390])
+    test(`${lang} ${width}px mobile account filters remain adjacent without page overflow`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      await page.setViewportSize({ width, height: 844 });
+      await fixture(page, { lang });
+      const sidebar = page.locator(".account-access-sidebar");
+      await expect(sidebar).toBeVisible({ timeout: 30_000 });
+      const [search, status] = await Promise.all([
+        sidebar.getByRole("searchbox").boundingBox(),
+        sidebar.locator(".account-search select").boundingBox(),
+      ]);
+      expect(search).not.toBeNull();
+      expect(status).not.toBeNull();
+      expect(Math.abs(search!.y - status!.y)).toBeLessThanOrEqual(2);
+      await page.getByRole("button", { name: "Nour", exact: true }).click();
+      await expect(
+        page.locator(".account-access-details").getByRole("heading", {
+          name: ar ? "بيانات المستخدم" : "User data",
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`account-sidebar-${lang}-${width}-mobile.png`),
+        fullPage: true,
+      });
+    });
 
 for (const lang of ["ar", "en"] as const)
   test(`${lang} account search keeps both role languages and workspace names actionable`, async ({
@@ -234,12 +480,7 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     const row = page.getByRole("button", { name: "Nour", exact: true });
-    const card = page.locator(".card").filter({
-      has: page.getByRole("heading", {
-        name: ar ? "صلاحيات الحساب: Nour" : "Account access: Nour",
-        exact: true,
-      }),
-    });
+    const card = page.locator(".account-access-details");
     for (const query of [
       "مسؤول المتابعة",
       "FOLLOWUP COORDINATOR",
@@ -269,13 +510,15 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} administrator account shows both names outside clinic identity and saves them with the access version`, async ({
+  test(`${lang} administrator account shows the localized name and saves both names with the access version`, async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
     const { target, writes } = await fixture(page, { lang });
     Object.assign(target, {
       workspaceRole: "admin",
       nameEn: "Clinic Administrator",
+      email: "administrator@example.test",
     });
     Object.assign(target.applicationAccess, {
       roleId: "admin",
@@ -283,16 +526,121 @@ for (const lang of ["ar", "en"] as const)
       levels: { patients: 5, team: 5 },
     });
     await page.goto("/staff/admin/administrators?section=accounts");
+    const ar = lang === "ar";
+    const sidebar = page.locator(".account-access-sidebar");
+    await expect(sidebar).toBeVisible({ timeout: 30_000 });
+    await expect(sidebar.getByRole("heading")).toHaveCount(0);
+    const select = sidebar.getByRole("button", {
+      name: ar ? "Nour" : "Clinic Administrator",
+      exact: true,
+    });
+    await expect(select).toBeVisible();
+    await expect(select).toHaveText(ar ? "Nour" : "Clinic Administrator");
+    await expect(sidebar.getByText("nour", { exact: true })).toHaveCount(0);
+    await expect(sidebar.locator(".admin-account-row-name small")).toHaveCount(
+      0,
+    );
     await expect(
-      page.getByText("Clinic Administrator", { exact: true }),
+      sidebar
+        .getByRole("row")
+        .filter({
+          has: page.getByRole("button", {
+            name: ar ? "Nour" : "Clinic Administrator",
+            exact: true,
+          }),
+        })
+        .getByText(ar ? "نشط" : "Active", { exact: true }),
     ).toBeVisible();
-    const card = await editAccount(page, lang === "ar");
+    const sidebarBox = await sidebar.boundingBox();
+    expect(sidebarBox!.width).toBeGreaterThanOrEqual(340);
+    expect(sidebarBox!.width).toBeLessThanOrEqual(400);
+    const assertPairedFilters = async () => {
+      const [search, status] = await Promise.all([
+        sidebar
+          .getByRole("searchbox", {
+            name: ar ? "بحث الحسابات" : "Search accounts",
+            exact: true,
+          })
+          .boundingBox(),
+        sidebar.locator(".account-search select").boundingBox(),
+      ]);
+      expect(search).not.toBeNull();
+      expect(status).not.toBeNull();
+      expect(Math.abs(search!.y - status!.y)).toBeLessThanOrEqual(2);
+    };
+    await assertPairedFilters();
+    await select.click();
+    const card = page.locator(".account-access-details");
+    await expect(
+      card.getByRole("heading", {
+        name: /^(Account access|صلاحيات الحساب):/,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      card.getByRole("button", {
+        name: ar ? "إعادة تحميل القيم المحفوظة" : "Reload saved values",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      card.getByRole("heading", {
+        name: ar ? "بيانات المستخدم" : "User data",
+        exact: true,
+      }),
+    ).toBeVisible();
     const english = card.getByLabel(
       lang === "ar" ? "الاسم بالإنجليزية" : "Name in English",
       { exact: true },
     );
+    const email = card.getByRole("textbox", {
+      name: ar ? "البريد الإلكتروني" : "Email",
+      exact: true,
+    });
+    const role = card.getByRole("combobox", {
+      name: ar ? "الدور" : "Role",
+      exact: true,
+    });
     await expect(english).toHaveValue("Clinic Administrator");
+    await expect(english).toBeDisabled();
+    await expect(email).toHaveValue("administrator@example.test");
+    await expect(email).toHaveAttribute("type", "email");
+    await expect(email).not.toHaveAttribute("required");
+    await expect(email).toBeDisabled();
+    await expect(card.locator('input[name="username"]')).toHaveValue("nour");
+    await expect(role).toHaveValue("admin");
+    await expect(role.locator("option")).toHaveText([
+      ar ? "مدير النظام" : "System administrator",
+    ]);
+    const preview = card.locator(".system-role-permissions");
+    await expect(preview).toBeVisible();
+    await expectWorkspacePermissionCaption(card, ar);
+    const expand = preview.getByRole("button", {
+      name: ar ? "توسيع الكل" : "Expand all",
+      exact: true,
+    });
+    await expect(expand).toBeEnabled();
+    await expand.click();
+    await expect(preview.getByRole("combobox").first()).toBeVisible();
+    for (const control of await preview
+      .locator("select, input[type=checkbox]")
+      .all())
+      await expect(control).toBeDisabled();
+    await card
+      .getByRole("button", {
+        name: ar ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    for (const control of await preview
+      .locator("select, input[type=checkbox]")
+      .all())
+      await expect(control).toBeDisabled();
+    await expect(role).toHaveValue("admin");
+    await expect(role.locator("option")).toHaveText([
+      ar ? "مدير النظام" : "System administrator",
+    ]);
     await english.fill("Updated Administrator");
+    await email.fill("updated.administrator@example.test");
     await card
       .getByRole("button", {
         name: lang === "ar" ? "حفظ" : "Save",
@@ -303,16 +651,42 @@ for (const lang of ["ar", "en"] as const)
     expect(writes[0].body).toMatchObject({
       name: "Nour",
       nameEn: "Updated Administrator",
+      email: "updated.administrator@example.test",
       accessVersion: 3,
       workspaceRole: "admin",
     });
     expect(writes[0].body).not.toHaveProperty("permissions");
+    expect(writes[0].body).not.toHaveProperty("applicationAccess");
     await page.reload();
-    await expect(
-      page.getByText("Updated Administrator", { exact: true }),
-    ).toBeVisible();
+    const updatedSelect = sidebar.getByRole("button", {
+      name: ar ? "Nour" : "Updated Administrator",
+      exact: true,
+    });
+    await expect(updatedSelect).toBeVisible({ timeout: 30_000 });
+    await expect(updatedSelect).toHaveText(
+      ar ? "Nour" : "Updated Administrator",
+    );
+    await expect(sidebar.getByText("nour", { exact: true })).toHaveCount(0);
+    await updatedSelect.click();
+    await expect(english).toHaveValue("Updated Administrator");
+    await expect(email).toHaveValue("updated.administrator@example.test");
+    await expect(email).toBeDisabled();
+    await expect(preview).toBeVisible();
     await page.screenshot({
-      path: test.info().outputPath(`administrator-account-${lang}.png`),
+      path: test.info().outputPath(`administrator-account-${lang}-desktop.png`),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertPairedFilters();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBeTruthy();
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`administrator-account-${lang}-390-mobile.png`),
       fullPage: true,
     });
   });
@@ -330,12 +704,9 @@ test("account identity edits leave raw stored grants untouched while displaying 
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toHaveValue("1");
-  await expect(
-    card.getByRole("combobox", { name: "Patients", exact: true }),
-  ).toBeDisabled();
+  const patients = await inheritedPatients(card);
+  await expect(patients).toHaveValue("1");
+  await expect(patients).toBeDisabled();
   await card
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Nour updated");
@@ -369,9 +740,8 @@ test("failed versioned identity save keeps draft and cancel restores saved value
   target.accessVersion = 4;
   target.applicationAccess.version = 4;
   target.phone = "01033333333";
-  await card
-    .getByRole("button", { name: "Reload saved values", exact: true })
-    .click();
+  await page.reload();
+  await page.getByRole("button", { name: "Nour", exact: true }).click();
   await expect(
     card.getByRole("textbox", { name: "Phone", exact: true }),
   ).toHaveValue("01033333333");
@@ -381,12 +751,7 @@ test("record close blocks account edits and offers only reopen for closed data",
 }) => {
   const { writes } = await fixture(page);
   await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "Account access: Nour",
-      exact: true,
-    }),
-  });
+  const card = page.locator(".account-access-details");
   await card.getByRole("button", { name: "Close", exact: true }).click();
   await expect(
     card.getByRole("button", { name: "Close", exact: true }),
@@ -406,30 +771,188 @@ test("record close blocks account edits and offers only reopen for closed data",
     card.getByRole("button", { name: "Edit", exact: true }),
   ).toBeEnabled();
 });
-for (const group of ["team", "administrators"])
-  test(`new ${group} account sends its system role without permission overrides`, async ({
-    page,
-  }) => {
-    const { writes } = await fixture(page);
-    await page.goto(`/staff/admin/${group}?section=new`);
-    const card = page.locator("form").filter({
-      has: page.getByRole("textbox", { name: "Username", exact: true }),
+for (const lang of ["ar", "en"] as const)
+  for (const group of ["team", "administrators"])
+    test(`${lang} new ${group} account saves user data and its system role without permission overrides`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      const { writes } = await fixture(page, { lang });
+      await page.goto(`/staff/admin/${group}?section=new`);
+      const card = page.locator(".account-access-new");
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".account-access-details")).toHaveCount(0);
+      await expect(page.locator(".account-access-sidebar")).toHaveCount(0);
+      await expect(page.getByRole("searchbox")).toHaveCount(0);
+      await expect(
+        card.getByRole("heading", {
+          name: ar ? "حساب جديد" : "New account",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        card.getByText(
+          ar
+            ? "اختر دور الحساب. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
+            : "Choose the account's role. Its shared permissions apply automatically.",
+          { exact: true },
+        ),
+      ).toHaveCount(0);
+      const userData = card.locator(".administration-settings-group").filter({
+        has: page.getByRole("heading", {
+          name: ar ? "بيانات المستخدم" : "User data",
+          exact: true,
+        }),
+      });
+      await expect(userData).toBeVisible();
+      expect(
+        await userData
+          .locator("input[name], select[name]")
+          .evaluateAll((fields) =>
+            fields.map((field) => field.getAttribute("name")),
+          ),
+      ).toEqual([
+        "name",
+        "nameEn",
+        "username",
+        "phone",
+        "email",
+        "workspaceRole",
+        "password",
+      ]);
+      await expect(card.locator('select[name="active"]')).toHaveCount(0);
+      const role = userData.getByRole("combobox", {
+        name: ar ? "الدور" : "Role",
+        exact: true,
+      });
+      await expect(role.locator("option")).toHaveText(
+        group === "team"
+          ? ar
+            ? ["طبيب", "استقبال"]
+            : ["Doctor", "Reception"]
+          : [ar ? "مدير النظام" : "System administrator"],
+      );
+      await expect(role).toHaveValue(group === "team" ? "assistant" : "admin");
+      const roleAccess = card.locator(".account-role-access");
+      await expect(
+        roleAccess.getByRole("heading", {
+          name: ar ? "الدور ومستويات التطبيقات" : "Role and application levels",
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(
+        await roleAccess.evaluate(
+          (element) => element.closest("form") === null,
+        ),
+      ).toBeTruthy();
+      const preview = roleAccess.locator(".system-role-permissions");
+      await expect(preview).toBeVisible();
+      await expectWorkspacePermissionCaption(card, ar);
+      const expand = preview.getByRole("button", {
+        name: ar ? "توسيع الكل" : "Expand all",
+        exact: true,
+      });
+      await expect(expand).toBeEnabled();
+      const patients = await inheritedPatients(card, ar);
+      await expect(patients).toBeVisible();
+      await expect(patients).toHaveValue(group === "team" ? "1" : "5");
+      for (const control of await preview
+        .locator("select, input[type=checkbox]")
+        .all())
+        await expect(control).toBeDisabled();
+      await preview
+        .getByRole("button", {
+          name: ar ? "طي الكل" : "Collapse all",
+          exact: true,
+        })
+        .click();
+      await expect(patients).not.toBeVisible();
+      await expect(expand).toBeEnabled();
+      await card
+        .getByRole("textbox", { name: ar ? "الاسم" : "Name", exact: true })
+        .fill("New person");
+      await card
+        .getByRole("textbox", {
+          name: ar ? "الاسم بالإنجليزية" : "Name in English",
+          exact: true,
+        })
+        .fill("New Person English");
+      const email = card.getByRole("textbox", {
+        name: ar ? "البريد الإلكتروني" : "Email",
+        exact: true,
+      });
+      await expect(email).toHaveAttribute("type", "email");
+      await expect(email).not.toHaveAttribute("required");
+      await email.fill("new.person@example.test");
+      await card
+        .getByRole("textbox", {
+          name: ar ? "اسم المستخدم" : "Username",
+          exact: true,
+        })
+        .fill("new.person");
+      await card
+        .getByRole("textbox", {
+          name: ar ? "الهاتف" : "Phone",
+          exact: true,
+        })
+        .fill("01022222222");
+      const password = userData.locator('input[name="password"]');
+      await expect(password).toHaveAttribute("type", "password");
+      await expect(password).not.toHaveAttribute("required");
+      if (group === "administrators")
+        await password.fill("Synthetic-admin-password-123!");
+      else await expect(password).toHaveValue("");
+      await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
+      const save = card.getByRole("button", {
+        name: ar ? "حفظ" : "Save",
+        exact: true,
+      });
+      await expect(save).toBeEnabled();
+      const [previewBox, saveBox] = await Promise.all([
+        roleAccess.boundingBox(),
+        save.boundingBox(),
+      ]);
+      expect(saveBox!.y).toBeGreaterThanOrEqual(
+        previewBox!.y + previewBox!.height,
+      );
+      if (test.info().project.name === "chromium")
+        await page.screenshot({
+          path: test
+            .info()
+            .outputPath(`new-${group}-account-${lang}-desktop.png`),
+          fullPage: true,
+        });
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+      if (test.info().project.name === "chromium")
+        await page.screenshot({
+          path: test
+            .info()
+            .outputPath(`new-${group}-account-${lang}-390-mobile.png`),
+          fullPage: true,
+        });
+      await save.click();
+      await expect.poll(() => writes.length).toBe(1);
+      expect(writes[0].body).toMatchObject({
+        workspaceRole: group === "team" ? "assistant" : "admin",
+        name: "New person",
+        nameEn: "New Person English",
+        username: "new.person",
+        phone: "01022222222",
+        email: "new.person@example.test",
+        temporary: group === "team",
+      });
+      if (group === "administrators")
+        expect(writes[0].body.password).toBe("Synthetic-admin-password-123!");
+      else expect(writes[0].body).not.toHaveProperty("password");
+      expect(writes[0].body).not.toHaveProperty("permissions");
+      expect(writes[0].body).not.toHaveProperty("applicationAccess");
     });
-    await card
-      .getByRole("textbox", { name: "Name", exact: true })
-      .fill("New person");
-    await card
-      .getByRole("textbox", { name: "Username", exact: true })
-      .fill("new.person");
-    await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
-    await card.getByRole("button", { name: "Save", exact: true }).click();
-    await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0].body).toMatchObject({
-      workspaceRole: group === "team" ? "assistant" : "admin",
-    });
-    expect(writes[0].body).not.toHaveProperty("permissions");
-    expect(writes[0].body).not.toHaveProperty("applicationAccess");
-  });
 test("managed explicit denied sibling applications stay absent despite shared legacy grants", async ({
   page,
 }) => {
@@ -447,12 +970,8 @@ test("managed explicit denied sibling applications stay absent despite shared le
     page.getByRole("link", { name: "Administrator accounts", exact: true }),
   ).toHaveCount(0);
   await page.goto("/staff/admin/administrators");
-  await expect(
-    page.getByRole("heading", {
-      name: "System administrator accounts",
-      exact: true,
-    }),
-  ).toHaveCount(0);
+  await expect(page.locator(".account-access-sidebar")).toHaveCount(0);
+  await expect(page.locator(".account-access-details")).toHaveCount(0);
 });
 test("Arabic mobile inherited account access remains contained and searchable", async ({
   page,
@@ -461,9 +980,7 @@ test("Arabic mobile inherited account access remains contained and searchable", 
   await fixture(page, { lang: "ar" });
   await page.getByRole("searchbox", { name: "بحث الحسابات" }).fill("nour");
   const card = await editAccount(page, true);
-  await expect(
-    card.getByRole("combobox", { name: "المرضى", exact: true }),
-  ).toBeVisible();
+  await expect(await inheritedPatients(card, true)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -586,12 +1103,7 @@ test("edit-level account manager can close saved data without reopening it", asy
     levels: { team: 3, administrators: 0, roles: 0, patients: 3, clinic: 0 },
   });
   await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "Account access: Nour",
-      exact: true,
-    }),
-  });
+  const card = page.locator(".account-access-details");
   await card.getByRole("button", { name: "Close", exact: true }).click();
   await expect(card.locator(".data-lock-state")).toHaveAttribute(
     "data-closed",
@@ -612,12 +1124,7 @@ test("failed close leaves the account readable and editable with the error visib
 }) => {
   await fixture(page, { fail: true });
   await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".card").filter({
-    has: page.getByRole("heading", {
-      name: "Account access: Nour",
-      exact: true,
-    }),
-  });
+  const card = page.locator(".account-access-details");
   await card.getByRole("button", { name: "Close", exact: true }).click();
   await expect(
     page.getByText("Changed elsewhere; refresh before saving."),
