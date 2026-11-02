@@ -153,6 +153,13 @@ export function ClinicalFollowupSummary({
       external.reload();
     },
   };
+  const canViewResults =
+    !testsState.loading &&
+    !testsState.error &&
+    orderedResults + externalResults > 0;
+  useEffect(() => {
+    if (!canViewResults) setResultsOpen(false);
+  }, [canViewResults]);
   return (
     <div className="clinical-overview-history-grid">
       <section
@@ -194,22 +201,24 @@ export function ClinicalFollowupSummary({
               </ReceptionPill>
             </span>
           </State>
-          <button
-            type="button"
-            className="clinical-overview-link clinical-summary-view"
-            aria-haspopup="dialog"
-            aria-expanded={resultsOpen}
-            aria-controls={resultsOpen ? resultsDialogId : undefined}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              setResultsOpen(true);
-            }}
-          >
-            {ar ? "عرض" : "View"}
-          </button>
+          {canViewResults && (
+            <button
+              type="button"
+              className="clinical-overview-link clinical-summary-view"
+              aria-haspopup="dialog"
+              aria-expanded={resultsOpen}
+              aria-controls={resultsOpen ? resultsDialogId : undefined}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setResultsOpen(true);
+              }}
+            >
+              {ar ? "عرض" : "View"}
+            </button>
+          )}
         </div>
       </section>
-      {resultsOpen && (
+      {resultsOpen && canViewResults && (
         <ClinicalVisitDetails
           id={resultsDialogId}
           entry={{
@@ -243,6 +252,7 @@ export function ClinicalFollowupSummary({
         ) : (
           <State resource={vaccinesState}>
             <ClinicalSummaryValue
+              hasData={!!latestDose}
               title={
                 ar
                   ? "آخر تطعيم مسجل للمريض"

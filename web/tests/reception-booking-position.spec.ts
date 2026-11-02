@@ -564,7 +564,7 @@ for (const lang of ["ar", "en"] as const)
         .getByLabel(f.ar ? "ملاحظات" : "Notes", { exact: true })
         .fill("Saved booking edit");
       await dialog
-        .getByLabel(f.ar ? "طريقة الدفع" : "Payment treatment", { exact: true })
+        .getByLabel(f.ar ? "طريقة الدفع" : "Payment method", { exact: true })
         .selectOption("cash");
       const attempts: any[] = [];
       await page.route(

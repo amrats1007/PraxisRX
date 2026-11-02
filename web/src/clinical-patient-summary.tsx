@@ -50,6 +50,7 @@ export function EmptyClinicalPatientSummary() {
       )}
       <ClinicalSummaryValue
         title={title}
+        hasData={false}
         text=""
         detailsDialog={{ titleIcon: <Icon size={22} aria-hidden="true" /> }}
       />
@@ -167,6 +168,7 @@ export function ClinicalPatientSummary({
         </strong>
         <ClinicalSummaryValue
           title={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+          hasData={!!doctorNote.trim()}
           detailsDialog={{
             titleIcon: <FileText size={22} aria-hidden="true" />,
           }}
@@ -202,6 +204,9 @@ export function ClinicalPatientSummary({
           </strong>
           <ClinicalSummaryValue
             title={ar ? "الشكوى الرئيسية" : "Chief complaint"}
+            hasData={
+              intakeRead && !!String(currentVisit?.chiefComplaint ?? "").trim()
+            }
             detailsDialog={{
               titleIcon: <FileText size={22} aria-hidden="true" />,
             }}
@@ -221,6 +226,7 @@ export function ClinicalPatientSummary({
             {ar ? "القياسات" : "Measurements"}
           </strong>
           <ClinicalSummaryValue
+            hasData={observations.length > 0}
             title={
               ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs"
             }

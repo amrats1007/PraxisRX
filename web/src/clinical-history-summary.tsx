@@ -122,6 +122,7 @@ export function ClinicalHistorySummary({
       ) : (
         <div className="clinical-history-summary-content">
           <ClinicalSummaryValue
+            hasData={count > 0}
             text={text}
             title={title}
             forceDetails={names.length > 0}

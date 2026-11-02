@@ -92,11 +92,7 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
     ["appointmentsToday", ar ? "حجز" : "Today's appointments", CalendarClock],
     ["waiting", ar ? "منتظر" : "Waiting", Users],
     ["inRoom", ar ? "بالغرفة" : "Patients in the room", DoorOpen],
-    [
-      "completedToday",
-      ar ? "تم الكشف" : "Visits that left the room",
-      ClipboardCheck,
-    ],
+    ["completedToday", ar ? "تم الكشف" : "Consulted", ClipboardCheck],
   ] as const;
   return (
     <div className="staff-home doctor-home">

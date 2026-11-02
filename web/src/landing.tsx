@@ -252,7 +252,7 @@ export function Landing({ clinic }: { clinic: Row }) {
               <p>
                 {arabic
                   ? "تعرّف على خدمات العيادة لرعاية المريض ومتابعة صحته."
-                  : "Explore clinic services to care for a linked patient and monitor their health."}
+                  : "Explore clinic services for patient care and health follow-up."}
               </p>
             </div>
           </div>

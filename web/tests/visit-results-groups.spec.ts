@@ -263,7 +263,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("tabpanel", {
         name: ar ? /فحوصات خارجية/ : /External test results/,
       })
-      .getByLabel(ar ? "النتيجة" : "Result text", { exact: true })
+      .getByLabel(ar ? "النتيجة" : "Result", { exact: true })
       .fill("Hb 12");
     await attachments.setInputFiles([
       {
@@ -320,7 +320,7 @@ test("reception external capture allows text-only entry without upload permissio
     .click();
   await expect(page.getByLabel("Attachments", { exact: true })).toHaveCount(0);
   await page.getByLabel("Test name", { exact: true }).fill("Text-only report");
-  await page.getByLabel("Result text", { exact: true }).fill("Normal");
+  await page.getByLabel("Result", { exact: true }).fill("Normal");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Test name", { exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(1);

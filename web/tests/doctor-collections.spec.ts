@@ -311,27 +311,40 @@ test("administrator without reports permission cannot open collections", async (
   ).toBe(false);
 });
 
-for (const width of [390, 1440])
-  test(`collections stays readable at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await fixture(page);
-    await page
-      .locator('.administration-home [data-application-id="collections"]')
-      .click();
-    await expect(page.getByTestId("collections-net")).toBeVisible();
-    const actions = await page.locator(".collections-actions").boundingBox();
-    const period = await page.locator(".collections-period").boundingBox();
-    expect(actions!.y + actions!.height).toBeLessThanOrEqual(period!.y);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await page.screenshot({
-      path: test.info().outputPath(`collections-${width}.png`),
-      fullPage: true,
+for (const lang of ["ar", "en"])
+  for (const width of [320, 390, 1440])
+    test(`${lang} collections stays readable at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await fixture(page, lang);
+      await page
+        .locator('.administration-home [data-application-id="collections"]')
+        .click();
+      await expect(page.getByTestId("collections-net")).toBeVisible();
+      const actions = await page.locator(".collections-actions").boundingBox();
+      const period = await page.locator(".collections-period").boundingBox();
+      expect(actions!.y + actions!.height).toBeLessThanOrEqual(period!.y);
+      for (const input of await page
+        .locator(".collections-dates input")
+        .all()) {
+        const field = await input.boundingBox();
+        const label = await input.locator("..").boundingBox();
+        expect(field!.x).toBeGreaterThanOrEqual(label!.x - 1);
+        expect(field!.x + field!.width).toBeLessThanOrEqual(
+          label!.x + label!.width + 1,
+        );
+      }
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: test.info().outputPath(`collections-${lang}-${width}.png`),
+        fullPage: true,
+      });
     });
-  });
 
 test("print includes all matching rows and uses the active movement totals", async ({
   page,

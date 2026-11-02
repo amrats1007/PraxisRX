@@ -130,7 +130,7 @@ test("external correction saves immediately using its current version and preser
     .getByRole("button", { name: "Correct external result", exact: true })
     .click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Result text").fill("Corrected result");
+  await page.getByLabel("Result").fill("Corrected result");
   // Ordinary corrections do not need a formal amendment reason.
   await page
     .getByRole("button", { name: "Save correction", exact: true })
@@ -393,12 +393,12 @@ for (const category of ["laboratory", "lab"]) {
     await page
       .getByRole("button", { name: "Correct external result", exact: true })
       .click();
-    await expect(page.getByLabel("Result text")).toBeDisabled();
+    await expect(page.getByLabel("Result")).toBeDisabled();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByLabel("Category", { exact: true })).toHaveValue(
       category,
     );
-    await page.getByLabel("Result text").fill("");
+    await page.getByLabel("Result").fill("");
     await page
       .getByLabel("Correction reason", { exact: true })
       .fill("Remove incorrect transcription");

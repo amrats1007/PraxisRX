@@ -8,12 +8,12 @@ import {
 import type { ModalProps } from "./modal";
 import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { useApp } from "./ui";
-import { isEmptyDataText } from "./i18n";
 import { emptyValueProps } from "./empty-value";
 
 /** Keep overview content to one line; the saved text is never shortened. */
 export function ClinicalSummaryValue({
   text,
+  hasData,
   title,
   children,
   details,
@@ -23,6 +23,8 @@ export function ClinicalSummaryValue({
   actions,
 }: {
   text: string;
+  /** Action availability comes from source data and access, never translated text. */
+  hasData: boolean;
   title: string;
   children?: ReactNode;
   details?: ReactNode;
@@ -41,8 +43,11 @@ export function ClinicalSummaryValue({
   const [overflow, setOverflow] = useState(false);
   const [opened, setOpened] = useState(false);
   const id = useId();
-  const empty = !children && isEmptyDataText(text);
-  const showDetails = !empty && (forceDetails || overflow);
+  const empty = !hasData;
+  const showDetails = hasData && (forceDetails || overflow);
+  useLayoutEffect(() => {
+    if (!hasData) setOpened(false);
+  }, [hasData]);
   useLayoutEffect(() => {
     const node = preview.current!;
     const container = node.parentElement!;
@@ -96,7 +101,7 @@ export function ClinicalSummaryValue({
           {actions}
         </div>
       )}
-      {opened && (
+      {opened && hasData && (
         <ClinicalDetailsModal
           id={id}
           title={title}
@@ -112,7 +117,6 @@ export function ClinicalSummaryValue({
             <p
               className="clinical-summary-full-text"
               dir="auto"
-              data-empty-state={isEmptyDataText(text) || undefined}
               {...emptyValueProps(text, lang)}
             >
               {text}

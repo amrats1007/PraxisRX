@@ -458,7 +458,7 @@ export function VisitIntake({
               notify(
                 ar
                   ? "تم حفظ القياسات والعلامات الحيوية."
-                  : "Complaint and measurements saved.",
+                  : "Measurements and vital signs saved.",
               );
               setValidationError("");
               r.reload();

@@ -219,6 +219,56 @@ async function editAccount(page: Page, ar = false) {
 }
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} account search keeps both role languages and workspace names actionable`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const { target, writes } = await fixture(page, { lang });
+    Object.assign(target, {
+      roleNameAr: "مسؤول المتابعة",
+      roleNameEn: "Followup coordinator",
+    });
+    await page.reload();
+    const search = page.getByRole("searchbox", {
+      name: ar ? "بحث الحسابات" : "Search accounts",
+      exact: true,
+    });
+    const row = page.getByRole("button", { name: "Nour", exact: true });
+    const card = page.locator(".card").filter({
+      has: page.getByRole("heading", {
+        name: ar ? "صلاحيات الحساب: Nour" : "Account access: Nour",
+        exact: true,
+      }),
+    });
+    for (const query of [
+      "مسؤول المتابعة",
+      "FOLLOWUP COORDINATOR",
+      "استقبال",
+      "RECEPTION",
+    ]) {
+      await search.fill(query);
+      await expect(row).toBeVisible();
+      await row.click();
+      await expect(
+        card.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+      ).toBeEnabled();
+      await expect(
+        card.getByRole("button", {
+          name: ar ? "إيقاف الحساب" : "Deactivate account",
+          exact: true,
+        }),
+      ).toBeEnabled();
+    }
+    await page.locator(".account-search select").selectOption("false");
+    await expect(row).toHaveCount(0);
+    await page.locator(".account-search select").selectOption("true");
+    await expect(row).toBeVisible();
+    await search.fill("unmatched role");
+    await expect(row).toHaveCount(0);
+    expect(writes).toHaveLength(0);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} administrator account shows both names outside clinic identity and saves them with the access version`, async ({
     page,
   }) => {

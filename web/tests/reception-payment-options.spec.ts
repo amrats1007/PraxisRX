@@ -153,7 +153,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: "Open arrival", exact: true })
       .click();
     const payment = page.getByRole("combobox", {
-      name: lang === "ar" ? "طريقة الدفع" : "Payment treatment",
+      name: lang === "ar" ? "طريقة الدفع" : "Payment method",
       exact: true,
     });
     await expect(payment).toHaveValue("cash");
@@ -192,10 +192,10 @@ for (const mode of ["arrival", "booking"] as const)
       })
       .click();
     await expect(
-      page.getByRole("combobox", { name: "Payment treatment", exact: true }),
+      page.getByRole("combobox", { name: "Payment method", exact: true }),
     ).toHaveValue("cash");
     await page
-      .getByRole("combobox", { name: "Payment treatment", exact: true })
+      .getByRole("combobox", { name: "Payment method", exact: true })
       .selectOption("later");
     await page
       .getByRole("button", {
@@ -231,7 +231,7 @@ for (const mode of ["arrival", "booking"] as const)
         })
         .click();
       await page
-        .getByRole("combobox", { name: "Payment treatment", exact: true })
+        .getByRole("combobox", { name: "Payment method", exact: true })
         .selectOption(method);
       await expect(
         page.getByRole("combobox", { name: "Payment channel", exact: true }),
@@ -263,7 +263,7 @@ for (const mode of ["arrival", "booking"] as const)
         page.getByRole("button", { name: "Save", exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByRole("combobox", { name: "Payment treatment", exact: true }),
+        page.getByRole("combobox", { name: "Payment method", exact: true }),
       ).toHaveValue("cash");
       await expect(
         page.getByRole("heading", {
@@ -285,7 +285,7 @@ for (const mode of ["arrival", "booking"] as const)
       })
       .click();
     const payment = page.getByRole("combobox", {
-      name: "Payment treatment",
+      name: "Payment method",
       exact: true,
     });
     await expect(payment).toBeEnabled();

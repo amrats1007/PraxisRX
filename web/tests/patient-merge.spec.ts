@@ -355,7 +355,7 @@ test("reviewed merge aligns matching patient fields and exposes both values", as
   const f = await fixture(page);
   await selectPair(page);
   const comparison = page.getByRole("table", {
-    name: "Reviewed comparison",
+    name: "Patient details comparison",
     exact: true,
   });
   await expect(comparison.getByRole("columnheader")).toHaveText([
@@ -643,7 +643,7 @@ test("merge compares files and requires every reasoned original-family decision 
   const f = await fixture(page);
   await selectPair(page);
   await expect(
-    page.getByRole("heading", { name: "Reviewed comparison" }),
+    page.getByRole("heading", { name: "Patient details comparison" }),
   ).toBeVisible();
   await expect(page.getByText("Mother", { exact: true })).toBeVisible();
   await expect(

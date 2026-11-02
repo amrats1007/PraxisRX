@@ -1479,7 +1479,7 @@ for (const replacement of [undefined, "cash", "later"] as const)
     const posts = await fixture(page, { historicalPayment: true });
     await page.getByText("Appointment arrival", { exact: true }).click();
     const payment = page.getByRole("combobox", {
-      name: "Payment treatment",
+      name: "Payment method",
       exact: true,
     });
     const initialMode = await payment.inputValue();

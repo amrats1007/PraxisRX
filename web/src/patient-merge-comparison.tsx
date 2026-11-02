@@ -67,7 +67,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
         ]
       : []),
   ];
-  const title = ar ? "مقارنة بيانات المريض" : "Reviewed comparison";
+  const title = ar ? "مقارنة بيانات المريض" : "Patient details comparison";
   const openVisitConflict = preview.conflicts?.includes("two_open_visits");
   return (
     <section

@@ -97,7 +97,6 @@ type RegistrationDialogProps = {
   onSaved: (context: Row) => void;
 };
 export function RegistrationDialog(props: RegistrationDialogProps) {
-  const [resetRevision, setResetRevision] = useState(0);
   return !props.patientOnly && props.bookingRequest ? (
     <BookingRequestDialog
       clinic={props.clinic}
@@ -106,11 +105,7 @@ export function RegistrationDialog(props: RegistrationDialogProps) {
       onSaved={props.onSaved}
     />
   ) : (
-    <RegularRegistrationDialog
-      {...props}
-      key={resetRevision}
-      onClear={() => setResetRevision((current) => current + 1)}
-    />
+    <RegularRegistrationDialog {...props} />
   );
 }
 
@@ -123,7 +118,6 @@ function RegularRegistrationDialog({
   initialMode,
   newPatient = false,
   patientOnly = false,
-  onClear,
   onClose,
   onSaved,
 }: {
@@ -135,7 +129,6 @@ function RegularRegistrationDialog({
   initialMode: "arrival" | "booking";
   newPatient?: boolean;
   patientOnly?: boolean;
-  onClear: () => void;
   onClose: () => void;
   onSaved: (context: Row) => void;
 }) {
@@ -241,6 +234,7 @@ function RegularRegistrationDialog({
     receptionDrafts.current[key] = stored;
     return stored;
   });
+  const [resetRevision, setResetRevision] = useState(0);
   const [mode, setMode] = useState<"arrival" | "booking">(() => {
       const stages = [
         "visit.arrive",
@@ -773,13 +767,38 @@ function RegularRegistrationDialog({
       )
     )
       return;
-    // Remount from the original entry props, including local search/input state.
+    // Keep the dialog and its live draft mounted; reset only the input subtree.
     // Saved or unresolved commands above must retain their recovery metadata.
     for (const [name, current] of relatedDrafts())
-      if (receptionDrafts.current[name] === current)
+      if (name !== key && receptionDrafts.current[name] === current)
         delete receptionDrafts.current[name];
+    draft.context = patient
+      ? {
+          patientId: patient.id,
+          patientNumber: patient.patientNumber,
+          patientName: patient.name,
+        }
+      : {};
+    draft.completedStages = [];
+    draft.versions = {};
+    draft.sections = patientOnly ? {} : newRegistrationVisitSections();
+    draft.attempts = {};
+    delete draft.legacyIntake;
     resultFiles.current = [];
-    onClear();
+    invalidField.current = null;
+    recoveryCursor.current = { offset: 0, limit: 200 };
+    duplicate.clear();
+    setMode(initialMode);
+    setSelected(patient || null);
+    setCreating((newPatient || patientOnly) && !patient);
+    setEditing(null);
+    setEditReview(null);
+    setReview(null);
+    setRecoveryStage(null);
+    setRecoveryRows(null);
+    setRecoveryHasMore(false);
+    setError("");
+    setResetRevision((current) => current + 1);
   };
   const preventPatientChange = () => {
     const hasPatientData =
@@ -2176,6 +2195,7 @@ function RegularRegistrationDialog({
         </div>
       )}
       <fieldset
+        key={resetRevision}
         className="registration-content-fields"
         disabled={
           busy ||

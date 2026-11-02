@@ -9,7 +9,7 @@ const script = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ExternalResultCard}from'./src/external-result-form';import{AppContext,useResource}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{Toast}from'./src/toast';import{dictionary}from'./src/i18n';import{setLanguage}from'./src/api';
-const lang=document.documentElement.lang;setLanguage(lang);function Results(){const results=useResource('/staff/external-results?patientId=original-patient');return <>{(results.data||[]).map(result=><ExternalResultCard key={result.id} id={result.id} clinical/>)}</>}function Fixture(){const[toast,setToast]=useState(null);const[refresh,setRefresh]=useState(0);const permissions=JSON.parse(document.body.dataset.permissions);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>setRefresh(v=>v+1)}}><ApplicationAccessProvider><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><Results/></div></section></main>{toast&&<Toast {...toast}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const lang=document.documentElement.lang;setLanguage(lang);function Results(){const results=useResource('/staff/external-results?patientId=original-patient');return <>{(results.data||[]).map(result=><ExternalResultCard key={result.id} id={result.id} clinical={document.body.dataset.clinical!=='false'}/>)}</>}function Fixture(){const[toast,setToast]=useState(null);const[refresh,setRefresh]=useState(0);const permissions=JSON.parse(document.body.dataset.permissions);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>setRefresh(v=>v+1)}}><ApplicationAccessProvider><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><Results/></div></section></main>{toast&&<Toast {...toast}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -68,6 +68,7 @@ async function fixture(
   denied = false,
   editable: boolean | string[] = false,
   failure: "upload" | "upload-rejected" | "correction" | "" = "",
+  presentation: { clinical?: boolean; status?: string } = {},
 ) {
   const reads: string[] = [],
     writes: string[] = [];
@@ -92,7 +93,8 @@ async function fixture(
     testDate: "2026-10-20",
     source: "Outside report",
     provider: "External laboratory",
-    status: !corrected && updated ? "superseded" : "captured",
+    status:
+      !corrected && updated ? "superseded" : presentation.status || "captured",
     recordId: corrected ? "corrected-record" : "external-record",
     result: {
       text: corrected
@@ -121,7 +123,7 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body data-permissions='${JSON.stringify(permissions)}'><div id="root"></div></body></html>`,
+          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body data-clinical="${presentation.clinical !== false}" data-permissions='${JSON.stringify(permissions)}'><div id="root"></div></body></html>`,
         });
       if (request.method() !== "GET") writes.push(path);
       if (path.endsWith("/application-access"))
@@ -233,6 +235,29 @@ async function fixture(
   await page.addScriptTag({ content: script });
   return { reads, writes, corrections, uploads, uploadKeys, removals };
 }
+
+for (const lang of ["ar", "en"] as const)
+  for (const status of ["captured", "superseded"] as const)
+    test(`${lang} full external result localizes ${status} status`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, lang, false, false, false, "", {
+        clinical: false,
+        status,
+      });
+      const label =
+        status === "captured"
+          ? lang === "ar"
+            ? "نتيجة محفوظة"
+            : "Saved result"
+          : lang === "ar"
+            ? "نتيجة سابقة لها تصحيح"
+            : "Previous result with a correction";
+      const card = page.locator("article.card");
+      await expect(card).toContainText(label);
+      await expect(card).not.toContainText(status);
+      expect(f.writes).toEqual([]);
+    });
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])

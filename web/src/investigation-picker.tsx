@@ -27,6 +27,16 @@ export const investigationName = (item: Row, ar: boolean) =>
       "",
   );
 
+export const investigationMatchesName = (item: Row, name: string) => {
+  const key = investigationNameKey(name);
+  return (
+    !!key &&
+    [investigationName(item, true), investigationName(item, false)].some(
+      (alias) => investigationNameKey(alias) === key,
+    )
+  );
+};
+
 export function InvestigationPicker({
   onSelect,
   onQueryChange,
@@ -128,9 +138,8 @@ export function InvestigationPicker({
   const addManual = () => {
     const name = query.trim();
     if (!name) return;
-    const existing = selectedItems.find(
-      (item) =>
-        investigationNameKey(displayName(item)) === investigationNameKey(name),
+    const existing = selectedItems.find((item) =>
+      investigationMatchesName(item, name),
     );
     if (existing) {
       setQuery("");

@@ -188,12 +188,12 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               aria-label={
                                 arabic
                                   ? `الحسابات للمريض ${child.name}`
-                                  : `Payments for ${child.name}`
+                                  : `Patient account for ${child.name}`
                               }
                               onClick={() => go("finance", child)}
                             >
                               <Wallet size={17} aria-hidden="true" />
-                              {arabic ? "الحسابات" : "Payments"}
+                              {arabic ? "الحسابات" : "Patient account"}
                             </button>
                           )}
                           {canReadDocuments && (

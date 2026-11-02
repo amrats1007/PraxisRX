@@ -1358,7 +1358,7 @@ function RecipientRules({
       return item
         ? ar
           ? item.nameAr
-          : item.nameEn
+          : item.nameEn || item.nameAr
         : ar
           ? "دور غير متاح"
           : "Unavailable role";
@@ -1444,7 +1444,7 @@ function RecipientRules({
                   </option>
                   {data.roles.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {ar ? item.nameAr : item.nameEn}
+                      {ar ? item.nameAr : item.nameEn || item.nameAr}
                     </option>
                   ))}
                 </>

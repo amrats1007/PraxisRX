@@ -352,7 +352,7 @@ for (const lang of ["ar", "en"] as const) {
           })
           .selectOption(typeId);
         const payment = dialog.getByLabel(
-          lang === "ar" ? "طريقة الدفع" : "Payment treatment",
+          lang === "ar" ? "طريقة الدفع" : "Payment method",
           { exact: true },
         );
         await payment.selectOption("later");

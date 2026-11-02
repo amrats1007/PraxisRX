@@ -123,7 +123,7 @@ export function workspacePageDescription(page: string, lang: "ar" | "en") {
     ],
     "patient-file": [
       "استعرض بيانات المريض وتابع زياراته ونتائجه السابقة.",
-      "Find a patient and review the file sections available to your account.",
+      "View patient details and review previous visits and results.",
     ],
     clinical: [
       "راجع ملف المريض ووثّق الرعاية وتابع زيارته.",

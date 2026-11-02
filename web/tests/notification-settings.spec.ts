@@ -13,6 +13,7 @@ async function fixture(
     dataClosed?: boolean;
     paginated?: boolean;
     initialRules?: any[];
+    roleNameEn?: string;
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -66,7 +67,7 @@ async function fixture(
       {
         id: "custom-desk",
         nameAr: "دور الاستقبال",
-        nameEn: "Custom reception",
+        nameEn: options.roleNameEn ?? "Custom reception",
       },
     ],
   });
@@ -231,6 +232,41 @@ async function fixture(
     },
   };
 }
+
+test("English notification settings preserve access roles with no English name", async ({
+  page,
+}) => {
+  await fixture(page, {
+    roleNameEn: "",
+    initialRules: [
+      {
+        id: "arabic-role-rule",
+        scope: "all",
+        recipient: "accessRole",
+        recipientId: "custom-desk",
+        sound: false,
+      },
+    ],
+  });
+  const editor = page.locator(".notification-settings");
+  await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await editor
+    .getByRole("tab", { name: "Recipients & exceptions", exact: true })
+    .click();
+  const roleHeading = editor
+    .locator(".notification-settings-rule-heading strong")
+    .filter({ hasText: "دور الاستقبال · All events" });
+  await expect(roleHeading).toHaveCount(1);
+  await editor
+    .getByLabel("Recipient type", { exact: true })
+    .selectOption("accessRole");
+  await expect(
+    editor
+      .getByLabel("Role", { exact: true })
+      .locator('option[value="custom-desk"]'),
+  ).toHaveText("دور الاستقبال");
+  await expect(roleHeading).toHaveCount(1);
+});
 
 for (const lang of ["ar", "en"] as const)
   test(`${lang} notification draft saves independently and remains responsive`, async ({

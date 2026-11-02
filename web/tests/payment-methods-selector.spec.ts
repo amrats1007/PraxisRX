@@ -60,7 +60,7 @@ async function selector(
   );
   await page.goto("/payment-selector");
   await expect(
-    page.getByLabel("Payment treatment", { exact: true }),
+    page.getByLabel("Payment method", { exact: true }),
   ).toBeEnabled();
 }
 
@@ -68,7 +68,7 @@ test("root-only payment is valid and root changes clear optional children atomic
   page,
 }) => {
   await selector(page, defaultPaymentMethods());
-  const root = page.getByLabel("Payment treatment", { exact: true });
+  const root = page.getByLabel("Payment method", { exact: true });
   await root.selectOption("transfer");
   await expect(page.locator("output")).toHaveText(
     '{"paymentMode":"transfer","transferType":""}',
@@ -92,7 +92,7 @@ test("only an unchanged recorded disabled method is retained, with its snapshot"
     paymentLabelAr: "بطاقة — فيزا",
   };
   await selector(page, defaultPaymentMethods(), recorded, recorded);
-  const root = page.getByLabel("Payment treatment", { exact: true });
+  const root = page.getByLabel("Payment method", { exact: true });
   await expect(root).toHaveValue("removed");
   await expect(root.locator('option[value="removed"]')).toHaveText(
     "Card — Visa",
@@ -124,9 +124,9 @@ test("a fresh disabled default resets to unpaid", async ({ page }) => {
   const catalog = defaultPaymentMethods();
   catalog.methods[0].enabled = false;
   await selector(page, catalog, { paymentMode: "cash" });
-  await expect(
-    page.getByLabel("Payment treatment", { exact: true }),
-  ).toHaveValue("later");
+  await expect(page.getByLabel("Payment method", { exact: true })).toHaveValue(
+    "later",
+  );
 });
 
 test("catalog reload removes an inactive new selection and retains an exact recorded choice", async ({
@@ -134,7 +134,7 @@ test("catalog reload removes an inactive new selection and retains an exact reco
 }) => {
   const catalog = defaultPaymentMethods();
   await selector(page, catalog);
-  const root = page.getByLabel("Payment treatment", { exact: true });
+  const root = page.getByLabel("Payment method", { exact: true });
   await root.selectOption("cash");
   catalog.methods[0].enabled = false;
   await page

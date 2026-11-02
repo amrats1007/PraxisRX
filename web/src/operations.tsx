@@ -329,7 +329,8 @@ export function ProvisionGuardian() {
               onClick={() => {
                 const win = window.open("", "_blank", "width=600,height=500");
                 if (!win) return;
-                win.document.title = "Guardian account";
+                win.document.title =
+                  lang === "ar" ? "حساب ولي الأمر" : "Guardian account";
                 const text = win.document.createElement("pre");
                 text.style.whiteSpace = "pre-wrap";
                 text.style.fontSize = "20px";

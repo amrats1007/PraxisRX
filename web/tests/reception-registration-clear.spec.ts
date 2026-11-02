@@ -221,7 +221,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
     .selectOption("phone");
   await booking(dialog);
   await dialog
-    .getByLabel("Payment treatment", { exact: true })
+    .getByLabel("Payment method", { exact: true })
     .selectOption("later");
   await clear.click();
   await expect(
@@ -249,7 +249,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
     dialog.getByLabel("Organizational notes", { exact: true }),
   ).toHaveValue("");
   await expect(
-    dialog.getByLabel("Payment treatment", { exact: true }),
+    dialog.getByLabel("Payment method", { exact: true }),
   ).toHaveValue("cash");
   expect(
     await dialog
@@ -270,7 +270,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
     dialog.getByLabel("Organizational notes", { exact: true }),
   ).toHaveValue("");
   await expect(
-    dialog.getByLabel("Payment treatment", { exact: true }),
+    dialog.getByLabel("Payment method", { exact: true }),
   ).toHaveValue("cash");
   expect(f.mutations).toEqual([]);
 });

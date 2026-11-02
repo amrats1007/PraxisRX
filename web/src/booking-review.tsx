@@ -115,7 +115,9 @@ export function BookingReview({ clinic }: { clinic: Row }) {
                     ? c.booking
                       ? "مراجعة واعتماد الحجز"
                       : "مراجعة الطلب"
-                    : "Review request"}
+                    : c.booking
+                      ? "Review and approve booking"
+                      : "Review request"}
                 </button>
               </div>
             </article>

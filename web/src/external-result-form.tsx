@@ -208,7 +208,7 @@ export function ExternalResultForm({
       <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} dir="auto" />
       <Field
         name="text"
-        label={ar ? "النتيجة" : "Result text"}
+        label={ar ? "النتيجة" : "Result"}
         type="textarea"
         dir="auto"
       />
@@ -344,16 +344,7 @@ export function ExternalResultCard({
           }
           compact={false}
           external
-          status={
-            ar
-              ? (
-                  {
-                    captured: "نتيجة محفوظة",
-                    superseded: "نتيجة سابقة لها تصحيح",
-                  } as Record<string, string>
-                )[x.status] || x.status
-              : x.status
-          }
+          status={resultStatusLabel(x.status, ar)}
           meta={[x.testDate, x.source, x.provider].filter(Boolean).join(" · ")}
         >
           <p>

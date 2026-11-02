@@ -92,6 +92,9 @@ function EncounterSummaryCard({
             }}
           >
             <ClinicalSummaryValue
+              hasData={
+                diagnosis ? !!current : !!String(body.instructions ?? "").trim()
+              }
               title={
                 diagnosis
                   ? ar

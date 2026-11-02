@@ -254,7 +254,7 @@ export function AccountAccess({
     if (accountGroup === "administrators" && accountRole(account) !== "admin")
       return false;
     if (status && String(!!account.active) !== status) return false;
-    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${ar ? account.roleNameAr || "" : account.roleNameEn || ""} ${workspaceLabel(accountRole(account), ar)}`
+    return `${account.name} ${account.nameEn || ""} ${account.username} ${account.phone || ""} ${account.roleNameAr || ""} ${account.roleNameEn || ""} ${workspaceLabel(accountRole(account), true)} ${workspaceLabel(accountRole(account), false)}`
       .toLowerCase()
       .includes(search.toLowerCase());
   });

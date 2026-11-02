@@ -376,7 +376,10 @@ test("child payments action carries the selected child into accounts", async ({
   await portal(page);
   await page
     .locator(".guardian-home")
-    .getByRole("button", { name: "Payments for Synthetic Child", exact: true })
+    .getByRole("button", {
+      name: "Patient account for Synthetic Child",
+      exact: true,
+    })
     .click();
   await expect(page).toHaveURL(/\/guardian\/finance$/);
   await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(

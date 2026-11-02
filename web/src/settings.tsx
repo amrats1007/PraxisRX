@@ -1525,7 +1525,7 @@ function Backups({ view }: { view?: string } = {}) {
                 name="passphrase"
                 label={
                   lang === "ar"
-                    ? "كلمة مرور الحزمة (12 حرفاً على الأقل)"
+                    ? "كلمة مرور الحزمة (16 حرفاً على الأقل)"
                     : "Package passphrase (at least 16 characters)"
                 }
                 type="password"

@@ -256,7 +256,7 @@ for (const entry of ["generic", "search"] as const)
     if (entry === "generic") await beginNewChild(first, "First inline child");
     await fillIdentity(first, "First inline child", "01000000003");
     await first
-      .getByLabel("Payment treatment", { exact: true })
+      .getByLabel("Payment method", { exact: true })
       .selectOption("cash");
     await first.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
@@ -287,7 +287,7 @@ for (const entry of ["generic", "search"] as const)
     await beginNewChild(first, "Second inline child");
     await expect(first.locator('[name="name"]')).toHaveValue("");
     await expect(
-      first.getByLabel("Payment treatment", { exact: true }),
+      first.getByLabel("Payment method", { exact: true }),
     ).toHaveValue("later");
     await fillIdentity(first, "Second inline child", "01000000004");
     await first.getByRole("button", { name: "Save", exact: true }).click();

@@ -150,7 +150,7 @@ for (const lang of ["ar", "en"] as const) {
     const arrivals: any[] = [];
     await expect(
       f.dialog.getByRole("combobox", {
-        name: f.ar ? "طريقة الدفع" : "Payment treatment",
+        name: f.ar ? "طريقة الدفع" : "Payment method",
         exact: true,
       }),
     ).toHaveValue("cash");
@@ -199,7 +199,7 @@ for (const lang of ["ar", "en"] as const)
         method === "cash" || method === "later" ? method : "transfer";
       const isTransfer = paymentMode === "transfer";
       const payment = f.dialog.getByRole("combobox", {
-        name: f.ar ? "طريقة الدفع" : "Payment treatment",
+        name: f.ar ? "طريقة الدفع" : "Payment method",
         exact: true,
       });
       await expect(payment).toHaveValue("cash");

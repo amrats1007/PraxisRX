@@ -357,7 +357,7 @@ export function BookingRequestDialog({
       </div>
       <div className="registration-mode-choice">
         <button type="button" disabled aria-pressed="false">
-          {ar ? "زيارة اليوم" : "Today visit"}
+          {ar ? "زيارة اليوم" : "Today's visit"}
         </button>
         <button type="button" disabled aria-pressed="true">
           {ar ? "حجز موعد" : "Book appointment"}

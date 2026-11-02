@@ -423,9 +423,7 @@ test("external result creation permits document upload and keeps only this visit
   await page
     .getByLabel("Provider", { exact: true })
     .fill("External laboratory");
-  await page
-    .getByLabel("Result text", { exact: true })
-    .fill("External result text");
+  await page.getByLabel("Result", { exact: true }).fill("External result text");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const card = page.getByRole("article").filter({
     has: page.getByRole("heading", {

@@ -1350,7 +1350,7 @@ test("doctor external result can save text without attachment permission and can
     .click();
   await expect(name).toHaveValue("");
   await name.fill("Text-only external result");
-  await form.getByLabel("Result text", { exact: true }).fill("Saved text");
+  await form.getByLabel("Result", { exact: true }).fill("Saved text");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   expect(f.creates).toHaveLength(1);
@@ -2502,16 +2502,8 @@ for (const lang of ["ar", "en"] as const)
         ? ["0 نتيجة فحص مطلوب", "0 نتيجة فحص خارجي"]
         : ["0 Ordered test results", "0 External test results"],
     );
-    await expect(view).toBeEnabled();
-    await view.click();
-    await expect(resultsDialog).toBeVisible();
-    await expect(resultsDialog.locator("[data-empty-state]")).toHaveCount(2);
-    await expect(
-      resultsDialog.locator(
-        ".clinical-history-test-request,.external-result-card",
-      ),
-    ).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await expect(view).toHaveCount(0);
+    await expect(resultsDialog).toHaveCount(0);
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0].body.resultVisitId).toBe("v1");
     expect(f.runtimeErrors).toEqual([]);
@@ -2914,7 +2906,7 @@ for (const hasExternalText of [true, false])
       .getByRole("button", { name: "Edit", exact: true })
       .click();
     await externalCard
-      .getByLabel("Result text", { exact: true })
+      .getByLabel("Result", { exact: true })
       .fill("Doctor corrected external result");
     await externalCard
       .getByLabel("Correction reason", { exact: true })

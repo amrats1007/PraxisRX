@@ -13,7 +13,7 @@ import { ClinicalVisitTestRequest } from "./clinical-visit-test-request";
 import {
   InvestigationPicker,
   investigationName,
-  investigationNameKey,
+  investigationMatchesName,
 } from "./investigation-picker";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import {
@@ -322,11 +322,7 @@ export function TestRequestForm({
           const name = manualName.trim();
           if (name) {
             if (
-              pending.some(
-                (item) =>
-                  investigationNameKey(item.name) ===
-                  investigationNameKey(name),
-              )
+              selectedTests.some((item) => investigationMatchesName(item, name))
             )
               setQuery("");
             else pending.push({ id: "", name, category: "other" });

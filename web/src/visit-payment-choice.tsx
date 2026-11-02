@@ -60,10 +60,10 @@ export function VisitPaymentChoice({
   return (
     <div className="visit-payment-choice">
       <label className="field">
-        <span>{ar ? "طريقة الدفع" : "Payment treatment"}</span>
+        <span>{ar ? "طريقة الدفع" : "Payment method"}</span>
         <select
           name="paymentMode"
-          aria-label={ar ? "طريقة الدفع" : "Payment treatment"}
+          aria-label={ar ? "طريقة الدفع" : "Payment method"}
           value={mode}
           disabled={disabled || !methods.ready}
           onChange={(event) => onModeChange(event.target.value, "")}

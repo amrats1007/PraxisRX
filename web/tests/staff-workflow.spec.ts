@@ -304,9 +304,7 @@ test("assistant retains the selected child and separate intake and payment-metho
   const edit = page.getByRole("dialog", { name: "Edit visit", exact: true });
   await expect(edit.locator(".modal-subtitle")).toContainText("Workflow child");
   await edit.getByRole("button", { name: "Edit", exact: true }).click();
-  await edit
-    .getByLabel("Payment treatment", { exact: true })
-    .selectOption("cash");
+  await edit.getByLabel("Payment method", { exact: true }).selectOption("cash");
   await expect(
     page.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
@@ -320,9 +318,9 @@ test("assistant retains the selected child and separate intake and payment-metho
   );
   await page.keyboard.press("Escape");
   await openWaitingAction(page, "Edit visit");
-  await expect(
-    edit.getByLabel("Payment treatment", { exact: true }),
-  ).toHaveValue("cash");
+  await expect(edit.getByLabel("Payment method", { exact: true })).toHaveValue(
+    "cash",
+  );
   expect(fixture.mutations).toEqual([]);
 });
 

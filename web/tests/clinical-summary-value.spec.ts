@@ -6,7 +6,7 @@ const script = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React from 'react';
+    contents: `import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ClinicalSummaryValue} from './src/clinical-summary-value';
 import {AppContext} from './src/ui';
@@ -14,18 +14,26 @@ import {emptyDataText,dictionary} from './src/i18n';
 const lang=document.documentElement.lang,ar=lang==='ar';
 const contexts=['clinicalAllergyDetails','clinicalChronicConditionDetails','clinicalPatientDiagnosis','clinicalPatientTreatmentPlan','clinicalDoctorNote','clinicalChiefComplaint','clinicalVisitMeasurements','clinicalLatestVaccination'];
 const recorded='Recorded clinical detail. '.repeat(20);
+function DynamicSummary(){const[hasData,setHasData]=useState(true);window.setSummaryData=setHasData;return <ClinicalSummaryValue title="Changing data" hasData={hasData} text={recorded} forceDetails/>}
 createRoot(document.getElementById('root')).render(
   <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key}}>
     <main className="clinical-workspace clinical-patient-summary">
       <section aria-label="Empty summaries">
-        {contexts.map(context=><div key={context}><ClinicalSummaryValue title={context} text={emptyDataText(ar,context)} detailsLabel={context.includes('Details')?(ar?'التفاصيل':'Details'):undefined}/></div>)}
+        {contexts.map(context=><div key={context}><ClinicalSummaryValue title={context} hasData={false} text={emptyDataText(ar,context)} detailsLabel={context.includes('Details')?(ar?'التفاصيل':'Details'):undefined}/></div>)}
       </section>
       <section aria-label="Recorded summary">
-        <ClinicalSummaryValue title="Recorded detail" text={recorded}/>
+        <ClinicalSummaryValue title="Recorded detail" hasData text={recorded}/>
       </section>
       <section aria-label="Recorded allergy">
-        <ClinicalSummaryValue title="Allergy detail" text="Latex" forceDetails detailsLabel={ar?'التفاصيل':'Details'} details={<p>Recorded reaction</p>}/>
+        <ClinicalSummaryValue title="Allergy detail" hasData text="Latex" forceDetails detailsLabel={ar?'التفاصيل':'Details'} details={<p>Recorded reaction</p>}/>
       </section>
+      <section aria-label="Unavailable details">
+        {['', '  ', '—', ar?'البيانات غير متاحة لهذا الحساب':'Details are not available to this account', ar?'لا توجد حساسية حسب التقييم المسجل':'No allergies in the recorded assessment'].map((text,index)=><ClinicalSummaryValue key={index} title="Unavailable" hasData={false} text={text} forceDetails>{index===3?<span>{text}</span>:undefined}</ClinicalSummaryValue>)}
+      </section>
+      <section aria-label="Recorded matching text">
+        <ClinicalSummaryValue title="Saved text" hasData text={emptyDataText(ar,'clinicalDoctorNote')} forceDetails/>
+      </section>
+      <section aria-label="Changing data"><DynamicSummary/></section>
     </main>
   </AppContext.Provider>
 );`,
@@ -111,5 +119,36 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     await expect(page.getByRole("dialog")).toContainText("Recorded reaction");
+  });
+
+  test(`${lang} data availability overrides forced details and translated presentation text`, async ({
+    page,
+  }) => {
+    await fixture(page, lang, 220);
+    await expect(
+      page
+        .getByRole("region", { name: "Unavailable details" })
+        .getByRole("button"),
+    ).toHaveCount(0);
+    const saved = page.getByRole("region", { name: "Recorded matching text" });
+    await saved.getByRole("button").click();
+    await expect(page.getByRole("dialog")).toContainText(
+      lang === "ar" ? "ملاحظة" : "note",
+    );
+  });
+
+  test(`${lang} removing source data closes its detail dialog without reopening for later data`, async ({
+    page,
+  }) => {
+    await fixture(page, lang, 220);
+    const summary = page.getByRole("region", { name: "Changing data" });
+    await summary.getByRole("button").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.evaluate(() => (window as any).setSummaryData(false));
+    await expect(summary.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.evaluate(() => (window as any).setSummaryData(true));
+    await expect(summary.getByRole("button")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
