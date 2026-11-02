@@ -46,9 +46,13 @@
   font-size: var(--font-size-small);
   border-radius: 8px;
 }
-.setup-outline a:hover {
+.setup-outline a:hover,
+.setup-outline a[aria-current="step"] {
   background: var(--teal-soft);
   color: var(--teal);
+}
+.setup-outline a[aria-current="step"] {
+  font-weight: 600;
 }
 .setup-outline a > span {
   width: 25px;
@@ -60,6 +64,11 @@
   font-family: var(--font-latin);
   background: var(--surface);
   color: var(--teal);
+}
+.setup-outline a[aria-current="step"] > span {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-primary);
 }
 .setup-page .setup-form {
   margin: 0;

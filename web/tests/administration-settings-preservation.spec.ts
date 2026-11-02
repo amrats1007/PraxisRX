@@ -562,7 +562,11 @@ test("clinic services empty state supports focused additions and draft visibilit
     .first()
     .getByRole("checkbox", { name: "Show on the clinic page", exact: true })
     .uncheck();
-  await expect(rows.first().getByText("Hidden", { exact: true })).toBeVisible();
+  await expect(
+    rows
+      .first()
+      .getByRole("checkbox", { name: "Show on the clinic page", exact: true }),
+  ).not.toBeChecked();
   await expect(page.locator(".clinic-services-summary")).toHaveCount(0);
   await add.click();
   await rows
@@ -727,7 +731,7 @@ for (const kind of ["create", "manage", "read", "closed"] as const) {
         }),
       ).toBeDisabled();
     } else {
-      await unlock(page);
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
       await expect(
         rows
           .first()

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Building2,
   MapPin,
@@ -74,7 +74,47 @@ export function Setup({
   const [emails, setEmails] = useState([""]);
   const [services, setServices] = useState<ClinicServiceDraft[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [activeSection, setActiveSection] = useState("setup-identity");
+  const page = useRef<HTMLDivElement>(null);
   const uploaded = useRef<{ file: File; url: string } | null>(null);
+  useEffect(() => {
+    const elements = Array.from(
+      page.current!.querySelectorAll<HTMLElement>(".setup-section"),
+    );
+    let frame = 0;
+    const updateActiveSection = () => {
+      frame = 0;
+      // Follow the section being read near the top, including tall sections
+      // whose headings have already scrolled out of view.
+      const readingLine = Math.min(window.innerHeight * 0.3, 200);
+      let current = elements[0].id;
+      for (const element of elements) {
+        if (element.getBoundingClientRect().top <= readingLine)
+          current = element.id;
+      }
+      const documentHeight = document.documentElement.scrollHeight;
+      if (
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= documentHeight - 1
+      )
+        current = elements[elements.length - 1].id;
+      setActiveSection(current);
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateActiveSection);
+    };
+    const observer = new ResizeObserver(scheduleUpdate);
+    elements.forEach((element) => observer.observe(element));
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    updateActiveSection();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, []);
   const sections = [
     ["setup-identity", ar ? "هوية العيادة" : "Clinic identity"],
     ["setup-contact", ar ? "العنوان والتواصل" : "Address & contacts"],
@@ -83,7 +123,7 @@ export function Setup({
     ["setup-admin", ar ? "حساب المدير" : "Administrator account"],
   ];
   return (
-    <div className="setup-page">
+    <div className="setup-page" ref={page}>
       <PageHeading
         className="setup-heading"
         Icon={Settings}
@@ -108,7 +148,11 @@ export function Setup({
             aria-label={ar ? "أقسام إعداد العيادة" : "Clinic setup sections"}
           >
             {sections.map(([id, name], i) => (
-              <a href={`#${id}`} key={id}>
+              <a
+                href={`#${id}`}
+                key={id}
+                aria-current={activeSection === id ? "step" : undefined}
+              >
                 <span>{i + 1}</span>
                 {name}
               </a>

@@ -5,7 +5,6 @@ import type { Row } from "./api";
 import { useApplicationOperation } from "./application-access";
 import {
   AdministrationSection,
-  AdministrationStatus,
   AdministrationSummary,
 } from "./administration-design";
 import { useApp } from "./ui";
@@ -119,15 +118,6 @@ export function ClinicServicesSettings({
                   <strong>
                     {ar ? `الخدمة ${index + 1}` : `Service ${index + 1}`}
                   </strong>
-                  <AdministrationStatus tone={visible ? "success" : "neutral"}>
-                    {visible
-                      ? ar
-                        ? "ظاهرة"
-                        : "Visible"
-                      : ar
-                        ? "مخفية"
-                        : "Hidden"}
-                  </AdministrationStatus>
                   <button
                     data-action="delete"
                     type="button"
