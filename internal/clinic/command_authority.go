@@ -45,6 +45,11 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 			if err != nil {
 				return err
 			}
+			if action == "chat.message" {
+				if err := chatSendDestination(r.Context(), tx, a, resource); err != nil {
+					return err
+				}
+			}
 			return chatReceiptAnchors(r.Context(), tx, a, core.Key(r), action, resource, patient, guardian)
 		})
 	}

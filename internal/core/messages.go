@@ -110,6 +110,8 @@ func init() {
 		{[]string{"invalid_layout", "layout_overflow_or_invalid", "clinical_field_missing_in_template"}, "راجع أبعاد الورق ومواضع الحقول؛ تأكد من احتواء النصوص السريرية دون قص", "Check paper geometry and field positions so clinical text fits without clipping"},
 		{[]string{"date_range_required", "bounded_date_range_required", "invalid_dates", "report_too_large_narrow_dates"}, "حدد نطاق تواريخ أصغر وصحيحاً للتقرير", "Choose a valid, narrower date range"},
 		{[]string{"invalid_member", "staff_recipient_required"}, "اختر موظفًا مصرحًا له بالمراسلة وعلاقة موثّقة بالمريض عند الحاجة", "Select an authorized staff recipient and an active patient relationship where required"},
+		{[]string{"chat_destination_unavailable"}, "جهة المراسلة غير متاحة حاليًا؛ اختر جهة تضم مستلمًا متاحًا", "This messaging inbox is currently unavailable; choose one with an available recipient"},
+		{[]string{"chat_review_required"}, "تغيّر سياق المحادثة؛ افتحها وراجع المريض والمتلقين قبل الإرسال", "The conversation context changed; reopen it and review the patient and recipients before sending"},
 		{[]string{"artifact_integrity_failure", "vault_unavailable"}, "تعذر التحقق من المستند المحفوظ؛ تواصل مع المسؤول", "Contact the administrator to verify the retained document"},
 	}
 	for _, g := range groups {

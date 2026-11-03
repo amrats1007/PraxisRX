@@ -580,7 +580,8 @@
             }
           }
         },
-        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
+        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read",
+        "description": " Patientless internal conversation files may be listed with threadId alone; requests still require a currently authorized real thread. Mixed clinical attachments retain their independent clinical restrictions."
       },
       "post": {
         "operationId": "POST_api_v1_guardian_attachments",
@@ -1424,6 +1425,28 @@
               "maximum": 10000000,
               "default": 0
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search currently authorized conversation metadata and latest messages before pagination."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "unread",
+                "mine",
+                "team"
+              ]
+            },
+            "description": "mine selects private conversations regardless of initiator; team selects shared inboxes. Filters apply before pagination."
           }
         ],
         "responses": {
@@ -1432,7 +1455,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChatThread"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             },
@@ -1496,7 +1530,7 @@
             }
           }
         },
-        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+        "description": "Lists only current explicit members or current staff members of the clinic/role destination, preserving verified original guardian anchors. Existing conversations remain private. Includes personal unread count, latest message and last activity ordering."
       },
       "post": {
         "operationId": "POST_api_v1_guardian_chat",
@@ -1604,7 +1638,7 @@
             }
           }
         },
-        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+        "description": "Creates named/private, clinic-wide or exact saved-role conversations. The creator and original guardian are explicit members; shared inbox responders remain dynamic. A family conversation requires the selected patient and current verified original guardian binding. Named conversations require another participant; shared destinations need a current eligible recipient. Replays recheck the original audience and patient/guardian anchors."
       }
     },
     "/api/v1/guardian/chat/{id}/messages": {
@@ -1670,7 +1704,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChatMessage"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             },
@@ -4545,7 +4590,8 @@
             }
           }
         },
-        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
+        "x-permission": "attachments.upload|clinical.read|results.capture|chat.use|payments.read",
+        "description": " Patientless internal conversation files may be listed with threadId alone; requests still require a currently authorized real thread. Mixed clinical attachments retain their independent clinical restrictions."
       },
       "post": {
         "operationId": "POST_api_v1_staff_attachments",
@@ -6441,6 +6487,28 @@
               "maximum": 10000000,
               "default": 0
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search currently authorized conversation metadata and latest messages before pagination."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "unread",
+                "mine",
+                "team"
+              ]
+            },
+            "description": "mine selects private conversations regardless of initiator; team selects shared inboxes. Filters apply before pagination."
           }
         ],
         "responses": {
@@ -6449,7 +6517,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChatThread"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             },
@@ -6514,7 +6593,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+        "description": "Lists only current explicit members or current staff members of the clinic/role destination, preserving verified original guardian anchors. Existing conversations remain private. Includes personal unread count, latest message and last activity ordering."
       },
       "post": {
         "operationId": "POST_api_v1_staff_chat",
@@ -6623,7 +6702,7 @@
             }
           }
         },
-        "description": "Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+        "description": "Creates named/private, clinic-wide or exact saved-role conversations. The creator and original guardian are explicit members; shared inbox responders remain dynamic. A family conversation requires the selected patient and current verified original guardian binding. Named conversations require another participant; shared destinations need a current eligible recipient. Replays recheck the original audience and patient/guardian anchors."
       }
     },
     "/api/v1/staff/chat/{id}/messages": {
@@ -6689,7 +6768,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChatMessage"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             },
@@ -20186,7 +20276,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChatThread"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             },
@@ -20261,7 +20359,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": "Read an owned exact-original thread and limited active members with current verified binding. Current ownership and original recipient scope are rechecked before cached sends. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+        "description": "Lists only current explicit members or current staff members of the clinic/role destination, preserving verified original guardian anchors. Existing conversations remain private. Includes personal unread count, latest message and last activity ordering."
       }
     },
     "/api/v1/guardian/chat/{id}": {
@@ -20305,7 +20403,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChatThread"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             },
@@ -20380,7 +20486,7 @@
           }
         },
         "x-permission": "chat.use",
-        "description": "Read an owned exact-original thread and limited active members with current verified binding. Current ownership and original recipient scope are rechecked before cached sends. Staff family reads never widen original conversation membership. Sends recheck current owned thread, verified original recipient and current account access before cached replay; sending alone never creates a clinical record. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
+        "description": "Lists only current explicit members or current staff members of the clinic/role destination, preserving verified original guardian anchors. Existing conversations remain private. Includes personal unread count, latest message and last activity ordering."
       }
     },
     "/api/v1/staff/external-results": {
@@ -24190,6 +24296,745 @@
         "x-permission": "chat.use",
         "description": "Lists only the id and name of active, unrestricted staff members other than the caller. Available to authenticated, unrestricted staff independently of role grants; account administration permission is not required. Basic conversation reads, creation and sends are available to authenticated, unrestricted accounts independently of role grants. Membership, current verified guardian binding and clinical save authority are still enforced."
       }
+    },
+    "/api/v1/staff/chat/destinations": {
+      "get": {
+        "operationId": "GET_staff_chat_destinations",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Available messaging inboxes",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChatDestination"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "chat.use",
+        "description": "Only current active unrestricted staff populate inboxes. Guardian requests require a current verified patient binding. "
+      }
+    },
+    "/api/v1/staff/chat/summary": {
+      "get": {
+        "operationId": "GET_staff_chat_summary",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Complete personal unread message totals",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChatSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "chat.use",
+        "description": "Totals cover all currently authorized conversations, including all pages. Self-authored messages do not count; read state belongs only to the caller. "
+      }
+    },
+    "/api/v1/staff/chat/{id}/read": {
+      "post": {
+        "operationId": "POST_staff_chat_id_read",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Mark displayed conversation messages read for the current account",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "lastReadSequence": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "chat.use",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRead"
+              }
+            }
+          }
+        },
+        "description": "Accepts a message belonging to this currently authorized thread. The personal cursor advances monotonically to that saved message sequence only; later messages remain unread. Current role, account and original guardian binding are rechecked. Read invalidation is personal."
+      }
+    },
+    "/api/v1/guardian/chat/destinations": {
+      "get": {
+        "operationId": "GET_guardian_chat_destinations",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Available messaging inboxes",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChatDestination"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "chat.use",
+        "description": "Only current active unrestricted staff populate inboxes. Guardian requests require a current verified patient binding. "
+      }
+    },
+    "/api/v1/guardian/chat/summary": {
+      "get": {
+        "operationId": "GET_guardian_chat_summary",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Complete personal unread message totals",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChatSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "chat.use",
+        "description": "Totals cover all currently authorized conversations, including all pages. Self-authored messages do not count; read state belongs only to the caller. "
+      }
+    },
+    "/api/v1/guardian/chat/{id}/read": {
+      "post": {
+        "operationId": "POST_guardian_chat_id_read",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Mark displayed conversation messages read for the current account",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "lastReadSequence": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRead"
+              }
+            }
+          }
+        },
+        "description": "Accepts a message belonging to this currently authorized thread. The personal cursor advances monotonically to that saved message sequence only; later messages remain unread. Current role, account and original guardian binding are rechecked. Read invalidation is personal."
+      }
     }
   },
   "components": {
@@ -25152,6 +25997,19 @@
           },
           "title": {
             "type": "string"
+          },
+          "destinationKind": {
+            "type": "string",
+            "enum": [
+              "private",
+              "clinic",
+              "role"
+            ],
+            "default": "private"
+          },
+          "destinationRoleId": {
+            "type": "string",
+            "description": "Current saved system-role ID; required only for a role inbox."
           }
         },
         "type": "object"
@@ -28318,6 +29176,171 @@
                 "description": "Staff only."
               }
             }
+          }
+        }
+      },
+      "ChatDestination": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "clinic",
+              "role"
+            ]
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ChatSummary": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unreadThreads": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "unreadCount",
+          "unreadThreads"
+        ]
+      },
+      "ChatRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "messageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "messageId"
+        ]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ChatThread": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guardianId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "destinationKind": {
+            "type": "string",
+            "enum": [
+              "private",
+              "clinic",
+              "role"
+            ]
+          },
+          "destinationRoleId": {
+            "type": "string"
+          },
+          "destinationNameAr": {
+            "type": "string"
+          },
+          "destinationNameEn": {
+            "type": "string"
+          },
+          "lastActivityAt": {
+            "type": "string"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastMessage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "portal": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "destinationAvailable": {
+            "type": "boolean",
+            "description": "Whether the shared inbox still has an eligible destination recipient. History remains visible when false."
           }
         }
       }

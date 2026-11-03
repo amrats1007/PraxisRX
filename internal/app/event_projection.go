@@ -24,6 +24,9 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 	if !guardianEventAllowed(user, event.Action) {
 		return event, false, nil
 	}
+	if projected, visible, handled, err := a.chatEvent(ctx, user, actor, event); handled || err != nil {
+		return projected, visible, err
+	}
 	if event.Action == "notification.policy.update" {
 		// Configuration-change metadata refreshes every open portal. The policy
 		// body stays behind the notification administration application's read gate.

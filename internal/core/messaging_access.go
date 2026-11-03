@@ -20,6 +20,7 @@ func MessagingPermissionScope(scope string) string {
 func IsMessagingScope(scope string) bool { return MessagingPermissionScope(scope) != scope }
 
 // Only ordinary conversation files qualify; mixed clinical/result targets do not.
+// Scope checks resolve the thread's actual optional patient anchor separately.
 func PureThreadAttachment(patient, record, order, thread, external string) bool {
-	return patient != "" && thread != "" && record == "" && order == "" && external == ""
+	return thread != "" && record == "" && order == "" && external == ""
 }

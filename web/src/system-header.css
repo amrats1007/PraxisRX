@@ -295,6 +295,28 @@ html {
   display: none;
 }
 
+.system-header .system-chat {
+  position: relative;
+}
+.chat-unread-badge {
+  position: absolute;
+  inset-block-start: -0.1rem;
+  inset-inline-end: -0.15rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding-inline: 0.25rem;
+  border: 2px solid var(--surface, #fff);
+  border-radius: 999px;
+  background: var(--danger, #b42318);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
 #system-chat-dialog {
   width: min(1040px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);

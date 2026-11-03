@@ -34,11 +34,12 @@ func notificationApplicationSQL(user core.Actor) string {
 }
 
 func (a *App) projectNotification(ctx context.Context, user core.Actor, source notificationSource) (Event, bool, error) {
+	if source.Action == "chat.read" {
+		// Read acknowledgements only invalidate this reader's open clients.
+		return source.Event, false, nil
+	}
 	return a.projectEventWithApplications(ctx, user, source.Actor, source.Event, &source.Applications)
 }
-
-// These events are projected before managed application scopes in projectEvent.
-const notificationSpecialActionsSQL = `('notification.policy.update','holiday.calendar.changed','data.close','data.open','workday_rollover')`
 
 // For managed accounts, immutable nonempty command scopes completely determine
 // visibility of ordinary events. Aggregate identical scopes in SQL, then check
@@ -48,7 +49,7 @@ func (a *App) scopedUnreadCount(ctx context.Context, user core.Actor) (int, erro
 	if user.Portal != "staff" || user.ApplicationLevels == nil {
 		return 0, nil
 	}
-	query := `SELECT application_scopes,COUNT(*) FROM notification_unread WHERE user_id=? AND event_action NOT IN ` + notificationSpecialActionsSQL + ` AND CASE WHEN json_valid(application_scopes) THEN json_array_length(application_scopes)>0 ELSE 0 END GROUP BY application_scopes`
+	query := `SELECT application_scopes,COUNT(*) FROM notification_unread WHERE user_id=? AND NOT (` + notifications.UnscopedUnreadPredicate + `) GROUP BY application_scopes`
 	rows, err := a.Engine.DB.QueryContext(ctx, query, user.ID)
 	if err != nil {
 		return 0, err

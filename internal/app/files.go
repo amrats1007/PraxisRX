@@ -49,7 +49,7 @@ type sqlQuery interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
+func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
 	if user.Portal == "guardian" && user.ApplicationLevels != nil {
 		allowed := false
 		switch {
@@ -82,6 +82,20 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 			}
 			return a.externalFileScope(ctx, q, user, patient, external, write)
 		}
+	}
+	if core.PureThreadAttachment(patient, record, order, thread, "") {
+		access := core.ChatThreadAccess
+		if write {
+			access = core.ChatThreadSendAccess
+		}
+		anchor, err := access(ctx, q, user, thread)
+		if err != nil {
+			return err
+		}
+		if anchor.PatientID != patient || patient == "" && user.Portal != "staff" {
+			return core.E("not_found", 404)
+		}
+		return nil
 	}
 	if record != "" {
 		var kind string
@@ -201,23 +215,11 @@ func (a *App) fileScope(ctx context.Context, q sqlQuery, user core.Actor, patien
 		}
 	}
 	if thread != "" {
-		var actual sql.NullString
-		var originalGuardian string
-		if err := q.QueryRowContext(ctx, "SELECT patient_id,COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", thread).Scan(&actual, &originalGuardian); err != nil || !actual.Valid || actual.String != patient {
-			return core.E("not_found", 404)
-		}
-		if originalGuardian != "" {
-			if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM chat_members m JOIN users u ON u.id=m.user_id JOIN bindings b ON b.guardian_id=u.id WHERE m.thread_id=? AND u.id=? AND u.portal='guardian' AND u.active=1 AND b.patient_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>''`, thread, originalGuardian, patient).Scan(&n); err != nil {
-				return err
-			}
-			if n < 1 {
-				return core.E("not_found", 404)
-			}
-		}
-		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM chat_members WHERE thread_id=? AND user_id=?", thread, user.ID).Scan(&n); err != nil {
+		anchor, err := core.ChatThreadAccess(ctx, q, user, thread)
+		if err != nil {
 			return err
 		}
-		if n != 1 {
+		if anchor.PatientID != patient {
 			return core.E("not_found", 404)
 		}
 	}
@@ -233,7 +235,7 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	record := r.URL.Query().Get("recordId")
 	order := r.URL.Query().Get("testOrderId")
 	user := core.ActorFrom(r.Context())
-	if patient == "" {
+	if patient == "" && thread == "" {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
@@ -266,7 +268,7 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	where := "patient_id=?"
+	where := "COALESCE(patient_id,'')=?"
 	if user.Portal == "staff" && thread == "" {
 		patient, err = identity.CanonicalPatient(r.Context(), tx, patient)
 		if err != nil {
@@ -310,7 +312,7 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 			args = append(args, order)
 		}
 		args = append(args, rawOffset)
-		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", args...)
+		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,COALESCE(patient_id,''),record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", args...)
 		if readErr != nil {
 			core.Fail(w, r, readErr)
 			return
@@ -541,7 +543,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		id := core.ID()
-		_, err = tx.Exec("INSERT INTO attachments(id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, patient, nullable(record), nullable(order), nullable(thread), user.ID, name, media, len(content), key, core.Time(a.Engine.Now()))
+		_, err = tx.Exec("INSERT INTO attachments(id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, nullable(patient), nullable(record), nullable(order), nullable(thread), user.ID, name, media, len(content), key, core.Time(a.Engine.Now()))
 		if err != nil {
 			return nil, err
 		}
@@ -561,7 +563,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 }
 func (a *App) download(w http.ResponseWriter, r *http.Request) {
 	var v Attachment
-	err := a.Engine.DB.QueryRow("SELECT id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE id=?", r.PathValue("id")).Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
+	err := a.Engine.DB.QueryRow("SELECT id,COALESCE(patient_id,''),record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE id=?", r.PathValue("id")).Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
 	if err != nil {
 		core.Fail(w, r, core.E("not_found", 404))
 		return

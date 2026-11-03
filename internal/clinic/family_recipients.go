@@ -56,28 +56,8 @@ func (s *Service) familyRecipients(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, out, err)
 }
 func chatOriginal(ctx context.Context, q queryer, a core.Actor, id string) (string, string, error) {
-	patient, err := threadAccess(ctx, q, a, id)
-	if err != nil {
-		return "", "", err
-	}
-	var guardian string
-	if err = q.QueryRowContext(ctx, "SELECT COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", id).Scan(&guardian); err != nil {
-		return "", "", err
-	}
-	if guardian != "" {
-		if err = binding(ctx, q, core.Actor{ID: guardian, Portal: "guardian"}, patient); err != nil {
-			return "", "", err
-		}
-		var n int
-		err = q.QueryRowContext(ctx, "SELECT COUNT(*) FROM chat_members WHERE thread_id=? AND user_id=?", id, guardian).Scan(&n)
-		if err != nil {
-			return "", "", err
-		}
-		if n != 1 {
-			return "", "", core.E("not_found", 404)
-		}
-	}
-	return patient, guardian, nil
+	thread, err := core.ChatThreadAccess(ctx, q, a, id)
+	return thread.PatientID, thread.GuardianID, err
 }
 
 // Original source metadata is immutable in the command receipt; a current
@@ -100,6 +80,15 @@ func chatReceiptAnchors(ctx context.Context, q queryer, a core.Actor, key, actio
 	}
 	if action == "chat.message" && receipt["guardianId"] != guardian {
 		return core.E("chat_review_required", 409)
+	}
+	if action == "chat.message" && receipt["destinationKind"] != nil {
+		thread, err := core.ChatThreadAccess(ctx, q, a, resource)
+		if err != nil {
+			return err
+		}
+		if receipt["destinationKind"] != thread.DestinationKind || receipt["destinationRoleId"] != thread.DestinationRoleID {
+			return core.E("chat_review_required", 409)
+		}
 	}
 	return nil
 }
@@ -130,7 +119,7 @@ func chatCreateAuthority(ctx context.Context, q queryer, a core.Actor, key, pati
 	}
 	for _, id := range members {
 		member, active, err := chatMemberActor(ctx, q, id)
-		if err != nil || !active {
+		if err != nil || !active || member.Restricted {
 			return core.E("invalid_member", 400)
 		}
 		if member.Portal == "guardian" {
@@ -181,9 +170,9 @@ func (s *Service) familyThread(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	out, err := one(r.Context(), tx, "SELECT * FROM chat_threads WHERE id=?", r.PathValue("id"))
+	out, err := one(r.Context(), tx, "SELECT t.*,COALESCE(p.name,'') AS patient_name FROM chat_threads t LEFT JOIN patients p ON p.id=t.patient_id WHERE t.id=?", r.PathValue("id"))
 	if err == nil {
-		out["members"], err = rows(r.Context(), tx, "SELECT u.id,u.name,u.portal FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.thread_id=? AND u.active=1 ORDER BY u.name,u.id", r.PathValue("id"))
+		err = chatThreadMetadata(r.Context(), tx, core.ActorFrom(r.Context()), out)
 	}
 	core.Handle(w, r, out, err)
 }

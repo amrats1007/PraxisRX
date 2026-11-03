@@ -43,8 +43,25 @@ func applyNotificationUnread(ctx context.Context, tx *sql.Tx) error {
 	if err := applyNotificationUnreadScopes(ctx, tx); err != nil {
 		return err
 	}
+	const projectionMarker = "notification-unread-chat-projection-v1"
+	var projectionApplied bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM data_migrations WHERE key=?)`, projectionMarker).Scan(&projectionApplied); err != nil {
+		return err
+	}
+	if !projectionApplied {
+		// Existing installations have the pre-chat partial predicate. Rebuild
+		// this derived index once so dynamic chat authority stays indexable.
+		if _, err := tx.ExecContext(ctx, `DROP INDEX IF EXISTS notification_unread_fallback`); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS notification_unread_fallback ON notification_unread(user_id,seq DESC) WHERE `+notifications.UnscopedUnreadPredicate); err != nil {
 		return err
+	}
+	if !projectionApplied {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO data_migrations(key,applied_at) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`, projectionMarker); err != nil {
+			return err
+		}
 	}
 	var applied bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM data_migrations WHERE key='notification-unread-index-v1')`).Scan(&applied); err != nil || applied {

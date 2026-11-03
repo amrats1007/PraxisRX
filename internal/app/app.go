@@ -504,9 +504,147 @@ type Event struct {
 	Read      bool   `json:"read"`
 }
 
+// Command resources predate thread-scoped chat events: creation stores its
+// patient (or an empty internal anchor), and uploads store their patient. The
+// command receipt retains the immutable created resource identity.
+func (a *App) chatEventReceipts(ctx context.Context, actor string, event Event) ([]string, error) {
+	query := `SELECT response FROM commands WHERE actor_id=? AND action=? AND resource=?`
+	args := []any{actor, event.Action, event.Resource}
+	if event.CreatedAt != "" {
+		query += ` AND created_at=?`
+		args = append(args, event.CreatedAt)
+	}
+	query += ` ORDER BY rowid`
+	if event.ID != "" && event.CreatedAt != "" {
+		// Equal timestamps still pair each receipt with its own ordered outbox
+		// row, rather than a different conversation created at the same instant.
+		query += ` LIMIT 1 OFFSET (SELECT COUNT(*) FROM outbox WHERE actor_id=? AND action=? AND resource=? AND created_at=? AND seq<(SELECT seq FROM outbox WHERE id=?))`
+		args = append(args, actor, event.Action, event.Resource, event.CreatedAt, event.ID)
+	}
+	rows, err := a.Engine.DB.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var response string
+		if err := rows.Scan(&response); err != nil {
+			return nil, err
+		}
+		out = append(out, response)
+	}
+	return out, rows.Err()
+}
+
+// Conversation authority is checked before author shortcuts and broad managed
+// application refreshes. Shared membership follows the current account role.
+func (a *App) chatEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, bool, error) {
+	chat := strings.HasPrefix(event.Action, "chat.")
+	if !chat && event.Action != "attachment.upload" {
+		return event, false, false, nil
+	}
+	allow := func(thread, patient string, checkPatient bool) (Event, bool, bool, error) {
+		anchor, err := core.ChatThreadAccess(ctx, a.Engine.DB, user, thread)
+		if err != nil {
+			var domain *core.Error
+			if errors.As(err, &domain) && (domain.Status == 403 || domain.Status == 404) {
+				return event, false, true, nil
+			}
+			return event, false, true, err
+		}
+		if checkPatient && anchor.PatientID != patient {
+			return event, false, true, nil
+		}
+		event.Resource = thread
+		return event, true, true, nil
+	}
+	if chat {
+		if event.Action == "chat.read" && actor != user.ID {
+			return event, false, true, nil
+		}
+		if event.Action != "chat.create" {
+			return allow(event.Resource, "", false)
+		}
+	}
+	receipts, err := a.chatEventReceipts(ctx, actor, event)
+	if err != nil {
+		return event, false, chat, err
+	}
+	threadFile := false
+	for _, raw := range receipts {
+		var receipt struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(raw), &receipt); err != nil || receipt.ID == "" {
+			continue
+		}
+		if chat {
+			projected, visible, _, err := allow(receipt.ID, event.Resource, true)
+			if visible || err != nil {
+				return projected, visible, true, err
+			}
+			continue
+		}
+		var patient, record, order, thread, external string
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT COALESCE(f.patient_id,''),COALESCE(f.record_id,''),COALESCE(f.test_order_id,''),COALESCE(f.thread_id,''),COALESCE((SELECT external_result_id FROM external_result_files WHERE attachment_id=f.id),'') FROM attachments f WHERE f.id=?`, receipt.ID).Scan(&patient, &record, &order, &thread, &external)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return event, false, true, err
+		}
+		if !core.PureThreadAttachment(patient, record, order, thread, external) {
+			continue
+		}
+		threadFile = true
+		projected, visible, _, err := allow(thread, patient, true)
+		if visible || err != nil {
+			return projected, visible, true, err
+		}
+	}
+	if chat && len(receipts) == 0 {
+		// Imported legacy threads may predate retained command receipts.
+		query := `SELECT id FROM chat_threads WHERE created_by=? AND (id=? OR COALESCE(patient_id,'')=?)`
+		args := []any{actor, event.Resource, event.Resource}
+		if event.CreatedAt != "" {
+			query += ` AND created_at=?`
+			args = append(args, event.CreatedAt)
+		}
+		rows, err := a.Engine.DB.QueryContext(ctx, query, args...)
+		if err != nil {
+			return event, false, true, err
+		}
+		var threads []string
+		for rows.Next() {
+			var thread string
+			if err := rows.Scan(&thread); err != nil {
+				rows.Close()
+				return event, false, true, err
+			}
+			threads = append(threads, thread)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return event, false, true, err
+		}
+		for _, thread := range threads {
+			projected, visible, _, err := allow(thread, "", false)
+			if visible || err != nil {
+				return projected, visible, true, err
+			}
+		}
+	}
+	return event, false, chat || threadFile, nil
+}
+
 func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, resource string) bool {
 	if !guardianEventAllowed(user, action) {
 		return false
+	}
+	if _, visible, handled, err := a.chatEvent(ctx, user, actor, Event{Action: action, Resource: resource}); handled || err != nil {
+		return err == nil && visible
 	}
 	if action == "workday_rollover" {
 		return workdayEventAllowed(user)
@@ -546,19 +684,6 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 		}
 		if strings.HasPrefix(action, "payment.") || strings.HasPrefix(action, "refund.") || strings.HasPrefix(action, "charge.") || strings.HasPrefix(action, "register.") {
 			return core.CanAny(user, core.ReadPermissionEntry("payments.record|refunds.approve|refunds.execute"))
-		}
-		if strings.HasPrefix(action, "chat.") {
-			if !core.CanAny(user, core.ReadPermissionEntry("chat.use")) {
-				return false
-			}
-			var n int
-			if a.Engine.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM chat_members WHERE thread_id=? AND user_id=?", resource, user.ID).Scan(&n) == nil && n > 0 {
-				return true
-			}
-			if action == "chat.create" {
-				return a.Engine.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM chat_threads t JOIN chat_members m ON m.thread_id=t.id WHERE coalesce(t.patient_id,'')=? AND t.created_by=? AND m.user_id=?", resource, actor, user.ID).Scan(&n) == nil && n > 0
-			}
-			return false
 		}
 		return core.CanAny(user, core.ReadPermissionEntry("settings.manage"))
 	}

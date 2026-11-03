@@ -64,6 +64,7 @@ import { Clinical, Results } from "./clinical";
 import { GuardianDocuments } from "./guardian-documents";
 import { Finance } from "./finance";
 import { Chat, Profile, Reports } from "./communication";
+import { ChatUnreadBadge } from "./chat-unread-badge";
 import { GuardianChildren } from "./guardian-children";
 import { guardianPageDescription } from "./guardian-page-description";
 import { Settings } from "./settings";
@@ -882,6 +883,10 @@ function App() {
               }}
             >
               <MessageCircle size={20} aria-hidden="true" />
+              <ChatUnreadBadge
+                key={chatScope}
+                applicationScope={chatApplicationScope}
+              />
             </button>
           )}
           {!actor.mustChangePassword &&

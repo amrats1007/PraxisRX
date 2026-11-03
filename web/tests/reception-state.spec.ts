@@ -301,9 +301,13 @@ test("money, result and file stages sanitize outcomes and discard retired approv
   for (const { stage, draft } of output) {
     expect(JSON.stringify(draft)).not.toMatch(/secret-|\/private/);
     expect(draft.versions["reviewRequired:" + stage]).toBe(
-      ["result.review", "result.review.visibility", "result.restrict"].includes(
-        stage,
-      )
+      [
+        "transfer.report",
+        "payment.verify",
+        "result.review",
+        "result.review.visibility",
+        "result.restrict",
+      ].includes(stage)
         ? undefined
         : 1,
     );

@@ -17,10 +17,13 @@ func (s *Service) registerChatReports(mux *http.ServeMux, mw core.Middleware) {
 	for _, portal := range []string{"staff", "guardian"} {
 		guardian := portal == "guardian"
 		s.route(mux, mw, "GET", portal+"/chat", "chat.use", guardian, s.threads)
+		s.route(mux, mw, "GET", portal+"/chat/destinations", "chat.use", guardian, s.chatDestinations)
+		s.route(mux, mw, "GET", portal+"/chat/summary", "chat.use", guardian, s.chatSummary)
 		s.route(mux, mw, "GET", portal+"/chat/{id}", "chat.use", guardian, s.familyThread)
 		s.route(mux, mw, "POST", portal+"/chat", "chat.use", guardian, s.createThread)
 		s.route(mux, mw, "GET", portal+"/chat/{id}/messages", "chat.use", guardian, s.messages)
 		s.route(mux, mw, "POST", portal+"/chat/{id}/messages", "chat.use", guardian, s.message)
+		s.route(mux, mw, "POST", portal+"/chat/{id}/read", "chat.use", guardian, s.chatRead)
 	}
 	s.route(mux, mw, "POST", "staff/chat/{id}/save-clinical", "clinical.write", false, s.saveClinical)
 	s.route(mux, mw, "GET", "staff/reports", "reports.read", false, s.reports)
@@ -102,82 +105,20 @@ func (s *Service) recipients(w http.ResponseWriter, r *http.Request) {
 	core.Reply(w, 200, out)
 }
 func threadAccess(ctx context.Context, q queryer, a core.Actor, id string) (string, error) {
-	var patient string
-	err := q.QueryRowContext(ctx, "SELECT COALESCE(t.patient_id,'') FROM chat_threads t JOIN chat_members m ON m.thread_id=t.id JOIN users u ON u.id=m.user_id WHERE t.id=? AND m.user_id=? AND u.active=1", id, a.ID).Scan(&patient)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", core.E("not_found", 404)
-	}
-	if err != nil {
-		return "", err
-	}
-	if a.Portal == "guardian" {
-		if patient == "" {
-			return "", core.E("not_found", 404)
-		}
-		if err = binding(ctx, q, a, patient); err != nil {
-			return "", err
-		}
-	}
-	return patient, nil
+	thread, err := core.ChatThreadAccess(ctx, q, a, id)
+	return thread.PatientID, err
 }
 func (s *Service) threads(w http.ResponseWriter, r *http.Request) {
-	a := core.ActorFrom(r.Context())
-	where, args := "m.user_id=?", []any{a.ID}
-	if a.Portal == "guardian" {
-		where += " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=t.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
-		args = append(args, a.ID)
-	}
-	if patient := r.URL.Query().Get("patientId"); patient != "" {
-		if a.Portal == "guardian" {
-			where += " AND t.patient_id=?"
-		} else {
-			root, err := staffFamilyRoot(r.Context(), s.E.DB, patient)
-			if err != nil {
-				core.Fail(w, r, err)
-				return
-			}
-			patient = root
-			where += " AND t.patient_id IN " + staffPatientFamily
-		}
-		args = append(args, patient)
-	}
-	// No chat_threads visit column exists. Do not advertise a silently ignored
-	// visit filter; patient-scoped authorized correspondence covers the child.
-	if r.URL.Query().Get("visitId") != "" {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
-	}
-	out, err := pageRows(w, r, s.E.DB, "SELECT t.* FROM chat_threads t JOIN chat_members m ON m.thread_id=t.id JOIN users own ON own.id=m.user_id AND own.active=1 WHERE "+where+" ORDER BY t.created_at DESC,t.id DESC", args...)
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	visible := []map[string]any{}
-	for _, thread := range out {
-		if _, err = threadAccess(r.Context(), s.E.DB, a, thread["id"].(string)); err != nil {
-			var domain *core.Error
-			if errors.As(err, &domain) && domain.Status == 404 {
-				continue
-			}
-			core.Fail(w, r, err)
-			return
-		}
-		members, err := rows(r.Context(), s.E.DB, "SELECT u.id,u.name,u.portal FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.thread_id=? AND u.active=1 ORDER BY u.name,u.id", thread["id"])
-		if err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		thread["members"] = members
-		visible = append(visible, thread)
-	}
-	core.Reply(w, 200, visible)
+	s.listChatThreads(w, r)
 }
 func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Title      string   `json:"title"`
-		PatientID  string   `json:"patientId"`
-		GuardianID string   `json:"guardianId"`
-		MemberIDs  []string `json:"memberIds"`
+		Title             string   `json:"title"`
+		PatientID         string   `json:"patientId"`
+		GuardianID        string   `json:"guardianId"`
+		MemberIDs         []string `json:"memberIds"`
+		DestinationKind   string   `json:"destinationKind"`
+		DestinationRoleID string   `json:"destinationRoleId"`
 	}
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
@@ -185,7 +126,10 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 	}
 	a := core.ActorFrom(r.Context())
 	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
-		return chatCreateAuthority(r.Context(), tx, a, core.Key(r), in.PatientID, in.GuardianID, in.MemberIDs)
+		if err := chatCreateAuthority(r.Context(), tx, a, core.Key(r), in.PatientID, in.GuardianID, in.MemberIDs); err != nil {
+			return err
+		}
+		return chatCreateDestinationAuthority(r.Context(), tx, a, core.Key(r), in.PatientID, in.DestinationKind, in.DestinationRoleID, in.MemberIDs)
 	})
 	r = r.WithContext(ctx)
 	s.command(w, r, "chat.create", in.PatientID, in, func(tx *sql.Tx) (any, error) {
@@ -209,6 +153,10 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
+		destination, err := chatDestination(r.Context(), tx, a, in.DestinationKind, in.DestinationRoleID, in.MemberIDs, true)
+		if err != nil {
+			return nil, err
+		}
 		members := map[string]bool{a.ID: true}
 		for _, id := range in.MemberIDs {
 			members[id] = true
@@ -225,7 +173,7 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
-			if !active {
+			if !active || member.Restricted {
 				return nil, core.E("invalid_member", 400)
 			}
 			if member.Portal == "guardian" {
@@ -244,11 +192,23 @@ func (s *Service) createThread(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		if a.Portal == "guardian" && staffCount == 0 {
+		if destination.Kind == "private" && len(members) < 2 {
+			return nil, core.E("staff_recipient_required", 400)
+		}
+		if destination.Kind != "private" && a.Portal == "staff" && guardian == "" {
+			others, err := chatDestinationMembers(ctx, tx, destination.Kind, destination.RoleID, a.ID)
+			if err != nil {
+				return nil, err
+			}
+			if others == 0 {
+				return nil, core.E("staff_recipient_required", 400)
+			}
+		}
+		if a.Portal == "guardian" && staffCount == 0 && destination.Kind == "private" {
 			return nil, core.E("staff_recipient_required", 400)
 		}
 		id := core.ID()
-		if _, err := tx.ExecContext(ctx, "INSERT INTO chat_threads(id,title,guardian_id,patient_id,created_by,created_at) VALUES(?,?,?,?,?,?)", id, in.Title, nullable(guardian), nullable(in.PatientID), a.ID, s.stamp()); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO chat_threads(id,title,guardian_id,patient_id,created_by,created_at,destination_kind,destination_role_id,destination_name_ar,destination_name_en) VALUES(?,?,?,?,?,?,?,?,?,?)", id, in.Title, nullable(guardian), nullable(in.PatientID), a.ID, s.stamp(), destination.Kind, destination.RoleID, destination.NameAr, destination.NameEn); err != nil {
 			return nil, err
 		}
 		for member := range members {
@@ -270,7 +230,11 @@ func (s *Service) messages(w http.ResponseWriter, r *http.Request) {
 		where += " AND m.id=?"
 		args = append(args, message)
 	}
-	out, err := pageRows(w, r, s.E.DB, "SELECT m.id,m.thread_id,m.actor_id,u.name AS actor_name,m.body,m.created_at FROM messages m JOIN users u ON u.id=m.actor_id WHERE "+where+" ORDER BY m.created_at DESC,m.id DESC", args...)
+	out, err := pageRows(w, r, s.E.DB, "SELECT m.id,m.thread_id,m.actor_id,u.name AS actor_name,m.body AS message_text,m.created_at,m.sequence FROM messages m JOIN users u ON u.id=m.actor_id WHERE "+where+" ORDER BY m.sequence DESC", args...)
+	for _, message := range out {
+		message["body"] = message["messageText"]
+		delete(message, "messageText")
+	}
 	core.Handle(w, r, out, err)
 }
 func (s *Service) message(w http.ResponseWriter, r *http.Request) {
@@ -291,9 +255,23 @@ func (s *Service) message(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		if err = chatSendDestination(r.Context(), tx, a, id); err != nil {
+			return nil, err
+		}
 		messageID := core.ID()
 		_, err = tx.ExecContext(r.Context(), "INSERT INTO messages(id,thread_id,actor_id,body,created_at) VALUES(?,?,?,?,?)", messageID, id, a.ID, in.Body, s.stamp())
-		return map[string]any{"id": messageID, "patientId": patient, "guardianId": guardian}, err
+		if err != nil {
+			return nil, err
+		}
+		var sequence int64
+		if err = tx.QueryRowContext(r.Context(), "SELECT sequence FROM messages WHERE id=?", messageID).Scan(&sequence); err != nil {
+			return nil, err
+		}
+		thread, err := core.ChatThreadAccess(r.Context(), tx, a, id)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"id": messageID, "patientId": patient, "guardianId": guardian, "sequence": sequence, "destinationKind": thread.DestinationKind, "destinationRoleId": thread.DestinationRoleID}, nil
 	})
 }
 func (s *Service) saveClinical(w http.ResponseWriter, r *http.Request) {

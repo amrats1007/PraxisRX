@@ -29,12 +29,6 @@ func requireDataResourceAuthority(ctx context.Context, q AccessQueryer, a Actor,
 	if thread == "" {
 		return nil
 	}
-	var member bool
-	if err = q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.thread_id=? AND m.user_id=? AND u.active=1)`, thread, a.ID).Scan(&member); err != nil {
-		return err
-	}
-	if !member {
-		return E("not_found", 404)
-	}
-	return nil
+	_, err = ChatThreadAccess(ctx, q, a, thread)
+	return err
 }

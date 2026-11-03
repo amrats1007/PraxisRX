@@ -145,8 +145,13 @@ export function sanitizeReceptionDrafts(
   ref: MutableRefObject<Record<string, ReceptionDraft>>,
   actor: Actor,
 ) {
+  if (actor.mustChangePassword) {
+    ref.current = {};
+    return;
+  }
   const c = receptionCapabilities(actor);
   const commands = receptionCommandPermissions(actor);
+  const messaging = hasOperation(actor, "chat.create");
   const sections: Record<string, boolean> = {
     patient: commands["patient.create"],
     patientEdit: commands["patient.update"],
@@ -161,9 +166,9 @@ export function sanitizeReceptionDrafts(
     mergeFields: commands["patient.merge"],
     mergeReview: commands["patient.merge"],
     familySelection: c.messaging && c.registryRead,
-    familyThread: c.messaging,
+    familyThread: messaging,
     messageCreate: commands["chat.create"],
-    messageDraft: c.messaging,
+    messageDraft: messaging,
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review || c.bookingDelete,
     arrival: commands["visit.arrive"],
@@ -202,11 +207,31 @@ export function sanitizeReceptionDrafts(
     c.captureResults ||
     c.uploadAttachments;
   for (const [key, draft] of Object.entries(ref.current)) {
+    // Unified chat is shared by both portals. Retaining an uncertain operation
+    // preserves its identity; the server still rechecks its patient and audience.
+    const creation = draft.attempts["chat.create"];
+    const unifiedCreation =
+      messaging &&
+      key === `unified-chat:create:${actor.portal}:${actor.id}` &&
+      creation?.path === `/${actor.portal}/chat` &&
+      creation.method === "POST" &&
+      (actor.portal === "guardian"
+        ? typeof creation.body.patientId === "string" &&
+          !!creation.body.patientId &&
+          (!creation.body.guardianId || creation.body.guardianId === actor.id)
+        : commands["chat.create"] ||
+          (!creation.body.patientId && !creation.body.guardianId));
+    const draftCommands = {
+      ...commands,
+      "chat.create": commands["chat.create"] || unifiedCreation,
+      "chat.message": messaging,
+    };
     const retainMessaging =
-      c.messaging &&
+      messaging &&
       (!!draft.sections.messageDraft ||
         !!draft.sections.familyThread ||
-        !!draft.attempts["chat.message"]);
+        !!draft.attempts["chat.message"] ||
+        unifiedCreation);
     if (!retainContext && !retainMessaging) {
       delete ref.current[key];
       continue;
@@ -218,8 +243,8 @@ export function sanitizeReceptionDrafts(
     // Unknown/combined stages fail closed; completion never grants payload rights.
     for (const stage of Object.keys(draft.attempts))
       if (
-        !Object.hasOwn(commands, stage) ||
-        !commands[stage as ReceptionCommandStage] ||
+        !Object.hasOwn(draftCommands, stage) ||
+        !draftCommands[stage as ReceptionCommandStage] ||
         (!(c.intake || c.clinicalRead) &&
           stage !== "visit.intake.manual" &&
           /^visit\./.test(stage) &&

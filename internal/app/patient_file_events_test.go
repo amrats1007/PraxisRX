@@ -6,7 +6,7 @@ import (
 )
 
 func TestPatientFileLiveRefreshSignalsStayWithinReadPermissions(t *testing.T) {
-	a := &App{}
+	a := testApp(t)
 	for _, tc := range []struct {
 		action, permission, projected, resource string
 	}{

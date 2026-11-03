@@ -56,7 +56,14 @@ export function resourceScope(path: string | null) {
 }
 function baseEventScopes(action: string): string[] {
   if (action.startsWith("system_role."))
-    return ["settings", "identity", "data-access", "application-access"];
+    return [
+      "settings",
+      "identity",
+      "data-access",
+      "application-access",
+      "chat",
+      "attachments",
+    ];
   if (action === "notification.policy.update")
     return ["notification-settings", "notifications"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];
