@@ -1,16 +1,32 @@
 .reception-guardian-portal,
-.reception-guardian-portal-stack {
+.reception-guardian-portal-panel {
   display: grid;
   gap: 20px;
   min-width: 0;
   align-content: start;
 }
-.reception-guardian-portal-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 20px;
+.reception-guardian-portal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.reception-guardian-portal-tabs button {
+  flex: 1 1 145px;
   min-width: 0;
+  justify-content: center;
+  white-space: normal;
+}
+.reception-guardian-portal-tabs button[aria-selected="true"] {
+  color: var(--on-primary, #fff);
+  background: var(--primary, #145b70);
+  border-color: var(--primary, #145b70);
+}
+.reception-guardian-portal-panel[hidden] {
+  display: none;
 }
 .reception-guardian-portal :is(section, .card, form, .field, .patient-picker) {
   min-width: 0;
@@ -21,9 +37,4 @@
 }
 .reception-guardian-portal .callout {
   overflow-wrap: anywhere;
-}
-@media (max-width: 900px) {
-  .reception-guardian-portal-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
