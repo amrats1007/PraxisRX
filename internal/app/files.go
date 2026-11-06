@@ -26,7 +26,6 @@ type Attachment struct {
 	PatientID   string  `json:"patientId"`
 	RecordID    *string `json:"recordId"`
 	TestOrderID *string `json:"testOrderId"`
-	ThreadID    *string `json:"threadId"`
 	UploadedBy  string  `json:"uploadedBy,omitempty"`
 	Name        string  `json:"name"`
 	MediaType   string  `json:"mediaType"`
@@ -38,9 +37,9 @@ type Attachment struct {
 func (a *App) registerFiles() {
 	a.mux.Handle("POST /api/v1/staff/attachments/{id}/remove", a.Auth.Middleware("attachments.delete", a.removeResultAttachment))
 	for _, p := range []string{"staff", "guardian"} {
-		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|chat.use|payments.read", a.attachments))
-		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|chat.create", a.upload))
-		downloadPermission := "attachments.upload|clinical.read|results.capture|chat.use|payments.read"
+		a.mux.Handle("GET /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload|clinical.read|results.capture|payments.read", a.attachments))
+		a.mux.Handle("POST /api/v1/"+p+"/attachments", a.Auth.Middleware("attachments.upload", a.upload))
+		downloadPermission := "attachments.upload|clinical.read|results.capture|payments.read"
 		a.mux.Handle("GET /api/v1/"+p+"/attachments/{id}", a.Auth.Middleware(downloadPermission, a.download))
 	}
 }
@@ -49,18 +48,16 @@ type sqlQuery interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Actor, patient, record, order, thread, owner string, write bool, attachmentIDs ...string) error {
+func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Actor, patient, record, order, owner string, write bool, attachmentIDs ...string) error {
 	if user.Portal == "guardian" && user.ApplicationLevels != nil {
 		allowed := false
 		switch {
 		case record != "" || order != "":
 			allowed = guardianFeatureEnabled(user, "guardian-records")
-		case thread != "":
-			allowed = guardianFeatureEnabled(user, "guardian-chat")
 		default:
-			allowed = guardianFeatureEnabled(user, "guardian-chat", "guardian-payments", "guardian-records")
+			allowed = guardianFeatureEnabled(user, "guardian-payments", "guardian-records")
 			if len(attachmentIDs) == 0 {
-				allowed = guardianFeatureEnabled(user, "guardian-chat", "guardian-payments")
+				allowed = guardianFeatureEnabled(user, "guardian-payments")
 			}
 		}
 		if !allowed {
@@ -77,25 +74,11 @@ func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Act
 			return err
 		}
 		if err == nil {
-			if record != "" || order != "" || thread != "" {
+			if record != "" || order != "" {
 				return core.E("not_found", 404)
 			}
 			return a.externalFileScope(ctx, q, user, patient, external, write)
 		}
-	}
-	if core.PureThreadAttachment(patient, record, order, thread, "") {
-		access := core.ChatThreadAccess
-		if write {
-			access = core.ChatThreadSendAccess
-		}
-		anchor, err := access(ctx, q, user, thread)
-		if err != nil {
-			return err
-		}
-		if anchor.PatientID != patient || patient == "" && user.Portal != "staff" {
-			return core.E("not_found", 404)
-		}
-		return nil
 	}
 	if record != "" {
 		var kind string
@@ -115,7 +98,7 @@ func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Act
 			}
 		}
 	}
-	if user.Portal == "guardian" && record == "" && order == "" && thread == "" {
+	if user.Portal == "guardian" && record == "" && order == "" {
 		if len(attachmentIDs) != 1 || write {
 			return core.E("forbidden", 403)
 		}
@@ -138,11 +121,11 @@ func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Act
 		if err := guardianAttachmentPatientScope(ctx, q, user.ID, patient); err != nil {
 			return err
 		}
-	} else if !write && (owner != user.ID || !user.Can("attachments.upload")) && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) && !(core.PureThreadAttachment(patient, record, order, thread, "") && core.CanAny(user, "chat.use|chat.create")) {
-		if len(attachmentIDs) != 1 || !core.CanAny(user, "payments.read") || record != "" || order != "" || thread != "" {
+	} else if !write && (owner != user.ID || !user.Can("attachments.upload")) && !user.Can("clinical.read") && !(order != "" && core.CanAny(user, "results.read|results.capture|results.create")) {
+		if len(attachmentIDs) != 1 || !core.CanAny(user, "payments.read") || record != "" || order != "" {
 			return core.E("forbidden", 403)
 		}
-		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND f.thread_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=f.id)", attachmentIDs[0], patient).Scan(&n); err != nil {
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM payment_reports p JOIN attachments f ON f.id=p.proof_id AND f.patient_id=p.patient_id WHERE f.id=? AND f.patient_id=? AND f.record_id IS NULL AND f.test_order_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=f.id)", attachmentIDs[0], patient).Scan(&n); err != nil {
 			return err
 		}
 		if n == 0 {
@@ -214,28 +197,23 @@ func (a *App) fileScope(ctx context.Context, q core.AccessQueryer, user core.Act
 			}
 		}
 	}
-	if thread != "" {
-		anchor, err := core.ChatThreadAccess(ctx, q, user, thread)
-		if err != nil {
-			return err
-		}
-		if anchor.PatientID != patient {
-			return core.E("not_found", 404)
-		}
-	}
-	if user.Portal == "guardian" && !write && record == "" && order == "" && thread == "" && owner != user.ID {
+	if user.Portal == "guardian" && !write && record == "" && order == "" && owner != user.ID {
 		return core.E("not_found", 404)
 	}
 	return nil
 }
 func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
+	// A retired private filter must never broaden into a patient-file query.
+	if r.URL.Query().Get("threadId") != "" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	patient := r.URL.Query().Get("patientId")
-	thread := r.URL.Query().Get("threadId")
 	visit := r.URL.Query().Get("visitId")
 	record := r.URL.Query().Get("recordId")
 	order := r.URL.Query().Get("testOrderId")
 	user := core.ActorFrom(r.Context())
-	if patient == "" && thread == "" {
+	if patient == "" {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
@@ -252,24 +230,22 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 	// Validate the requested original identity first. Staff grouping changes only
 	// the query seed, never a returned file's immutable patient/source identity.
-	if user.Portal == "staff" && thread == "" {
+	if user.Portal == "staff" {
 		var exists int
 		if err = tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM patients WHERE id=?`, patient).Scan(&exists); err == nil && exists == 0 {
 			err = core.E("not_found", 404)
 		}
-	} else if user.Portal == "guardian" && thread == "" {
+	} else if user.Portal == "guardian" {
 		// A mixed attachment list authorizes the patient here and each returned
 		// file's feature below. A records-only reader cannot read standalone files.
 		err = guardianAttachmentPatientScope(r.Context(), tx, user.ID, patient)
-	} else {
-		err = a.fileScope(r.Context(), tx, user, patient, "", "", thread, user.ID, false)
 	}
 	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
 	where := "COALESCE(patient_id,'')=?"
-	if user.Portal == "staff" && thread == "" {
+	if user.Portal == "staff" {
 		patient, err = identity.CanonicalPatient(r.Context(), tx, patient)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -281,9 +257,6 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		where = "patient_id IN (WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"
-	}
-	if thread != "" {
-		where += " AND thread_id=?"
 	}
 	if visit != "" {
 		where += " AND (record_id IN (SELECT id FROM records WHERE visit_id=?) OR test_order_id IN (SELECT id FROM test_orders WHERE visit_id=?))"
@@ -299,9 +272,6 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 	rawOffset := 0
 	for len(out) <= limit {
 		args := []any{patient}
-		if thread != "" {
-			args = append(args, thread)
-		}
 		if visit != "" {
 			args = append(args, visit, visit)
 		}
@@ -312,7 +282,7 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 			args = append(args, order)
 		}
 		args = append(args, rawOffset)
-		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,COALESCE(patient_id,''),record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", args...)
+		rs, readErr := tx.QueryContext(r.Context(), "SELECT id,COALESCE(patient_id,''),record_id,test_order_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 200 OFFSET ?", args...)
 		if readErr != nil {
 			core.Fail(w, r, readErr)
 			return
@@ -320,7 +290,7 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 		batch := []Attachment{}
 		for rs.Next() {
 			var v Attachment
-			if readErr = rs.Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt); readErr != nil {
+			if readErr = rs.Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt); readErr != nil {
 				rs.Close()
 				core.Fail(w, r, readErr)
 				return
@@ -334,9 +304,9 @@ func (a *App) attachments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Close each bounded candidate batch before nested scope queries. Apply
-		// original file/order/thread/financial/external authority before page offsets.
+		// original file/order/financial/external authority before page offsets.
 		for _, v := range batch {
-			scopeErr := a.fileScope(r.Context(), tx, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID)
+			scopeErr := a.fileScope(r.Context(), tx, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), v.UploadedBy, false, v.ID)
 			if scopeErr != nil {
 				var domain *core.Error
 				if errors.As(scopeErr, &domain) && (domain.Status == 403 || domain.Status == 404) {
@@ -384,6 +354,11 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer r.MultipartForm.RemoveAll()
+	// Old clients must not turn a private conversation file into a patient file.
+	if r.FormValue("threadId") != "" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
 		core.Fail(w, r, core.E("invalid_input", 400))
@@ -433,10 +408,10 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("attachment_size", 400))
 		return
 	}
-	patient, record, order, thread := r.FormValue("patientId"), r.FormValue("recordId"), r.FormValue("testOrderId"), r.FormValue("threadId")
+	patient, record, order := r.FormValue("patientId"), r.FormValue("recordId"), r.FormValue("testOrderId")
 	external := r.FormValue("externalResultId")
 	resultVisit := r.FormValue("resultVisitId")
-	if external != "" && (record != "" || order != "" || thread != "") {
+	if external != "" && (record != "" || order != "") {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
@@ -450,8 +425,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	pureThread := core.PureThreadAttachment(patient, record, order, thread, external)
-	if user.Portal == "staff" && !user.Can("attachments.upload") && !pureThread {
+	if user.Portal == "staff" && !user.Can("attachments.upload") {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
@@ -461,16 +435,9 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, record, order, thread, user.ID, true); err != nil {
+	if err := a.fileScope(r.Context(), a.Engine.DB, user, patient, record, order, user.ID, true); err != nil {
 		core.Fail(w, r, err)
 		return
-	}
-	var originalGuardian string
-	if pureThread {
-		if err := a.Engine.DB.QueryRowContext(r.Context(), "SELECT COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", thread).Scan(&originalGuardian); err != nil {
-			core.Fail(w, r, err)
-			return
-		}
 	}
 	name := strings.Map(func(ch rune) rune {
 		if unicode.IsControl(ch) {
@@ -493,15 +460,6 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		action, resource = "external.attachment", external
 	}
 	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
-		if pureThread {
-			var currentGuardian string
-			if err := tx.QueryRowContext(r.Context(), "SELECT COALESCE(guardian_id,'') FROM chat_threads WHERE id=?", thread).Scan(&currentGuardian); err != nil {
-				return core.E("not_found", 404)
-			}
-			if currentGuardian != originalGuardian {
-				return core.E("chat_review_required", 409)
-			}
-		}
 		var previous, externalPatient, externalID string
 		err := tx.QueryRowContext(r.Context(), `SELECT json_extract(c.response,'$.id'),f.patient_id,ef.external_result_id FROM commands c JOIN attachments f ON f.id=json_extract(c.response,'$.id') JOIN external_result_files ef ON ef.attachment_id=f.id WHERE c.actor_id=? AND c.command_key=?`, user.ID, core.Key(r)).Scan(&previous, &externalPatient, &externalID)
 		if err != nil && err != sql.ErrNoRows {
@@ -517,17 +475,14 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		return a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true)
+		return a.fileScope(r.Context(), tx, user, patient, record, order, user.ID, true)
 	})
-	commandBody := map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "threadId": thread, "externalResultId": external, "hash": hash, "name": name, "reason": reason}
-	if pureThread {
-		commandBody["guardianId"] = originalGuardian
-	}
+	commandBody := map[string]any{"patientId": patient, "recordId": record, "testOrderId": order, "externalResultId": external, "hash": hash, "name": name, "reason": reason}
 	if resultVisit != "" {
 		commandBody["resultVisitId"] = resultVisit
 	}
 	result, err := a.Engine.Command(ctx, user, core.Key(r), action, resource, commandBody, func(tx *sql.Tx) (any, error) {
-		if err := a.fileScope(r.Context(), tx, user, patient, record, order, thread, user.ID, true); err != nil {
+		if err := a.fileScope(r.Context(), tx, user, patient, record, order, user.ID, true); err != nil {
 			return nil, err
 		}
 		captureVisit := ""
@@ -543,7 +498,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		id := core.ID()
-		_, err = tx.Exec("INSERT INTO attachments(id,patient_id,record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, nullable(patient), nullable(record), nullable(order), nullable(thread), user.ID, name, media, len(content), key, core.Time(a.Engine.Now()))
+		_, err = tx.Exec("INSERT INTO attachments(id,patient_id,record_id,test_order_id,uploaded_by,name,media_type,size,blob_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, nullable(patient), nullable(record), nullable(order), user.ID, name, media, len(content), key, core.Time(a.Engine.Now()))
 		if err != nil {
 			return nil, err
 		}
@@ -563,13 +518,13 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 }
 func (a *App) download(w http.ResponseWriter, r *http.Request) {
 	var v Attachment
-	err := a.Engine.DB.QueryRow("SELECT id,COALESCE(patient_id,''),record_id,test_order_id,thread_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE id=?", r.PathValue("id")).Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.ThreadID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
+	err := a.Engine.DB.QueryRow("SELECT id,COALESCE(patient_id,''),record_id,test_order_id,uploaded_by,name,media_type,size,blob_key,created_at FROM attachments WHERE id=?", r.PathValue("id")).Scan(&v.ID, &v.PatientID, &v.RecordID, &v.TestOrderID, &v.UploadedBy, &v.Name, &v.MediaType, &v.Size, &v.BlobKey, &v.CreatedAt)
 	if err != nil {
 		core.Fail(w, r, core.E("not_found", 404))
 		return
 	}
 	user := core.ActorFrom(r.Context())
-	if err = a.fileScope(r.Context(), a.Engine.DB, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), str(v.ThreadID), v.UploadedBy, false, v.ID); err != nil {
+	if err = a.fileScope(r.Context(), a.Engine.DB, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), v.UploadedBy, false, v.ID); err != nil {
 		core.Fail(w, r, err)
 		return
 	}

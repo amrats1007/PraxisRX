@@ -52,7 +52,7 @@ func TestGuardianNotificationsRespectRestrictionAncestryAndResultReview(t *testi
 	if a.visibleEvent(ctx, g, "doctor", "record.update", "result") {
 		t.Fatal("unreviewed result exposed through notification")
 	}
-	if err := a.fileScope(ctx, a.Engine.DB, g, "child", "result", "", "", "doctor", false); err == nil {
+	if err := a.fileScope(ctx, a.Engine.DB, g, "child", "result", "", "doctor", false); err == nil {
 		t.Fatal("unreviewed result attachment authorized")
 	}
 	execFixture(t, a, "UPDATE test_orders SET status='resulted',created_at=? WHERE id='order'", core.Now())

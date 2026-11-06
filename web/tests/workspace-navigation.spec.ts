@@ -57,7 +57,6 @@ test("doctor keeps administration separate and returns to the clinical workspace
     "clinical.write",
     "settings.manage",
     "users.manage",
-    "chat.use",
   ]);
   const nav = page.locator(".doctor-app-cards");
   await expect(page.locator(".sidebar")).toHaveCount(0);

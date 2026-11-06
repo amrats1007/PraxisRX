@@ -452,7 +452,7 @@ export function ExternalResultDetailsCard({
       compact
       clinical={clinical}
       external
-      visitSymbol=">"
+      visitSymbol={ar ? "<" : ">"}
       status={
         !readOnly && result.status === "superseded"
           ? resultStatusLabel(result.status, ar)
@@ -688,7 +688,6 @@ export function ResultUpload({
                   f.patientId === patientId &&
                   f.uploadedBy === owner &&
                   !f.recordId &&
-                  !f.threadId &&
                   (externalResultId
                     ? !f.testOrderId && result.attachmentIds.includes(f.id)
                     : f.testOrderId === testOrderId),

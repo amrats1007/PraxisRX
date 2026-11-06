@@ -3,6 +3,7 @@ import { orderedMeasurementEntries } from "./measurement-order";
 import { examinationAnswer, examinationLabel } from "./examination-values";
 import { diagnosisDisplay, diagnosisTypeLabel } from "./diagnosis-display";
 import { formattedMeasurementResult } from "./intake-measurements";
+import { visitDateValue } from "./visit-date";
 
 export const clinicalHistoryKinds: Record<string, string[]> = {
   clinicalProfile: ["longitudinal_history"],
@@ -35,14 +36,7 @@ export function clinicalVisitTime(visit?: Row) {
 
 // A visit keeps its booked day even when attendance is recorded after midnight.
 // Keep the actual attendance timestamp separate for chronology and recording times.
-function clinicalVisitDate(visit?: Row) {
-  return (
-    visit?.bookingDay ||
-    visit?.bookingStartAt ||
-    visit?.slotAt ||
-    clinicalVisitTime(visit)
-  );
-}
+const clinicalVisitDate = visitDateValue;
 
 export function historyMeasurements(
   visit: Row,

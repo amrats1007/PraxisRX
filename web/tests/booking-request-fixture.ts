@@ -82,7 +82,6 @@ export async function bookingRequestFixture(
             "payments",
             "charges",
             "refunds",
-            "chat",
             "attachments",
           ].map((id) => ({
             id,

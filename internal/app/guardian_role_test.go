@@ -93,7 +93,6 @@ func TestFixedGuardianFeaturesRetainPolicyPortalAndAccountGuards(t *testing.T) {
 		"/api/v1/guardian/test-orders?patientId=child",
 		"/api/v1/guardian/print-artifacts?patientId=child",
 		"/api/v1/guardian/charges?patientId=child",
-		"/api/v1/guardian/chat/recipients?patientId=child",
 	} {
 		fileStatus(t, fileJSON(t, a, guardian, "GET", path, "", ""), 200)
 	}

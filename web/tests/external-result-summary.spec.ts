@@ -271,7 +271,9 @@ for (const lang of ["ar", "en"] as const)
         summary = card.locator("summary");
       await expect(summary).toBeVisible();
       await expect(card.locator("details")).not.toHaveAttribute("open");
-      await expect(summary.locator(".visit-result-symbol")).toHaveText("<");
+      await expect(summary.locator(".visit-result-symbol")).toHaveText(
+        ar ? "<" : ">",
+      );
       await expect(summary.locator(".visit-result-status")).toHaveCount(0);
       await expect(summary.locator(".visit-result-icon")).toHaveCount(0);
       for (const text of [

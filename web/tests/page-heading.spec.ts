@@ -39,7 +39,7 @@ test("patient file without authorized sections keeps one page heading", async ({
 }) => {
   await serveRegistrationBuild(page);
   await receptionFixture(page, {
-    permissions: ["chat.use"],
+    permissions: [],
     lang: "en",
     path: "/staff/patient-file",
   });
@@ -153,7 +153,6 @@ const surfaces = [
       "/guardian/appointments",
       "/guardian/records",
       "/guardian/finance",
-      "/guardian/chat",
       "/guardian/profile",
     ],
   },

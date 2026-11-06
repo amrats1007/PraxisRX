@@ -73,6 +73,9 @@ async function fixture(
     emptyVisits?: boolean;
     tabDesign?: boolean;
     nativeTimers?: boolean;
+    contacts?: Array<Record<string, string>>;
+    guardians?: Array<Record<string, string>>;
+    estimatedDob?: boolean;
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -106,12 +109,14 @@ async function fixture(
       : "Synthetic Garden Street",
     temporary: false,
     version: 1,
+    ...(options.estimatedDob && { dobEstimated: true }),
     ...(options.tabDesign && {
       nationalId: "32005140112357",
       guardianName: "Contact parent",
       guardianPhone: "01022222222",
       contacts:
-        options.lang === "ar"
+        options.contacts ??
+        (options.lang === "ar"
           ? JSON.stringify([
               {
                 name: "Contact parent",
@@ -127,7 +132,8 @@ async function fixture(
                 phone: "01022222222",
                 address: "Family address",
               },
-            ],
+            ]),
+      guardians: options.guardians ?? [],
     }),
   };
   const visit = {
@@ -190,7 +196,6 @@ async function fixture(
           "appointments.manage",
           "queue.read",
           "payments.record",
-          "chat.use",
         ]);
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
@@ -563,23 +568,6 @@ async function fixture(
           createdAt: "2026-10-18T07:30:00Z",
           amountMinor: 5000,
           method: "cash",
-        },
-      ];
-    else if (options.tabDesign && path === "/staff/chat")
-      data = [
-        {
-          id: "thread",
-          title: "Follow-up conversation",
-          createdAt: "2026-10-18T07:30:00Z",
-        },
-      ];
-    else if (options.tabDesign && path === "/staff/chat/thread/messages")
-      data = [
-        {
-          id: "message",
-          actorName: "Contact parent",
-          body: "Can we confirm the follow-up appointment?",
-          createdAt: "2026-10-18T07:30:00Z",
         },
       ];
     else if (path === "/staff/reception/day")
@@ -2267,18 +2255,19 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
       await expect(panel.locator(".file-clinical-section > *")).toHaveCount(1);
       await expect(table.locator("tbody > tr")).toHaveCount(2);
+      await expect(
+        table.getByRole("columnheader", {
+          name: ar ? "الحالة" : "Status",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(table.locator(".vaccination-dose-status")).toHaveCount(0);
       const recorded = table.locator('[data-dose-id="birth"]');
-      await expect(recorded.locator(".vaccination-dose-status")).toHaveText(
-        ar ? "مسجل" : "Recorded",
-      );
       await expect(recorded).toContainText(
         ar ? "خارج العيادة" : "Outside clinic",
       );
       await expect(table.locator('[data-dose-id="future"]')).toContainText(
         "12/05/2032",
-      );
-      await expect(table.locator('[data-dose-id="future"]')).toContainText(
-        ar ? "قادمة" : "Upcoming",
       );
       await expect(
         panel.getByRole("button", {
@@ -2319,17 +2308,32 @@ for (const lang of ["ar", "en"] as const)
       id,
       lifecycle: id,
     }));
-    f.resources["/staff/test-orders"] = ["open", "closed"].map((visitId) => ({
-      id: `order-${visitId}`,
-      patientId: "child",
-      visitId,
-      name: `Test ${visitId}`,
-      category: "lab",
-      status: "resulted",
-      instructions: `Sample instructions ${visitId}`,
-      result: { text: `Complete result ${visitId}` },
-      createdAt: f.visit.createdAt,
-    }));
+    f.resources["/staff/test-orders"] = [
+      ...["open", "closed"].map((visitId) => ({
+        id: `order-${visitId}`,
+        patientId: "child",
+        visitId,
+        name: `Test ${visitId}`,
+        category: "lab",
+        status: "resulted",
+        instructions: `Sample instructions ${visitId}`,
+        result: { text: `Complete result ${visitId}` },
+        createdAt: f.visit.createdAt,
+      })),
+      {
+        id: "order-captured",
+        patientId: "child",
+        visitId: "closed",
+        resultVisitId: "open",
+        name: "Prior requested test",
+        category: "lab",
+        status: "resulted",
+        instructions: "Prior request instructions",
+        result: { text: "Captured in open visit" },
+        createdAt: f.visit.createdAt,
+        visitDate: "2026-09-02",
+      },
+    ];
     f.resources["/staff/external-results"] = ["open", "closed", undefined].map(
       (visitId) => ({
         id: `external-${visitId || "unlinked"}`,
@@ -2350,7 +2354,7 @@ for (const lang of ["ar", "en"] as const)
       {
         id: "report",
         patientId: "child",
-        testOrderId: "order-open",
+        testOrderId: "order-captured",
         name: "Complete-report.pdf",
         createdAt: f.visit.createdAt,
       },
@@ -2368,13 +2372,13 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(
         card.getByRole("heading", {
-          name: ar ? "فحوصات مطلوبة" : "Requested tests",
+          name: ar ? "الفحوصات المطلوبة" : "Requested tests",
           exact: true,
         }),
       ).toBeVisible();
       await expect(
         card.getByRole("heading", {
-          name: ar ? "فحوصات خارجية" : "External tests",
+          name: ar ? "نتائج الفحوصات الخارجية" : "External test results",
           exact: true,
         }),
       ).toBeVisible();
@@ -2386,26 +2390,52 @@ for (const lang of ["ar", "en"] as const)
       await expect(
         card.getByText(`External findings ${visitId}`, { exact: true }),
       ).toBeVisible();
-      await expect(
-        card.getByText(`Complete result ${visitId}`, { exact: true }),
-      ).toBeVisible();
+      await expect(card).not.toContainText(`Complete result ${visitId}`);
     }
-    await expect(panel).toContainText(
-      ar ? "سجل غير مرتبط بزيارة" : "Record without a linked visit",
+    const capturedResults = panel
+      .locator('.clinical-history-visit[data-visit-id="open"]')
+      .getByRole("region", {
+        name: ar ? "نتائج الفحوصات المطلوبة" : "Requested test results",
+        exact: true,
+      });
+    await expect(capturedResults).toBeVisible();
+    await expect(capturedResults).toContainText("Prior requested test");
+    await expect(capturedResults).toContainText(
+      ar ? "زيارة 02/09/2026" : "Visit 02/09/2026",
     );
-    const orderAttachments = panel.locator(
-      '.clinical-history-visit[data-visit-id="open"] .clinical-history-test-saved-result details',
-    );
-    await orderAttachments.locator("summary").click();
+    const capturedDetails = capturedResults.locator(".visit-result-details");
+    await expect(capturedDetails).toHaveCount(1);
+    await capturedDetails.locator("summary").click();
     await expect(
-      orderAttachments.getByText("Complete-report.pdf", { exact: true }),
+      capturedDetails.getByText("Complete-report.pdf", { exact: true }),
     ).toBeVisible();
     await expect(
-      orderAttachments.getByRole("button", {
+      capturedDetails.getByRole("button", {
         name: ar ? "تنزيل" : "Download",
         exact: true,
       }),
     ).toBeEnabled();
+    await expect(
+      capturedResults.locator("form, input, textarea, select"),
+    ).toHaveCount(0);
+    await expect(
+      panel
+        .locator('.clinical-history-visit[data-visit-id="closed"]')
+        .getByRole("region", {
+          name: ar ? "نتائج الفحوصات المطلوبة" : "Requested test results",
+          exact: true,
+        }),
+    ).toContainText(
+      ar
+        ? "لا توجد نتائج لفحوصات مطلوبة من زيارات سابقة مسجلة في هذه الزيارة."
+        : "No results from tests requested in previous visits were recorded in this visit.",
+    );
+    await expect(
+      panel.locator(".clinical-history-test-saved-result"),
+    ).toHaveCount(0);
+    await expect(panel).toContainText(
+      ar ? "سجل غير مرتبط بزيارة" : "Record without a linked visit",
+    );
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       expect(
@@ -2499,7 +2529,8 @@ test("medical data retains older measurement visits and independent test result 
   const closed = page.locator(
     '.clinical-history-visit[data-visit-id="closed"]',
   );
-  await expect(closed).toContainText("Saved closed");
+  await expect(closed).toContainText("Requested closed");
+  await expect(closed).not.toContainText("Saved closed");
   await page
     .getByRole("button", { name: "Load older external results", exact: true })
     .click();
@@ -3991,6 +4022,27 @@ test("test history resolves visit metadata outside the first visit page", async 
       createdAt: "2029-12-01T08:00:00Z",
     },
   ];
+  await page.route("**/api/v1/staff/visits?**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("id") !== "old-test-visit")
+      return route.fallback();
+    f.reads.push(url.pathname.replace("/api/v1", "") + url.search);
+    // The old visit has its own schedule; borrowing the current visit's slot
+    // would deliberately label it as a January visit despite December attendance.
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            ...f.visit,
+            id: "old-test-visit",
+            slotAt: "2029-12-01T08:00:00Z",
+            arrivedAt: "2029-12-01T08:00:00Z",
+            createdAt: "2029-12-01T08:00:00Z",
+          },
+        ],
+      },
+    });
+  });
   await select(page);
   await openMedicalTab(page, "Tests");
   await expect(page.locator(".file-medical-panel")).toContainText(
@@ -4849,7 +4901,6 @@ test("opened patient file sections receive live appointment result and attachmen
       "clinical.read",
       "appointments.read",
       "payments.read",
-      "chat.use",
       "guardians.read",
     ],
   });
@@ -4988,7 +5039,6 @@ for (const { width, lang, theme } of [
         "appointments.manage",
         "queue.read",
         "payments.record",
-        "chat.use",
         "guardians.manage",
       ],
     });
@@ -5226,6 +5276,34 @@ for (const { width, lang, theme } of [
       lang,
       theme,
       tabDesign: true,
+      contacts: [
+        {
+          name: "Contact parent",
+          relationship: "Mother",
+          phone: "01022222222",
+          address: "Family address",
+        },
+        {
+          name: "Second contact",
+          relationship: "Father",
+          phone: "01033333333",
+          address: "Second family address",
+        },
+      ],
+      guardians: [
+        {
+          name: "Guardian one",
+          relationship: "Mother",
+          phone: "01044444444",
+          address: "Guardian address",
+        },
+        {
+          name: "Guardian two",
+          relationship: "Father",
+          phone: "01055555555",
+          address: "Second guardian address",
+        },
+      ],
       permissions: [
         "patients.read",
         "patients.register",
@@ -5233,7 +5311,6 @@ for (const { width, lang, theme } of [
         "appointments.manage",
         "queue.read",
         "payments.record",
-        "chat.use",
         "guardians.manage",
         "guardians.create",
       ],
@@ -5325,29 +5402,104 @@ for (const { width, lang, theme } of [
           f.patient.phone,
           f.patient.address,
         ]);
-        for (const key of ["fileNumber", "nationalId", "phone", "dob"])
+        for (const key of ["fileNumber", "nationalId", "phone"])
           await expect(
             identity.locator(`[data-field="${key}"] bdi`),
           ).toHaveAttribute("dir", "ltr");
-        await expect(panel.locator(".file-contact-count")).toHaveText("1");
-        const contact = panel.locator(".file-contact-facts");
-        await expect(contact.locator("dt")).toHaveText(
+        await expect(
+          identity.locator('[data-field="dob"] bdi'),
+        ).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+        const contactsPanel = panel.locator(".file-contacts-section");
+        await expect(contactsPanel.locator(".file-contact-count")).toHaveText(
+          "2",
+        );
+        const contactHeaders =
           lang === "ar"
             ? ["الاسم", "صلة القرابة", "الهاتف", "العنوان"]
-            : ["Name", "Relationship", "Phone", "Address"],
+            : ["Name", "Relationship", "Phone", "Address"];
+        if (width <= 640) {
+          const contacts = contactsPanel.locator(".file-ledger-card");
+          await expect(contacts).toHaveCount(2);
+          const contact = contacts.first();
+          await expect(contact.locator("dt")).toHaveText(contactHeaders);
+          await expect(contact.locator("dd")).toHaveText([
+            "Contact parent",
+            "Mother",
+            "01022222222",
+            "Family address",
+          ]);
+          await expect(contacts.nth(1)).toContainText("Second contact");
+          await expect(
+            contactsPanel.getByText("Family address", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            contactsPanel.getByText("Contact parent", { exact: true }).first(),
+          ).toBeVisible();
+        } else {
+          const contactsTable = contactsPanel.locator("table");
+          await expect(contactsTable.locator("thead th")).toHaveText(
+            contactHeaders,
+          );
+          const contacts = contactsTable.locator("tbody tr");
+          await expect(contacts).toHaveCount(2);
+          await expect(contacts.first().locator("td")).toHaveText([
+            "Contact parent",
+            "Mother",
+            "01022222222",
+            "Family address",
+          ]);
+          await expect(contacts.nth(1)).toContainText("Second contact");
+          await expect(
+            contactsPanel.getByText("Family address", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            contactsPanel.getByText("Contact parent", { exact: true }).first(),
+          ).toBeVisible();
+        }
+        const guardiansPanel = panel.locator(".file-guardians-section");
+        await expect(
+          guardiansPanel.getByRole("heading", {
+            name: lang === "ar" ? "أولياء الأمور" : "Guardians",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(guardiansPanel.locator(".file-contact-count")).toHaveText(
+          "2",
         );
-        await expect(contact.locator("dd")).toHaveText([
-          "Contact parent",
-          "Mother",
-          "01022222222",
-          "Family address",
-        ]);
-        await expect(
-          panel.getByText("Family address", { exact: true }),
-        ).toBeVisible();
-        await expect(
-          panel.getByText("Contact parent", { exact: true }).first(),
-        ).toBeVisible();
+        if (width <= 640) {
+          const guardians = guardiansPanel.locator(".file-ledger-card");
+          await expect(guardians).toHaveCount(2);
+          await expect(guardians.first().locator("dd")).toHaveText([
+            "Guardian one",
+            "Mother",
+            "01044444444",
+            "Guardian address",
+          ]);
+          await expect(guardians.nth(1)).toContainText(
+            "Second guardian address",
+          );
+        } else {
+          const guardiansTable = guardiansPanel.locator("table");
+          await expect(guardiansTable.locator("thead th")).toHaveText(
+            contactHeaders,
+          );
+          const guardians = guardiansTable.locator("tbody tr");
+          await expect(guardians).toHaveCount(2);
+          await expect(guardians.first().locator("td")).toHaveText([
+            "Guardian one",
+            "Mother",
+            "01044444444",
+            "Guardian address",
+          ]);
+          await expect(guardians.nth(1)).toContainText(
+            "Second guardian address",
+          );
+        }
+        const contactsPanelBox = (await contactsPanel.boundingBox())!;
+        const guardiansPanelBox = (await guardiansPanel.boundingBox())!;
+        expect(guardiansPanelBox.y).toBeGreaterThanOrEqual(
+          contactsPanelBox.y + contactsPanelBox.height,
+        );
         await expect(panel).not.toContainText("temporary");
         await expect(
           panel.getByRole("heading", {
@@ -5371,20 +5523,19 @@ for (const { width, lang, theme } of [
       }
       if (id === "results") {
         await expect(
-          panel.getByText("Recorded laboratory result", { exact: true }),
+          panel.getByText("Complete blood count", { exact: true }),
         ).toBeVisible();
+        await expect(
+          panel.getByText("Morning sample", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          panel.getByText("Recorded laboratory result", { exact: true }),
+        ).toHaveCount(0);
         await panel
           .locator(".external-result-card .visit-result-heading")
           .click();
         await expect(
           panel.getByText("External result detail", { exact: true }),
-        ).toBeVisible();
-        const attachments = panel
-          .locator(".clinical-history-test-saved-result details")
-          .first();
-        await attachments.locator("summary").click();
-        await expect(
-          attachments.getByText("Laboratory-report.pdf", { exact: true }),
         ).toBeVisible();
       }
       expect(
@@ -5400,5 +5551,37 @@ for (const { width, lang, theme } of [
         animations: "disabled",
       });
     }
+    expect(f.posts).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} patient identity shows the estimated marker before age and birth date`, async ({
+    page,
+  }, testInfo) => {
+    const f = await fixture(page, {
+      lang,
+      tabDesign: true,
+      nativeTimers: true,
+      estimatedDob: true,
+    });
+    await select(page, lang);
+    const identity = page
+      .getByRole("tabpanel")
+      .last()
+      .locator(".file-details-facts");
+    await expect(identity.locator('[data-field="age"] dd')).toHaveText(
+      lang === "ar" ? "≈ 9 سنوات و8 أشهر" : "≈ 9 years 8 months",
+    );
+    await expect(identity.locator('[data-field="dob"] dd')).toHaveText(
+      "≈ 2020-05-12",
+    );
+    await expect(identity).not.toContainText(
+      lang === "ar" ? "تقريبي" : "estimated",
+    );
+    await page.screenshot({
+      path: testInfo.outputPath(`estimated-identity-${lang}.png`),
+      fullPage: true,
+      animations: "disabled",
+    });
     expect(f.posts).toEqual([]);
   });

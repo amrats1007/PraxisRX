@@ -13,7 +13,7 @@ func TestNotificationSettingsDropRetiredRuleTargetsWithoutChangingHistory(t *tes
 	policy.Rules = []notifications.Rule{
 		{ID: "old-transfer", Scope: "event", Target: "transfer.report", Recipient: "everyone"},
 		{ID: "old-inventory", Scope: "category", Target: "inventory", Recipient: "everyone"},
-		{ID: "current", Scope: "event", Target: "chat.message", Recipient: "everyone"},
+		{ID: "current", Scope: "event", Target: "visit.room_entry", Recipient: "everyone"},
 	}
 	execFixture(t, a, "UPDATE notification_policy_versions SET policy=?", core.JSON(policy))
 	data, err := a.notificationSettingsData(t.Context())

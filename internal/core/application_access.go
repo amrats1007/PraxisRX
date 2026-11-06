@@ -40,7 +40,7 @@ func ApplicationByID(id string) (Application, bool) {
 }
 
 func ApplicationPermissions() []string {
-	out := []string{"patients.delete", "results.delete", "payments.delete", "refunds.delete", "printing.delete", "backup.delete", "chat.delete", "attachments.delete", "documents.delete"}
+	out := []string{"patients.delete", "results.delete", "payments.delete", "refunds.delete", "printing.delete", "backup.delete", "attachments.delete", "documents.delete"}
 	for _, app := range Applications() {
 		out = append(out, "applications."+app.ID+".open")
 	}
@@ -67,7 +67,7 @@ func UpgradeApplicationPermissions(previous []string) []string {
 	// seeded only for existing full access administrators, never from a domain's
 	// edit grant alone. Existing independently assigned grants remain exact.
 	fullAdministrator := seen["users.manage"] && seen["users.create"] && seen["users.delete"] && seen["settings.manage"] && seen["settings.create"] && seen["settings.delete"]
-	for _, pair := range [][2]string{{"patients.merge", "patients.delete"}, {"results.capture", "results.delete"}, {"payments.record", "payments.delete"}, {"refunds.execute", "refunds.delete"}, {"printing.manage", "printing.delete"}, {"backup.manage", "backup.delete"}, {"chat.create", "chat.delete"}, {"attachments.upload", "attachments.delete"}, {"records.print", "documents.delete"}} {
+	for _, pair := range [][2]string{{"patients.merge", "patients.delete"}, {"results.capture", "results.delete"}, {"payments.record", "payments.delete"}, {"refunds.execute", "refunds.delete"}, {"printing.manage", "printing.delete"}, {"backup.manage", "backup.delete"}, {"attachments.upload", "attachments.delete"}, {"records.print", "documents.delete"}} {
 		if fullAdministrator && seen[pair[0]] {
 			add(pair[1])
 		}

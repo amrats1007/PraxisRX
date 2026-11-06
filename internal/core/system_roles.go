@@ -38,7 +38,6 @@ func GuardianApplicationCatalog() []ApplicationCatalogEntry {
 		{"guardian-records", "السجل الطبي والنتائج", "Medical records and results", true},
 		{"guardian-documents", "المستندات والتصدير", "Documents and export", true},
 		{"guardian-payments", "المدفوعات والاسترداد", "Payments and refunds", true},
-		{"guardian-chat", "المحادثات", "Conversations", true},
 	}
 }
 
@@ -78,7 +77,7 @@ func DefaultSystemRoleLevels(id string) map[string]int {
 		return levels
 	}
 	if id == "doctor" {
-		for _, app := range []string{"patients", "appointments", "visits", "intake", "clinical", "results", "attachments", "documents", "chat"} {
+		for _, app := range []string{"patients", "appointments", "visits", "intake", "clinical", "results", "attachments", "documents"} {
 			levels[app] = 3
 		}
 		for _, app := range []string{"report-visits", "report-clinical"} {
@@ -87,7 +86,7 @@ func DefaultSystemRoleLevels(id string) map[string]int {
 		return levels
 	}
 	if id == "assistant" {
-		for _, app := range []string{"patients", "guardians", "appointments", "visits", "intake", "payments", "charges", "chat"} {
+		for _, app := range []string{"patients", "guardians", "appointments", "visits", "intake", "payments", "charges"} {
 			levels[app] = 3
 		}
 		levels["refunds"] = 2
@@ -248,34 +247,32 @@ func GuardianRouteFeature(path string) string {
 		return "guardian-documents"
 	case "charges", "refunds", "payments", "financial-summary":
 		return "guardian-payments"
-	case "chat", "attachments":
-		return "guardian-chat"
 	}
 	return ""
 }
 func RequireGuardianFeature(a Actor, path string) error {
 	if a.Portal == "guardian" && a.ApplicationLevels != nil {
 		if strings.Contains(path, "/api/v1/guardian/attachments") {
-			features := []string{"guardian-chat", "guardian-payments"}
+			features := []string{"guardian-payments"}
 			if strings.HasPrefix(path, "GET ") || strings.HasPrefix(path, "HEAD ") {
 				features = append(features, "guardian-records")
 			}
 			for _, feature := range features {
-				if (feature == "guardian-chat" && MessagingAvailable(a)) || a.ApplicationLevels[feature] >= 1 {
+				if a.ApplicationLevels[feature] >= 1 {
 					return nil
 				}
 			}
 			return E("forbidden", 403)
 		}
 		if path == "GET /api/v1/guardian/children" || path == "HEAD /api/v1/guardian/children" {
-			for _, feature := range []string{"guardian-children", "guardian-appointments", "guardian-records", "guardian-documents", "guardian-payments", "guardian-chat"} {
-				if (feature == "guardian-chat" && MessagingAvailable(a)) || a.ApplicationLevels[feature] >= 1 {
+			for _, feature := range []string{"guardian-children", "guardian-appointments", "guardian-records", "guardian-documents", "guardian-payments"} {
+				if a.ApplicationLevels[feature] >= 1 {
 					return nil
 				}
 			}
 		}
 		feature := GuardianRouteFeature(path)
-		if feature != "" && a.ApplicationLevels[feature] < 1 && !(feature == "guardian-chat" && MessagingAvailable(a)) {
+		if feature != "" && a.ApplicationLevels[feature] < 1 {
 			return E("forbidden", 403)
 		}
 	}

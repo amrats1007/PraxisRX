@@ -1,7 +1,9 @@
 import { ActionButton } from "./action-button";
 import { emptyDataText } from "./i18n";
 import { type Row } from "./api";
-import { Badge, Card, State, date, useApp, useResource } from "./ui";
+import { Badge, Card, State, useApp, useResource } from "./ui";
+import { fileDate } from "./patient-file-date";
+import { visitDateValue } from "./visit-date";
 import { hasPermission } from "./workspace-model";
 import { receptionLabel } from "./reception-model";
 export function PatientVisitHistory({
@@ -25,7 +27,7 @@ export function PatientVisitHistory({
       {(visits.data || []).map((visit) => (
         <Card
           key={visit.id}
-          title={date(visit.arrivedAt || visit.createdAt, lang)}
+          title={fileDate(visitDateValue(visit))}
           aside={<Badge>{receptionLabel(visit.status, lang)}</Badge>}
         >
           <p>{visit.chiefComplaint}</p>

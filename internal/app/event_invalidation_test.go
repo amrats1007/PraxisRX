@@ -333,7 +333,7 @@ func TestReceptionIdentityChangesRefreshColleaguePanels(t *testing.T) {
 			got, visible, err := a.projectEvent(t.Context(), user, "another-actor", event)
 			wantAction, wantVisible := "reception.identity.changed", tc.visible
 			if action == "patient.merge" && tc.mergeAction != "" {
-				wantAction, wantVisible = tc.mergeAction, true
+				wantAction, wantVisible = tc.mergeAction, tc.permission != ""
 			}
 			if err != nil || visible != wantVisible || (visible && (got.Action != wantAction || got.Resource != "patients" || got.ID != event.ID)) {
 				t.Errorf("%s %+v: %+v %v %v", action, tc, got, visible, err)
@@ -385,7 +385,7 @@ func TestReceptionIdentityProducerRefreshesAuthorizedPanels(t *testing.T) {
 			got, visible, err := a.projectEvent(t.Context(), subscriber, actor, event)
 			wantAction, wantVisible := "reception.identity.changed", panel.visible
 			if tc.action == "patient.merge" {
-				wantAction, wantVisible = panel.mergeAction, true
+				wantAction, wantVisible = panel.mergeAction, len(panel.permissions) > 0
 			}
 			if err != nil || visible != wantVisible || (visible && (got.Action != wantAction || got.Resource != "patients" || got.ID != event.ID)) {
 				t.Fatalf("%s %+v: %+v %v %v", tc.action, panel.permissions, got, visible, err)

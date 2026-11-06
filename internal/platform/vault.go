@@ -217,6 +217,22 @@ func (v *Vault) Get(id string) ([]byte, error) {
 	}
 	return unseal(v.key, b, []byte("PraxisRX blob v1/"+id))
 }
+
+// Delete removes one validated blob. Repeated deletion is safe after a crash
+// between physical deletion and removal of its database cleanup entry.
+func (v *Vault) Delete(id string) error {
+	path, err := v.blobPath(id)
+	if err != nil {
+		return err
+	}
+	if err = rejectSymlink(path); err != nil {
+		return err
+	}
+	if err = os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
 func seal(key, plain, aad []byte) ([]byte, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {

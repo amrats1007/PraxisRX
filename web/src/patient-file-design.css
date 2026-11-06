@@ -387,7 +387,7 @@
   gap: 10px 16px;
   padding-bottom: 14px;
   margin-bottom: 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: none;
 }
 .patient-file .file-section > .card-title h2 {
   display: flex;
@@ -600,53 +600,6 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.file-messages-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.65fr);
-  gap: 16px;
-  min-width: 0;
-  align-items: start;
-}
-.patient-file[data-design="visits"] .file-conversation {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  width: 100%;
-  text-align: start;
-  padding: 16px 12px;
-  color: var(--text);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  overflow-wrap: anywhere;
-}
-.patient-file[data-design="visits"] .file-conversation[aria-pressed="true"] {
-  background: var(--bg);
-  border: 1px solid var(--teal);
-  border-inline-start-width: 4px;
-  border-radius: var(--radius-control);
-}
-.file-conversation small,
-.file-message small {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.file-message {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-  padding: 14px 16px;
-  margin-bottom: 14px;
-  overflow-wrap: anywhere;
-}
-.file-message p {
-  margin: 5px 0;
-  white-space: pre-wrap;
-}
-.file-message strong {
-  font-size: var(--font-size-label);
-}
 .file-family-layout .callout {
   font-size: var(--font-size-label);
   margin-top: 0;
@@ -671,8 +624,7 @@
   .file-details-layout,
   .file-results-layout,
   .file-family-layout,
-  .file-account-ledgers,
-  .file-messages-layout {
+  .file-account-ledgers {
     grid-template-columns: minmax(0, 1fr);
   }
   .patient-file .file-account-metrics {

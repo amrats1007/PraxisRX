@@ -93,7 +93,6 @@ export async function guardianWorkspaceFixture(
         "payments",
         "charges",
         "refunds",
-        "chat",
         "attachments",
       ].map((id) => ({
         id,

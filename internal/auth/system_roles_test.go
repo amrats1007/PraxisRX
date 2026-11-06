@@ -82,7 +82,6 @@ func TestUneditedGuardianSystemRolePreservesExistingSessionAuthority(t *testing.
 			t.Fatal(err)
 		}
 	}
-	f.mux.Handle("GET /api/v1/guardian/chat", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, true) }))
 	f.mux.Handle("GET /api/v1/guardian/records", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, true) }))
 	assertAuthority := func() {
 		t.Helper()
@@ -98,7 +97,7 @@ func TestUneditedGuardianSystemRolePreservesExistingSessionAuthority(t *testing.
 				t.Errorf("guardian session %s=%v, want 1", app.ID, levels[app.ID])
 			}
 		}
-		for _, path := range []string{"chat", "records", "profile"} {
+		for _, path := range []string{"records", "profile"} {
 			wantStatus(t, f.request(guardian, "GET", "/api/v1/guardian/"+path, "", ""), 200)
 		}
 		wantStatus(t, f.request(guardian, "GET", "/api/v1/staff/system-roles", "", ""), 401)
@@ -136,7 +135,7 @@ func TestGuardianAccountDeactivationBlocksInflightCachedCommand(t *testing.T) {
 	var pause atomic.Bool
 	paused, resume := make(chan struct{}), make(chan struct{})
 	var mutations atomic.Int32
-	f.mux.Handle("POST /api/v1/guardian/chat/send", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) {
+	f.mux.Handle("POST /api/v1/guardian/payments/test-command", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) {
 		if pause.Load() {
 			close(paused)
 			<-resume
@@ -144,10 +143,12 @@ func TestGuardianAccountDeactivationBlocksInflightCachedCommand(t *testing.T) {
 		result, err := f.svc.e.Command(r.Context(), core.ActorFrom(r.Context()), "send", "guardian.test", "", nil, func(*sql.Tx) (any, error) { mutations.Add(1); return "private response", nil })
 		core.Handle(w, r, result, err)
 	}))
-	wantStatus(t, f.request(guardian, "POST", "/api/v1/guardian/chat/send", "send", `{}`), 200)
+	wantStatus(t, f.request(guardian, "POST", "/api/v1/guardian/payments/test-command", "send", `{}`), 200)
 	pause.Store(true)
 	response := make(chan *httptest.ResponseRecorder, 1)
-	go func() { response <- f.request(guardian, "POST", "/api/v1/guardian/chat/send", "send", `{}`) }()
+	go func() {
+		response <- f.request(guardian, "POST", "/api/v1/guardian/payments/test-command", "send", `{}`)
+	}()
 	<-paused
 	wantStatus(t, f.request(owner, "POST", "/api/v1/staff/users/guardian/access", "disable-account", `{"active":false,"accessVersion":0}`), 200)
 	close(resume)

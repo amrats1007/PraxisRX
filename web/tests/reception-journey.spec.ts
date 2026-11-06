@@ -232,7 +232,6 @@ test("reception journey covers request approval arrival preparation room and fol
         "visits.intake",
         "payments.record",
         "refunds.request",
-        "chat.use",
         "attachments.upload",
         "results.capture",
       ],
@@ -729,7 +728,7 @@ test("reception journey covers request approval arrival preparation room and fol
   await guardianContext.close();
 });
 
-test("real original bindings govern uploaded results merge messages and cached authority", async ({
+test("real original bindings govern uploaded results and merged patient history", async ({
   request,
   browser,
 }, info) => {
@@ -760,7 +759,6 @@ test("real original bindings govern uploaded results merge messages and cached a
       permissions: ["results.create", "results.capture", "attachments.upload"],
     },
     { label: "read", permissions: ["results.read"] },
-    { label: "message", permissions: ["chat.use", "patients.read"] },
   ]) {
     const login = "e2e.authority." + role.label + "." + nonce;
     await command(
@@ -824,8 +822,7 @@ test("real original bindings govern uploaded results merge messages and cached a
     owner.csrf,
   );
   const capture = sessions.capture,
-    reader = sessions.read,
-    sender = sessions.message;
+    reader = sessions.read;
   expect(
     (
       await capture.context.request.get(`/api/v1/staff/patients/${source.id}`)
@@ -1068,116 +1065,6 @@ test("real original bindings govern uploaded results merge messages and cached a
       )
     ).ok(),
   ).toBeTruthy();
-  expect(
-    await get(
-      sender.context.request,
-      `/staff/chat/recipients?patientId=${target.id}`,
-    ),
-  ).toEqual([]);
-  const recipients = await get(
-    sender.context.request,
-    `/staff/chat/recipients?patientId=${source.id}`,
-  );
-  expect(recipients.some((g: any) => g.id === guardian.actor.id)).toBeTruthy();
-  const thread = await command(
-    sender.context.request,
-    "/staff/chat",
-    {
-      title: "تواصل مصطنع عن المصدر الأصلي",
-      patientId: source.id,
-      guardianId: guardian.actor.id,
-    },
-    sender.auth.csrf,
-  );
-  const recordCount = (
-    await get(request, `/staff/records?patientId=${target.id}`)
-  ).length;
-  const messageKey = crypto.randomUUID(),
-    messageBody = { body: "رسالة مصطنعة داخل البوابة فقط" };
-  const message = await command(
-    sender.context.request,
-    `/staff/chat/${thread.id}/messages`,
-    messageBody,
-    sender.auth.csrf,
-    messageKey,
-  );
-  expect(
-    (
-      await command(
-        sender.context.request,
-        `/staff/chat/${thread.id}/messages`,
-        messageBody,
-        sender.auth.csrf,
-        messageKey,
-      )
-    ).id,
-  ).toBe(message.id);
-  expect(
-    (await get(request, `/staff/records?patientId=${target.id}`)).length,
-  ).toBe(recordCount);
-  expect(
-    await get(
-      sender.context.request,
-      `/staff/chat/${thread.id}/messages?messageId=${message.id}`,
-    ),
-  ).toHaveLength(1);
-  await denied(
-    sender.context.request,
-    `/staff/chat/${thread.id}/save-clinical`,
-    {},
-    sender.auth.csrf,
-    403,
-  );
-  await command(
-    request,
-    `/staff/bindings/${binding.id}/revoke`,
-    { reason: "Synthetic source guardian binding revoked" },
-    owner.csrf,
-  );
-  const staleSend = await sender.context.request.post(
-    `/api/v1/staff/chat/${thread.id}/messages`,
-    {
-      data: messageBody,
-      headers: {
-        "Idempotency-Key": messageKey,
-        "X-CSRF-Token": sender.auth.csrf,
-      },
-    },
-  );
-  expect(staleSend.status()).toBe(404);
-  await command(
-    request,
-    `/staff/users/${sender.auth.actor.id}/access`,
-    { permissions: [], active: true, workspaceRole: "assistant" },
-    owner.csrf,
-  );
-  const revokedSend = await sender.context.request.post(
-    `/api/v1/staff/chat/${thread.id}/messages`,
-    {
-      data: messageBody,
-      headers: {
-        "Idempotency-Key": messageKey,
-        "X-CSRF-Token": sender.auth.csrf,
-      },
-    },
-  );
-  expect(revokedSend.status()).toBe(401);
-  const reauthenticated = await command(
-    sender.context.request,
-    "/staff/auth/login",
-    { username: sender.login, password },
-  );
-  const revokedGrantSend = await sender.context.request.post(
-    `/api/v1/staff/chat/${thread.id}/messages`,
-    {
-      data: messageBody,
-      headers: {
-        "Idempotency-Key": messageKey,
-        "X-CSRF-Token": reauthenticated.csrf,
-      },
-    },
-  );
-  expect(revokedGrantSend.status()).toBe(403);
   await writeFile(
     resolve(evidence, "authority-results-merge.json"),
     JSON.stringify(
@@ -1189,12 +1076,6 @@ test("real original bindings govern uploaded results merge messages and cached a
         attachmentId: uploaded.id,
         correctedResultId: corrected.id,
         targetRecordId: targetNote.id,
-        originalThreadId: thread.id,
-        messageId: message.id,
-        revokedBindingId: binding.id,
-        replayAfterBindingRevoke: staleSend.status(),
-        replayAfterSessionRevocation: revokedSend.status(),
-        replayAfterStoredGrantLoss: revokedGrantSend.status(),
       },
       null,
       2,

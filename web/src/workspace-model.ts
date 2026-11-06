@@ -12,7 +12,6 @@ import {
   FileText,
   GitMerge,
   House,
-  MessageCircle,
   Settings,
   ShieldCheck,
   UsersRound,
@@ -97,7 +96,6 @@ const guardian: WorkspaceItem[] = [
   { id: "records", icon: Stethoscope },
   { id: "documents", icon: FileText },
   { id: "finance", icon: Wallet },
-  { id: "chat", icon: MessageCircle },
   { id: "profile", icon: Settings },
 ];
 function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
@@ -153,23 +151,6 @@ export function administratorWorkspaces(
     result.push("doctor");
   if (receptionNavigation(actor).length > 1) result.push("assistant");
   return result;
-}
-export function globalChatWorkspace(
-  actor: Actor | null,
-  preferred?: StaffWorkspaceRole,
-): "doctor" | "reception" {
-  const role = staffWorkspaceRole(actor);
-  if (role !== "admin") return role === "assistant" ? "reception" : "doctor";
-  const workspace = preferred === "assistant" ? "reception" : "doctor";
-  if (!actor?.applicationScopesConfigured) return workspace;
-  return (
-    ([workspace, "doctor", "reception"] as const).find((candidate) =>
-      hasPermission(
-        projectApplicationActor(actor, `${candidate}/chat`),
-        "chat.use",
-      ),
-    ) || workspace
-  );
 }
 export function activeWorkspaceRole(
   actor: Actor | null,
@@ -350,7 +331,7 @@ export function workspaceTitle(
   workRole = staffWorkspaceRole(actor),
 ) {
   if (surface === "guardian")
-    return lang === "ar" ? "مساحة العائلة" : "Family workspace";
+    return lang === "ar" ? "مساحة ولي الأمر" : "Guardian workspace";
   if (surface === "admin")
     return lang === "ar" ? "مساحة الإدارة" : "Administration workspace";
   return workRole === "doctor"

@@ -27,7 +27,6 @@ var LegacyPermissionAdditions = map[string][]string{
 	"printing.manage":     {"printing.create"},
 	"backup.manage":       {"backup.create"},
 	"payments.record":     {"payments.create"},
-	"chat.use":            {"chat.create"},
 }
 
 func UpgradePermissions(previous []string) []string {
@@ -409,7 +408,7 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			return append(extra, changes.Requirements("clinical.create", "clinical.write", "clinical.delete")...), nil
 		}
 		return append(extra, changes.Requirements("visits.intake.create|clinical.create", "visits.intake|clinical.write", "visits.intake.delete|clinical.delete")...), nil
-	case "record.create", "test.create", "record.vaccination_history", "record.vaccination_recommendation", "chat.save_clinical":
+	case "record.create", "test.create", "record.vaccination_history", "record.vaccination_recommendation":
 		return one("clinical.create")
 	case "record.vaccination_encounter":
 		required := PermissionRequirements{}
@@ -499,9 +498,6 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		}
 		return append(r, "results.capture|clinical.write"), nil
 	case "attachment.upload", "external.attachment":
-		if action == "attachment.upload" && PureThreadAttachment(text("patientId"), text("recordId"), text("testOrderId"), text("threadId"), text("externalResultId")) && text("resultVisitId") == "" {
-			return one("chat.create")
-		}
 		return one("attachments.upload")
 	case "attachment.remove":
 		return one("attachments.delete")
@@ -515,8 +511,6 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return one("refunds.approve")
 	case "refund.execute", "refund.reception.execute":
 		return one("refunds.execute")
-	case "chat.create", "chat.message":
-		return one("chat.create")
 	case "policy.version":
 		if replay {
 			return PermissionRequirements{"settings.create", "settings.manage"}, nil

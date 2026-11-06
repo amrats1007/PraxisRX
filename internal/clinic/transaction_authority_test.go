@@ -19,8 +19,8 @@ func (p authorizationBarrierPayload) MarshalJSON() ([]byte, error) {
 	return []byte(`{}`), nil
 }
 
-func TestGuardianCommandRechecksBindingAndMembershipAfterPrecheckBeforeReplay(t *testing.T) {
-	for _, kind := range []string{"binding", "membership"} {
+func TestGuardianCommandRechecksBindingAfterPrecheckBeforeReplay(t *testing.T) {
+	for _, kind := range []string{"binding"} {
 		t.Run(kind, func(t *testing.T) {
 			h := setup(t)
 			s := New(h.e)
@@ -28,15 +28,6 @@ func TestGuardianCommandRechecksBindingAndMembershipAfterPrecheckBeforeReplay(t 
 			action, resource := "refund.request", "payment"
 			if _, err := h.db.Exec("INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('payment','p','cash',100,'s',?)", core.Now()); err != nil {
 				t.Fatal(err)
-			}
-			if kind == "membership" {
-				action, resource = "chat.message", "thread"
-				if _, err := h.db.Exec("INSERT INTO chat_threads(id,title,guardian_id,patient_id,created_by,created_at) VALUES('thread','Chat','g','p','s',?)", core.Now()); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := h.db.Exec("INSERT INTO chat_members(thread_id,user_id) VALUES('thread','g')"); err != nil {
-					t.Fatal(err)
-				}
 			}
 			if _, err := h.e.Command(t.Context(), actor, "cached", action, resource, authorizationBarrierPayload{}, func(*sql.Tx) (any, error) { return "cached private result", nil }); err != nil {
 				t.Fatal(err)
@@ -54,11 +45,7 @@ func TestGuardianCommandRechecksBindingAndMembershipAfterPrecheckBeforeReplay(t 
 			<-ready
 			_, err := h.e.Command(t.Context(), core.Actor{ID: "s", Portal: "staff"}, "revoke", "access.revoke", resource, nil, func(tx *sql.Tx) (any, error) {
 				var err error
-				if kind == "binding" {
-					_, err = tx.Exec("UPDATE bindings SET revoked_at=? WHERE id='b'", core.Now())
-				} else {
-					_, err = tx.Exec("DELETE FROM chat_members WHERE thread_id='thread' AND user_id='g'")
-				}
+				_, err = tx.Exec("UPDATE bindings SET revoked_at=? WHERE id='b'", core.Now())
 				return true, err
 			})
 			if err != nil {

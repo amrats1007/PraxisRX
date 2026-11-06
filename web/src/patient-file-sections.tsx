@@ -1,39 +1,78 @@
-import { emptyDataText } from "./i18n";
+import { emptyDataText, westernDigits } from "./i18n";
 import { useState } from "react";
 import {
   CalendarDays,
   CreditCard,
   FileText,
-  MessageSquare,
   ReceiptText,
   UsersRound,
   UserRound,
+  UserRoundCheck,
   Wallet,
 } from "lucide-react";
 import { list, parse, type Row } from "./api";
 import { State, More, date, day, money, useApp, useResource } from "./ui";
 import { PatientFileTimeline } from "./patient-file-timeline";
 import { useHistoryVisitMetadata } from "./clinical-tab-history";
-import { clinicalHistoryEntries } from "./clinical-tab-history-model";
+import {
+  clinicalHistoryEntries,
+  clinicalVisitTime,
+  type ClinicalHistoryEntry,
+} from "./clinical-tab-history-model";
+import { visitDateValue } from "./visit-date";
 import { ClinicalHistoryTestGroups } from "./clinical-history-test-card";
 import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
 import { hasPermission } from "./workspace-model";
 import { resourceAccess } from "./permissions";
 import {
+  receptionAge,
   receptionFinanceAccess,
   receptionLabel,
   receptionPatientReference,
 } from "./reception-model";
-import { doctorAge } from "./doctor-patient-details";
-import { patientBirthDate } from "./patient-birth";
 import { patientNationalId } from "./patient-national-id-badge";
 import { PatientFileLedger } from "./patient-file-ledger";
 import { LocalizedDateTime } from "./localized-date-time";
 import { fileDate } from "./patient-file-date";
 
+function PatientPeopleTable({
+  rows,
+  cardLabel,
+  scrollLabel,
+  emptyContext,
+}: {
+  rows: Row[];
+  cardLabel: string;
+  scrollLabel: string;
+  emptyContext: "patientContacts" | "patientGuardians";
+}) {
+  const { t } = useApp();
+  return (
+    <PatientFileLedger
+      cardLabel={cardLabel}
+      emptyContext={emptyContext}
+      rows={rows}
+      scrollLabel={scrollLabel}
+      columns={[
+        { key: "name", title: t("name") },
+        { key: "relationship", title: t("relationship") },
+        {
+          key: "phone",
+          title: t("phone"),
+          render: (person) => <bdi dir="ltr">{person.phone || "—"}</bdi>,
+        },
+        { key: "address", title: t("address") },
+      ]}
+    />
+  );
+}
+
 export function PatientDetails({ patient }: { patient: Row }) {
   const { lang, t } = useApp(),
     ar = lang === "ar";
+  const estimatedDob = Boolean(patient.dob && patient.dobEstimated);
+  const age = patient.dob ? receptionAge(patient.dob, day(), lang) : "";
+  const birthDate = westernDigits(patient.dob) || "—";
   const facts = [
     ["name", t("name"), patient.name],
     [
@@ -46,22 +85,23 @@ export function PatientDetails({ patient }: { patient: Row }) {
       ar ? "الرقم القومى" : "National ID",
       patientNationalId(patient),
     ],
-    [
-      "age",
-      ar ? "السن" : "Age",
-      patient.dob ? doctorAge(patient, day(), lang) : "",
-    ],
-    ["dob", t("dob"), patientBirthDate(patient, lang)],
+    ["age", ar ? "السن" : "Age", estimatedDob ? `≈ ${age}` : age],
+    ["dob", t("dob"), estimatedDob ? `≈ ${birthDate}` : birthDate],
     ["gender", t("gender"), patient.gender ? t(String(patient.gender)) : ""],
     ["phone", t("phone"), patient.phone],
     ["address", t("address"), patient.address],
   ];
-  const contacts: Row[] = [
-    ...list(parse(patient.contacts)),
-    ...list(parse(patient.guardians)),
-  ];
-  if (!contacts.length && (patient.guardianName || patient.guardianPhone))
-    contacts.push({ name: patient.guardianName, phone: patient.guardianPhone });
+  const contacts = list(parse(patient.contacts));
+  const guardians = list(parse(patient.guardians));
+  if (
+    !contacts.length &&
+    !guardians.length &&
+    (patient.guardianName || patient.guardianPhone)
+  )
+    guardians.push({
+      name: patient.guardianName,
+      phone: patient.guardianPhone,
+    });
   return (
     <div className="file-details-layout">
       <PatientFilePanel
@@ -75,9 +115,13 @@ export function PatientDetails({ patient }: { patient: Row }) {
               <dd>
                 <bdi
                   dir={
-                    ["fileNumber", "nationalId", "dob", "phone"].includes(key)
-                      ? "ltr"
-                      : "auto"
+                    key === "dob"
+                      ? ar
+                        ? "rtl"
+                        : "ltr"
+                      : ["fileNumber", "nationalId", "phone"].includes(key)
+                        ? "ltr"
+                        : "auto"
                   }
                 >
                   {value || "—"}
@@ -87,43 +131,60 @@ export function PatientDetails({ patient }: { patient: Row }) {
           ))}
         </dl>
       </PatientFilePanel>
-      <PatientFilePanel
-        title={ar ? "جهات الاتصال والأسرة" : "Contacts and family"}
-        icon={UsersRound}
-        aside={
-          <span
-            className="file-contact-count"
-            aria-label={ar ? "عدد جهات الاتصال" : "Contact count"}
-          >
-            {contacts.length}
-          </span>
-        }
-      >
-        {contacts.length ? (
-          <div className="file-contacts-grid">
-            {contacts.map((contact, index) => (
-              <article className="file-contact" key={contact.id || index}>
-                <dl className="patient-file-facts file-contact-facts">
-                  {["name", "relationship", "phone", "address"].map((key) => (
-                    <div key={key} data-field={key}>
-                      <dt>{t(key)}</dt>
-                      <dd>
-                        <bdi dir={key === "phone" ? "ltr" : undefined}>
-                          {contact[key] || "—"}
-                        </bdi>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <PatientFileEmpty>
-            {emptyDataText(ar, "patientContacts")}
-          </PatientFileEmpty>
-        )}
-      </PatientFilePanel>
+      <div className="file-section-stack">
+        <PatientFilePanel
+          className="file-contacts-section"
+          title={ar ? "جهات الاتصال" : "Contacts"}
+          icon={UsersRound}
+          aside={
+            <span
+              className="file-contact-count"
+              aria-label={ar ? "عدد جهات الاتصال" : "Contact count"}
+            >
+              {contacts.length}
+            </span>
+          }
+        >
+          {contacts.length ? (
+            <PatientPeopleTable
+              rows={contacts}
+              cardLabel={ar ? "جهات الاتصال" : "Contacts"}
+              scrollLabel={ar ? "جدول جهات الاتصال" : "Contacts table"}
+              emptyContext="patientContacts"
+            />
+          ) : (
+            <PatientFileEmpty>
+              {emptyDataText(ar, "patientContacts")}
+            </PatientFileEmpty>
+          )}
+        </PatientFilePanel>
+        <PatientFilePanel
+          className="file-guardians-section"
+          title={ar ? "أولياء الأمور" : "Guardians"}
+          icon={UserRoundCheck}
+          aside={
+            <span
+              className="file-contact-count"
+              aria-label={ar ? "عدد أولياء الأمور" : "Guardian count"}
+            >
+              {guardians.length}
+            </span>
+          }
+        >
+          {guardians.length ? (
+            <PatientPeopleTable
+              rows={guardians}
+              cardLabel={ar ? "أولياء الأمور" : "Guardians"}
+              scrollLabel={ar ? "جدول أولياء الأمور" : "Guardians table"}
+              emptyContext="patientGuardians"
+            />
+          ) : (
+            <PatientFileEmpty>
+              {emptyDataText(ar, "patientGuardians")}
+            </PatientFileEmpty>
+          )}
+        </PatientFilePanel>
+      </div>
     </div>
   );
 }
@@ -180,13 +241,25 @@ export function PatientResultHistory({
   const missingVisits = useHistoryVisitMetadata(
     patientId,
     visits,
-    canReadVisits ? [...(tests.data || []), ...(external.data || [])] : [],
+    canReadVisits
+      ? [
+          ...(tests.data || []),
+          ...(external.data || []),
+          ...(tests.data || []).map((order) => ({
+            visitId: order.resultVisitId,
+          })),
+        ]
+      : [],
+  );
+  const allOrders = tests.data || [];
+  const visitIndex = new Map(
+    [...visits, ...missingVisits.data].map((visit) => [visit.id, visit]),
   );
   const entries = clinicalHistoryEntries({
     tab: "test",
     currentVisit: { id: "patient-file-all-visits" },
     visits: [...visits, ...missingVisits.data],
-    orders: tests.data || [],
+    orders: allOrders,
     records: (external.data || []).map((result) => ({
       id: result.id,
       visitId: result.visitId,
@@ -195,22 +268,76 @@ export function PatientResultHistory({
       body: { externalResultId: result.id },
     })),
   });
-  const groups = (orders: Row[], records: Row[]) => (
-    <ClinicalHistoryTestGroups
-      patientId={patientId}
-      orders={orders}
-      records={records}
-      ordersResource={tests}
-      recordsResource={external}
-      showOrderResults
-      paginate={false}
-    />
+  // Match the doctor's previous-visit test dialog: request rows stay compact
+  // and results captured in a visit are listed in their own section.
+  const previousVisitResultsFor = (visitId?: string) =>
+    visitId
+      ? allOrders.filter(
+          (order) =>
+            order.status === "resulted" &&
+            !!order.visitId &&
+            order.visitId !== visitId &&
+            order.resultVisitId === visitId,
+        )
+      : [];
+  const captureEntries: ClinicalHistoryEntry[] = [
+    ...new Set(
+      allOrders
+        .filter(
+          (order) =>
+            order.status === "resulted" &&
+            !!order.visitId &&
+            !!order.resultVisitId &&
+            order.visitId !== order.resultVisitId,
+        )
+        .map((order) => String(order.resultVisitId)),
+    ),
+  ]
+    .filter(
+      (visitId) =>
+        !entries.some((entry) => entry.visitId === visitId) &&
+        previousVisitResultsFor(visitId).length > 0,
+    )
+    .map((visitId) => {
+      const visit = visitIndex.get(visitId);
+      return {
+        id: visitId,
+        visitId,
+        date: visitDateValue(visit) || "",
+        visit,
+        records: [],
+        orders: [],
+      };
+    });
+  const orderedEntries = [...entries, ...captureEntries].sort(
+    (a, b) =>
+      (Date.parse(clinicalVisitTime(b.visit) || b.date) || 0) -
+        (Date.parse(clinicalVisitTime(a.visit) || a.date) || 0) ||
+      a.id.localeCompare(b.id),
   );
+  const groups = (entry: ClinicalHistoryEntry) => {
+    const previous = previousVisitResultsFor(entry.visitId);
+    return (
+      <ClinicalHistoryTestGroups
+        patientId={patientId}
+        orders={entry.orders}
+        records={entry.records}
+        ordersResource={tests}
+        recordsResource={external}
+        previousVisitResults={
+          entry.visitId
+            ? { ...tests, data: previous, hasMore: false }
+            : undefined
+        }
+        paginate={false}
+      />
+    );
+  };
   return (
     <div className="file-section-stack file-clinical-section">
       <State resource={missingVisits}>{null}</State>
       <div className="clinical-history-visits">
-        {entries.map((entry) => (
+        {orderedEntries.map((entry) => (
           <article
             key={entry.id}
             className="clinical-history-visit clinical-details-content clinical-history-test-dialog"
@@ -231,12 +358,12 @@ export function PatientResultHistory({
                 </span>
               )}
             </header>
-            {groups(entry.orders, entry.records)}
+            {groups(entry)}
           </article>
         ))}
-        {!entries.length && (
+        {!orderedEntries.length && (
           <div className="clinical-details-content clinical-history-test-dialog">
-            {groups([], [])}
+            {groups({ id: "", date: "", records: [], orders: [] })}
           </div>
         )}
       </div>
@@ -467,79 +594,6 @@ export function PatientAccount({ patientId }: { patientId: string }) {
           </State>
         </PatientFilePanel>
       </div>
-    </div>
-  );
-}
-
-export function PatientMessages({ patientId }: { patientId: string }) {
-  const { actor, lang } = useApp(),
-    ar = lang === "ar";
-  const [selected, setSelected] = useState("");
-  const threads = useResource<Row[]>(
-    hasPermission(actor, "chat.use")
-      ? `/staff/chat?patientId=${encodeURIComponent(patientId)}&limit=25`
-      : null,
-  );
-  const messages = useResource<Row[]>(
-    hasPermission(actor, "chat.use") && selected
-      ? `/staff/chat/${selected}/messages?limit=25`
-      : null,
-  );
-  return (
-    <div className="file-messages-layout">
-      <PatientFilePanel
-        title={ar ? "محادثات الأسرة" : "Family conversations"}
-        icon={MessageSquare}
-      >
-        <State resource={threads}>
-          {threads.data?.length === 0 && (
-            <PatientFileEmpty>
-              {emptyDataText(ar, "patientFamilyConversations")}
-            </PatientFileEmpty>
-          )}
-          {(threads.data || []).map((thread) => (
-            <button
-              type="button"
-              className="file-conversation"
-              key={thread.id}
-              aria-pressed={thread.id === selected}
-              onClick={() => setSelected(thread.id)}
-            >
-              <strong>{thread.title}</strong>
-              <small>{date(thread.createdAt, lang)}</small>
-            </button>
-          ))}
-          <More resource={threads} />
-        </State>
-      </PatientFilePanel>
-      <PatientFilePanel
-        title={ar ? "سجل المراسلات المخوّل" : "Authorized message history"}
-        icon={MessageSquare}
-      >
-        {selected ? (
-          <State resource={messages}>
-            {messages.data?.length === 0 && (
-              <PatientFileEmpty>
-                {emptyDataText(ar, "patientConversationMessages")}
-              </PatientFileEmpty>
-            )}
-            {(messages.data || []).map((message) => (
-              <article className="file-message" key={message.id}>
-                <strong>{message.actorName || message.senderName}</strong>
-                <p>{message.body || message.text}</p>
-                <small>{date(message.createdAt, lang)}</small>
-              </article>
-            ))}
-            <More resource={messages} />
-          </State>
-        ) : (
-          <PatientFileEmpty>
-            {ar
-              ? "اختر محادثة لعرض رسائلها."
-              : "Select a conversation to view its messages."}
-          </PatientFileEmpty>
-        )}
-      </PatientFilePanel>
     </div>
   );
 }

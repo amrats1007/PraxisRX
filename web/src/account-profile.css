@@ -44,6 +44,11 @@
 .account-identity {
   text-align: center;
 }
+.account-profile-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
 .account-identity-avatar {
   display: inline-flex;
   justify-content: center;
@@ -127,8 +132,15 @@
   color: var(--teal);
   font-weight: 700;
 }
-.account-profile-content [role="tabpanel"][hidden] {
-  display: none;
+.account-profile-content > [role="tabpanel"] {
+  grid-area: 2 / 1;
+  min-width: 0;
+  align-self: start;
+}
+.account-profile-content > [role="tabpanel"][hidden] {
+  /* Reserve the taller panel's space without exposing inactive controls. */
+  display: block;
+  visibility: hidden;
 }
 .account-profile-content [role="tabpanel"] > h2 {
   margin: 0 0 6px;
@@ -192,7 +204,6 @@
 }
 .account-profile .form-actions {
   grid-column: 1 / -1;
-  border-top: 1px solid var(--border);
   margin-top: 6px;
   padding-top: 26px;
   justify-content: flex-end;

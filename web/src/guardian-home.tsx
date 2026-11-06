@@ -9,7 +9,6 @@ import {
   Clock3,
   FileHeart,
   FileText,
-  MessageCircle,
   Plus,
   ShieldCheck,
   Users,
@@ -38,7 +37,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
   const canReadRecords = guardianFeatureAccess(actor, "guardian-records");
   const canReadDocuments = guardianFeatureAccess(actor, "guardian-documents");
   const canUsePayments = guardianFeatureAccess(actor, "guardian-payments");
-  const canChat = guardianFeatureAccess(actor, "guardian-chat");
   const childResource = useResource<Row>(
     canManageChildren ? "/guardian/children?limit=25" : null,
   );
@@ -161,12 +159,8 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                         <p className="guardian-child-dob">
                           {t("dob")}{" "}
                           <span>
+                            {child.dobEstimated ? "≈ " : ""}
                             {birthDate(child.dob)}
-                            {child.dobEstimated
-                              ? arabic
-                                ? " (تقريبي)"
-                                : " (estimated)"
-                              : ""}
                           </span>
                         </p>
                         <div className="guardian-child-actions">
@@ -220,19 +214,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                             >
                               <CalendarDays size={17} aria-hidden="true" />
                               {arabic ? "حجز موعد" : "Book"}
-                            </button>
-                          )}
-                          {canChat && (
-                            <button
-                              aria-label={
-                                arabic
-                                  ? `محادثة عن المريض ${child.name}`
-                                  : `Message about ${child.name}`
-                              }
-                              onClick={() => go("chat", child)}
-                            >
-                              <MessageCircle size={17} aria-hidden="true" />
-                              {arabic ? "محادثة" : "Message"}
                             </button>
                           )}
                         </div>
@@ -405,7 +386,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
           </State>
         </Card>
       )}
-      {(canReadRecords || canReadDocuments || canUsePayments || canChat) && (
+      {(canReadRecords || canReadDocuments || canUsePayments) && (
         <section
           className="guardian-shortcuts"
           aria-label={arabic ? "خدمات حسابك" : "Your account services"}
@@ -434,14 +415,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
               body: arabic
                 ? "الرسوم والمدفوعات المؤكدة."
                 : "Charges and confirmed payments.",
-            },
-            {
-              page: "chat",
-              icon: MessageCircle,
-              title: arabic ? "تواصل مع العيادة" : "Contact the clinic",
-              body: arabic
-                ? "محادثات آمنة مع فريق العيادة حول رعاية المريض."
-                : "Secure conversations with the clinic about the patient’s care.",
             },
           ]
             .filter((item) => guardianPageAccess(actor, item.page))

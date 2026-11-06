@@ -132,7 +132,7 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyNotificationUnread(ctx, tx); err != nil {
 		return fail(err)
 	}
-	if err = applyChatUpgrade(ctx, tx); err != nil {
+	if err = applyConversationRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {

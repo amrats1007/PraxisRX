@@ -79,7 +79,7 @@ test("scoped actor grants preserve create/edit separation and remove wildcard au
   ).toEqual({ ...actor, applicationScopesConfigured: false });
 });
 
-test("all protected transport paths carry the selected scope and chat uses its workspace scope", async () => {
+test("all protected transport paths carry the selected scope and allow explicit request scopes", async () => {
   expect(transport).toHaveProperty("setApplicationScope");
   const api = transport as any;
   const originalFetch = globalThis.fetch;
@@ -114,33 +114,35 @@ test("all protected transport paths carry the selected scope and chat uses its w
     await api.api("/staff/patients");
     await api.fileBlob("/staff/blob");
     URL.revokeObjectURL(await api.preview("/staff/preview", {}));
-    await api.api("/staff/chat", "GET", undefined, undefined, undefined, {
-      applicationScope: "doctor/chat",
-    });
+    await api.api(
+      "/staff/attachments",
+      "GET",
+      undefined,
+      undefined,
+      undefined,
+      {
+        applicationScope: "doctor/patient-file",
+      },
+    );
     api.setApplicationScope("reception/patient-file");
     await api.api("/staff/patients");
-    await api.api(
-      "/staff/chat/thread/messages",
-      "POST",
-      {},
-      undefined,
-      undefined,
-      { applicationScope: "reception/chat" },
-    );
+    await api.api("/staff/patients/child", "POST", {}, undefined, undefined, {
+      applicationScope: "reception/patients",
+    });
     api.setApplicationScope(null);
     await api.api("/guardian/children");
     expect(seen.map((item) => item.scope)).toEqual([
       "doctor/clinical",
       "doctor/clinical",
       "doctor/clinical",
-      "doctor/chat",
+      "doctor/patient-file",
       "reception/patient-file",
-      "reception/chat",
+      "reception/patients",
       null,
     ]);
     expect(
-      api.applicationScopeHeaders("/staff/attachments", "doctor/chat"),
-    ).toEqual({ "X-PraxisRX-Application": "doctor/chat" });
+      api.applicationScopeHeaders("/staff/attachments", "doctor/patient-file"),
+    ).toEqual({ "X-PraxisRX-Application": "doctor/patient-file" });
   } finally {
     api.setApplicationScope(null);
     globalThis.fetch = originalFetch;
@@ -213,61 +215,6 @@ test("scope seeds retain explicit zeros and Reception result capture dependencie
   );
   expect(configured["reception/reception"].clinical).toBe(0);
   expect(configured["doctor/clinical"].patients).toBe(0);
-});
-
-test("messaging does not grant access to unrelated operational workspaces", () => {
-  const chatOnly: Actor = {
-    ...actor,
-    workspaceRole: "admin",
-    applicationLevels: { chat: 1 },
-    applicationScopes: { "reception/chat": { chat: 1 } },
-  };
-  expect(workspaces.administratorWorkspaces(chatOnly)).toEqual([]);
-  expect(workspaces.hasPermission(chatOnly, "chat.create")).toBe(true);
-  expect(
-    workspaces.administratorWorkspaces({
-      ...chatOnly,
-      applicationScopesConfigured: false,
-      permissions: [],
-    }),
-  ).toEqual([]);
-});
-
-test("global Chat follows the preferred workspace independently of retired chat grants", () => {
-  expect(workspaces).toHaveProperty("globalChatWorkspace");
-  const select = (workspaces as any).globalChatWorkspace;
-  const receptionChat: Actor = {
-    ...actor,
-    workspaceRole: "admin",
-    applicationScopes: {
-      "doctor/clinical": { clinical: 1 },
-      "reception/chat": { chat: 1 },
-    },
-  };
-  expect(select(receptionChat)).toBe("doctor");
-  expect(select(receptionChat, "doctor")).toBe("doctor");
-  expect(select(receptionChat, "assistant")).toBe("reception");
-  expect(
-    select(
-      {
-        ...receptionChat,
-        applicationScopes: {
-          ...receptionChat.applicationScopes,
-          "doctor/chat": { chat: 1 },
-        },
-      },
-      "doctor",
-    ),
-  ).toBe("doctor");
-  expect(
-    select({ ...receptionChat, workspaceRole: "doctor" }, "assistant"),
-  ).toBe("doctor");
-  expect(
-    select({ ...receptionChat, workspaceRole: "assistant" }, "doctor"),
-  ).toBe("reception");
-  expect(select({ ...receptionChat, applicationScopesConfigured: false })).toBe(
-    "doctor",
-  );
 });
 
 test("every visible administration application admits only its own grant", () => {

@@ -1,7 +1,11 @@
 export const patientEmptyMessages = {
   patientContacts: [
-    "لم تُسجل جهات اتصال أو بيانات أسرة لهذا المريض بعد.",
-    "No contacts or family details have been recorded for this patient yet.",
+    "لم تُسجل جهات اتصال لهذا المريض بعد.",
+    "No contacts have been recorded for this patient yet.",
+  ],
+  patientGuardians: [
+    "لم تُسجل بيانات أولياء أمور لهذا المريض بعد.",
+    "No guardian details have been recorded for this patient yet.",
   ],
   patientVisits: [
     "لا توجد زيارات مسجلة لهذا المريض.",
@@ -42,22 +46,6 @@ export const patientEmptyMessages = {
   patientPaymentHistory: [
     "لا توجد مدفوعات مسجلة لهذا المريض.",
     "No payments are recorded for this patient.",
-  ],
-  patientFamilyConversations: [
-    "لا توجد محادثات أسرية لهذا المريض بعد.",
-    "There are no family conversations for this patient yet.",
-  ],
-  familyConversations: [
-    "لا توجد محادثات أسرية متاحة لحسابك.",
-    "No family conversations are available for your account.",
-  ],
-  familyConversationSelection: [
-    "اختر محادثة لعرض رسائلها.",
-    "Select a conversation to view its messages.",
-  ],
-  patientConversationMessages: [
-    "لا توجد رسائل في المحادثة المختارة بعد.",
-    "There are no messages in the selected conversation yet.",
   ],
   patientPrescriptionMedicines: [
     "لم تُسجل أدوية في هذه الوصفة.",

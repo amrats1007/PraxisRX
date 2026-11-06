@@ -39,9 +39,6 @@ func ReadDataLock(ctx context.Context, q AccessQueryer, a Actor, resource DataRe
 	if err := RequireApplicationLevel(a, resource.ApplicationID, 1); err != nil {
 		return DataLockState{}, err
 	}
-	if err := requireDataResourceAuthority(ctx, q, a, resource); err != nil {
-		return DataLockState{}, err
-	}
 	canonical, err := CanonicalDataResource(ctx, q, resource)
 	if err != nil {
 		return DataLockState{}, err
@@ -77,9 +74,6 @@ func (e *Engine) SetDataLock(ctx context.Context, a Actor, key string, resource 
 	if err := RequireApplicationLevel(a, resource.ApplicationID, minimum); err != nil {
 		return DataLockState{}, err
 	}
-	ctx = WithCommandAuthorization(ctx, func(tx *sql.Tx) error {
-		return requireDataResourceAuthority(ctx, tx, a, resource)
-	})
 	_, err := e.Command(ctx, a, key, action, JSON(resource), map[string]any{"resource": resource, "version": version}, func(tx *sql.Tx) (any, error) {
 		canonical, err := CanonicalDataResource(ctx, tx, resource)
 		if err != nil {

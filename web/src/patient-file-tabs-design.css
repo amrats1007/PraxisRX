@@ -7,6 +7,9 @@
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   gap: 18px;
 }
+.patient-file .file-details-layout > .file-section-stack {
+  gap: 18px;
+}
 .patient-file .file-tab-content {
   min-width: 0;
   overflow-anchor: none;
@@ -22,7 +25,7 @@
 }
 .patient-file :is(.file-details-layout, .file-account-ledgers) .card-title,
 .patient-file .file-timeline-panel > .card-title {
-  border-block-end-color: var(--file-tab-border);
+  border-block-end: none;
 }
 .patient-file
   :is(.file-details-layout, .file-account-ledgers, .file-timeline-panel)
@@ -102,13 +105,10 @@
 }
 .patient-file .file-contacts-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   min-width: 0;
-}
-.patient-file .file-contacts-grid > .file-contact:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
 }
 .patient-file .file-details-layout .file-contact-facts {
   grid-template-columns: minmax(0, 1fr);
@@ -140,6 +140,28 @@
 .patient-file .file-contact-facts [data-field="phone"] dd {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.patient-file .file-details-layout :is(.file-contacts-section, .file-guardians-section) :is(th, td) {
+  padding: 12px;
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+.patient-file .file-details-layout :is(.file-contacts-section, .file-guardians-section) th {
+  color: var(--muted);
+  background: var(--file-tab-soft);
+  font-weight: 600;
+}
+.patient-file .file-details-layout :is(.file-contacts-section, .file-guardians-section) td {
+  border-block-end-color: var(--file-tab-border);
+}
+.patient-file .file-details-layout :is(.file-contacts-section, .file-guardians-section) tbody td:first-child {
+  color: var(--navy);
+  font-weight: 700;
+}
+.patient-file .file-details-layout :is(.file-contacts-section, .file-guardians-section) tbody td:nth-child(3) {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .patient-file .file-timeline-filters {
   display: flex;

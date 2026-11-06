@@ -11,7 +11,6 @@ import {
   Download,
   LogOut,
   Menu,
-  MessageCircle,
   Moon,
   ShieldCheck,
   Sun,
@@ -39,7 +38,6 @@ import {
   setCSRF,
   setLanguage,
   setApplicationScope,
-  field,
   type Actor,
   type Row,
 } from "./api";
@@ -63,8 +61,7 @@ import { PatientMerge } from "./patient-merge";
 import { Clinical, Results } from "./clinical";
 import { GuardianDocuments } from "./guardian-documents";
 import { Finance } from "./finance";
-import { Chat, Profile, Reports } from "./communication";
-import { ChatUnreadBadge } from "./chat-unread-badge";
+import { Profile, Reports } from "./communication";
 import { GuardianChildren } from "./guardian-children";
 import { guardianPageDescription } from "./guardian-page-description";
 import { Settings } from "./settings";
@@ -97,13 +94,11 @@ import {
   type ReceptionDraft,
 } from "./reception-state";
 import { GuardianHome } from "./guardian-home";
-import { guardianFeatureAccess } from "./guardian-permissions";
 import {
   activeWorkspaceRole,
   administratorWorkspaces,
   canUseAdministration,
   hasPermission,
-  globalChatWorkspace,
   readWorkspaceLocation,
   resolveWorkspaceLocation,
   staffWorkspaceRole,
@@ -223,7 +218,6 @@ function App() {
   const [installHelp, setInstallHelp] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [chatOpenFor, setChatOpenFor] = useState<string | null>(null);
   const path = window.location.pathname.split("/").filter(Boolean);
   const portal =
     path[0] === "staff" ? "staff" : path[0] === "guardian" ? "guardian" : null;
@@ -239,26 +233,6 @@ function App() {
   // Render sets the transport context before children can start resource reads.
   setApplicationScope(applicationScope);
   const pageActor = projectApplicationActor(actor, applicationScope);
-  const chatWorkspace = globalChatWorkspace(
-    actor,
-    workRole === "admin" ? operationalLocation.current.workspace : workRole,
-  );
-  const chatApplicationScope =
-    actor?.portal === "staff" && actor.applicationScopesConfigured
-      ? `${chatWorkspace}/chat`
-      : null;
-  const chatActor = projectApplicationActor(actor, chatApplicationScope);
-  const chatScope = actor
-    ? actor.id + ":" + accessRevision + ":" + chatWorkspace
-    : "";
-  const canOpenChat =
-    actor &&
-    !actor.mustChangePassword &&
-    !profileOpen &&
-    !receptionAccessPending &&
-    (actor.portal === "guardian"
-      ? policiesAcknowledged && guardianFeatureAccess(actor, "guardian-chat")
-      : hasPermission(chatActor, "chat.use"));
   const t = (key: string) => (dictionary[lang] as Row)[key] || key;
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
@@ -280,7 +254,6 @@ function App() {
     setSetup(false);
   };
   const signOutLocal = () => {
-    setChatOpenFor(null);
     setActor(null);
     setProfileOpen(false);
     setCSRF("");
@@ -870,25 +843,6 @@ function App() {
             <UserRound size={20} aria-hidden="true" />
             <span className="system-account-name">{actor.name}</span>
           </button>
-          {canOpenChat && (
-            <button
-              type="button"
-              className="system-chat"
-              data-tooltip={t("chat")}
-              aria-label={t("chat")}
-              aria-haspopup="dialog"
-              onClick={(event) => {
-                event.currentTarget.focus();
-                setChatOpenFor(chatScope);
-              }}
-            >
-              <MessageCircle size={20} aria-hidden="true" />
-              <ChatUnreadBadge
-                key={chatScope}
-                applicationScope={chatApplicationScope}
-              />
-            </button>
-          )}
           {!actor.mustChangePassword &&
             (actor.portal === "staff" || policiesAcknowledged) && (
               <Notifications />
@@ -963,17 +917,6 @@ function App() {
                         className={"sidebar " + (mobile ? "show" : "")}
                       >
                         <div className="sidebar-heading">
-                          <div className="clinic-label">
-                            <strong>
-                              {field(
-                                clinic,
-                                lang === "ar" ? "nameAr" : "nameEn",
-                              ) || t("systemName")}
-                            </strong>
-                            <span className="workspace-marker">
-                              {surfaceTitle}
-                            </span>
-                          </div>
                           <ActionButton
                             action="close"
                             iconOnly
@@ -1019,19 +962,6 @@ function App() {
                             </button>
                           ))}
                         </nav>
-                        <div className="sidebar-footer">
-                          <div className="avatar">
-                            {actor.name?.slice(0, 1)}
-                          </div>
-                          <div>
-                            <strong>{actor.name}</strong>
-                            <small>
-                              {actor.portal === "staff"
-                                ? workspaceTitle(actor, location.surface, lang)
-                                : t("guardian")}
-                            </small>
-                          </div>
-                        </div>
                       </aside>
                     </>
                   )}
@@ -1091,8 +1021,8 @@ function App() {
                             description={
                               policyReviewRequired
                                 ? lang === "ar"
-                                  ? "اقرأ النسخ الحالية ووافق عليها لإتاحة الحجز والسجلات والمدفوعات والمحادثات."
-                                  : "Read and acknowledge the current policies to access booking, records, payments and conversations."
+                                  ? "اقرأ النسخ الحالية ووافق عليها لإتاحة الحجز والسجلات والمدفوعات."
+                                  : "Read and acknowledge the current policies to access booking, records and payments."
                                 : !actor.mustChangePassword
                                   ? actor.portal === "guardian"
                                     ? guardianPageDescription(active, lang)
@@ -1164,26 +1094,6 @@ function App() {
                   </div>
                 </div>
               </>
-            )}
-            {canOpenChat && chatOpenFor === chatScope && (
-              <Modal
-                id="system-chat-dialog"
-                title={t("chat")}
-                closeLabel={lang === "ar" ? "إغلاق" : "Close"}
-                onClose={() => setChatOpenFor(null)}
-              >
-                <AppContext.Provider
-                  value={{
-                    ...context,
-                    actor: chatActor,
-                    applicationScope: chatApplicationScope,
-                  }}
-                >
-                  <ApplicationBoundary id="chat">
-                    <Chat guardian={actor.portal === "guardian"} />
-                  </ApplicationBoundary>
-                </AppContext.Provider>
-              </Modal>
             )}
             {installHelp && (
               <Modal
@@ -1313,12 +1223,6 @@ function Content({
       ) : null;
     case "finance":
       return <Finance guardian={guardian} administrative={administrative} />;
-    case "chat":
-      return (
-        <ApplicationBoundary id="chat">
-          <Chat guardian={guardian} />
-        </ApplicationBoundary>
-      );
     case "reports":
       return <Reports />;
     case "settings":

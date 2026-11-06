@@ -200,12 +200,7 @@ test("assistant has one header and app cards without sidebar", async ({
   page,
 }) => {
   await receptionFixture(page, {
-    permissions: [
-      "queue.read",
-      "appointments.manage",
-      "patients.read",
-      "chat.use",
-    ],
+    permissions: ["queue.read", "appointments.manage", "patients.read"],
   });
   await expect(page).toHaveURL(/\/staff\/reception$/);
   await expect(page.locator(".system-header")).toHaveCount(1);
@@ -287,7 +282,7 @@ test("legacy assistant links and generic navigation keep patient selection clear
   page,
 }) => {
   await receptionFixture(page, {
-    permissions: ["queue.read", "patients.read", "chat.use"],
+    permissions: ["queue.read", "patients.read"],
     path: "/staff/queue",
   });
   await page.getByText("Little Nour", { exact: true }).click();
@@ -596,12 +591,12 @@ test("wake refresh coalesces visibility and focus without changing appointment d
   );
 });
 
-test("registry and messaging only accounts start at home without unauthorized reads", async ({
+test("registry and accounts with no grants start at home without unauthorized reads", async ({
   page,
 }) => {
   for (const profile of [
     { permissions: ["patients.read"], path: "dashboard" },
-    { permissions: ["chat.use"], path: "dashboard" },
+    { permissions: [], path: "dashboard" },
   ]) {
     const f = await receptionFixture(page, {
       permissions: profile.permissions,

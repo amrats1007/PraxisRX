@@ -4,7 +4,7 @@ All paths below begin `/api/v1`. Commands use `Idempotency-Key`; updates use JSO
 
 Error responses retain structured `code`, localized `message`, and diagnostic `requestId`. The frontend displays the message alone for every error code and request helper; it does not append the diagnostic identifier to notifications, forms, or loading errors. Request headers and audit/log correlation remain available for diagnostics.
 
-Interactive records/test-orders, charges/payments/transfer-reports/refunds, stock movements, chat threads/messages/recipients and payment allocation history accept `limit` (default200,1..500) and `offset` (default0,0..10,000,000). Invalid bounds return400. Results use stable `createdAt DESC,id DESC`, retaining the existing data array (allocation history remains its nested allocations array). Responses include `X-Has-More: true|false`, `X-Page-Limit` and `X-Page-Offset`; advance offset by the requested limit until false. Aggregated reports and finance summaries use complete ledger data, independent of pages. Offset pages represent current database state; new concurrent rows may move offsets, so reload from offset0 after an event refresh.
+Interactive records/test-orders, charges/payments/transfer-reports/refunds, stock movements and payment allocation history accept `limit` (default200,1..500) and `offset` (default0,0..10,000,000). Invalid bounds return400. Results use stable `createdAt DESC,id DESC`, retaining the existing data array (allocation history remains its nested allocations array). Responses include `X-Has-More: true|false`, `X-Page-Limit` and `X-Page-Offset`; advance offset by the requested limit until false. Aggregated reports and finance summaries use complete ledger data, independent of pages. Offset pages represent current database state; new concurrent rows may move offsets, so reload from offset0 after an event refresh.
 
 ## Booking and attendance
 
@@ -80,14 +80,7 @@ Clinical saves are complete immediately (`saved`), with `superseded` reserved fo
 - `POST /staff/register/open`: `{openingMinor}` → `{id}`.
 - `POST /staff/register/{id}/close`: `{countedMinor,reason}` → `{id,expectedMinor,countedMinor,discrepancyMinor}`. Cash receipts and executed cash refunds in shift determine expectation; discrepancy requires reason.
 
-## Chat and reports
-- `GET /staff/chat` and `/guardian/chat` → member-scoped thread rows.
-- `POST /staff/chat`: `{title,patientId?,guardianId?,memberIds:[]}` → `{id}`. Guardian thread requires active binding.
-- `POST /guardian/chat`: `{title,patientId,memberIds:[staffUserId]}` → `{id}`. The guardian is automatically a member; each staff recipient needs chat permission.
-- `GET /guardian/chat/recipients?patientId=` → `[{id,name}]`, actual active staff currently permitted to use chat. Requires an active verified binding to this exact patient. Usernames, permissions, contact data and inactive/reset-pending recipients are not exposed.
-- `GET /staff/chat/{id}/messages` and `/guardian/chat/{id}/messages` → immutable message rows.
-- `POST /staff/chat/{id}/messages` and `/guardian/chat/{id}/messages`: `{body}` → `{id}`.
-- `POST /staff/chat/{id}/save-clinical`: `{messageId,kind,visitId?}` → saved Record with immutable message provenance. Requires clinical.write and thread membership.
+## Reports
 - `GET /staff/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` → the report object below. Cairo inclusive civil-day range, coherent SQLite read snapshot, actual persisted rows only.
 - `GET /staff/clinic-settings` → configured values for clinic/schedule/vitals/paymentChannels/refundPolicy/stock.
 
@@ -105,7 +98,7 @@ Schedule setup and `PUT /staff/settings/schedule` accept optional `portalLimits:
 
 Each visit type has one shared `durationMinutes` (5–240) for normal and urgent slots and new reservations. The legacy `urgentDurationMinutes` field remains accepted and stored for compatibility, but no longer changes new reservation duration. Already recorded appointment intervals retain their original end time. `priceMinor` and optional `urgentPriceMinor` remain independent.
 
-Read permissions: clinical.read (test-order list also permits results.capture or clinical.write), stock.manage, payments.record, chat.use, reports.read. Mutations: clinical.create/write/delete and visits.finish, results.capture, vaccinations.administer, payments.record/verify, refunds.request/approve/execute. Guardian routes require guardian portal and active patient binding in addition to route authorization.
+Read permissions: clinical.read (test-order list also permits results.capture or clinical.write), stock.manage, payments.record, reports.read. Mutations: clinical.create/write/delete and visits.finish, results.capture, vaccinations.administer, payments.record/verify, refunds.request/approve/execute. Guardian routes require guardian portal and active patient binding in addition to route authorization.
 
 Staff patient-filtered clinical/finance histories include preserved merge-source identities beneath the selected canonical patient. Returned patientId values remain original source IDs. Guardian projections require bindings to each original identity and never inherit canonical merge access.
 
@@ -127,7 +120,7 @@ Staff patient-filtered clinical/finance histories include preserved merge-source
 Superseded test-result history does not suppress a current saved result. Restriction ancestry still applies; corrections use the dedicated result workflow.
 
 
-## Reception preparation, files and family messages
+## Reception preparation and files
 
 `GET /staff/reception/day` returns `counts:{expected,waiting,inRoom,postConsultation,cancelled,previous}` as status facets for the current reception cohort, counted before pagination. Counts ignore only `status`; `attendedOnly`, permissions, search, visit type, priority, source, Cairo time range and explicit payment/preparation filters still apply. Selecting a status restricts `rows` and `hasMore` while every status badge retains its matching total. The occupied `room` remains independent of list filters and pagination. `postConsultation` supplies the reception badge «تم الكشف»: the visit has left the room and reached `post_consultation`; no clinical approval transition is required for this count. Waiting, in-room and cancelled visits do not enter this number. Alongside the existing current-operating-day cohort, a post-consultation visit from an earlier operating day remains visible and counted when it has a recorded room exit during the current Cairo day, including exits after midnight and across DST. The original registration/arrival day is retained. `previous` remains the separate subset of waiting visits from earlier operating days. Counts are distinct visits in their current status, not totals of room sessions or repeated exits.
 
@@ -159,7 +152,6 @@ Patient files lazily load independently authorized tabs. Staff family histories 
 
 Registry identities also have a stable public decimal `patientNumber` string. Existing patients receive numbers once, ordered by creation time and original ID; future registrations receive unique increasing numbers without reusing deleted references. The internal `id`/`patientId` and all original foreign keys, saved evidence and command receipts remain unchanged. Registry search accepts this numeric reference, including Arabic digit input, and ranks an exact reference before fuzzy phone/name matches; merged source numbers remain searchable aliases of the canonical family. Patient, visit, appointment, booking-request, external-result and reception readers distinguish `patientNumber` for the original identity from `canonicalPatientNumber` for its current canonical family. These are current display metadata and never rewrite saved evidence. API paths and command payloads continue to use the original internal IDs.
 
-`GET /staff/chat/recipients?patientId=` returns only id/name/relationship/patientId for current verified active exact-original guardian bindings. It needs patients.read or current membership in an owned original thread. `GET /staff/chat/{id}` and its guardian counterpart authorize current original ownership/binding before limited member projection. Message receipts preserve original patient/guardian anchors; current stored chat authority, membership and verified binding are rechecked before cached replay. Retargeted or legacy unanchored receipts require explicit current-outcome review. Creating or sending a thread never writes a clinical record; save-clinical requires clinical.write separately. Attachment threadId filtering uses the exact original patient/thread before authorized pagination. No external SMS/WhatsApp delivery is part of this workspace.
 
 Patient identity badges show the optional registered `nationalId` in search results, duplicate warnings, patient files, visit and booking lists, clinical context and linked guardian children. Staff summary projections include it only with `patients.read`; preparation intersects that right with current stored permissions. National IDs belong to the original patient identity and are never borrowed from a merged canonical patient. Missing values are omitted.
 

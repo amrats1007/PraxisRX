@@ -36,8 +36,6 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 		{"post", "staff/booking-requests/{id}/approve", "appointments.review"},
 		{"get", "staff/patients/{id}/merge-preview", "patients.merge"},
 		{"get", "staff/patients/{id}/attended-visits", "guardians.manage"},
-		{"get", "staff/chat/recipients", "chat.use"},
-		{"get", "staff/chat/{id}", "chat.use"},
 		{"post", "staff/external-results", "results.capture"},
 		{"post", "staff/visits/{id}/finish", "visits.finish"},
 		{"put", "staff/records/{id}", "clinical.write"},

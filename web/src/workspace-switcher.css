@@ -21,6 +21,7 @@
 .system-header .workspace-switch-option {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 12px;
   width: 100%;
   min-height: 48px;

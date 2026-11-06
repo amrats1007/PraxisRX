@@ -535,7 +535,7 @@ test("new registration exposes contact addresses without an identity selector", 
     "open",
     "",
   );
-  await expect(page.getByText("Contact persons and family")).toBeVisible();
+  await expect(page.getByText("Contact persons")).toBeVisible();
   await expect(
     page
       .locator(".registration-contact-details")

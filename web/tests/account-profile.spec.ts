@@ -442,6 +442,68 @@ test("temporary-password gate cannot expose personal details", async ({
   expect(f.writes[0].body).toEqual({ password: "Permanent password 123!" });
 });
 
+for (const portal of ["staff", "guardian"] as const)
+  for (const lang of ["ar", "en"] as const)
+    for (const width of [390, 900, 1487])
+      test(`${portal} ${lang} profile layout stays stable across tabs at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 768 });
+        await account(page, { portal, lang });
+        await expect(
+          page.locator('.account-personal-form [name="phone"]'),
+        ).toHaveValue("01000000001");
+        await page.evaluate(() => document.fonts.ready);
+        const geometry = () =>
+          page.evaluate(() =>
+            Object.fromEntries(
+              [
+                ".account-identity",
+                ".account-profile-content",
+                ".workspace > .attribution",
+              ].map((selector) => {
+                const rect = document
+                  .querySelector(selector)!
+                  .getBoundingClientRect();
+                return [
+                  selector,
+                  { top: rect.top + scrollY, height: rect.height },
+                ];
+              }),
+            ),
+          );
+        const personal = await geometry();
+        await page.locator("#account-tab-security").click();
+        await expect(page.getByRole("tabpanel")).toHaveCount(1);
+        await expect(
+          page.getByRole("textbox", {
+            name: lang === "ar" ? "الاسم الكامل" : "Full name",
+          }),
+        ).toHaveCount(0);
+        const security = await geometry();
+        await page.locator("#account-tab-personal").click();
+        const returned = await geometry();
+        for (const selector of Object.keys(personal)) {
+          expect
+            .soft(security[selector].height, `${selector} height`)
+            .toBeCloseTo(personal[selector].height, 0);
+          expect
+            .soft(security[selector].top, `${selector} position`)
+            .toBeCloseTo(personal[selector].top, 0);
+          expect
+            .soft(
+              returned[selector].height,
+              `${selector} height after returning`,
+            )
+            .toBeCloseTo(personal[selector].height, 0);
+        }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+      });
+
 for (const width of [320, 390, 1487])
   test(`Arabic profile fits ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1058 });

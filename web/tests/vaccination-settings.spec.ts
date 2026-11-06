@@ -520,6 +520,12 @@ for (const lang of ["ar", "en"] as const) {
         .locator(".vaccination-schedule-table")
         .getByRole("columnheader", { name: locationHeading, exact: true }),
     ).toBeVisible();
+    await expect(
+      page.locator(".vaccination-schedule-table").getByRole("columnheader", {
+        name: ar ? "الحالة" : "Status",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     for (const [doseId, expected] of [
       ["birth", ar ? "داخل العيادة" : "Inside clinic"],
       ["six-b", ar ? "خارج العيادة" : "Outside clinic"],
@@ -2296,6 +2302,11 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "عرض" : "View", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveAccessibleName(
+      ar ? "التطعيم المسجّل" : "Recorded vaccination",
+    );
+    await expect(dialog.locator(".modal-title-icon")).toBeVisible();
+    await expect(dialog.locator(".modal-title-icon svg")).toBeVisible();
     await expect(
       dialog.getByRole("heading", {
         name: ar ? snapshot.nameAr : snapshot.nameEn,

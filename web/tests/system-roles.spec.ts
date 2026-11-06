@@ -37,12 +37,6 @@ const guardianApplications: ApplicationDefinition[] = [
     nameEn: "Payments and refunds",
     readOnly: true,
   },
-  {
-    id: "guardian-chat",
-    nameAr: "المحادثات",
-    nameEn: "Conversations",
-    readOnly: true,
-  },
 ];
 
 for (const lang of ["ar", "en"] as const) {
@@ -140,7 +134,6 @@ async function roleFixture(
         "guardian-records": 1,
         "guardian-documents": 1,
         "guardian-payments": 1,
-        "guardian-chat": 1,
       },
     },
   ].map((role) => ({
@@ -1098,7 +1091,6 @@ for (const lang of ["ar", "en"] as const) {
           "guardian-records": 0,
           "guardian-documents": 1,
           "guardian-payments": 1,
-          "guardian-chat": 1,
         },
       },
     });

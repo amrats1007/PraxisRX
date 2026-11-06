@@ -129,10 +129,6 @@ export function workspacePageDescription(page: string, lang: "ar" | "en") {
       "راجع ملف المريض ووثّق الرعاية وتابع زيارته.",
       "Review the patient’s history, document care and follow up.",
     ],
-    chat: [
-      "محادثات داخل العيادة مرتبطة بالمرضى.",
-      "Patient-related conversations within the clinic.",
-    ],
   };
   return descriptions[page]?.[lang === "ar" ? 0 : 1];
 }

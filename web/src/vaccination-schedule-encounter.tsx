@@ -29,6 +29,7 @@ export function VaccinationScheduleEncounter({
   patientName = "",
   patientNumber,
   readOnly = false,
+  showStatus = true,
 }: {
   patientId: string;
   visitId: string;
@@ -36,6 +37,7 @@ export function VaccinationScheduleEncounter({
   patientName?: string;
   patientNumber?: string | number;
   readOnly?: boolean;
+  showStatus?: boolean;
 }) {
   const { actor, lang, online, drafts, notify } = useApp(),
     ar = lang === "ar";
@@ -133,6 +135,9 @@ export function VaccinationScheduleEncounter({
   };
   const draftPrefix = `${actor?.id}|${patientId}|${visitId}|schedule-vaccination|`;
   const draftKey = draftPrefix + (selected?.id || "");
+  const statusLabel = ar ? "الحالة" : "Status";
+  const locationLabel = ar ? "داخل/خارج العيادة" : "Inside/outside clinic";
+  const actionLabel = ar ? "الإجراء" : "Action";
   const labels = ar
     ? [
         "التطعيم",
@@ -142,9 +147,9 @@ export function VaccinationScheduleEncounter({
         "ملاحظات الجرعة",
         "العمر المستهدف",
         "التاريخ المستهدف",
-        "الحالة",
-        "داخل/خارج العيادة",
-        "الإجراء",
+        ...(showStatus ? [statusLabel] : []),
+        locationLabel,
+        actionLabel,
       ]
     : [
         "Vaccine",
@@ -154,9 +159,9 @@ export function VaccinationScheduleEncounter({
         "Dose notes",
         "Target age",
         "Target date",
-        "Status",
-        "Inside/outside clinic",
-        "Action",
+        ...(showStatus ? [statusLabel] : []),
+        locationLabel,
+        actionLabel,
       ];
   const close = () => {
     if (!saving) setSelected(null);
@@ -260,18 +265,20 @@ export function VaccinationScheduleEncounter({
                       <td data-label={labels[6]}>
                         <bdi dir="ltr">{fileDate(entry.targetDate) || "—"}</bdi>
                       </td>
-                      <td data-label={labels[7]}>
-                        <span className="vaccination-dose-status">
-                          {entry.record && (
-                            <Check size={15} aria-hidden="true" />
-                          )}
-                          {vaccinationStatusLabel(entry, today, ar)}
-                        </span>
-                      </td>
-                      <td data-label={labels[8]} data-column="location">
+                      {showStatus && (
+                        <td data-label={statusLabel}>
+                          <span className="vaccination-dose-status">
+                            {entry.record && (
+                              <Check size={15} aria-hidden="true" />
+                            )}
+                            {vaccinationStatusLabel(entry, today, ar)}
+                          </span>
+                        </td>
+                      )}
+                      <td data-label={locationLabel} data-column="location">
                         {vaccinationLocationLabel(entry.record, ar)}
                       </td>
-                      <td data-label={labels[9]}>
+                      <td data-label={actionLabel}>
                         {entry.record ? (
                           <button
                             type="button"
@@ -324,6 +331,7 @@ export function VaccinationScheduleEncounter({
       {mayPrint && printScope && (
         <Modal
           title={ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule"}
+          titleIcon={<Printer size={22} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setPrintScope(null)}
           className="vaccination-print-dialog"
@@ -396,6 +404,7 @@ export function VaccinationScheduleEncounter({
       {!readOnly && selected && (
         <Modal
           title={ar ? "تسجيل التطعيم" : "Register vaccination"}
+          titleIcon={<Syringe size={22} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={close}
           className="vaccination-confirmation-dialog"
@@ -582,7 +591,8 @@ export function VaccinationScheduleEncounter({
       {detail && (
         <Modal
           title={ar ? "التطعيم المسجّل" : "Recorded vaccination"}
-          className="vaccination-record-dialog clinical-details-content"
+          titleIcon={<Syringe size={22} aria-hidden="true" />}
+          className="vaccination-record-dialog clinical-details-dialog clinical-details-content"
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setDetail(null)}
           footer={<VaccinationRecordFooter record={detail.record} />}

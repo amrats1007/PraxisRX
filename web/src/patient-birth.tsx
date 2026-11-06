@@ -36,9 +36,7 @@ export function patientBirthPayload(values: Row, patient?: Row): Row {
 
 export function patientBirthDate(patient: Row, lang: string) {
   const dob = westernDigits(patient.dob) || "—";
-  return patient.dobEstimated
-    ? `${dob} (${lang === "ar" ? "تقريبي" : "estimated"})`
-    : dob;
+  return patient.dobEstimated ? `≈ ${dob}` : dob;
 }
 
 export function PatientBirthFields({

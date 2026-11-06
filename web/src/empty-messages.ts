@@ -67,11 +67,6 @@ export const emptyMessages = {
     "No clinic policies have been added yet.",
   ],
   savedBackups: ["لا توجد نسخ احتياطية محفوظة.", "There are no saved backups."],
-  messageThreads: ["لا توجد محادثات بعد.", "There are no conversations yet."],
-  messageThreadSearch: [
-    "لا توجد محادثات تطابق البحث.",
-    "No conversations match your search.",
-  ],
   attachmentFiles: [
     "لا توجد مرفقات في هذا القسم.",
     "There are no attachments in this section.",

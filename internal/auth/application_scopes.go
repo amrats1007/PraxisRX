@@ -118,7 +118,7 @@ func operationalRequest(r *http.Request) bool {
 		return false // Account credential administration, not patient bindings.
 	}
 	switch first {
-	case "patients", "guardians", "child-requests", "bindings", "appointments", "booking-requests", "patient-visit-history", "visits", "reception", "records", "clinical-profiles", "test-orders", "external-results", "vaccination-encounters", "vaccination-history", "vaccination-recommendations", "chat", "attachments", "print-artifacts", "financial-summary", "payments", "charges", "refunds", "register", "dashboard":
+	case "patients", "guardians", "child-requests", "bindings", "appointments", "booking-requests", "patient-visit-history", "visits", "reception", "records", "clinical-profiles", "test-orders", "external-results", "vaccination-encounters", "vaccination-history", "vaccination-recommendations", "attachments", "print-artifacts", "financial-summary", "payments", "charges", "refunds", "register", "dashboard":
 		return true
 	case "print-templates":
 		return strings.HasSuffix(path, "/preview")
@@ -137,9 +137,6 @@ func contextualMetadataRequest(path string) bool {
 
 func canDelegateScopes(a core.Actor, scopes map[string]map[string]int) error {
 	for scope, levels := range scopes {
-		if core.IsMessagingScope(scope) {
-			continue
-		}
 		projected, err := core.ScopeActor(a, scope)
 		if err != nil {
 			return err

@@ -698,7 +698,7 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(profile).toContainText(lang === "ar" ? "السن" : "Age");
       await expect(profile).toContainText(
-        lang === "ar" ? "جهات الاتصال والاسرة" : "Contacts and family",
+        lang === "ar" ? "جهات الاتصال" : "Contacts",
       );
       await expect(profile).toContainText("Patient mother");
       await expect(profile).toContainText("Patient father");
@@ -1215,7 +1215,7 @@ test("directory add patient uses the desk patient-only registration dialog", asy
   expect(writes).toHaveLength(1);
 });
 
-test("header places workspace switch beside the workspace name and chat before notifications and sign out", async ({
+test("header places workspace switch beside the workspace name and keeps notifications before sign out", async ({
   page,
 }) => {
   await directory(page, "ar");
@@ -1232,7 +1232,8 @@ test("header places workspace switch beside the workspace name and chat before n
     }),
   ).toBeVisible();
   expect(order).not.toContain("فتح مساحة الإدارة");
-  expect(order.indexOf("الإشعارات")).toBe(order.indexOf("الرسائل") + 1);
+  expect(order).not.toContain("الرسائل");
+  expect(order.indexOf("الإشعارات")).toBeGreaterThanOrEqual(0);
   expect(order.indexOf("تسجيل الخروج")).toBe(order.indexOf("الإشعارات") + 1);
 });
 

@@ -11,6 +11,7 @@ import { emptyValueProps } from "./empty-value";
 import { State, useApp, type useResource } from "./ui";
 import { Attachments } from "./communication";
 import { LocalizedDateTime } from "./localized-date-time";
+import { fileDate } from "./patient-file-date";
 import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
 import { useClinicalTestAttachments } from "./clinical-test-attachments";
 import "./clinical-investigations.css";
@@ -29,6 +30,7 @@ export function ClinicalHistoryTestGroups({
   recordsResource,
   ordersResource,
   externalResults,
+  previousVisitResults,
   showOrderResults = false,
   expandOrderResults = false,
   paginate = true,
@@ -39,6 +41,7 @@ export function ClinicalHistoryTestGroups({
   recordsResource: HistoryResource;
   ordersResource: HistoryResource;
   externalResults?: ExternalResultsResource;
+  previousVisitResults?: HistoryResource;
   showOrderResults?: boolean;
   expandOrderResults?: boolean;
   paginate?: boolean;
@@ -56,10 +59,41 @@ export function ClinicalHistoryTestGroups({
   const externalCount = externalResults
     ? (externalResults.data || []).length
     : external.length;
-  const requestedTitle = ar ? "فحوصات مطلوبة" : "Requested tests";
-  const externalTitle = ar ? "فحوصات خارجية" : "External tests";
+  const requestedTitle = ar ? "الفحوصات المطلوبة" : "Requested tests";
+  const externalTitle = ar
+    ? "نتائج الفحوصات الخارجية"
+    : "External test results";
+  const previousResultsTitle = ar
+    ? "نتائج الفحوصات المطلوبة"
+    : "Requested test results";
   return (
     <div className="clinical-history-test-groups">
+      {previousVisitResults && (
+        <section
+          className="clinical-history-test-group visit-test-groups"
+          aria-label={previousResultsTitle}
+        >
+          <h3>
+            <FlaskConical size={19} aria-hidden="true" />
+            {previousResultsTitle}
+          </h3>
+          <State resource={previousVisitResults}>
+            {(previousVisitResults.data || []).map((order) => (
+              <ClinicalHistoryTestResult
+                key={order.id}
+                order={order}
+                patientId={patientId}
+                showVisitDate
+              />
+            ))}
+            {!previousVisitResults.data?.length && (
+              <p className="muted" data-empty-state="true">
+                {emptyDataText(ar, "clinicalHistoricalCapturedTestResults")}
+              </p>
+            )}
+          </State>
+        </section>
+      )}
       <section
         className={`clinical-history-test-group${expandOrderResults ? " visit-test-groups" : ""}`}
         aria-label={requestedTitle}
@@ -159,9 +193,11 @@ export function ClinicalHistoryTestGroups({
 function ClinicalHistoryTestResult({
   order,
   patientId,
+  showVisitDate = false,
 }: {
   order: Row;
   patientId: string;
+  showVisitDate?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -187,6 +223,15 @@ function ClinicalHistoryTestResult({
       <ResultHistoryCard
         title={
           <>
+            {showVisitDate && (
+              <>
+                {ar ? "زيارة " : "Visit "}
+                <time dateTime={order.visitDate || undefined} dir="ltr">
+                  {fileDate(order.visitDate || "")}
+                </time>
+                {" · "}
+              </>
+            )}
             {ar ? "الفحص: " : "Test: "}
             <bdi dir="auto">{order.name || "—"}</bdi>
           </>

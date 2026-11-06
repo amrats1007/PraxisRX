@@ -266,9 +266,6 @@ for (const lang of ["ar", "en"] as const) {
     await expect(header).toBeVisible();
     await expect(header.locator(".brand-name")).toHaveText("PraxisRX");
     await expect(header.locator(".brand-name")).toHaveAttribute("dir", "ltr");
-    await expect(page.locator(".clinic-label strong")).toHaveText(
-      lang === "ar" ? "عيادة الاختبار" : "Test clinic",
-    );
     await header
       .getByRole("button", {
         name: lang === "ar" ? "القائمة" : "Menu",

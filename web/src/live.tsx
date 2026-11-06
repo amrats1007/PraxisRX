@@ -99,7 +99,6 @@ export function useLive(
           "tests",
           "external-results",
           "finance",
-          "chat",
           "attachments",
           "reports",
           "settings",

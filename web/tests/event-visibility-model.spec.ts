@@ -30,10 +30,8 @@ test("selected visit timelines refresh on every operational and clinical milesto
     "reception.identity.changed",
     "reception.queue.changed",
     "session.changed",
-    "chat.save_clinical",
   ])
     expect(eventScopes(action), action).toContain(scope);
-  expect(eventScopes("chat.message")).not.toContain(scope);
   expect(resourceScope("/staff/visits?patientId=alias")).toBe("visits");
 });
 
@@ -54,14 +52,4 @@ test("clinical visibility changes refresh already loaded guardian records, resul
       );
     }
   }
-});
-
-test("saving a conversation clinically refreshes the saved patient history", () => {
-  const invalidated = eventScopes("chat.save_clinical");
-  expect(invalidated).toContain(
-    resourceScope("/guardian/records?patientId=child"),
-  );
-  expect(invalidated).toContain(
-    resourceScope("/guardian/chat/threads?patientId=child"),
-  );
 });

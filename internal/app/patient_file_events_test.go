@@ -53,19 +53,18 @@ func TestPatientFileActualMergeEventRefreshesAuthorizedNonRegistryHistoryReaders
 		t.Fatal(err)
 	}
 	original := event
-	for _, permission := range []string{"clinical.read", "results.read", "results.capture", "attachments.upload", "payments.record", "payments.read", "chat.use", "guardians.manage"} {
+	for _, permission := range []string{"clinical.read", "results.read", "results.capture", "attachments.upload", "payments.record", "payments.read", "guardians.manage"} {
 		user := core.Actor{ID: "history-reader", Portal: "staff", Permissions: []string{permission}}
 		got, visible, err := a.projectEvent(t.Context(), user, sender, event)
 		if err != nil || !visible || got.Action != "patient.family.changed" || got.Resource != "patients" {
 			t.Errorf("%s missing scoped family refresh: %#v %v %v", permission, got, visible, err)
 		}
 	}
-	// Messaging is intrinsic for active staff even without assigned role grants.
-	user := core.Actor{ID: "message-subscriber", Portal: "staff", Permissions: []string{}}
+	// Accounts without feature grants do not receive patient-family refreshes.
+	user := core.Actor{ID: "unprivileged-subscriber", Portal: "staff", Permissions: []string{}}
 	got, visible, err := a.projectEvent(t.Context(), user, sender, event)
-	want := Event{ID: event.ID, Action: "patient.family.changed", Resource: "patients", CreatedAt: event.CreatedAt}
-	if err != nil || !visible || got != want {
-		t.Errorf("zero-grant subscriber missing generic family refresh: %#v %v %v", got, visible, err)
+	if err != nil || visible {
+		t.Errorf("zero-grant subscriber received family refresh: %#v %v %v", got, visible, err)
 	}
 	if _, visible, err := a.projectEvent(t.Context(), core.Actor{ID: "restricted-subscriber", Portal: "staff", Restricted: true}, sender, event); err != nil || visible {
 		t.Fatal("restricted subscriber", visible, err)

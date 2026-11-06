@@ -55,7 +55,7 @@ func TestPatientFileVisitPreservesLinkedBookingSchedule(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	visit := out["data"].([]any)[0].(map[string]any)
-	if visit["bookingDay"] != "2030-01-14" || visit["bookingOrder"] != float64(7) || visit["bookingStatus"] != "arrived" || visit["bookingStartAt"] != "2030-01-14T08:00:00Z" {
+	if visit["bookingDay"] != "2030-01-14" || visit["visitDate"] != "2030-01-14" || visit["bookingOrder"] != float64(7) || visit["bookingStatus"] != "arrived" || visit["bookingStartAt"] != "2030-01-14T08:00:00Z" {
 		t.Fatal("registered visit lost booking schedule", visit)
 	}
 }

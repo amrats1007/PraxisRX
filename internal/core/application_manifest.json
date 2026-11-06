@@ -278,13 +278,6 @@
     "delete": "results.delete"
   },
   {
-    "id": "chat",
-    "nameAr": "المحادثات",
-    "nameEn": "Conversations",
-    "edit": "chat.create",
-    "delete": "chat.delete"
-  },
-  {
     "id": "attachments",
     "nameAr": "المرفقات",
     "nameEn": "Attachments",

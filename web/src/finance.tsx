@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { fileDate } from "./patient-file-date";
+import { visitDateValue } from "./visit-date";
 import { PatientName } from "./patient-name";
 import { ApplicationScope } from "./application-access";
 import { api, field, children, type Row } from "./api";
@@ -657,7 +659,7 @@ export function Finance({
                               )
                               .map((v) => ({
                                 value: v.id,
-                                label: date(v.arrivedAt, lang),
+                                label: fileDate(visitDateValue(v)),
                               }))}
                             help={
                               lang === "ar"

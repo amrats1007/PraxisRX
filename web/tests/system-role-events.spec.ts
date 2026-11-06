@@ -14,13 +14,7 @@ test("shared role updates refresh role catalogs, account identity and access sta
         "identity",
         "data-access",
         "application-access",
-        "chat",
         "attachments",
       ]),
     );
-});
-
-test("personal conversation reads refresh messaging resources", () => {
-  expect(eventScopes("chat.read")).toContain("chat");
-  expect(resourceScope("/staff/chat/summary")).toBe("chat");
 });

@@ -1,4 +1,5 @@
 import { field, type Row } from "./api";
+import { visitDateValue } from "./visit-date";
 
 /** Visit result entry uses earlier visit orders; patient-wide history has no visit filter. */
 export function previousVisitTestOrders(
@@ -35,6 +36,7 @@ export function pendingVisitTestGroups(
 
 export function groupTestOrdersByVisit(orders: Row[], visits: Row[] = []) {
   const visitsById = new Map(visits.map((visit) => [visit.id, visit]));
+  const sortTimes = new Map<string, number>();
   const groups = new Map<
     string,
     { visitId: string; visitDate: string; orders: Row[] }
@@ -43,8 +45,17 @@ export function groupTestOrdersByVisit(orders: Row[], visits: Row[] = []) {
     const visitId = field(order, "visitId");
     if (!visitId?.trim()) continue;
     const visit = visitsById.get(visitId);
-    const visitDate =
-      field(order, "visitDate") || visit?.arrivedAt || visit?.createdAt || "";
+    const visitDate = visitDateValue(visit, field(order, "visitDate"));
+    // Display the scheduled day, but retain actual attendance chronology.
+    const visitTime =
+      visit?.arrivedAt ||
+      field(order, "visitTime") ||
+      visit?.slotAt ||
+      visit?.createdAt ||
+      visitDate;
+    const sortTime = Date.parse(visitTime);
+    if (!sortTimes.has(visitId) && Number.isFinite(sortTime))
+      sortTimes.set(visitId, sortTime);
     let group = groups.get(visitId);
     if (!group) {
       group = {
@@ -58,6 +69,6 @@ export function groupTestOrdersByVisit(orders: Row[], visits: Row[] = []) {
     group.orders.push(order);
   }
   return [...groups.values()].sort(
-    (a, b) => (Date.parse(b.visitDate) || 0) - (Date.parse(a.visitDate) || 0),
+    (a, b) => (sortTimes.get(b.visitId) || 0) - (sortTimes.get(a.visitId) || 0),
   );
 }

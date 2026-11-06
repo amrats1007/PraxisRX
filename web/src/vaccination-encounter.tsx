@@ -1,6 +1,6 @@
 import { emptyDataText } from "./i18n";
 import { useState } from "react";
-import { Syringe, CalendarDays } from "lucide-react";
+import { Syringe, CalendarDays, Eye } from "lucide-react";
 import { api, parse, type Row } from "./api";
 import { CommandForm, Field, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
@@ -14,6 +14,7 @@ import { PatientRecordBody } from "./patient-record-card";
 type VaccinationMode = "history" | "recommendation";
 import { examinationLabel } from "./examination-fields";
 import Modal from "./modal";
+import "./clinical-details-modal.css";
 
 export function VaccinationEncounter({
   patientId,
@@ -160,6 +161,7 @@ export function VaccinationEncounter({
                   key={record.id}
                   onClick={() => setLegacy(record)}
                 >
+                  <Eye size={16} aria-hidden="true" />
                   {parse(record.body)?.vaccineName ||
                     (ar ? "تطعيم سابق" : "Historical vaccination")}{" "}
                   · {ar ? "عرض التفاصيل" : "View details"}
@@ -187,6 +189,7 @@ export function VaccinationEncounter({
                   type="button"
                   onClick={() => setLegacy(record)}
                 >
+                  <Eye size={16} aria-hidden="true" />
                   {parse(record.body)?.vaccineName || "—"} ·{" "}
                   {ar ? "عرض التفاصيل" : "View details"}
                 </button>
@@ -206,6 +209,8 @@ export function VaccinationEncounter({
                 ? "التطعيم القادم المسجل سابقًا"
                 : "Previously recorded next vaccination"
           }
+          titleIcon={<Syringe size={22} aria-hidden="true" />}
+          className="clinical-details-dialog"
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setLegacy(null)}
         >

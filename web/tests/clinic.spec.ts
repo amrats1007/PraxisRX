@@ -319,7 +319,6 @@ test("appointment, attendance, clinical finalization, separate room exit and cas
         "payments.record",
         "payments.verify",
         "refunds.request",
-        "chat.use",
         "attachments.upload",
         "results.capture",
       ],

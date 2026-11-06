@@ -17,16 +17,12 @@ export function doctorBirthDate(patient: Row, lang: Lang) {
     dateStyle: "long",
     timeZone: "UTC",
   }).format(birth);
-  return patient.dobEstimated
-    ? `${label} (${lang === "ar" ? "تقريبي" : "estimated"})`
-    : label;
+  return patient.dobEstimated ? `≈ ${label}` : label;
 }
 
 export function doctorAge(patient: Row, referenceDay: string, lang: Lang) {
   const age = receptionAge(patient.dob, referenceDay, lang);
-  return patient.dob && patient.dobEstimated
-    ? `${age} (${lang === "ar" ? "تقريبي" : "estimated"})`
-    : age;
+  return patient.dob && patient.dobEstimated ? `≈ ${age}` : age;
 }
 
 export function DoctorPatientMeta({

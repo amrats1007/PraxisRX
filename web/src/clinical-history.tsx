@@ -1054,6 +1054,7 @@ export function VaccineDocumentation({
         birthDate={birthDate}
         patientName={patientName}
         patientNumber={patientNumber}
+        showStatus={false}
       />
     </Card>
   );

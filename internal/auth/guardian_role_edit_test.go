@@ -18,7 +18,6 @@ func TestGuardianRolePermissionsCanBeEditedAndRestored(t *testing.T) {
 		}
 	}
 	f.mux.Handle("GET /api/v1/guardian/records", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, true) }))
-	f.mux.Handle("GET /api/v1/guardian/chat", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, true) }))
 	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +27,6 @@ func TestGuardianRolePermissionsCanBeEditedAndRestored(t *testing.T) {
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "disable-records", body), 200)
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "disable-records", body), 200)
 	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/records", "", ""), 403)
-	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/chat", "", ""), 200)
 	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/profile", "", ""), 200)
 	wantStatus(t, f.request(parent, "GET", "/api/v1/staff/system-roles", "", ""), 401)
 	me := f.request(parent, "GET", "/api/v1/guardian/auth/me", "", "")

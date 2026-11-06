@@ -187,6 +187,10 @@ export const clinicalEmptyMessages = {
     "لا توجد فحوصات خارجية للعرض.",
     "No external tests to display.",
   ],
+  clinicalHistoricalCapturedTestResults: [
+    "لا توجد نتائج لفحوصات مطلوبة من زيارات سابقة مسجلة في هذه الزيارة.",
+    "No results from tests requested in previous visits were recorded in this visit.",
+  ],
   clinicalNoPreviousVisitTests: [
     "لا توجد زيارة سابقة لعرض فحوصاتها.",
     "There is no previous visit to show tests from.",

@@ -1527,6 +1527,10 @@ for (const width of [1440, 390])
         expect(
           await body.evaluate((el) => el.scrollHeight > el.clientHeight),
         ).toBe(true);
+        // Enter the full note with the keyboard before moving off its trigger.
+        await trigger.focus();
+        await trigger.press("ArrowDown");
+        await expect(body).toBeFocused();
         await body.hover();
         await page.mouse.wheel(0, 120);
         await expect(tooltip).toBeVisible();
@@ -1555,6 +1559,30 @@ for (const width of [1440, 390])
           ),
         ).toEqual([]);
       });
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} note preview closes immediately after leaving a clicked trigger`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await listFixture(page, { lang, notes: ["Follow-up note"] });
+    const trigger = page
+      .locator(".reception-queue-panel .reception-visit-notes")
+      .first();
+    await trigger.click();
+    // Keep this regression focused even in browsers that do not focus on click.
+    await trigger.focus();
+    await expect(trigger).toBeFocused();
+    const hint = page.getByRole("tooltip");
+    await expect(hint).toBeVisible();
+    await page.clock.pauseAt(new Date());
+    await page.mouse.move(0, 0);
+    await expect(hint).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).not.toHaveAttribute("aria-describedby");
+    await trigger.hover();
+    await expect(hint).toBeVisible();
   });
 
 for (const lang of ["ar", "en"] as const)
@@ -2127,6 +2155,84 @@ for (const lang of ["ar", "en"] as const)
       ),
     ).toEqual([]);
   });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} actions menus stay anchored from their first visible frame at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const fixture = await listFixture(page, { lang });
+      await arrangement(page, "stacked", lang === "ar");
+      await page.evaluate(() => document.fonts.ready);
+      for (const panel of ["queue", "booking"]) {
+        const summary = page
+          .locator(`.reception-${panel}-panel .reception-action-menu > summary`)
+          .first();
+        await summary.scrollIntoViewIfNeeded();
+        await page.evaluate(() => {
+          const frames: { x: number; y: number }[] = [];
+          (
+            window as typeof window & { menuOpeningFrames?: typeof frames }
+          ).menuOpeningFrames = frames;
+          const sample = () => {
+            const menu = document.querySelector(".reception-action-menu-items");
+            if (menu) {
+              const { x, y } = menu.getBoundingClientRect();
+              frames.push({ x, y });
+            }
+            if (frames.length < 10) requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        });
+        await summary.click();
+        const menu = page.locator(".reception-action-menu-items");
+        await expect(menu).toBeVisible();
+        await page.clock.runFor(200);
+        const frames = await page.evaluate(
+          () =>
+            (
+              window as typeof window & {
+                menuOpeningFrames?: { x: number; y: number }[];
+              }
+            ).menuOpeningFrames!,
+        );
+        await testInfo.attach(`${panel}-opening-frames`, {
+          body: JSON.stringify(frames),
+          contentType: "application/json",
+        });
+        expect(frames.length).toBeGreaterThan(1);
+        const final = (await menu.boundingBox())!;
+        for (const frame of frames) {
+          expect(
+            Math.abs(frame.x - final.x),
+            `${panel} horizontal jump`,
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(frame.y - final.y),
+            `${panel} vertical jump`,
+          ).toBeLessThanOrEqual(1);
+        }
+        const anchor = (await summary.boundingBox())!;
+        expect(final.x).toBeGreaterThanOrEqual(0);
+        expect(final.x + final.width).toBeLessThanOrEqual(width);
+        expect(
+          Math.min(
+            Math.abs(final.y - anchor.y - anchor.height),
+            Math.abs(final.y + final.height - anchor.y),
+          ),
+        ).toBeLessThanOrEqual(12);
+        await expect(menu.getByRole("button").first()).toBeFocused();
+        await summary.click();
+        await expect(menu).toHaveCount(0);
+        await expect(summary).toBeFocused();
+      }
+      expect(
+        fixture.writes.filter(
+          (write) => !write.path.endsWith("/reception/preferences"),
+        ),
+      ).toEqual([]);
+    });
 
 test("compact actions menu is keyboard accessible without issuing a visit command", async ({
   page,

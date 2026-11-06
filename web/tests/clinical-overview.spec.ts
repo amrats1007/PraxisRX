@@ -15,6 +15,200 @@ import {
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} historical test details isolate prior-visit results captured here across pages, empty visits and retries`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      previousVisits: ["capture-visit", "empty-visit", "request-visit"].map(
+        (id, index) => ({
+          id,
+          patientId: "p1",
+          arrivedAt: `2026-09-${20 - index}T08:00:00Z`,
+          status: "completed",
+        }),
+      ),
+    });
+    const source = {
+      id: "captured-prior-order",
+      patientId: "merged-patient",
+      visitId: "request-visit",
+      resultVisitId: "capture-visit",
+      name: "Prior requested CBC",
+      category: "laboratory",
+      instructions: "Original request instructions",
+      status: "resulted",
+      result: { text: "Saved in capture visit\nHb 12.5" },
+      createdAt: "2026-09-18T08:10:00Z",
+      visitDate: "2026-09-18",
+      version: 2,
+    };
+    const rows = [
+      {
+        ...source,
+        id: "same-visit",
+        visitId: "capture-visit",
+        name: "Same visit request",
+      },
+      {
+        ...source,
+        id: "other-capture",
+        resultVisitId: "v1",
+        name: "Other visit result",
+      },
+      {
+        ...source,
+        id: "pending-order",
+        status: "ordered",
+        name: "Pending order",
+      },
+      {
+        ...source,
+        id: "cancelled-order",
+        status: "cancelled",
+        name: "Cancelled order",
+      },
+      {
+        ...source,
+        id: "legacy-order",
+        resultVisitId: "",
+        name: "Legacy source visit result",
+      },
+      { ...source, id: "unlinked-order", visitId: "", name: "Unlinked order" },
+      source,
+    ];
+    let failReads = false;
+    const offsets = new Set<number>();
+    await page.route("**/api/v1/staff/test-orders?**", (route) => {
+      if (failReads)
+        return route.fulfill({
+          status: 503,
+          json: { error: { message: "Historical test results unavailable" } },
+        });
+      const query = new URL(route.request().url()).searchParams;
+      const selected = rows.filter(
+        (row) => !query.get("visitId") || row.visitId === query.get("visitId"),
+      );
+      const offset = Number(query.get("offset") || 0);
+      offsets.add(offset);
+      return route.fulfill({
+        headers: {
+          "X-Has-More": String(offset + 2 < selected.length),
+          "X-Page-Limit": "2",
+        },
+        json: { data: selected.slice(offset, offset + 2) },
+      });
+    });
+    const attachmentReads: string[] = [];
+    await page.route("**/api/v1/staff/attachments?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const forSource = query.get("testOrderId") === source.id;
+      if (forSource) attachmentReads.push(query.get("patientId") || "");
+      return route.fulfill({
+        json: {
+          data: forSource
+            ? [
+                {
+                  id: "prior-report",
+                  patientId: source.patientId,
+                  testOrderId: source.id,
+                  name: "prior-CBC.pdf",
+                },
+              ]
+            : [],
+        },
+      });
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').focus();
+    await page.keyboard.press("Enter");
+    const testsTab = page
+      .locator(".clinical-workflow-tabs")
+      .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true });
+    await testsTab.focus();
+    await testsTab.press("Enter");
+    await expect(testsTab).toHaveAttribute("aria-pressed", "true");
+    const history = page.getByRole("region", {
+      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      exact: true,
+    });
+    const show = (visitId: string) =>
+      history
+        .locator(`[data-visit-id="${visitId}"]`)
+        .getByRole("button", {
+          name: ar ? "عرض التفاصيل" : "View details",
+          exact: true,
+        })
+        .click();
+    await show("capture-visit");
+    const dialog = page.getByRole("dialog");
+    const results = dialog.getByRole("region", {
+      name: ar ? "نتائج الفحوصات المطلوبة" : "Requested test results",
+      exact: true,
+    });
+    await expect(results).toBeVisible();
+    await expect(results.locator("[data-order-id]")).toHaveCount(1);
+    await expect(results).toContainText(source.name);
+    await expect(results).toContainText(source.instructions);
+    await expect(results).toContainText(
+      ar ? "زيارة 18/09/2026" : "Visit 18/09/2026",
+    );
+    await results.locator("summary").click();
+    await expect(
+      results.getByText("Saved in capture visit\nHb 12.5", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      results.getByText("prior-CBC.pdf", { exact: true }),
+    ).toBeVisible();
+    expect(attachmentReads).toContain("merged-patient");
+    expect(offsets.has(6)).toBe(true);
+    await expect(
+      dialog.getByRole("region", {
+        name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+        exact: true,
+      }),
+    ).toContainText("Same visit request");
+    await expect(results.locator("form, input, textarea, select")).toHaveCount(
+      0,
+    );
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(
+        await results.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await dialog.screenshot({
+        path: test
+          .info()
+          .outputPath(`historical-captured-results-${lang}-${width}.png`),
+      });
+    }
+    await page.keyboard.press("Escape");
+    await show("empty-visit");
+    const emptyText = ar
+      ? "لا توجد نتائج لفحوصات مطلوبة من زيارات سابقة مسجلة في هذه الزيارة."
+      : "No results from tests requested in previous visits were recorded in this visit.";
+    await expect(results.getByText(emptyText, { exact: true })).toBeVisible();
+    await expect(results.locator("[data-order-id]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    failReads = true;
+    await show("capture-visit");
+    await expect(results.getByRole("alert")).toContainText(
+      "Historical test results unavailable",
+    );
+    await expect(results.getByText(emptyText, { exact: true })).toHaveCount(0);
+    failReads = false;
+    await results
+      .getByRole("button", {
+        name: ar ? "إعادة المحاولة" : "Retry",
+        exact: true,
+      })
+      .click();
+    await expect(results.locator("[data-order-id]")).toHaveCount(1);
+    expect(f.writes).toEqual([]);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} previous prescription visit details display its saved requested tests`, async ({
     page,
   }) => {
@@ -2324,7 +2518,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(resultsDialog).toBeVisible();
     await expect(resultsDialog).toHaveClass(/clinical-history-test-dialog/);
     const requested = resultsDialog.getByRole("region", {
-      name: ar ? "فحوصات مطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
       exact: true,
     });
     await expect(
@@ -2372,7 +2566,7 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
     await expect(resultsDialog.locator(".external-result-card")).toHaveCount(2);
     const externalSection = resultsDialog.getByRole("region", {
-      name: ar ? "فحوصات خارجية" : "External tests",
+      name: ar ? "نتائج الفحوصات الخارجية" : "External test results",
       exact: true,
     });
     await expect(externalSection.locator(".visit-result-name > h4")).toHaveText(
@@ -7530,7 +7724,7 @@ for (const lang of ["ar", "en"] as const)
       ar ? "بيانات الزيارة السابقة" : "Previous visit data",
     );
     const requested = dialog.getByRole("region", {
-      name: ar ? "فحوصات مطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
       exact: true,
     });
     const testStrip = requested.locator(".clinical-history-test-request");
@@ -8013,6 +8207,8 @@ for (const width of [390, 1440])
         .getByRole("button", { name: "عرض التفاصيل", exact: true })
         .click();
       const dialog = page.getByRole("dialog");
+      await expect(dialog.locator(".modal-title-icon")).toBeVisible();
+      await expect(dialog.locator(".modal-title-icon svg")).toBeVisible();
       if (tab === "الفحوصات") {
         await dialog.screenshot({
           path: testInfo.outputPath("historical-test-collapsed.png"),
@@ -8568,7 +8764,7 @@ for (const lang of ["ar", "en"] as const)
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Previous test instructions");
     const requested = dialog.getByRole("region", {
-      name: ar ? "فحوصات مطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
       exact: true,
     });
     await expect(requested.locator("dd")).toHaveText([
@@ -8579,12 +8775,14 @@ for (const lang of ["ar", "en"] as const)
     await expect(requested.locator("details, summary, button")).toHaveCount(0);
     await expect(dialog).not.toContainText("Previous test result");
     const external = dialog.getByRole("region", {
-      name: ar ? "فحوصات خارجية" : "External tests",
+      name: ar ? "نتائج الفحوصات الخارجية" : "External test results",
       exact: true,
     });
     const card = external.locator(".external-result-card");
     const heading = card.locator(".visit-result-heading");
-    await expect(heading.locator(".visit-result-symbol")).toHaveText("<");
+    await expect(heading.locator(".visit-result-symbol")).toHaveText(
+      ar ? "<" : ">",
+    );
     for (const value of [
       "Previous external test",
       ar ? "معمل" : "Laboratory",
@@ -8742,6 +8940,111 @@ for (const lang of ["ar", "en"] as const)
       await expect(calendar).toHaveCount(0);
       await expect(input).toBeFocused();
       expect(f.writes).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} follow-up create and update keep page and field positions stable while saving at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      const ar = lang === "ar";
+      await page.setViewportSize({ width, height: 720 });
+      const f = await fixture(page, {
+        lang,
+        longContent: true,
+        visitTypes: [
+          {
+            id: "review",
+            nameAr: "متابعة",
+            nameEn: "Review",
+            enabled: true,
+            doctorFollowup: true,
+          },
+        ],
+      });
+      let pendingClinic = 0;
+      let clinicRefreshes = 0;
+      await page.route("**/api/v1/public/clinic", async (route) => {
+        if (!f.writes.length) return route.fallback();
+        pendingClinic++;
+        clinicRefreshes++;
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 550));
+          await route.fallback();
+        } finally {
+          pendingClinic--;
+        }
+      });
+      await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+      await page
+        .locator(".clinical-workflow-tabs")
+        .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
+        .click();
+      const panel = page.locator("#clinical-tab-panel");
+      const notes = panel.locator('[name="followupNotes"]');
+      await panel.locator('[name="followupType"]').selectOption("review");
+      await panel.locator('[name="followupDate"]').fill("2026-10-25");
+      await page.evaluate(() => document.fonts.ready);
+      for (const stage of ["create", "update"] as const) {
+        if (stage === "update")
+          await panel
+            .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+            .click();
+        const text = `${stage}: Follow-up instructions\nKeep these notes after saving`;
+        await notes.fill(text);
+        const save = panel.getByRole("button", {
+          name: ar ? "حفظ" : "Save",
+          exact: true,
+        });
+        await save.scrollIntoViewIfNeeded();
+        await startLayoutSampling(page, {
+          notes: '#clinical-tab-panel [name="followupNotes"]',
+          actions: "#clinical-tab-panel .form-actions",
+        });
+        const readsBeforeSave = clinicRefreshes;
+        await save.click();
+        await expect
+          .poll(() => f.writes.length)
+          .toBe(stage === "create" ? 1 : 2);
+        await expect(
+          panel.getByRole("button", {
+            name: ar ? "تعديل" : "Edit",
+            exact: true,
+          }),
+        ).toBeEnabled();
+        await expect
+          .poll(() => clinicRefreshes)
+          .toBeGreaterThan(readsBeforeSave);
+        await expect.poll(() => pendingClinic).toBe(0);
+        const frames = await finishLayoutSampling(page);
+        await attachLayoutFrames(
+          testInfo,
+          `${stage}-followup-save-layout`,
+          frames,
+        );
+        expect(
+          frames.every((frame) => !!frame.anchors.notes),
+          `${stage}: notes remain displayed`,
+        ).toBe(true);
+        const before = frames[0];
+        expect(
+          Math.max(...frames.map((frame) => Math.abs(frame.y - before.y))),
+          `${stage}: document scroll`,
+        ).toBeLessThanOrEqual(1);
+        for (const anchor of ["notes", "actions"])
+          expect(
+            Math.max(
+              ...frames.map((frame) =>
+                Math.abs(
+                  frame.anchors[anchor]!.top - before.anchors[anchor]!.top,
+                ),
+              ),
+            ),
+            `${stage}: ${anchor} position`,
+          ).toBeLessThanOrEqual(1);
+        await expect(notes).toHaveValue(text);
+      }
+      expect(f.runtimeErrors).toEqual([]);
     });
 
 for (const lang of ["ar", "en"] as const)
@@ -10429,6 +10732,7 @@ for (const lang of ["ar", "en"] as const)
     await navigation
       .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
       .click();
+    const orderReadsBeforeDetails = requests.length;
     await history.locator('[data-visit-id="complete-old-4"] button').click();
     await expect(page.getByRole("dialog")).toContainText(
       "First historical test",
@@ -10439,7 +10743,8 @@ for (const lang of ["ar", "en"] as const)
     await expect(page.getByRole("dialog")).not.toContainText(
       "Current test only",
     );
-    expect(requests).toContain("orders:complete-old-4:1");
+    // Capture-visit results can belong to orders requested in another visit.
+    expect(requests.slice(orderReadsBeforeDetails)).toContain("orders:all:2");
     await page.keyboard.press("Escape");
     await navigation
       .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })

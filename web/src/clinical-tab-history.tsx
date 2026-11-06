@@ -352,6 +352,8 @@ export function ClinicalVisitDetails({
   const kinds = clinicalHistoryKinds[tab];
   const visitBased = tab === "visitIntake" || tab === "growth";
   const query = `patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(entry.visitId || "")}`;
+  const historyTestResults =
+    tab === "test" && !!entry.visitId && !inline && !orderedResults;
   // The summary supplies both counted lists; history reads the selected visit.
   // No editor or mutation control is mounted here.
   const records = useResource<Row[]>(
@@ -364,7 +366,7 @@ export function ClinicalVisitDetails({
   );
   const orders = useResource<Row[]>(
     !orderedResults && entry.visitId && tab === "test"
-      ? `/staff/test-orders?${query}&limit=25`
+      ? `/staff/test-orders?${historyTestResults ? `patientId=${encodeURIComponent(patientId)}` : query}&limit=25`
       : null,
     inline ? "append" : "all",
   );
@@ -392,6 +394,20 @@ export function ClinicalVisitDetails({
     : (entry.visitId ? orders.data || [] : entry.orders).filter(
         (order) => !entry.visitId || order.visitId === entry.visitId,
       );
+  // Orders stay linked to the requesting visit; resultVisitId identifies where
+  // their results were captured. Read every page before presenting this group.
+  const previousVisitResults = historyTestResults
+    ? {
+        ...orders,
+        data: (orders.data || []).filter(
+          (order) =>
+            order.status === "resulted" &&
+            !!order.visitId &&
+            order.visitId !== entry.visitId &&
+            order.resultVisitId === entry.visitId,
+        ),
+      }
+    : undefined;
   // The order already renders its current result. Keep result-record metadata
   // for timestamps without repeating that body; retain unmatched records.
   const detailRecords = currentHistoryRecords(allRecords).filter((record) =>
@@ -519,6 +535,7 @@ export function ClinicalVisitDetails({
           orders={allOrders}
           recordsResource={records}
           ordersResource={orderedResults || orders}
+          previousVisitResults={previousVisitResults}
           externalResults={externalResults}
           expandOrderResults={!!orderedResults}
         />

@@ -24,61 +24,6 @@ func TestBackupExportAdmissionUsesDedicatedReadOnlyApplication(t *testing.T) {
 	wantStatus(t, f.request(legacy, "POST", "/api/v1/staff/backups/export", "legacy", `{}`), 200)
 }
 
-func TestManagedRoleChangesDoNotRevokeMessagingButInactiveAccountsAreExcluded(t *testing.T) {
-	f := fixture(t)
-	clinic.New(f.svc.e).Register(f.mux, f.svc.Middleware)
-	owner := f.actor("owner", "staff", []string{"*"})
-	parent := f.actor("parent", "guardian", []string{})
-	if err := EnsureDefaultPolicies(t.Context(), f.db, f.svc.e.Now); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.Exec("INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) SELECT 'parent',id,'now' FROM policies WHERE published=1"); err != nil {
-		t.Fatal(err)
-	}
-	for _, query := range []string{"INSERT INTO patients(id,name,created_at) VALUES('child','Child','now')", "INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('binding','parent','child','parent','owner','now','checked')"} {
-		if _, err := f.db.Exec(query); err != nil {
-			t.Fatal(err)
-		}
-	}
-	role := f.request(owner, "POST", "/api/v1/staff/access-roles", "chat-role", `{"nameAr":"محادثات","levels":{"chat":3}}`)
-	wantStatus(t, role, 200)
-	roleID := data(t, role)["id"].(string)
-	created := f.request(owner, "POST", "/api/v1/staff/users", "chat-worker", `{"portal":"staff","username":"worker","name":"Managed worker","password":"OriginalPassword123!","applicationAccess":{"version":0,"roleId":"`+roleID+`","overrides":{}}}`)
-	wantStatus(t, created, 200)
-	workerID := data(t, created)["user"].(map[string]any)["id"].(string)
-	recipients := f.request(parent, "GET", "/api/v1/guardian/chat/recipients?patientId=child", "", "")
-	wantStatus(t, recipients, 200)
-	if !strings.Contains(recipients.Body.String(), workerID) {
-		t.Fatalf("managed recipient missing %s", recipients.Body.String())
-	}
-	threadBody := core.JSON(map[string]any{"title": "Parent discussion", "patientId": "child", "memberIds": []string{workerID}})
-	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite", threadBody), 200)
-	login := f.request(authClient{}, "POST", "/api/v1/staff/auth/login", "", `{"username":"worker","password":"OriginalPassword123!"}`)
-	wantStatus(t, login, 200)
-	wantStatus(t, f.request(responseClient(t, login), "GET", "/api/v1/staff/chat/recipients?patientId=child", "", ""), 200)
-	if _, err := f.db.Exec("UPDATE users SET permissions='[\"chat.use\"]' WHERE id=?", workerID); err != nil {
-		t.Fatal(err)
-	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/access-roles/"+roleID, "revoke-chat", `{"version":1,"nameAr":"محادثات","levels":{"chat":0}}`), 200)
-	recipients = f.request(parent, "GET", "/api/v1/guardian/chat/recipients?patientId=child", "", "")
-	wantStatus(t, recipients, 200)
-	if !strings.Contains(recipients.Body.String(), workerID) {
-		t.Fatalf("role change revoked intrinsic messaging %s", recipients.Body.String())
-	}
-	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite-again", threadBody), 200)
-	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite", threadBody), 200)
-	if _, err := f.db.Exec("UPDATE users SET active=0 WHERE id=?", workerID); err != nil {
-		t.Fatal(err)
-	}
-	recipients = f.request(parent, "GET", "/api/v1/guardian/chat/recipients?patientId=child", "", "")
-	wantStatus(t, recipients, 200)
-	if strings.Contains(recipients.Body.String(), workerID) {
-		t.Fatalf("inactive recipient leaked %s", recipients.Body.String())
-	}
-	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "inactive-invite", threadBody), 400)
-	wantStatus(t, f.request(parent, "POST", "/api/v1/guardian/chat", "invite", threadBody), 400)
-}
-
 func TestManagedClinicalConsumerCanReadOrdersWithoutResultsAdministration(t *testing.T) {
 	f := fixture(t)
 	clinic.New(f.svc.e).Register(f.mux, f.svc.Middleware)

@@ -61,7 +61,7 @@ func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, err
 	x.Result = json.RawMessage(raw)
 	x.CanonicalPatientNumber = canonicalNumber.String
 	x.AttachmentIDs = []string{}
-	rs, err := q.QueryContext(ctx, `SELECT f.attachment_id FROM external_result_files f JOIN attachments a ON a.id=f.attachment_id WHERE f.external_result_id=? AND a.patient_id=? AND a.record_id IS NULL AND a.test_order_id IS NULL AND a.thread_id IS NULL ORDER BY a.created_at,a.id`, id, x.PatientID)
+	rs, err := q.QueryContext(ctx, `SELECT f.attachment_id FROM external_result_files f JOIN attachments a ON a.id=f.attachment_id WHERE f.external_result_id=? AND a.patient_id=? AND a.record_id IS NULL AND a.test_order_id IS NULL ORDER BY a.created_at,a.id`, id, x.PatientID)
 	if err != nil {
 		return x, err
 	}

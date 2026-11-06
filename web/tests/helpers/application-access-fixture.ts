@@ -38,7 +38,6 @@ Object.assign(edit, {
   payments: ["payments.record"],
   charges: ["payments.record"],
   refunds: ["refunds.approve", "refunds.execute"],
-  chat: ["chat.create"],
   attachments: ["attachments.upload"],
   documents: ["records.print"],
 });

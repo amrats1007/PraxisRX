@@ -8,7 +8,6 @@ import {
   HeartPulse,
   Hospital,
   MapPin,
-  MessageCircle,
   ShieldCheck,
   Sparkles,
   Stethoscope,
@@ -311,13 +310,6 @@ export function Landing({ clinic }: { clinic: Row }) {
               body: arabic
                 ? "اطّلع على السجلات المحفوظة ونتائج الفحوص في مكان واحد."
                 : "View saved records and test results in one place.",
-            },
-            {
-              icon: MessageCircle,
-              title: arabic ? "تواصل آمن" : "Secure communication",
-              body: arabic
-                ? "تواصل مع فريق العيادة من خلال حسابك المتحقق."
-                : "Contact the clinic team through your verified account.",
             },
           ].map((benefit) => (
             <article className="landing-benefit" key={benefit.title}>

@@ -44,7 +44,6 @@ export function resourceScope(path: string | null) {
   if (path.includes("/records") || path.includes("/clinical-profiles"))
     return "records";
   if (path.includes("/attachments")) return "attachments";
-  if (path.includes("/chat")) return "chat";
   if (/\/(charges|payments|refunds|register|financial-summary)/.test(path))
     return "finance";
   if (path.includes("/reports")) return "reports";
@@ -61,7 +60,6 @@ function baseEventScopes(action: string): string[] {
       "identity",
       "data-access",
       "application-access",
-      "chat",
       "attachments",
     ];
   if (action === "notification.policy.update")
@@ -119,7 +117,6 @@ function baseEventScopes(action: string): string[] {
       "finance",
       "attachments",
       "printing",
-      "chat",
       "dashboard",
     ];
   if (action.startsWith("booking_request."))
@@ -154,7 +151,6 @@ function baseEventScopes(action: string): string[] {
       "finance",
       "attachments",
       "printing",
-      "chat",
     ];
   if (action === "reception.queue.changed")
     return ["reception", "followups", "reports"];
@@ -173,7 +169,6 @@ function baseEventScopes(action: string): string[] {
       "finance",
       "appointments",
       "booking-requests",
-      "chat",
       "attachments",
     ];
   if (action === "session.changed")
@@ -189,7 +184,6 @@ function baseEventScopes(action: string): string[] {
       "finance",
       "appointments",
       "booking-requests",
-      "chat",
       "attachments",
       "dashboard",
       "visits",
@@ -218,17 +212,8 @@ function baseEventScopes(action: string): string[] {
     ];
   if (/^(charge|payment|refund|register)\./.test(action))
     return ["reception", "finance", "dashboard", "reports"];
-  if (action === "chat.save_clinical") return ["chat", "records"];
-  if (/^(chat|message)\./.test(action)) return ["chat"];
   if (/^attachment\./.test(action))
-    return [
-      "attachments",
-      "chat",
-      "tests",
-      "external-results",
-      "records",
-      "printing",
-    ];
+    return ["attachments", "tests", "external-results", "records", "printing"];
   if (
     /^(setting|settings|policy|clinic|user|binding|patient|child)\./.test(
       action,

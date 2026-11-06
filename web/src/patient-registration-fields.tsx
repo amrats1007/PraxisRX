@@ -151,7 +151,7 @@ export function PatientRegistrationFields({
         <summary>
           <UsersRound size={18} aria-hidden="true" />
           <span>
-            {ar ? "جهات الاتصال والأسرة" : "Contact persons and family"}
+            {ar ? "جهات الاتصال" : "Contact persons"}
           </span>
           <small className="registration-disclosure-hint">
             {ar ? "اختياري" : "Optional"}

@@ -340,6 +340,62 @@ for (const { lang, width, theme } of [
     await expect(page.locator(".measurement-comparison-panel")).toBeVisible();
     expect(f.writes).toEqual([]);
   });
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} comparison labels use the booked visit day and keep actual attendance separate`, async ({
+    page,
+  }) => {
+    const arrivedAt = "2026-11-02T00:15:00+02:00";
+    const f = await fixture(page, {
+      lang,
+      visits: [
+        {
+          id: "booked",
+          patientId: "p1",
+          bookingDay: "2026-11-01",
+          arrivedAt,
+          observations: { weight: { value: 12, unit: "kg" } },
+        },
+      ],
+    });
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "مقارنة القياسات" : "Compare measurements",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.locator(
+        '.measurement-comparison-grid tr[data-visit-id="booked"] th button',
+      ),
+    ).toHaveText("01/11/2026");
+    const point = page.locator(".measurement-comparison-chart circle").last();
+    await expect(point).toHaveAttribute("aria-label", /01\/11\/2026/);
+    await point.focus();
+    const hint = page.getByRole("tooltip");
+    await expect(hint.locator(".comparison-visit-date")).toHaveText(
+      "01/11/2026",
+    );
+    await expect(hint.locator("time")).toHaveAttribute("datetime", arrivedAt);
+    await expect(hint).toContainText(lang === "ar" ? "الحضور:" : "Arrival:");
+    expect(f.writes).toEqual([]);
+  });
+
+test("chart hints close when the mouse leaves a selected point without moving focus", async ({
+  page,
+}) => {
+  await fixture(page, { count: 3 });
+  await open(page);
+  const point = page.locator(".measurement-comparison-chart circle").first();
+  await point.click();
+  const hint = page.getByRole("tooltip");
+  await expect(hint).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
+  await expect(point).toBeFocused();
+  await point.hover();
+  await expect(hint).toBeVisible();
+});
+
 test("drawer is closed until requested, loads each page once and preserves the same form draft", async ({
   page,
 }) => {

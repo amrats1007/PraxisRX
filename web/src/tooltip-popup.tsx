@@ -8,7 +8,6 @@ export function TooltipPopup({
   text,
   lang,
   onClose,
-  onEnter,
   onLeave,
 }: {
   id: string;
@@ -16,7 +15,6 @@ export function TooltipPopup({
   text: string;
   lang: string;
   onClose: () => void;
-  onEnter: () => void;
   onLeave: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -102,8 +100,9 @@ export function TooltipPopup({
       className="system-tooltip-surface system-tooltip-popup"
       dir={lang === "ar" ? "rtl" : "ltr"}
       style={{ ...position, visibility: position ? "visible" : "hidden" }}
-      onPointerEnter={onEnter}
-      onPointerLeave={onLeave}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") onLeave();
+      }}
     >
       <div className="system-tooltip-content" tabIndex={0}>
         <bdi dir="auto">{text}</bdi>

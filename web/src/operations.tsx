@@ -746,9 +746,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                 </dl>
                 <h3 className="patient-contacts-title">
                   <Users size={21} aria-hidden="true" />
-                  {lang === "ar"
-                    ? "جهات الاتصال والاسرة"
-                    : "Contacts and family"}
+                  {lang === "ar" ? "جهات الاتصال" : "Contacts"}
                 </h3>
                 <div className="patient-contacts">
                   {patientContacts.length > 0 && (
@@ -757,8 +755,8 @@ export function Patients({ clinic }: { clinic: Row }) {
                       rows={patientContacts}
                       scrollLabel={
                         lang === "ar"
-                          ? "جهات الاتصال والاسرة"
-                          : "Contacts and family"
+                          ? "جهات الاتصال"
+                          : "Contacts"
                       }
                       columns={[
                         {

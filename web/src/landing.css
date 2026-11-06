@@ -464,7 +464,7 @@ html[data-theme="dark"] .landing {
 }
 .landing-benefit-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 .landing-benefit {
@@ -486,10 +486,6 @@ html[data-theme="dark"] .landing {
 .landing-benefit:nth-child(2) .landing-benefit-icon {
   color: var(--landing-warm-text);
   background: var(--landing-warm);
-}
-.landing-benefit:nth-child(3) .landing-benefit-icon {
-  color: var(--landing-lilac-text);
-  background: var(--landing-lilac);
 }
 .landing-benefit h3 {
   margin: 0;

@@ -4,7 +4,6 @@ import {
   CalendarDays,
   FileText,
   FlaskConical,
-  MessageSquare,
   UserRound,
   UsersRound,
   Wallet,
@@ -28,8 +27,8 @@ export function PatientFileOverview({
     details: {
       icon: UserRound,
       copy: [
-        "بيانات الهوية والتواصل وجهات الاتصال والأسرة.",
-        "Identity, contact details and family contacts.",
+        "بيانات الهوية والتواصل وجهات الاتصال.",
+        "Identity and contacts.",
       ],
       action: ["البيانات الأساسية", "Basic details"],
     },
@@ -64,14 +63,6 @@ export function PatientFileOverview({
         "Charges, payments and available credit.",
       ],
       action: ["عرض حساب المريض", "View patient account"],
-    },
-    messages: {
-      icon: MessageSquare,
-      copy: [
-        "المحادثات المحفوظة المرتبطة بالمريض.",
-        "Saved conversations linked to this patient.",
-      ],
-      action: ["عرض المحادثات", "View conversations"],
     },
     family: {
       icon: UsersRound,

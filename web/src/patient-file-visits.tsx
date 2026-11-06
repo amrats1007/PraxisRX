@@ -9,17 +9,12 @@ import {
 import type { Row } from "./api";
 import { State, useApp, useResource } from "./ui";
 import { fileDate } from "./patient-file-date";
+import { visitDateValue } from "./visit-date";
 import { hasPermission } from "./workspace-model";
 import { PatientVisitEventTimeline } from "./patient-visit-event-timeline";
 
 export function fileVisitDate(visit: Row, lang: string) {
-  if (visit.kind === "appointment")
-    return fileDate(
-      visit.bookingDay
-        ? `${visit.bookingDay}T12:00:00Z`
-        : visit.startAt || visit.createdAt,
-    );
-  return fileDate(visit.arrivedAt || visit.createdAt || visit.slotAt);
+  return fileDate(visitDateValue(visit));
 }
 
 export function PatientFileVisits({

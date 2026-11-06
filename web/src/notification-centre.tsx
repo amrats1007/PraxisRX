@@ -11,7 +11,6 @@ import {
   ChevronRight,
   ClipboardList,
   FlaskConical,
-  MessageSquare,
   Settings2,
   UsersRound,
   WalletCards,
@@ -31,7 +30,6 @@ function notificationIcon(action: string) {
   if (/^(clinic|settings?|application|holiday|policy)\./.test(action))
     return Settings2;
   if (/^(test|result|external)[._]/.test(action)) return FlaskConical;
-  if (/^(chat|message)\./.test(action)) return MessageSquare;
   if (/^(patient|child|binding)\./.test(action)) return UsersRound;
   if (/^appointment\./.test(action)) return CalendarDays;
   if (/^(payment|refund|charge|transfer)\./.test(action)) return WalletCards;

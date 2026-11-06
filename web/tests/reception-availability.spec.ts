@@ -38,7 +38,7 @@ test("reception navigation has home, the desk and patient applications", () => {
       resolveWorkspaceLocation(assistant, { surface: "work", page }),
     ).toEqual({
       surface: "work",
-      page: page === "chat" ? "reception" : "dashboard",
+      page: "dashboard",
     });
 });
 
@@ -93,13 +93,8 @@ for (const [lang, width] of [
     });
     for (const pageName of removedPages) {
       await page.goto(`/staff/${pageName}`, { waitUntil: "domcontentloaded" });
-      const legacyDesk = pageName === "chat";
-      await expect(page).toHaveURL(
-        legacyDesk ? /\/staff\/reception$/ : /\/staff\/dashboard$/,
-      );
-      await expect(
-        page.locator(legacyDesk ? ".reception-desk" : ".reception-home"),
-      ).toBeVisible();
+      await expect(page).toHaveURL(/\/staff\/dashboard$/);
+      await expect(page.locator(".reception-home")).toBeVisible();
     }
     expect(
       fixture.requests.filter((path) =>

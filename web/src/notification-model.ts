@@ -158,8 +158,6 @@ export function notificationTitle(
     appointment: ["تحديث موعد", "Appointment updated"],
     record: ["تحديث سجل طبي", "Medical record updated"],
     test: ["تحديث فحص", "Test updated"],
-    chat: ["رسالة أو محادثة جديدة", "New conversation activity"],
-    message: ["رسالة جديدة", "New message"],
     payment: ["تحديث دفع", "Payment updated"],
     transfer: ["تحديث تحويل", "Transfer updated"],
     refund: ["تحديث استرداد", "Refund updated"],

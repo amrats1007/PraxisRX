@@ -213,8 +213,8 @@
   margin-top: 10px;
 }
 .reception-home-room-patient[data-priority="urgent"] {
-  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
-  border-color: color-mix(in srgb, var(--danger) 24%, var(--border));
+  background: var(--danger-soft);
+  border-inline-start: 3px solid var(--danger);
 }
 .reception-home-room-patient > div {
   flex: 1;

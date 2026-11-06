@@ -23,9 +23,6 @@ func guardianFeatureEnabled(user core.Actor, features ...string) bool {
 		return true
 	}
 	for _, feature := range features {
-		if feature == "guardian-chat" && core.MessagingAvailable(user) {
-			return true
-		}
 		if user.ApplicationLevels[feature] == 1 {
 			return true
 		}
@@ -42,7 +39,7 @@ func guardianEventAllowed(user core.Actor, action string) bool {
 	prefix, _, _ := strings.Cut(action, ".")
 	switch prefix {
 	case "patient", "binding":
-		return guardianFeatureEnabled(user, "guardian-children", "guardian-appointments", "guardian-records", "guardian-payments", "guardian-chat")
+		return guardianFeatureEnabled(user, "guardian-children", "guardian-appointments", "guardian-records", "guardian-payments")
 	case "child":
 		return guardianFeatureEnabled(user, "guardian-children")
 	case "record", "clinical", "test", "external", "vaccine", "vaccination", "profile":
@@ -56,10 +53,8 @@ func guardianEventAllowed(user core.Actor, action string) bool {
 		return guardianFeatureEnabled(user, "guardian-appointments")
 	case "payment", "charge", "refund", "register":
 		return guardianFeatureEnabled(user, "guardian-payments")
-	case "chat", "message":
-		return guardianFeatureEnabled(user, "guardian-chat")
 	case "attachment":
-		return guardianFeatureEnabled(user, "guardian-records", "guardian-payments", "guardian-chat")
+		return guardianFeatureEnabled(user, "guardian-records", "guardian-payments")
 	case "print", "template":
 		return guardianFeatureEnabled(user, "guardian-documents")
 	}

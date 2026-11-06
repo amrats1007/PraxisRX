@@ -5,7 +5,6 @@ import {
   ClipboardList,
   FileHeart,
   HeartHandshake,
-  MessageCircle,
   Stethoscope,
   type LucideIcon,
 } from "lucide-react";
@@ -67,11 +66,11 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
           tips: ar
             ? [
                 "راجع ما أتيح لك من سجل المريض ونتائج الفحوصات.",
-                "تابع طلبات الحجز ورسائل العيادة من البوابة.",
+                "تابع طلبات الحجز من البوابة.",
               ]
             : [
                 "Review the records and test results shared with you.",
-                "Follow booking requests and clinic messages in the portal.",
+                "Follow booking requests in the portal.",
               ],
         },
       ]
@@ -109,20 +108,14 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
               ],
         },
         {
-          icon: MessageCircle,
+          icon: CalendarDays,
           title: ar ? "متابعة متصلة" : "Connected follow-up",
           description: ar
             ? "أكمل التنسيق بعد انتهاء الزيارة."
             : "Keep coordinating beyond the visit.",
           tips: ar
-            ? [
-                "راجع طلبات المتابعة والحجز المتاحة لحسابك.",
-                "استخدم محادثات العيادة للتنسيق مع الفريق وفق صلاحياتك.",
-              ]
-            : [
-                "Review the follow-up and booking requests available to you.",
-                "Use clinic conversations to coordinate within your permissions.",
-              ],
+            ? ["راجع طلبات المتابعة والحجز المتاحة لحسابك."]
+            : ["Review the follow-up and booking requests available to you."],
         },
       ];
 

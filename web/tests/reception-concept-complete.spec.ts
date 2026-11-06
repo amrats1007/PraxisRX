@@ -206,17 +206,6 @@ async function conceptFixture(
     source: "phone",
     notes: "",
   };
-  const thread = {
-    id: "thread1",
-    patientId: "p1",
-    guardianId: "g1",
-    title: "محادثة أسرة سليم أحمد",
-    members: [
-      { id: "reception-1", name: "Reception colleague", portal: "staff" },
-      { id: "g1", name: "أحمد سليم", portal: "guardian" },
-    ],
-  };
-  const messages: any[] = [];
   const calls: {
     path: string;
     method: string;
@@ -379,19 +368,7 @@ async function conceptFixture(
         },
         payment: readiness.payment,
       };
-    else if (path === "/staff/chat") data = [thread];
-    else if (path === "/staff/chat/thread1") data = thread;
-    else if (path === "/staff/chat/thread1/messages") {
-      if (method === "POST") {
-        messages.push({
-          id: "message1",
-          actorId: "reception-1",
-          body: body.body,
-          createdAt: "2026-10-13T06:00:00Z",
-        });
-        data = { id: "message1", patientId: "p1", guardianId: "g1" };
-      } else data = messages;
-    } else if (path === "/staff/register")
+    else if (path === "/staff/register")
       data = { id: "register1", status: "open" };
     else if (path === "/staff/financial-summary")
       data = {

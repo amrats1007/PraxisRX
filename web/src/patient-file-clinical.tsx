@@ -109,6 +109,7 @@ export function PatientFileClinical({
               patient?.patientNumber || visits.data?.[0]?.patientNumber
             }
             readOnly
+            showStatus={false}
           />
         </PatientFilePanel>
       )}

@@ -1,11 +1,11 @@
 # PraxisRX installation acceptance
 
-The 2026-10-07 user requirements supersede the rc.1 mandatory Pro/build, NTFS, distinct-device and BitLocker policy. Use the automatic Arabic installer described in [Arabic instructions](INSTALLATION-AR.md) and [deployment](deployment.md). Windows 10/11 editions/builds are not pinned; x86 and x64 packages are distinct.
+Use the automatic Arabic installer described in [Arabic instructions](INSTALLATION-AR.md) and [deployment](deployment.md). Windows 10/11 editions/builds are not pinned; x86 and x64 packages are distinct. NTFS, separate physical disks and BitLocker are optional.
 
 ## Installation record
 
 | Input | Actual value/evidence |
-| --- | --- |
+| -------------------------------------------------------- | -------------------------------------- |
 | Host, installer, physician, date | Pending |
 | Windows 10/11 and x86/x64 architecture | Pending |
 | Dedicated computer or everyday computer | Pending |
@@ -36,7 +36,7 @@ The installer does not format drives, activate disk encryption, fabricate clinic
 Record status, operator, Cairo date/time and private evidence for applicable rows. Physical Windows 10/11 installation, UAC, real non-ACL volumes and cold boot require actual hardware checks; policy unit tests are not that evidence.
 
 | Check | Expected outcome | Status |
-| --- | --- | --- |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | Setup and modes | Correct x86/x64 installer, real clinic setup, service available on chosen ordinary/dedicated computer; local-only stays loopback; LAN host/client PraxisRX link works | Unverified |
 | Chosen storage | Both selected folders available/writable and non-overlapping; no NTFS/distinct-disk requirement; ACL/size limits understood | Unverified |
 | Optional encryption | Off does not block operation; on verifies existing full/active BitLocker protection | Unverified or Not applicable |
@@ -53,12 +53,12 @@ Live SQLite/WAL are plaintext unless the chosen storage provides disk encryption
 ## Acceptance decision
 
 | Decision | Record |
-| --- | --- |
+| ------------------------------------------------------- | ------- |
 | Applicable checks and chosen optional settings recorded | Pending |
 | Failures/remediation and retest | Pending |
 | Recovery custody and replacement-host recovery verified | Pending |
 | Physician/installer approval and production start date | Pending |
 
-## Earlier evidence
+## Build evidence
 
-The rc.1 package and earlier browser-journey/benchmark results in VERIFICATION.md are historical evidence for preceding sources/artifacts. Their old mandatory storage/OS acceptance rules are superseded. Current release checks and artifact hashes must be read from the new release manifests and latest verification entry.
+Record the selected build's release manifest and checksums alongside this worksheet. Source checks and package verification apply to the exact artifacts examined; physical installation acceptance remains specific to the target computer.

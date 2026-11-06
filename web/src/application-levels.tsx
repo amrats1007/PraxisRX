@@ -125,9 +125,7 @@ export function ApplicationLevelMatrix({
   const ar = lang === "ar";
   const [search, setSearch] = useState("");
   const effective = { ...inherited, ...levels };
-  const permissionApplications = applications.filter(
-    (app) => app.id !== "chat" && app.id !== "guardian-chat",
-  );
+  const permissionApplications = applications;
   const selected = permissionApplications.filter(
     (app) => effective[app.id] > 0,
   ).length;

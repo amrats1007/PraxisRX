@@ -16,8 +16,6 @@ export type ReceptionCommandStage =
   | "patient.create"
   | "patient.update"
   | "patient.merge"
-  | "chat.create"
-  | "chat.message"
   | "appointment.book"
   | "appointment.update"
   | "appointment.cancel"
@@ -59,8 +57,6 @@ export function receptionCommandPermissions(
     "patient.create": c.registryCreate,
     "patient.update": c.registryWrite && c.registryRead,
     "patient.merge": c.merge && c.registryRead,
-    "chat.create": can("chat.create") && c.registryRead,
-    "chat.message": can("chat.create"),
     "appointment.book": c.bookingCreate,
     "appointment.update": can("appointments.manage"),
     "appointment.cancel": c.bookingDelete,
@@ -151,7 +147,6 @@ export function sanitizeReceptionDrafts(
   }
   const c = receptionCapabilities(actor);
   const commands = receptionCommandPermissions(actor);
-  const messaging = hasOperation(actor, "chat.create");
   const sections: Record<string, boolean> = {
     patient: commands["patient.create"],
     patientEdit: commands["patient.update"],
@@ -165,10 +160,6 @@ export function sanitizeReceptionDrafts(
     mergeSelection: commands["patient.merge"],
     mergeFields: commands["patient.merge"],
     mergeReview: commands["patient.merge"],
-    familySelection: c.messaging && c.registryRead,
-    familyThread: messaging,
-    messageCreate: commands["chat.create"],
-    messageDraft: messaging,
     requestApproval: commands["booking_request.approve"],
     requestDisposition: c.review || c.bookingDelete,
     arrival: commands["visit.arrive"],
@@ -207,32 +198,7 @@ export function sanitizeReceptionDrafts(
     c.captureResults ||
     c.uploadAttachments;
   for (const [key, draft] of Object.entries(ref.current)) {
-    // Unified chat is shared by both portals. Retaining an uncertain operation
-    // preserves its identity; the server still rechecks its patient and audience.
-    const creation = draft.attempts["chat.create"];
-    const unifiedCreation =
-      messaging &&
-      key === `unified-chat:create:${actor.portal}:${actor.id}` &&
-      creation?.path === `/${actor.portal}/chat` &&
-      creation.method === "POST" &&
-      (actor.portal === "guardian"
-        ? typeof creation.body.patientId === "string" &&
-          !!creation.body.patientId &&
-          (!creation.body.guardianId || creation.body.guardianId === actor.id)
-        : commands["chat.create"] ||
-          (!creation.body.patientId && !creation.body.guardianId));
-    const draftCommands = {
-      ...commands,
-      "chat.create": commands["chat.create"] || unifiedCreation,
-      "chat.message": messaging,
-    };
-    const retainMessaging =
-      messaging &&
-      (!!draft.sections.messageDraft ||
-        !!draft.sections.familyThread ||
-        !!draft.attempts["chat.message"] ||
-        unifiedCreation);
-    if (!retainContext && !retainMessaging) {
+    if (!retainContext) {
       delete ref.current[key];
       continue;
     }
@@ -243,8 +209,8 @@ export function sanitizeReceptionDrafts(
     // Unknown/combined stages fail closed; completion never grants payload rights.
     for (const stage of Object.keys(draft.attempts))
       if (
-        !Object.hasOwn(draftCommands, stage) ||
-        !draftCommands[stage as ReceptionCommandStage] ||
+        !Object.hasOwn(commands, stage) ||
+        !commands[stage as ReceptionCommandStage] ||
         (!(c.intake || c.clinicalRead) &&
           stage !== "visit.intake.manual" &&
           /^visit\./.test(stage) &&
@@ -268,19 +234,15 @@ export function sanitizeReceptionDrafts(
       }
     draft.context = Object.fromEntries(
       Object.entries(draft.context).filter(([name]) =>
-        (retainContext
-          ? [
-              "patientId",
-              "canonicalPatientId",
-              "patientName",
-              "visitId",
-              "appointmentId",
-              "requestId",
-              "threadId",
-              "guardianId",
-            ]
-          : ["patientId", "threadId", "guardianId"]
-        ).includes(name),
+        [
+          "patientId",
+          "canonicalPatientId",
+          "patientName",
+          "visitId",
+          "appointmentId",
+          "requestId",
+          "guardianId",
+        ].includes(name),
       ),
     );
     // completedStages/versions contain only completion identifiers/version numbers,

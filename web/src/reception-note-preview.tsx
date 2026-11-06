@@ -19,25 +19,9 @@ export function ReceptionNotePreview({
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number }>();
-  const cancelClose = () => clearTimeout(closing.current);
-  const show = () => {
-    cancelClose();
-    setOpen(true);
-  };
-  const leave = () => {
-    cancelClose();
-    closing.current = setTimeout(() => {
-      if (
-        document.activeElement !== trigger.current &&
-        !panel.current?.contains(document.activeElement)
-      )
-        setOpen(false);
-    }, 140);
-  };
-  useEffect(() => () => cancelClose(), []);
+  const show = () => setOpen(true);
   useLayoutEffect(() => {
     if (!open || !trigger.current || !panel.current) return;
     const anchor = trigger.current.getBoundingClientRect();
@@ -83,17 +67,20 @@ export function ReceptionNotePreview({
         return;
       setOpen(false);
     };
+    const leaveWindow = () => setOpen(false);
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside);
     document.addEventListener("keydown", escape, true);
     document.addEventListener("scroll", move, true);
     window.addEventListener("resize", move);
+    window.addEventListener("blur", leaveWindow);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", escape, true);
       document.removeEventListener("scroll", move, true);
       window.removeEventListener("resize", move);
+      window.removeEventListener("blur", leaveWindow);
     };
   }, [open]);
   return (
@@ -107,7 +94,13 @@ export function ReceptionNotePreview({
         onPointerEnter={(event) => {
           if (event.pointerType === "mouse") show();
         }}
-        onPointerLeave={leave}
+        onPointerLeave={(event) => {
+          if (
+            event.pointerType === "mouse" &&
+            !panel.current?.contains(document.activeElement)
+          )
+            setOpen(false);
+        }}
         onFocus={show}
         onClick={show}
         onKeyDown={(event) => {
@@ -133,8 +126,9 @@ export function ReceptionNotePreview({
             className="reception-note-tooltip system-tooltip-surface"
             dir={lang === "ar" ? "rtl" : "ltr"}
             style={{ ...position, visibility: position ? "visible" : "hidden" }}
-            onPointerEnter={cancelClose}
-            onPointerLeave={leave}
+            onPointerLeave={(event) => {
+              if (event.pointerType === "mouse") setOpen(false);
+            }}
           >
             <div
               className="reception-note-tooltip-text system-tooltip-content"

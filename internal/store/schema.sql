@@ -51,11 +51,7 @@ CREATE INDEX IF NOT EXISTS allocation_charge ON payment_allocations(charge_id,cr
 CREATE TABLE IF NOT EXISTS refunds(id TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), visit_id TEXT REFERENCES visits(id), request_group_id TEXT, amount_minor INTEGER NOT NULL CHECK(amount_minor>0), reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'requested', requested_by TEXT NOT NULL, approved_by TEXT, approved_at TEXT, executed_by TEXT, executed_at TEXT, reference TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS register_sessions(id TEXT PRIMARY KEY, opened_by TEXT NOT NULL, opening_minor INTEGER NOT NULL CHECK(opening_minor>=0), opened_at TEXT NOT NULL, closed_by TEXT, closed_at TEXT, counted_minor INTEGER, reason TEXT NOT NULL DEFAULT '');
 CREATE UNIQUE INDEX IF NOT EXISTS single_register ON register_sessions((1)) WHERE closed_at IS NULL;
-CREATE TABLE IF NOT EXISTS chat_threads(id TEXT PRIMARY KEY, title TEXT NOT NULL, guardian_id TEXT REFERENCES users(id), patient_id TEXT REFERENCES patients(id), created_by TEXT NOT NULL, created_at TEXT NOT NULL, destination_kind TEXT NOT NULL DEFAULT 'private', destination_role_id TEXT NOT NULL DEFAULT '', destination_name_ar TEXT NOT NULL DEFAULT '', destination_name_en TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS chat_members(thread_id TEXT NOT NULL REFERENCES chat_threads(id), user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY(thread_id,user_id));
-CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES chat_threads(id), actor_id TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL, created_at TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS chat_reads(thread_id TEXT NOT NULL REFERENCES chat_threads(id),user_id TEXT NOT NULL REFERENCES users(id),last_read_sequence INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(thread_id,user_id));
-CREATE TABLE IF NOT EXISTS attachments(id TEXT PRIMARY KEY, patient_id TEXT REFERENCES patients(id), record_id TEXT REFERENCES records(id), test_order_id TEXT REFERENCES test_orders(id), thread_id TEXT REFERENCES chat_threads(id), uploaded_by TEXT NOT NULL, name TEXT NOT NULL, media_type TEXT NOT NULL, size INTEGER NOT NULL, blob_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS attachments(id TEXT PRIMARY KEY, patient_id TEXT REFERENCES patients(id), record_id TEXT REFERENCES records(id), test_order_id TEXT REFERENCES test_orders(id), uploaded_by TEXT NOT NULL, name TEXT NOT NULL, media_type TEXT NOT NULL, size INTEGER NOT NULL, blob_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS public_assets(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind='logo'),media_type TEXT NOT NULL,blob_key TEXT NOT NULL UNIQUE,hash TEXT NOT NULL,actor_id TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS print_paper_assets(id TEXT PRIMARY KEY,media_type TEXT NOT NULL,blob_key TEXT NOT NULL UNIQUE,hash TEXT NOT NULL,actor_id TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS print_templates(id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', tested_at TEXT, tested_by TEXT, test_reason TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
@@ -104,7 +100,6 @@ CREATE INDEX IF NOT EXISTS stock_product_movements ON stock_movements(product_id
 CREATE INDEX IF NOT EXISTS attachment_patient ON attachments(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS attachment_record ON attachments(record_id);
 CREATE INDEX IF NOT EXISTS attachment_order ON attachments(test_order_id);
-CREATE INDEX IF NOT EXISTS message_thread ON messages(thread_id,created_at);
 CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS record_visit ON records(visit_id);
 CREATE INDEX IF NOT EXISTS record_source ON records(source_id);

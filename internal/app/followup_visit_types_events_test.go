@@ -16,7 +16,7 @@ func TestVisitTypeChangesRefreshDoctorCatalogWithoutSettingsAccess(t *testing.T)
 		}
 	}
 	for _, user := range []core.Actor{
-		{ID: "unrelated", Portal: "staff", Permissions: []string{"chat.use"}},
+		{ID: "unrelated", Portal: "staff", Permissions: []string{"templates.read"}},
 		{ID: "guardian", Portal: "guardian", Permissions: []string{}},
 	} {
 		_, visible, err := a.projectEvent(t.Context(), user, "admin", Event{ID: "catalog-event", Action: "settings.update", Resource: "schedule"})

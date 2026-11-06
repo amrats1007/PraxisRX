@@ -26,10 +26,6 @@ export function guardianPageDescription(page: string, lang: Lang) {
       "تابع الرسوم والمدفوعات والرصيد وطلبات الاسترداد لكل مريض.",
       "Review each patient’s charges, payments, balance and refund requests.",
     ],
-    chat: [
-      "تواصل مع فريق العيادة في محادثات مرتبطة برعاية المريض.",
-      "Talk with the clinic team in conversations linked to your patient’s care.",
-    ],
   };
   return copy[page]?.[lang === "ar" ? 0 : 1];
 }

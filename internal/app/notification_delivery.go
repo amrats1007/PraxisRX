@@ -34,10 +34,6 @@ func notificationApplicationSQL(user core.Actor) string {
 }
 
 func (a *App) projectNotification(ctx context.Context, user core.Actor, source notificationSource) (Event, bool, error) {
-	if source.Action == "chat.read" {
-		// Read acknowledgements only invalidate this reader's open clients.
-		return source.Event, false, nil
-	}
 	return a.projectEventWithApplications(ctx, user, source.Actor, source.Event, &source.Applications)
 }
 

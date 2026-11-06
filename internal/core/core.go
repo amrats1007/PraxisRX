@@ -36,9 +36,6 @@ func (a Actor) Can(p string) bool {
 	if a.Restricted {
 		return false
 	}
-	if (p == "chat.use" || p == "chat.create") && MessagingAvailable(a) {
-		return true
-	}
 	return a.HasAssignedPermission(p)
 }
 

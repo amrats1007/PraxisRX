@@ -147,7 +147,7 @@ func TestHolidayPreviewCountsBookingsThatCrossIntoTheHoliday(t *testing.T) {
 
 func TestHolidayAvailabilityRechecksCurrentStaffReadAuthority(t *testing.T) {
 	h := setup(t)
-	if _, err := h.db.Exec(`UPDATE users SET permissions='["chat.use"]' WHERE id='s'`); err != nil {
+	if _, err := h.db.Exec(`UPDATE users SET permissions='["payments.read"]' WHERE id='s'`); err != nil {
 		t.Fatal(err)
 	}
 	code, out := h.call("staff", "GET", "holidays/availability?from=2026-10-07&to=2026-10-07&action=receptionBooking", "", "")

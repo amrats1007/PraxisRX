@@ -208,6 +208,37 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} reception results retain the canonical visit date supplied without visit-read permission`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang, ["results.capture"]);
+    for (const order of f.orders.filter((row) => row.visitId === "prior-a"))
+      Object.assign(order, {
+        visitDate: "2026-11-01",
+        visitTime: "2026-11-01T23:30:00+02:00",
+      });
+    Object.assign(
+      f.orders.find((row) => row.visitId === "prior-b"),
+      { visitDate: "2026-11-01", visitTime: "2026-11-02T00:15:00+02:00" },
+    );
+    await page.evaluate(() => (window as any).reloadTests());
+    await expect(
+      page
+        .locator('[data-result-visit-id="prior-a"] .visit-result-name > h4')
+        .first(),
+    ).toHaveText(`${lang === "ar" ? "زيارة" : "Visit"} 01/11/2026`);
+    await expect(page.locator("[data-result-visit-id]")).toHaveCount(2);
+    expect(
+      await page
+        .locator("[data-result-visit-id]")
+        .evaluateAll((groups) =>
+          groups.map((group) => group.getAttribute("data-result-visit-id")),
+        ),
+    ).toEqual(["prior-b", "prior-a"]);
+    expect(f.writes).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} reception external capture saves selected reports and cancels unsaved inputs like the doctor form`, async ({
     page,
   }) => {

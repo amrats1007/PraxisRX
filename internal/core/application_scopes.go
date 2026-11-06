@@ -330,7 +330,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("visits")
 	case "visit.finish":
 		add("visits")
-	case "record.create", "record.update", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "profile.create", "test.create", "test.update", "test.cancel", "chat.save_clinical":
+	case "record.create", "record.update", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "profile.create", "test.create", "test.update", "test.cancel":
 		add("clinical")
 	case "record.restrict":
 		add("clinical")
@@ -349,8 +349,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("attachments")
 		if text("testOrderId") != "" || text("externalResultId") != "" {
 			add("results", "clinical")
-		} else if text("threadId") != "" {
-			add("chat")
 		}
 	case "payment.cash", "payment.advance", "payment.allocate", "register.open", "register.close":
 		add("payments")
@@ -377,8 +375,6 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		if ledger {
 			add("payments")
 		}
-	case "chat.create", "chat.message":
-		add("chat")
 	case "record.print":
 		add("documents")
 	case "print_template.create", "print_template.physical_test", "print_template.publish", "print_paper.upload":
@@ -395,7 +391,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		// Preserve a safe owner for newly added actions in established domains.
 		// Authentication and infrastructure actions intentionally have no owner.
 		for prefix, applications := range map[string][]string{
-			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "payment.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "chat.": {"chat"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
+			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "payment.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
 			"backup.": {"backups-local", "backups-cloud", "recovery-package"}, "user.": {"team", "administrators", "guardians"}, "policy.": {"policies"}, "branding.": {"clinic"},
 		} {
 			if strings.HasPrefix(action, prefix) {

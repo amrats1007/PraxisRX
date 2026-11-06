@@ -309,8 +309,6 @@ async function fixture(
     else if (path.endsWith("/register") || path.endsWith("/profile"))
       data = null;
     else if (path.endsWith("/financial-summary")) data = {};
-    else if (path.endsWith("/chat"))
-      data = [{ id: "design-thread", title: "محادثة مراجعة التصميم" }];
     else if (path.endsWith("/messages"))
       data = [
         {
@@ -624,21 +622,9 @@ for (const width of [1440, 390]) {
       "appointments",
       "records",
       "finance",
-      "chat",
       "profile",
     ]) {
       await page.goto("/guardian/" + location);
-      if (location === "chat") {
-        await page
-          .locator(".thread")
-          .filter({ hasText: "محادثة مراجعة التصميم" })
-          .click();
-        await expect(page.locator(".message p")).toHaveCSS("font-size", "16px");
-        await expect(page.locator(".message small")).toHaveCSS(
-          "font-size",
-          "13px",
-        );
-      }
       const metrics = await capture(page, `${width}-guardian-${location}`);
       expect(metrics.overflow, location).toBeLessThanOrEqual(1);
       await expect(page.locator("html")).toHaveCSS("font-size", "16px");

@@ -14,6 +14,7 @@ import { useApp, useResource } from "./ui";
 import { fileDate, fileDateTime } from "./patient-file-date";
 import { LocalizedDateTime } from "./localized-date-time";
 import { clinicalVisitTime } from "./clinical-tab-history-model";
+import { visitDateValue } from "./visit-date";
 import {
   comparisonCell,
   comparisonColumns,
@@ -276,7 +277,7 @@ function ComparisonContent({
                       >
                         <th scope="row">
                           <button type="button" onClick={() => select(row.id)}>
-                            <bdi>{fileDate(clinicalVisitTime(row))}</bdi>
+                            <bdi>{fileDate(visitDateValue(row))}</bdi>
                           </button>
                         </th>
                         {columns.map((field) => {
@@ -572,7 +573,10 @@ function ComparisonChart({
                 key={point.visit.id}
                 className="comparison-point"
                 onPointerEnter={() => setHovered(point.visit.id)}
-                onPointerLeave={() => setHovered("")}
+                onPointerLeave={(event) => {
+                  setHovered("");
+                  if (event.pointerType === "mouse") setFocused("");
+                }}
                 onClick={(event) => {
                   event.currentTarget
                     .querySelector("circle")
@@ -604,7 +608,7 @@ function ComparisonChart({
                   data-active={point.visit.id === activeId}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
+                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDate(visitDateValue(point.visit))}, ${ar ? "الحضور" : "Arrival"}: ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
                   aria-describedby={
                     point.visit.id === activeId ? tooltipId : undefined
                   }
@@ -633,7 +637,7 @@ function ComparisonChart({
                 y="236"
                 textAnchor={index === 0 ? "start" : "end"}
               >
-                {fileDate(clinicalVisitTime(series[index].visit))}
+                {fileDate(visitDateValue(series[index].visit))}
               </text>
             ))}
           <text x={(width + 28) / 2} y="260" textAnchor="middle">
@@ -656,10 +660,16 @@ function ComparisonChart({
               <bdi>{activePoint.value}</bdi>
               {unit && <bdi dir="auto">{measurementUnitLabel(unit, lang)}</bdi>}
             </strong>
-            <LocalizedDateTime
-              value={clinicalVisitTime(activePoint.visit)}
-              lang={lang}
-            />
+            <bdi className="comparison-visit-date" dir="ltr">
+              {fileDate(visitDateValue(activePoint.visit))}
+            </bdi>
+            <span>
+              {ar ? "الحضور: " : "Arrival: "}
+              <LocalizedDateTime
+                value={clinicalVisitTime(activePoint.visit)}
+                lang={lang}
+              />
+            </span>
           </div>
         )}
       </div>

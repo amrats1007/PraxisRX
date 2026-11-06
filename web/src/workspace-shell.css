@@ -17,27 +17,6 @@
 .app-shell .sidebar {
   padding-top: 26px;
 }
-.workspace-marker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--workspace-accent);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-.workspace-marker::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-.app-shell .clinic-label {
-  padding-top: 23px;
-  padding-bottom: 20px;
-  gap: 9px;
-}
 .sidebar-nav-label {
   display: block;
   padding: 17px 15px 0;

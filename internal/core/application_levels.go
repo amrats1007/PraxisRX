@@ -60,8 +60,6 @@ func grantsForApplication(id string) applicationGrants {
 		return applicationGrants{"printing.read", "printing.create", "printing.manage", "printing.delete"}
 	case "backups-local", "backups-cloud", "recovery-package":
 		return applicationGrants{"backup.read", "backup.create", "backup.manage", "backup.delete"}
-	case "chat":
-		return applicationGrants{"chat.use", "chat.create", "chat.create", "chat.delete"}
 	case "attachments":
 		return applicationGrants{"records.read", "attachments.upload", "attachments.upload", "attachments.delete"}
 	case "documents":
@@ -104,9 +102,6 @@ func RequireApplicationLevel(a Actor, id string, minimum int) error {
 	if !ok || minimum < 1 || minimum > 5 || app.ReadOnly && minimum > 1 || a.Restricted {
 		return E("forbidden", 403)
 	}
-	if id == "chat" && minimum <= 2 && MessagingAvailable(a) {
-		return nil
-	}
 	if a.ApplicationLevels != nil {
 		if a.ApplicationLevels[id] >= minimum {
 			return nil
@@ -139,14 +134,6 @@ func RequireApplicationLevel(a Actor, id string, minimum int) error {
 	case 5:
 		expression = grants.remove
 	}
-	if id == "chat" && minimum > 2 {
-		for _, permission := range strings.Split(expression, "|") {
-			if permission != "" && a.HasAssignedPermission(permission) {
-				return nil
-			}
-		}
-		return E("forbidden", 403)
-	}
 	if expression != "" && CanAny(a, expression) {
 		return nil
 	}
@@ -163,9 +150,6 @@ func ApplicationLevel(a Actor, id string) int {
 		return 0
 	}
 	if a.ApplicationLevels != nil {
-		if id == "chat" && MessagingAvailable(a) && a.ApplicationLevels[id] < 2 {
-			return 2
-		}
 		return a.ApplicationLevels[id]
 	}
 	for level := 5; level >= 1; level-- {

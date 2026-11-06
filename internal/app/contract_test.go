@@ -29,20 +29,3 @@ func TestPublishedContractMatchesRegisteredCommands(t *testing.T) {
 		}
 	}
 }
-
-func TestUnifiedChatContractDocumentsDestinationsAndReadState(t *testing.T) {
-	var spec struct {
-		Paths map[string]map[string]json.RawMessage `json:"paths"`
-	}
-	if err := json.Unmarshal(apiContract, &spec); err != nil {
-		t.Fatal(err)
-	}
-	for _, portal := range []string{"staff", "guardian"} {
-		for _, route := range []struct{ suffix, method string }{{"destinations", "get"}, {"summary", "get"}, {"{id}/read", "post"}} {
-			path := "/api/v1/" + portal + "/chat/" + route.suffix
-			if len(spec.Paths[path][route.method]) == 0 {
-				t.Errorf("missing unified messaging contract: %s %s", route.method, path)
-			}
-		}
-	}
-}

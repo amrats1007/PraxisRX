@@ -29,21 +29,9 @@ const patientFiles: WorkspaceApplication = {
     "results",
     "attachments",
     "documents",
-    "chat",
     "payments",
     "charges",
     "refunds",
-  ],
-};
-const conversations: WorkspaceApplication = {
-  id: "chat",
-  permissions: [
-    "patients",
-    "guardians",
-    "chat",
-    "attachments",
-    "clinical",
-    "visits",
   ],
 };
 
@@ -69,7 +57,6 @@ const workspaces: WorkspaceDefinition[] = [
       },
       patientRegistry,
       patientFiles,
-      conversations,
     ],
   },
   {
@@ -82,7 +69,6 @@ const workspaces: WorkspaceDefinition[] = [
         permissions: [
           "patients",
           "guardians",
-          "chat",
           "appointments",
           "visits",
           "intake",
@@ -111,7 +97,6 @@ const workspaces: WorkspaceDefinition[] = [
       patientRegistry,
       patientFiles,
       { id: "patient-merge", permissions: ["patients", "guardians"] },
-      conversations,
     ],
   },
   {
@@ -119,7 +104,7 @@ const workspaces: WorkspaceDefinition[] = [
     nameAr: "مساحة الإدارة",
     nameEn: "Administration workspace",
   },
-  { id: "family", nameAr: "مساحة العائلة", nameEn: "Family workspace" },
+  { id: "family", nameAr: "مساحة ولي الأمر", nameEn: "Guardian workspace" },
 ];
 
 export const operationalPermissions = new Set(
@@ -172,15 +157,12 @@ export function systemRolePermissionGroups(
   );
   catalog = catalog.filter(
     (permission) =>
-      permission.id !== "chat" &&
-      permission.id !== "guardian-chat" &&
-      (permission.id.startsWith("guardian-") || current.has(permission.id)),
+      permission.id.startsWith("guardian-") || current.has(permission.id),
   );
   return workspaces
     .map((workspace) => {
       const title = ar ? workspace.nameAr : workspace.nameEn;
       const applications = (workspace.applications || [])
-        .filter((app) => app.id !== "chat")
         .map((app) => {
           const title = applicationTitle(app.id);
           return {

@@ -40,12 +40,7 @@ test("read-only grants expose their resources without acquiring operation grants
     expect(hasOperation(reader, permission)).toBe(false);
   }
   const apps = visibleAdministrationApplications(reader).map((app) => app.id);
-  for (const id of [
-    "clinic",
-    "team",
-    "print-templates",
-    "backups-local",
-  ])
+  for (const id of ["clinic", "team", "print-templates", "backups-local"])
     expect(apps).toContain(id);
   for (const [application, rights] of Object.entries(
     applicationMutationPermissions,
@@ -53,7 +48,7 @@ test("read-only grants expose their resources without acquiring operation grants
     expect(
       rights.some((right) => hasOperation(reader, right)),
       application,
-    ).toBe(application === "chat");
+    ).toBe(false);
 });
 test("retired growth grants cannot restore removed administration applications", () => {
   const apps = visibleAdministrationApplications(
@@ -78,7 +73,7 @@ test("retired clinical signing cannot grant mutation and consultation finish bel
     expect(
       rights.some((right) => hasOperation(legacy, right)),
       application,
-    ).toBe(application === "chat");
+    ).toBe(false);
   }
   expect(applicationMutationPermissions.visits).toContain("visits.finish");
   expect(applicationMutationPermissions.clinical).not.toContain(
@@ -112,5 +107,5 @@ test("reception read capabilities never enable a business command", () => {
   for (const [command, allowed] of Object.entries(
     receptionCommandPermissions(reader),
   ))
-    expect(allowed, command).toBe(command.startsWith("chat."));
+    expect(allowed, command).toBe(false);
 });

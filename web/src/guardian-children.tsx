@@ -3,7 +3,6 @@ import {
   CalendarDays,
   FileHeart,
   FileText,
-  MessageCircle,
   Pencil,
   ShieldCheck,
   Wallet,
@@ -121,7 +120,6 @@ export function GuardianChildren(): ReactElement {
                         Icon: FileText,
                       },
                       { page: "finance", label: t("finance"), Icon: Wallet },
-                      { page: "chat", label: t("chat"), Icon: MessageCircle },
                     ]
                       .filter(
                         ({ page }) =>

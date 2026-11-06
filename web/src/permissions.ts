@@ -66,7 +66,6 @@ const scopedResourceGrants: Record<string, string[]> = {
     "refunds.approve|refunds.execute",
     "refunds.delete",
   ],
-  chat: ["chat.use", "chat.create", "chat.create", "chat.delete"],
   attachments: [
     "records.read",
     "attachments.upload",
@@ -152,12 +151,7 @@ export function projectApplicationActor(
   )
     return actor;
   const levels = { ...actor.applicationLevels };
-  const permissionScope =
-    scope === "doctor/chat"
-      ? "doctor/clinical"
-      : scope === "reception/chat"
-        ? "reception/reception"
-        : scope;
+  const permissionScope = scope;
   for (const id of operationalPermissions) levels[id] = 0;
   if (scope.startsWith("administration/")) {
     levels.guardians =
@@ -167,18 +161,13 @@ export function projectApplicationActor(
   } else if (scope.endsWith("/dashboard")) {
     const workspace = scope.split("/")[0];
     for (const [id, grants] of Object.entries(actor.applicationScopes || {}))
-      if (id.startsWith(workspace + "/") && !id.endsWith("/chat"))
+      if (id.startsWith(workspace + "/"))
         for (const resource of applicationScopeResources[id] || [])
           if (grants[resource] > 0) levels[resource] = 1;
   } else {
     for (const id of applicationScopeResources[permissionScope] || [])
       levels[id] = actor.applicationScopes?.[permissionScope]?.[id] || 0;
   }
-  if (scope.endsWith("/chat"))
-    levels.chat = Math.max(
-      2,
-      (actor.applicationBaseLevels || actor.applicationLevels)?.chat || 0,
-    );
   // Rebuild exact grant strings so wildcard or sibling resource rights cannot leak.
   const grants = new Set<string>();
   for (const [id, level] of Object.entries(levels)) {
@@ -198,6 +187,8 @@ export function projectApplicationActor(
 
 export const isRetiredPermission = (permission: string) =>
   permission.startsWith("stock.") ||
+  permission.startsWith("chat.") ||
+  permission === "applications.chat.open" ||
   permission === "payments.verify" ||
   permission === "vaccinations.administer" ||
   [
@@ -226,7 +217,6 @@ export const permissionOperations: Record<string, string[]> = {
   "printing.manage": ["printing.create"],
   "backup.manage": ["backup.create"],
   "payments.record": ["payments.create"],
-  "chat.use": ["chat.create"],
 };
 export const permissionReads: Record<string, string> = {
   "settings.manage": "settings.read",
@@ -254,9 +244,7 @@ const mutations = (...permissions: string[]) =>
         ...(permissionOperations[permission] || []),
       ]),
     ),
-  ].filter(
-    (permission) => !permission.endsWith(".read") && permission !== "chat.use",
-  );
+  ].filter((permission) => !permission.endsWith(".read"));
 export const applicationMutationPermissions: Record<string, string[]> = {};
 for (const application of [
   "clinic",
@@ -336,7 +324,6 @@ applicationMutationPermissions.reception = mutations(
   "payments.record",
   "refunds.request",
 );
-applicationMutationPermissions.chat = ["chat.create", "clinical.create"];
 applicationMutationPermissions.guardians = mutations("guardians.manage");
 applicationMutationPermissions.appointments = mutations(
   "appointments.manage",
@@ -359,12 +346,6 @@ applicationMutationPermissions.attachments = ["attachments.upload"];
 applicationMutationPermissions.documents = ["records.print"];
 export function hasOperation(actor: Actor | null, permission: string) {
   if (isRetiredPermission(permission)) return false;
-  if (
-    actor?.id &&
-    !actor.mustChangePassword &&
-    (permission === "chat.use" || permission === "chat.create")
-  )
-    return true;
   return !!actor?.permissions.some((p) => p === "*" || p === permission);
 }
 // Resource visibility admits each independent operation; action gates remain exact.

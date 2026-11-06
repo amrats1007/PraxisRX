@@ -200,7 +200,7 @@ func ValidateDataResource(ctx context.Context, q AccessQueryer, r DataResource) 
 		"test-order": {"test_orders", "clinical|results"}, "external-result": {"external_results", "results"},
 		"charge": {"charges", "charges|payments"}, "payment": {"payments", "payments|refunds"},
 		"register": {"register_sessions", "payments"}, "refund": {"refunds", "refunds"},
-		"thread": {"chat_threads", "chat"}, "message": {"messages", "chat"}, "attachment": {"attachments", "attachments"},
+		"attachment":     {"attachments", "attachments"},
 		"print-template": {"print_templates", "print-templates"}, "policy": {"policies", "policies"}, "binding": {"bindings", "guardians"},
 	}[r.Type]
 	if !ok {
@@ -476,7 +476,6 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		record(text("recordId"))
 		add("clinical", "test-order", text("testOrderId"))
 		add("results", "external-result", text("externalResultId"))
-		add("chat", "thread", text("threadId"))
 	case action == "attachment.remove":
 		add("attachments", "attachment", resource)
 		add("clinical", "test-order", text("testOrderId"))
@@ -518,10 +517,6 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		}
 	case action == "register.close":
 		add("payments", "register", resource)
-	case action == "chat.message":
-		add("chat", "thread", resource)
-	case action == "chat.save_clinical":
-		add("chat", "message", resource)
 	case strings.HasPrefix(action, "print_template.") && resource != "":
 		add("print-templates", "print-template", resource)
 	case action == "policy.version":

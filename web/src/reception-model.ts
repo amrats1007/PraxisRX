@@ -23,7 +23,6 @@ export type ReceptionCapabilities = {
   uploadAttachments: boolean;
   recordPayment: boolean;
   merge: boolean;
-  messaging: boolean;
   clinicalRead: boolean;
 };
 export function receptionCapabilities(
@@ -73,7 +72,6 @@ export function receptionCapabilities(
     uploadAttachments: can("attachments.upload"),
     recordPayment: can("payments.record"),
     merge: can("patients.merge"),
-    messaging: can("chat.use") || can("chat.create"),
     clinicalRead: can("clinical.read"),
   };
 }
@@ -293,7 +291,6 @@ export const receptionAliases: Record<
   appointments: { page: "reception" },
   results: { page: "reception", section: "results" },
   finance: { page: "reception" },
-  chat: { page: "reception" },
 };
 export const receptionTitles: Record<string, [string, string]> = {
   reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],

@@ -29,8 +29,7 @@ const guardianApplicationFeatures: Record<string, GuardianFeature[]> = {
   payments: ["guardian-payments"],
   charges: ["guardian-payments"],
   refunds: ["guardian-payments"],
-  chat: ["guardian-chat"],
-  attachments: ["guardian-records", "guardian-payments", "guardian-chat"],
+  attachments: ["guardian-records", "guardian-payments"],
 };
 
 type ApplicationState = {
@@ -164,16 +163,6 @@ export function useApplicationGate() {
     const { access, actor, mutationAllowed } = latest.current;
     if (!mutationAllowed) return false;
     if (!id || !actor) return true;
-    if (id === "chat" && hasOperation(actor, "chat.create")) {
-      const state = access?.states.get(id);
-      return (
-        !access?.pending &&
-        !access?.error &&
-        (actor.portal === "guardian"
-          ? !!state && !state.closed
-          : !state || !state.closed)
-      );
-    }
     if (actor.portal === "guardian") {
       if (id === "profile") return true;
       if (
@@ -228,7 +217,6 @@ export function useApplicationMinimum(
     (actor?.portal === "guardian" ||
       !actor?.applicationLevels ||
       !id ||
-      (id === "chat" && minimum <= 2 && hasOperation(actor, "chat.create")) ||
       (actor.applicationLevels[id] || 0) >= minimum)
   );
 }
@@ -251,11 +239,7 @@ export function useApplicationOperation(
       : permission.endsWith(".read")
         ? 1
         : 3;
-  return (
-    writable &&
-    ((id === "chat" && minimum <= 2 && hasOperation(actor, "chat.create")) ||
-      (actor.applicationLevels[id] || 0) >= minimum)
-  );
+  return writable && (actor.applicationLevels[id] || 0) >= minimum;
 }
 export function useApplicationOpen(applicationId: string) {
   const access = useApplicationAccess(applicationId);
@@ -304,7 +288,6 @@ export function commandApplication(stage: string): string | null {
     return "appointments";
   if (stage.startsWith("visit.intake")) return "intake";
   if (stage.startsWith("visit.")) return "visits";
-  if (stage.startsWith("chat.")) return "chat";
   if (stage.startsWith("result.") || stage.startsWith("external."))
     return "results";
   if (stage.startsWith("attachment.")) return "attachments";
@@ -340,7 +323,6 @@ export function mutationApplication(path: string, body?: Row): string | null {
   if (/\/visits(\/|$)/.test(path)) return "visits";
   if (/\/(?:results|external-results)(\/|$)/.test(path)) return "results";
   if (/\/(?:attachments|blobs)(\/|$)/.test(path)) return "attachments";
-  if (/\/(?:chat|threads|messages)(\/|$)/.test(path)) return "chat";
   if (/\/refunds(\/|$)/.test(path)) return "refunds";
   if (/\/charges(\/|$)/.test(path)) return "charges";
   if (/\/(?:payments|register)(\/|$)/.test(path)) return "payments";

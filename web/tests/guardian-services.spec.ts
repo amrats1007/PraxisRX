@@ -49,7 +49,6 @@ async function services(
         "payments",
         "charges",
         "refunds",
-        "chat",
         "attachments",
       ].map((id) => ({
         id,

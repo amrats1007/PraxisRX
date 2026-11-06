@@ -10,13 +10,6 @@ import (
 // recomputed against the already-mutated state on idempotent retry.
 func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, resource string, payload any, scopes []string, required PermissionRequirements) (map[string]int, error) {
 	levels := map[string]int{}
-	if action == "attachment.upload" {
-		p := applicationMap(DecodeJSON([]byte(JSON(payload))))
-		text := func(key string) string { value, _ := p[key].(string); return value }
-		if PureThreadAttachment(text("patientId"), text("recordId"), text("testOrderId"), text("threadId"), text("externalResultId")) && text("resultVisitId") == "" {
-			return map[string]int{"chat": 2}, nil
-		}
-	}
 	if action == "certificate.renew" {
 		levels["system-health"] = 3
 		return levels, nil
@@ -105,7 +98,7 @@ func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, 
 func applicationPermissionLevel(id, p string) int {
 	g := grantsForApplication(id)
 	// Some legacy grants serve both append and edit routes. Contextual default
-	// classification supplies their actual operation (chat, attachments, print).
+	// classification supplies their actual operation (attachments, print).
 	for _, group := range []struct {
 		level      int
 		expression string
@@ -124,7 +117,7 @@ func applicationPermissionLevel(id, p string) int {
 
 func defaultCommandApplicationLevel(action, id string) int {
 	switch action {
-	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "chat.save_clinical", "external.capture", "attachment.upload", "external.attachment", "chat.create", "chat.message", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
+	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
 		return 2
 	case "visit.arrive":
 		if id == "visits" || id == "intake" {

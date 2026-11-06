@@ -15,20 +15,17 @@ type ApplicationScopeDefinition struct {
 
 func ApplicationScopeCatalog() []ApplicationScopeDefinition {
 	patients := []string{"patients", "guardians", "visits"}
-	files := []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "documents", "chat", "payments", "charges", "refunds"}
-	chat := []string{"patients", "guardians", "visits", "chat", "attachments", "clinical"}
+	files := []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "documents", "payments", "charges", "refunds"}
 	return []ApplicationScopeDefinition{
 		{"doctor/clinical", []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "documents"}},
 		{"doctor/patients", append([]string{}, patients...)},
 		{"doctor/patient-file", append([]string{}, files...)},
-		{"doctor/chat", append([]string{}, chat...)},
-		{"reception/reception", []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "payments", "charges", "refunds", "chat"}},
+		{"reception/reception", []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "payments", "charges", "refunds"}},
 		{"reception/booking-requests", []string{"patients", "guardians", "appointments", "visits", "intake"}},
 		{"reception/guardian-portal", append([]string{}, patients...)},
 		{"reception/patients", append([]string{}, patients...)},
 		{"reception/patient-file", append([]string{}, files...)},
 		{"reception/patient-merge", []string{"patients", "guardians"}},
-		{"reception/chat", append([]string{}, chat...)},
 	}
 }
 
@@ -150,10 +147,7 @@ func aggregateApplicationScopeLevels(levels map[string]int, scopes map[string]ma
 	for id := range operationalApplicationIDs() {
 		out[id] = 0
 	}
-	for scope, permissions := range scopes {
-		if IsMessagingScope(scope) {
-			continue
-		}
+	for _, permissions := range scopes {
 		for id, level := range permissions {
 			if level > out[id] {
 				out[id] = level
@@ -170,9 +164,8 @@ func ScopeActor(a Actor, scope string) (Actor, error) {
 		return a, nil
 	}
 	var permissions []string
-	permissionScope := MessagingPermissionScope(scope)
 	for _, definition := range ApplicationScopeCatalog() {
-		if definition.ID == permissionScope {
+		if definition.ID == scope {
 			permissions = definition.Permissions
 			break
 		}
@@ -209,19 +202,12 @@ func ScopeActor(a Actor, scope string) (Actor, error) {
 		projected["guardians"] = base["guardians"]
 	}
 	for _, id := range permissions {
-		projected[id] = scopes[permissionScope][id]
-	}
-	if IsMessagingScope(scope) {
-		base := a.ApplicationBaseLevels
-		if base == nil {
-			base = a.ApplicationLevels
-		}
-		projected["chat"] = max(2, base["chat"])
+		projected[id] = scopes[scope][id]
 	}
 	if dashboard {
 		prefix := strings.Split(scope, "/")[0] + "/"
 		for candidate, levels := range scopes {
-			if strings.HasPrefix(candidate, prefix) && !IsMessagingScope(candidate) {
+			if strings.HasPrefix(candidate, prefix) {
 				for id, level := range levels {
 					if level > 0 {
 						projected[id] = 1

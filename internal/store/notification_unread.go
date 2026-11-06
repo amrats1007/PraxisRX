@@ -43,14 +43,14 @@ func applyNotificationUnread(ctx context.Context, tx *sql.Tx) error {
 	if err := applyNotificationUnreadScopes(ctx, tx); err != nil {
 		return err
 	}
-	const projectionMarker = "notification-unread-chat-projection-v1"
+	const projectionMarker = "notification-unread-fallback-v2"
 	var projectionApplied bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM data_migrations WHERE key=?)`, projectionMarker).Scan(&projectionApplied); err != nil {
 		return err
 	}
 	if !projectionApplied {
-		// Existing installations have the pre-chat partial predicate. Rebuild
-		// this derived index once so dynamic chat authority stays indexable.
+		// Keep an existing installation's derived index in sync with the current
+		// fallback predicate, including removal of retired source actions.
 		if _, err := tx.ExecContext(ctx, `DROP INDEX IF EXISTS notification_unread_fallback`); err != nil {
 			return err
 		}

@@ -150,7 +150,6 @@ async function doctor(
     "clinical.create",
     "appointments.manage",
     "visits.manage",
-    "chat.use",
     "settings.manage",
   ];
   await serveRegistrationBuild(page);
@@ -304,17 +303,7 @@ async function doctor(
                 (options.bookings || [appointment]).length,
             }
           : pageRows(options.bookings || [appointment]);
-    } else if (path === "/staff/chat")
-      data = [{ id: "t1", patientId: child.id, title: "Child follow-up" }];
-    else if (path === "/staff/chat/t1/messages")
-      data = [
-        {
-          id: "m1",
-          actorId: "guardian",
-          body: "Please review",
-          createdAt: "2026-10-17T06:30:00Z",
-        },
-      ];
+    }
     await route.fulfill({
       json: { data },
       headers: {

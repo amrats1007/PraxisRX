@@ -484,7 +484,7 @@ export function ReceptionActionMenu({
     setOpen(false);
     if (restoreFocus) trigger.current?.querySelector("summary")?.focus();
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const anchor = trigger.current?.getBoundingClientRect();
     const menu = panel.current?.getBoundingClientRect();

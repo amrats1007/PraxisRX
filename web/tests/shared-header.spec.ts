@@ -528,7 +528,9 @@ for (const lang of ["ar", "en"] as const) {
             await expect
               .poll(async () => (await sidebar.boundingBox())!.y)
               .toBeLessThanOrEqual(1);
-            await expect(sidebar.locator(".sidebar-footer")).toBeInViewport();
+            await expect(
+              sidebar.locator("nav button").first(),
+            ).toBeInViewport();
           }
         });
       }
@@ -618,157 +620,6 @@ for (const surface of ["guardian"] as const) {
     await expect(header(page)).toBeInViewport();
   });
 }
-
-for (const lang of ["ar", "en"] as const)
-  for (const width of [1440, 390])
-    test(`${lang} header chat opens existing conversations without leaving the workspace at ${width}px`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 1000 });
-      const { show, requests } = await fixture(page, {
-        lang,
-        permissions: [...permissions, "chat.use"],
-      });
-      const chatReads: string[] = [];
-      await page.route("**/api/v1/*/chat", async (route) => {
-        chatReads.push(new URL(route.request().url()).pathname);
-        await route.fulfill({
-          json: {
-            data: [
-              {
-                id: "header-thread",
-                title: "Synthetic conversation",
-                createdAt: "2026-10-18T09:00:00Z",
-              },
-            ],
-          },
-        });
-      });
-      await page.route("**/api/v1/*/chat/header-thread/messages", (route) =>
-        route.fulfill({
-          json: {
-            data: [
-              {
-                id: "header-message",
-                actorId: "other-user",
-                body: "Synthetic existing message",
-                createdAt: "2026-10-18T09:01:00Z",
-              },
-            ],
-          },
-        }),
-      );
-      for (const surface of ["staff", "admin", "guardian"] as const) {
-        await show(surface);
-        await expectHeaderFits(page, width, lang);
-        const shortcut = header(page).getByRole("button", {
-          name: lang === "ar" ? "الرسائل" : "Messages",
-          exact: true,
-        });
-        await expect(shortcut).toHaveCount(1);
-        await expect(shortcut).toHaveAttribute(
-          "data-tooltip",
-          lang === "ar" ? "الرسائل" : "Messages",
-        );
-        await expect(shortcut).toHaveAttribute("aria-haspopup", "dialog");
-        await expect(shortcut.locator("svg")).toHaveClass(
-          /lucide-message-circle/,
-        );
-        const before = page.url();
-        await shortcut.click();
-        const dialog = page.locator("#system-chat-dialog");
-        await expect(dialog).toBeVisible();
-        await dialog
-          .getByRole("button", { name: "Synthetic conversation", exact: false })
-          .click();
-        await expect(dialog.locator(".messages")).toContainText(
-          "Synthetic existing message",
-        );
-        expect(
-          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-        ).toBe(true);
-        await expect(page).toHaveURL(before);
-        expect(chatReads).toContain(
-          `/api/v1/${surface === "guardian" ? "guardian" : "staff"}/chat`,
-        );
-        if (surface === "staff") {
-          await dialog.screenshot({
-            path: test
-              .info()
-              .outputPath(`header-chat-dialog-${lang}-${width}.png`),
-          });
-        }
-        await page.keyboard.press("Escape");
-        await expect(dialog).toHaveCount(0);
-        await expect(shortcut).toBeFocused();
-        if (surface === "staff") {
-          await header(page).screenshot({
-            path: test
-              .info()
-              .outputPath(`header-chat-icon-${lang}-${width}.png`),
-          });
-        }
-      }
-      expect(requests.filter((request) => request.method !== "GET")).toEqual(
-        [],
-      );
-    });
-
-for (const width of [1440, 390])
-  test(`reception header chat opens in place at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    const { show, requests } = await fixture(page, {
-      lang: "ar",
-      staffRole: "assistant",
-      permissions: ["queue.read", "chat.use"],
-    });
-    await show("staff");
-    await expect(header(page)).toHaveAttribute("data-reception", "true");
-    await expectHeaderFits(page, width, "ar");
-    const before = page.url();
-    const shortcut = header(page).getByRole("button", {
-      name: "الرسائل",
-      exact: true,
-    });
-    expect(
-      Math.abs(
-        (await shortcut.boundingBox())!.y -
-          (await header(page).locator(".system-logout").boundingBox())!.y,
-      ),
-    ).toBeLessThanOrEqual(1);
-    await shortcut.click();
-    const dialog = page.locator("#system-chat-dialog");
-    await expect(dialog.locator(".chat-layout")).toBeVisible();
-    await expect(page).toHaveURL(before);
-    await dialog.getByRole("button", { name: "إغلاق", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(shortcut).toBeFocused();
-    await header(page).screenshot({
-      path: test.info().outputPath(`reception-header-chat-${width}.png`),
-    });
-    expect(requests.some((request) => request.path === "/staff/chat")).toBe(
-      true,
-    );
-    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
-  });
-
-test("header chat is absent before sign-in and available without staff role grants", async ({
-  page,
-}) => {
-  const { show, requests } = await fixture(page, {
-    permissions: ["patients.read"],
-  });
-  await show("public");
-  await expect(header(page).locator(".system-chat")).toHaveCount(0);
-  await show("staff");
-  await expect(header(page).locator(".system-chat")).toBeVisible();
-  await expect(page.locator("#system-chat-dialog")).toHaveCount(0);
-  expect(requests.some((request) => /\/chat(?:\/|$)/.test(request.path))).toBe(
-    false,
-  );
-});
 
 test("shared staff header switches administration only with actual account grants", async ({
   page,

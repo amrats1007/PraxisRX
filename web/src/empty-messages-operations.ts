@@ -40,8 +40,8 @@ export const operationsEmptyMessages = {
     "No patients match your search.",
   ],
   directoryContacts: [
-    "لم تُضف جهات اتصال أو أفراد أسرة لهذا المريض.",
-    "No contacts or family members have been added for this patient.",
+    "لم تُضف جهات اتصال لهذا المريض.",
+    "No contacts have been added for this patient.",
   ],
   selectedDayAppointments: [
     "لا توجد مواعيد في اليوم المحدد.",

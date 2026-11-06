@@ -24,19 +24,18 @@ function guardian(applicationLevels?: Record<string, number>): Actor {
 test("guardian roles expose only enabled features and keep account access", () => {
   expect(
     workspaceNavigation(guardian({}), "guardian").map(({ id }) => id),
-  ).toEqual(["home", "chat", "profile"]);
+  ).toEqual(["home", "profile"]);
   expect(
-    workspaceNavigation(
-      guardian({ "guardian-records": 1, "guardian-chat": 1 }),
-      "guardian",
-    ).map(({ id }) => id),
-  ).toEqual(["home", "records", "chat", "profile"]);
+    workspaceNavigation(guardian({ "guardian-records": 1 }), "guardian").map(
+      ({ id }) => id,
+    ),
+  ).toEqual(["home", "records", "profile"]);
   expect(
     workspaceNavigation(
       guardian({ "guardian-appointments": 1, "guardian-payments": 1 }),
       "guardian",
     ).map(({ id }) => id),
-  ).toEqual(["home", "appointments", "finance", "chat", "profile"]);
+  ).toEqual(["home", "appointments", "finance", "profile"]);
   expect(
     workspaceNavigation(guardian(), "guardian").map(({ id }) => id),
   ).toEqual([
@@ -46,7 +45,6 @@ test("guardian roles expose only enabled features and keep account access", () =
     "records",
     "documents",
     "finance",
-    "chat",
     "profile",
   ]);
 });
@@ -76,7 +74,6 @@ test("documents are reachable without medical-record access", () => {
   expect(workspaceNavigation(actor, "guardian").map(({ id }) => id)).toEqual([
     "home",
     "documents",
-    "chat",
     "profile",
   ]);
   expect(
@@ -188,15 +185,14 @@ async function portal(
   return calls;
 }
 
-test("a guardian home with no optional features keeps messaging and makes no feature data requests", async ({
+test("a guardian home with no optional features makes no feature data requests", async ({
   page,
 }) => {
   const calls = await portal(page, {});
   await expect(page.locator(".guardian-home")).toBeVisible();
   await expect(page.locator(".guardian-help")).toBeVisible();
-  await expect(page.locator(".sidebar nav button")).toHaveCount(3);
-  await expect(page.locator(".guardian-shortcut")).toHaveCount(1);
-  await expect(page.locator(".system-chat")).toBeVisible();
+  await expect(page.locator(".sidebar nav button")).toHaveCount(2);
+  await expect(page.locator(".guardian-shortcut")).toHaveCount(0);
   expect(
     calls.filter(
       (path) =>
@@ -223,21 +219,17 @@ test("disabled guardian deep links cannot fetch their feature resources", async 
   ).toEqual([]);
 });
 
-test("patient access keeps clinical and financial actions disabled while messaging is available", async ({
+test("patient access keeps clinical and financial actions disabled", async ({
   page,
 }) => {
   const calls = await portal(page, { "guardian-children": 1 });
   await expect(page.locator(".guardian-child-card")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Message about Role Child", exact: true }),
-  ).toBeVisible();
-  await expect(
     page
       .locator(".guardian-child-actions")
       .getByRole("button", { name: /Medical records|Payments|Book|Documents/ }),
   ).toHaveCount(0);
-  await expect(page.locator(".guardian-shortcut")).toHaveCount(1);
-  await expect(page.locator(".system-chat")).toBeVisible();
+  await expect(page.locator(".guardian-shortcut")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Book an appointment", exact: true }),
   ).toHaveCount(0);
@@ -280,22 +272,6 @@ test("guardian profile editing remains available with no optional features", asy
   await expect(
     page.getByRole("textbox", { name: "Full name", exact: true }),
   ).toBeEditable();
-});
-
-test("enabled guardian chat can start conversations at feature level one", async ({
-  page,
-}) => {
-  await portal(page, { "guardian-chat": 1 }, "chat");
-  await expect(
-    page.getByRole("button", { name: "Add thread", exact: true }),
-  ).toBeEnabled();
-  await page.getByRole("button", { name: "Add thread", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "New conversation", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Save", exact: true }),
-  ).toBeEnabled();
 });
 
 test("record access works without patient management and does not fetch document resources", async ({

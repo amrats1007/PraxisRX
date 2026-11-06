@@ -16,7 +16,7 @@ import (
 func TestFixedGuardianExistingEventConnectionClosesWhenAccountIsDisabled(t *testing.T) {
 	a, _, guardian := fileFixture(t)
 	execFixture(t, a, "INSERT INTO system_roles(id,version) VALUES('guardian',1)")
-	execFixture(t, a, "INSERT INTO system_role_grants(role_id,application_id,level) VALUES('guardian','guardian-chat',1)")
+	execFixture(t, a, "INSERT INTO system_role_grants(role_id,application_id,level) VALUES('guardian','guardian-documents',1)")
 	server := httptest.NewServer(a.Handler("development"))
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
@@ -26,7 +26,7 @@ func TestFixedGuardianExistingEventConnectionClosesWhenAccountIsDisabled(t *test
 		t.Fatal(err)
 	}
 	defer conn.CloseNow()
-	execFixture(t, a, "UPDATE system_role_grants SET level=0 WHERE role_id='guardian' AND application_id='guardian-chat'")
+	execFixture(t, a, "UPDATE system_role_grants SET level=0 WHERE role_id='guardian' AND application_id='guardian-documents'")
 	me := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/auth/me", "", "")
 	fileStatus(t, me, 200)
 	levels := fileData(t, me)["actor"].(map[string]any)["applicationLevels"].(map[string]any)
@@ -58,15 +58,15 @@ func TestFixedGuardianExistingEventConnectionClosesWhenAccountIsDisabled(t *test
 func TestGuardianSharedRoleFilesCannotCrossFeatureScopes(t *testing.T) {
 	a, _, _ := fileFixture(t)
 	execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('shared-note','child','note','{}','saved','doctor','now')")
-	chatOnly := core.Actor{ID: "guardian", Portal: "guardian", ApplicationLevels: map[string]int{"guardian-chat": 1}}
-	if err := a.fileScope(t.Context(), a.Engine.DB, chatOnly, "child", "shared-note", "", "", "doctor", false); err == nil {
-		t.Fatal("chat feature exposed a medical-record attachment")
+	documentsOnly := core.Actor{ID: "guardian", Portal: "guardian", ApplicationLevels: map[string]int{"guardian-documents": 1}}
+	if err := a.fileScope(t.Context(), a.Engine.DB, documentsOnly, "child", "shared-note", "", "doctor", false); err == nil {
+		t.Fatal("document feature exposed a medical-record attachment")
 	}
 	recordsOnly := core.Actor{ID: "guardian", Portal: "guardian", ApplicationLevels: map[string]int{"guardian-records": 1}}
-	if err := a.fileScope(t.Context(), a.Engine.DB, recordsOnly, "child", "", "", "", "guardian", false); err == nil {
+	if err := a.fileScope(t.Context(), a.Engine.DB, recordsOnly, "child", "", "", "guardian", false); err == nil {
 		t.Fatal("medical-record feature exposed an unrelated standalone upload")
 	}
-	if err := a.fileScope(t.Context(), a.Engine.DB, recordsOnly, "child", "shared-note", "", "", "doctor", false); err != nil {
+	if err := a.fileScope(t.Context(), a.Engine.DB, recordsOnly, "child", "shared-note", "", "doctor", false); err != nil {
 		t.Fatalf("permitted medical-record attachment unavailable: %v", err)
 	}
 }
@@ -89,7 +89,7 @@ func TestFixedGuardianPartialHistoricalRoleCanListClinicalAttachments(t *testing
 func TestGuardianSharedRoleHidesDisabledFeatureEvents(t *testing.T) {
 	a, _, _ := fileFixture(t)
 	execFixture(t, a, "INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('event-note','child','note','{}','saved','doctor','now')")
-	user := core.Actor{ID: "guardian", Portal: "guardian", ApplicationLevels: map[string]int{"guardian-chat": 1}}
+	user := core.Actor{ID: "guardian", Portal: "guardian", ApplicationLevels: map[string]int{"guardian-documents": 1}}
 	for _, event := range []Event{{Action: "record.restrict", Resource: "event-note"}, {Action: "holiday.calendar.changed", Resource: "calendar"}} {
 		_, visible, err := a.projectEvent(t.Context(), user, "doctor", event)
 		if err != nil || visible {
@@ -103,10 +103,9 @@ func TestGuardianSharedRoleHidesDisabledFeatureEvents(t *testing.T) {
 	user.ApplicationLevels = map[string]int{"guardian-children": 0}
 	for _, event := range []Event{{Action: "patient.update", Resource: "child"}, {Action: "child.request", Resource: "guardian"}, {Action: "binding.verify", Resource: "binding"}} {
 		_, visible, err := a.projectEvent(t.Context(), user, "guardian", event)
-		// Messaging is intrinsic and still needs current bound child/link identity.
-		want := event.Action != "child.request"
+		want := false
 		if err != nil || visible != want {
-			t.Fatalf("optional feature revocation changed messaging identity access: %s visible=%v want=%v error=%v", event.Action, visible, want, err)
+			t.Fatalf("optional feature revocation exposed family identity: %s visible=%v want=%v error=%v", event.Action, visible, want, err)
 		}
 	}
 	_, visible, err = a.projectEvent(t.Context(), user, "guardian", Event{Action: "profile.update", Resource: "guardian"})

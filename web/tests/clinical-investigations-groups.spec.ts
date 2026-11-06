@@ -7,7 +7,7 @@ test.use({ serviceWorkers: "block" });
 const script = buildSync({
   stdin: {
     contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ClinicalInvestigations}from'./src/clinical-investigations';import{AppContext,useResource}from'./src/ui';import{ApplicationAccessProvider,ApplicationScope}from'./src/application-access';import{dictionary}from'./src/i18n';
-function Results(){const orders=useResource('/staff/test-orders?patientId=p');window.reloadTestOrders=orders.reload;return <ApplicationScope id="results"><ClinicalInvestigations patientId="p" visitId="current" orders={orders} visits={[{id:'older',arrivedAt:'2026-10-18T08:00:00Z'},{id:'cancelled',createdAt:'2026-10-15T08:00:00Z'}]}/></ApplicationScope>}
+function Results(){const orders=useResource('/staff/test-orders?patientId=p');window.reloadTestOrders=orders.reload;return <ApplicationScope id="results"><ClinicalInvestigations patientId="p" visitId="current" orders={orders} visits={window.testVisits||[{id:'older',arrivedAt:'2026-10-18T08:00:00Z'},{id:'cancelled',createdAt:'2026-10-15T08:00:00Z'}]}/></ApplicationScope>}
 function Fixture(){const lang=document.documentElement.lang;const[refresh,setRefresh]=useState(0),[toast,setToast]=useState('');return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:window.testPermissions,applicationLevels:window.testApplicationLevels},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:message=>setToast(message),changed:()=>setRefresh(x=>x+1)}}><ApplicationAccessProvider><Results/></ApplicationAccessProvider>{toast&&<div className="toast" role="alert">{toast}</div>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -47,6 +47,7 @@ async function fixture(
     emptySavedResult?: boolean;
     failResultOnce?: boolean;
     externalResult?: boolean;
+    visits?: any[];
   } = {},
 ) {
   const permissions =
@@ -126,7 +127,7 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body><div id="root"></div><script>window.testPermissions=${JSON.stringify(permissions)};window.testApplicationLevels=${JSON.stringify(access.levels)}</script></body></html>`,
+          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body><div id="root"></div><script>window.testPermissions=${JSON.stringify(permissions)};window.testApplicationLevels=${JSON.stringify(access.levels)};window.testVisits=${JSON.stringify(access.visits)}</script></body></html>`,
         });
       if (path.endsWith("/application-access"))
         return route.fulfill({
@@ -296,6 +297,40 @@ async function fixture(
     },
   };
 }
+
+for (const lang of ["ar", "en"])
+  test(`${lang} ordered results use the booked visit day instead of next-day attendance`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang, true, false, undefined, {
+      visits: [
+        {
+          id: "older",
+          bookingDay: "2026-10-17",
+          arrivedAt: "2026-10-18T00:15:00+03:00",
+        },
+        {
+          id: "recent",
+          bookingDay: "2026-10-19",
+          arrivedAt: "2026-10-20T00:15:00+03:00",
+        },
+      ],
+    });
+    const results = page.getByRole("region", {
+      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+      exact: true,
+    });
+    for (const [id, day] of [
+      ["older", "17/10/2026"],
+      ["recent", "19/10/2026"],
+    ])
+      await expect(
+        results
+          .locator(`[data-result-visit-id="${id}"] .visit-result-name > h4`)
+          .first(),
+      ).toHaveText(`${lang === "ar" ? "زيارة" : "Visit"} ${day}`);
+    expect(f.writes).toEqual([]);
+  });
 
 for (const lang of ["ar", "en"])
   for (const width of [390, 1440])

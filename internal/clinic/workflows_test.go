@@ -104,33 +104,3 @@ func TestCashRegisterRefundLifecycleAndNetReport(t *testing.T) {
 		t.Fatal(out)
 	}
 }
-func TestChatMembershipRevocationAndExplicitClinicalSave(t *testing.T) {
-	h := setup(t)
-	if _, err := h.db.Exec(`UPDATE users SET permissions='["*"]' WHERE id='s'`); err != nil {
-		t.Fatal(err)
-	}
-	thread := h.create("chat", `{"title":"Parent discussion","patientId":"p","guardianId":"g","memberIds":[]}`, "thread")
-	out := h.expect("guardian", "chat/"+thread+"/messages", `{"body":"Parent reports fever"}`, "msg", 200)
-	message := out["data"].(map[string]any)["id"].(string)
-	var records int
-	h.db.QueryRow("SELECT COUNT(*) FROM records").Scan(&records)
-	if records != 0 {
-		t.Fatal("chat silently became clinical")
-	}
-	record := h.create("chat/"+thread+"/save-clinical", `{"messageId":"`+message+`","kind":"parent_report","visitId":"v"}`, "save")
-	var status, body string
-	h.db.QueryRow("SELECT status,body FROM records WHERE id=?", record).Scan(&status, &body)
-	if status != "saved" {
-		t.Fatal(status)
-	}
-	h.db.Exec("UPDATE bindings SET revoked_at='2026-10-06T09:00:00Z' WHERE id='b'")
-	h.expect("guardian", "chat/"+thread+"/messages", `{"body":"blocked"}`, "blocked", 404)
-	code, _ := h.call("guardian", "GET", "chat/"+thread+"/messages", "", "")
-	if code != 404 {
-		t.Fatal(code)
-	}
-	_, out = h.call("guardian", "GET", "chat", "", "")
-	if len(out["data"].([]any)) != 0 {
-		t.Fatal(out)
-	}
-}

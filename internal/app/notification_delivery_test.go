@@ -20,7 +20,7 @@ func TestNotificationProspectiveDeliveryAndClaims(t *testing.T) {
 	p.Enabled = false
 	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "policy-v3", core.JSON(map[string]any{"version": 2, "policy": p})), 200)
 	for i := 0; i < 240; i++ {
-		execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,'other','chat.message','private',?)`, fmt.Sprint(i), core.Now())
+		execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,'other','account.update','private',?)`, fmt.Sprint(i), core.Now())
 	}
 	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('new-hidden','other','visit.room_entry','visit',?)`, core.Now())
 	feed := fileJSON(t, a, user, "GET", "/api/v1/staff/notifications?limit=40", "", "")

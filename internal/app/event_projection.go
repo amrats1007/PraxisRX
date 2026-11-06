@@ -24,9 +24,6 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 	if !guardianEventAllowed(user, event.Action) {
 		return event, false, nil
 	}
-	if projected, visible, handled, err := a.chatEvent(ctx, user, actor, event); handled || err != nil {
-		return projected, visible, err
-	}
 	if event.Action == "notification.policy.update" {
 		// Configuration-change metadata refreshes every open portal. The policy
 		// body stays behind the notification administration application's read gate.
@@ -206,7 +203,7 @@ func (a *App) initialGuardianClinicalEvent(ctx context.Context, user core.Actor,
 		if patient != event.Resource {
 			continue
 		}
-		if err := a.fileScope(ctx, a.Engine.DB, user, patient, id, "", "", actor, false); err != nil {
+		if err := a.fileScope(ctx, a.Engine.DB, user, patient, id, "", actor, false); err != nil {
 			var denied *core.Error
 			if errors.As(err, &denied) && (denied.Status == 403 || denied.Status == 404) {
 				continue
@@ -333,7 +330,7 @@ func (a *App) receptionEvent(ctx context.Context, user core.Actor, actor string,
 	}
 	if event.Action == "patient.update" || event.Action == "patient.merge" || event.Action == "patient.guardian_demographics" {
 		if event.Action == "patient.merge" && !queue && !intake && !user.Can("patients.read") && actor != user.ID && !core.CanAny(user, core.ReadPermissionEntry("settings.manage")) {
-			for _, permission := range []string{"clinical.read", "results.capture", "attachments.upload", "payments.record", "refunds.request", "refunds.approve", "refunds.execute", "chat.use", "guardians.manage"} {
+			for _, permission := range []string{"appointments.manage", "appointments.review", "clinical.read", "results.capture", "attachments.upload", "payments.record", "refunds.request", "refunds.approve", "refunds.execute", "guardians.manage"} {
 				if core.CanAny(user, core.ReadPermissionEntry(permission)) {
 					event.Action = "patient.family.changed"
 					event.Resource = "patients"

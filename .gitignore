@@ -12,6 +12,10 @@ coverage*
 *.db-wal
 *.db-shm
 .superpowers/
+# Local execution plans and generated review transcripts.
+/docs/superpowers/
+/design-qa.md
+.tmp/
 test-results/
 playwright-report/
 test-results-*/

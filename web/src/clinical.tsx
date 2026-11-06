@@ -1,4 +1,6 @@
 import { ActionButton } from "./action-button";
+import { fileDate } from "./patient-file-date";
+import { visitDateValue } from "./visit-date";
 import { RequiredMark } from "./required-mark";
 import { guardianFeatureAccess } from "./guardian-permissions";
 import {
@@ -694,7 +696,7 @@ function ClinicalWorkspace({
           <div className="callout clinical-context" aria-live="polite">
             <strong>{lang === "ar" ? "زيارة مغلقة" : "Closed visit"}</strong>
             <span>{field(activeVisit, "patientName")}</span>
-            <span>{date(activeVisit.arrivedAt, lang)}</span>
+            <span>{fileDate(visitDateValue(activeVisit))}</span>
             <Badge>{activeVisit.status}</Badge>
             <small>
               {lang === "ar"
@@ -752,8 +754,7 @@ function ClinicalWorkspace({
                   </option>
                   {visits.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {field(v, "patientName")} ·{" "}
-                      {date(field(v, "arrivedAt"), lang)}
+                      {field(v, "patientName")} · {fileDate(visitDateValue(v))}
                     </option>
                   ))}
                 </select>
@@ -798,8 +799,8 @@ function ClinicalWorkspace({
             </strong>
             <span>
               {visitId
-                ? activeVisit?.arrivedAt
-                  ? date(activeVisit.arrivedAt, lang)
+                ? visitDateValue(activeVisit)
+                  ? fileDate(visitDateValue(activeVisit))
                   : lang === "ar"
                     ? "الزيارة المحددة"
                     : "Selected visit"
@@ -1130,6 +1131,10 @@ function FollowupDocumentation({
   visitId?: string;
 }) {
   const { actor } = useApp();
+  const clinic = useResource<Row>("/public/clinic");
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const records = useResource<Row[]>(
     hasPermission(actor, "clinical.read")
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(visitId || "")}&kind=followup&limit=25`
@@ -1158,14 +1163,19 @@ function FollowupDocumentation({
               : saved;
   return (
     <State resource={records}>
-      <RecordComposer
-        key={`${current?.id || "new"}:${current?.version || 0}`}
-        kind="followup"
-        patientId={patientId}
-        visitId={visitId}
-        source={current}
-        onSaved={setSaved}
-      />
+      <State resource={clinic}>
+        <RecordComposer
+          key={`${current?.id || "new"}:${current?.version || 0}`}
+          kind="followup"
+          patientId={patientId}
+          visitId={visitId}
+          source={current}
+          onSaved={setSaved}
+          followupVisitTypes={list(clinic.data?.visitTypes)}
+          actionsTarget={actionsTarget}
+        />
+        <div className="record-action-row" ref={setActionsTarget} />
+      </State>
     </State>
   );
 }
@@ -1175,22 +1185,28 @@ function RecordComposer({
   visitId,
   source,
   onSaved,
+  followupVisitTypes,
+  actionsTarget,
 }: {
   kind: string;
   patientId: string;
   visitId?: string;
   source?: Row;
   onSaved?: (record: Row) => void;
+  followupVisitTypes?: Row[];
+  actionsTarget?: HTMLElement | null;
 }) {
   const { t, lang, drafts, actor } = useApp();
   const role = useActiveWorkspaceRole();
   const doctorNote = kind === "note" && role === "doctor";
   const clinic = useResource<Row>(
-    kind === "followup" ? "/public/clinic" : null,
+    kind === "followup" && followupVisitTypes === undefined
+      ? "/public/clinic"
+      : null,
   );
-  const visitTypes = list(clinic.data?.visitTypes).filter(
-    (type) => type.enabled !== false && type.doctorFollowup === true,
-  );
+  const visitTypes = (
+    followupVisitTypes ?? list(clinic.data?.visitTypes)
+  ).filter((type) => type.enabled !== false && type.doctorFollowup === true);
   const original = parse(source?.body) || {};
   const unavailableOriginalType =
     kind === "followup" &&
@@ -1254,6 +1270,7 @@ function RecordComposer({
     return <State resource={clinic}>{null}</State>;
   return (
     <CommandForm
+      actionsTarget={actionsTarget}
       submitAction="save"
       disabled={kind === "followup" && !visitTypes.length}
       editFirst={!!source}

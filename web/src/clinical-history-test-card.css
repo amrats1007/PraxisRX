@@ -113,6 +113,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.clinical-history-test-result .visit-results-meta > span + span::before {
+  content: "·";
+  margin-inline-end: 12px;
+}
+.clinical-history-test-result
+  .visit-result-name
+  > h4
+  + .visit-results-meta
+  > span:first-child::before {
+  content: "·";
+  margin-inline-end: 12px;
+}
 .clinical-history-test-saved-result {
   display: grid;
   gap: 12px;

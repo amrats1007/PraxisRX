@@ -282,7 +282,6 @@ html {
 }
 
 .system-header .system-logout,
-.system-header .system-chat,
 .system-header .notifications > button,
 .system-header .menu-button {
   width: 44px;
@@ -293,41 +292,6 @@ html {
 
 .system-header .menu-button {
   display: none;
-}
-
-.system-header .system-chat {
-  position: relative;
-}
-.chat-unread-badge {
-  position: absolute;
-  inset-block-start: -0.1rem;
-  inset-inline-end: -0.15rem;
-  display: grid;
-  place-items: center;
-  min-width: 1.2rem;
-  height: 1.2rem;
-  padding-inline: 0.25rem;
-  border: 2px solid var(--surface, #fff);
-  border-radius: 999px;
-  background: var(--danger, #b42318);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-}
-
-#system-chat-dialog {
-  width: min(1040px, calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
-}
-#system-chat-dialog .chat-layout {
-  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
-}
-@media (max-width: 700px) {
-  #system-chat-dialog .chat-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .app-shell,
@@ -352,21 +316,10 @@ html {
 }
 
 .app-shell .sidebar-heading {
-  display: flex;
+  display: none;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.app-shell .sidebar-heading .clinic-label {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 6px 0;
-  border: 0;
-  overflow-wrap: anywhere;
 }
 
 .app-shell .sidebar-heading .mobile-close {
@@ -398,6 +351,12 @@ html {
   .system-header .menu-button,
   .app-shell .sidebar-heading .mobile-close {
     display: inline-flex;
+  }
+
+  .app-shell .sidebar-heading {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 0 4px;
   }
 
   .app-shell .mobile-overlay.show {

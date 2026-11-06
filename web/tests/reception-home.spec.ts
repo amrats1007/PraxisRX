@@ -209,7 +209,6 @@ for (const permission of [
   "appointments.manage",
   "patients.read",
   "payments.record",
-  "chat.use",
 ]) {
   test(`home with ${permission} requests only authorized operational data`, async ({
     page,

@@ -180,8 +180,8 @@ for (const { lang, width, theme } of [
     const emptyContact = page.locator(".file-empty").first();
     await expect(emptyContact).toHaveText(
       lang === "ar"
-        ? "لم تُسجل جهات اتصال أو بيانات أسرة لهذا المريض بعد."
-        : "No contacts or family details have been recorded for this patient yet.",
+        ? "لم تُسجل جهات اتصال لهذا المريض بعد."
+        : "No contacts have been recorded for this patient yet.",
     );
     await emptyContact
       .locator("xpath=ancestor::section[1]")

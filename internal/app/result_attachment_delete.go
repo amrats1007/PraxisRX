@@ -31,7 +31,7 @@ func (a *App) removeResultAttachment(w http.ResponseWriter, r *http.Request) {
 		if in.ExternalResultID != "" {
 			return a.externalFileScope(ctx, tx, user, in.PatientID, in.ExternalResultID, true)
 		}
-		return a.fileScope(ctx, tx, user, in.PatientID, "", in.TestOrderID, "", user.ID, false)
+		return a.fileScope(ctx, tx, user, in.PatientID, "", in.TestOrderID, user.ID, false)
 	}
 	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error { return authorize(r.Context(), tx) })
 	id := r.PathValue("id")
@@ -39,15 +39,15 @@ func (a *App) removeResultAttachment(w http.ResponseWriter, r *http.Request) {
 		if err := authorize(ctx, tx); err != nil {
 			return nil, err
 		}
-		var patient, record, order, thread, external string
-		err := tx.QueryRowContext(ctx, `SELECT f.patient_id,COALESCE(f.record_id,''),COALESCE(f.test_order_id,''),COALESCE(f.thread_id,''),COALESCE(ef.external_result_id,'') FROM attachments f LEFT JOIN external_result_files ef ON ef.attachment_id=f.id WHERE f.id=?`, id).Scan(&patient, &record, &order, &thread, &external)
+		var patient, record, order, external string
+		err := tx.QueryRowContext(ctx, `SELECT f.patient_id,COALESCE(f.record_id,''),COALESCE(f.test_order_id,''),COALESCE(ef.external_result_id,'') FROM attachments f LEFT JOIN external_result_files ef ON ef.attachment_id=f.id WHERE f.id=?`, id).Scan(&patient, &record, &order, &external)
 		if err == sql.ErrNoRows {
 			return nil, core.E("not_found", 404)
 		}
 		if err != nil {
 			return nil, err
 		}
-		if patient != in.PatientID || order != in.TestOrderID || external != in.ExternalResultID || record != "" || thread != "" {
+		if patient != in.PatientID || order != in.TestOrderID || external != in.ExternalResultID || record != "" {
 			return nil, core.E("not_found", 404)
 		}
 		var proof int

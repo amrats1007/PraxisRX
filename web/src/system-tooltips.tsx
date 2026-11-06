@@ -21,30 +21,19 @@ export function SystemTooltips({ lang }: { lang: string }) {
   const hovered = useRef<Element | null>(null);
   const pending = useRef<Element | null>(null);
   const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const cancelClose = useCallback(() => clearTimeout(closing.current), []);
-  const dismiss = useCallback(() => {
+  const close = useCallback(() => {
     clearTimeout(opening.current);
-    clearTimeout(closing.current);
     pending.current = null;
-    suppressed.current = active.current?.anchor || null;
     active.current = null;
     setHint(null);
   }, []);
-  const leave = useCallback(() => {
-    clearTimeout(closing.current);
-    closing.current = setTimeout(() => {
-      if (
-        !active.current?.anchor.contains(document.activeElement) &&
-        !document.getElementById(id)?.contains(document.activeElement)
-      )
-        dismiss();
-    }, 140);
-  }, [dismiss, id]);
+  const dismiss = useCallback(() => {
+    suppressed.current = active.current?.anchor || null;
+    close();
+  }, [close]);
   useEffect(() => {
     const show = (anchor: Element, delay: number) => {
       clearTimeout(opening.current);
-      cancelClose();
       if (!textFor(anchor) || suppressed.current === anchor) return;
       if (active.current?.anchor === anchor) return;
       if (active.current) {
@@ -89,16 +78,20 @@ export function SystemTooltips({ lang }: { lang: string }) {
         pending.current = null;
       }
       if (suppressed.current === anchor) suppressed.current = null;
-      if (active.current?.anchor === anchor) leave();
+      // A click can leave focus on the trigger after the mouse has moved away.
+      // Only an explicit keyboard transfer into the full hint keeps it open.
+      if (
+        active.current?.anchor === anchor &&
+        !document.getElementById(id)?.contains(document.activeElement)
+      )
+        close();
     };
     const focus = (event: FocusEvent) => {
       if (
         event.target instanceof Node &&
         document.getElementById(id)?.contains(event.target)
-      ) {
-        cancelClose();
+      )
         return;
-      }
       const anchor = triggerFor(event.target);
       if (anchor) show(anchor, 0);
       else dismiss();
@@ -112,7 +105,12 @@ export function SystemTooltips({ lang }: { lang: string }) {
       )
         return;
       if (suppressed.current === anchor) suppressed.current = null;
-      if (hovered.current !== anchor) leave();
+      if (hovered.current !== anchor) close();
+    };
+    const leaveWindow = () => {
+      hovered.current = null;
+      suppressed.current = null;
+      close();
     };
     let touch: { x: number; y: number } | undefined;
     const down = (event: PointerEvent) => {
@@ -165,9 +163,9 @@ export function SystemTooltips({ lang }: { lang: string }) {
     document.addEventListener("pointercancel", cancelTouch, true);
     document.addEventListener("pointermove", move, true);
     document.addEventListener("keydown", key, true);
+    window.addEventListener("blur", leaveWindow);
     return () => {
       clearTimeout(opening.current);
-      clearTimeout(closing.current);
       document.removeEventListener("pointerover", over, true);
       document.removeEventListener("pointerout", out, true);
       document.removeEventListener("focusin", focus, true);
@@ -177,8 +175,9 @@ export function SystemTooltips({ lang }: { lang: string }) {
       document.removeEventListener("pointercancel", cancelTouch, true);
       document.removeEventListener("pointermove", move, true);
       document.removeEventListener("keydown", key, true);
+      window.removeEventListener("blur", leaveWindow);
     };
-  }, [id, lang, cancelClose, dismiss, leave]);
+  }, [id, lang, close, dismiss]);
   useEffect(() => {
     if (!hint) return;
     const { anchor } = hint;
@@ -230,8 +229,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
       {...hint}
       lang={lang}
       onClose={dismiss}
-      onEnter={cancelClose}
-      onLeave={leave}
+      onLeave={close}
     />
   ) : null;
 }

@@ -94,27 +94,6 @@ for (const lang of ["ar", "en"] as const) {
             },
           },
         ];
-      else if (path === "chat")
-        data = [
-          {
-            id: "preview-thread",
-            patientId: child.id,
-            title: lang === "ar" ? "متابعة الرعاية" : "Care follow-up",
-            createdAt: "2026-10-11T10:00:00Z",
-          },
-        ];
-      else if (path === "chat/preview-thread/messages")
-        data = [
-          {
-            id: "preview-message",
-            actorId: "synthetic-staff",
-            body:
-              lang === "ar"
-                ? "مرحبًا، يمكنكم متابعة تعليمات الزيارة من السجل الطبي."
-                : "Hello, you can review your visit instructions in the medical records.",
-            createdAt: "2026-10-11T10:00:00Z",
-          },
-        ];
       else return route.fallback();
       return route.fulfill({ json: { data } });
     });
@@ -125,7 +104,6 @@ for (const lang of ["ar", "en"] as const) {
       "records",
       "documents",
       "finance",
-      "chat",
       "profile",
     ]) {
       await page.goto(`/guardian/${area}`);
@@ -135,7 +113,6 @@ for (const lang of ["ar", "en"] as const) {
           .getByLabel(lang === "ar" ? "المريض" : "Patient", { exact: true })
           .selectOption(child.id);
       }
-      if (area === "chat") await page.locator(".thread").first().click();
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });

@@ -4,7 +4,7 @@ package auth
 // permissions still participate in dominance and remain invalid assignments.
 func retiredPermission(permission string) bool {
 	switch permission {
-	case "growth.read", "growth.manage", "growth.create", "growth.delete", "clinical.sign", "clinical.restrict":
+	case "chat.use", "chat.create", "chat.delete", "applications.chat.open", "growth.read", "growth.manage", "growth.create", "growth.delete", "clinical.sign", "clinical.restrict":
 		return true
 	}
 	return false

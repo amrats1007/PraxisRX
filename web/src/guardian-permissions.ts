@@ -5,8 +5,7 @@ export type GuardianFeature =
   | "guardian-appointments"
   | "guardian-records"
   | "guardian-documents"
-  | "guardian-payments"
-  | "guardian-chat";
+  | "guardian-payments";
 
 export function guardianFeatureAccess(
   actor: Actor | null,
@@ -14,9 +13,7 @@ export function guardianFeatureAccess(
 ) {
   return (
     actor?.portal === "guardian" &&
-    ((feature === "guardian-chat" && !actor.mustChangePassword) ||
-      !actor.applicationLevels ||
-      actor.applicationLevels[feature] === 1)
+    (!actor.applicationLevels || actor.applicationLevels[feature] === 1)
   );
 }
 
@@ -26,7 +23,6 @@ const pageFeatures: Record<string, GuardianFeature> = {
   records: "guardian-records",
   documents: "guardian-documents",
   finance: "guardian-payments",
-  chat: "guardian-chat",
 };
 
 export function guardianPageAccess(actor: Actor | null, page: string) {

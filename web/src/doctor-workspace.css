@@ -505,68 +505,6 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
 .doctor-appointments tr:has([aria-pressed="true"]) {
   background: var(--teal-soft);
 }
-.doctor-chat .chat-layout {
-  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 2fr);
-  align-items: stretch;
-}
-.doctor-chat .thread-search {
-  margin-bottom: 14px;
-}
-.doctor-chat .chat-layout > .card:first-child > .card-title {
-  display: none;
-}
-.doctor-chat .toolbar > .primary {
-  width: 100%;
-}
-.doctor-chat .thread {
-  border-radius: 10px;
-  padding: 20px 12px;
-}
-.doctor-chat .thread.active {
-  border: 1px solid var(--teal);
-}
-.doctor-chat .conversation-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 520px;
-}
-.doctor-chat .conversation-card > .messages {
-  flex: 1;
-  min-height: 260px;
-}
-.doctor-chat .messages {
-  max-height: 520px;
-  padding: 20px 4px;
-}
-.doctor-chat .message {
-  border: 0;
-  max-width: 85%;
-}
-.doctor-chat .message p {
-  font-size: var(--font-size-body);
-}
-.doctor-chat .conversation-card > .form-grid > fieldset {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-.doctor-chat .conversation-card > .form-grid > fieldset > .field {
-  grid-column: 1;
-}
-.doctor-chat .conversation-card > .form-grid > fieldset > .form-actions {
-  grid-column: 2;
-  margin: 0;
-  padding: 0;
-}
-.doctor-chat .conversation-card > .form-grid textarea {
-  min-height: 76px;
-}
-.doctor-chat .conversation-context {
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
-}
 @media (min-width: 1280px) {
   .doctor-app-cards {
     gap: 10px;
@@ -587,16 +525,12 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
 @media (max-width: 850px) {
   .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
     .staff-home-primary-grid,
-  .doctor-patients .master-detail,
-  .doctor-chat .chat-layout {
+  .doctor-patients .master-detail {
     grid-template-columns: minmax(0, 1fr);
   }
   .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
     .staff-home-shortcuts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .doctor-chat .chat-layout > .card:first-child {
-    max-height: none;
   }
 }
 @media (max-width: 599px) {
@@ -627,11 +561,5 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
   .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
     .staff-home-current {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .doctor-chat .conversation-card > .form-grid > fieldset {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .doctor-chat .conversation-card > .form-grid > fieldset > .form-actions {
-    grid-column: 1;
   }
 }

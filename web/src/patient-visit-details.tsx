@@ -1,6 +1,8 @@
 import { memo, useEffect, useId, useState } from "react";
 import { parse, type Row } from "./api";
 import { date, useApp, useResource } from "./ui";
+import { fileDate } from "./patient-file-date";
+import { visitDateValue } from "./visit-date";
 import { RegistrationSourceName } from "./registration-sources";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
@@ -87,7 +89,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     : lang === "ar"
       ? "وقت الحضور"
       : "Arrival time";
-  const visitDate = date(visitAt, lang);
+  const visitDate = fileDate(visitDateValue(visit));
   const stage =
     visit.status === "post_consultation"
       ? lang === "ar"

@@ -18,7 +18,7 @@ func TestHolidayAvailabilityEventsHaveNoAdministrativeOrPatientResource(t *testi
 			t.Fatalf("%s missing sanitized availability event: %+v %t %v", user.ID, event, visible, err)
 		}
 	}
-	_, visible, err := a.projectEvent(t.Context(), core.Actor{ID: "chat", Portal: "staff", Permissions: []string{"chat.use"}}, "admin", Event{Action: "holiday.calendar.changed", Resource: "internal-calendar"})
+	_, visible, err := a.projectEvent(t.Context(), core.Actor{ID: "unrelated", Portal: "staff", Permissions: []string{"templates.read"}}, "admin", Event{Action: "holiday.calendar.changed", Resource: "internal-calendar"})
 	if err != nil || visible {
 		t.Fatal("unrelated role received holiday update", visible, err)
 	}

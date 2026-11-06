@@ -4,6 +4,72 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
 
+for (const lang of ["ar", "en"] as const) {
+  for (const focused of [false, true])
+    test(`${lang} mouse hints close immediately on leave with focus ${focused}`, async ({
+      page,
+    }) => {
+      await serveRegistrationBuild(page);
+      await receptionFixture(page, {
+        lang,
+        permissions: ["*"],
+        path: "/staff/reception",
+      });
+      await page.evaluate(() => {
+        const button = document.createElement("button");
+        button.id = "leave-hint";
+        button.textContent = "Hint action";
+        button.dataset.tooltip = "Help on hover";
+        button.style.cssText = "position:fixed;top:300px;left:20px;z-index:20";
+        document.body.append(button);
+      });
+      const trigger = page.locator("#leave-hint");
+      const hint = page.getByRole("tooltip");
+      await trigger.hover();
+      await expect(hint).toHaveText("Help on hover");
+      if (focused) {
+        await trigger.click();
+        // WebKit does not focus buttons on a mouse click by default.
+        await trigger.focus();
+        await expect(trigger).toBeFocused();
+      }
+      // Freeze timers to prove leaving does not depend on a delayed close.
+      await page.clock.pauseAt(new Date());
+      await page.mouse.move(0, 0);
+      await expect(hint).toHaveCount(0);
+      if (focused) await expect(trigger).toBeFocused();
+      await expect(trigger).not.toHaveAttribute("aria-describedby");
+      await trigger.hover();
+      await page.clock.runFor(450);
+      await expect(hint).toHaveText("Help on hover");
+    });
+
+  test(`${lang} leaving the window cancels visible and pending mouse hints`, async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      lang,
+      permissions: ["*"],
+      path: "/staff/reception",
+    });
+    const trigger = page
+      .locator(".preference-controls button[aria-pressed]")
+      .first();
+    await trigger.hover();
+    const hint = page.getByRole("tooltip");
+    await expect(hint).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(hint).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await page.clock.pauseAt(new Date());
+    await trigger.hover();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await page.clock.runFor(500);
+    await expect(hint).toHaveCount(0);
+  });
+}
+
 for (const lang of ["ar", "en"] as const)
   test(`${lang} existing accessible instructions remain authoritative while a hint is visible`, async ({
     page,

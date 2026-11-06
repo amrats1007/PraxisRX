@@ -161,11 +161,14 @@ func (s *Service) Register(mux *http.ServeMux, mw core.Middleware) {
 	s.registerExternalResults(mux, mw)
 	s.registerTypedClinical(mux, mw)
 	s.registerFinance(mux, mw)
-	s.registerChatReports(mux, mw)
+	s.registerReports(mux, mw)
 }
 
 const orderCols = "id,patient_id,visit_id,name,category,instructions,status,result,restricted,version,created_at"
-const staffOrderCols = orderCols + "," + core.TestResultVisitColumn
+
+var staffOrderCols = orderCols + "," + core.TestResultVisitColumn +
+	",COALESCE((SELECT " + core.VisitDateExpression("v") + " FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_date" +
+	",COALESCE((SELECT COALESCE(NULLIF(v.arrived_at,''),NULLIF(v.slot_at,''),v.created_at) FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_time"
 
 const recordCols = "id,patient_id,visit_id,kind,body,status,restricted,restriction_reason,source_id,version,created_by,created_at,(SELECT name FROM users WHERE users.id=records.created_by) AS created_by_name,(SELECT name_en FROM users WHERE users.id=records.created_by) AS created_by_name_en"
 const externalRecordIntegrity = "EXISTS(SELECT 1 FROM records r WHERE r.id=records.id AND " + core.ExternalRecordIntegrity + ")"
@@ -267,7 +270,6 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 			columns := orderCols
 			if !guardian {
 				columns = staffOrderCols
-				columns += ",COALESCE((SELECT COALESCE(NULLIF(v.arrived_at,''),v.created_at) FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_date"
 			}
 			out, err := pageRows(w, r, s.E.DB, "SELECT "+columns+" FROM test_orders WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {

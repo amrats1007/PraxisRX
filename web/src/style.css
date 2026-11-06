@@ -407,20 +407,6 @@ html[data-theme="dark"] .brand-symbol-frame {
 html[lang="ar"] .sidebar .brand-name {
   font-size: var(--font-size-section);
 }
-.clinic-label {
-  padding: 29px 11px 22px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.clinic-label strong {
-  font-size: var(--font-size-small);
-}
-.clinic-label small {
-  color: var(--muted);
-}
 .sidebar nav {
   display: flex;
   flex-direction: column;
@@ -447,38 +433,6 @@ html[lang="ar"] .sidebar .brand-name {
 }
 .sidebar nav button.active > svg:last-child {
   margin-inline-start: auto;
-}
-.sidebar-footer {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding: 22px 1px;
-  display: flex;
-  gap: 9px;
-  align-items: center;
-}
-.sidebar-footer strong {
-  font-size: var(--font-size-small);
-  display: block;
-}
-.sidebar-footer small {
-  color: var(--muted);
-  display: block;
-  font-size: var(--font-size-small);
-}
-.sidebar-footer button {
-  padding: 6px;
-  border: 0;
-  margin-inline-start: auto;
-}
-.avatar {
-  height: 36px;
-  width: 36px;
-  display: grid;
-  place-items: center;
-  background: var(--teal-soft);
-  color: var(--teal);
-  border-radius: 50%;
-  font-weight: 600;
 }
 .workspace {
   margin-inline-start: 253px;
@@ -911,60 +865,6 @@ summary {
   background: white;
   border: 1px solid var(--border);
 }
-.chat-layout {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 22px;
-}
-.thread {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  border: 0;
-  background: transparent;
-  text-align: start;
-  gap: 6px;
-  padding: 16px 12px;
-  border-bottom: 1px solid var(--border);
-}
-.thread.active {
-  background: var(--teal-soft);
-}
-.thread small {
-  color: var(--muted);
-}
-.messages {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  max-height: 480px;
-  overflow: auto;
-  padding: 8px;
-}
-.message {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  padding: 13px 18px;
-  border-radius: 12px;
-  max-width: 85%;
-  align-self: flex-start;
-}
-.message.own {
-  background: var(--teal-soft);
-  align-self: flex-end;
-}
-.message p {
-  white-space: pre-wrap;
-  font-size: var(--font-size-body);
-}
-.message small {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.message summary {
-  font-size: var(--font-size-small);
-}
 dl {
   margin: 0;
 }
@@ -1303,9 +1203,6 @@ dd {
   .permission-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .chat-layout {
-    grid-template-columns: 230px 1fr;
-  }
   .connection span {
     display: none;
   }
@@ -1449,13 +1346,6 @@ dd {
   .auth-detail {
     margin-top: 20px;
   }
-  .chat-layout {
-    grid-template-columns: 1fr;
-  }
-  .chat-layout > .card:first-child {
-    max-height: 250px;
-    overflow: auto;
-  }
   .steps {
     gap: 10px;
     flex-wrap: wrap;
@@ -1591,9 +1481,6 @@ dd {
   }
   .transfer-row {
     flex-wrap: wrap;
-  }
-  .message {
-    max-width: 95%;
   }
   .record-body {
     font-size: var(--font-size-small);

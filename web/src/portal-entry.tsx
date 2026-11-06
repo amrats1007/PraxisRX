@@ -6,7 +6,6 @@ import {
   ClipboardList,
   FileHeart,
   Hospital,
-  MessageCircle,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -74,13 +73,6 @@ export function PortalEntry({
           body: arabic
             ? "السجلات المحفوظة ونتائج الفحوصات."
             : "Saved records and test results.",
-        },
-        {
-          icon: MessageCircle,
-          title: arabic ? "تواصل مع الفريق" : "Reach the clinic team",
-          body: arabic
-            ? "محادثات آمنة حول رعاية المريض."
-            : "Secure conversations about the patient’s care.",
         },
       ]
     : [

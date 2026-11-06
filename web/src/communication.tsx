@@ -1,16 +1,11 @@
 import { useState } from "react";
-import {
-  ApplicationScope,
-  useApplicationAccess,
-  useApplicationMutation,
-} from "./application-access";
+import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { AccountProfile } from "./account-profile";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { guardianPageAccess } from "./guardian-permissions";
 import { api, download, field, list, children, type Row } from "./api";
 import "./administration-operations.css";
-import "./guardian-chat.css";
 import {
   Badge,
   Card,
@@ -21,12 +16,10 @@ import {
   useApp,
   useResource,
 } from "./ui";
-export { Chat, Conversation } from "./unified-chat";
 export function Attachments({
   patientId,
   recordId,
   testOrderId,
-  threadId,
   guardian = false,
   readOnly = false,
   expanded = false,
@@ -34,31 +27,21 @@ export function Attachments({
   patientId?: string;
   recordId?: string;
   testOrderId?: string;
-  threadId?: string;
   guardian?: boolean;
   readOnly?: boolean;
   expanded?: boolean;
 }) {
-  const attachmentWritable = useApplicationMutation("attachments");
-  const messagingWritable = useApplicationMutation("chat");
-  const attachmentAccess = useApplicationAccess("attachments");
-  const applicationWritable = threadId
-    ? messagingWritable &&
-      !attachmentAccess.pending &&
-      !attachmentAccess.error &&
-      !attachmentAccess.state?.closed
-    : attachmentWritable;
+  const applicationWritable = useApplicationMutation("attachments");
   const { t, lang, applicationScope } = useApp();
   const prefix = guardian ? "/guardian" : "/staff";
   const query = new URLSearchParams();
   if (patientId) query.set("patientId", patientId);
   if (recordId) query.set("recordId", recordId);
   if (testOrderId) query.set("testOrderId", testOrderId);
-  if (threadId) query.set("threadId", threadId);
   const r = useResource<Row[]>(
-    patientId || threadId ? prefix + "/attachments?" + query.toString() : null,
+    patientId ? prefix + "/attachments?" + query.toString() : null,
   );
-  if (!patientId && !threadId) return null;
+  if (!patientId) return null;
   return (
     <details open={expanded || undefined}>
       <summary>
@@ -72,9 +55,7 @@ export function Attachments({
               ? file.recordId === recordId
               : testOrderId
                 ? file.testOrderId === testOrderId
-                : threadId
-                  ? file.threadId === threadId
-                  : !file.recordId && !file.testOrderId && !file.threadId,
+                : !file.recordId && !file.testOrderId,
           )}
           columns={[
             { key: "name", title: t("name") },
@@ -117,7 +98,6 @@ export function Attachments({
             if (recordId) data.append("recordId", recordId);
             if (testOrderId) data.append("testOrderId", testOrderId);
             if (testOrderId && v.reason) data.append("reason", v.reason);
-            if (threadId) data.append("threadId", threadId);
             return api(
               prefix + "/attachments",
               "POST",
@@ -320,7 +300,7 @@ export function Profile({
   return (
     <AccountProfile
       workspace={
-        workspace || (lang === "ar" ? "مساحة العائلة" : "Family workspace")
+        workspace || (lang === "ar" ? "مساحة ولي الأمر" : "Guardian workspace")
       }
       onUpdated={onUpdated || (() => {})}
       onAuthUpdated={onAuthUpdated || (() => {})}
