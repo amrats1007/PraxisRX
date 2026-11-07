@@ -495,7 +495,7 @@ for (const development of [false, true]) {
   }) => {
     const calls = await initialSetupFixture(page, { development });
     await expect(
-      page.getByText("شعار العيادة (اختياري)", { exact: true }),
+      page.getByText("شعار العيادة", { exact: true }),
     ).toBeVisible();
     await fillInitialSetup(page);
     await page.locator('button[type="submit"]').click();

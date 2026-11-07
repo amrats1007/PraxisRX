@@ -52,9 +52,7 @@ export function LogoPicker({
         )}
       </div>
       <div className="logo-picker-content">
-        <strong>
-          {lang === "ar" ? "شعار العيادة (اختياري)" : "Clinic logo (optional)"}
-        </strong>
+        <strong>{lang === "ar" ? "شعار العيادة" : "Clinic logo"}</strong>
         <p className="muted small">
           {lang === "ar"
             ? settings
