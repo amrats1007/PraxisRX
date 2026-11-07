@@ -63,6 +63,53 @@
   font-weight: 500;
   line-height: 1;
 }
+.account-identity-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.account-identity-avatar {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 130px;
+  height: 130px;
+  margin: 6px 0 16px;
+  border-radius: 50%;
+  background: var(--teal-soft);
+  color: var(--navy);
+  font-size: 48px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+.account-identity-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+.account-avatar-edit {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+.account-avatar-edit:hover {
+  background: var(--teal);
+}
 .account-identity h2 {
   margin: 0 0 8px;
   font-size: var(--font-size-page);
@@ -194,6 +241,38 @@
 }
 .account-profile .account-locked-field:focus-within {
   border-color: var(--teal);
+}
+.account-avatar-preview {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-avatar-preview img {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border);
+  background: var(--bg);
+}
+.account-avatar-remove {
+  background: var(--danger);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.account-avatar-remove:hover {
+  background: #c0392b;
 }
 .account-profile-help {
   grid-column: 1 / -1;

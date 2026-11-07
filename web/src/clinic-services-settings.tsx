@@ -69,15 +69,7 @@ export function ClinicServicesSettings({
   }
 
   return (
-    <AdministrationSection
-      className="wide clinic-services-settings"
-      title={ar ? "خدمات العيادة" : "Clinic services"}
-      description={
-        ar
-          ? "عرّف خدمات العيادة باللغتين وحدد ما يظهر منها في صفحة العيادة. تُنشر التغييرات بعد الحفظ."
-          : "Name your services in both languages and choose which appear on the clinic page. Changes are published after saving."
-      }
-    >
+    <AdministrationSection className="wide clinic-services-settings">
       {services.length > 0 && (
         <AdministrationSummary className="clinic-services-summary">
           <strong>
@@ -114,26 +106,6 @@ export function ClinicServicesSettings({
                 aria-label={ar ? `الخدمة ${index + 1}` : `Service ${index + 1}`}
                 key={row.key}
               >
-                <div className="clinic-service-heading">
-                  <strong>
-                    {ar ? `الخدمة ${index + 1}` : `Service ${index + 1}`}
-                  </strong>
-                  <button
-                    data-action="delete"
-                    type="button"
-                    className="danger clinic-service-remove"
-                    disabled={!removable}
-                    aria-label={
-                      ar
-                        ? `حذف الخدمة ${index + 1}`
-                        : `Remove service ${index + 1}`
-                    }
-                    onClick={() => remove(index)}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                    {ar ? "حذف" : "Remove"}
-                  </button>
-                </div>
                 <div className="clinic-service-names">
                   <label className="field">
                     <span>
@@ -204,21 +176,27 @@ export function ClinicServicesSettings({
                       type="checkbox"
                       checked={visible}
                       disabled={!editable}
-                      aria-describedby={`clinic-service-visibility-help-${row.key}`}
                       onChange={(event) =>
                         update(index, { enabled: event.target.checked })
                       }
                     />
                     {ar ? "إظهار في صفحة العيادة" : "Show on the clinic page"}
                   </label>
-                  <p
-                    className="muted clinic-service-visibility-help"
-                    id={`clinic-service-visibility-help-${row.key}`}
+                  <button
+                    data-action="delete"
+                    type="button"
+                    className="danger clinic-service-remove"
+                    disabled={!removable}
+                    aria-label={
+                      ar
+                        ? `حذف الخدمة ${index + 1}`
+                        : `Remove service ${index + 1}`
+                    }
+                    onClick={() => remove(index)}
                   >
-                    {ar
-                      ? "يمكنك إخفاء الخدمة مؤقتًا مع الاحتفاظ ببياناتها."
-                      : "Hide a service temporarily while keeping its details."}
-                  </p>
+                    <Trash2 size={16} aria-hidden="true" />
+                    {ar ? "حذف" : "Remove"}
+                  </button>
                 </div>
               </section>
             );

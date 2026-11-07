@@ -886,15 +886,13 @@ function SettingEditor({
         {key === "clinic" && (
           <>
             {showIdentity && (
-              <AdministrationSection
-                className="wide administration-settings-group"
-                title={lang === "ar" ? "هوية العيادة" : "Clinic identity"}
-                description={
-                  lang === "ar"
-                    ? "الاسم والشعار والتخصصات والعبارة التعريفية الخاصة بالعيادة."
-                    : "Clinic name, logo, specialties and welcome slogan."
-                }
-              >
+              <AdministrationSection className="wide administration-settings-group">
+                <LogoPicker
+                  file={logoFile}
+                  current={logo}
+                  onChange={setLogoFile}
+                  settings
+                />
                 <Field
                   name="nameAr"
                   label={t("clinicNameAr")}
@@ -909,25 +907,10 @@ function SettingEditor({
                 />
                 <ClinicSloganFields current={current} />
                 <ClinicSpecialtyFields current={current} required />
-                <LogoPicker
-                  file={logoFile}
-                  current={logo}
-                  onChange={setLogoFile}
-                />
               </AdministrationSection>
             )}
             {showContact && (
-              <AdministrationSection
-                className="wide administration-settings-group"
-                title={
-                  lang === "ar" ? "العنوان والتوصيل" : "Address & delivery"
-                }
-                description={
-                  lang === "ar"
-                    ? "عنوان العيادة وموقعها على الخرائط وأرقام الهاتف والبريد الإلكتروني."
-                    : "Clinic address, map location, phone numbers and email addresses."
-                }
-              >
+              <AdministrationSection className="wide administration-settings-group">
                 <ClinicContactFields
                   current={current}
                   phones={phones}

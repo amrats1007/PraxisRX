@@ -112,6 +112,20 @@ func (s *Service) requiredFields(ctx context.Context, q queryer, kind string) ([
 	}
 	return out, nil
 }
+
+// Fill automatic measurement times only on writes, inside the idempotent
+// command. Copy the map to keep the incoming command payload unchanged.
+func withMeasurementTimes(values map[string]Measurement, now time.Time) map[string]Measurement {
+	next := make(map[string]Measurement, len(values))
+	for key, value := range values {
+		if value.MeasuredAt == "" {
+			value.MeasuredAt = core.Time(now)
+		}
+		next[key] = value
+	}
+	return next
+}
+
 func (s *Service) validateMeasurements(values map[string]Measurement) error {
 	if len(values) > 100 {
 		return core.E("invalid_observations", 400)
@@ -238,9 +252,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if len(in.ChiefComplaint) > 10000 {
 			return nil, core.E("invalid_input", 400)
 		}
-		if in.Observations == nil {
-			in.Observations = map[string]Measurement{}
-		}
+		in.Observations = withMeasurementTimes(in.Observations, s.e.CommandTime(tx))
 		if err := s.validateMeasurements(in.Observations); err != nil {
 			return nil, err
 		}
@@ -498,9 +510,7 @@ func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
 		if len(in.ChiefComplaint) > 10000 {
 			return nil, core.E("invalid_input", 400)
 		}
-		if in.Observations == nil {
-			in.Observations = map[string]Measurement{}
-		}
+		in.Observations = withMeasurementTimes(in.Observations, s.e.CommandTime(tx))
 		if err := s.validateMeasurements(in.Observations); err != nil {
 			return nil, err
 		}

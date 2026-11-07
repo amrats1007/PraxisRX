@@ -185,8 +185,14 @@ export function PortalEntry({
               onLogin(await api(`/${portal}/auth/login`, "POST", values))
             }
           >
-            <Field name="username" label={t("username")} required />
             <Field
+              name="username"
+              autoComplete="username"
+              label={t("username")}
+              required
+            />
+            <Field
+              autoComplete="current-password"
               name="password"
               label={t("password")}
               type="password"

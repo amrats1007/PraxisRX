@@ -1,13 +1,6 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
-import {
-  MessageCircle,
-  Phone,
-  PhoneCall,
-  Plus,
-  Smartphone,
-  Trash2,
-} from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { Row } from "./api";
 import { displayLocale, type Lang } from "./i18n";
 import { Field, useApp } from "./ui";
@@ -28,12 +21,6 @@ export type WorkingDay = {
   closes: string;
 };
 const phoneKinds = ["mobile", "landline", "whatsapp", "other"] as const;
-const phoneKindIcons = {
-  mobile: Smartphone,
-  landline: Phone,
-  whatsapp: MessageCircle,
-  other: PhoneCall,
-};
 
 export function clinicPhones(current: Row = {}): ClinicPhone[] {
   if (Array.isArray(current.phones) && current.phones.length)
@@ -306,10 +293,12 @@ export function ClinicContactFields({
   current = {},
   phones,
   onPhonesChange,
+  setup = false,
 }: {
   current?: Row;
   phones: ClinicPhone[];
   onPhonesChange: (phones: ClinicPhone[]) => void;
+  setup?: boolean;
 }) {
   const { lang } = useApp();
   const labels =
@@ -327,6 +316,16 @@ export function ClinicContactFields({
     );
   return (
     <>
+      {setup && (
+        <div className="wide clinic-address-heading">
+          <h3>{lang === "ar" ? "عنوان العيادة" : "Clinic address"}</h3>
+          <p className="muted small">
+            {lang === "ar"
+              ? "عنوان العيادة بالعربية والإنجليزية ورابط موقع العيادة على الخرائط."
+              : "Clinic address in Arabic and English and its location link on Maps."}
+          </p>
+        </div>
+      )}
       <div className="wide clinic-bilingual-fields">
         <Field
           name="address"
@@ -395,7 +394,6 @@ export function ClinicContactFields({
             : "Add a number for each contact method and choose its type. Arabic and English descriptions are optional."}
         </p>
         {phones.map((phone, i) => {
-          const PhoneIcon = phoneKindIcons[phone.kind];
           const title =
             lang === "ar"
               ? `وسيلة الاتصال ${i + 1}`
@@ -407,31 +405,6 @@ export function ClinicContactFields({
               role="group"
               aria-label={title}
             >
-              <header className="clinic-phone-card-header">
-                <div className="clinic-phone-card-title">
-                  <span className="clinic-phone-kind-icon">
-                    <PhoneIcon size={18} aria-hidden="true" />
-                  </span>
-                  <strong>{title}</strong>
-                </div>
-                <button
-                  data-action="delete"
-                  className="clinic-phone-remove"
-                  type="button"
-                  disabled={phones.length === 1}
-                  aria-label={
-                    lang === "ar"
-                      ? `حذف رقم الهاتف ${i + 1}`
-                      : `Remove phone number ${i + 1}`
-                  }
-                  onClick={() =>
-                    onPhonesChange(phones.filter((_, index) => index !== i))
-                  }
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                  {lang === "ar" ? "حذف" : "Remove"}
-                </button>
-              </header>
               <div className="clinic-phone-primary-fields">
                 <label className="field">
                   <span>
@@ -517,6 +490,23 @@ export function ClinicContactFields({
                   </label>
                 ))}
               </div>
+              <button
+                data-action="delete"
+                className="clinic-phone-remove"
+                type="button"
+                disabled={phones.length === 1}
+                aria-label={
+                  lang === "ar"
+                    ? `حذف رقم الهاتف ${i + 1}`
+                    : `Remove phone number ${i + 1}`
+                }
+                onClick={() =>
+                  onPhonesChange(phones.filter((_, index) => index !== i))
+                }
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                {lang === "ar" ? "حذف" : "Remove"}
+              </button>
             </div>
           );
         })}

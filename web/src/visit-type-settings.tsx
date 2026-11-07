@@ -165,7 +165,7 @@ export function VisitTypeSettings({
         ar ? "تم حفظ نوع الزيارة" : "Visit type saved",
       );
     } catch (failure) {
-      setError((failure as Error).message);
+      reportError(failure);
     }
   }
   async function remove() {

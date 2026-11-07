@@ -89,7 +89,11 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
     );
   };
   const metrics = [
-    ["appointmentsToday", ar ? "حجز" : "Today's appointments", CalendarClock],
+    [
+      "appointmentsToday",
+      ar ? "إجمالي مواعيد اليوم" : "Today's appointments",
+      CalendarClock,
+    ],
     ["waiting", ar ? "منتظر" : "Waiting", Users],
     ["inRoom", ar ? "بالغرفة" : "Patients in the room", DoorOpen],
     ["completedToday", ar ? "تم الكشف" : "Consulted", ClipboardCheck],

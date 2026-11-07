@@ -1,3 +1,5 @@
+import { settingsFormSnapshot } from "./unsaved-settings";
+import { operationErrorMessage } from "./operation-errors";
 import { RequiredMark } from "./required-mark";
 import { notifyOperationError } from "./operation-errors";
 import { ActionButton, type SystemAction } from "./action-button";
@@ -595,9 +597,11 @@ export function Field({
   readOnly?: boolean;
   autoComplete?: string;
   maxLength?: number;
+  minLength?: number;
   pattern?: string;
   rows?: number;
 }) {
+  const helpId = useId();
   const lang = useApp()?.lang;
   const hint = placeholder?.trim()
     ? placeholder
@@ -615,6 +619,7 @@ export function Field({
       </span>
       {options ? (
         <select
+          aria-describedby={help ? helpId : undefined}
           aria-label={label}
           name={name}
           defaultValue={
@@ -643,6 +648,7 @@ export function Field({
       ) : type === "textarea" ? (
         <textarea
           placeholder={hint}
+          aria-describedby={help ? helpId : undefined}
           aria-label={label}
           name={name}
           defaultValue={defaultValue}
@@ -654,6 +660,7 @@ export function Field({
       ) : (
         <input
           placeholder={hint}
+          aria-describedby={help ? helpId : undefined}
           aria-label={label}
           name={name}
           type={type}
@@ -679,7 +686,7 @@ export function Field({
           {...rest}
         />
       )}{" "}
-      {help && <small>{help}</small>}
+      {help && <small id={helpId}>{help}</small>}
     </label>
   );
 }
@@ -767,6 +774,21 @@ export function CommandForm({
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const settingsBaseline = useRef<string | null>(null);
+  const [submitError, setSubmitError] = useState("");
+  const errorId = useId();
+  const errorRef = useRef<HTMLDivElement>(null);
+  function clearUnsaved() {
+    settingsBaseline.current = null;
+    if (formRef.current) delete formRef.current.dataset.unsaved;
+  }
+  function rememberSettings(form: HTMLFormElement) {
+    if (
+      form.closest(".administration-application") &&
+      settingsBaseline.current === null
+    )
+      settingsBaseline.current = settingsFormSnapshot(form);
+  }
   useEffect(() => {
     onEditingChange?.(!edit.locked && !closed && !disabled && !busy);
     return () => onEditingChange?.(false);
@@ -799,6 +821,8 @@ export function CommandForm({
   }
   function cancel() {
     if (busy || closed || cancelDisabled) return;
+    clearUnsaved();
+    setSubmitError("");
     for (const { control, value, checked } of baseline.current) {
       if (control instanceof HTMLInputElement && control.type === "file")
         control.value = "";
@@ -833,13 +857,17 @@ export function CommandForm({
     const form = e.currentTarget;
     submitting.current = true;
     setBusy(true);
+    setSubmitError("");
     try {
       await onSubmit(values(form), form);
+      clearUnsaved();
       if (notifySuccess) notify(t("success"));
       if (reset && !editFirst) form.reset();
       edit.end();
       changed();
     } catch (e) {
+      setSubmitError(operationErrorMessage(e));
+      requestAnimationFrame(() => errorRef.current?.focus());
       notifyOperationError(notify, e);
     } finally {
       submitting.current = false;
@@ -905,14 +933,42 @@ export function CommandForm({
         ref={formRef}
         autoComplete={autoComplete}
         aria-label={ariaLabel}
+        aria-describedby={submitError ? errorId : undefined}
+        onFocusCapture={(event) => {
+          if ((event.target as HTMLElement).matches("input,select,textarea"))
+            rememberSettings(event.currentTarget);
+        }}
+        onInputCapture={(event) => {
+          const form = event.currentTarget;
+          if (settingsBaseline.current !== null)
+            form.dataset.unsaved = String(
+              settingsFormSnapshot(form) !== settingsBaseline.current,
+            );
+        }}
         data-edit-locked={saved && edit.locked ? "true" : undefined}
         onChange={(event) => {
+          if (settingsBaseline.current !== null)
+            event.currentTarget.dataset.unsaved = String(
+              settingsFormSnapshot(event.currentTarget) !==
+                settingsBaseline.current,
+            );
           if (!edit.locked && !busy && online && !disabled)
             onDraft?.(values(event.currentTarget));
         }}
         onSubmit={submit}
         className={`form-grid ${administrative ? "admin-form" : ""} ${className}`}
       >
+        {submitError && (
+          <div
+            className="callout error wide"
+            role="alert"
+            id={errorId}
+            tabIndex={-1}
+            ref={errorRef}
+          >
+            {submitError}
+          </div>
+        )}
         <fieldset
           disabled={busy || !online || disabled || closed || edit.locked}
         >

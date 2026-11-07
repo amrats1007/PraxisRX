@@ -113,26 +113,26 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "clinic",
     "clinic",
-    ["هوية العيادة", "Clinic identity"],
+    ["بيانات العيادة", "Clinic details"],
     ["البيانات والخدمات والتواصل", "Details, services and contact information"],
     Building2,
     undefined,
     [
       section(
         "identity",
-        ["البيانات والهوية", "Identity & details"],
+        ["هوية العيادة", "Clinic identity"],
         ["اسم العيادة والتخصص والشعار", "Clinic name, specialty and branding"],
         Building2,
       ),
       section(
         "services",
-        ["الخدمات", "Services"],
+        ["خدمات العيادة", "Clinic services"],
         ["الخدمات المنشورة في بوابة العيادة", "Published clinic services"],
         SlidersHorizontal,
       ),
       section(
         "contact",
-        ["التواصل والموقع", "Contact & location"],
+        ["العنوان والتوصيل", "Address & delivery"],
         [
           "أرقام الاتصال والعنوان ووسائل التواصل",
           "Phone numbers, address and contact details",

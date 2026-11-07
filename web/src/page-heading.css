@@ -132,6 +132,16 @@
   }
 }
 @media (max-width: 420px) {
+  .app-shell:is([data-reception="true"], [data-doctor="true"])
+    .workspace-page-heading.page-heading[data-banner="true"] {
+    padding: 12px;
+    gap: 8px;
+  }
+  .app-shell:is([data-reception="true"], [data-doctor="true"])
+    .workspace-page-heading
+    .page-heading-description {
+    margin-top: 4px;
+  }
   .workspace-page-heading.page-heading {
     gap: 12px;
     margin-bottom: 16px;

@@ -109,6 +109,16 @@ export function ReceptionDesk(props: ReceptionDeskProps) {
 }
 
 function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
+  const [compactDisplayOptions, setCompactDisplayOptions] = useState(
+    () => window.matchMedia("(max-width: 600px)").matches,
+  );
+  const [displayOptionsOpen, setDisplayOptionsOpen] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 600px)");
+    const update = () => setCompactDisplayOptions(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const {
     actor,
     lang,
@@ -591,107 +601,121 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
           )}
         </section>
       )}
-      <div className="reception-layout-tools">
-        {canDay && c.booking && (
-          <div
-            className="reception-view-buttons"
-            aria-label={ar ? "عرض المكتب" : "Desk view"}
-          >
-            {(
-              [
-                ["both", "الانتظار والحجز", "Both lists", PanelsTopLeft],
-                ["queue", "الانتظار فقط", "Queue only", ClipboardList],
-                ["appointments", "الحجز فقط", "Bookings only", CalendarDays],
-              ] as const
-            ).map(([value, arabic, english, Icon]) => (
+      <details
+        className="reception-display-options"
+        open={!compactDisplayOptions || displayOptionsOpen}
+        onToggle={(event) => {
+          if (compactDisplayOptions)
+            setDisplayOptionsOpen(event.currentTarget.open);
+        }}
+      >
+        <summary>{ar ? "خيارات العرض" : "Display options"}</summary>
+        <div className="reception-layout-tools">
+          {canDay && c.booking && (
+            <div
+              className="reception-view-buttons"
+              aria-label={ar ? "عرض المكتب" : "Desk view"}
+            >
+              {(
+                [
+                  ["both", "الانتظار والحجز", "Both lists", PanelsTopLeft],
+                  ["queue", "الانتظار فقط", "Queue only", ClipboardList],
+                  ["appointments", "الحجز فقط", "Bookings only", CalendarDays],
+                ] as const
+              ).map(([value, arabic, english, Icon]) => (
+                <button
+                  key={value}
+                  aria-pressed={
+                    value === "both"
+                      ? ["split", "stacked"].includes(layout)
+                      : layout === value
+                  }
+                  onClick={() =>
+                    change({
+                      layout: value === "both" ? lastBothLayout.current : value,
+                    })
+                  }
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {ar ? arabic : english}
+                </button>
+              ))}
+            </div>
+          )}
+          {canDay && c.booking && (
+            <div
+              className="reception-view-buttons reception-arrangement-buttons"
+              role="group"
+              aria-label={ar ? "ترتيب القائمتين" : "List arrangement"}
+            >
+              {(
+                [
+                  ["split", "أفقي", "Horizontal", Columns2],
+                  ["stacked", "رأسي", "Vertical", Rows2],
+                ] as const
+              ).map(([value, arabic, english, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={lastBothLayout.current === value}
+                  disabled={layoutSaving || receptionAccessPending}
+                  onClick={() => void arrange(value)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {ar ? arabic : english}
+                </button>
+              ))}
+            </div>
+          )}
+          {layoutSaveError && (
+            <span className="reception-arrangement-retry">
               <button
-                key={value}
-                aria-pressed={
-                  value === "both"
-                    ? ["split", "stacked"].includes(layout)
-                    : layout === value
-                }
+                type="button"
+                disabled={layoutSaving || receptionAccessPending}
+                onClick={() => void arrange(lastBothLayout.current)}
+              >
+                {ar ? "إعادة المحاولة" : "Retry"}
+              </button>
+            </span>
+          )}
+          {prefs.views.map((view) => (
+            <span className="reception-saved-view" key={view.id}>
+              <button
+                onClick={() => {
+                  setMobileTab(view.panel);
+                  {
+                    const safe =
+                      view.panel === "queue"
+                        ? safeQueueFilters(view.filters)
+                        : safeFilters(view.filters);
+                    (view.panel === "queue"
+                      ? setFilters
+                      : setAppointmentFilters)({
+                      ...safe,
+                      search: "",
+                      sort: view.sort,
+                    });
+                  }
+                  change({ layout: view.panel });
+                }}
+              >
+                {view.name}
+              </button>
+              <button
+                data-action="delete"
+                aria-label={(ar ? "حذف العرض " : "Delete view ") + view.name}
                 onClick={() =>
                   change({
-                    layout: value === "both" ? lastBothLayout.current : value,
+                    views: prefs.views.filter((item) => item.id !== view.id),
                   })
                 }
               >
-                <Icon size={16} aria-hidden="true" />
-                {ar ? arabic : english}
+                <X size={16} aria-hidden="true" />
               </button>
-            ))}
-          </div>
-        )}
-        {canDay && c.booking && (
-          <div
-            className="reception-view-buttons reception-arrangement-buttons"
-            role="group"
-            aria-label={ar ? "ترتيب القائمتين" : "List arrangement"}
-          >
-            {(
-              [
-                ["split", "أفقي", "Horizontal", Columns2],
-                ["stacked", "رأسي", "Vertical", Rows2],
-              ] as const
-            ).map(([value, arabic, english, Icon]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={lastBothLayout.current === value}
-                disabled={layoutSaving || receptionAccessPending}
-                onClick={() => void arrange(value)}
-              >
-                <Icon size={16} aria-hidden="true" />
-                {ar ? arabic : english}
-              </button>
-            ))}
-          </div>
-        )}
-        {layoutSaveError && (
-          <span className="reception-arrangement-retry">
-            <button
-              type="button"
-              disabled={layoutSaving || receptionAccessPending}
-              onClick={() => void arrange(lastBothLayout.current)}
-            >
-              {ar ? "إعادة المحاولة" : "Retry"}
-            </button>
-          </span>
-        )}
-        {prefs.views.map((view) => (
-          <span className="reception-saved-view" key={view.id}>
-            <button
-              onClick={() => {
-                setMobileTab(view.panel);
-                {
-                  const safe =
-                    view.panel === "queue"
-                      ? safeQueueFilters(view.filters)
-                      : safeFilters(view.filters);
-                  (view.panel === "queue" ? setFilters : setAppointmentFilters)(
-                    { ...safe, search: "", sort: view.sort },
-                  );
-                }
-                change({ layout: view.panel });
-              }}
-            >
-              {view.name}
-            </button>
-            <button
-              data-action="delete"
-              aria-label={(ar ? "حذف العرض " : "Delete view ") + view.name}
-              onClick={() =>
-                change({
-                  views: prefs.views.filter((item) => item.id !== view.id),
-                })
-              }
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </span>
-        ))}
-      </div>
+            </span>
+          ))}
+        </div>
+      </details>
       <div
         className="reception-mobile-tabs"
         role="tablist"

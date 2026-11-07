@@ -39,8 +39,7 @@
   font-size: var(--font-size-label);
 }
 
-.clinic-service-heading > .clinic-service-remove {
-  margin-inline-start: auto;
+.clinic-service-visibility-row > .clinic-service-remove {
   min-height: var(--control-height-compact);
 }
 
@@ -60,6 +59,7 @@
 .clinic-service-visibility-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   min-width: 0;

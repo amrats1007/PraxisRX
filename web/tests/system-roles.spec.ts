@@ -75,7 +75,7 @@ for (const lang of ["ar", "en"] as const) {
     const details = page.locator(".system-role-details");
     await expect(
       details.getByRole("combobox", {
-        name: lang === "ar" ? "هوية العيادة" : "Clinic identity",
+        name: lang === "ar" ? "بيانات العيادة" : "Clinic details",
         exact: true,
         includeHidden: true,
       }),
@@ -486,7 +486,7 @@ for (const lang of ["ar", "en"] as const) {
     const { writes } = await roleFixture(page, lang, false, {
       applications: [
         { id: "patients", nameAr: "المرضى", nameEn: "Patients" },
-        { id: "clinic", nameAr: "هوية العيادة", nameEn: "Clinic identity" },
+        { id: "clinic", nameAr: "بيانات العيادة", nameEn: "Clinic details" },
       ],
     });
     await expandPermissionWorkspaces(page);
@@ -523,7 +523,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     const clinic = administration.getByRole("checkbox", {
-      name: ar ? "هوية العيادة" : "Clinic identity",
+      name: ar ? "بيانات العيادة" : "Clinic details",
       exact: true,
     });
     await clinic.check();
@@ -1309,7 +1309,7 @@ for (const lang of ["ar", "en"] as const) {
           nameAr: "السجلات السريرية",
           nameEn: "Clinical records",
         },
-        { id: "clinic", nameAr: "هوية العيادة", nameEn: "Clinic identity" },
+        { id: "clinic", nameAr: "بيانات العيادة", nameEn: "Clinic details" },
         {
           id: "report-clinical",
           nameAr: "التقارير السريرية",
@@ -1383,12 +1383,12 @@ for (const lang of ["ar", "en"] as const) {
       ? [
           ["مساحة الطبيب", "السجلات السريرية"],
           ["مساحة الاستقبال", "المرضى"],
-          ["مساحة الإدارة", "هوية العيادة"],
+          ["مساحة الإدارة", "بيانات العيادة"],
         ]
       : [
           ["Doctor workspace", "Clinical records"],
           ["Reception workspace", "Patients"],
-          ["Administration workspace", "Clinic identity"],
+          ["Administration workspace", "Clinic details"],
         ]) {
       await expect(
         details

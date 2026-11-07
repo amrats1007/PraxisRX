@@ -311,6 +311,13 @@ export function Landing({ clinic }: { clinic: Row }) {
                 ? "اطّلع على السجلات المحفوظة ونتائج الفحوص في مكان واحد."
                 : "View saved records and test results in one place.",
             },
+            {
+              icon: ShieldCheck,
+              title: arabic ? "التواصل بأمان" : "Secure communication",
+              body: arabic
+                ? "تواصل مع فريق العيادة بأمان من حسابك."
+                : "Contact the clinic team securely from your account.",
+            },
           ].map((benefit) => (
             <article className="landing-benefit" key={benefit.title}>
               <span className="landing-benefit-icon">

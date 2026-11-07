@@ -112,6 +112,26 @@
   color: var(--teal);
   background: var(--teal-soft);
 }
+.reception-display-options > summary {
+  display: none;
+}
+.reception-display-options > .reception-layout-tools {
+  display: flex;
+}
+@media (max-width: 600px) {
+  .reception-display-options > summary {
+    display: list-item;
+    cursor: pointer;
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+  .reception-display-options:not([open]) > .reception-layout-tools {
+    display: none;
+  }
+  .reception-display-options {
+    margin-bottom: 10px;
+  }
+}
 .reception-layout-tools {
   display: flex;
   align-items: center;

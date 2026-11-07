@@ -1280,14 +1280,14 @@ test("clinic settings preserve multiline details, typed phones and different wee
   ];
   const identity = page.locator(".card").filter({
     has: page.getByRole("heading", {
-      name: "البيانات والهوية",
+      name: "هوية العيادة",
       exact: true,
       level: 2,
     }),
   });
   const clinic = page.locator(".card").filter({
     has: page.getByRole("heading", {
-      name: "التواصل والموقع",
+      name: "العنوان والتوصيل",
       exact: true,
       level: 2,
     }),

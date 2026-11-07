@@ -24057,6 +24057,7 @@
               "additionalProperties": false,
               "properties": {
                 "measuredAt": {
+                  "description": "Optional on writes: omitted or empty uses the server time captured inside the idempotent save command. Explicit timestamps are validated and preserved. Unchanged observations should retain their saved timestamp.",
                   "type": "string"
                 },
                 "posture": {
@@ -24408,6 +24409,7 @@
               "additionalProperties": false,
               "properties": {
                 "measuredAt": {
+                  "description": "Optional on writes: omitted or empty uses the server time captured inside the idempotent save command. Explicit timestamps are validated and preserved. Unchanged observations should retain their saved timestamp.",
                   "type": "string"
                 },
                 "posture": {

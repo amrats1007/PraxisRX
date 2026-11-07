@@ -8975,7 +8975,9 @@ for (const lang of ["ar", "en"] as const)
           pendingClinic--;
         }
       });
-      await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+      const visit = page.locator('.clinical-room-list [data-visit-id="v1"]');
+      await visit.click();
+      await expect(visit).toHaveAttribute("aria-pressed", "true");
       await page
         .locator(".clinical-workflow-tabs")
         .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
@@ -9477,7 +9479,9 @@ test("follow-up preserves saved unlinked types for display and requires an eligi
       },
     ],
   });
-  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const visit = page.locator('.clinical-room-list [data-visit-id="v1"]');
+  await visit.click();
+  await expect(visit).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Follow-up", exact: true }).click();
   const panel = page.locator("#clinical-tab-panel");
   const type = panel.getByRole("combobox", { name: "Visit type", exact: true });
@@ -9486,7 +9490,13 @@ test("follow-up preserves saved unlinked types for display and requires an eligi
   await expect(type.locator('option[value="general"]')).toBeDisabled();
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await panel.locator('[name="followupDate"]').fill("2026-10-28");
-  await page.getByRole("button", { name: "Diagnosis", exact: true }).click();
+  const diagnosis = page.getByRole("button", {
+    name: "Diagnosis",
+    exact: true,
+  });
+  await diagnosis.click();
+  // Complete the tab transition before testing the retained follow-up draft.
+  await expect(diagnosis).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Follow-up", exact: true }).click();
   await expect(type).toHaveValue("general");
   await expect(type.locator("option:checked")).toHaveText("Saved type");

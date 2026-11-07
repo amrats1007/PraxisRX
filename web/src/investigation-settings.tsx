@@ -296,7 +296,7 @@ export function InvestigationSettings({
         row,
       );
     } catch (failure) {
-      setError((failure as Error).message);
+      reportError(failure);
     }
   }
   async function remove() {

@@ -397,7 +397,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                       <button
                         type="button"
                         className="vaccination-dose-choice"
-                        title={`${name}\n${[stage, age, amount].filter(Boolean).join(" · ")}`}
+                        data-tooltip={`${name}\n${[stage, age, amount].filter(Boolean).join(" · ")}`}
                         aria-pressed={selected === r.id}
                         disabled={busy}
                         onClick={() => setSelected(r.id)}
@@ -409,7 +409,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                               className="vaccination-dose-unsaved"
                               role="img"
                               aria-label={ar ? "غير محفوظ" : "Unsaved"}
-                              title={
+                              data-tooltip={
                                 ar ? "تغييرات غير محفوظة" : "Unsaved changes"
                               }
                             />

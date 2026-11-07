@@ -284,10 +284,16 @@ export function registrationMeasurements(
           {
             value,
             unit: field.unit || "",
-            measuredAt:
-              options.automaticMetadata === false && values[field.key + "Time"]
-                ? new Date(values[field.key + "Time"]).toISOString()
-                : new Date().toISOString(),
+            // Automatic timestamps are assigned by the server inside the save
+            // command; a workstation clock may be ahead of the clinic server.
+            ...(options.automaticMetadata === false &&
+            values[field.key + "Time"]
+              ? {
+                  measuredAt: new Date(
+                    values[field.key + "Time"],
+                  ).toISOString(),
+                }
+              : {}),
             ...(field.key === "height" && posture ? { posture } : {}),
             ...(Object.keys(linkedValues).length ? { linkedValues } : {}),
           },

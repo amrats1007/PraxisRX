@@ -121,8 +121,12 @@ export function ReportDailyChart({ rows, ar }: { rows: Row[]; ar: boolean }) {
   const ticks = [...new Set([0, Math.ceil(maximum / 2), maximum])];
   return (
     <figure className="report-daily-chart">
-      <svg viewBox="0 0 800 220" role="img" aria-label={title}>
-        <title>{title}</title>
+      <svg
+        viewBox="0 0 800 220"
+        role="img"
+        aria-label={title}
+        data-tooltip={title}
+      >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--teal)" stopOpacity=".24" />
@@ -167,12 +171,9 @@ export function ReportDailyChart({ rows, ar }: { rows: Row[]; ar: boolean }) {
               cy={y}
               r={points.length === 1 ? 4 : 2.5}
               fill="var(--teal)"
-            >
-              <title>
-                {fileDate(rows[index].date)}:{" "}
-                {reportNumber(rows[index].visits, ar)}
-              </title>
-            </circle>
+              data-tooltip={`${fileDate(rows[index].date)}: ${reportNumber(rows[index].visits, ar)}`}
+              aria-label={`${fileDate(rows[index].date)}: ${reportNumber(rows[index].visits, ar)}`}
+            />
           ))}
       </svg>
       <figcaption>

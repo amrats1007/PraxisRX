@@ -191,7 +191,7 @@ export function DailyCapacitySettings({
     try {
       value = scheduleWithDailyCapacity(snapshot.value, draft, lang);
     } catch (failure) {
-      setError((failure as Error).message);
+      reportError(failure);
       return;
     }
     submitting.current = true;

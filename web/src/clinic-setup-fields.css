@@ -19,6 +19,15 @@
   direction: ltr;
   text-align: start;
 }
+.clinic-address-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.clinic-address-heading p {
+  margin: 4px 0 0;
+}
 .clinic-phone-editor,
 .clinic-hours-editor {
   display: grid;
@@ -32,31 +41,6 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
-}
-.clinic-phone-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
-.clinic-phone-card-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: var(--font-size-section);
-}
-.clinic-phone-kind-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: var(--teal);
-  background: var(--bg);
 }
 .clinic-phone-primary-fields {
   display: grid;
@@ -92,6 +76,7 @@
 }
 .clinic-phone-remove {
   flex-shrink: 0;
+  justify-self: end;
   gap: 6px;
   min-height: 36px;
   padding: 6px 10px;

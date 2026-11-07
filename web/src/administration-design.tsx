@@ -57,19 +57,22 @@ export function AdministrationSection({
   children,
   className = "",
 }: ContentProps & {
-  title: ReactNode;
+  title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
 }) {
+  const showHeading = Boolean(title || description || actions);
   return (
     <section className={`admin-section ${className}`}>
-      <header className="admin-section-heading">
-        <div>
-          <h3>{title}</h3>
-          {description && <p>{description}</p>}
-        </div>
-        {actions && <div className="admin-section-actions">{actions}</div>}
-      </header>
+      {showHeading && (
+        <header className="admin-section-heading">
+          <div>
+            {title && <h3>{title}</h3>}
+            {description && <p>{description}</p>}
+          </div>
+          {actions && <div className="admin-section-actions">{actions}</div>}
+        </header>
+      )}
       {children}
     </section>
   );

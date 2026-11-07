@@ -1,3 +1,4 @@
+import { confirmLeaveSettings, hasUnsavedSettings } from "./unsaved-settings";
 import { ActionButton } from "./action-button";
 import React, { useEffect, useState, useRef } from "react";
 import { Toast } from "./toast";
@@ -155,7 +156,14 @@ function App() {
         : crypto.randomUUID();
     historyContexts.current.set(token, selected);
     if (history.state?.praxisrxEntry !== token)
-      history.replaceState({ praxisrxEntry: token }, "");
+      history.replaceState(
+        {
+          ...history.state,
+          praxisrxEntry: token,
+          praxisrxIndex: Number(history.state?.praxisrxIndex) || 0,
+        },
+        "",
+      );
   };
   const updateWorkflowContext = (selected: Row | null) => {
     setWorkflowContext(selected);
@@ -169,9 +177,19 @@ function App() {
     rememberContext(workflowContext);
     const token = crypto.randomUUID();
     historyContexts.current.set(token, selected);
-    history.pushState({ praxisrxEntry: token }, "", workspacePath(next));
+    historyIndex.current += 1;
+    history.pushState(
+      { praxisrxEntry: token, praxisrxIndex: historyIndex.current },
+      "",
+      workspacePath(next),
+    );
   };
   const [view, setView] = useState<WorkspaceLocation>(readWorkspaceLocation);
+  const viewLocation = useRef(view);
+  viewLocation.current = view;
+  const historyNavigation = useRef(false);
+  const historyIndex = useRef(Number(history.state?.praxisrxIndex) || 0);
+  const restoringHistory = useRef(false);
   const operationalLocation = useRef<WorkspaceLocation>({
     surface: "work",
     page: "dashboard",
@@ -181,6 +199,11 @@ function App() {
   const [receptionAccessPending, setReceptionAccessPending] = useState(false);
   useEffect(() => {
     const protectDrafts = (event: BeforeUnloadEvent) => {
+      if (hasUnsavedSettings()) {
+        event.preventDefault();
+        event.returnValue = "";
+        return;
+      }
       const dirty = Object.values(drafts.current).some(
         (draft) =>
           Object.values(draft.fields).some((value) => value.trim() !== "") ||
@@ -414,6 +437,32 @@ function App() {
   }, []);
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
+      if (restoringHistory.current) {
+        restoringHistory.current = false;
+        return;
+      }
+      const nextIndex = Number(event.state?.praxisrxIndex) || 0;
+      if (!confirmLeaveSettings(document.documentElement.lang)) {
+        const distance = historyIndex.current - nextIndex;
+        if (distance) {
+          restoringHistory.current = true;
+          history.go(distance);
+        } else {
+          // Entries from an older client have no index. Keep the form mounted
+          // rather than reloading through history.go(0).
+          history.pushState(
+            {
+              praxisrxEntry: crypto.randomUUID(),
+              praxisrxIndex: historyIndex.current,
+            },
+            "",
+            workspacePath(viewLocation.current),
+          );
+        }
+        return;
+      }
+      historyIndex.current = nextIndex;
+      historyNavigation.current = true;
       const requested = readWorkspaceLocation();
       const next = actor
         ? resolveWorkspaceLocation(actor, requested)
@@ -459,9 +508,17 @@ function App() {
       (administrative && active !== "administration"));
   const surfaceTitle = workspaceTitle(actor, location.surface, lang, workRole);
   useEffect(() => {
-    if (location.surface === "admin")
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [location.surface, location.page, location.section]);
+    const fromHistory = historyNavigation.current;
+    historyNavigation.current = false;
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>("main.workspace-main")
+        ?.focus({ preventScroll: true });
+      if (!fromHistory)
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.surface, location.page, location.section, location.workspace]);
   useEffect(() => {
     if (!actor) return;
     if (!historyContexts.current.has(history.state?.praxisrxEntry))
@@ -500,6 +557,7 @@ function App() {
       !(reception && receptionAliases[destination]?.page === next.page)
     )
       return;
+    if (!confirmLeaveSettings(lang)) return;
     const resetPatientSelection =
       ["patient-file", "patient-merge"].includes(next.page) ||
       (doctor && destination === "clinical");
@@ -514,7 +572,7 @@ function App() {
     setMobile(false);
   };
   const switchWorkspace = (target?: StaffWorkspaceRole) => {
-    if (!actor) return;
+    if (!actor || !confirmLeaveSettings(lang)) return;
     const administrator = staffWorkspaceRole(actor) === "admin";
     if (
       administrator &&
@@ -552,6 +610,7 @@ function App() {
     setProfileOpen(false);
   };
   async function logout() {
+    if (!confirmLeaveSettings(lang)) return;
     try {
       await api("/" + actor!.portal + "/auth/logout", "POST", {});
       signOutLocal();
@@ -836,6 +895,7 @@ function App() {
             aria-label={lang === "ar" ? "الملف الشخصي" : "My profile"}
             aria-pressed={profileOpen}
             onClick={() => {
+              if (!confirmLeaveSettings(lang)) return;
               setProfileOpen(!profileOpen);
               setMobile(false);
             }}
@@ -967,6 +1027,8 @@ function App() {
                   )}
                   <div className="workspace">
                     <main
+                      tabIndex={-1}
+                      aria-label={displayedPageTitle}
                       className={`workspace-main${actor.portal === "guardian" ? " family-workspace" : ""}`}
                     >
                       <PageHeadingScope
@@ -1050,7 +1112,7 @@ function App() {
                             onUpdated={(saved) =>
                               setActor((current) =>
                                 current && current.id === saved.id
-                                  ? { ...current, name: saved.name }
+                                  ? { ...current, name: saved.nameAr }
                                   : current,
                               )
                             }
@@ -1081,7 +1143,7 @@ function App() {
                             onProfileUpdated={(saved) =>
                               setActor((current) =>
                                 current && current.id === saved.id
-                                  ? { ...current, name: saved.name }
+                                  ? { ...current, name: saved.nameAr }
                                   : current,
                               )
                             }

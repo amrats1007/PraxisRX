@@ -1156,7 +1156,8 @@ for (const lang of ["ar", "en"] as const) {
     expect(writes).toHaveLength(0);
     await unlock(page, lang);
     await name.fill("Unsaved identity change");
-    const contact = lang === "ar" ? "التواصل والموقع" : "Contact & location";
+    page.once("dialog", (dialog) => dialog.accept());
+    const contact = lang === "ar" ? "العنوان والتوصيل" : "Address & delivery";
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", { name: contact, exact: true })

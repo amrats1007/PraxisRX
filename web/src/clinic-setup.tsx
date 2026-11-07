@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Building2,
+  KeyRound,
   MapPin,
   Clock3,
   Settings,
@@ -116,6 +117,7 @@ export function Setup({
     };
   }, []);
   const sections = [
+    ["setup-token", ar ? "رمز الإعداد المحلي" : "Local setup token"],
     ["setup-identity", ar ? "هوية العيادة" : "Clinic identity"],
     ["setup-contact", ar ? "العنوان والتواصل" : "Address & contacts"],
     ["setup-hours", ar ? "مواعيد العمل" : "Working hours"],
@@ -224,14 +226,14 @@ export function Setup({
           }}
         >
           <SetupSection
-            id="setup-identity"
+            id="setup-token"
             title={sections[0][1]}
             help={
               ar
-                ? "الاسم والشعار اللذان يظهران للمستخدمين وأولياء الأمور وفي مطبوعات العيادة."
-                : "The name and logo shown to users and guardians and on clinic documents."
+                ? "أدخل الرمز الذي ظهر بعد اكتمال التثبيت لإثبات التثبيت المحلي."
+                : "Enter the token shown after installation to verify the local setup."
             }
-            icon={<Building2 size={22} />}
+            icon={<KeyRound size={22} />}
           >
             <div className="wide setup-token">
               <Field
@@ -244,6 +246,17 @@ export function Setup({
                 }
               />
             </div>
+          </SetupSection>
+          <SetupSection
+            id="setup-identity"
+            title={sections[1][1]}
+            help={
+              ar
+                ? "الاسم والشعار اللذان يظهران للمستخدمين وأولياء الأمور وفي مطبوعات العيادة."
+                : "The name and logo shown to users and guardians and on clinic documents."
+            }
+            icon={<Building2 size={22} />}
+          >
             <LogoPicker file={file} onChange={setFile} />
             <Field name="nameAr" label={t("clinicNameAr")} required />
             <Field name="nameEn" label={t("clinicNameEn")} required />
@@ -252,7 +265,7 @@ export function Setup({
           </SetupSection>
           <SetupSection
             id="setup-contact"
-            title={sections[1][1]}
+            title={sections[2][1]}
             help={
               ar
                 ? "ساعد المرضى وأولياء الأمور على الوصول إلى العيادة والتواصل معها."
@@ -260,12 +273,16 @@ export function Setup({
             }
             icon={<MapPin size={22} />}
           >
-            <ClinicContactFields phones={phones} onPhonesChange={setPhones} />
-            <ClinicEmailFields emails={emails} onChange={setEmails} />
+            <ClinicContactFields
+              phones={phones}
+              onPhonesChange={setPhones}
+              setup
+            />
+            <ClinicEmailFields emails={emails} onChange={setEmails} setup />
           </SetupSection>
           <SetupSection
             id="setup-hours"
-            title={sections[2][1]}
+            title={sections[3][1]}
             help={
               ar
                 ? "حدد أيام العمل ووقت الفتح والإغلاق لكل يوم."
@@ -281,7 +298,7 @@ export function Setup({
           </SetupSection>
           <SetupSection
             id="setup-services"
-            title={sections[3][1]}
+            title={sections[4][1]}
             help={
               ar
                 ? "يمكنك إضافة الخدمات التي تقدمها العيادة الآن، أو تركها فارغة وإضافتها لاحقًا من إعدادات العيادة."
@@ -293,7 +310,7 @@ export function Setup({
           </SetupSection>
           <SetupSection
             id="setup-admin"
-            title={sections[4][1]}
+            title={sections[5][1]}
             help={
               ar
                 ? "بيانات المدير وحساب الدخول الرئيسي بصلاحيات كاملة لجميع مساحات العمل."

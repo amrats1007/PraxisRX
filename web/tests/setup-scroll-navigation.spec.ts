@@ -34,8 +34,9 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     await openSetup(page, lang);
-    await expectCurrentStep(page, "setup-identity");
+    await expectCurrentStep(page, "setup-token");
     const steps = [
+      "setup-token",
       "setup-identity",
       "setup-contact",
       "setup-hours",
@@ -85,7 +86,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expectCurrentStep(page, "setup-admin");
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expectCurrentStep(page, "setup-identity");
+    await expectCurrentStep(page, "setup-token");
     await page.screenshot({
       path: test.info().outputPath(`setup-current-step-${lang}.png`),
     });

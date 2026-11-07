@@ -1,8 +1,8 @@
 [
   {
     "id": "clinic",
-    "nameAr": "هوية العيادة",
-    "nameEn": "Clinic identity",
+    "nameAr": "بيانات العيادة",
+    "nameEn": "Clinic details",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "clinic"

@@ -58,7 +58,7 @@ test("measurement serialization preserves typed primary and linked values, inclu
   expect(result.notes.unit).toBe("");
   expect(result.fasting.value).toBe(false);
   expect(result.score.value).toBe(0);
-  expect(Number.isFinite(Date.parse(result.weight.measuredAt))).toBe(true);
+  expect(result.weight).not.toHaveProperty("measuredAt");
 });
 
 test("linked required fields apply only when their parent measurement is recorded", () => {

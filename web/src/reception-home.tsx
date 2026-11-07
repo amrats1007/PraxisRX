@@ -59,7 +59,7 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
       ? [
           {
             key: "expected" as const,
-            label: ar ? "حجز" : "Bookings awaiting arrival",
+            label: ar ? "حجوزات بانتظار الحضور" : "Bookings awaiting arrival",
             Icon: CalendarClock,
           },
         ]

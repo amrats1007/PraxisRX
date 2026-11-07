@@ -41,7 +41,7 @@ function Register({
   clinic: Row;
   onDone: (result?: any) => void;
 }) {
-  const { t, lang } = useApp();
+  const { t, lang, notify } = useApp();
   const [step, setStep] = useState(0);
   const [entry, setEntry] = useState<Record<string, string>>({});
   const policies = useResource<Row[]>("/public/policies");
@@ -68,11 +68,18 @@ function Register({
         </div>
         {step < 2 ? (
           <CommandForm
+            notifySuccess={false}
             submitAction="continue"
             key={step}
             submitLabel={t("continue")}
             reset={false}
             onSubmit={async (v) => {
+              if (step === 1 && v.password.length < 12)
+                throw new Error(
+                  lang === "ar"
+                    ? "كلمة المرور يجب أن تكون 12 حرفًا على الأقل"
+                    : "Password must contain at least 12 characters",
+                );
               if (step === 1 && v.password !== v.confirm)
                 throw new Error(
                   lang === "ar"
@@ -115,12 +122,15 @@ function Register({
             ) : (
               <>
                 <Field
+                  autoComplete="username"
                   name="username"
                   label={t("username")}
                   required
                   defaultValue={entry.username}
                 />
                 <Field
+                  minLength={12}
+                  autoComplete="new-password"
                   name="password"
                   label={t("password")}
                   type="password"
@@ -132,6 +142,8 @@ function Register({
                   }
                 />
                 <Field
+                  minLength={12}
+                  autoComplete="new-password"
                   name="confirm"
                   label={
                     lang === "ar" ? "تأكيد كلمة المرور" : "Confirm password"
@@ -145,6 +157,7 @@ function Register({
         ) : (
           <State resource={policies}>
             <CommandForm
+              notifySuccess={false}
               submitAction="register"
               submitLabel={t("register")}
               onSubmit={async () => {
@@ -174,6 +187,11 @@ function Register({
                   policyIds: published.map((policy) => policy.id),
                 });
                 onDone(result);
+                notify(
+                  lang === "ar"
+                    ? "تم إنشاء حساب ولي الأمر"
+                    : "Guardian account created",
+                );
               }}
             >
               {chosenPolicies.map((p) => (

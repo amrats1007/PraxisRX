@@ -1,3 +1,4 @@
+import { PatientPortalBindings } from "./patient-portal-bindings";
 import { emptyDataText, westernDigits } from "./i18n";
 import { useState } from "react";
 import {
@@ -160,7 +161,9 @@ export function PatientDetails({ patient }: { patient: Row }) {
         </PatientFilePanel>
         <PatientFilePanel
           className="file-guardians-section"
-          title={ar ? "أولياء الأمور" : "Guardians"}
+          title={
+            ar ? "بيانات أولياء الأمور للتواصل" : "Guardian contact details"
+          }
           icon={UserRoundCheck}
           aside={
             <span
@@ -184,6 +187,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
             </PatientFileEmpty>
           )}
         </PatientFilePanel>
+        <PatientPortalBindings patientId={patient.id} />
       </div>
     </div>
   );

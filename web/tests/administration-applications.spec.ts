@@ -46,7 +46,7 @@ const applicationChildren: Record<string, string[]> = {
     "Booking days and hours",
     "Clinic holidays",
   ],
-  clinic: ["Home", "Identity & details", "Services", "Contact & location"],
+  clinic: ["Home", "Clinic identity", "Clinic services", "Address & delivery"],
   team: ["Home", "Accounts & access", "New account"],
   administrators: ["Home", "Accounts & access", "New account"],
   vitals: ["Home", "Complaint", "Measurements & vital signs"],
@@ -959,12 +959,12 @@ test("clinic navigation exposes only its own children and browser back restores 
   const sections = page.getByRole("navigation", { name: / sections$/ });
   await expect(sections.getByRole("button")).toHaveText([
     "Home",
-    "Identity & details",
-    "Services",
-    "Contact & location",
+    "Clinic identity",
+    "Clinic services",
+    "Address & delivery",
   ]);
   await sections
-    .getByRole("button", { name: "Contact & location", exact: true })
+    .getByRole("button", { name: "Address & delivery", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/admin\/clinic\?section=contact$/);
   await expect(page.locator('input[name="email"]')).toHaveValue(clinic.email);
@@ -973,7 +973,7 @@ test("clinic navigation exposes only its own children and browser back restores 
     page.getByRole("group", { name: "Daily booking limits" }),
   ).toHaveCount(0);
   await sections
-    .getByRole("button", { name: "Identity & details", exact: true })
+    .getByRole("button", { name: "Clinic identity", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/admin\/clinic\?section=identity$/);
   await expect(page.locator('input[name="nameEn"]')).toHaveValue(clinic.nameEn);
@@ -1279,7 +1279,7 @@ for (const lang of ["ar", "en"] as const) {
       await page
         .getByRole("navigation", { name: /(?: sections| أقسام)$/ })
         .getByRole("button", {
-          name: lang === "ar" ? "التواصل والموقع" : "Contact & location",
+          name: lang === "ar" ? "العنوان والتوصيل" : "Address & delivery",
           exact: true,
         })
         .click();

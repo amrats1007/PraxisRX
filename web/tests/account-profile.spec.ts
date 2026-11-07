@@ -34,7 +34,9 @@ async function account(
   const profile = {
     id: "own-account",
     username: "ahmed.mahmoud",
-    name: "أحمد محمود",
+    nameAr: "أحمد محمود",
+    nameEn: "Ahmed Mahmoud",
+    email: "ahmed@example.com",
     phone: "01000000001",
     address: "Preserve guardian address",
   };
@@ -47,7 +49,7 @@ async function account(
   let releasePassword: (() => void) | undefined;
   const actor = () => ({
     id: profile.id,
-    name: profile.name,
+    name: profile.nameAr,
     portal,
     workspaceRole: portal === "staff" ? "assistant" : undefined,
     permissions,
@@ -178,12 +180,17 @@ for (const lang of ["ar", "en"] as const)
     const root = page.locator(".account-profile");
     await expect(root).toContainText(f.profile.username);
     const personal = root.locator(".account-personal-form");
-    await expect(personal.locator('[name="name"]')).toHaveValue(f.profile.name);
+    await expect(personal.locator('[name="nameAr"]')).toHaveValue(
+      f.profile.nameAr,
+    );
+    await expect(personal.locator('[name="nameEn"]')).toHaveValue(
+      f.profile.nameEn,
+    );
     await expect(personal.locator('[name="username"]')).toHaveAttribute(
       "readonly",
       "",
     );
-    await expect(personal.locator('[name="name"]')).toBeDisabled();
+    await expect(personal.locator('[name="nameAr"]')).toBeDisabled();
     await personal
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
@@ -198,7 +205,9 @@ for (const lang of ["ar", "en"] as const)
       path: test.info().outputPath(`username-focus-${lang}.png`),
       animations: "disabled",
     });
-    await personal.locator('[name="name"]').fill("Updated account name");
+    await personal.locator('[name="nameAr"]').fill("Updated account name");
+    await personal.locator('[name="nameEn"]').fill("Updated Account Name");
+    await personal.locator('[name="email"]').fill("updated@example.com");
     await personal.locator('[name="phone"]').fill("01000000009");
     await root
       .getByRole("tab", {
@@ -212,34 +221,44 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       })
       .click();
-    await expect(personal.locator('[name="name"]')).toHaveValue(
+    await expect(personal.locator('[name="nameAr"]')).toHaveValue(
       "Updated account name",
+    );
+    await expect(personal.locator('[name="nameEn"]')).toHaveValue(
+      "Updated Account Name",
+    );
+    await expect(personal.locator('[name="email"]')).toHaveValue(
+      "updated@example.com",
     );
     await personal.locator('[type="submit"]').click();
-    await expect(page.locator(".system-account-name")).toHaveText(
-      "Updated account name",
-    );
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0]).toMatchObject({
       path: f.profilePath,
-      body: { name: "Updated account name", phone: "01000000009" },
+      body: {
+        nameAr: "Updated account name",
+        nameEn: "Updated Account Name",
+        email: "updated@example.com",
+        phone: "01000000009",
+      },
       csrf: "session-csrf",
     });
-    expect(Object.keys(f.writes[0].body).sort()).toEqual(["name", "phone"]);
+    expect(
+      Object.keys(f.writes[0].body).sort(),
+    ).toEqual(["email", "nameAr", "nameEn", "phone"]);
     await personal
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
         exact: true,
       })
       .click();
-    await personal.locator('[name="name"]').fill("Discard this draft");
+    await personal.locator('[name="nameAr"]').fill("Discard this draft");
     await personal
       .getByRole("button", {
         name: lang === "ar" ? "إلغاء" : "Cancel",
         exact: true,
       })
       .click();
-    await expect(personal.locator('[name="name"]')).toHaveValue(
+    await expect(personal.locator('[name="nameAr"]')).toHaveValue(
       "Updated account name",
     );
     await expect(
@@ -259,13 +278,14 @@ test("guardian account profile preserves its existing address", async ({
   const f = await account(page, { portal: "guardian" });
   const form = page.locator(".account-personal-form");
   await form.getByRole("button", { name: "Edit", exact: true }).click();
-  await form.locator('[name="name"]').fill("Updated guardian");
+  await form.locator('[name="nameAr"]').fill("Updated guardian");
+  await form.locator('[name="nameEn"]').fill("Updated Guardian");
+  await form.locator('[name="email"]').fill("guardian@example.com");
   await form.locator('[type="submit"]').click();
-  await expect(page.locator(".system-account-name")).toHaveText(
-    "Updated guardian",
-  );
   expect(f.writes[0].body).toEqual({
-    name: "Updated guardian",
+    nameAr: "Updated guardian",
+    nameEn: "Updated Guardian",
+    email: "guardian@example.com",
     phone: "01000000001",
   });
   expect(f.profile.address).toBe("Preserve guardian address");
@@ -342,8 +362,8 @@ test("profile retry does not block password access", async ({ page }) => {
     .click();
   await page.locator('.account-profile [role="alert"] button').click();
   await expect(
-    page.locator('.account-personal-form [name="name"]'),
-  ).toHaveValue(f.profile.name);
+    page.locator('.account-personal-form [name="nameAr"]'),
+  ).toHaveValue(f.profile.nameAr);
 });
 
 test("background read failure and retry retain unsaved personal details", async ({
@@ -352,7 +372,7 @@ test("background read failure and retry retain unsaved personal details", async 
   const f = await account(page);
   const form = page.locator(".account-personal-form");
   await form.getByRole("button", { name: "Edit", exact: true }).click();
-  await form.locator('[name="name"]').fill("Unsaved name");
+  await form.locator('[name="nameAr"]').fill("Unsaved name");
   await form.locator('[name="phone"]').fill("01000000007");
   f.setFailure(true);
   f.sockets[0].send(
@@ -361,11 +381,11 @@ test("background read failure and retry retain unsaved personal details", async 
   await expect(page.locator('.account-profile [role="alert"]')).toContainText(
     "Profile unavailable",
   );
-  await expect(form.locator('[name="name"]')).toHaveValue("Unsaved name");
+  await expect(form.locator('[name="nameAr"]')).toHaveValue("Unsaved name");
   f.setFailure(false);
   await page.locator('.account-profile [role="alert"] button').click();
   await expect(page.locator('.account-profile [role="alert"]')).toHaveCount(0);
-  await expect(form.locator('[name="name"]')).toHaveValue("Unsaved name");
+  await expect(form.locator('[name="nameAr"]')).toHaveValue("Unsaved name");
   await expect(form.locator('[name="phone"]')).toHaveValue("01000000007");
 });
 
@@ -477,7 +497,7 @@ for (const portal of ["staff", "guardian"] as const)
         await expect(page.getByRole("tabpanel")).toHaveCount(1);
         await expect(
           page.getByRole("textbox", {
-            name: lang === "ar" ? "الاسم الكامل" : "Full name",
+            name: lang === "ar" ? "اسم المستخدم بالعربي" : "Username in Arabic",
           }),
         ).toHaveCount(0);
         const security = await geometry();

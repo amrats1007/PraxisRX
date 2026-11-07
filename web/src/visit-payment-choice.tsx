@@ -90,7 +90,9 @@ export function VisitPaymentChoice({
             disabled={disabled || !methods.ready || !active}
             onChange={(event) => onModeChange(mode, event.target.value)}
           >
-            <option value="" hidden disabled />
+            <option value="" hidden disabled>
+              {ar ? "اختر وسيلة الدفع" : "Choose a payment option"}
+            </option>
             {children.map((child) => (
               <option key={child.id} value={child.id} disabled={!child.enabled}>
                 {paymentMethodName(child, lang)}

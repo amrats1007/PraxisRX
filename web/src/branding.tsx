@@ -19,10 +19,13 @@ export function LogoPicker({
   file,
   current = "",
   onChange,
+  settings = false,
 }: {
   file: File | null;
   current?: string;
   onChange: (file: File | null) => void;
+  /** In administration settings, the "later in Settings" hint doesn't apply. */
+  settings?: boolean;
 }) {
   const { lang, online, notify } = useApp();
   const input = useRef<HTMLInputElement>(null);
@@ -54,8 +57,12 @@ export function LogoPicker({
         </strong>
         <p className="muted small">
           {lang === "ar"
-            ? "يمكنك إضافة صورة الشعار الآن أو لاحقًا من الإعدادات. تُرفع الصورة عند الحفظ."
-            : "You can add a logo now or later in Settings. It uploads when you save."}
+            ? settings
+              ? "اختر صورة الشعار لعرضها في الواجهة والمطبوعات. تُرفع الصورة عند الحفظ."
+              : "يمكنك إضافة صورة الشعار الآن أو لاحقًا من الإعدادات. تُرفع الصورة عند الحفظ."
+            : settings
+              ? "Choose the logo image to show in the interface and documents. It uploads when you save."
+              : "You can add a logo now or later in Settings. It uploads when you save."}
         </p>
         <input
           ref={input}

@@ -599,7 +599,7 @@ for (const [lang, theme, width] of [
     await expect(
       page.locator("#setup-visits, #setup-booking, #setup-clinical"),
     ).toHaveCount(0);
-    await expect(page.locator(".setup-outline nav a")).toHaveCount(5);
+    await expect(page.locator(".setup-outline nav a")).toHaveCount(6);
     await page.locator("#setup-services button").click();
     await expect(
       page.locator("#setup-services").getByRole("group"),
