@@ -18,10 +18,17 @@ async function fixture(page: Page, lang: "ar" | "en", theme: string) {
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   const writes: string[] = [];
   let role = "admin";
+  let bookingCreate = false;
   const permissions = () =>
     role === "admin"
       ? ["*"]
-      : ["patients.read", "appointments.manage", "queue.read", "clinical.read"];
+      : [
+          "patients.read",
+          "appointments.manage",
+          "queue.read",
+          "clinical.read",
+          ...(bookingCreate ? ["appointments.create"] : []),
+        ];
   const patient = {
     id: "empty-child",
     patientNumber: "10",
@@ -122,10 +129,34 @@ async function fixture(page: Page, lang: "ar" | "en", theme: string) {
     errors,
     writes,
     patient,
-    operational: () => {
+    operational: (canCreate = false) => {
       role = "assistant";
+      bookingCreate = canCreate;
     },
   };
+}
+
+for (const lang of ["ar", "en"] as const) {
+  for (const canCreate of [false, true]) {
+    test(`${lang} empty bookings show only the message with creation permission (${canCreate})`, async ({
+      page,
+    }) => {
+      const f = await fixture(page, lang, "light");
+      f.operational(canCreate);
+      await page.goto("/staff/reception");
+      const empty = page.locator(".reception-booking-panel [data-empty-state]");
+      await expect(empty).toBeVisible();
+      await expect(empty).toHaveText(
+        lang === "ar"
+          ? "لا توجد حجوزات في اليوم المحدد."
+          : "No bookings are scheduled for the selected day.",
+      );
+      await expect(empty.getByRole("button")).toHaveCount(0);
+      await expect(empty.locator("svg")).toHaveCount(0);
+      expect(f.writes).toEqual([]);
+      expect(f.errors).toEqual([]);
+    });
+  }
 }
 
 async function centered(message: Locator) {

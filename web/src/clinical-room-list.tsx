@@ -106,8 +106,11 @@ export function ClinicalRoomList({
                 const visitTypeName =
                   (ar ? visitType?.nameAr : visitType?.nameEn) ||
                   (ar ? visitType?.nameEn : visitType?.nameAr) ||
-                  visit.visitType ||
-                  "—";
+                  (visit.visitType
+                    ? ar
+                      ? "نوع زيارة غير متاح"
+                      : "Visit type unavailable"
+                    : "—");
                 return (
                   <div
                     className="clinical-room-item"

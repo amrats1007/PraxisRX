@@ -2,6 +2,28 @@ package operations
 
 import "testing"
 
+func TestHomeRoomVisitTypeNamesIncludeDisabledTypes(t *testing.T) {
+	h := setup(t)
+	seedReceptionVisit(t, h, "occupied", "p", "in_room", "2026-10-06T08:00:00Z", 1)
+	if _, err := h.db.Exec(`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES('occupied-session','occupied','2026-10-06T08:00:00Z','s')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.visitTypes[0].enabled',json('false')) WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	day := receptionData(t, h, "?status=waiting&search=missing", "queue.read")
+	code, dashboard := h.call("staff", "GET", "dashboard?view=workday", "", "")
+	if code != 200 {
+		t.Fatal(code, dashboard)
+	}
+	data := dashboard["data"].(map[string]any)
+	for _, room := range []map[string]any{day["rooms"].([]any)[0].(map[string]any), data["rooms"].([]any)[0].(map[string]any)} {
+		if room["visitType"] != "consult" || room["visitTypeNameAr"] != "كشف" || room["visitTypeNameEn"] != "Consult" {
+			t.Fatal("home room needs the recorded visit type and its configured names even when disabled", room)
+		}
+	}
+}
+
 func TestReceptionRoomBadgesIncludeClinicalPatientAddress(t *testing.T) {
 	for _, merged := range []bool{false, true} {
 		t.Run(map[bool]string{false: "patient", true: "merged patient"}[merged], func(t *testing.T) {

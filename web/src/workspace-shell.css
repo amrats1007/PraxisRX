@@ -1,5 +1,16 @@
 .app-shell {
   --workspace-accent: var(--teal);
+  --workspace-heading-gap: var(--space-6);
+}
+@media (max-width: 700px) {
+  .app-shell {
+    --workspace-heading-gap: var(--space-4);
+  }
+}
+@media print {
+  .app-shell {
+    --workspace-heading-gap: 0px;
+  }
 }
 .app-shell:is(
   [data-reception="true"],
@@ -216,7 +227,7 @@
   width: 100%;
 }
 .app-shell[data-workspace="admin"] .workspace-main {
-  padding: 28px var(--workspace-content-gutter) 52px;
+  padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 52px;
 }
 .administration-header {
   min-height: 74px;
@@ -401,7 +412,7 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
 }
 @media (max-width: 700px) {
   .app-shell[data-workspace="admin"] .workspace-main {
-    padding: 22px var(--workspace-content-gutter) 34px;
+    padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 34px;
   }
   .administration-header {
     gap: 8px;

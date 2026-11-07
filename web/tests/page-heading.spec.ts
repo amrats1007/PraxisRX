@@ -160,6 +160,103 @@ const surfaces = [
 
 for (const lang of ["ar", "en"] as const)
   for (const surface of surfaces)
+    test(`${lang} ${surface.portal} ${surface.role} keeps the same system-to-page header gap`, async ({
+      page,
+      browserName,
+    }) => {
+      test.setTimeout(120000);
+      await serveRegistrationBuild(page);
+      await receptionFixture(page, {
+        permissions: ["*"],
+        lang,
+        role: surface.role,
+        portal: surface.portal,
+        path: surface.paths[0],
+      });
+      if (surface.portal === "guardian")
+        await page.route("**/api/v1/public/clinic", (route) =>
+          route.fulfill({
+            json: {
+              data: {
+                guardianPortalEnabled: true,
+                clinic: {
+                  nameAr: "عيادة الاختبار",
+                  nameEn: "Synthetic clinic",
+                },
+                visitTypes: [],
+                policies: [],
+              },
+            },
+          }),
+        );
+      const heading = page.locator("main .workspace-page-heading:has(h1)");
+      const checkGap = async (context: string, width: number) => {
+        await expect(heading, context).toHaveCount(1);
+        const expected = width <= 700 ? 16 : 24;
+        await expect
+          .poll(
+            () =>
+              heading.evaluate(
+                (element) =>
+                  element.getBoundingClientRect().top -
+                  document
+                    .querySelector(".system-header")!
+                    .getBoundingClientRect().bottom,
+              ),
+            { message: `${context}: ${expected}px header gap` },
+          )
+          .toBeCloseTo(expected, 0);
+      };
+      for (const width of [1440, 768, 700, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        // Sweep every route in Chromium; cover each layout in the other engines.
+        const paths: string[] =
+          width === 768 || width === 700
+            ? [surface.paths[1]]
+            : browserName === "chromium"
+              ? [...surface.paths]
+              : [surface.paths[0], surface.paths[1], surface.paths.at(-1)!];
+        if (
+          surface.portal === "staff" &&
+          surface.role === "doctor" &&
+          width !== 768 &&
+          width !== 700
+        )
+          paths.push("/staff/patients");
+        for (const path of paths) {
+          await page.goto(path);
+          await checkGap(`${lang} ${path} at ${width}px`, width);
+          if (
+            lang === "ar" &&
+            path === surface.paths[1] &&
+            [1440, 390].includes(width)
+          )
+            await page.screenshot({
+              path: test
+                .info()
+                .outputPath(
+                  `header-gap-${surface.portal}-${surface.role}-${width}.png`,
+                ),
+            });
+        }
+        await page
+          .locator(".system-header")
+          .getByRole("button", {
+            name: lang === "ar" ? "الملف الشخصي" : "My profile",
+            exact: true,
+          })
+          .click();
+        await checkGap(`${lang} ${surface.role} account at ${width}px`, width);
+      }
+      await page.emulateMedia({ media: "print" });
+      await expect(page.locator("main.workspace-main")).toHaveCSS(
+        "padding-top",
+        "0px",
+      );
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const surface of surfaces)
     test(`${lang} ${surface.portal} ${surface.role} page headings preserve content and workspace presentation on desktop and phone`, async ({
       page,
     }) => {

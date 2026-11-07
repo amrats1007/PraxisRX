@@ -1,5 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
+  Search,
+  SearchX,
+  ChartNoAxesColumn,
+} from "lucide-react";
 import type { Row } from "./api";
 import { reportNumber, reportSearchText } from "./report-model";
 import { ReportSection } from "./report-components";
@@ -84,15 +91,27 @@ export function ReportTable({
         </span>
       </div>
       {!visible.length ? (
-        <p className="report-empty" data-empty-state="true">
-          {query
-            ? ar
-              ? "لا توجد نتائج مطابقة للبحث."
-              : "No matching results."
-            : ar
-              ? "لا توجد بيانات لهذه الفترة."
-              : "No data for this period."}
-        </p>
+        <div className="report-empty" data-empty-state="true">
+          {query ? (
+            <SearchX size={28} aria-hidden="true" />
+          ) : (
+            <ChartNoAxesColumn size={28} aria-hidden="true" />
+          )}
+          <p>
+            {query
+              ? ar
+                ? "لا توجد نتائج مطابقة للبحث."
+                : "No matching results."
+              : ar
+                ? "لا توجد بيانات لهذه الفترة."
+                : "No data for this period."}
+          </p>
+          {query && (
+            <button type="button" onClick={() => setQuery("")}>
+              {ar ? "مسح البحث" : "Clear search"}
+            </button>
+          )}
+        </div>
       ) : (
         <div className="report-table-scroll">
           <table aria-label={title}>

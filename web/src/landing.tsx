@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { field, portalURL, type Row } from "./api";
 import { useApp } from "./ui";
+import { useTooltipHoverDelay } from "./tooltip-delay";
 import {
   ClinicContactDetails,
   ClinicSpecialty,
@@ -49,6 +50,7 @@ function ClinicMark({
 export function Landing({ clinic }: { clinic: Row }) {
   const { lang, t } = useApp();
   const [guardianTooltipOpen, setGuardianTooltipOpen] = useState(false);
+  const guardianHover = useTooltipHoverDelay();
   useEffect(() => {
     if (!guardianTooltipOpen) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
@@ -121,8 +123,13 @@ export function Landing({ clinic }: { clinic: Row }) {
             ) : (
               <span
                 className="landing-guardian-entry"
-                onMouseEnter={() => setGuardianTooltipOpen(true)}
-                onMouseLeave={() => setGuardianTooltipOpen(false)}
+                onMouseEnter={() =>
+                  guardianHover.start(() => setGuardianTooltipOpen(true))
+                }
+                onMouseLeave={() => {
+                  guardianHover.cancel();
+                  setGuardianTooltipOpen(false);
+                }}
               >
                 <span
                   className="landing-guardian-control"
@@ -131,8 +138,14 @@ export function Landing({ clinic }: { clinic: Row }) {
                   aria-label={t("guardian")}
                   aria-disabled="true"
                   aria-describedby="landing-guardian-availability"
-                  onFocus={() => setGuardianTooltipOpen(true)}
-                  onBlur={() => setGuardianTooltipOpen(false)}
+                  onFocus={() => {
+                    guardianHover.cancel();
+                    setGuardianTooltipOpen(true);
+                  }}
+                  onBlur={() => {
+                    guardianHover.cancel();
+                    setGuardianTooltipOpen(false);
+                  }}
                 >
                   <button
                     className="primary button"

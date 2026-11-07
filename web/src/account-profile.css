@@ -13,7 +13,7 @@
   )
   > .workspace
   > .workspace-main {
-  padding: 20px var(--workspace-content-gutter);
+  padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 20px;
 }
 .app-shell[data-account="true"]
   .account-profile-heading
@@ -347,6 +347,6 @@
     )
     > .workspace
     > .workspace-main {
-    padding-block: 14px;
+    padding-block-end: 14px;
   }
 }

@@ -334,7 +334,11 @@ for (const lang of ["ar", "en"] as const) {
     await expect(staff).toHaveAttribute("href", "/staff");
     await expect(tooltip).toBeHidden();
     await staff.focus();
+    await page.clock.pauseAt(new Date());
     await guardian.hover();
+    await page.clock.runFor(999);
+    await expect(tooltip).toBeHidden();
+    await page.clock.runFor(1);
     await expect(tooltip).toBeVisible();
     await expect(staff).toBeFocused();
     await page.keyboard.press("Escape");
@@ -342,6 +346,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(staff).toBeFocused();
     await page.mouse.move(0, 0);
     await guardian.hover();
+    await page.clock.runFor(1000);
     await expect(tooltip).toHaveText(availability);
     await expect(tooltip).toBeVisible();
     await guardian.click({ force: true });

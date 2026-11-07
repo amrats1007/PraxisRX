@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
+import { useTooltipHoverDelay } from "./tooltip-delay";
 import "./reception-note-preview.css";
 
 export function ReceptionNotePreview({
@@ -21,7 +22,11 @@ export function ReceptionNotePreview({
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number }>();
-  const show = () => setOpen(true);
+  const hover = useTooltipHoverDelay();
+  const show = () => {
+    hover.cancel();
+    setOpen(true);
+  };
   useLayoutEffect(() => {
     if (!open || !trigger.current || !panel.current) return;
     const anchor = trigger.current.getBoundingClientRect();
@@ -92,9 +97,10 @@ export function ReceptionNotePreview({
         aria-label={label}
         aria-describedby={open ? id : undefined}
         onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") show();
+          if (event.pointerType === "mouse") hover.start(show);
         }}
         onPointerLeave={(event) => {
+          hover.cancel();
           if (
             event.pointerType === "mouse" &&
             !panel.current?.contains(document.activeElement)

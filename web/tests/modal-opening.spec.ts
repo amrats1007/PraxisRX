@@ -108,6 +108,7 @@ for (const lang of ["ar", "en"])
       await f.finish("last");
       await expect(page.getByRole("dialog")).toBeVisible();
       await expect(page.getByLabel("Notes")).toHaveValue("Saved notes");
+      await expect(page.getByLabel("Notes")).toBeFocused();
       await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
       await expect(page.getByRole("status")).toHaveCount(0);
       expect(await page.evaluate(() => (window as any).incompleteFrames)).toBe(
@@ -140,6 +141,7 @@ test("local dialogs open immediately while an unrelated read is pending", async 
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByLabel("Notes")).toHaveValue("Local value");
+  await expect(page.getByLabel("Notes")).toBeFocused();
   await f.finish("unrelated");
 });
 

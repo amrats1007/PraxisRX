@@ -292,6 +292,7 @@ for (const { lang, width, theme } of [
     ).toHaveValue("height");
     for (const index of [0, 1, 2]) {
       await points.nth(index).hover();
+      await expect(tooltip).toBeVisible();
       const geometry = await tooltip.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const plot = element
@@ -308,6 +309,7 @@ for (const { lang, width, theme } of [
         expect(margin).toBeGreaterThanOrEqual(7);
     }
     await points.nth(1).hover();
+    await expect(tooltip).toBeVisible();
     await chart.screenshot({
       path: testInfo.outputPath(`chart-${lang}-${theme}-${width}.png`),
     });
@@ -392,7 +394,11 @@ test("chart hints close when the mouse leaves a selected point without moving fo
   await page.mouse.move(0, 0);
   await expect(hint).toHaveCount(0);
   await expect(point).toBeFocused();
+  await page.clock.pauseAt(new Date());
   await point.hover();
+  await page.clock.runFor(999);
+  await expect(hint).toHaveCount(0);
+  await page.clock.runFor(1);
   await expect(hint).toBeVisible();
 });
 

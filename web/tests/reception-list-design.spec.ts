@@ -402,6 +402,8 @@ async function arrangement(page: Page, value: "split" | "stacked", ar = true) {
     name: ar ? "ترتيب القائمتين" : "List arrangement",
     exact: true,
   });
+  if (!(await group.isVisible()))
+    await page.locator(".reception-display-options > summary").click();
   await expect(group).toBeVisible();
   await group
     .getByRole("button", {
@@ -1582,6 +1584,9 @@ for (const lang of ["ar", "en"] as const)
     await expect(trigger).toBeFocused();
     await expect(trigger).not.toHaveAttribute("aria-describedby");
     await trigger.hover();
+    await page.clock.runFor(999);
+    await expect(hint).toHaveCount(0);
+    await page.clock.runFor(1);
     await expect(hint).toBeVisible();
   });
 
@@ -2232,6 +2237,44 @@ for (const lang of ["ar", "en"] as const)
           (write) => !write.path.endsWith("/reception/preferences"),
         ),
       ).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} mouse opening actions menus does not show the first action hint at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1080 });
+      await listFixture(page, { lang });
+      for (const panel of ["queue", "booking"]) {
+        const summary = page
+          .locator(`.reception-${panel}-panel .reception-action-menu > summary`)
+          .first();
+        await summary.click();
+        const menu = page.locator(".reception-action-menu-items"),
+          first = menu.getByRole("button").first(),
+          hint = page.getByRole("tooltip");
+        await expect(menu).toBeVisible();
+        await expect(first).toBeFocused();
+        await page.clock.runFor(500);
+        await expect(hint).toHaveCount(0);
+        const label = await first.getAttribute("data-tooltip");
+        if (label) {
+          await first.hover();
+          await expect(hint).toHaveText(label);
+        }
+        await summary.click();
+        await expect(menu).toHaveCount(0);
+        await summary.press("Enter");
+        await expect(first).toBeFocused();
+        if (label) {
+          await expect(hint).toHaveText(label);
+          await page.keyboard.press("Escape");
+        }
+        await expect(hint).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+      }
     });
 
 test("compact actions menu is keyboard accessible without issuing a visit command", async ({

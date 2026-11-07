@@ -1,4 +1,3 @@
-import { PatientPortalBindings } from "./patient-portal-bindings";
 import { emptyDataText, westernDigits } from "./i18n";
 import { useState } from "react";
 import {
@@ -93,16 +92,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
     ["address", t("address"), patient.address],
   ];
   const contacts = list(parse(patient.contacts));
-  const guardians = list(parse(patient.guardians));
-  if (
-    !contacts.length &&
-    !guardians.length &&
-    (patient.guardianName || patient.guardianPhone)
-  )
-    guardians.push({
-      name: patient.guardianName,
-      phone: patient.guardianPhone,
-    });
+  const guardians = list(patient.linkedGuardians);
   return (
     <div className="file-details-layout">
       <PatientFilePanel
@@ -161,9 +151,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
         </PatientFilePanel>
         <PatientFilePanel
           className="file-guardians-section"
-          title={
-            ar ? "بيانات أولياء الأمور للتواصل" : "Guardian contact details"
-          }
+          title={ar ? "بيانات أولياء الأمور" : "Guardian details"}
           icon={UserRoundCheck}
           aside={
             <span
@@ -187,7 +175,6 @@ export function PatientDetails({ patient }: { patient: Row }) {
             </PatientFileEmpty>
           )}
         </PatientFilePanel>
-        <PatientPortalBindings patientId={patient.id} />
       </div>
     </div>
   );

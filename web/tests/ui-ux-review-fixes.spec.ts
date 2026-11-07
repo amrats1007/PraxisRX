@@ -26,10 +26,12 @@ async function fixture(
   page: Page,
   guardian = false,
   file: false | "linked" | "restricted" = false,
+  lang: "ar" | "en" = "en",
 ) {
   await serveRegistrationBuild(page);
-  await page.addInitScript(() =>
-    localStorage.setItem("praxisrx-language", "en"),
+  await page.addInitScript(
+    (language) => localStorage.setItem("praxisrx-language", language),
+    lang,
   );
   const permissions = ["settings.manage", "settings.create", "settings.delete"];
   if (file) permissions.push("patients.read");
@@ -81,7 +83,15 @@ async function fixture(
         dob: "2021-01-15",
         gender: "male",
         patientNumber: "1",
-        guardians: [],
+        guardians: [{ name: "Manual guardian", relationship: "Parent" }],
+        linkedGuardians: [
+          {
+            name: "Synthetic linked guardian",
+            relationship: "Mother",
+            phone: "01012345678",
+            address: "Guardian address",
+          },
+        ],
         history: [],
       };
     else if (path.endsWith("/staff/bindings"))
@@ -303,41 +313,55 @@ test("failed login retains a focused form error after the toast expires", async 
   );
 });
 
-for (const file of ["linked", "restricted"] as const)
-  test(`portal accounts remain separate from contacts and respect permissions: ${file}`, async ({
-    page,
-  }) => {
-    await fixture(page, false, file);
-    let bindingReads = 0;
-    page.on("request", (request) => {
-      if (request.url().includes("/staff/bindings?")) bindingReads++;
-    });
-    await page.goto("/staff/patient-file");
-    await page
-      .getByRole("combobox", { name: "Find the patient first", exact: true })
-      .fill("Synthetic");
-    await page
-      .getByRole("option")
-      .filter({ hasText: "Synthetic child" })
-      .click();
-    await expect(
-      page.getByRole("heading", {
-        name: "Guardian contact details",
-        exact: true,
-      }),
-    ).toBeVisible();
-    if (file === "linked") {
+for (const lang of ["ar", "en"] as const)
+  for (const file of ["linked", "restricted"] as const)
+    test(`${lang} patient details show linked guardian contacts without a portal accounts section: ${file}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: file === "linked" ? 1440 : 390,
+        height: 1000,
+      });
+      await fixture(page, false, file, lang);
+      let bindingReads = 0;
+      page.on("request", (request) => {
+        if (request.url().includes("/staff/bindings?")) bindingReads++;
+      });
+      await page.goto("/staff/patient-file");
+      await page
+        .getByRole("combobox", {
+          name:
+            lang === "ar" ? "ابحث عن المريض أولًا" : "Find the patient first",
+          exact: true,
+        })
+        .fill("Synthetic");
+      await page
+        .getByRole("option")
+        .filter({ hasText: "Synthetic child" })
+        .click();
       await expect(
-        page.getByText("Synthetic linked guardian", { exact: true }),
+        page.getByRole("heading", {
+          name: lang === "ar" ? "بيانات أولياء الأمور" : "Guardian details",
+          exact: true,
+        }),
       ).toBeVisible();
+      const guardians = page.locator(".file-guardians-section");
+      for (const value of [
+        "Synthetic linked guardian",
+        "Mother",
+        "01012345678",
+        "Guardian address",
+      ])
+        await expect(guardians.getByText(value, { exact: true })).toBeVisible();
+      await expect(guardians.locator(".file-contact-count")).toHaveText("1");
       await expect(
-        page.getByText("Clinic-verified link", { exact: false }),
-      ).toBeVisible();
-      expect(bindingReads).toBeGreaterThan(0);
-    } else {
+        page.getByText("Manual guardian", { exact: true }),
+      ).toHaveCount(0);
       await expect(
-        page.getByText("Linked portal accounts", { exact: true }),
+        page.getByText(
+          lang === "ar" ? "حسابات البوابة المرتبطة" : "Linked portal accounts",
+          { exact: true },
+        ),
       ).toHaveCount(0);
       expect(bindingReads).toBe(0);
-    }
-  });
+    });

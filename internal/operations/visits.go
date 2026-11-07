@@ -940,7 +940,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectVisits(queue, core.ActorFrom(ctx))
-	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,"+patientDetails+"v.priority,v.arrived_at,v.slot_at,v.created_at,COALESCE((SELECT origin FROM visit_registration_origins WHERE visit_id=v.id),'') AS registration_origin,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v")+" ORDER BY v.created_at DESC,v.id DESC")
+	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,"+patientDetails+"v.visit_type,"+visitTypeNamesSQL("v.visit_type")+",v.priority,v.arrived_at,v.slot_at,v.created_at,COALESCE((SELECT origin FROM visit_registration_origins WHERE visit_id=v.id),'') AS registration_origin,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v")+" ORDER BY v.created_at DESC,v.id DESC")
 	if err != nil {
 		core.Fail(w, r, err)
 		return

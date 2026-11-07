@@ -183,6 +183,42 @@ async function fixture(
 }
 
 for (const lang of ["en", "ar"] as const) {
+  test(`${lang} keeps storage protection separated from the preceding cards`, async ({
+    page,
+  }) => {
+    await fixture(page, { lang });
+    const health = page.locator(".system-health");
+    await expect(health.locator(".health-protection")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [1920, 1440, 760, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const spacing = await health.evaluate((element) => {
+        const cards = element.querySelectorAll(".health-sections > .card");
+        const bottom = Math.max(
+          ...Array.from(cards, (card) => card.getBoundingClientRect().bottom),
+        );
+        return {
+          actual:
+            element.querySelector(".health-protection")!.getBoundingClientRect()
+              .top - bottom,
+          expected: parseFloat(getComputedStyle(element).rowGap),
+        };
+      });
+      expect
+        .soft(
+          Math.abs(spacing.actual - spacing.expected),
+          `${width}px: storage protection gap ${spacing.actual}px, expected ${spacing.expected}px`,
+        )
+        .toBeLessThanOrEqual(1);
+      if (width === 1920) {
+        await health.locator(".health-protection").scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `../.local/system-health/${lang}-storage-protection-spacing.png`,
+        });
+      }
+    }
+  });
+
   test(`${lang} renders readable healthy metrics and contextual information`, async ({
     page,
   }) => {

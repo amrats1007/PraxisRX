@@ -198,6 +198,8 @@ export type ReceptionRow = {
   operatingDay: string;
   queueOrder?: number;
   visitType: string;
+  visitTypeNameAr?: string;
+  visitTypeNameEn?: string;
   priority: string;
   source: string;
   notes: string;

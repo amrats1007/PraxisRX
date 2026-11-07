@@ -381,6 +381,7 @@ for (const lang of ["ar", "en"] as const) {
           patientDob: "2020-05-17",
           patientGender: "female",
           patientAddress: "Recorded patient address",
+          visitType: "exam",
           arrivedAt: "2026-10-23T10:00:00Z",
         })),
       },
@@ -390,6 +391,9 @@ for (const lang of ["ar", "en"] as const) {
       bookings = page.locator(".doctor-home-bookings");
     await expect(bookings).toBeVisible();
     await expect(room.locator(".reception-home-room-patient")).toHaveCount(2);
+    await expect(room.locator(".room-patient-visit-type")).toHaveText(
+      lang === "ar" ? ["كشف جديد", "كشف جديد"] : ["Examination", "Examination"],
+    );
     await expect(
       room.locator(".reception-home-room-badges .room-patient-address"),
     ).toHaveText(["Recorded patient address", "Recorded patient address"]);

@@ -250,7 +250,8 @@
   outline: none;
 }
 .report-table-scroll {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: min(65vh, 640px);
   min-width: 0;
 }
 .report-table-scroll table {
@@ -266,6 +267,9 @@
   vertical-align: middle;
 }
 .report-table-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: var(--bg);
   font-size: var(--font-size-small);
 }
@@ -331,6 +335,7 @@
 .report-empty {
   display: grid;
   place-items: center;
+  gap: 12px;
   min-height: 96px;
   text-align: center;
   margin: 0;
@@ -338,6 +343,21 @@
   color: var(--muted);
   border: 1px dashed var(--border);
   border-radius: 10px;
+}
+.report-empty > p {
+  margin: 0;
+}
+.report-empty > svg {
+  color: var(--teal);
+}
+@media print {
+  .report-table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .report-table-scroll th {
+    position: static;
+  }
 }
 @media (max-width: 1000px) {
   .report-metrics-clinical {

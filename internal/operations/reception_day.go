@@ -46,6 +46,8 @@ type ReceptionRow struct {
 	OperatingDay           string                     `json:"operatingDay"`
 	QueueOrder             *int64                     `json:"queueOrder,omitempty"`
 	VisitType              string                     `json:"visitType"`
+	VisitTypeNameAr        string                     `json:"visitTypeNameAr,omitempty"`
+	VisitTypeNameEn        string                     `json:"visitTypeNameEn,omitempty"`
 	Priority               string                     `json:"priority"`
 	Source                 string                     `json:"source"`
 	Notes                  string                     `json:"notes"`
@@ -164,7 +166,7 @@ const receptionCanonicalPatient = `CASE WHEN p.canonical_id IS NULL THEN p.id EL
  UNION SELECT parent.id,parent.canonical_id FROM patients parent JOIN chain ON parent.id=chain.canonical_id)
  SELECT id FROM chain WHERE canonical_id IS NULL LIMIT 1) END`
 
-const receptionCandidates = `WITH candidates AS (
+var receptionCandidates = `WITH candidates AS (
  SELECT 'appointment:'||a.id AS id,'expected' AS kind,a.patient_id,` + receptionCanonicalPatient + ` AS canonical_patient_id,p.name AS patient_name,p.dob,p.dob_estimated,a.id AS appointment_id,'' AS visit_id,a.version,'expected' AS status,a.start_at AS slot_at,'' AS arrived_at,? AS operating_day,NULL AS queue_order,a.visit_type,a.priority,a.source,a.notes,0 AS occupied,'' AS registration_origin,COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order,'' AS cancellation_reason
  FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  WHERE a.status<>'cancelled' AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
@@ -197,7 +199,7 @@ const receptionCandidates = `WITH candidates AS (
  CASE WHEN c.status='post_consultation' THEN COALESCE((SELECT exited_at FROM room_sessions WHERE visit_id=c.visit_id AND exited_at IS NOT NULL ORDER BY julianday(exited_at) DESC,id DESC LIMIT 1),'') ELSE '' END AS room_exited_at,
  CASE WHEN c.status='cancelled' THEN COALESCE((SELECT cancelled_at FROM visits WHERE id=c.visit_id),'') ELSE '' END AS cancelled_at,
  CASE WHEN c.kind='visit' THEN COALESCE((SELECT vl.lifecycle FROM visit_lifecycle vl WHERE vl.visit_id=c.visit_id),'open') ELSE '' END AS lifecycle,
- COALESCE((SELECT vl.closed_at FROM visit_lifecycle vl WHERE vl.visit_id=c.visit_id),'') AS closed_at
+ COALESCE((SELECT vl.closed_at FROM visit_lifecycle vl WHERE vl.visit_id=c.visit_id),'') AS closed_at,` + visitTypeNamesSQL("c.visit_type") + `
  FROM candidates c LEFT JOIN patient_search_terms t ON t.patient_id=c.canonical_patient_id`
 
 func receptionCandidateArgs(day string, start, next time.Time, includeSelectedDay bool) []any {
@@ -209,7 +211,7 @@ func scanReceptionRow(rs *sql.Rows, loc *time.Location) (ReceptionRow, bool, err
 	var canonical sql.NullString
 	var order, bookingOrder sql.NullInt64
 	var occupied bool
-	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.PaymentLabelAr, &row.PaymentLabelEn, &row.Gender, &row.Phone, &row.Address, &row.DoctorNote, &row.RoomEnteredAt, &row.RoomExitedAt, &row.CancelledAt, &row.Lifecycle, &row.ClosedAt)
+	err := rs.Scan(&row.ID, &row.Kind, &row.PatientID, &canonical, &row.PatientName, &row.DOB, &row.DOBEstimated, &row.AppointmentID, &row.VisitID, &row.Version, &row.Status, &row.SlotAt, &row.ArrivedAt, &row.OperatingDay, &order, &row.VisitType, &row.Priority, &row.Source, &row.Notes, &occupied, &row.RegistrationOrigin, &row.BookingDay, &bookingOrder, &row.CancellationReason, &row.PatientNumber, &row.CanonicalPatientNumber, &row.PaymentMode, &row.TransferType, &row.PaymentLabelAr, &row.PaymentLabelEn, &row.Gender, &row.Phone, &row.Address, &row.DoctorNote, &row.RoomEnteredAt, &row.RoomExitedAt, &row.CancelledAt, &row.Lifecycle, &row.ClosedAt, &row.VisitTypeNameAr, &row.VisitTypeNameEn)
 	if err != nil {
 		return row, false, err
 	}

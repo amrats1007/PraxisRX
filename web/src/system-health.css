@@ -37,6 +37,10 @@
   margin-block-end: -18px;
 }
 .system-health .health-sections > .card {
+  /* Keep the bottom margin inside the column height before gap compensation. */
+  display: inline-block;
+  width: 100%;
+  vertical-align: top;
   break-inside: avoid;
   margin-block-end: 18px;
 }

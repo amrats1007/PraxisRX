@@ -149,6 +149,7 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
                 ...room,
               }))}
               count={snapshot?.counts.inRoom ?? counts.inRoom ?? rooms.length}
+              visitType={visitType}
               workspace="doctor"
             />
             <HomeWaitingPreview

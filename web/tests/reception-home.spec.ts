@@ -67,7 +67,7 @@ for (const lang of ["ar", "en"] as const) {
       page.locator(".reception-home-metrics [data-metric] > span:nth-child(2)"),
     ).toHaveText(
       ar
-        ? ["حجز", "منتظر", "بالغرفة", "تم الكشف"]
+        ? ["حجوزات بانتظار الحضور", "منتظر", "بالغرفة", "تم الكشف"]
         : [
             "Bookings awaiting arrival",
             "Patients waiting",
@@ -109,7 +109,10 @@ for (const lang of ["ar", "en"] as const) {
       ar ? "داخل غرفة الكشف" : "In the examination room",
     );
     const badges = room.locator(".reception-home-room-badges");
-    await expect(badges.locator(".reception-pill")).toHaveCount(6);
+    await expect(badges.locator(".reception-pill")).toHaveCount(7);
+    await expect(badges.locator(".room-patient-visit-type")).toHaveText(
+      ar ? "كشف" : "Examination",
+    );
     await expect(badges.locator(".room-patient-file")).toHaveText("2046");
     await expect(badges.locator(".room-patient-age")).toContainText("≈");
     await expect(badges.locator(".room-patient-dob time")).toHaveAttribute(
@@ -186,10 +189,20 @@ for (const lang of ["ar", "en"] as const) {
       dob: "",
       gender: "unknown",
       address: "",
+      visitType: "6579fcd1-8fac-4032-b810-cab82faea15a",
+      visitTypeNameAr: "متابعة مسجلة",
+      visitTypeNameEn: "Recorded follow-up",
     };
     fixture.setDay({ ...fixture.day(), room: visit, rooms: [visit] });
     fixture.pushEvent("reception.queue.changed");
     const badges = page.locator(".reception-home-room-badges");
+    await expect(badges.locator(".room-patient-visit-type")).toHaveText(
+      ar ? "متابعة مسجلة" : "Recorded follow-up",
+    );
+    await expect(badges.locator(".room-patient-visit-type")).toHaveAttribute(
+      "data-tooltip",
+      ar ? "نوع الزيارة" : "Visit type",
+    );
     await expect(badges.locator(".room-patient-time")).toHaveAttribute(
       "data-tooltip",
       ar ? "وقت التسجيل" : "Registration time",
@@ -201,6 +214,14 @@ for (const lang of ["ar", "en"] as const) {
     for (const field of ["file", "age", "dob", "gender", "address"]) {
       await expect(badges.locator(`.room-patient-${field}`)).toHaveText("—");
     }
+    fixture.setDay({
+      ...fixture.day(),
+      rooms: [{ ...visit, visitTypeNameAr: "", visitTypeNameEn: "" }],
+    });
+    fixture.pushEvent("reception.queue.changed");
+    await expect(badges.locator(".room-patient-visit-type")).toHaveText(
+      ar ? "نوع زيارة غير متاح" : "Visit type unavailable",
+    );
     expect(fixture.mutations).toHaveLength(0);
   });
 }

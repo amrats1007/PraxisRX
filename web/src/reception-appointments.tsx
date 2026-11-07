@@ -839,7 +839,7 @@ export function AppointmentsPanel({
             </table>
           </div>
         ) : (
-          <p data-empty-state="true" className="reception-empty">
+          <div data-empty-state="true" className="reception-empty">
             {emptyDataText(
               ar,
               Object.entries(filters).some(
@@ -855,7 +855,7 @@ export function AppointmentsPanel({
                   ? "receptionCancelledBookings"
                   : "receptionScheduledBookings",
             )}
-          </p>
+          </div>
         )}
       </State>
       {!r.error && (

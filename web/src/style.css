@@ -310,6 +310,12 @@ fieldset {
 .error {
   color: var(--danger);
 }
+.empty {
+  flex-direction: column;
+}
+.empty > svg {
+  color: var(--teal);
+}
 .spin {
   animation: spin 1s linear infinite;
 }
@@ -499,7 +505,7 @@ html[lang="ar"] .sidebar .brand-name {
   background: var(--teal-soft);
 }
 .workspace-main {
-  padding: 31px var(--workspace-content-gutter) 55px;
+  padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 55px;
   flex: 1;
   max-width: var(--workspace-content-width);
   width: 100%;
@@ -1186,7 +1192,7 @@ dd {
     width: calc(100% - 224px);
   }
   .workspace-main {
-    padding: 27px var(--workspace-content-gutter);
+    padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 27px;
   }
   .topbar {
     padding: 0 23px;
@@ -1278,7 +1284,7 @@ dd {
     display: none;
   }
   .workspace-main {
-    padding: 24px var(--workspace-content-gutter);
+    padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 24px;
   }
   .page-heading {
     margin-bottom: 24px;

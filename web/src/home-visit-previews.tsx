@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, DoorOpen, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  DoorOpen,
+  Stethoscope,
+  Users,
+} from "lucide-react";
 import type { Row } from "./api";
 import { displayLocale, emptyDataText } from "./i18n";
 import { PatientName } from "./patient-name";
 import { RoomPatientBadges } from "./room-patient-badges";
 import { receptionAge } from "./reception-model";
+import { ReceptionPill } from "./reception-record";
 import { useApp } from "./ui";
 
 type Workspace = "reception" | "doctor";
@@ -12,16 +19,32 @@ type Workspace = "reception" | "doctor";
 export function HomeRoomPreview({
   rooms,
   count,
+  visitType,
   workspace = "reception",
 }: {
   rooms: Row[];
   count: number;
+  visitType: (id: string) => string;
   workspace?: Workspace;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
   const numbers = new Intl.NumberFormat(displayLocale(lang));
   const titleId = `${workspace}-home-room-title`;
+  const typeName = (visit: Row) => {
+    const label = visitType(visit.visitType || "");
+    return (
+      visit[ar ? "visitTypeNameAr" : "visitTypeNameEn"] ||
+      visit[ar ? "visitTypeNameEn" : "visitTypeNameAr"] ||
+      (label && label !== visit.visitType
+        ? label
+        : visit.visitType
+          ? ar
+            ? "نوع زيارة غير متاح"
+            : "Visit type unavailable"
+          : "—")
+    );
+  };
   return (
     <section
       className={`reception-home-panel reception-home-room${workspace === "doctor" ? " doctor-home-room" : ""}`}
@@ -50,6 +73,13 @@ export function HomeRoomPreview({
               </h3>
               <div className="reception-home-room-badges">
                 <RoomPatientBadges visit={visit} lang={lang} detailsOnly />
+                <ReceptionPill
+                  className="room-patient-visit-type"
+                  Icon={Stethoscope}
+                  title={ar ? "نوع الزيارة" : "Visit type"}
+                >
+                  <bdi dir="auto">{typeName(visit)}</bdi>
+                </ReceptionPill>
               </div>
             </div>
           </div>

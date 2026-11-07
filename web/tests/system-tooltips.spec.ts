@@ -5,6 +5,45 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} mouse hints wait a full second and restart when the hovered target changes`, async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      lang,
+      permissions: ["*"],
+      path: "/staff/reception",
+    });
+    await page.evaluate(() => {
+      const panel = document.createElement("div");
+      panel.style.cssText = "position:fixed;top:300px;left:20px;z-index:20";
+      panel.innerHTML =
+        '<button id="delay-first" data-tooltip="First help">First</button><button id="delay-second" data-tooltip="Second help">Second</button>';
+      document.body.append(panel);
+    });
+    const hint = page.getByRole("tooltip");
+    await page.clock.pauseAt(new Date());
+    await page.locator("#delay-first").hover();
+    await page.clock.runFor(999);
+    await expect(hint).toHaveCount(0);
+    await page.clock.runFor(1);
+    await expect(hint).toHaveText("First help");
+    await page.locator("#delay-second").hover();
+    await page.clock.runFor(500);
+    await page.locator("#delay-first").hover();
+    await page.clock.runFor(999);
+    await expect(hint).toHaveCount(0);
+    await page.clock.runFor(1);
+    await expect(hint).toHaveText("First help");
+    await page.mouse.move(0, 0);
+    await expect(hint).toHaveCount(0);
+    await page.locator("#delay-second").hover();
+    await page.clock.runFor(500);
+    await page.mouse.move(0, 0);
+    await page.clock.runFor(1000);
+    await expect(hint).toHaveCount(0);
+  });
+
   for (const focused of [false, true])
     test(`${lang} mouse hints close immediately on leave with focus ${focused}`, async ({
       page,
@@ -40,7 +79,7 @@ for (const lang of ["ar", "en"] as const) {
       if (focused) await expect(trigger).toBeFocused();
       await expect(trigger).not.toHaveAttribute("aria-describedby");
       await trigger.hover();
-      await page.clock.runFor(450);
+      await page.clock.runFor(1000);
       await expect(hint).toHaveText("Help on hover");
     });
 
@@ -65,7 +104,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.clock.pauseAt(new Date());
     await trigger.hover();
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-    await page.clock.runFor(500);
+    await page.clock.runFor(1000);
     await expect(hint).toHaveCount(0);
   });
 }
@@ -376,6 +415,8 @@ test("hint shortcuts preserve ordinary arrows and native field validation", asyn
     path: "/staff/reception",
   });
   await page.evaluate(() => {
+    // Isolate shortcut handling from the page scroll that dismisses hints.
+    document.documentElement.style.overflow = "hidden";
     const panel = document.createElement("div");
     panel.style.cssText = "position:fixed;top:300px;left:20px;z-index:20";
     panel.innerHTML =

@@ -21,7 +21,13 @@ import {
   type FormEvent,
   type MutableRefObject,
 } from "react";
-import { AlertCircle, LoaderCircle, RefreshCw, Search } from "lucide-react";
+import {
+  AlertCircle,
+  Inbox,
+  LoaderCircle,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { api, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
 import { resourceScope } from "./event-scopes";
@@ -515,7 +521,8 @@ export function Empty({ context }: { context: EmptyMessageContext }) {
   const { lang } = useApp();
   return (
     <div data-empty-state="true" className="empty">
-      {emptyDataText(lang === "ar", context)}
+      <Inbox size={28} aria-hidden="true" />
+      <span>{emptyDataText(lang === "ar", context)}</span>
     </div>
   );
 }

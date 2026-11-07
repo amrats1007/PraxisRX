@@ -11,6 +11,7 @@ import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
 import { useApp, useResource } from "./ui";
+import { useTooltipHoverDelay } from "./tooltip-delay";
 import { fileDate, fileDateTime } from "./patient-file-date";
 import { LocalizedDateTime } from "./localized-date-time";
 import { clinicalVisitTime } from "./clinical-tab-history-model";
@@ -428,6 +429,7 @@ function ComparisonChart({
   const tooltipId = useId();
   const [width, setWidth] = useState(600);
   const [hovered, setHovered] = useState("");
+  const hover = useTooltipHoverDelay();
   const [focused, setFocused] = useState("");
   const [tooltipPosition, setTooltipPosition] = useState({ left: 8, top: 8 });
   const activeId = hovered || focused;
@@ -572,12 +574,18 @@ function ComparisonChart({
               <g
                 key={point.visit.id}
                 className="comparison-point"
-                onPointerEnter={() => setHovered(point.visit.id)}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse")
+                    hover.start(() => setHovered(point.visit.id));
+                  else setHovered(point.visit.id);
+                }}
                 onPointerLeave={(event) => {
+                  hover.cancel();
                   setHovered("");
                   if (event.pointerType === "mouse") setFocused("");
                 }}
                 onClick={(event) => {
+                  hover.cancel();
                   event.currentTarget
                     .querySelector("circle")
                     ?.focus({ preventScroll: true });
@@ -613,6 +621,7 @@ function ComparisonChart({
                     point.visit.id === activeId ? tooltipId : undefined
                   }
                   onFocus={() => {
+                    hover.cancel();
                     setFocused(point.visit.id);
                     onSelect(point.visit.id);
                   }}

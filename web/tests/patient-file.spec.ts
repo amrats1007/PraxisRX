@@ -134,6 +134,7 @@ async function fixture(
               },
             ]),
       guardians: options.guardians ?? [],
+      linkedGuardians: options.guardians ?? [],
     }),
   };
   const visit = {
@@ -5459,7 +5460,7 @@ for (const { width, lang, theme } of [
         const guardiansPanel = panel.locator(".file-guardians-section");
         await expect(
           guardiansPanel.getByRole("heading", {
-            name: lang === "ar" ? "أولياء الأمور" : "Guardians",
+            name: lang === "ar" ? "بيانات أولياء الأمور" : "Guardian details",
             exact: true,
           }),
         ).toBeVisible();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { TooltipPopup } from "./tooltip-popup";
+import { TOOLTIP_HOVER_DELAY } from "./tooltip-delay";
 
 type Hint = { anchor: Element; text: string };
 const textFor = (element: Element) => {
@@ -32,6 +33,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
     close();
   }, [close]);
   useEffect(() => {
+    let pointerFocus = false;
     const show = (anchor: Element, delay: number) => {
       clearTimeout(opening.current);
       if (!textFor(anchor) || suppressed.current === anchor) return;
@@ -66,7 +68,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
       )
         return;
       hovered.current = anchor;
-      show(anchor, 400);
+      show(anchor, TOOLTIP_HOVER_DELAY);
     };
     const out = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
@@ -93,7 +95,10 @@ export function SystemTooltips({ lang }: { lang: string }) {
       )
         return;
       const anchor = triggerFor(event.target);
-      if (anchor) show(anchor, 0);
+      // Menus and dialogs may transfer focus after a pointer click. That focus
+      // must not reveal help for a control the pointer has never hovered.
+      if (anchor && pointerFocus && hovered.current !== anchor) close();
+      else if (anchor) show(anchor, 0);
       else dismiss();
     };
     const blur = (event: FocusEvent) => {
@@ -114,6 +119,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
     };
     let touch: { x: number; y: number } | undefined;
     const down = (event: PointerEvent) => {
+      pointerFocus = event.pointerType !== "touch";
       if (event.pointerType !== "touch") return;
       const anchor = triggerFor(event.target);
       if (!anchor) return;
@@ -136,6 +142,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
         cancelTouch();
     };
     const key = (event: KeyboardEvent) => {
+      pointerFocus = false;
       if (
         event.altKey &&
         event.key === "ArrowDown" &&

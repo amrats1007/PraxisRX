@@ -234,6 +234,11 @@ func (s *Service) patient(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	out["linkedGuardians"], err = patientGuardianContacts(r.Context(), s.e.DB, id)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	history, err := pageRows(w, r, s.e.DB, "SELECT * FROM registry_history WHERE patient_id=? ORDER BY created_at DESC,id DESC", id)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -244,6 +249,31 @@ func (s *Service) patient(w http.ResponseWriter, r *http.Request) {
 	dups, err := duplicateRows(r.Context(), s.e.DB, id, out["name"].(string), out["dob"].(string), out["phone"].(string), out["nationalId"].(string))
 	out["duplicates"] = dups
 	core.Handle(w, r, out, err)
+}
+
+// Patient details expose contact fields for current verified links, without
+// requiring or granting access to portal account administration.
+func patientGuardianContacts(ctx context.Context, q queryer, id string) ([]map[string]any, error) {
+	root, err := canonicalPatient(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
+	linked, err := rows(ctx, q, `SELECT u.id AS guardian_id,u.name,b.relationship,u.phone,u.address FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id IN `+staffPatientFamily+` AND u.portal='guardian' AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' ORDER BY b.verified_at DESC,b.id DESC`, root)
+	if err != nil {
+		return nil, err
+	}
+	contacts := []map[string]any{}
+	seen := map[any]bool{}
+	for _, contact := range linked {
+		guardianID := contact["guardianId"]
+		if seen[guardianID] {
+			continue
+		}
+		seen[guardianID] = true
+		delete(contact, "guardianId")
+		contacts = append(contacts, contact)
+	}
+	return contacts, nil
 }
 func (s *Service) duplicates(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")

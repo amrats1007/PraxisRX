@@ -60,6 +60,23 @@ export function AdministrationApplication({
           data-application-id={id}
         >
           <div className="administration-app-header">
+            <PageHeadingScope banner>
+              <PageHeading
+                className="administration-app-title"
+                title={application.title[index]}
+                description={application.description[index]}
+                Icon={application.icon}
+                actions={
+                  <button
+                    className="administration-back page-heading-home"
+                    onClick={() => navigate?.("administration")}
+                  >
+                    <Back size={19} aria-hidden="true" />
+                    {ar ? "العودة إلى الرئيسية" : "Back to home"}
+                  </button>
+                }
+              />
+            </PageHeadingScope>
             <div className="administration-app-breadcrumb">
               <button onClick={() => navigate?.("administration")}>
                 {ar ? "الإدارة" : "Administration"}
@@ -78,23 +95,6 @@ export function AdministrationApplication({
                 </>
               )}
             </div>
-            <PageHeadingScope banner>
-              <PageHeading
-                className="administration-app-title"
-                title={application.title[index]}
-                description={application.description[index]}
-                Icon={application.icon}
-                actions={
-                  <button
-                    className="administration-back page-heading-home"
-                    onClick={() => navigate?.("administration")}
-                  >
-                    <Back size={19} aria-hidden="true" />
-                    {ar ? "العودة إلى الرئيسية" : "Back to home"}
-                  </button>
-                }
-              />
-            </PageHeadingScope>
             {application.sections.length > 0 && (
               <nav
                 className="administration-app-tabs administration-app-navigation"

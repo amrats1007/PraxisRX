@@ -6,7 +6,7 @@
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   .workspace-main {
-  padding-top: 30px;
+  padding-top: var(--workspace-heading-gap);
 }
 .doctor-app-cards {
   display: flex;
@@ -534,10 +534,6 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
   }
 }
 @media (max-width: 599px) {
-  .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-    .workspace-main {
-    padding-top: 16px;
-  }
   .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
     .clinical-note-form
     > fieldset {

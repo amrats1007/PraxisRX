@@ -5308,6 +5308,47 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.runtimeErrors).toEqual([]);
   });
 
+  test(`${lang} room visit types use current and inactive names without exposing internal IDs`, async ({
+    page,
+  }) => {
+    const typeId = "6579fcd1-8fac-4032-b810-cab82faea15a";
+    const fallbackId = "7579fcd1-8fac-4032-b810-cab82faea15a";
+    const missingId = "8579fcd1-8fac-4032-b810-cab82faea15a";
+    const f = await fixture(page, {
+      lang,
+      roomDetails: true,
+      visitTypes: [{ id: typeId, nameAr: "اسم قديم", nameEn: "Old name" }],
+    });
+    for (const [index, id] of [typeId, fallbackId, missingId].entries())
+      Object.assign(f.visits[index], { visitType: id });
+    await expect(page.locator(".clinical-room-option")).toHaveCount(3);
+    await f.arrival();
+    const badges = page.locator(".room-patient-visit-type");
+    await expect(badges.first()).toHaveText(
+      lang === "ar" ? "اسم قديم" : "Old name",
+    );
+    await f.updateFollowupTypes([
+      {
+        id: typeId,
+        nameAr: "كشف خاص",
+        nameEn: "Special consultation",
+        enabled: false,
+      },
+      { id: fallbackId, nameAr: "", nameEn: "Follow-up", enabled: true },
+    ]);
+    await expect(badges.first()).toHaveText(
+      lang === "ar" ? "كشف خاص" : "Special consultation",
+    );
+    await expect(badges.nth(1)).toHaveText("Follow-up");
+    await expect(badges.nth(2)).toHaveText(
+      lang === "ar" ? "نوع زيارة غير متاح" : "Visit type unavailable",
+    );
+    for (const id of [typeId, fallbackId, missingId])
+      await expect(page.locator(".clinical-room-list")).not.toContainText(id);
+    expect(f.writes).toEqual([]);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
   test(`${lang} room cards show patient details and origin time in wrapped badges`, async ({
     page,
   }) => {
@@ -11603,6 +11644,8 @@ async function fixture(
             investigationCategories: options.investigationCategories,
           },
         };
+      else if (path === "/staff/clinic-settings")
+        data = { schedule: { visitTypes: options.visitTypes || [] } };
       else if (path === "/staff/reception/intake-settings")
         data = { fields: intakeFields, visitTypes: [] };
       else if (path === "/staff/patients") data = patients;

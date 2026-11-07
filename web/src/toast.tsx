@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ShieldCheck } from "lucide-react";
+import { AlertCircle, Check } from "lucide-react";
 import "./toast.css";
 
 export function Toast({ message, error }: { message: string; error: boolean }) {
@@ -29,7 +29,11 @@ export function Toast({ message, error }: { message: string; error: boolean }) {
         className={"toast " + (error ? "error" : "")}
         role={error ? "alert" : "status"}
       >
-        {error ? <ShieldCheck size={20} /> : <Check size={20} />}
+        {error ? (
+          <AlertCircle size={20} aria-hidden="true" />
+        ) : (
+          <Check size={20} aria-hidden="true" />
+        )}
         <span>{message}</span>
       </div>,
       target,

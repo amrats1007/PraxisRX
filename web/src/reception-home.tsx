@@ -129,7 +129,11 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
                 ))}
               </div>
               <div className="reception-home-panels">
-                <HomeRoomPreview rooms={rooms} count={snapshot.counts.inRoom} />
+                <HomeRoomPreview
+                  rooms={rooms}
+                  count={snapshot.counts.inRoom}
+                  visitType={visitType}
+                />
                 <HomeWaitingPreview
                   rows={waiting}
                   count={snapshot.counts.waiting}

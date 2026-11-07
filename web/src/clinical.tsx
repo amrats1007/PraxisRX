@@ -341,6 +341,11 @@ function ClinicalWorkspace({
   const roomVisits = useResource<Row[]>(
     doctor && mayReadVisits ? "/staff/visits?status=in_room&limit=200" : null,
   );
+  // The public catalog is a boot-time list of bookable types. Existing visits
+  // also need current names for types that have since been added or disabled.
+  const roomSettings = useResource<Row>(
+    doctor && mayReadClinical ? "/staff/clinic-settings" : null,
+  );
   const patients = useResource<any>(
     guardian || (!doctor && can("patients.read"))
       ? prefix + (guardian ? "/children" : "/patients?search=")
@@ -664,7 +669,11 @@ function ClinicalWorkspace({
           <div ref={patientPanels} className="clinical-patient-panels">
             <ClinicalRoomList
               resource={roomVisits}
-              visitTypes={clinic.visitTypes || []}
+              visitTypes={
+                roomSettings.data?.schedule?.visitTypes ||
+                clinic.visitTypes ||
+                []
+              }
               selectedVisitId={visitId}
               onSelect={selectRoomVisit}
               hasUnsaved={(v) => hasUnsavedVisitDrafts(v.patientId, v.id)}

@@ -4,8 +4,8 @@ export const patientEmptyMessages = {
     "No contacts have been recorded for this patient yet.",
   ],
   patientGuardians: [
-    "لم تُسجل بيانات أولياء أمور لهذا المريض بعد.",
-    "No guardian details have been recorded for this patient yet.",
+    "لا يوجد أولياء أمور مرتبطون بهذا المريض.",
+    "No guardians are linked to this patient.",
   ],
   patientVisits: [
     "لا توجد زيارات مسجلة لهذا المريض.",
