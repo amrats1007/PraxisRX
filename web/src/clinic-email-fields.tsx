@@ -5,11 +5,9 @@ import "./clinic-setup-fields.css";
 export function ClinicEmailFields({
   emails,
   onChange,
-  setup = false,
 }: {
   emails: string[];
   onChange: (emails: string[]) => void;
-  setup?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -19,14 +17,14 @@ export function ClinicEmailFields({
       role="group"
       aria-label={ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}
     >
-      <h3>{ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}</h3>
-      {setup && (
+      <div className="clinic-contact-heading">
+        <h3>{ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}</h3>
         <p className="muted small">
           {ar
             ? "أضف بريدًا إلكترونيًا واحدًا على الأقل، ويمكنك إضافة المزيد عند الحاجة."
             : "Add at least one email address; you can add more when needed."}
         </p>
-      )}
+      </div>
       {emails.map((email, index) => (
         <div className="clinic-email-row" key={index}>
           <label className="field">

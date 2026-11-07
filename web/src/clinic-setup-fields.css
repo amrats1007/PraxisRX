@@ -19,13 +19,13 @@
   direction: ltr;
   text-align: start;
 }
-.clinic-address-heading h3 {
+.clinic-contact-heading h3 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
 }
-.clinic-address-heading p {
+.clinic-contact-heading p {
   margin: 4px 0 0;
 }
 .clinic-phone-editor,

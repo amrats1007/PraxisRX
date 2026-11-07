@@ -273,12 +273,8 @@ export function Setup({
             }
             icon={<MapPin size={22} />}
           >
-            <ClinicContactFields
-              phones={phones}
-              onPhonesChange={setPhones}
-              setup
-            />
-            <ClinicEmailFields emails={emails} onChange={setEmails} setup />
+            <ClinicContactFields phones={phones} onPhonesChange={setPhones} />
+            <ClinicEmailFields emails={emails} onChange={setEmails} />
           </SetupSection>
           <SetupSection
             id="setup-hours"

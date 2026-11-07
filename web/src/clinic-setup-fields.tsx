@@ -293,12 +293,10 @@ export function ClinicContactFields({
   current = {},
   phones,
   onPhonesChange,
-  setup = false,
 }: {
   current?: Row;
   phones: ClinicPhone[];
   onPhonesChange: (phones: ClinicPhone[]) => void;
-  setup?: boolean;
 }) {
   const { lang } = useApp();
   const labels =
@@ -316,16 +314,14 @@ export function ClinicContactFields({
     );
   return (
     <>
-      {setup && (
-        <div className="wide clinic-address-heading">
-          <h3>{lang === "ar" ? "عنوان العيادة" : "Clinic address"}</h3>
-          <p className="muted small">
-            {lang === "ar"
-              ? "عنوان العيادة بالعربية والإنجليزية ورابط موقع العيادة على الخرائط."
-              : "Clinic address in Arabic and English and its location link on Maps."}
-          </p>
-        </div>
-      )}
+      <div className="wide clinic-contact-heading">
+        <h3>{lang === "ar" ? "عنوان العيادة" : "Clinic address"}</h3>
+        <p className="muted small">
+          {lang === "ar"
+            ? "عنوان العيادة بالعربية والإنجليزية ورابط موقع العيادة على الخرائط."
+            : "Clinic address in Arabic and English and its location link on Maps."}
+        </p>
+      </div>
       <div className="wide clinic-bilingual-fields">
         <Field
           name="address"
@@ -385,14 +381,16 @@ export function ClinicContactFields({
           lang === "ar" ? "أرقام اتصال العيادة" : "Clinic contact numbers"
         }
       >
-        <h3>
-          {lang === "ar" ? "أرقام اتصال العيادة" : "Clinic contact numbers"}
-        </h3>
-        <p className="muted small">
-          {lang === "ar"
-            ? "أضف رقماً لكل وسيلة اتصال، وحدد نوعه. الوصفان بالعربية والإنجليزية اختياريان."
-            : "Add a number for each contact method and choose its type. Arabic and English descriptions are optional."}
-        </p>
+        <div className="clinic-contact-heading">
+          <h3>
+            {lang === "ar" ? "أرقام اتصال العيادة" : "Clinic contact numbers"}
+          </h3>
+          <p className="muted small">
+            {lang === "ar"
+              ? "أضف رقماً لكل وسيلة اتصال، وحدد نوعه. الوصفان بالعربية والإنجليزية اختياريان."
+              : "Add a number for each contact method and choose its type. Arabic and English descriptions are optional."}
+          </p>
+        </div>
         {phones.map((phone, i) => {
           const title =
             lang === "ar"
