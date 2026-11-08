@@ -30,6 +30,7 @@ import { PrintLayouts } from "./print-template-settings";
 import {
   administrationApplication,
   administrationApplicationAllowed,
+  administrationApplications,
 } from "./administration-model";
 import { MasterDataSettings } from "./clinical-master";
 import {
@@ -256,11 +257,7 @@ export function Settings({
           <AccountAccess
             key={(applicationId || "users") + (applicationSection || "")}
             accountGroup={
-              applicationId === "team"
-                ? "team"
-                : applicationId === "administrators"
-                  ? "administrators"
-                  : undefined
+              applicationId === "administrators" ? "administrators" : undefined
             }
             view={
               applicationId
@@ -549,10 +546,17 @@ function SettingEditor({
   const showServices = !clinicSection || clinicSection === "services";
   const showContact = !clinicSection || clinicSection === "contact";
   const application = applicationId
-    ? administrationApplication(applicationId)
+    ? administrationApplication(applicationId) ||
+      administrationApplications.find((application) =>
+        application.sections.some(
+          (section) => section.applicationId === applicationId,
+        ),
+      )
     : undefined;
   const section = application?.sections.find(
-    (item) => item.id === (applicationSection || clinicSection),
+    (item) =>
+      item.id === (applicationSection || clinicSection) ||
+      item.applicationId === applicationId,
   );
   const title =
     section?.title[lang === "ar" ? 0 : 1] ||
@@ -931,15 +935,7 @@ function SettingEditor({
         {key === "schedule" && (
           <>
             {(!applicationId || applicationId === "hours") && (
-              <AdministrationSection
-                className="wide administration-settings-group"
-                title={lang === "ar" ? "مواعيد العمل" : "Working hours"}
-                description={
-                  lang === "ar"
-                    ? "حدد أيام العمل ووقت الفتح والإغلاق لكل يوم."
-                    : "Choose working days and opening and closing times for each day."
-                }
-              >
+              <AdministrationSection className="wide administration-settings-group">
                 <WeeklyHoursEditor
                   days={days}
                   onChange={setDays}

@@ -144,3 +144,59 @@ func TestGuardianProfilePartialUpdatePreservesUnshownAddress(t *testing.T) {
 		t.Fatalf("unshown address overwritten %q %v", address, err)
 	}
 }
+
+func TestOwnProfileBilingualIdentityRoundTrip(t *testing.T) {
+	for _, portal := range []string{"staff", "guardian"} {
+		t.Run(portal, func(t *testing.T) {
+			f := fixture(t)
+			client := f.actor("own-profile", portal, []string{})
+			if _, err := f.db.Exec("UPDATE users SET name='اسم محفوظ',name_en='Saved name',email='saved@example.test',phone='01012345678',address='Retained address' WHERE id='own-profile'"); err != nil {
+				t.Fatal(err)
+			}
+			path := "/api/v1/guardian/profile"
+			if portal == "staff" {
+				path = "/api/v1/staff/auth/profile"
+			}
+			check := func(response map[string]any, ar, en, email string) {
+				t.Helper()
+				if response["name"] != ar || response["nameAr"] != ar || response["nameEn"] != en || response["email"] != email || response["username"] != "own-profile" {
+					t.Fatalf("profile identity did not round trip: %v", response)
+				}
+				if portal == "staff" && response["address"] != nil {
+					t.Fatalf("staff profile exposed address: %v", response)
+				}
+			}
+			read := f.request(client, "GET", path, "", "")
+			wantStatus(t, read, 200)
+			check(data(t, read), "اسم محفوظ", "Saved name", "saved@example.test")
+			body := `{"nameAr":"  اسم محدث  ","nameEn":"  Updated name  ","email":"  updated@example.test  ","phone":"01012345678"}`
+			saved := f.request(client, "PUT", path, "bilingual", body)
+			wantStatus(t, saved, 200)
+			check(data(t, saved), "اسم محدث", "Updated name", "updated@example.test")
+			wantStatus(t, f.request(client, "PUT", path, "bilingual", body), 200)
+			wantStatus(t, f.request(client, "PUT", path, "bilingual", strings.Replace(body, "Updated name", "Different name", 1)), 409)
+			read = f.request(client, "GET", path, "", "")
+			wantStatus(t, read, 200)
+			check(data(t, read), "اسم محدث", "Updated name", "updated@example.test")
+			wantStatus(t, f.request(client, "PUT", path, "legacy", `{"name":"Legacy edit","phone":"01012345678"}`), 200)
+			read = f.request(client, "GET", path, "", "")
+			check(data(t, read), "Legacy edit", "Updated name", "updated@example.test")
+			for _, invalid := range []string{
+				`{"nameAr":" ","phone":"01012345678"}`,
+				`{"nameAr":"Name","name":"Conflicting name","phone":"01012345678"}`,
+				`{"nameAr":"Name","email":"invalid","phone":"01012345678"}`,
+			} {
+				wantStatus(t, f.request(client, "PUT", path, core.ID(), invalid), 400)
+			}
+			read = f.request(client, "GET", path, "", "")
+			check(data(t, read), "Legacy edit", "Updated name", "updated@example.test")
+			var address string
+			if err := f.db.QueryRow("SELECT address FROM users WHERE id='own-profile'").Scan(&address); err != nil || address != "Retained address" {
+				t.Fatalf("unshown address changed: %q %v", address, err)
+			}
+			wantStatus(t, f.request(client, "PUT", path, "clear-optional", `{"nameAr":"Legacy edit","nameEn":"  ","email":"  ","phone":"01012345678"}`), 200)
+			read = f.request(client, "GET", path, "", "")
+			check(data(t, read), "Legacy edit", "", "")
+		})
+	}
+}

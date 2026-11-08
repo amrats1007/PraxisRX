@@ -53,17 +53,18 @@ for (const lang of ["ar", "en"] as const) {
     );
     await page.goto("https://clinical-edit.praxisrx.invalid/");
     await page.addScriptTag({ content: code });
+    const history = page.locator(".medical-history-section-history");
     const birth = page.locator('[name="birthHistory"]');
     await expect(birth).toBeEnabled();
     await birth.fill("First clinical history");
-    const save = page.getByRole("button", {
+    const save = history.getByRole("button", {
       name: lang === "ar" ? "حفظ" : "Save",
       exact: true,
     });
     await save.click();
     await expect(birth).toBeDisabled();
     expect(writes[0].path).toBe("/api/v1/staff/clinical-profiles");
-    await page
+    await history
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
         exact: true,
@@ -83,7 +84,7 @@ for (const lang of ["ar", "en"] as const) {
         body: { profile: { birthHistory: "Updated saved history" } },
       },
     });
-    const edit = page.getByRole("button", {
+    const edit = history.getByRole("button", {
       name: lang === "ar" ? "تعديل" : "Edit",
       exact: true,
     });
@@ -201,10 +202,9 @@ for (const scenario of [
     );
     await page.goto("https://clinical-edit.praxisrx.invalid/");
     await page.addScriptTag({ content: code });
+    const history = page.locator(".medical-history-section-history");
     if (scenario === "legacy without create") {
-      await expect(page.locator(".medical-history-card")).toContainText(
-        "Unknown",
-      );
+      await expect(page.locator(".medical-history-form")).toHaveCount(0);
       await expect(page.locator(".medical-history-card")).not.toContainText(
         "Legacy history",
       );
@@ -225,7 +225,7 @@ for (const scenario of [
       await expect(birth).toHaveValue("");
       await expect(birth).toBeEditable();
       await birth.fill("New independent visit history");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await history.getByRole("button", { name: "Save", exact: true }).click();
       await expect(birth).toBeDisabled();
       expect(writes).toHaveLength(1);
       expect(writes[0]).toMatchObject({
@@ -271,10 +271,10 @@ for (const scenario of [
       );
     } else {
       await expect(birth).toBeDisabled();
-      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await history.getByRole("button", { name: "Edit", exact: true }).click();
     }
     await birth.fill("Reviewed history");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await history.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     if (scenario === "saved revision") {
       expect(writes[0]).toMatchObject({

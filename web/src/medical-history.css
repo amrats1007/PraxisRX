@@ -273,14 +273,16 @@
 .medical-history-read-value {
   display: none;
 }
-.medical-history-form
-  > fieldset:disabled
+.medical-history-form[data-edit-locked="true"]
+  > fieldset
   .medical-history-entry-row
   .field
   > :is(input, select) {
   display: none;
 }
-.medical-history-form > fieldset:disabled .medical-history-read-value {
+.medical-history-form[data-edit-locked="true"]
+  > fieldset
+  .medical-history-read-value {
   display: block;
   font-size: var(--font-size-body);
   font-weight: 400;
@@ -295,7 +297,9 @@
   padding: 6px;
   font-size: var(--font-size-control);
 }
-.medical-history-entry-row :is(input, select):disabled {
+.medical-history-form[data-edit-locked="true"]
+  .medical-history-entry-row
+  :is(input, select):disabled {
   background: transparent;
   border-color: transparent;
   padding-inline: 0;
@@ -305,7 +309,9 @@
   gap: 6px;
   justify-self: end;
 }
-.medical-history-form > fieldset:disabled .medical-history-row-actions {
+.medical-history-form[data-edit-locked="true"]
+  > fieldset
+  .medical-history-row-actions {
   display: none;
 }
 .medical-history-row-actions > button {

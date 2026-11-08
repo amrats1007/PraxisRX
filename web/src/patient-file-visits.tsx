@@ -1,5 +1,5 @@
 import { emptyDataText } from "./i18n";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDown,
   CalendarDays,
@@ -8,13 +8,58 @@ import {
 } from "lucide-react";
 import type { Row } from "./api";
 import { State, useApp, useResource } from "./ui";
-import { fileDate } from "./patient-file-date";
+import { fileDate, fileDateTime } from "./patient-file-date";
+import { receptionLabel } from "./reception-model";
 import { visitDateValue } from "./visit-date";
 import { hasPermission } from "./workspace-model";
 import { PatientVisitEventTimeline } from "./patient-visit-event-timeline";
+import {
+  ResourceLoadingBoundary,
+  useResourceLoading,
+} from "./resource-loading-boundary";
+
+type VisitTarget = {
+  patientId: string;
+  visitId?: string;
+  appointmentId?: string;
+  row?: Row;
+};
+const visitTargetKey = (target: VisitTarget | null) =>
+  target
+    ? JSON.stringify([
+        target.patientId,
+        target.visitId || "",
+        target.appointmentId || "",
+      ])
+    : "";
 
 export function fileVisitDate(visit: Row, lang: string) {
   return fileDate(visitDateValue(visit));
+}
+
+function fileVisitDescription(visit: Row, clinic: Row, lang: string) {
+  const ar = lang === "ar";
+  const booking = visit.kind === "appointment";
+  const type = (clinic.visitTypes || []).find(
+    (row: Row) => row.id === visit.visitType,
+  );
+  const typeName =
+    type?.[ar ? "nameAr" : "nameEn"] || type?.nameAr || type?.nameEn;
+  const order = booking
+    ? visit.bookingOrder
+    : (visit.queueOrder ?? visit.bookingOrder);
+  const stamp = booking ? visit.createdAt : visit.arrivedAt || visit.createdAt;
+  return [
+    booking ? (ar ? "حجز" : "Booking") : ar ? "زيارة" : "Visit",
+    typeName,
+    visit.status && receptionLabel(visit.status, lang),
+    visit.lifecycle === "closed" && (ar ? "مغلقة" : "Closed"),
+    order != null && `${ar ? "الدور" : "Position"}: ${order}`,
+    fileDate(stamp) !== "—" &&
+      `${booking ? (ar ? "وقت الحجز" : "Booked at") : ar ? "وقت الحضور" : "Arrived at"}: ${fileDateTime(stamp, lang)}`,
+  ]
+    .filter((part) => part !== false && part != null && part !== "")
+    .join(" · ");
 }
 
 export function PatientFileVisits({
@@ -30,7 +75,7 @@ export function PatientFileVisits({
   clinic: Row;
   onVisit: (visit: Row) => void;
 }) {
-  const { actor, lang, receptionAccessPending } = useApp();
+  const { actor, lang, receptionAccessPending, accessRevision } = useApp();
   const ar = lang === "ar";
   const allowed =
     hasPermission(actor, "clinical.read") && !receptionAccessPending;
@@ -66,13 +111,43 @@ export function PatientFileVisits({
     listed ||
     (selectedVisitId && exactVisit
       ? { ...exactVisit, kind: "visit" }
-      : exactBooking.data?.items?.[0]);
+      : exactBooking.data?.items?.[0]) ||
+    (!selectedVisitId && !selectedAppointmentId ? items[0] : undefined);
   const isBooking = selected
     ? selected.kind === "appointment"
     : !!selectedAppointmentId && !selectedVisitId;
   const intakeFields = useResource<Row>(
     allowed ? "/staff/reception/intake-settings" : null,
   );
+  const identity = JSON.stringify([patientId, accessRevision]);
+  const target: VisitTarget | null =
+    selectedVisitId || selectedAppointmentId || selected
+      ? {
+          patientId: selected?.patientId || patientId,
+          visitId: isBooking ? undefined : selectedVisitId || selected?.id,
+          appointmentId: isBooking
+            ? selectedAppointmentId || selected?.id
+            : undefined,
+          row: selected,
+        }
+      : null;
+  const [displayed, setDisplayed] = useState<{
+    identity: string;
+    target: VisitTarget | null;
+  }>({ identity: "", target: null });
+  const committed = displayed.identity === identity ? displayed.target : null;
+  const current = committed || target;
+  const targetKey = visitTargetKey(target);
+  const currentKey = visitTargetKey(current);
+  const awaitingTarget =
+    !!target && (!committed || visitTargetKey(committed) !== targetKey);
+  // Report the inner timeline's readiness to the main tab's loading boundary.
+  useResourceLoading(allowed && awaitingTarget);
+  const panes = target
+    ? current && currentKey !== targetKey
+      ? [current, target]
+      : [target]
+    : [];
   const options =
     selected && !listed
       ? [
@@ -86,7 +161,30 @@ export function PatientFileVisits({
               ),
           ),
         ]
-      : items;
+      : [...items];
+  if (
+    current?.row &&
+    !options.some(
+      (row) => row.id === current.row?.id && row.kind === current.row?.kind,
+    )
+  )
+    options.unshift(current.row);
+  const descriptions = options.map((visit) =>
+    fileVisitDescription(visit, clinic, lang),
+  );
+  const labelKeys = options.map((visit, index) =>
+    JSON.stringify([fileVisitDate(visit, lang), descriptions[index]]),
+  );
+  const labelCounts = new Map<string, number>();
+  for (const key of labelKeys)
+    labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
+  const optionLabels = descriptions.map((description, index) => {
+    const duplicate = labelCounts.get(labelKeys[index])! > 1;
+    return (
+      description +
+      (duplicate ? ` · ${ar ? "البند" : "Item"} ${index + 1}` : "")
+    );
+  });
   useEffect(() => {
     if (allowed && selectedAppointmentId && selected?.kind === "visit") {
       onVisit(selected);
@@ -114,7 +212,7 @@ export function PatientFileVisits({
   if (!allowed) return null;
   const Chevron = ar ? ChevronLeft : ChevronRight;
   return (
-    <div className="file-visits-layout">
+    <div className="file-visits-layout" aria-busy={awaitingTarget || undefined}>
       <aside
         className="file-visits-list file-panel"
         aria-label={ar ? "تفاصيل الزيارات" : "Visit details"}
@@ -128,19 +226,17 @@ export function PatientFileVisits({
         <State resource={{ ...exactBooking, hasMore: false }}>{null}</State>
         <State resource={{ ...visits, hasMore: false }}>
           <div className="file-visit-options">
-            {options.map((visit) => (
+            {options.map((visit, index) => (
               <button
                 type="button"
                 key={`${visit.kind}:${visit.id}`}
                 className="file-visit-option"
                 aria-pressed={
                   visit.kind === "appointment"
-                    ? visit.id === selectedAppointmentId
-                    : visit.id ===
-                      (selectedVisitId ||
-                        (selected?.kind === "visit" ? selected.id : ""))
+                    ? visit.id === current?.appointmentId
+                    : visit.id === current?.visitId
                 }
-                aria-label={`${visit.kind === "appointment" ? (ar ? "عرض حجز" : "View booking") : ar ? "عرض زيارة" : "View visit"} ${fileVisitDate(visit, lang)}`}
+                aria-label={`${visit.kind === "appointment" ? (ar ? "عرض حجز" : "View booking") : ar ? "عرض زيارة" : "View visit"} ${fileVisitDate(visit, lang)}، ${optionLabels[index]}`}
                 data-history-kind={visit.kind}
                 data-history-id={visit.id}
                 onClick={() => onVisit(visit)}
@@ -150,6 +246,9 @@ export function PatientFileVisits({
                     <CalendarDays size={16} aria-hidden="true" />
                     <bdi dir="ltr">{fileVisitDate(visit, lang)}</bdi>
                   </strong>
+                  <span className="file-visit-option-description">
+                    <bdi dir="auto">{optionLabels[index]}</bdi>
+                  </span>
                 </span>
                 <Chevron
                   className="file-visit-option-chevron"
@@ -181,19 +280,47 @@ export function PatientFileVisits({
         className="file-visit-records file-panel"
         aria-label={ar ? "سجلات الزيارة المختارة" : "Selected visit records"}
       >
-        {selectedVisitId || selectedAppointmentId ? (
+        {target ? (
           <>
             <div className="file-visit-record-list">
-              <PatientVisitEventTimeline
-                key={`${selected?.patientId || patientId}|${isBooking ? "appointment" : "visit"}|${selected?.id || selectedVisitId || selectedAppointmentId}`}
-                patientId={selected?.patientId || patientId}
-                visitId={
-                  isBooking ? undefined : selectedVisitId || selected?.id
-                }
-                appointmentId={isBooking ? selectedAppointmentId : undefined}
-                clinic={clinic}
-                intakeFields={intakeFields.data?.fields || []}
-              />
+              {panes.map((pane) => {
+                const key = visitTargetKey(pane);
+                const visible = key === currentKey;
+                return (
+                  <div
+                    key={key}
+                    className={
+                      visible
+                        ? "file-visit-record-panel"
+                        : "file-visit-record-pending"
+                    }
+                    hidden={!visible}
+                    inert={!visible || undefined}
+                  >
+                    <ResourceLoadingBoundary
+                      transitionKey={key}
+                      showLoadingText={visible}
+                      onReady={() => {
+                        if (key === targetKey)
+                          setDisplayed((previous) =>
+                            previous.identity === identity &&
+                            visitTargetKey(previous.target) === targetKey
+                              ? previous
+                              : { identity, target },
+                          );
+                      }}
+                    >
+                      <PatientVisitEventTimeline
+                        patientId={pane.patientId}
+                        visitId={pane.visitId}
+                        appointmentId={pane.appointmentId}
+                        clinic={clinic}
+                        intakeFields={intakeFields.data?.fields || []}
+                      />
+                    </ResourceLoadingBoundary>
+                  </div>
+                );
+              })}
             </div>
           </>
         ) : (

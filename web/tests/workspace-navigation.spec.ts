@@ -150,14 +150,23 @@ test("administrative role without grants shows no protected resources", async ({
   ).toBe(false);
 });
 
-test("inventory-only administrator opens the inventory tool", async ({
+test("retired inventory grants expose no inventory tools or resources", async ({
   page,
 }) => {
-  await workspace(page, "admin", ["stock.manage"]);
-  await page
-    .locator('.administration-tool[data-application-id="products"]')
-    .click();
-  await expect(page).toHaveURL(/\/staff\/admin\/products$/);
+  const requests = await workspace(
+    page,
+    "admin",
+    ["stock.manage"],
+    "/staff/admin/products",
+  );
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page.locator(".administration-tool")).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "This account has no available administrative tasks. Contact the clinic administrator.",
+    ),
+  ).toBeVisible();
+  expect(requests.some((path) => /\/stock(?:\/|$)/.test(path))).toBe(false);
 });
 
 test("live room entry does not move an administrative workspace into clinical", async ({

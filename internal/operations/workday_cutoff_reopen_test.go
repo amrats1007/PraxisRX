@@ -27,7 +27,8 @@ func TestExtendingCutoffAfterSameDayClosureAllowsCurrentDateArrivals(t *testing.
 					}
 				}
 				setCutoff("06:00", true)
-				previous := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal"}`, "original-visit", 200)["data"].(map[string]any)
+				originalPatient := bookingPatient(t, h, "original-closed-patient")
+				previous := h.post("visits", core.JSON(map[string]any{"patientId": originalPatient, "visitType": "consult", "priority": "normal"}), "original-visit", 200)["data"].(map[string]any)
 				previousID := previous["id"].(string)
 				arrivalBodies := make([]string, 0, 2)
 				for _, patient := range []string{"p", "q"} {

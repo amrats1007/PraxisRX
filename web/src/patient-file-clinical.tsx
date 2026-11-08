@@ -22,7 +22,7 @@ export const patientClinicalTabs = (
 ) => [
   {
     id: "visitIntake",
-    label: ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs",
+    label: ar ? "القياسات" : "Measurements and vital signs",
     icon: Stethoscope,
   },
   {

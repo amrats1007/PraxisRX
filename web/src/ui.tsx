@@ -542,11 +542,13 @@ export function Badge({
 }
 export function Card({
   title,
+  subtitle,
   aside,
   children,
   className = "",
 }: {
   title?: ReactNode;
+  subtitle?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -559,9 +561,16 @@ export function Card({
     <section
       className={`card ${administrative ? "admin-panel" : ""} ${className}`}
     >
-      {(visibleTitle || aside) && (
+      {(visibleTitle || subtitle || aside) && (
         <div className="card-title">
-          {visibleTitle && <h2>{visibleTitle}</h2>}
+          {subtitle ? (
+            <div className="card-title-heading">
+              {visibleTitle && <h2>{visibleTitle}</h2>}
+              <p className="card-title-subtitle">{subtitle}</p>
+            </div>
+          ) : (
+            visibleTitle && <h2>{visibleTitle}</h2>
+          )}
           {aside}
         </div>
       )}
@@ -707,6 +716,7 @@ export function CommandForm({
   reset = true,
   notifySuccess = true,
   disabled = false,
+  submitDisabled = false,
   className = "",
   draft,
   onDraft,
@@ -734,6 +744,8 @@ export function CommandForm({
   reset?: boolean;
   notifySuccess?: boolean;
   disabled?: boolean;
+  /** Block submission while leaving the form available for editing. */
+  submitDisabled?: boolean;
   className?: string;
   draft?: Record<string, string>;
   onDraft?: (fields: Record<string, string>) => void;
@@ -859,7 +871,14 @@ export function CommandForm({
   }, []);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting.current || !online || disabled || closed || edit.locked)
+    if (
+      submitting.current ||
+      !online ||
+      disabled ||
+      submitDisabled ||
+      closed ||
+      edit.locked
+    )
       return;
     const form = e.currentTarget;
     submitting.current = true;
@@ -915,7 +934,7 @@ export function CommandForm({
             icon={submitIcon}
             type="submit"
             form={formId}
-            disabled={busy || !online || disabled}
+            disabled={busy || !online || disabled || submitDisabled}
           >
             {submitLabel || t("save")}
           </ActionButton>

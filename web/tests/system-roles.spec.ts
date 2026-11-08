@@ -607,7 +607,7 @@ test("new roles can select applications without exceeding the editor's scope cei
       .getByRole("region", { name: "Clinical workspace", exact: true })
       .getByRole("checkbox"),
   ).toBeDisabled();
-  await details.getByRole("button", { name: "Add role", exact: true }).click();
+  await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body.applicationScopes).toMatchObject({
     "doctor/patients": { patients: 2, guardians: 0, visits: 0 },
@@ -1629,7 +1629,7 @@ for (const lang of ["ar", "en"] as const) {
       .selectOption("doctor");
     await details
       .getByRole("button", {
-        name: ar ? "إضافة الدور" : "Add role",
+        name: ar ? "حفظ" : "Save",
         exact: true,
       })
       .click();

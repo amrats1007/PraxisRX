@@ -1,0 +1,59 @@
+.reception-table-navigation {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  background: var(--surface);
+}
+
+.reception-table-navigation > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.reception-table-scroll:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.reception-table-navigation-slot {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.reception-table-navigation-slot:empty {
+  display: none;
+}
+
+.reception-table-navigation[data-placement="header"] {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.reception-table-navigation[data-placement="header"] > span {
+  display: none;
+}
+
+.reception-desk[data-layout="stacked"] .reception-panel-header-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (pointer: coarse) {
+  .reception-table-navigation > button {
+    min-height: 44px;
+  }
+}

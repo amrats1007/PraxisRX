@@ -229,7 +229,7 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 				args = append(args, status)
 			}
 			// The retired product table supplies archived labels for saved legacy doses only.
-			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+",(SELECT name FROM stock_products WHERE records.kind='vaccination' AND id=json_extract(records.body,'$.productId')) AS product_name FROM records WHERE "+where+" AND "+externalRecordIntegrity+" ORDER BY created_at DESC,id DESC", args...)
+			out, err := pageRows(w, r, s.E.DB, "SELECT "+recordCols+",CASE WHEN kind='vaccination' THEN json_extract(body,'$.vaccineName') END AS product_name FROM records WHERE "+where+" AND "+externalRecordIntegrity+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {
 				for _, x := range out {
 					projectGuardianRecord(x)

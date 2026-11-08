@@ -39,7 +39,7 @@ func TestStaffReceptionBookingIgnoresTemporalAndCapacitySettings(t *testing.T) {
 			h := setup(t)
 			setDailyLimits(t, h, `[{"day":2,"normal":0}]`)
 			seedCapacityAppointment(t, h, "occupied", "2026-10-06T10:00:00Z", "2026-10-06T10:20:00Z", "scheduled", "normal")
-			body := fmt.Sprintf(`{"patientId":"p","startAt":%q,"visitType":"consult","priority":"normal","source":"staff"}`, start)
+			body := fmt.Sprintf(`{"patientId":"q","startAt":%q,"visitType":"consult","priority":"normal","source":"staff"}`, start)
 			code, out := h.call("staff", "POST", "appointments", body, "staff-any-time")
 			if code != 200 || out["data"].(map[string]any)["startAt"] != start {
 				t.Fatalf("staff appointment is still constrained by the calendar: %d %v", code, out)

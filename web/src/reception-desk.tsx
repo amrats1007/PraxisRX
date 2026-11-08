@@ -302,6 +302,10 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
     canDay ? "queue" : "appointments",
   );
   const split = useRef<HTMLDivElement>(null);
+  const [queueTableNavigation, setQueueTableNavigation] =
+    useState<HTMLDivElement | null>(null);
+  const [bookingTableNavigation, setBookingTableNavigation] =
+    useState<HTMLDivElement | null>(null);
   const [panelWidths, setPanelWidths] = useState({
     available: 0,
     queue: 0,
@@ -775,6 +779,12 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 onStatusChange={(status) => setFilter("status", status)}
               />
               <div className="reception-panel-header-actions">
+                {layout === "stacked" && (
+                  <div
+                    className="reception-table-navigation-slot"
+                    ref={setQueueTableNavigation}
+                  />
+                )}
                 <button
                   className="reception-panel-filters-toggle"
                   aria-expanded={filtersOpen.queue}
@@ -912,6 +922,9 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
               >
                 {day.data && (
                   <QueuePanel
+                    tableNavigationTarget={
+                      layout === "stacked" ? queueTableNavigation : undefined
+                    }
                     clinic={clinic}
                     day={day.data}
                     filters={authorizedFilters}
@@ -1051,6 +1064,12 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 </div>
               </div>
               <div className="reception-panel-header-actions">
+                {layout === "stacked" && (
+                  <div
+                    className="reception-table-navigation-slot"
+                    ref={setBookingTableNavigation}
+                  />
+                )}
                 <button
                   className="reception-panel-filters-toggle"
                   aria-expanded={filtersOpen.appointments}
@@ -1110,6 +1129,9 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 columns={prefs.columns}
                 density={prefs.density}
                 presentation={layout === "split" ? "compact" : "ledger"}
+                tableNavigationTarget={
+                  layout === "stacked" ? bookingTableNavigation : undefined
+                }
               />
             </div>
           </section>

@@ -274,7 +274,7 @@ test("hours administration exposes separate workday and booking hours sections",
   ).toBeVisible();
   await page
     .locator(".administration-app-navigation")
-    .getByRole("button", { name: "Booking days and hours", exact: true })
+    .getByRole("button", { name: "Working hours", exact: true })
     .click();
   await expect(
     page.getByLabel("Sunday opening time", { exact: true }),

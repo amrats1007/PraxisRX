@@ -25,10 +25,7 @@ func TestVaccinationRecordsFilterKindAndStatusBeforePagination(t *testing.T) {
 
 func TestVaccinationRecordReadProjectsProductNameWithoutChangingBody(t *testing.T) {
 	h := setup(t)
-	if _, err := h.db.Exec("INSERT INTO stock_products(id,name,unit,units_per_container,low_stock,open_hours,created_at) VALUES('product','MMR','dose',1,0,0,'2026-10-17T08:00:00Z')"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('dose','p','vaccination','{"productId":"product","administeredAt":"2026-10-17T08:00:00Z"}','saved','s','2026-10-17T08:00:00Z')`); err != nil {
+	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('dose','p','vaccination','{"productId":"product","vaccineName":"MMR","legacyUnit":"dose","administeredAt":"2026-10-17T08:00:00Z"}','saved','s','2026-10-17T08:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	code, out, _ := pageCall(h, "staff", "records?patientId=p&kind=vaccination&status=saved")
@@ -43,7 +40,7 @@ func TestVaccinationRecordReadProjectsProductNameWithoutChangingBody(t *testing.
 	if err := h.db.QueryRow("SELECT body FROM records WHERE id='dose'").Scan(&body); err != nil {
 		t.Fatal(err)
 	}
-	if body != `{"productId":"product","administeredAt":"2026-10-17T08:00:00Z"}` {
+	if body != `{"productId":"product","vaccineName":"MMR","legacyUnit":"dose","administeredAt":"2026-10-17T08:00:00Z"}` {
 		t.Fatal("read mutated clinical record", body)
 	}
 	code, out = h.call("staff", "GET", "reports?from=2026-10-17&to=2026-10-17", "", "")

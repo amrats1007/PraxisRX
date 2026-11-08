@@ -344,6 +344,8 @@
 }
 .system-role-permissions-toolbar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   justify-items: start;
   gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
   min-width: 0;
@@ -353,13 +355,24 @@
   margin: 0;
 }
 .system-role-permissions-caption {
+  grid-column: 1 / -1;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2, 0.5rem);
   color: var(--muted);
   font-size: var(--font-size-small);
 }
+.system-role-permissions-note {
+  grid-column: 1;
+  max-width: 62ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+  text-align: start;
+}
 .system-role-disclosure-actions {
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
   justify-self: end;

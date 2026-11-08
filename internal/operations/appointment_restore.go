@@ -59,6 +59,9 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 		if _, err = clinicDay(day); err != nil {
 			return nil, err
 		}
+		if err = s.requirePatientBooking(ctx, tx, before["patientId"].(string), day, id); err != nil {
+			return nil, err
+		}
 		action, err := appointmentHolidayOrigin(ctx, tx, id)
 		if err != nil {
 			return nil, err

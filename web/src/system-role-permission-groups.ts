@@ -1,7 +1,7 @@
 import type { ApplicationDefinition } from "./application-levels";
 import {
   administrationApplications,
-  administrationApplicationPermissionId,
+  administrationApplicationPermissionIds,
 } from "./administration-catalog";
 import definitions from "../../internal/core/application_manifest.json" with { type: "json" };
 
@@ -151,8 +151,8 @@ export function systemRolePermissionGroups(
 ) {
   const current = new Set(definitions.map((app) => app.id));
   const administration = new Set(
-    administrationApplications.map((app) =>
-      administrationApplicationPermissionId(app.id),
+    administrationApplications.flatMap((app) =>
+      administrationApplicationPermissionIds(app.id),
     ),
   );
   catalog = catalog.filter(

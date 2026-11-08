@@ -307,15 +307,13 @@ export function MedicationSettings({ values }: { values: Row }) {
                   />
                 </label>
               </AdministrationToolbar>
-              <p className="muted medication-order-hint">
-                {query
-                  ? ar
+              {query && (
+                <p className="muted medication-order-hint">
+                  {ar
                     ? "امسح البحث لتغيير ترتيب الأدوية في القائمة الكاملة."
-                    : "Clear search to reorder the complete medicine list."
-                  : ar
-                    ? "استخدم الأسهم لتغيير الترتيب ثم اضغط حفظ."
-                    : "Use the arrows to change the order, then save."}
-              </p>
+                    : "Clear search to reorder the complete medicine list."}
+                </p>
+              )}
               <button
                 type="button"
                 className="medication-add"

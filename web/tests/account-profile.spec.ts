@@ -14,6 +14,7 @@ async function account(
     closed = false,
     fail = false,
     holdPassword = false,
+    legacyName = false,
   }: {
     lang?: string;
     portal?: "staff" | "guardian";
@@ -21,6 +22,7 @@ async function account(
     closed?: boolean;
     fail?: boolean;
     holdPassword?: boolean;
+    legacyName?: boolean;
   } = {},
 ) {
   await page.addInitScript((lang) => {
@@ -98,7 +100,9 @@ async function account(
           },
         });
       if (req.method() === "PUT") Object.assign(profile, req.postDataJSON());
-      data = profile;
+      data = legacyName
+        ? { ...profile, name: profile.nameAr, nameAr: undefined }
+        : profile;
     } else if (path.endsWith("/auth/change-password")) {
       if (
         !forced &&
@@ -173,10 +177,105 @@ async function account(
 }
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} global toast closes from its X button and a later save still notifies`, async ({
+    page,
+  }) => {
+    await account(page, { lang });
+    const form = page.locator(".account-personal-form");
+    const closeName = lang === "ar" ? "إغلاق الرسالة" : "Dismiss notification";
+    for (const phone of ["01000000008", "01000000009"]) {
+      await form
+        .getByRole("button", {
+          name: lang === "ar" ? "تعديل" : "Edit",
+          exact: true,
+        })
+        .click();
+      await form.locator('[name="phone"]').fill(phone);
+      await form.locator('[type="submit"]').click();
+      const toast = page.locator(".toast");
+      await expect(toast).toBeVisible();
+      const close = toast.getByRole("button", { name: closeName, exact: true });
+      await expect(close).toHaveCount(1);
+      await close.click();
+      await expect(toast).toHaveCount(0);
+      await expect(form.locator('[name="phone"]')).toHaveValue(phone);
+    }
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} selected profile photo stays in account identity and cancels cleanly`, async ({
+    page,
+  }) => {
+    await account(page, { lang });
+    const avatar = {
+      name: "avatar.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEUlEQVR4nGNgaOj4jxePDAUAi0aBwVpyj8IAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    };
+    // WebKit sends local preview reads through the image route. Serve their
+    // actual fixture bytes rather than the registration fixture's HTML fallback.
+    await page.route("**/*", (route) =>
+      route.request().resourceType() === "image"
+        ? route.fulfill({ contentType: avatar.mimeType, body: avatar.buffer })
+        : route.fallback(),
+    );
+    const form = page.locator(".account-personal-form");
+    await form
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    const input = page.locator('.account-identity input[type="file"]');
+    await input.setInputFiles(avatar);
+    await expect(page.locator(".account-identity-avatar-img")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator(".account-identity-avatar-img")
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBe(8);
+    await expect(form.locator("img")).toHaveCount(0);
+    const remove = page.getByRole("button", {
+      name: lang === "ar" ? "إلغاء اختيار الصورة" : "Discard selected photo",
+      exact: true,
+    });
+    await expect(remove).toBeVisible();
+    const removeBox = (await remove.boundingBox())!;
+    const uploadBox = (await page
+      .locator(".account-avatar-edit")
+      .boundingBox())!;
+    expect(removeBox.height).toBeCloseTo(removeBox.width, 0);
+    expect(
+      removeBox.x + removeBox.width <= uploadBox.x ||
+        uploadBox.x + uploadBox.width <= removeBox.x,
+    ).toBe(true);
+    await page.locator(".account-profile").screenshot({
+      path: test.info().outputPath(`selected-profile-photo-${lang}.png`),
+    });
+    await remove.click();
+    await expect(input).toHaveValue("");
+    await expect(page.locator(".account-identity-avatar-img")).toHaveCount(0);
+    await input.setInputFiles(avatar);
+    await form
+      .getByRole("button", {
+        name: lang === "ar" ? "إلغاء" : "Cancel",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator(".account-identity-avatar-img")).toHaveCount(0);
+    await expect(remove).toHaveCount(0);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} own profile saves allowed fields and keeps drafts across tabs`, async ({
     page,
   }) => {
-    const f = await account(page, { lang });
+    const f = await account(page, { lang, legacyName: true });
     const root = page.locator(".account-profile");
     await expect(root).toContainText(f.profile.username);
     const personal = root.locator(".account-personal-form");
@@ -242,9 +341,12 @@ for (const lang of ["ar", "en"] as const)
       },
       csrf: "session-csrf",
     });
-    expect(
-      Object.keys(f.writes[0].body).sort(),
-    ).toEqual(["email", "nameAr", "nameEn", "phone"]);
+    expect(Object.keys(f.writes[0].body).sort()).toEqual([
+      "email",
+      "nameAr",
+      "nameEn",
+      "phone",
+    ]);
     await personal
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
@@ -497,7 +599,7 @@ for (const portal of ["staff", "guardian"] as const)
         await expect(page.getByRole("tabpanel")).toHaveCount(1);
         await expect(
           page.getByRole("textbox", {
-            name: lang === "ar" ? "اسم المستخدم بالعربي" : "Username in Arabic",
+            name: lang === "ar" ? "الاسم بالعربية" : "Name in Arabic",
           }),
         ).toHaveCount(0);
         const security = await geometry();

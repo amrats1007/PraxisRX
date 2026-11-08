@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -45,5 +46,8 @@ func appendInstallerNetworkDiagnosticLog(language, source string, result setup.R
 		_ = os.Remove(file.Name())
 		return detail
 	}
-	return detail + "\r\n" + installertext.Diagnostic(language, `Path: "`+file.Name()+`"`)
+	// CreateTemp preserves directory separators supplied by the environment.
+	// Present a native Windows path so diagnostic evidence remains recognizable
+	// and copyable in both display languages.
+	return detail + "\r\n" + installertext.Diagnostic(language, `Path: "`+filepath.Clean(file.Name())+`"`)
 }

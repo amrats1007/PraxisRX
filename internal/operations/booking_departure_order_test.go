@@ -10,9 +10,13 @@ func bookingDepartureFixture(t *testing.T) (*harness, []string, string) {
 	h := setup(t)
 	ids := []string{}
 	for i := 0; i < 4; i++ {
-		ids = append(ids, dailyBooking(t, h, "2026-10-06", 0, fmt.Sprint("booking-", i))["id"].(string))
+		patient := "p"
+		if i != 1 {
+			patient = bookingPatient(t, h, fmt.Sprint("departure-", i))
+		}
+		ids = append(ids, dailyBookingForPatient(t, h, patient, "2026-10-06", 0, fmt.Sprint("booking-", i))["id"].(string))
 	}
-	other := dailyBooking(t, h, "2026-10-07", 0, "other-day")["id"].(string)
+	other := dailyBookingForPatient(t, h, "q", "2026-10-07", 0, "other-day")["id"].(string)
 	return h, ids, other
 }
 
@@ -50,7 +54,7 @@ func TestBookingDepartureCompactsDayPositions(t *testing.T) {
 					t.Fatal("shifted booking invalidation duplicated or missing", count, err)
 				}
 			}
-			next := dailyBooking(t, h, "2026-10-06", 0, "next")
+			next := dailyBookingForPatient(t, h, bookingPatient(t, h, "departure-next"), "2026-10-06", 0, "next")
 			if next["bookingOrder"] != float64(4) {
 				t.Fatal("next booking did not append after the compacted queue", next)
 			}

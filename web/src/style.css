@@ -558,6 +558,15 @@ html[lang="ar"] .sidebar .brand-name {
 .card-title h2 {
   min-width: 0;
 }
+.card-title-heading {
+  min-width: 0;
+}
+.card-title-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

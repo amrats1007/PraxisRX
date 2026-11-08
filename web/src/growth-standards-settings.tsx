@@ -319,13 +319,6 @@ export function GrowthStandardsSettings({
             </AdministrationStatus>
           )}
         </AdministrationSummary>
-        <div className="growth-standards-heading">
-          <p className="muted">
-            {ar
-              ? "اختر إعدادات العرض وأدر المراجع الخاصة. تُستخدم القيم المحفوظة في تابة النمو."
-              : "Choose display defaults and manage custom references. Saved settings are used in the Growth tab."}
-          </p>
-        </div>
         <AdministrationSection
           title={ar ? "إعدادات العرض" : "Display defaults"}
         >

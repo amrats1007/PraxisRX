@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronDown,
@@ -37,6 +37,7 @@ export function SystemRolePermissions({
   guardian = false,
   showCaption = true,
   toolbarTarget,
+  note,
 }: {
   applications: ApplicationDefinition[];
   levels: Record<string, number>;
@@ -47,6 +48,7 @@ export function SystemRolePermissions({
   guardian?: boolean;
   showCaption?: boolean;
   toolbarTarget?: HTMLDivElement | null;
+  note?: ReactNode;
 }) {
   const { actor, lang, t } = useApp();
   const ar = lang === "ar";
@@ -93,6 +95,7 @@ export function SystemRolePermissions({
           {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
         </span>
       )}
+      {note && <p className="system-role-permissions-note">{note}</p>}
       <div className="system-role-disclosure-actions">
         <button
           type="button"

@@ -539,7 +539,9 @@ function NewRole({
         submitAction="save"
         reset={false}
         minimumLevel={2}
-        submitLabel={ar ? "إضافة الدور" : "Add role"}
+        submitLabel={ar ? "حفظ" : "Save"}
+        showCancel
+        onCancel={onCancel}
         onSubmit={async (values) => {
           const result = await accessCommand(
             applications,
@@ -591,12 +593,14 @@ function NewRole({
             onChange={setLevels}
             applicationScopes={scopes}
             onScopeChange={setScopes}
+            note={
+              ar
+                ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
+                : "This role's shared permissions apply automatically to all its current and future accounts."
+            }
           />
         </div>
       </CommandForm>
-      <ActionButton action="cancel" type="button" onClick={onCancel}>
-        {ar ? "إلغاء" : "Cancel"}
-      </ActionButton>
     </Card>
   );
 }

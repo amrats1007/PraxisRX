@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -67,5 +68,7 @@ func clientDiagnosticWithLogAt(language string, err error, directory string) str
 		_ = os.Remove(file.Name())
 		return details
 	}
-	return details + "\r\n" + installertext.Diagnostic(language, `Path: "`+file.Name()+`"`)
+	// Normalize environment-supplied separators before the formatter recognizes
+	// and preserves the quoted Windows path in either display language.
+	return details + "\r\n" + installertext.Diagnostic(language, `Path: "`+filepath.Clean(file.Name())+`"`)
 }

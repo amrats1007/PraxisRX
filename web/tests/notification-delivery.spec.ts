@@ -244,6 +244,112 @@ async function fixture(page: Page, lang: "ar" | "en" = "en", dark = false) {
 }
 
 for (const lang of ["ar", "en"] as const)
+  for (const result of ["items", "empty", "error"] as const)
+    test(`${lang} notification panel opens complete after a delayed ${result} response`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: lang === "ar" ? 390 : 1440,
+        height: 900,
+      });
+      const f = await fixture(page, lang);
+      if (result === "empty") f.removeAll();
+      if (result === "error") f.denyFeed();
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requests = 0;
+      await page.route("**/api/v1/staff/notifications?**", async (route) => {
+        if (
+          new URL(route.request().url()).searchParams.get("channel") === "bell"
+        ) {
+          requests++;
+          await pending;
+        }
+        await route.fallback();
+      });
+      const trigger = page.getByRole("button", {
+        name: lang === "ar" ? "الإشعارات" : "Notifications",
+        exact: true,
+      });
+      await trigger.click();
+      await expect.poll(() => requests).toBe(1);
+      try {
+        await expect(page.locator(".notification-panel-heading")).toHaveCount(
+          0,
+        );
+        await expect(trigger).toHaveAttribute("aria-busy", "true");
+        await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      } finally {
+        release();
+      }
+      const panel = page.locator(".notification-panel");
+      await expect(panel).toBeVisible();
+      if (result === "items")
+        await expect(panel.locator("article")).toHaveCount(1);
+      if (result === "empty")
+        await expect(panel.locator(".notification-empty")).toBeVisible();
+      if (result === "error")
+        await expect(panel.getByRole("alert")).toContainText(
+          "Notification access denied",
+        );
+      await expect(panel.locator(".notification-close")).toBeFocused();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      expect(f.reads).toEqual([]);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} pending notification opening cancels without reopening after the response`, async ({
+    page,
+  }) => {
+    await fixture(page, lang);
+    const trigger = page.getByRole("button", {
+      name: lang === "ar" ? "الإشعارات" : "Notifications",
+      exact: true,
+    });
+    for (const cancel of ["trigger", "escape", "outside"]) {
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requested = false;
+      const handler = async (route: import("@playwright/test").Route) => {
+        if (
+          new URL(route.request().url()).searchParams.get("channel") === "bell"
+        ) {
+          requested = true;
+          await pending;
+        }
+        await route.fallback();
+      };
+      await page.route("**/api/v1/staff/notifications?**", handler);
+      await trigger.click();
+      await expect.poll(() => requested).toBe(true);
+      try {
+        if (cancel === "trigger") await trigger.click();
+        if (cancel === "escape") await page.keyboard.press("Escape");
+        if (cancel === "outside") await page.locator("main h1").first().click();
+        await expect(trigger).not.toHaveAttribute("aria-busy", "true");
+        await expect(page.locator(".notification-panel")).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await expect(page.locator(".notification-panel")).toHaveCount(0);
+      await page.unroute("**/api/v1/staff/notifications?**", handler);
+    }
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} initial notifications stay silent; channel delivery and acknowledgement work`, async ({
     page,
   }) => {
@@ -532,6 +638,9 @@ for (const lang of ["ar", "en"] as const)
     const action = panel.getByRole("button", {
       name: ar ? /^تحديد كمقروء:/ : /^Mark read:/,
     });
+    // Enter keyboard modality: focus transferred after a mouse click deliberately
+    // does not show a hint until the user starts navigating with the keyboard.
+    await page.keyboard.press("Tab");
     await action.focus();
     const hint = page.getByRole("tooltip");
     await expect(hint).toBeVisible();

@@ -119,8 +119,8 @@ func TestHistoricalVaccinationAndRecommendationAreSeparateFromCurrentStockAdmini
 	recommendation := h.create("vaccination-recommendations", `{"patientId":"p","visitId":"v","vaccineName":"Doctor-entered recommendation","doseAmount":0.5,"doseUnit":"ml","targetDate":"2026-10-07","instructions":"Physician-entered plan"}`, "recommend")
 	h.savedRecord(recommendation)
 	var movements, discrepancies int
-	h.db.QueryRow("SELECT COUNT(*) FROM stock_movements").Scan(&movements)
-	h.db.QueryRow("SELECT COUNT(*) FROM stock_discrepancies").Scan(&discrepancies)
+	h.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='stock_movements'").Scan(&movements)
+	h.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='stock_discrepancies'").Scan(&discrepancies)
 	if movements != 0 || discrepancies != 0 {
 		t.Fatal("historical/recommended vaccination fabricated current stock", movements, discrepancies)
 	}
@@ -216,7 +216,7 @@ func TestLegacyVaccinationCorrectionsPreserveInventoryProvenance(t *testing.T) {
 		t.Fatal("correction changed historical inventory provenance", body)
 	}
 	var movements int
-	if err := h.db.QueryRow("SELECT COUNT(*) FROM stock_movements").Scan(&movements); err != nil || movements != 0 {
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='stock_movements'").Scan(&movements); err != nil || movements != 0 {
 		t.Fatal("correction created inventory movements", movements, err)
 	}
 }

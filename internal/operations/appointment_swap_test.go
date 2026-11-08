@@ -15,10 +15,11 @@ import (
 
 func seedSwapAppointments(t *testing.T, h *harness) {
 	t.Helper()
-	_, err := h.db.Exec(`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,notes,price_minor,actor_id,created_at) VALUES
+	_, err := h.db.Exec(`INSERT INTO patients(id,name,dob,gender,created_at) VALUES('swap-other-patient','Other booking child','2023-01-03','male','2026-10-06T08:00:00Z');
+INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,notes,price_minor,actor_id,created_at) VALUES
 ('swap-source','p','2026-10-06T10:00:00Z','2026-10-06T10:30:00Z','consult','normal','phone','original source note',12345,'s','2026-10-05T09:00:00Z'),
 ('swap-target','q','2026-10-06T11:00:00Z','2026-10-06T11:20:00Z','consult','urgent','staff','original target note',6789,'s','2026-10-05T10:00:00Z'),
-('swap-other','p','2026-10-06T12:00:00Z','2026-10-06T12:20:00Z','consult','normal','phone','untouched',4321,'s','2026-10-05T11:00:00Z')`)
+('swap-other','swap-other-patient','2026-10-06T12:00:00Z','2026-10-06T12:20:00Z','consult','normal','phone','untouched',4321,'s','2026-10-05T11:00:00Z')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +160,8 @@ func TestAppointmentSwapPreservesGuardianIdentityAndFinancialLinksAtFullQuota(t 
 	h := setup(t)
 	seedSwapAppointments(t, h)
 	_, err := h.db.Exec(`UPDATE appointments SET actor_id='g',source='guardian' WHERE id='swap-source';
+INSERT INTO patients(id,name,dob,gender,created_at) VALUES('swap-target-patient','Target child','2023-01-04','female','2026-10-06T08:00:00Z');
+UPDATE appointments SET patient_id='swap-target-patient' WHERE id='swap-target';
 UPDATE patients SET canonical_id='q' WHERE id='p';
 UPDATE settings SET value=json_set(value,'$.dailyLimits',json('[{"day":2,"normal":0,"urgent":0}]'),'$.portalLimits',json('{"daily":0,"total":0}'));
 INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('swap-payment','p','cash',3000,'s','now');

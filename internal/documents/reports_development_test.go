@@ -51,8 +51,7 @@ func TestVaccinationReportExportIncludesCurrentDosesWithoutInventedUnits(t *test
 
 func TestVaccinationReportExportRetainsArchivedProductLabels(t *testing.T) {
 	h := fixture(t)
-	if _, err := h.s.e.DB.Exec(`INSERT INTO stock_products(id,name,unit,units_per_container,low_stock,open_hours,created_at) VALUES('archived-product','Archived vaccine','dose',1,0,0,'2026-10-06T08:00:00Z');
-INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('archived-dose','patient','vaccination','{"productId":"archived-product","quantity":1}','saved','staff','2026-10-06T08:00:00Z')`); err != nil {
+	if _, err := h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('archived-dose','patient','vaccination','{"productId":"archived-product","vaccineName":"Archived vaccine","legacyUnit":"dose","quantity":1}','saved','staff','2026-10-06T08:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
 	zone, _ := time.LoadLocation("Africa/Cairo")

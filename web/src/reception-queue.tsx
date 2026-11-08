@@ -1,4 +1,5 @@
 import { emptyDataText } from "./i18n";
+import { ReceptionTableScroll } from "./reception-table-scroll";
 import { ActionButton } from "./action-button";
 import { useRegistrationSources } from "./registration-sources";
 import {
@@ -76,6 +77,7 @@ const labels: Record<string, [string, string]> = {
   status: ["الحالة", "Status"],
   slot: ["وقت التسجيل / الحضور", "Registration / arrival time"],
   roomEntry: ["وقت دخول الغرفة", "Room entry time"],
+  roomExit: ["وقت الخروج من الغرفة", "Room exit time"],
   visitType: ["نوع الزيارة", "Visit type"],
   source: ["المصدر", "Source"],
   queueOrder: ["الدور", "Queue"],
@@ -98,6 +100,7 @@ export function QueuePanel({
   reorderError,
   onReordered,
   presentation = "compact",
+  tableNavigationTarget,
 }: {
   day: ReceptionDay;
   filters?: ReceptionFilters;
@@ -111,6 +114,7 @@ export function QueuePanel({
   reorderError?: string;
   onReordered?: () => void;
   presentation?: ReceptionPresentation;
+  tableNavigationTarget?: HTMLElement | null;
 }) {
   const { actor, lang, t, receptionAccessPending } = useApp();
   const sourceSettings = useRegistrationSources();
@@ -275,6 +279,8 @@ export function QueuePanel({
       )}
     </ReceptionFact>
   );
+  const showRoomExitColumn =
+    presentation === "ledger" && filters.status === "post_consultation";
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
       <div className="reception-row-primary">{heading(row)}</div>
@@ -287,7 +293,9 @@ export function QueuePanel({
     ) : column === "slot" ? (
       <span className="reception-time-badges">
         {visitTimeBadge(row) || "—"}
-        <ReceptionEventTimeBadge row={row} lang={lang} hideEntry />
+        {!showRoomExitColumn && (
+          <ReceptionEventTimeBadge row={row} lang={lang} hideEntry />
+        )}
       </span>
     ) : column === "roomEntry" ? (
       row.roomEnteredAt ? (
@@ -295,6 +303,8 @@ export function QueuePanel({
       ) : (
         "—"
       )
+    ) : column === "roomExit" ? (
+      <ReceptionEventTimeBadge row={row} lang={lang} eventType="exit" />
     ) : column === "status" ? (
       ["waiting", "in_room", "post_consultation", "cancelled"].includes(
         row.status,
@@ -348,6 +358,7 @@ export function QueuePanel({
         "status",
         "slot",
         "roomEntry",
+        "roomExit",
         "identity",
         "age",
         "gender",
@@ -367,6 +378,7 @@ export function QueuePanel({
           "payment",
           "slot",
           "roomEntry",
+          ...(showRoomExitColumn ? ["roomExit"] : []),
           ...["visitType", "source"].filter((column) =>
             visible.includes(column),
           ),
@@ -479,7 +491,11 @@ export function QueuePanel({
     );
   };
   const table = (rows: ReceptionRow[]) => (
-    <div className="reception-table-scroll">
+    <ReceptionTableScroll
+      lang={lang}
+      label={lang === "ar" ? "أعمدة قائمة الانتظار" : "Waiting list columns"}
+      navigationTarget={tableNavigationTarget}
+    >
       <table
         className={`reception-queue-table reception-list-table ${density}`}
         data-presentation={presentation}
@@ -600,7 +616,7 @@ export function QueuePanel({
           ))}
         </tbody>
       </table>
-    </div>
+    </ReceptionTableScroll>
   );
   const visits = day.rows.filter((row) => row.kind === "visit");
   return (

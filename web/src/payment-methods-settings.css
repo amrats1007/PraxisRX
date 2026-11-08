@@ -72,9 +72,6 @@
 .payment-method-add-child {
   justify-self: start;
 }
-.payment-methods-unpaid {
-  margin: 0;
-}
 @media (max-width: 1100px) {
   .payment-method-fields {
     grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);

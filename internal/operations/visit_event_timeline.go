@@ -393,7 +393,15 @@ func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]
 				for i := len(snapshots) - 1; i >= 0; i-- {
 					before := timelineObject(snapshots[i])
 					if before["actorId"] == event.ActorID && timelineSameTime(timelineText(before["createdAt"]), event.OccurredAt) {
-						event.Changes = timelineChanges(timelineDetails(before), details)
+						// Intake history timestamps describe the correction, not the
+						// visit's creation. Compare only fields captured as prior intake.
+						priorIntake := map[string]any{}
+						for _, field := range []string{"observations", "chiefComplaint"} {
+							if value, exists := before[field]; exists {
+								priorIntake[field] = value
+							}
+						}
+						event.Changes = timelineChanges(timelineDetails(priorIntake), details)
 						event.Reason = timelineText(before["reason"])
 						break
 					}

@@ -57,41 +57,6 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--bg) 45%, var(--surface));
 }
-.clinical-history-visit + .clinical-history-visit::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: -18px;
-  border-block-start: 2px solid var(--teal);
-  opacity: 0.8;
-}
-.clinical-history-visit-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-block-end: 16px;
-}
-.clinical-history-visit-heading .clinical-history-date {
-  display: inline-flex;
-  max-inline-size: 100%;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, var(--teal) 30%, var(--border));
-  border-radius: 999px;
-  background: var(--teal-soft);
-  color: var(--teal);
-  font-size: 0.9rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.clinical-history-visit-heading .file-history-lifecycle {
-  padding: 4px 10px;
-  border-radius: 7px;
-  background: var(--teal-soft);
-}
 .clinical-history-visit
   > .clinical-history-dialog-body
   > .clinical-history-measurements {

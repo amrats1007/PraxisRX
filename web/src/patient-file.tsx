@@ -9,10 +9,9 @@ import { PatientSearch, PatientSearchResult } from "./patient-search";
 import { PatientFileVisits } from "./patient-file-visits";
 import { PatientFileTabs } from "./patient-file-tabs";
 import { PatientDetails, PatientAppointments } from "./patient-file-sections";
-import {
-  PatientFileClinical,
-  patientClinicalTabs,
-} from "./patient-file-clinical";
+import { patientClinicalTabs } from "./patient-file-clinical";
+import { PatientFileMedical } from "./patient-file-medical";
+import { ResourceLoadingBoundary } from "./resource-loading-boundary";
 import { hasPermission } from "./workspace-model";
 import {
   receptionCapabilities,
@@ -102,6 +101,16 @@ export function PatientFile({ clinic }: { clinic: Row }) {
   );
   const patientReady = !c.registryRead || (!patient.loading && !!patient.data);
   const panelIdentity = JSON.stringify([selection?.patientId, accessRevision]);
+  const [preparation, setPreparation] = useState<{
+    tab: "appointments" | "visits" | "medical";
+    accessRevision: number;
+  } | null>(null);
+  const preparingTab =
+    preparation &&
+    preparation.accessRevision === accessRevision &&
+    tabs.some((tab) => tab.id === preparation.tab)
+      ? preparation.tab
+      : null;
   const panelContent = useRef<HTMLDivElement>(null);
   const [panelFloor, setPanelFloor] = useState({ identity: "", height: 0 });
   const stabilizePanel = () => {
@@ -115,9 +124,14 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       });
   };
   const selectTab = (id: string) => {
-    if (id === activeTab) return;
+    if (id === activeTab && !preparingTab) return;
     stabilizePanel();
-    setTab(id);
+    if (id === "appointments" || id === "visits" || id === "medical")
+      setPreparation({ tab: id, accessRevision });
+    else {
+      setPreparation(null);
+      setTab(id);
+    }
   };
   const choose = (row: Row) => {
     const value = {
@@ -130,6 +144,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       appointmentId: "",
     };
     setSelection(value);
+    setPreparation(null);
     setTab("details");
     setMedicalTab("visitIntake");
     updateWorkflowContext?.(value);
@@ -273,58 +288,88 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                   : undefined
               }
             >
-              {activeTab !== "appointments" && (
-                <section
-                  role="tabpanel"
-                  id={`patient-file-${activeTab}`}
-                  aria-labelledby={`patient-tab-${activeTab}`}
-                  key={`${selection.patientId}|${activeTab}`}
+              {activeTab !== "appointments" &&
+                activeTab !== "visits" &&
+                activeTab !== "medical" && (
+                  <section
+                    role="tabpanel"
+                    id={`patient-file-${activeTab}`}
+                    aria-labelledby={`patient-tab-${activeTab}`}
+                    key={`${selection.patientId}|${activeTab}`}
+                  >
+                    {active === "details" && (
+                      <State resource={patient}>
+                        {patient.data && (
+                          <PatientDetails patient={patient.data} />
+                        )}
+                      </State>
+                    )}
+                  </section>
+                )}
+              {tabs.some((tab) => tab.id === "visits") && (
+                <PreparedFilePanel
+                  key={`visits:${panelIdentity}`}
+                  id="visits"
+                  active={activeTab === "visits"}
+                  preparing={preparingTab === "visits"}
+                  onReady={() => {
+                    if (preparingTab === "visits") {
+                      setPreparation(null);
+                      setTab("visits");
+                    }
+                  }}
                 >
-                  {active === "details" && (
-                    <State resource={patient}>
-                      {patient.data && (
-                        <PatientDetails patient={patient.data} />
-                      )}
-                    </State>
-                  )}
-                  {active === "visits" && (
-                    <PatientFileVisits
-                      patientId={selection.patientId}
-                      selectedVisitId={selection.visitId}
-                      selectedAppointmentId={selection.appointmentId}
-                      clinic={clinic}
-                      onVisit={openVisit}
-                    />
-                  )}
-                  {activeTab === "medical" && (
-                    <div className="file-workspace-layout">
-                      <PatientFileTabs
-                        medical
-                        tabs={medicalTabs}
-                        active={activeMedical}
-                        onSelect={setMedicalTab}
-                      />
-                      <section
-                        className="file-medical-panel"
-                        role="tabpanel"
-                        id={`patient-medical-file-${activeMedical}`}
-                        aria-labelledby={`patient-medical-tab-${activeMedical}`}
-                        key={`${selection.patientId}|${activeMedical}`}
-                      >
-                        <PatientFileClinical
-                          patientId={selection.patientId}
-                          patient={patient.data || undefined}
-                          tab={activeMedical}
-                        />
-                      </section>
-                    </div>
-                  )}
-                </section>
+                  <PatientFileVisits
+                    patientId={selection.patientId}
+                    selectedVisitId={selection.visitId}
+                    selectedAppointmentId={selection.appointmentId}
+                    clinic={clinic}
+                    onVisit={openVisit}
+                  />
+                </PreparedFilePanel>
+              )}
+              {tabs.some((tab) => tab.id === "medical") && (
+                <PreparedFilePanel
+                  key={`medical:${panelIdentity}`}
+                  id="medical"
+                  applicationId={
+                    activeMedical === "test" ? "results" : "clinical"
+                  }
+                  active={activeTab === "medical"}
+                  preparing={preparingTab === "medical"}
+                  onReady={() => {
+                    if (preparingTab === "medical") {
+                      setPreparation(null);
+                      setTab("medical");
+                    }
+                  }}
+                >
+                  <PatientFileMedical
+                    patientId={selection.patientId}
+                    patient={patient.data || undefined}
+                    tabs={medicalTabs}
+                    active={activeMedical}
+                    onSelect={(id) => {
+                      setPreparation(null);
+                      setMedicalTab(id);
+                    }}
+                  />
+                </PreparedFilePanel>
               )}
               {tabs.some((tab) => tab.id === "appointments") && (
-                <RetainedVisitsPanel
-                  key={panelIdentity}
+                <PreparedFilePanel
+                  key={`appointments:${panelIdentity}`}
+                  id="appointments"
+                  applicationId="appointments"
                   active={activeTab === "appointments"}
+                  preparing={preparingTab === "appointments"}
+                  retain
+                  onReady={() => {
+                    if (preparingTab === "appointments") {
+                      setPreparation(null);
+                      setTab("appointments");
+                    }
+                  }}
                 >
                   <PatientAppointments
                     patientId={selection.patientId}
@@ -339,7 +384,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                         : undefined
                     }
                   />
-                </RetainedVisitsPanel>
+                </PreparedFilePanel>
               )}
             </div>
           </div>
@@ -348,27 +393,43 @@ export function PatientFile({ clinic }: { clinic: Row }) {
     </ApplicationScope>
   );
 }
-function RetainedVisitsPanel({
+function PreparedFilePanel({
+  id,
+  applicationId = "clinical",
   active,
+  preparing,
+  retain = false,
+  onReady,
   children,
 }: {
+  id: "appointments" | "visits" | "medical";
+  applicationId?: string;
   active: boolean;
+  preparing: boolean;
+  retain?: boolean;
+  onReady: () => void;
   children: ReactNode;
 }) {
-  const [visited, setVisited] = useState(active);
+  const [visited, setVisited] = useState(retain && active);
   useEffect(() => {
-    if (active) setVisited(true);
-  }, [active]);
-  if (!active && !visited) return null;
+    if (retain && active) setVisited(true);
+  }, [retain, active]);
+  if (!active && !preparing && !(retain && visited)) return null;
   return (
     <section
       role="tabpanel"
-      id="patient-file-appointments"
-      aria-labelledby="patient-tab-appointments"
+      id={`patient-file-${id}`}
+      aria-labelledby={`patient-tab-${id}`}
       hidden={!active}
       inert={!active || undefined}
     >
-      {children}
+      <ResourceLoadingBoundary
+        transitionKey={id}
+        onReady={onReady}
+        showLoadingText={active}
+      >
+        <ApplicationScope id={applicationId}>{children}</ApplicationScope>
+      </ResourceLoadingBoundary>
     </section>
   );
 }

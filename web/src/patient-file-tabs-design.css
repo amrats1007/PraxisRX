@@ -14,7 +14,8 @@
   min-width: 0;
   overflow-anchor: none;
 }
-.patient-file .file-tab-content > [hidden] {
+.patient-file .file-tab-content > [hidden],
+.patient-file .file-workspace-layout > [hidden] {
   display: none;
 }
 .patient-file :is(.file-details-layout, .file-account-layout) .file-section,
@@ -26,6 +27,9 @@
 .patient-file :is(.file-details-layout, .file-account-ledgers) .card-title,
 .patient-file .file-timeline-panel > .card-title {
   border-block-end: none;
+}
+.patient-file .file-timeline-panel > .card-title {
+  justify-content: flex-end;
 }
 .patient-file
   :is(.file-details-layout, .file-account-ledgers, .file-timeline-panel)

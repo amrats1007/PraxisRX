@@ -197,11 +197,26 @@ export function RegistrationSourcesSettings({
           className="registration-sources-list wide administration-settings-collection"
           title={ar ? "المصادر المتاحة" : "Available sources"}
           description={
-            ar
-              ? "حدّد الخيارات المتاحة للاستقبال ومصدر التسجيل والحجز الافتراضي. تعطيل مصدر يُخفيه من الاختيارات الجديدة ويحتفظ به في الزيارات السابقة."
-              : "Manage reception choices and defaults. Disabled sources remain on existing visits and are hidden from new selections."
+            ar ? (
+              <>
+                {
+                  "حدّد الخيارات المتاحة للاستقبال ومصدر التسجيل والحجز الافتراضي."
+                }
+                <br />
+                {
+                  "تعطيل مصدر يُخفيه من الاختيارات الجديدة ويحتفظ به في الزيارات السابقة."
+                }
+              </>
+            ) : (
+              <>
+                {"Manage reception choices and defaults."}
+                <br />
+                {
+                  "Disabled sources remain on existing visits and are hidden from new selections."
+                }
+              </>
+            )
           }
-          actions={<span className="muted">{draft.sources.length}</span>}
         >
           {draft.sources.map((source, index) => {
             const existing = snapshot.value.sources.some(

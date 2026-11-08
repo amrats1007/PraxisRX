@@ -43,7 +43,7 @@ func TestConfiguredVaccinationsCanonicalFieldsSavingAndRevisions(t *testing.T) {
 		t.Fatal("saved schedule snapshot lost", savedName, err)
 	}
 	var movements int
-	h.db.QueryRow(`SELECT COUNT(*) FROM stock_movements`).Scan(&movements)
+	h.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='stock_movements'`).Scan(&movements)
 	if movements != 0 {
 		t.Fatal("documentation altered vaccine stock")
 	}

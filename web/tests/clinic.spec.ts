@@ -1294,7 +1294,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
   });
   const schedule = page.locator(".card").filter({
     has: page.getByRole("heading", {
-      name: "أيام وساعات الحجز",
+      name: "مواعيد العمل",
       exact: true,
       level: 2,
     }),

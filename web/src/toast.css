@@ -1,7 +1,37 @@
-/* Native dialogs make the rest of the page inert; keep their toast in that layer. */
-.app-modal > .toast {
-  position: absolute;
-  bottom: 16px;
-  inset-inline-end: 16px;
-  max-inline-size: calc(100% - 32px);
+/* Reset popover defaults without overriding the shared desktop/mobile insets.
+   The top layer avoids dialog clipping and transformed containing blocks. */
+:where(.toast[popover]) {
+  inset: auto;
+  margin: 0;
+  width: auto;
+}
+.toast > svg {
+  flex-shrink: 0;
+}
+.toast > span {
+  flex: 1;
+  min-width: 0;
+}
+.toast .toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+.toast .toast-close:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.toast .toast-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }

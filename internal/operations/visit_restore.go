@@ -60,6 +60,17 @@ func (s *Service) restoreVisit(w http.ResponseWriter, r *http.Request) {
 			if err = preventDuplicateFollowupRestore(ctx, tx, appointment); err != nil {
 				return nil, err
 			}
+			var bookingDay, start string
+			if err = tx.QueryRowContext(ctx, `SELECT COALESCE(bp.booking_day,''),a.start_at FROM appointments a LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE a.id=?`, appointment).Scan(&bookingDay, &start); err != nil {
+				return nil, err
+			}
+			bookingDay, err = appointmentCivilDay(bookingDay, start)
+			if err != nil {
+				return nil, err
+			}
+			if err = s.requirePatientBooking(ctx, tx, patient, bookingDay, appointment); err != nil {
+				return nil, err
+			}
 			if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='confirmed',version=version+1 WHERE id=?", appointment); err != nil {
 				return nil, err
 			}

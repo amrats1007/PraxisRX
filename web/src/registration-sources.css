@@ -9,6 +9,10 @@
   gap: 12px;
   min-width: 0;
 }
+.registration-sources-defaults + .registration-sources-list {
+  border-block-start: 0;
+  margin-block-start: 0;
+}
 .registration-source-row {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) auto auto;
@@ -23,6 +27,11 @@
   margin: 0;
   min-width: 0;
 }
+.registration-source-row .system-toggle {
+  align-self: end;
+  min-block-size: var(--control-height);
+  padding-block: 0;
+}
 .registration-source-position {
   display: flex;
   align-items: center;
@@ -36,12 +45,13 @@
 }
 .registration-source-actions {
   display: flex;
+  align-self: end;
   gap: 6px;
 }
 .registration-source-actions button {
   padding: 8px;
-  min-width: 36px;
-  min-height: 36px;
+  min-block-size: var(--control-height);
+  min-inline-size: var(--control-height);
   display: inline-flex;
   align-items: center;
   justify-content: center;

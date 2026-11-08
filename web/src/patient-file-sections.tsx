@@ -21,6 +21,10 @@ import {
 } from "./clinical-tab-history-model";
 import { visitDateValue } from "./visit-date";
 import { ClinicalHistoryTestGroups } from "./clinical-history-test-card";
+import {
+  ClinicalHistoryTimeline,
+  ClinicalHistoryTimelineEntry,
+} from "./clinical-history-timeline";
 import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
 import { hasPermission } from "./workspace-model";
 import { resourceAccess } from "./permissions";
@@ -327,37 +331,34 @@ export function PatientResultHistory({
   return (
     <div className="file-section-stack file-clinical-section">
       <State resource={missingVisits}>{null}</State>
-      <div className="clinical-history-visits">
+      <ClinicalHistoryTimeline>
         {orderedEntries.map((entry) => (
-          <article
+          <ClinicalHistoryTimelineEntry
             key={entry.id}
-            className="clinical-history-visit clinical-details-content clinical-history-test-dialog"
-            data-visit-id={entry.visitId}
+            date={entry.date}
+            visitId={entry.visitId}
+            status={
+              !entry.visitId
+                ? ar
+                  ? "سجل غير مرتبط بزيارة"
+                  : "Record without a linked visit"
+                : undefined
+            }
           >
-            <header className="clinical-history-visit-heading">
-              <h4 className="clinical-history-date">
-                <CalendarDays size={18} aria-hidden="true" />
-                <time dateTime={entry.date || undefined} dir="ltr">
-                  {fileDate(entry.date)}
-                </time>
-              </h4>
-              {!entry.visitId && (
-                <span className="file-history-lifecycle">
-                  {ar
-                    ? "سجل غير مرتبط بزيارة"
-                    : "Record without a linked visit"}
-                </span>
-              )}
-            </header>
-            {groups(entry)}
-          </article>
+            <article
+              className="clinical-history-visit clinical-details-content clinical-history-test-dialog"
+              data-visit-id={entry.visitId}
+            >
+              {groups(entry)}
+            </article>
+          </ClinicalHistoryTimelineEntry>
         ))}
-        {!orderedEntries.length && (
-          <div className="clinical-details-content clinical-history-test-dialog">
-            {groups({ id: "", date: "", records: [], orders: [] })}
-          </div>
-        )}
-      </div>
+      </ClinicalHistoryTimeline>
+      {!orderedEntries.length && (
+        <div className="clinical-details-content clinical-history-test-dialog">
+          {groups({ id: "", date: "", records: [], orders: [] })}
+        </div>
+      )}
       <More
         resource={tests}
         label={ar ? "تحميل فحوصات أقدم" : "Load older tests"}

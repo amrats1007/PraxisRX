@@ -62,6 +62,7 @@
 .medication-select {
   display: grid;
   align-content: center;
+  justify-content: stretch;
   gap: 10px;
   min-width: 0;
   min-height: 86px;

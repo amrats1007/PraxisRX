@@ -238,6 +238,15 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 			return nil, err
 		}
 	}
+	if !opts.CancelledEdit {
+		day := in.Day
+		if day == "" {
+			day = local.Format("2006-01-02")
+		}
+		if err := s.requirePatientBooking(ctx, tx, in.PatientID, day, opts.ExcludeAppointmentID); err != nil {
+			return nil, err
+		}
+	}
 	capacity := bookingCapacity{}
 	if !staffRegistration {
 		if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {

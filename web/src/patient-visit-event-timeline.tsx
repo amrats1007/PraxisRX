@@ -23,8 +23,10 @@ import {
   measurementLinkedDetails,
 } from "./intake-measurements";
 import { LocalizedDateTime } from "./localized-date-time";
-import Modal from "./modal";
-import { PatientRecordCard } from "./patient-record-card";
+import {
+  PatientExternalResult,
+  PatientRecordBody,
+} from "./patient-record-card";
 import { fileDate, fileTime } from "./patient-file-date";
 import { receptionLabel } from "./reception-model";
 import { RegistrationSourceName } from "./registration-sources";
@@ -44,6 +46,7 @@ import {
 } from "./patient-visit-event-timeline-model";
 import "./patient-visit-event-timeline.css";
 import "./patient-visit-details.css";
+import "./clinical-details-modal.css";
 
 const kindNames: Record<string, [string, string]> = {
   note: ["ملاحظة سريرية", "Clinical note"],
@@ -67,6 +70,65 @@ const creationActions = new Set([
   "visit.arrive",
   "record.create",
 ]);
+
+const updateActions = new Set([
+  "appointment.update",
+  "appointment.reorder",
+  "appointment.swap",
+  "appointment.position_shift",
+  "appointment.position_assigned",
+  "visit.registration",
+  "visit.payment_choice",
+  "visit.observations",
+  "visit.queue",
+  "visit.queue_reorder",
+  "record.amend",
+]);
+
+function EventMeasurementValue({
+  definition,
+  observation,
+}: {
+  definition: Row;
+  observation: Row;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const formatted = formattedMeasurementResult(
+    definition,
+    observation.value,
+    observation.unit,
+    lang,
+  );
+  const linked = measurementLinkedDetails(definition, observation, lang);
+  const posture =
+    observation.posture === "standing"
+      ? ar
+        ? "واقف"
+        : "Standing"
+      : observation.posture === "recumbent"
+        ? ar
+          ? "مستلقي"
+          : "Recumbent"
+        : observation.posture;
+  return (
+    <span className="visit-event-measurement">
+      <bdi dir="auto">{[formatted, ...linked].join(" · ")}</bdi>
+      {posture && (
+        <span className="visit-event-measurement-meta">
+          {ar ? "وضع القياس: " : "Measurement position: "}
+          <bdi dir="auto">{posture}</bdi>
+        </span>
+      )}
+      {observation.measuredAt && fileDate(observation.measuredAt) !== "—" && (
+        <span className="visit-event-measurement-meta">
+          {ar ? "وقت القياس: " : "Measured at: "}
+          <LocalizedDateTime value={observation.measuredAt} lang={lang} />
+        </span>
+      )}
+    </span>
+  );
+}
 
 function eventIcon(action: string) {
   if (action.includes("room_entry")) return DoorOpen;
@@ -136,17 +198,6 @@ function EventValue({
           const definition = intakeFields.find(
             (candidate) => candidate.key === key,
           ) || { key };
-          const formatted = formattedMeasurementResult(
-            definition,
-            observation.value,
-            observation.unit,
-            lang,
-          );
-          const details = measurementLinkedDetails(
-            definition,
-            observation,
-            lang,
-          );
           return (
             <div key={key}>
               <dt>
@@ -157,7 +208,10 @@ function EventValue({
                 ) || (ar ? "قياس" : "Measurement")}
               </dt>
               <dd>
-                <bdi dir="auto">{[formatted, ...details].join(" · ")}</bdi>
+                <EventMeasurementValue
+                  definition={definition}
+                  observation={observation}
+                />
               </dd>
             </div>
           );
@@ -175,14 +229,10 @@ function EventValue({
         ? (content as Row)
         : { value: content };
     return (
-      <bdi dir="auto">
-        {formattedMeasurementResult(
-          definition,
-          observation.value,
-          observation.unit,
-          lang,
-        )}
-      </bdi>
+      <EventMeasurementValue
+        definition={definition}
+        observation={observation}
+      />
     );
   }
   if (Array.isArray(content))
@@ -407,8 +457,61 @@ function EventSnapshotTable({
       <VisitDetailBody
         prefix={`${tableId}-${event.id}-snapshot`}
         groups={[fields]}
+        singleColumnBelow={560}
       />
     </table>
+  );
+}
+
+function EventClinicalRecord({
+  recordId,
+  patientId,
+}: {
+  recordId: string;
+  patientId: string;
+}) {
+  const record = useResource<Row>(
+    `/staff/records/${encodeURIComponent(recordId)}`,
+  );
+  const tab =
+    (
+      {
+        longitudinal_history: "clinicalProfile",
+        medical_examination: "medicalExamination",
+        treatment_plan: "treatmentPlan",
+      } as Record<string, string>
+    )[record.data?.kind] ||
+    record.data?.kind ||
+    "";
+  return (
+    <div
+      className={`visit-event-record clinical-details-content clinical-history-content clinical-history-details clinical-history-dialog-${tab}`}
+    >
+      <State resource={record}>
+        {record.data && (
+          <div className="clinical-history-dialog-body">
+            {record.data.kind === "external_test_result" &&
+            parse(record.data.body)?.externalResultId ? (
+              <PatientExternalResult
+                id={parse(record.data.body).externalResultId}
+              />
+            ) : (
+              <PatientRecordBody
+                record={record.data}
+                compact
+                separateHistoryLabels
+                fullTextValues
+              />
+            )}
+            <Attachments
+              patientId={record.data.patientId || patientId}
+              recordId={record.data.id}
+              readOnly
+            />
+          </div>
+        )}
+      </State>
+    </div>
   );
 }
 
@@ -427,15 +530,14 @@ export function PatientVisitEventTimeline({
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
-  const [recordId, setRecordId] = useState("");
+  const [openedRecords, setOpenedRecords] = useState<Set<string>>(
+    () => new Set(),
+  );
   const targetId = appointmentId || visitId;
   const events = useResource<VisitTimelineEvent[]>(
     targetId
       ? `/staff/${appointmentId ? "appointments" : "visits"}/${encodeURIComponent(targetId)}/timeline?patientId=${encodeURIComponent(patientId)}&limit=50`
       : null,
-  );
-  const record = useResource<Row>(
-    recordId ? `/staff/records/${encodeURIComponent(recordId)}` : null,
   );
   return (
     <section
@@ -453,8 +555,10 @@ export function PatientVisitEventTimeline({
         <ol className="visit-event-list">
           {(events.data || []).map((event) => {
             const Icon = eventIcon(event.action);
+            const isRecord = event.action.startsWith("record.");
             const details = visitTimelineDetails(event.details).filter(
-              ([, value]) =>
+              ([field, value]) =>
+                (!isRecord || !["kind", "recordKind"].includes(field)) &&
                 hasVisitDetail(value) &&
                 (typeof value !== "object" ||
                   (value !== null && Object.keys(value).length > 0)),
@@ -469,8 +573,10 @@ export function PatientVisitEventTimeline({
                   ? `${event.action === "record.amend" ? "تعديل" : "حفظ"} ${kind}`
                   : `${kind} ${event.action === "record.amend" ? "amended" : "saved"}`
                 : visitTimelineTitle(event.action, lang);
-            const changes = (event.changes || []).filter((change) =>
-              visitTimelineFieldLabel(change.field, lang, intakeFields),
+            const changes = (event.changes || []).filter(
+              (change) =>
+                (!isRecord || !["kind", "recordKind"].includes(change.field)) &&
+                visitTimelineFieldLabel(change.field, lang, intakeFields),
             );
             return (
               <li
@@ -482,7 +588,17 @@ export function PatientVisitEventTimeline({
                 <span className="visit-event-icon">
                   <Icon size={17} aria-hidden="true" />
                 </span>
-                <details className="visit-event-card">
+                <details
+                  className="visit-event-card"
+                  onToggle={(toggle) => {
+                    if (toggle.currentTarget.open && event.recordId)
+                      setOpenedRecords((previous) =>
+                        previous.has(event.id)
+                          ? previous
+                          : new Set([...previous, event.id]),
+                      );
+                  }}
+                >
                   <summary className="visit-event-summary">
                     <span className="visit-event-summary-content">
                       <h4>{title}</h4>
@@ -491,9 +607,13 @@ export function PatientVisitEventTimeline({
                           ? ar
                             ? "إضافة: "
                             : "Added: "
-                          : ar
-                            ? "تعديل: "
-                            : "Updated: "}
+                          : updateActions.has(event.action)
+                            ? ar
+                              ? "تعديل: "
+                              : "Updated: "
+                            : ar
+                              ? "الوقت: "
+                              : "Time: "}
                         <time
                           className="localized-date-time"
                           dateTime={event.occurredAt}
@@ -590,14 +710,12 @@ export function PatientVisitEventTimeline({
                           : "Original details were not recorded for this event."}
                       </p>
                     )}
-                    {event.recordId && (
-                      <button
-                        type="button"
-                        onClick={() => setRecordId(event.recordId!)}
-                      >
-                        <FileText size={16} aria-hidden="true" />
-                        {ar ? "عرض السجل السريري" : "View clinical record"}
-                      </button>
+                    {event.recordId && openedRecords.has(event.id) && (
+                      <EventClinicalRecord
+                        key={event.recordId}
+                        recordId={event.recordId}
+                        patientId={patientId}
+                      />
                     )}
                     {event.snapshotAvailable &&
                       !details.length &&
@@ -621,30 +739,6 @@ export function PatientVisitEventTimeline({
           label={ar ? "تحميل أحداث أخرى" : "Load more events"}
         />
       </State>
-      {recordId && (
-        <Modal
-          title={ar ? "السجل السريري" : "Clinical record"}
-          closeLabel={ar ? "إغلاق" : "Close"}
-          onClose={() => setRecordId("")}
-        >
-          <State resource={record}>
-            {record.data && (
-              <>
-                <PatientRecordCard
-                  record={record.data}
-                  presentation="file"
-                  readOnly
-                />
-                <Attachments
-                  patientId={record.data.patientId || patientId}
-                  recordId={record.data.id}
-                  readOnly
-                />
-              </>
-            )}
-          </State>
-        </Modal>
-      )}
     </section>
   );
 }

@@ -1378,6 +1378,7 @@
   :is(th, td):is(
     [data-column="slot"],
     [data-column="roomEntry"],
+    [data-column="roomExit"],
     [data-column="arrival"],
     [data-column="visitType"],
     [data-column="payment"]
@@ -1388,7 +1389,11 @@
 .reception-desk
   :is(.reception-queue-panel, .reception-booking-panel)
   .reception-list-table.reception-queue-table[data-presentation="ledger"]
-  :is(th, td):is([data-column="slot"], [data-column="roomEntry"]) {
+  :is(th, td):is(
+    [data-column="slot"],
+    [data-column="roomEntry"],
+    [data-column="roomExit"]
+  ) {
   width: 220px;
 }
 
@@ -1405,6 +1410,7 @@
   :is(th, td):is(
     [data-column="slot"],
     [data-column="roomEntry"],
+    [data-column="roomExit"],
     [data-column="arrival"]
   ) {
   width: 220px;
@@ -1451,6 +1457,7 @@
   :is(
     td[data-column="slot"],
     td[data-column="roomEntry"],
+    td[data-column="roomExit"],
     td[data-column="arrival"]
   ) {
   color: var(--teal);
@@ -1485,6 +1492,7 @@
     [data-column="status"],
     [data-column="slot"],
     [data-column="roomEntry"],
+    [data-column="roomExit"],
     [data-column="arrival"],
     [data-column="payment"],
     [data-column="preparation"]
@@ -1504,6 +1512,7 @@
     [data-column="status"],
     [data-column="slot"],
     [data-column="roomEntry"],
+    [data-column="roomExit"],
     [data-column="arrival"],
     [data-column="payment"],
     [data-column="preparation"]
@@ -1784,6 +1793,7 @@
     :is(
       td[data-column="slot"],
       td[data-column="roomEntry"],
+      td[data-column="roomExit"],
       td[data-column="arrival"],
       td[data-column="payment"],
       td[data-column="phone"]

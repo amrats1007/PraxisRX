@@ -441,7 +441,9 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     await expect(role.locator("option")).toHaveText(
-      lang === "ar" ? ["طبيب", "استقبال"] : ["Doctor", "Reception"],
+      lang === "ar"
+        ? ["طبيب", "استقبال", "مدير النظام"]
+        : ["Doctor", "Reception", "System administrator"],
     );
     await expect(
       card.getByText(
@@ -494,7 +496,7 @@ for (const lang of ["ar", "en"] as const)
     expect(writes[0].body).not.toHaveProperty("permissions");
   });
 
-test("administrator creation offers only the administrator system role", async ({
+test("legacy administrator creation opens unified role choices", async ({
   page,
 }) => {
   await fixture(page);
@@ -503,8 +505,13 @@ test("administrator creation offers only the administrator system role", async (
     name: "Role",
     exact: true,
   });
-  await expect(role.locator("option")).toHaveText(["System administrator"]);
-  await expect(role).toHaveValue("admin");
+  await expect(page).toHaveURL(/\/staff\/admin\/team\?section=new$/);
+  await expect(role.locator("option")).toHaveText([
+    "Doctor",
+    "Reception",
+    "System administrator",
+  ]);
+  await expect(role).toHaveValue("assistant");
 });
 
 for (const lang of ["ar", "en"] as const)
@@ -670,12 +677,6 @@ test("existing accounts automatically inherit shared permissions even while raw 
   await page.goto("/staff/admin/team?section=accounts");
   const card = await selectedCard(page);
   await expect(
-    card.getByText(
-      "This role's shared permissions apply automatically to all its current and future accounts.",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(
     card.getByText("Legacy custom permissions", { exact: true }),
   ).toHaveCount(0);
   const patients = await inheritedPatients(card);
@@ -806,9 +807,9 @@ test("identity conflict retains the account draft", async ({ page }) => {
   await card.locator('input[name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByText("Changed elsewhere; refresh before saving.", {
-      exact: true,
-    }),
+    card
+      .getByRole("alert")
+      .filter({ hasText: "Changed elsewhere; refresh before saving." }),
   ).toBeVisible();
   await expect(card.locator('input[name="phone"]')).toHaveValue("01022222222");
 });

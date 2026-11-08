@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Layers3 } from "lucide-react";
 import { api, parse, type Actor, type Row } from "./api";
 import { hasOperation, isRetiredPermission } from "./permissions";
-import { useApplicationMutation } from "./application-access";
+import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { CredentialReissue } from "./credentials";
 import {
   Card,
@@ -140,11 +140,13 @@ function InheritedRoleAccess({
   account,
   applications,
   roles,
+  showSummary = true,
 }: {
   workspace: string;
   account?: Row;
   applications: ApplicationDefinition[];
   roles: AccountRole[];
+  showSummary?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -156,31 +158,41 @@ function InheritedRoleAccess({
       : undefined);
   return (
     <>
-      <div className="wide callout">
-        <strong>
-          {role
-            ? ar
-              ? role.nameAr
-              : role.nameEn || role.nameAr
-            : workspaceLabel(workspace, ar)}
-        </strong>
-        <p>
-          {ar
-            ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
-            : "This role's shared permissions apply automatically to all its current and future accounts."}
-        </p>
-        {!levels && (
-          <p className="muted">
+      {showSummary ? (
+        <div className="wide callout">
+          <strong>
+            {role
+              ? ar
+                ? role.nameAr
+                : role.nameEn || role.nameAr
+              : workspaceLabel(workspace, ar)}
+          </strong>
+          <p>
+            {ar
+              ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
+              : "This role's shared permissions apply automatically to all its current and future accounts."}
+          </p>
+          {!levels && (
+            <p className="muted">
+              {ar
+                ? "لا يمكن معاينة صلاحيات الدور المختار هنا. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
+                : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
+            </p>
+          )}
+          <span className="system-role-permissions-caption">
+            <Layers3 size={17} aria-hidden="true" />
+            {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
+          </span>
+        </div>
+      ) : (
+        !levels && (
+          <p className="wide muted">
             {ar
               ? "لا يمكن معاينة صلاحيات الدور المختار هنا. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
               : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
           </p>
-        )}
-        <span className="system-role-permissions-caption">
-          <Layers3 size={17} aria-hidden="true" />
-          {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
-        </span>
-      </div>
+        )
+      )}
       {levels && applications.length && role?.levels ? (
         <div className="wide account-role-permission-preview">
           <SystemRolePermissions
@@ -217,8 +229,22 @@ export function AccountAccess({
   const { t, lang, actor, notify } = useApp();
   const ar = lang === "ar";
   const administrative = useAdministrationDesign();
-  const app = accountGroup === "administrators" ? "administrators" : "team";
-  const applicationMutable = useApplicationMutation(app);
+  const teamMutable = useApplicationMutation("team");
+  const administratorsMutable = useApplicationMutation("administrators");
+  const canCreateIn = (app: AccountGroup) =>
+    (app === "team" ? teamMutable : administratorsMutable) &&
+    (actor?.applicationLevels
+      ? (actor.applicationLevels[app] || 0) >= 2
+      : hasOperation(actor, "users.create"));
+  const canReadIn = (app: AccountGroup) =>
+    !actor?.applicationLevels || (actor.applicationLevels[app] || 0) >= 1;
+  const creationGroup =
+    accountGroup ||
+    (!canCreateIn("administrators")
+      ? "team"
+      : !canCreateIn("team")
+        ? "administrators"
+        : undefined);
   const resource = useResource<Row[]>(view === "new" ? null : "/staff/users");
   const canReadRoles = actor?.applicationLevels
     ? (actor.applicationLevels.roles || 0) >= 1
@@ -236,27 +262,32 @@ export function AccountAccess({
   const [newActionsTarget, setNewActionsTarget] =
     useState<HTMLDivElement | null>(null);
   const [newRole, setNewRole] = useState<WorkspaceRole>(
-    accountGroup === "administrators" ? "admin" : "assistant",
+    creationGroup === "administrators" ? "admin" : "assistant",
   );
   const availableRoles = (roles.data || []).filter(
     (role) =>
-      role.id !== "guardian" &&
+      (role.baseRole || role.id) !== "guardian" &&
       (accountGroup === "administrators"
         ? (role.baseRole || role.id) === "admin"
-        : (role.baseRole || role.id) !== "admin"),
+        : accountGroup === "team"
+          ? (role.baseRole || role.id) !== "admin"
+          : true) &&
+      canCreateIn(
+        (role.baseRole || role.id) === "admin" ? "administrators" : "team",
+      ),
   );
   const selectedNewRole =
     availableRoles.find((role) => role.id === newRole) || availableRoles[0];
   const newRoleId = selectedNewRole?.id || newRole;
   const newWorkspace = selectedNewRole?.baseRole || newRoleId;
-  const level = actor?.applicationLevels?.[app];
-  const canCreate =
-    applicationMutable &&
-    (level === undefined && !actor?.applicationLevels
-      ? hasOperation(actor, "users.create")
-      : (level || 0) >= 2);
+  const newApplication = newWorkspace === "admin" ? "administrators" : "team";
+  const canCreate = canCreateIn(newApplication);
   const accounts = (resource.data || []).filter((account) => {
     if (account.portal !== "staff") return false;
+    if (
+      !canReadIn(accountRole(account) === "admin" ? "administrators" : "team")
+    )
+      return false;
     if (accountGroup === "team" && accountRole(account) === "admin")
       return false;
     if (accountGroup === "administrators" && accountRole(account) !== "admin")
@@ -391,14 +422,18 @@ export function AccountAccess({
     ) : null;
   const accountEditor =
     view !== "new" && selected ? (
-      <AccountDetails
-        key={`${selected.id}:${selected.accessVersion ?? accountAccess(selected).version}`}
-        selected={selected}
-        group={accountGroup}
-        applications={applications.data || []}
-        roles={roles.data || []}
-        onSaved={refreshSelected}
-      />
+      <ApplicationScope
+        id={accountRole(selected) === "admin" ? "administrators" : "team"}
+      >
+        <AccountDetails
+          key={`${selected.id}:${selected.accessVersion ?? accountAccess(selected).version}`}
+          selected={selected}
+          group={accountRole(selected) === "admin" ? "administrators" : "team"}
+          applications={applications.data || []}
+          roles={roles.data || []}
+          onSaved={refreshSelected}
+        />
+      </ApplicationScope>
     ) : null;
   return (
     <>
@@ -425,106 +460,115 @@ export function AccountAccess({
           </>
         ))}
       {view !== "accounts" && canCreate && (
-        <Card className="account-access-new">
-          <CommandForm
-            reset={false}
-            actionsTarget={newActionsTarget}
-            onSubmit={async (values) => {
-              const result = await accessCommand(
-                applications.data || [],
-                ar,
-                "/staff/users",
-                "POST",
-                {
-                  portal: "staff",
-                  workspaceRole: newWorkspace,
-                  ...(newRoleId !== newWorkspace
-                    ? { systemRoleId: newRoleId }
-                    : {}),
-                  username: values.username,
-                  name: values.name,
-                  nameEn: values.nameEn,
-                  phone: values.phone,
-                  email: values.email,
-                  password: values.password || undefined,
-                  temporary: !values.password,
-                },
-              );
-              setTemporary(result.temporaryPassword || "");
-              resource.reload();
-              if (result.temporaryPassword)
-                notify(
-                  ar
-                    ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
-                    : "Temporary password is shown once",
+        <ApplicationScope id={newApplication}>
+          <Card className="account-access-new">
+            <CommandForm
+              reset={false}
+              actionsTarget={newActionsTarget}
+              onSubmit={async (values) => {
+                const result = await accessCommand(
+                  applications.data || [],
+                  ar,
+                  "/staff/users",
+                  "POST",
+                  {
+                    portal: "staff",
+                    workspaceRole: newWorkspace,
+                    ...(newRoleId !== newWorkspace
+                      ? { systemRoleId: newRoleId }
+                      : {}),
+                    username: values.username,
+                    name: values.name,
+                    nameEn: values.nameEn,
+                    phone: values.phone,
+                    email: values.email,
+                    password: values.password || undefined,
+                    temporary: !values.password,
+                  },
                 );
-            }}
-          >
-            <AdministrationSection
-              className="wide administration-settings-group"
-              title={ar ? "بيانات المستخدم" : "User data"}
+                setTemporary(result.temporaryPassword || "");
+                resource.reload();
+                if (result.temporaryPassword)
+                  notify(
+                    ar
+                      ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
+                      : "Temporary password is shown once",
+                  );
+              }}
             >
-              <Field name="name" label={t("name")} required />
-              <Field
-                name="nameEn"
-                label={ar ? "الاسم بالإنجليزية" : "Name in English"}
-                maxLength={1000}
-              />
-              <Field name="username" label={t("username")} required />
-              <Field name="phone" label={t("phone")} />
-              <Field
-                name="email"
-                label={ar ? "البريد الإلكتروني" : "Email"}
-                type="email"
-                dir="ltr"
-                maxLength={254}
-              />
-              <WorkspaceField
-                group={accountGroup}
-                value={newRoleId}
-                onChange={setNewRole}
+              <AdministrationSection
+                className="wide administration-settings-group"
+                title={ar ? "بيانات المستخدم" : "User data"}
+              >
+                <Field
+                  name="name"
+                  label={ar ? "الاسم بالعربية" : "Name in Arabic"}
+                  required
+                />
+                <Field
+                  name="nameEn"
+                  label={ar ? "الاسم بالانجليزية" : "Name in English"}
+                  maxLength={1000}
+                />
+                <Field
+                  name="email"
+                  label={ar ? "البريد الإلكتروني" : "Email"}
+                  type="email"
+                  dir="ltr"
+                  maxLength={254}
+                />
+                <Field
+                  name="phone"
+                  label={ar ? "رقم الهاتف" : "Phone number"}
+                />
+                <Field name="username" label={t("username")} required />
+                <Field
+                  name="password"
+                  label={t("password")}
+                  type="password"
+                  help={
+                    ar
+                      ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
+                      : "Leave empty for a temporary password valid for 24 hours"
+                  }
+                />
+                <WorkspaceField
+                  group={creationGroup}
+                  value={newRoleId}
+                  onChange={setNewRole}
+                  roles={availableRoles}
+                />
+              </AdministrationSection>
+            </CommandForm>
+            <AdministrationSection
+              className="wide administration-settings-group account-role-access"
+              title={
+                ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
+              }
+            >
+              <InheritedRoleAccess
+                workspace={newRoleId}
+                applications={applications.data || []}
                 roles={roles.data || []}
               />
-              <Field
-                name="password"
-                label={t("password")}
-                type="password"
-                help={
-                  ar
-                    ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                    : "Leave empty for a temporary password valid for 24 hours"
-                }
-              />
             </AdministrationSection>
-          </CommandForm>
-          <AdministrationSection
-            className="wide administration-settings-group account-role-access"
-            title={
-              ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
-            }
-          >
-            <InheritedRoleAccess
-              workspace={newRoleId}
-              applications={applications.data || []}
-              roles={roles.data || []}
+            <div
+              className="account-access-actions account-access-new-actions"
+              ref={setNewActionsTarget}
             />
-          </AdministrationSection>
-          <div
-            className="account-access-actions account-access-new-actions"
-            ref={setNewActionsTarget}
-          />
-          {temporary && (
-            <div className="callout">
-              <strong>
-                {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
-                <bdi>{temporary}</bdi>
-              </strong>
-              <button onClick={() => setTemporary("")}>
-                {ar ? "إخفاء" : "Dismiss"}
-              </button>
-            </div>
-          )}
-        </Card>
+            {temporary && (
+              <div className="callout">
+                <strong>
+                  {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
+                  <bdi>{temporary}</bdi>
+                </strong>
+                <button onClick={() => setTemporary("")}>
+                  {ar ? "إخفاء" : "Dismiss"}
+                </button>
+              </div>
+            )}
+          </Card>
+        </ApplicationScope>
       )}
     </>
   );
@@ -604,7 +648,17 @@ function AccountDetails({
     setFormKey((value) => value + 1);
   };
   return (
-    <Card className="account-access-details">
+    <Card
+      className="account-access-details"
+      title={ar ? "تفاصيل الحساب" : "Account details"}
+    >
+      {selected.id === actor?.id && (
+        <p className="callout">
+          {ar
+            ? "لا يمكنك تغيير صلاحيات حسابك أو إيقافه من هنا."
+            : "You cannot change or disable your own account access here."}
+        </p>
+      )}
       <AdministrationSummary>
         <AdministrationStatus tone={selected.active ? "success" : "warning"}>
           {selected.active
@@ -655,32 +709,18 @@ function AccountDetails({
           setFormKey((value) => value + 1);
         }}
       >
-        <AdministrationSection
-          className="wide administration-settings-group"
-          title={ar ? "بيانات المستخدم" : "User data"}
-        >
+        <AdministrationSection className="wide administration-settings-group">
           <Field
             name="name"
-            label={t("name")}
+            label={ar ? "الاسم بالعربية" : "Name in Arabic"}
             defaultValue={selected.name}
             required
           />
           <Field
             name="nameEn"
-            label={ar ? "الاسم بالإنجليزية" : "Name in English"}
+            label={ar ? "الاسم بالانجليزية" : "Name in English"}
             defaultValue={selected.nameEn || ""}
             maxLength={1000}
-          />
-          <Field
-            name="username"
-            label={t("username")}
-            defaultValue={selected.username}
-            required
-          />
-          <Field
-            name="phone"
-            label={t("phone")}
-            defaultValue={selected.phone || ""}
           />
           <Field
             name="email"
@@ -689,6 +729,17 @@ function AccountDetails({
             dir="ltr"
             maxLength={254}
             defaultValue={selected.email || ""}
+          />
+          <Field
+            name="phone"
+            label={ar ? "رقم الهاتف" : "Phone number"}
+            defaultValue={selected.phone || ""}
+          />
+          <Field
+            name="username"
+            label={t("username")}
+            defaultValue={selected.username}
+            required
           />
           <WorkspaceField
             group={group}
@@ -717,16 +768,10 @@ function AccountDetails({
           account={selected}
           applications={applications}
           roles={roles}
+          showSummary={false}
         />
       </AdministrationSection>
       <div className="account-access-actions" ref={setActionsTarget} />
-      {selected.id === actor?.id && (
-        <p className="callout">
-          {ar
-            ? "لا يمكنك تغيير صلاحيات حسابك أو إيقافه من هنا."
-            : "You cannot change or disable your own account access here."}
-        </p>
-      )}
       {canDelete && selected.active && (
         <CommandForm
           submitAction="deactivate"

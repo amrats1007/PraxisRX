@@ -632,11 +632,11 @@ function ProfileForm({
       editKey={key + ":" + section}
       draft={prior?.fields}
       reset={false}
+      submitDisabled={saving}
       disabled={
-        saving ||
-        (sectionSaved(section)
+        sectionSaved(section)
           ? !canEdit
-          : !(canCreate || (!!savedProfile && canEdit)))
+          : !(canCreate || (!!savedProfile && canEdit))
       }
       onCancel={() => {
         clearSectionDraft(section);
@@ -1130,8 +1130,8 @@ export function VaccineRevision({ record }: { record: Row }) {
     >
       <p className="wide callout">
         {lang === "ar"
-          ? "تعديل بيانات التطعيم يحفظ حركة المخزون الأصلية؛ لا يتم تسجيل حقنة جديدة."
-          : "Editing vaccination details preserves the original stock movement; no new administration is recorded."}
+          ? "تعديل بيانات التطعيم يحفظ بيانات الإعطاء الأصلية؛ لا يتم تسجيل تطعيم جديد."
+          : "Editing vaccination details preserves the original administration details; no new administration is recorded."}
       </p>
       {(historical || recommendation) && (
         <Field

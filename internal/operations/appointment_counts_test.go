@@ -50,7 +50,7 @@ func TestReceptionBookingCountsIgnoreStatusAndPagingButRespectFilters(t *testing
 func TestReceptionBookingCountsFollowCancellationAttendanceAndRestore(t *testing.T) {
 	h := setup(t)
 	a := dailyBooking(t, h, "2026-10-06", 0, "first")["id"].(string)
-	b := dailyBooking(t, h, "2026-10-06", 0, "second")["id"].(string)
+	b := dailyBookingForPatient(t, h, "q", "2026-10-06", 0, "second")["id"].(string)
 	check := func(booked, cancelled int) {
 		t.Helper()
 		code, out := registrationCall(t, h, "GET", "appointments?day=2026-10-06&status=scheduled&countsOnly=true", "", "", "appointments.read")
@@ -62,7 +62,7 @@ func TestReceptionBookingCountsFollowCancellationAttendanceAndRestore(t *testing
 	check(2, 0)
 	h.post("appointments/"+a+"/cancel", `{"version":1,"reason":"Cannot attend"}`, "cancel-first", 200)
 	check(1, 1)
-	arrival(t, h, "p", b, "attend-second")
+	arrival(t, h, "q", b, "attend-second")
 	check(0, 1)
 	h.post("appointments/"+a+"/restore", `{"version":2}`, "restore-first", 200)
 	check(1, 0)

@@ -25,7 +25,7 @@ func TestClientLoadExplainsHowToRecoverMissingPackageFiles(t *testing.T) {
 			if !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("missing package file must remain identifiable: %v", err)
 			}
-			for _, detail := range []string{missing, directory, "ClientSetup", "PraxisRX-Client-Package.zip", "استخراج الكل", "extract all"} {
+			for _, detail := range []string{missing, filepath.Clean(directory), "ClientSetup", "PraxisRX-Client-Package.zip", "استخراج الكل", "extract all"} {
 				if !strings.Contains(err.Error(), detail) {
 					t.Errorf("missing recovery instruction %q: %v", detail, err)
 				}

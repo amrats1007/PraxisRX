@@ -285,7 +285,7 @@ function RegularRegistrationDialog({
   );
   useEffect(() => {
     if (!inlineError || busy) return;
-    const target = invalidField.current?.matches(":invalid")
+    const target = invalidField.current?.isConnected
       ? invalidField.current
       : feedback.current;
     target?.focus({ preventScroll: true });
@@ -1195,7 +1195,7 @@ function RegularRegistrationDialog({
       }
       return result;
     } catch (e) {
-      if (draft.attempts[stage] === attempt) reportError(e);
+      if (draft.attempts[stage] === attempt) reportSaveError(e);
       if (
         stage === "appointment.update" &&
         e instanceof ApiError &&
@@ -1214,7 +1214,7 @@ function RegularRegistrationDialog({
       setRevision((r) => r + 1);
     }
   };
-  const reportInvalid = (input: HTMLInputElement | HTMLSelectElement) => {
+  const revealInvalidField = (input: HTMLInputElement | HTMLSelectElement) => {
     invalidField.current = input;
     for (
       let ancestor = input.parentElement;
@@ -1223,6 +1223,43 @@ function RegularRegistrationDialog({
     ) {
       if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
     }
+    input.scrollIntoView({ block: "center" });
+    input.focus({ preventScroll: true });
+  };
+  const reportSaveError = (failure: unknown) => {
+    if (
+      failure instanceof ApiError &&
+      failure.details?.fieldKey &&
+      [
+        "invalid_observations",
+        "invalid_weight",
+        "invalid_height",
+        "invalid_temperature",
+        "invalid_measurement_time",
+      ].includes(failure.code)
+    ) {
+      const key = failure.details.fieldKey;
+      const name = failure.details.linkedFieldKey
+        ? `linked:${key}:${failure.details.linkedFieldKey}`
+        : failure.details.reason === "posture"
+          ? "posture"
+          : failure.details.reason === "time"
+            ? key + "Time"
+            : key;
+      const dialog = document.getElementById("reception-registration-dialog");
+      const input =
+        dialog?.querySelector<HTMLInputElement | HTMLSelectElement>(
+          `[name="${CSS.escape(name)}"]`,
+        ) ||
+        dialog?.querySelector<HTMLInputElement | HTMLSelectElement>(
+          `[name="${CSS.escape(key)}"]`,
+        );
+      if (input) revealInvalidField(input);
+      setError(failure.message);
+    } else reportError(failure);
+  };
+  const reportInvalid = (input: HTMLInputElement | HTMLSelectElement) => {
+    revealInvalidField(input);
     const label =
       input.getAttribute("aria-label") ||
       input.labels?.[0]?.querySelector("span")?.textContent ||
@@ -1232,8 +1269,6 @@ function RegularRegistrationDialog({
         ? `يرجى مراجعة حقل «${label}» وإدخال قيمة صحيحة.`
         : `Please review "${label}" and enter a valid value.`,
     );
-    input.scrollIntoView({ block: "center" });
-    input.focus({ preventScroll: true });
     input.reportValidity();
   };
   const save = async () => {
@@ -1615,7 +1650,7 @@ function RegularRegistrationDialog({
       bookingEdit.end();
       complete();
     } catch (e) {
-      if (mounted.current) reportError(e);
+      if (mounted.current) reportSaveError(e);
     } finally {
       flow.current = false;
       if (mounted.current) setBusy(false);

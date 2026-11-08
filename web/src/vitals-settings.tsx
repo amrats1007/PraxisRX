@@ -768,50 +768,58 @@ export function VitalsSettings({
             </>
           }
         >
-          <label className="check system-toggle">
-            <input
-              type="checkbox"
-              name="allowRoomEntryWithoutMeasurements"
-              checked={allowRoomEntryWithoutMeasurements}
-              disabled={unavailable || !canEdit || edit.locked}
-              aria-describedby="room-entry-measurements-description"
-              onChange={(event) =>
-                setAllowRoomEntryWithoutMeasurements(event.target.checked)
-              }
-            />
-            <span>
-              {ar
-                ? "السماح بدخول غرفة الكشف قبل استكمال القياسات المطلوبة"
-                : "Allow room entry before completing required measurements"}
-            </span>
-          </label>
-          <p id="room-entry-measurements-description">
-            {ar
-              ? "عند تفعيل الخيار يمكن إدخال المريض مع بقاء القياسات الناقصة لاستكمالها لاحقًا."
-              : "When enabled, the patient can enter while missing measurements remain available to complete later."}
-          </p>
-          <label className="check system-toggle">
-            <input
-              type="checkbox"
-              name="allowRoomEntryWithoutComplaint"
-              checked={allowRoomEntryWithoutComplaint}
-              disabled={unavailable || !canEdit || edit.locked}
-              aria-describedby="room-entry-complaint-description"
-              onChange={(event) =>
-                setAllowRoomEntryWithoutComplaint(event.target.checked)
-              }
-            />
-            <span>
-              {ar
-                ? "السماح بدخول غرفة الكشف بدون إدخال الشكوى"
-                : "Allow room entry without entering a complaint"}
-            </span>
-          </label>
-          <p id="room-entry-complaint-description">
-            {ar
-              ? "عند تفعيل الخيار يمكن إدخال المريض دون كتابة الشكوى، مع إمكانية إضافتها لاحقًا."
-              : "When enabled, the patient can enter without a complaint, which can be added later."}
-          </p>
+          {section === "measurements" && (
+            <>
+              <label className="check system-toggle">
+                <input
+                  type="checkbox"
+                  name="allowRoomEntryWithoutMeasurements"
+                  checked={allowRoomEntryWithoutMeasurements}
+                  disabled={unavailable || !canEdit || edit.locked}
+                  aria-describedby="room-entry-measurements-description"
+                  onChange={(event) =>
+                    setAllowRoomEntryWithoutMeasurements(event.target.checked)
+                  }
+                />
+                <span>
+                  {ar
+                    ? "السماح بدخول غرفة الكشف قبل استكمال القياسات المطلوبة"
+                    : "Allow room entry before completing required measurements"}
+                </span>
+              </label>
+              <p id="room-entry-measurements-description">
+                {ar
+                  ? "عند تفعيل الخيار يمكن إدخال المريض مع بقاء القياسات الناقصة لاستكمالها لاحقًا."
+                  : "When enabled, the patient can enter while missing measurements remain available to complete later."}
+              </p>
+            </>
+          )}
+          {section === "complaint" && (
+            <>
+              <label className="check system-toggle">
+                <input
+                  type="checkbox"
+                  name="allowRoomEntryWithoutComplaint"
+                  checked={allowRoomEntryWithoutComplaint}
+                  disabled={unavailable || !canEdit || edit.locked}
+                  aria-describedby="room-entry-complaint-description"
+                  onChange={(event) =>
+                    setAllowRoomEntryWithoutComplaint(event.target.checked)
+                  }
+                />
+                <span>
+                  {ar
+                    ? "السماح بدخول غرفة الكشف بدون إدخال الشكوى"
+                    : "Allow room entry without entering a complaint"}
+                </span>
+              </label>
+              <p id="room-entry-complaint-description">
+                {ar
+                  ? "عند تفعيل الخيار يمكن إدخال المريض دون كتابة الشكوى، مع إمكانية إضافتها لاحقًا."
+                  : "When enabled, the patient can enter without a complaint, which can be added later."}
+              </p>
+            </>
+          )}
         </AdministrationSection>
         <AdministrationEditorLayout
           className={`vitals-settings-layout administration-vitals-${section}`}
@@ -1296,11 +1304,6 @@ export function VitalsSettings({
           className="vitals-system-dialog"
           title={name(fixedDetail)}
           titleIcon={<FixedDetailIcon size={23} aria-hidden="true" />}
-          subtitle={
-            ar
-              ? "قياس ثابت في النظام للعرض فقط"
-              : "Fixed system measurement · Read only"
-          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setFixedDetailKey("")}
           footer={

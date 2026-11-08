@@ -21,7 +21,6 @@ import {
   KeyRound,
   Pill,
   Printer,
-  ShieldCheck,
   SlidersHorizontal,
   Stethoscope,
   Syringe,
@@ -36,6 +35,7 @@ export type AdministrationSection = {
   title: AdministrationText;
   description: AdministrationText;
   icon?: LucideIcon;
+  applicationId?: string;
 };
 export type AdministrationApplication = {
   id: string;
@@ -68,7 +68,8 @@ const section = (
   title: AdministrationText,
   description: AdministrationText,
   icon?: LucideIcon,
-): AdministrationSection => ({ id, title, description, icon });
+  applicationId?: string,
+): AdministrationSection => ({ id, title, description, icon, applicationId });
 const accounts = [
   section(
     "accounts",
@@ -161,7 +162,7 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
       section(
         "booking-hours",
-        ["أيام وساعات الحجز", "Booking days and hours"],
+        ["مواعيد العمل", "Working hours"],
         [
           "المواعيد الأسبوعية المتاحة للحجز",
           "Weekly hours available for booking",
@@ -188,11 +189,41 @@ export const administrationApplications: AdministrationApplication[] = [
     CalendarDays,
   ),
   app(
-    "daily-capacity",
+    "booking-capacity",
     "clinic",
-    ["سعة الحجز اليومية", "Daily booking capacity"],
-    ["حدود الحجز حسب اليوم", "Booking limits by day"],
+    ["سعة الحجز", "Booking capacity"],
+    [
+      "السعة اليومية وحدود حجز بوابة ولي الأمر",
+      "Daily capacity and guardian portal booking limits",
+    ],
     Users,
+    undefined,
+    [
+      section(
+        "daily",
+        ["السعة اليومية", "Daily capacity"],
+        [
+          "حدود الحجز حسب اليوم ونوع الزيارة",
+          "Booking limits by day and visit type",
+        ],
+        Users,
+        "daily-capacity",
+      ),
+      section(
+        "portal",
+        ["حجز بوابة ولي الأمر", "Guardian portal booking"],
+        [
+          "الحدود اليومية والإجمالية للحجز الإلكتروني",
+          "Daily and total online booking limits",
+        ],
+        CalendarDays,
+        "portal-capacity",
+      ),
+    ],
+    [
+      "نظّم سعة الحجز في العيادة والبوابة",
+      "Manage clinic and portal booking capacity",
+    ],
   ),
   app(
     "registration-sources",
@@ -215,31 +246,17 @@ export const administrationApplications: AdministrationApplication[] = [
     CreditCard,
   ),
   app(
-    "portal-capacity",
-    "clinic",
-    ["حجز بوابة ولي الأمر", "Guardian portal booking"],
-    ["سعة الحجز الإلكتروني", "Online booking capacity"],
-    CalendarDays,
-  ),
-  app(
     "team",
     "team",
     ["فريق العيادة", "Clinic team"],
-    ["الحسابات والصلاحيات", "Accounts and access"],
+    [
+      "حسابات الأطباء والاستقبال والإدارة وصلاحياتها",
+      "Doctor, reception and administrator accounts and access",
+    ],
     Users,
     ["users.manage"],
     accounts,
     ["فريق بصلاحيات واضحة", "Access for your team"],
-  ),
-  app(
-    "administrators",
-    "team",
-    ["حسابات الإدارة", "Administrator accounts"],
-    ["الحسابات الإدارية المستقلة", "Dedicated administrator accounts"],
-    ShieldCheck,
-    ["users.manage"],
-    accounts,
-    ["وصول إداري منظم", "Organized administrator access"],
   ),
   app(
     "security",
@@ -481,5 +498,12 @@ export function administrationApplication(id: string) {
   );
 }
 export function administrationApplicationPermissionId(id: string) {
+  if (id === "booking-capacity") return "daily-capacity";
   return id === "collections" ? "report-finance" : id;
+}
+export function administrationApplicationPermissionIds(id: string) {
+  if (id === "booking-capacity") return ["daily-capacity", "portal-capacity"];
+  return id === "team"
+    ? ["team", "administrators"]
+    : [administrationApplicationPermissionId(id)];
 }

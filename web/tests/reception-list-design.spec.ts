@@ -424,6 +424,141 @@ async function arrangement(page: Page, value: "split" | "stacked", ar = true) {
   );
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} ledger column controls reveal every column without losing long notes`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1027, height: 1000 });
+    const note = (
+      lang === "ar" ? "ملاحظةطويلةدونمسافات" : "LongNoteWithoutSpaces"
+    ).repeat(80);
+    const fixture = await listFixture(page, { lang, notes: [note] });
+    await arrangement(page, "stacked", fixture.ar);
+    for (const width of [768, 900, 1027, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const selector of [
+        ".reception-queue-panel",
+        ".reception-booking-panel",
+      ]) {
+        const panel = page.locator(selector);
+        const scroller = panel.locator(".reception-table-scroll");
+        const controls = panel.getByRole("group", {
+          name: fixture.ar ? "تمرير أعمدة الجدول" : "Scroll table columns",
+          exact: true,
+        });
+        await expect(controls).toBeVisible();
+        await expect(
+          panel.locator(":scope > header .reception-table-navigation"),
+        ).toHaveCount(1);
+        await expect(panel.locator(".reception-table-navigation")).toHaveCount(
+          1,
+        );
+        const header = (await panel.locator(":scope > header").boundingBox())!;
+        const navigation = (await controls.boundingBox())!;
+        expect(navigation.y).toBeGreaterThanOrEqual(header.y);
+        expect(navigation.y + navigation.height).toBeLessThanOrEqual(
+          header.y + header.height + 1,
+        );
+        await expect(scroller).toHaveAttribute("tabindex", "0");
+        const forward = controls.getByRole("button", {
+          name: fixture.ar
+            ? "عرض الأعمدة جهة اليسار"
+            : "Show columns to the right",
+          exact: true,
+        });
+        const back = controls.getByRole("button", {
+          name: fixture.ar
+            ? "عرض الأعمدة جهة اليمين"
+            : "Show columns to the left",
+          exact: true,
+        });
+        await expect(forward).toHaveAttribute(
+          "aria-controls",
+          (await scroller.getAttribute("id"))!,
+        );
+        await expect(back).toHaveAttribute(
+          "aria-controls",
+          (await scroller.getAttribute("id"))!,
+        );
+        const overlaps = await panel
+          .locator(":scope > header")
+          .evaluate((header) => {
+            const boxes = Array.from(header.children).map((child) =>
+              child.getBoundingClientRect(),
+            );
+            return boxes.flatMap((a, index) =>
+              boxes
+                .slice(index + 1)
+                .filter(
+                  (b) =>
+                    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1,
+                )
+                .map(() => index),
+            );
+          });
+        expect(overlaps, `Header items must not overlap at ${width}px`).toEqual(
+          [],
+        );
+        await expect(back).toBeDisabled();
+        await expect(forward).toBeEnabled();
+        for (let step = 0; step < 12 && (await forward.isEnabled()); step++) {
+          await forward.click();
+          await page.clock.runFor(100);
+        }
+        await expect(forward).toBeDisabled();
+        await expect(back).toBeEnabled();
+        const actions = panel.locator('thead th[data-column="actions"]');
+        const lastCell = panel
+          .locator('tbody td[data-column="actions"]')
+          .first();
+        for (const cell of [actions, lastCell]) {
+          const bounds = (await scroller.boundingBox())!;
+          const box = (await cell.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1);
+          expect(box.x + box.width).toBeLessThanOrEqual(
+            bounds.x + bounds.width + 1,
+          );
+        }
+        for (let step = 0; step < 12 && (await back.isEnabled()); step++) {
+          await back.click();
+          await page.clock.runFor(100);
+        }
+        await expect(back).toBeDisabled();
+        await expect(panel.locator(".reception-visit-notes")).toContainText(
+          note,
+        );
+      }
+      await noOverflow(page);
+      if (width === 1027)
+        await page
+          .locator(".reception-panels")
+          .screenshot({
+            path: test.info().outputPath(`header-column-controls-${lang}.png`),
+          });
+    }
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await expect(
+      page.locator(".reception-table-navigation:visible"),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .locator('.reception-queue-panel tbody td[data-column="actions"]')
+        .first(),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1027, height: 1000 });
+    await arrangement(page, "split", fixture.ar);
+    await expect(
+      page.locator("header .reception-table-navigation"),
+    ).toHaveCount(0);
+    expect(
+      fixture.writes.filter(
+        (write) => !write.path.endsWith("/reception/preferences"),
+      ),
+    ).toEqual([]);
+  });
+}
+
 async function visitTimeFixture(page: Page, lang: "ar" | "en") {
   const f = await listFixture(page, { lang });
   const cases = [
@@ -1199,6 +1334,7 @@ for (const lang of ["ar", "en"] as const) {
         age: f.ar ? "العمر" : "Age",
         gender: f.ar ? "النوع" : "Gender",
         phone: f.ar ? "رقم الهاتف" : "Phone number",
+        roomEntry: f.ar ? "وقت دخول الغرفة" : "Room entry time",
       };
       expect(
         await queue
@@ -1214,6 +1350,7 @@ for (const lang of ["ar", "en"] as const) {
         "phone",
         "payment",
         "slot",
+        "roomEntry",
         "visitType",
         "source",
         "actions",

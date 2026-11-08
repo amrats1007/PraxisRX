@@ -26,7 +26,7 @@ func TestStaffAppointmentUpdateBypassesCalendarAndKeepsOrigin(t *testing.T) {
 	if row["actorId"] != "g" || row["source"] != "guardian" || row["version"] != float64(2) || row["notes"] != "note" {
 		t.Fatal(row)
 	}
-	seedCapacityAppointment(t, h, "other", "2026-10-07T10:00:00Z", "2026-10-07T10:20:00Z", "scheduled", "normal")
+	booking(t, h, "q", "2026-10-07T10:00:00Z", "other")
 	code, out = h.call("staff", "PUT", "appointments/"+id, updateBody(2, "2026-10-07T13:00:00+03:00"), "overlap")
 	if code != 200 {
 		t.Fatal(code, out)
@@ -82,7 +82,7 @@ func TestAppointmentUpdateMergedSourceAndPortalQuota(t *testing.T) {
 		t.Fatal(actor)
 	}
 }
-func TestMultipleFutureMergedStaffAndGuardianKeepIdentityScopes(t *testing.T) {
+func TestMergedStaffAndGuardianBookingsKeepIdentityScopesAfterCancellation(t *testing.T) {
 	h := setup(t)
 	if _, err := h.db.Exec(`UPDATE patients SET canonical_id='q' WHERE id='p'`); err != nil {
 		t.Fatal(err)
@@ -93,6 +93,8 @@ func TestMultipleFutureMergedStaffAndGuardianKeepIdentityScopes(t *testing.T) {
 	if patient != "q" {
 		t.Fatal(patient)
 	}
+	// A cancelled reservation releases the canonical family for a new date.
+	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Reschedule through guardian"}`, "cancel-source", 200)
 	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "bound-source")
 	if code != 200 || out["data"].(map[string]any)["patientId"] != "p" {
 		t.Fatal(code, out)

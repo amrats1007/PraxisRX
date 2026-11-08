@@ -16,7 +16,9 @@ func TestInstallerNetworkDiagnosticLogKeepsRedactedNativeEvidence(t *testing.T) 
 	const raw = "Windows network operation failed: Get-NetAdapter : Invalid class\r\n+ FullyQualifiedErrorId : HRESULT 0x80041010,Get-NetAdapter\r\nprivate-token private-recovery"
 	for _, language := range []string{"ar", "en"} {
 		t.Run(language, func(t *testing.T) {
-			directory := t.TempDir()
+			// Windows accepts slash-form paths, including an externally configured
+			// GOTMPDIR. The displayed log reference must still be a native path.
+			directory := filepath.ToSlash(t.TempDir())
 			result := setup.Result{BootstrapToken: "private-token", RecoveryPassphrase: "private-recovery"}
 			detail := appendInstallerNetworkDiagnosticLog(language, raw, result, "displayed diagnostic", directory)
 			files, err := os.ReadDir(directory)

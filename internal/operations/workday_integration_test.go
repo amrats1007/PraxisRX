@@ -144,8 +144,10 @@ func TestWorkdayRoomExitRemainsOpenAndArrivalAfterMidnightUsesOperatingDate(t *t
 		t.Fatal("midnight changed operating day", day, err)
 	}
 	setWorkdayClock(t, h, "2026-10-23T12:00:00+03:00")
-	// The former day's waiting visit must neither block new registration nor reserve its queue position.
-	newVisit := h.post("visits", `{"patientId":"q","visitType":"consult","priority":"normal"}`, "arrive-next", 200)["data"].(map[string]any)
+	// The former day's closed visits must neither block a new registration on
+	// another civil date nor reserve positions in the new queue. Patient q's
+	// after-midnight booking already occupies today's civil date, so use p.
+	newVisit := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal"}`, "arrive-next", 200)["data"].(map[string]any)
 	if newVisit["queueOrder"] != float64(1) {
 		t.Fatal("old queue reserved a position", newVisit)
 	}

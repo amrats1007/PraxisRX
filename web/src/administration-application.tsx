@@ -3,6 +3,7 @@ import { useApp } from "./ui";
 import {
   administrationApplication,
   administrationApplicationAllowed,
+  administrationApplicationPermissionIds,
 } from "./administration-model";
 import { Settings } from "./settings";
 import { Reports } from "./communication";
@@ -31,14 +32,19 @@ export function AdministrationApplication({
   const Back = ar ? ArrowRight : ArrowLeft;
   const Forward = ar ? ArrowLeft : ArrowRight;
   const Separator = ar ? ChevronLeft : ChevronRight;
-  const selected = application.sections.find((item) => item.id === section);
   const sections = application.sections.filter(
     (item) =>
-      item.id !== "new" ||
-      !["team", "administrators"].includes(id) ||
-      !actor?.applicationLevels ||
-      (actor.applicationLevels[id] || 0) >= 2,
+      (!item.applicationId ||
+        !actor?.applicationLevels ||
+        (actor.applicationLevels[item.applicationId] || 0) >= 1) &&
+      (item.id !== "new" ||
+        !["team", "administrators"].includes(id) ||
+        !actor?.applicationLevels ||
+        administrationApplicationPermissionIds(id).some(
+          (permissionId) => (actor.applicationLevels?.[permissionId] || 0) >= 2,
+        )),
   );
+  const selected = sections.find((item) => item.id === section);
   const home = application.sections.length > 0 && !selected;
   const view = () => {
     if (id === "collections")
@@ -50,7 +56,17 @@ export function AdministrationApplication({
       "report-clinical": "clinical",
     };
     if (reports[id]) return <Reports view={reports[id]} />;
-    return <Settings applicationId={id} applicationSection={selected?.id} />;
+    const settingsId = selected?.applicationId || id;
+    return (
+      <ApplicationScope id={settingsId}>
+        <Settings
+          applicationId={settingsId}
+          applicationSection={
+            selected?.applicationId ? undefined : selected?.id
+          }
+        />
+      </ApplicationScope>
+    );
   };
   return (
     <ApplicationScope id={id}>
@@ -60,23 +76,6 @@ export function AdministrationApplication({
           data-application-id={id}
         >
           <div className="administration-app-header">
-            <PageHeadingScope banner>
-              <PageHeading
-                className="administration-app-title"
-                title={application.title[index]}
-                description={application.description[index]}
-                Icon={application.icon}
-                actions={
-                  <button
-                    className="administration-back page-heading-home"
-                    onClick={() => navigate?.("administration")}
-                  >
-                    <Back size={19} aria-hidden="true" />
-                    {ar ? "العودة إلى الرئيسية" : "Back to home"}
-                  </button>
-                }
-              />
-            </PageHeadingScope>
             <div className="administration-app-breadcrumb">
               <button onClick={() => navigate?.("administration")}>
                 {ar ? "الإدارة" : "Administration"}
@@ -95,6 +94,23 @@ export function AdministrationApplication({
                 </>
               )}
             </div>
+            <PageHeadingScope banner>
+              <PageHeading
+                className="administration-app-title"
+                title={application.title[index]}
+                description={application.description[index]}
+                Icon={application.icon}
+                actions={
+                  <button
+                    className="administration-back page-heading-home"
+                    onClick={() => navigate?.("administration")}
+                  >
+                    <Back size={19} aria-hidden="true" />
+                    {ar ? "العودة إلى الرئيسية" : "Back to home"}
+                  </button>
+                }
+              />
+            </PageHeadingScope>
             {application.sections.length > 0 && (
               <nav
                 className="administration-app-tabs administration-app-navigation"

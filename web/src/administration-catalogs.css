@@ -238,7 +238,6 @@
     flex-wrap: wrap;
   }
 
-  .administration-application .growth-standards-heading p,
   .administration-application .growth-standards-table-select .field {
     min-inline-size: 0;
   }

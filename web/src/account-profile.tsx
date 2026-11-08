@@ -1,6 +1,6 @@
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
-import { LockKeyhole, UserRound, Upload } from "lucide-react";
+import { LockKeyhole, UserRound, Upload, X } from "lucide-react";
 import { api, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
 import { PasswordChange } from "./auth";
@@ -40,21 +40,30 @@ export function AccountProfile({
   // closure and pending/failed access checks still apply to the personal form.
   const writable =
     !!access.state && !access.state.closed && !access.pending && !access.error;
-  const name = String(profile.data?.nameAr || actor?.name || "—");
+  const name = String(
+    (!ar && profile.data?.nameEn) ||
+      profile.data?.nameAr ||
+      profile.data?.name ||
+      actor?.name ||
+      "—",
+  );
   const initial = Array.from(name.trim())[0];
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(
-    profile.data?.avatar || null,
-  );
+  const [selectedAvatar, setSelectedAvatar] = useState<string | null>(null);
+  const avatarPreview = selectedAvatar || profile.data?.avatar || null;
   const avatarInputRef = useRef<HTMLInputElement>(null);
-
-  const handleAvatarSelect = (file: File | null) => {
-    setAvatarFile(file);
-    if (file) {
-      setAvatarPreview(URL.createObjectURL(file));
-    } else {
-      setAvatarPreview(profile.data?.avatar || null);
+  useEffect(() => {
+    if (!avatarFile) {
+      setSelectedAvatar(null);
+      return;
     }
+    const url = URL.createObjectURL(avatarFile);
+    setSelectedAvatar(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile]);
+  const clearAvatar = () => {
+    setAvatarFile(null);
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
   };
 
   return (
@@ -79,7 +88,13 @@ export function AccountProfile({
           aria-label={ar ? "هوية الحساب" : "Account identity"}
         >
           <div className="account-identity-avatar-wrap">
-            <label className="account-identity-avatar" aria-hidden="true">
+            <button
+              type="button"
+              className="account-identity-avatar"
+              aria-label={ar ? "اختيار صورة الحساب" : "Choose profile photo"}
+              disabled={!writable}
+              onClick={() => avatarInputRef.current?.click()}
+            >
               {avatarPreview ? (
                 <img
                   src={avatarPreview}
@@ -92,19 +107,32 @@ export function AccountProfile({
               <span className="account-avatar-edit" aria-hidden="true">
                 <Upload size={20} />
               </span>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0] ?? null;
-                  handleAvatarSelect(file);
-                  if (!file && avatarInputRef.current)
-                    avatarInputRef.current.value = "";
-                }}
-              />
-            </label>
+            </button>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setAvatarFile(file);
+                if (!file && avatarInputRef.current)
+                  avatarInputRef.current.value = "";
+              }}
+            />
+            {avatarFile && (
+              <button
+                type="button"
+                className="account-avatar-remove"
+                aria-label={
+                  ar ? "إلغاء اختيار الصورة" : "Discard selected photo"
+                }
+                disabled={!writable}
+                onClick={clearAvatar}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
           <h2>
             <bdi>{name}</bdi>
@@ -198,11 +226,9 @@ export function AccountProfile({
                 writable={writable}
                 guardian={guardian}
                 avatarFile={avatarFile}
-                onAvatarRemove={() => {
-                  setAvatarFile(null);
-                  setAvatarPreview(profile.data?.avatar || null);
-                }}
+                onAvatarRemove={clearAvatar}
                 onSaved={(saved) => {
+                  clearAvatar();
                   onUpdated({ ...saved, id: actor!.id });
                   profile.reload();
                 }}
@@ -250,14 +276,13 @@ function PersonalDetails({
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
-  const [nameAr, setNameAr] = useState(profile.nameAr || "");
+  const [nameAr, setNameAr] = useState(profile.nameAr || profile.name || "");
   const [nameEn, setNameEn] = useState(profile.nameEn || "");
   const [email, setEmail] = useState(profile.email || "");
   const [phone, setPhone] = useState(profile.phone || "");
   const [address, setAddress] = useState(profile.address || "");
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [baseline, setBaseline] = useState({
-    nameAr: profile.nameAr || "",
+    nameAr: profile.nameAr || profile.name || "",
     nameEn: profile.nameEn || "",
     email: profile.email || "",
     phone: profile.phone || "",
@@ -273,7 +298,7 @@ function PersonalDetails({
       address === baseline.address
     ) {
       const next = {
-        nameAr: profile.nameAr || "",
+        nameAr: profile.nameAr || profile.name || "",
         nameEn: profile.nameEn || "",
         email: profile.email || "",
         phone: profile.phone || "",
@@ -286,7 +311,14 @@ function PersonalDetails({
       setAddress(next.address);
       setBaseline(next);
     }
-  }, [profile.nameAr, profile.nameEn, profile.email, profile.phone, profile.address]);
+  }, [
+    profile.nameAr,
+    profile.name,
+    profile.nameEn,
+    profile.email,
+    profile.phone,
+    profile.address,
+  ]);
   return (
     <>
       {!writable && (
@@ -309,7 +341,7 @@ function PersonalDetails({
           setEmail(baseline.email);
           setPhone(baseline.phone);
           setAddress(baseline.address);
-          setAvatarPreview(null);
+          onAvatarRemove();
         }}
         onSubmit={async () => {
           if (avatarFile) {
@@ -324,9 +356,9 @@ function PersonalDetails({
             formData.append("avatar", avatarFile);
             const saved = await api<Row>(path, "PUT", formData);
             const next = {
-              nameAr: saved.nameAr,
-              nameEn: saved.nameEn,
-              email: saved.email,
+              nameAr: saved.nameAr || saved.name || "",
+              nameEn: saved.nameEn || "",
+              email: saved.email || "",
               phone: saved.phone,
               address: saved.address ?? address,
             };
@@ -335,7 +367,6 @@ function PersonalDetails({
             setEmail(next.email);
             setPhone(next.phone);
             setAddress(next.address);
-            setAvatarPreview(null);
             setBaseline(next);
             onSaved(saved);
           } else {
@@ -347,9 +378,9 @@ function PersonalDetails({
               ...(guardian && address !== baseline.address ? { address } : {}),
             });
             const next = {
-              nameAr: saved.nameAr,
-              nameEn: saved.nameEn,
-              email: saved.email,
+              nameAr: saved.nameAr || saved.name || "",
+              nameEn: saved.nameEn || "",
+              email: saved.email || "",
               phone: saved.phone,
               address: saved.address ?? address,
             };
@@ -365,7 +396,7 @@ function PersonalDetails({
       >
         <label className="field">
           <span>
-            {ar ? "اسم المستخدم بالعربي" : "Username in Arabic"}
+            {ar ? "الاسم بالعربية" : "Name in Arabic"}
             <b className="required" aria-hidden="true">
               {" "}
               *
@@ -373,7 +404,7 @@ function PersonalDetails({
           </span>
           <input
             placeholder={fieldPlaceholder(
-              ar ? "اسم المستخدم بالعربي" : "Username in Arabic",
+              ar ? "الاسم بالعربية" : "Name in Arabic",
               "text",
             )}
             name="nameAr"
@@ -385,7 +416,7 @@ function PersonalDetails({
         </label>
         <label className="field">
           <span>
-            {ar ? "اسم المستخدم بالإنجليزي" : "Username in English"}
+            {ar ? "الاسم بالانجليزية" : "Name in English"}
             <b className="required" aria-hidden="true">
               {" "}
               *
@@ -393,7 +424,7 @@ function PersonalDetails({
           </span>
           <input
             placeholder={fieldPlaceholder(
-              ar ? "اسم المستخدم بالإنجليزي" : "Username in English",
+              ar ? "الاسم بالانجليزية" : "Name in English",
               "text",
             )}
             name="nameEn"
@@ -419,21 +450,6 @@ function PersonalDetails({
             autoComplete="email"
           />
         </label>
-        {avatarFile && (
-          <div className="account-avatar-preview">
-            <img src={URL.createObjectURL(avatarFile)} alt="" />
-            <button
-              type="button"
-              className="account-avatar-remove"
-              onClick={() => {
-                onAvatarRemove();
-                setAvatarPreview(null);
-              }}
-            >
-              ×
-            </button>
-          </div>
-        )}
         <label className="field">
           <span>
             {ar ? "رقم الهاتف" : "Phone number"}

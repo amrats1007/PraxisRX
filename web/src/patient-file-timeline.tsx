@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CalendarDays, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { Row } from "./api";
 import { State, useApp, useResource } from "./ui";
 import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
@@ -139,8 +139,6 @@ export function PatientFileTimeline({
   return (
     <PatientFilePanel
       className="file-timeline-panel"
-      title={ar ? "زيارات المريض" : "Patient visits"}
-      icon={CalendarDays}
       aside={
         canFilter && (
           <div

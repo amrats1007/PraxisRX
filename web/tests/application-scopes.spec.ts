@@ -14,6 +14,7 @@ import {
 import {
   administrationApplications,
   administrationApplicationAllowed,
+  administrationApplicationPermissionIds,
 } from "../src/administration-model";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
@@ -217,14 +218,31 @@ test("scope seeds retain explicit zeros and Reception result capture dependencie
   expect(configured["doctor/clinical"].patients).toBe(0);
 });
 
-test("every visible administration application admits only its own grant", () => {
-  const owners = administrationApplications.map((app) =>
-    app.id === "collections" ? "report-finance" : app.id,
+test("merged booking capacity sends the selected section's own server scope", () => {
+  expect(
+    workspaces.workspaceApplicationScope(actor, {
+      surface: "admin",
+      page: "booking-capacity",
+      section: "daily",
+    }),
+  ).toBe("administration/daily-capacity");
+  expect(
+    workspaces.workspaceApplicationScope(actor, {
+      surface: "admin",
+      page: "booking-capacity",
+      section: "portal",
+    }),
+  ).toBe("administration/portal-capacity");
+});
+
+test("every visible administration application admits only its owning resource grants", () => {
+  const owners = administrationApplications.flatMap((app) =>
+    administrationApplicationPermissionIds(app.id),
   );
   for (const application of administrationApplications) {
-    const owner =
-      application.id === "collections" ? "report-finance" : application.id;
-    for (const sibling of owners.filter((id) => id !== owner)) {
+    const resources = administrationApplicationPermissionIds(application.id);
+    const owner = resources[0];
+    for (const sibling of owners.filter((id) => !resources.includes(id))) {
       const candidate = permissions.projectApplicationActor(
         {
           ...actor,
@@ -239,13 +257,14 @@ test("every visible administration application admits only its own grant", () =>
         `${application.id} denied with only ${sibling}`,
       ).toBe(false);
     }
-    expect(
-      administrationApplicationAllowed(
-        { ...actor, applicationLevels: { [owner]: 1 }, permissions: [] },
-        application,
-      ),
-      `${application.id} admitted by its own read grant`,
-    ).toBe(true);
+    for (const resource of resources)
+      expect(
+        administrationApplicationAllowed(
+          { ...actor, applicationLevels: { [resource]: 1 }, permissions: [] },
+          application,
+        ),
+        `${application.id} admitted by its own read grant`,
+      ).toBe(true);
   }
 });
 

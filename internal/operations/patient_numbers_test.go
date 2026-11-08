@@ -144,7 +144,7 @@ func TestPatientNumbersReceptionReferencesUseCanonicalNumber(t *testing.T) {
 	if numericPatientNumber(t, booking) != number {
 		t.Fatal(booking)
 	}
-	visit := h.post("visits", `{"patientId":"p","slotAt":"2026-10-06T14:00:00+03:00","visitType":"consult","priority":"normal"}`, "numeric-visit", 200)["data"].(map[string]any)
+	visit := arrival(t, h, "p", booking["id"].(string), "numeric-visit")
 	if numericPatientNumber(t, visit) != number {
 		t.Fatal(visit)
 	}

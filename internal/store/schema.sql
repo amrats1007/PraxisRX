@@ -32,13 +32,6 @@ CREATE INDEX IF NOT EXISTS record_timeline ON records(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS record_source_revision ON records(source_id,patient_id,kind,visit_id);
 CREATE TABLE IF NOT EXISTS record_restrictions(id TEXT PRIMARY KEY, record_id TEXT NOT NULL REFERENCES records(id), restricted INTEGER NOT NULL, reason TEXT NOT NULL, actor_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS test_orders(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), visit_id TEXT REFERENCES visits(id), name TEXT NOT NULL, category TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'ordered', result TEXT NOT NULL DEFAULT '', reviewed_by TEXT, reviewed_at TEXT, restricted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
--- Archived inventory storage preserves historical vaccination labels/provenance.
--- Inventory routes, commands, configuration and permissions have been retired.
-CREATE TABLE IF NOT EXISTS stock_products(id TEXT PRIMARY KEY, name TEXT NOT NULL, unit TEXT NOT NULL, units_per_container INTEGER NOT NULL CHECK(units_per_container>0), low_stock INTEGER NOT NULL DEFAULT 0, open_hours INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS stock_lots(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES stock_products(id), lot_number TEXT NOT NULL, expires_at TEXT NOT NULL, quarantined INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, UNIQUE(product_id,lot_number));
-CREATE TABLE IF NOT EXISTS stock_containers(id TEXT PRIMARY KEY, lot_id TEXT NOT NULL REFERENCES stock_lots(id), opened_at TEXT, usable_until TEXT, quarantined INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS stock_movements(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES stock_products(id), lot_id TEXT NOT NULL REFERENCES stock_lots(id), container_id TEXT REFERENCES stock_containers(id), kind TEXT NOT NULL, quantity INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', record_id TEXT REFERENCES records(id), actor_id TEXT NOT NULL, created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS stock_discrepancies(id TEXT PRIMARY KEY, record_id TEXT NOT NULL UNIQUE REFERENCES records(id), product_id TEXT REFERENCES stock_products(id), quantity INTEGER NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unresolved', resolved_by TEXT, resolved_at TEXT, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS charges(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), visit_id TEXT REFERENCES visits(id), appointment_id TEXT REFERENCES appointments(id), description TEXT NOT NULL, amount_minor INTEGER NOT NULL, original_id TEXT REFERENCES charges(id), reason TEXT NOT NULL DEFAULT '', actor_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS consultation_once ON charges(visit_id) WHERE description='consultation';
 -- Read-only historical proofs/foreign keys for confirmed receipts. No active
@@ -96,7 +89,6 @@ CREATE INDEX IF NOT EXISTS charge_original ON charges(original_id);
 CREATE INDEX IF NOT EXISTS payment_patient ON payments(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS refund_payment ON refunds(payment_id,status);
 CREATE INDEX IF NOT EXISTS test_patient ON test_orders(patient_id,created_at);
-CREATE INDEX IF NOT EXISTS stock_product_movements ON stock_movements(product_id,container_id);
 CREATE INDEX IF NOT EXISTS attachment_patient ON attachments(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS attachment_record ON attachments(record_id);
 CREATE INDEX IF NOT EXISTS attachment_order ON attachments(test_order_id);
@@ -110,7 +102,6 @@ CREATE INDEX IF NOT EXISTS charge_recent ON charges(created_at,id);
 CREATE INDEX IF NOT EXISTS payment_recent ON payments(created_at,id);
 CREATE INDEX IF NOT EXISTS transfer_recent ON payment_reports(created_at,id);
 CREATE INDEX IF NOT EXISTS refund_recent ON refunds(created_at,id);
-CREATE INDEX IF NOT EXISTS stock_movement_recent ON stock_movements(created_at,id);
 CREATE INDEX IF NOT EXISTS patient_recent ON patients(created_at,id);
 CREATE INDEX IF NOT EXISTS appointment_recent ON appointments(created_at,id);
 CREATE INDEX IF NOT EXISTS visit_recent ON visits(created_at,id);

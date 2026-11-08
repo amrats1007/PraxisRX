@@ -25,6 +25,22 @@ func dailyBooking(t *testing.T, h *harness, day string, order int, key string) m
 	return h.post("appointments", dailyBookingBody(day, order), key, 200)["data"].(map[string]any)
 }
 
+// Position and capacity scenarios need independent patients: each patient may
+// reserve only one day until their existing booking expires or is closed.
+func bookingPatient(t *testing.T, h *harness, id string) string {
+	t.Helper()
+	if _, err := h.db.Exec(`INSERT INTO patients(id,name,dob,gender,created_at) VALUES(?,'Booking child','2023-01-01','unknown','2026-10-06T08:00:00Z')`, id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func dailyBookingForPatient(t *testing.T, h *harness, patient, day string, order int, key string) map[string]any {
+	t.Helper()
+	body := strings.Replace(dailyBookingBody(day, order), `"patientId":"p"`, fmt.Sprintf(`"patientId":%q`, patient), 1)
+	return h.post("appointments", body, key, 200)["data"].(map[string]any)
+}
+
 func checkPosition(t *testing.T, h *harness, id, day string, rank, version int64, active bool) {
 	t.Helper()
 	var gotDay string
@@ -46,8 +62,8 @@ func dailyEditBody(day string, rank *int64, version int64) string {
 func TestDailyBookingInsertionEditDayMoveAndCancelAreAtomic(t *testing.T) {
 	h := setup(t)
 	a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
-	b := dailyBooking(t, h, "2026-10-06", 0, "b")["id"].(string)
-	c := dailyBooking(t, h, "2026-10-06", 1, "c")["id"].(string)
+	b := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-b"), "2026-10-06", 0, "b")["id"].(string)
+	c := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-c"), "2026-10-06", 1, "c")["id"].(string)
 	checkPosition(t, h, c, "2026-10-06", 1, 1, true)
 	checkPosition(t, h, a, "2026-10-06", 2, 2, true)
 	checkPosition(t, h, b, "2026-10-06", 3, 2, true)
@@ -73,7 +89,7 @@ func TestDailyBookingInsertionEditDayMoveAndCancelAreAtomic(t *testing.T) {
 	h.post("appointments/"+c+"/cancel", `{"version":2,"reason":"Cannot attend"}`, "cancel", 200)
 	checkPosition(t, h, c, "2026-10-06", 2, 3, false)
 	checkPosition(t, h, a, "2026-10-06", 1, 5, true)
-	next := dailyBooking(t, h, "2026-10-06", 0, "next")
+	next := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-next"), "2026-10-06", 0, "next")
 	if next["bookingOrder"] != float64(2) {
 		t.Fatal("next booking did not follow the compacted positions", next)
 	}
@@ -92,9 +108,9 @@ func TestDailyBookingDayReadersPagingDSTAndSummaryUseCairo(t *testing.T) {
 			h.e.Now = func() time.Time { return noon }
 			ids := []string{}
 			for i := 0; i < 3; i++ {
-				ids = append(ids, dailyBooking(t, h, day, 0, fmt.Sprint(i))["id"].(string))
+				ids = append(ids, dailyBookingForPatient(t, h, bookingPatient(t, h, fmt.Sprint("reader-", i)), day, 0, fmt.Sprint(i))["id"].(string))
 			}
-			dailyBooking(t, h, "2027-01-01", 0, "other-day")
+			dailyBookingForPatient(t, h, "q", "2027-01-01", 0, "other-day")
 			for _, sort := range []string{"queue", "slot", ""} {
 				path := "appointments?day=" + day + "&status=scheduled&sort=" + sort + "&limit=1&offset=1"
 				code, out := h.call("staff", "GET", path, "", "")
@@ -206,8 +222,8 @@ func reorderBody(target string, version, targetVersion int64, placement string) 
 func TestDailyBookingReorderPreservesTermsAndReplay(t *testing.T) {
 	h := setup(t)
 	a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
-	b := dailyBooking(t, h, "2026-10-06", 0, "b")["id"].(string)
-	c := dailyBooking(t, h, "2026-10-06", 0, "c")["id"].(string)
+	b := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-b"), "2026-10-06", 0, "b")["id"].(string)
+	c := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-c"), "2026-10-06", 0, "c")["id"].(string)
 	h.db.Exec(`UPDATE settings SET value=json_set(value,'$.visitTypes[0].priceMinor',90000)`)
 	body := reorderBody(a, 1, 1, "before")
 	code, out := h.call("staff", "POST", "appointments/"+c+"/reorder", body, "reorder")
@@ -256,7 +272,7 @@ func TestDailyBookingReorderRejectsStaleUnavailableMixedAndRollsBack(t *testing.
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
 			a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
-			b := dailyBooking(t, h, "2026-10-06", 0, "b")["id"].(string)
+			b := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-b"), "2026-10-06", 0, "b")["id"].(string)
 			if tc.change != "" {
 				if _, err := h.db.Exec(tc.change, b); err != nil {
 					t.Fatal(err)
@@ -272,7 +288,7 @@ func TestDailyBookingReorderRejectsStaleUnavailableMixedAndRollsBack(t *testing.
 	}
 	h := setup(t)
 	a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
-	b := dailyBooking(t, h, "2026-10-06", 0, "b")["id"].(string)
+	b := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-b"), "2026-10-06", 0, "b")["id"].(string)
 	if _, err := h.db.Exec(`CREATE TRIGGER fail_position_history BEFORE INSERT ON registry_history BEGIN SELECT RAISE(ABORT,'test failure'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +339,7 @@ func TestDailyBookingValidationAndCurrentPermissionProjection(t *testing.T) {
 	}
 	h := setup(t)
 	a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
-	b := dailyBooking(t, h, "2026-10-06", 0, "b")["id"].(string)
+	b := dailyBookingForPatient(t, h, bookingPatient(t, h, "position-b"), "2026-10-06", 0, "b")["id"].(string)
 	body := reorderBody(a, 1, 1, "before")
 	code, _ := h.call("staff", "POST", "appointments/"+b+"/reorder", body, "reorder")
 	if code != 200 {
@@ -353,13 +369,17 @@ func TestDailyBookingValidationAndCurrentPermissionProjection(t *testing.T) {
 
 func TestDailyBookingConcurrentAppendAndStaleMove(t *testing.T) {
 	h := setup(t)
+	patients := make([]string, 8)
+	for i := range patients {
+		patients[i] = bookingPatient(t, h, fmt.Sprint("concurrent-patient-", i))
+	}
 	codes := make(chan int, 8)
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			code, _ := h.call("staff", "POST", "appointments", dailyBookingBody("2026-10-06", 0), fmt.Sprint("concurrent", i))
+			code, _ := h.call("staff", "POST", "appointments", strings.Replace(dailyBookingBody("2026-10-06", 0), `"patientId":"p"`, fmt.Sprintf(`"patientId":%q`, patients[i]), 1), fmt.Sprint("concurrent", i))
 			codes <- code
 		}(i)
 	}
@@ -418,7 +438,7 @@ func TestDailyBookingCountsCapacityAndTimedSwapRemainsSeparate(t *testing.T) {
 	if err != nil || cap.dailyCount != 1 || !cap.reached() {
 		t.Fatal(cap, err)
 	}
-	timed := booking(t, h, "p", "2026-10-06T13:00:00+03:00", "timed")
+	timed := booking(t, h, "q", "2026-10-06T13:00:00+03:00", "timed")
 	code, out := h.call("staff", "POST", "appointments/"+daily["id"].(string)+"/swap", reorderBody(timed, 1, 1, "before"), "mixed-swap")
 	if code != 400 {
 		t.Fatal("swap must reject unsupported placement DTO", code, out)

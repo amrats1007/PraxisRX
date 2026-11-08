@@ -274,6 +274,9 @@ for (const lang of ["ar", "en"] as const) {
         .click();
     await expect(policy).toBeDisabled();
     await expect(policy).not.toBeChecked();
+    await expect(
+      editor.locator('[name="allowRoomEntryWithoutComplaint"]'),
+    ).toHaveCount(0);
     await edit();
     await policy.check();
     await editor
@@ -337,6 +340,15 @@ for (const lang of ["ar", "en"] as const) {
     const measurements = editor.locator(
       '[name="allowRoomEntryWithoutMeasurements"]',
     );
+    const tabs = page.locator(".administration-app-navigation");
+    const complaintTab = tabs.getByRole("button", {
+      name: ar ? "الشكوى" : "Complaint",
+      exact: true,
+    });
+    const measurementsTab = tabs.getByRole("button", {
+      name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+      exact: true,
+    });
     const edit = () =>
       editor
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
@@ -345,17 +357,13 @@ for (const lang of ["ar", "en"] as const) {
       editor
         .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
         .click();
+    await complaintTab.click();
     await expect(complaint).toBeDisabled();
     await expect(complaint).not.toBeChecked();
-    await expect(
-      page.locator(".administration-app-navigation").getByRole("button", {
-        name: ar ? "الشكوى" : "Complaint",
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(measurements).toHaveCount(0);
+    await expect(complaintTab).toBeVisible();
     await edit();
     await complaint.check();
-    await expect(measurements).not.toBeChecked();
     await editor
       .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
       .click();
@@ -373,9 +381,14 @@ for (const lang of ["ar", "en"] as const) {
     await page.reload();
     await expect(complaint).toBeChecked();
     await expect(complaint).toBeDisabled();
-    await expect(measurements).not.toBeChecked();
+    await expect(measurements).toHaveCount(0);
     await edit();
+    await measurementsTab.click();
+    await expect(measurements).toBeVisible();
+    await expect(measurements).not.toBeChecked();
     await measurements.check();
+    await complaintTab.click();
+    await expect(complaint).toBeChecked();
     await complaint.uncheck();
     await save();
     await expect.poll(() => writes.length).toBe(2);
@@ -389,6 +402,8 @@ for (const lang of ["ar", "en"] as const) {
     });
     await page.reload();
     await expect(complaint).not.toBeChecked();
+    await expect(measurements).toHaveCount(0);
+    await measurementsTab.click();
     await expect(measurements).toBeChecked();
   });
 

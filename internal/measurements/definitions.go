@@ -335,23 +335,35 @@ func validTypedValue(kind string, options []Option, value any) bool {
 	}
 }
 
+// ValueError identifies the input to correct without echoing clinical values.
+type ValueError struct {
+	LinkedKey string
+	Reason    string
+}
+
+func (e *ValueError) Error() string { return errInvalid.Error() }
+func (e *ValueError) Unwrap() error { return errInvalid }
+
 func ValidateValue(field Definition, value any, linked map[string]any) error {
 	if !validTypedValue(field.Type, field.Options, value) {
-		return errInvalid
+		return &ValueError{Reason: FieldType(field.Type)}
 	}
 	definitions := map[string]LinkedField{}
 	for _, link := range field.LinkedFields {
 		definitions[link.Key] = link
 		if link.Required {
 			if _, ok := linked[link.Key]; !ok {
-				return errInvalid
+				return &ValueError{LinkedKey: link.Key, Reason: "required"}
 			}
 		}
 	}
 	for key, value := range linked {
 		link, ok := definitions[key]
-		if !ok || !validTypedValue(link.Type, link.Options, value) {
-			return errInvalid
+		if !ok {
+			return &ValueError{LinkedKey: key, Reason: "unknown_field"}
+		}
+		if !validTypedValue(link.Type, link.Options, value) {
+			return &ValueError{LinkedKey: key, Reason: FieldType(link.Type)}
 		}
 	}
 	return nil

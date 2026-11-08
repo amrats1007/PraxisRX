@@ -256,11 +256,12 @@ export function resolveWorkspaceLocation(
     : nav[0]?.id || "dashboard";
   const application =
     surface === "admin" ? administrationApplication(page) : undefined;
-  const section =
-    !legacy &&
-    application?.sections.some((item) => item.id === location.section)
-      ? location.section
-      : undefined;
+  const requestedSection = legacy ? legacy.section : location.section;
+  const section = application?.sections.some(
+    (item) => item.id === requestedSection,
+  )
+    ? requestedSection
+    : undefined;
   let receptionSection =
     reception && page === "reception"
       ? alias?.section || location.section
@@ -317,8 +318,12 @@ export function workspaceApplicationScope(
   if (actor?.portal !== "staff" || !actor.applicationScopesConfigured)
     return null;
   if (location.surface === "admin") {
-    return administrationApplication(location.page)
-      ? `administration/${administrationApplicationPermissionId(location.page)}`
+    const application = administrationApplication(location.page);
+    const section = application?.sections.find(
+      (item) => item.id === location.section,
+    );
+    return application
+      ? `administration/${section?.applicationId || administrationApplicationPermissionId(location.page)}`
       : null;
   }
   if (location.surface !== "work") return null;

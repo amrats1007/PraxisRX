@@ -15,6 +15,93 @@ import {
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} returning from the header profile keeps the clinical workspace ready and its draft intact`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang });
+    await page.route("**/api/v1/staff/auth/profile", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            id: "doctor",
+            username: "doctor",
+            nameAr: "طبيب الاختبار",
+            nameEn: "Test doctor",
+            phone: "01012345678",
+            email: "doctor@example.test",
+          },
+        },
+      }),
+    );
+    await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
+    const tab = page.locator(".clinical-workflow-tabs").getByRole("button", {
+      name: ar ? "خطة العلاج" : "Treatment plan",
+      exact: true,
+    });
+    await tab.click();
+    const instructions = page.locator(
+      '.clinical-treatment-plan [name="instructions"]',
+    );
+    await instructions.fill("Unfinished clinical plan");
+    await page.locator(".clinical-workspace").evaluate((element) => {
+      (window as any).originalClinicalWorkspace = element;
+    });
+    let returningReads = 0;
+    const releases: (() => void)[] = [];
+    let holdReads = false;
+    await page.route(
+      /\/api\/v1\/staff\/(?:patients|visits)(?:[/?]|$)/,
+      async (route) => {
+        if (holdReads && route.request().method() === "GET") {
+          returningReads++;
+          await new Promise<void>((resolve) => releases.push(resolve));
+        }
+        await route.fallback();
+      },
+    );
+    try {
+      for (let round = 0; round < 2; round++) {
+        await page.locator(".account-button").click();
+        await expect(page.locator(".account-profile")).toBeVisible();
+        await expect(page.locator(".clinical-workspace")).toBeHidden();
+        holdReads = true;
+        await page.locator(".account-button").click();
+        // Inspect the very next paint while any new clinical reads stay held.
+        const frame = await page.evaluate(
+          () =>
+            new Promise<{ ready: boolean; same: boolean }>((resolve) => {
+              requestAnimationFrame(() => {
+                const clinical = document.querySelector(".clinical-workspace");
+                const room = clinical?.querySelector(".clinical-room-list");
+                resolve({
+                  ready: !!room?.getClientRects().length,
+                  same: clinical === (window as any).originalClinicalWorkspace,
+                });
+              });
+            }),
+        );
+        expect(frame).toEqual({ ready: true, same: true });
+        await expect(tab).toHaveAttribute("aria-pressed", "true");
+        await expect(
+          page.locator('.clinical-room-list [data-visit-id="v2"]'),
+        ).toHaveAttribute("aria-pressed", "true");
+        await expect(instructions).toHaveValue("Unfinished clinical plan");
+        expect(returningReads).toBe(0);
+      }
+    } finally {
+      holdReads = false;
+      releases.forEach((release) => release());
+    }
+    await page.locator(".account-button").click();
+    await expect(page.locator(".account-profile")).toBeVisible();
+    await page.locator(".system-header-workspace-home").click();
+    await expect(page.locator(".doctor-app-cards")).toBeVisible();
+    await expect(page.locator(".clinical-workspace")).toHaveCount(0);
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} historical test details isolate prior-visit results captured here across pages, empty visits and retries`, async ({
     page,
   }) => {
@@ -599,6 +686,120 @@ test("new history sections save without validating unfinished sibling sections",
   ).toBeEditable();
   expect(f.runtimeErrors).toEqual([]);
 });
+
+for (const lang of ["ar", "en"] as const)
+  for (const section of ["allergies", "chronic_conditions"] as const)
+    test(`${lang} saving ${section} keeps medical history fields and neighbouring actions stable`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      const f = await fixture(page, { lang, savedConditions: true });
+      await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+      await page
+        .locator(".clinical-workflow-tabs")
+        .getByRole("button", {
+          name: ar ? "التاريخ المرضى" : "Medical history",
+          exact: true,
+        })
+        .click();
+      const form = page.locator(`.medical-history-section-${section}`);
+      const neighbour = page.locator(
+        `.medical-history-section-${section === "allergies" ? "chronic_conditions" : "allergies"}`,
+      );
+      const history = page.locator(".medical-history-section-history");
+      const editName = ar ? "تعديل" : "Edit";
+      const saveName = ar ? "حفظ" : "Save";
+      await form.getByRole("button", { name: editName, exact: true }).click();
+      await history
+        .getByRole("button", { name: editName, exact: true })
+        .click();
+      const birth = history.locator('[name="birthHistory"]');
+      await birth.fill("Unsaved history stays editable");
+      const input = form
+        .getByLabel(
+          section === "allergies"
+            ? ar
+              ? "المسبب"
+              : "Allergen"
+            : ar
+              ? "المرض"
+              : "Condition",
+          { exact: true },
+        )
+        .first();
+      await input.fill("Updated entry");
+      let releaseSave!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        releaseSave = resolve;
+      });
+      let requested = false;
+      await page.route("**/api/v1/staff/records/*", async (route) => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        requested = true;
+        const body = route.request().postDataJSON();
+        await pending;
+        return route.fulfill({
+          json: {
+            data: {
+              id: "profile",
+              patientId: "p1",
+              visitId: "v1",
+              kind: "longitudinal_history",
+              status: "saved",
+              version: 100,
+              body: JSON.stringify(body.body),
+            },
+          },
+        });
+      });
+      const add = form.locator(".medical-history-add");
+      const bounds = await form.boundingBox();
+      const inputPadding = await input.evaluate(
+        (element) => getComputedStyle(element).paddingInlineStart,
+      );
+      await form.getByRole("button", { name: saveName, exact: true }).click();
+      await expect.poll(() => requested).toBe(true);
+      try {
+        // Saving locks only the submitted form, without changing its layout.
+        await expect(input).toBeVisible();
+        await expect(input).toBeDisabled();
+        await expect(input).toHaveCSS("padding-inline-start", inputPadding);
+        await expect(add).toBeVisible();
+        expect((await form.boundingBox())?.height).toBe(bounds?.height);
+        await expect(birth).toBeEditable();
+        await expect(
+          neighbour.getByRole("button", { name: editName, exact: true }),
+        ).toBeEnabled();
+        await expect(
+          history.getByRole("button", {
+            name: ar ? "إلغاء" : "Cancel",
+            exact: true,
+          }),
+        ).toBeEnabled();
+        await birth.fill("Edited during another section's save");
+        await expect(
+          history.getByRole("button", { name: saveName, exact: true }),
+        ).toBeDisabled();
+        await history.evaluate((form) =>
+          form.dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+          ),
+        );
+        await expect(birth).toBeEditable();
+      } finally {
+        releaseSave();
+      }
+      await expect(
+        form.getByRole("button", { name: editName, exact: true }),
+      ).toBeEnabled();
+      await expect(input).toBeHidden();
+      await expect(add).toBeHidden();
+      await expect(birth).toHaveValue("Edited during another section's save");
+      await expect(
+        history.getByRole("button", { name: saveName, exact: true }),
+      ).toBeEnabled();
+      expect(f.runtimeErrors).toEqual([]);
+    });
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
@@ -5741,6 +5942,11 @@ for (const lang of ["ar", "en"] as const) {
         familyHistory: "Reviewed familyHistory",
       },
     });
+    // Wait for save completion before switching patients; disabled fields alone
+    // also describe a request that is still in flight.
+    await expect(
+      form.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
     await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
     await tabs
       .getByRole("button", {
@@ -12531,7 +12737,7 @@ test("doctor intake drafts stay with their visit and conflicts preserve entered 
   await expect(weight).toBeDisabled();
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(panel.getByRole("alert")).toContainText(
+  await expect(page.locator(".toast.error")).toContainText(
     "Synthetic visit changed",
   );
   await expect(weight).toHaveValue("21");

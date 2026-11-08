@@ -498,6 +498,10 @@ function App() {
     : policyReviewRequired
       ? ShieldCheck
       : nav.find((item) => item.id === active)?.icon;
+  const retainClinicalWorkspace =
+    doctor &&
+    !actor?.mustChangePassword &&
+    ["clinical", "records"].includes(active);
   const ownsPageHeading =
     !actor?.mustChangePassword &&
     !policyReviewRequired &&
@@ -1098,6 +1102,16 @@ function App() {
                             {t("offline")}
                           </p>
                         )}
+                        {retainClinicalWorkspace && (
+                          <ApplicationScope
+                            key={actor.id + "|" + accessRevision}
+                            id="clinical"
+                          >
+                            {/* The account page temporarily covers this workspace.
+                                Preserve its loaded resources, selected tab and draft. */}
+                            <Clinical clinic={clinic} hidden={profileOpen} />
+                          </ApplicationScope>
+                        )}
                         {actor.mustChangePassword ? (
                           <PasswordChange
                             onDone={(result) => {
@@ -1118,8 +1132,8 @@ function App() {
                             }
                             onAuthUpdated={acceptAuth}
                           />
-                        ) : actor.portal === "guardian" &&
-                          !policiesAcknowledged ? (
+                        ) : retainClinicalWorkspace ? null : actor.portal ===
+                            "guardian" && !policiesAcknowledged ? (
                           <PolicyAcknowledgement onDone={acceptAuth} />
                         ) : reception || (doctor && active === "patients") ? (
                           <ReceptionShell>
@@ -1176,7 +1190,13 @@ function App() {
                 </p>
               </Modal>
             )}
-            {toast && <Toast message={toast.message} error={toast.error} />}
+            {toast && (
+              <Toast
+                message={toast.message}
+                error={toast.error}
+                onClose={() => setToast(null)}
+              />
+            )}
           </ApplicationAccessProvider>
         </PaymentMethodsProvider>
       </RegistrationSourcesProvider>

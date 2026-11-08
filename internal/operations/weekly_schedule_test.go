@@ -96,7 +96,8 @@ func TestStaffWeeklyScheduleAllowsOverlappingReservations(t *testing.T) {
 	persistWeeklySchedule(t, h)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 12, 11, 0, 0, 0, time.UTC) }
 	book := func(start, key string, status int) {
-		h.post("appointments", fmt.Sprintf(`{"patientId":"p","startAt":%q,"visitType":"consult","priority":"normal","source":"phone"}`, start), key, status)
+		patient := bookingPatient(t, h, "weekly-"+key)
+		h.post("appointments", fmt.Sprintf(`{"patientId":%q,"startAt":%q,"visitType":"consult","priority":"normal","source":"phone"}`, patient, start), key, status)
 	}
 	book("2026-10-12T14:00:00+03:00", "first", 200)
 	book("2026-10-12T14:20:00+03:00", "nonoverlapping", 200)

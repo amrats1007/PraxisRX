@@ -12,6 +12,8 @@ async function fixture(
     targetPermissions = ["patients.read", "growth.manage"],
     actorPermissions = ["*"],
     denyRoles = false,
+    extraAccounts = [] as any[],
+    closedMedicine = false,
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -82,6 +84,16 @@ async function fixture(
       value.resourceId,
       value.itemKey || "",
     ].join(":");
+  if (closedMedicine)
+    locks.set(
+      lockKey({
+        applicationId: "medications",
+        resourceType: "setting-item",
+        resourceId: "clinicalMasterData",
+        itemKey: "medications/medicine",
+      }),
+      { closed: true, version: 1 },
+    );
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -174,7 +186,7 @@ async function fixture(
       data = target.applicationAccess;
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(["*"]);
-    else if (path.endsWith("/users")) data = [target];
+    else if (path.endsWith("/users")) data = [target, ...extraAccounts];
     else if (path.endsWith("/permissions"))
       data = ["patients.read", "users.manage"];
     else if (path.endsWith("/settings"))
@@ -263,7 +275,7 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveCount(0);
     await expect(
       card.getByRole("heading", {
-        name: ar ? "بيانات المستخدم" : "User data",
+        name: ar ? "تفاصيل الحساب" : "Account details",
         exact: true,
       }),
     ).toBeVisible();
@@ -356,7 +368,7 @@ for (const lang of ["ar", "en"] as const)
     await page.reload();
     const card = await editAccount(page, ar, ar ? "نور أحمد" : "Nour Ahmed");
     const english = card.getByRole("textbox", {
-      name: ar ? "الاسم بالإنجليزية" : "Name in English",
+      name: ar ? "الاسم بالانجليزية" : "Name in English",
       exact: true,
     });
     const email = card.getByRole("textbox", {
@@ -365,12 +377,15 @@ for (const lang of ["ar", "en"] as const)
     });
     await expect(
       card.getByRole("heading", {
-        name: ar ? "بيانات المستخدم" : "User data",
+        name: ar ? "تفاصيل الحساب" : "Account details",
         exact: true,
       }),
     ).toBeVisible();
     await expect(
-      card.getByRole("textbox", { name: ar ? "الاسم" : "Name", exact: true }),
+      card.getByRole("textbox", {
+        name: ar ? "الاسم بالعربية" : "Name in Arabic",
+        exact: true,
+      }),
     ).toHaveValue("نور أحمد");
     await expect(english).toHaveValue("Nour Ahmed");
     await expect(email).toHaveValue("nour@example.test");
@@ -447,7 +462,7 @@ for (const lang of ["ar", "en"] as const)
       await page.getByRole("button", { name: "Nour", exact: true }).click();
       await expect(
         page.locator(".account-access-details").getByRole("heading", {
-          name: ar ? "بيانات المستخدم" : "User data",
+          name: ar ? "تفاصيل الحساب" : "Account details",
           exact: true,
         }),
       ).toBeVisible();
@@ -584,12 +599,12 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveCount(0);
     await expect(
       card.getByRole("heading", {
-        name: ar ? "بيانات المستخدم" : "User data",
+        name: ar ? "تفاصيل الحساب" : "Account details",
         exact: true,
       }),
     ).toBeVisible();
     const english = card.getByLabel(
-      lang === "ar" ? "الاسم بالإنجليزية" : "Name in English",
+      lang === "ar" ? "الاسم بالانجليزية" : "Name in English",
       { exact: true },
     );
     const email = card.getByRole("textbox", {
@@ -613,7 +628,12 @@ for (const lang of ["ar", "en"] as const)
     ]);
     const preview = card.locator(".system-role-permissions");
     await expect(preview).toBeVisible();
-    await expectWorkspacePermissionCaption(card, ar);
+    await expect(
+      card.getByRole("link", {
+        name: ar ? "إدارة الأدوار" : "Role management",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     const expand = preview.getByRole("button", {
       name: ar ? "توسيع الكل" : "Expand all",
       exact: true,
@@ -698,17 +718,11 @@ test("account identity edits leave raw stored grants untouched while displaying 
   await expect(
     card.getByText("Legacy custom permissions", { exact: true }),
   ).toHaveCount(0);
-  await expect(
-    card.getByText(
-      "This role's shared permissions apply automatically to all its current and future accounts.",
-      { exact: true },
-    ),
-  ).toBeVisible();
   const patients = await inheritedPatients(card);
   await expect(patients).toHaveValue("1");
   await expect(patients).toBeDisabled();
   await card
-    .getByRole("textbox", { name: "Name", exact: true })
+    .getByRole("textbox", { name: "Name in Arabic", exact: true })
     .fill("Nour updated");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
@@ -721,21 +735,23 @@ test("failed versioned identity save keeps draft and cancel restores saved value
   const { target } = await fixture(page, { fail: true });
   const card = await editAccount(page);
   await card
-    .getByRole("textbox", { name: "Phone", exact: true })
+    .getByRole("textbox", { name: "Phone number", exact: true })
     .fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByText("Changed elsewhere; refresh before saving."),
+    card
+      .getByRole("alert")
+      .filter({ hasText: "Changed elsewhere; refresh before saving." }),
   ).toBeVisible();
   await expect(
-    card.getByRole("textbox", { name: "Phone", exact: true }),
+    card.getByRole("textbox", { name: "Phone number", exact: true }),
   ).toHaveValue("01022222222");
   await card.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
-    card.getByRole("textbox", { name: "Phone", exact: true }),
+    card.getByRole("textbox", { name: "Phone number", exact: true }),
   ).toHaveValue("01011111111");
   await expect(
-    card.getByRole("textbox", { name: "Phone", exact: true }),
+    card.getByRole("textbox", { name: "Phone number", exact: true }),
   ).toBeDisabled();
   target.accessVersion = 4;
   target.applicationAccess.version = 4;
@@ -743,7 +759,7 @@ test("failed versioned identity save keeps draft and cancel restores saved value
   await page.reload();
   await page.getByRole("button", { name: "Nour", exact: true }).click();
   await expect(
-    card.getByRole("textbox", { name: "Phone", exact: true }),
+    card.getByRole("textbox", { name: "Phone number", exact: true }),
   ).toHaveValue("01033333333");
 });
 test("record close blocks account edits and offers only reopen for closed data", async ({
@@ -779,7 +795,7 @@ for (const lang of ["ar", "en"] as const)
       const ar = lang === "ar";
       await page.setViewportSize({ width: 1440, height: 1000 });
       const { writes } = await fixture(page, { lang });
-      await page.goto(`/staff/admin/${group}?section=new`);
+      await page.goto("/staff/admin/team?section=new");
       const card = page.locator(".account-access-new");
       await expect(card).toBeVisible({ timeout: 30_000 });
       await expect(page.locator(".account-access-details")).toHaveCount(0);
@@ -815,11 +831,11 @@ for (const lang of ["ar", "en"] as const)
       ).toEqual([
         "name",
         "nameEn",
-        "username",
-        "phone",
         "email",
-        "workspaceRole",
+        "phone",
+        "username",
         "password",
+        "workspaceRole",
       ]);
       await expect(card.locator('select[name="active"]')).toHaveCount(0);
       const role = userData.getByRole("combobox", {
@@ -827,13 +843,12 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       });
       await expect(role.locator("option")).toHaveText(
-        group === "team"
-          ? ar
-            ? ["طبيب", "استقبال"]
-            : ["Doctor", "Reception"]
-          : [ar ? "مدير النظام" : "System administrator"],
+        ar
+          ? ["طبيب", "استقبال", "مدير النظام"]
+          : ["Doctor", "Reception", "System administrator"],
       );
-      await expect(role).toHaveValue(group === "team" ? "assistant" : "admin");
+      await expect(role).toHaveValue("assistant");
+      if (group === "administrators") await role.selectOption("admin");
       const roleAccess = card.locator(".account-role-access");
       await expect(
         roleAccess.getByRole("heading", {
@@ -870,11 +885,14 @@ for (const lang of ["ar", "en"] as const)
       await expect(patients).not.toBeVisible();
       await expect(expand).toBeEnabled();
       await card
-        .getByRole("textbox", { name: ar ? "الاسم" : "Name", exact: true })
+        .getByRole("textbox", {
+          name: ar ? "الاسم بالعربية" : "Name in Arabic",
+          exact: true,
+        })
         .fill("New person");
       await card
         .getByRole("textbox", {
-          name: ar ? "الاسم بالإنجليزية" : "Name in English",
+          name: ar ? "الاسم بالانجليزية" : "Name in English",
           exact: true,
         })
         .fill("New Person English");
@@ -893,7 +911,7 @@ for (const lang of ["ar", "en"] as const)
         .fill("new.person");
       await card
         .getByRole("textbox", {
-          name: ar ? "الهاتف" : "Phone",
+          name: ar ? "رقم الهاتف" : "Phone number",
           exact: true,
         })
         .fill("01022222222");
@@ -953,12 +971,24 @@ for (const lang of ["ar", "en"] as const)
       expect(writes[0].body).not.toHaveProperty("permissions");
       expect(writes[0].body).not.toHaveProperty("applicationAccess");
     });
-test("managed explicit denied sibling applications stay absent despite shared legacy grants", async ({
+test("merged team accounts keep denied administrator records and roles hidden", async ({
   page,
 }) => {
   await fixture(page, {
     levels: { team: 1, administrators: 0, roles: 0, patients: 0, clinic: 0 },
+    extraAccounts: [
+      {
+        id: "hidden-admin",
+        name: "Hidden administrator",
+        portal: "staff",
+        workspaceRole: "admin",
+        active: true,
+      },
+    ],
   });
+  await expect(
+    page.getByRole("button", { name: "Hidden administrator", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Nour", exact: true }),
   ).toBeVisible();
@@ -970,8 +1000,54 @@ test("managed explicit denied sibling applications stay absent despite shared le
     page.getByRole("link", { name: "Administrator accounts", exact: true }),
   ).toHaveCount(0);
   await page.goto("/staff/admin/administrators");
+  await expect(page).toHaveURL(/\/staff\/admin\/team$/);
   await expect(page.locator(".account-access-sidebar")).toHaveCount(0);
   await expect(page.locator(".account-access-details")).toHaveCount(0);
+});
+
+test("administrator-only access opens the merged team app and creates administrators", async ({
+  page,
+}) => {
+  const { target, writes } = await fixture(page, {
+    levels: { team: 0, administrators: 2, roles: 1, patients: 5, clinic: 0 },
+    extraAccounts: [
+      {
+        id: "visible-admin",
+        name: "Visible administrator",
+        portal: "staff",
+        workspaceRole: "admin",
+        active: true,
+      },
+    ],
+  });
+  await expect(
+    page.getByRole("button", { name: target.name, exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Visible administrator", exact: true }),
+  ).toBeVisible();
+  await page.goto("/staff/admin/team?section=new");
+  const card = page.locator(".account-access-new");
+  const role = card.getByRole("combobox", { name: "Role", exact: true });
+  await expect(role.locator("option")).toHaveText(["System administrator"]);
+  await card.locator('input[name="name"]').fill("New administrator");
+  await card.locator('input[name="username"]').fill("new.admin");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].body.workspaceRole).toBe("admin");
+});
+
+test("merged team creation filters role choices by each account domain's creation access", async ({
+  page,
+}) => {
+  await fixture(page, {
+    levels: { team: 2, administrators: 1, roles: 5, patients: 5, clinic: 0 },
+  });
+  await page.goto("/staff/admin/team?section=new");
+  const role = page
+    .locator(".account-access-new")
+    .getByRole("combobox", { name: "Role", exact: true });
+  await expect(role.locator("option")).toHaveText(["Doctor", "Reception"]);
 });
 test("Arabic mobile inherited account access remains contained and searchable", async ({
   page,
@@ -1013,10 +1089,11 @@ test("shared projected settings grant cannot enable saved-item edits in a create
     card.getByRole("textbox", { name: "Arabic name", exact: true }),
   ).toBeDisabled();
 });
-test("closing a saved catalog item blocks its fields while its neighbor remains editable", async ({
+test("a saved closed catalog item stays read only while its neighbor remains editable", async ({
   page,
 }) => {
   const { writes } = await fixture(page, {
+    closedMedicine: true,
     levels: {
       team: 5,
       administrators: 5,
@@ -1028,14 +1105,14 @@ test("closing a saved catalog item blocks its fields while its neighbor remains 
   });
   await page.goto("/staff/admin/medications");
   const card = page.locator(".medication-settings");
-  await card
-    .getByRole("button", { name: "Close Medicine", exact: true })
-    .click();
   await expect(
     card.getByRole("button", { name: "Reopen Medicine", exact: true }),
   ).toBeVisible();
   await expect(
     card.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    card.getByRole("button", { name: "Edit medicine", exact: true }),
   ).toHaveCount(0);
   await expect(
     card.getByRole("textbox", { name: "Arabic name", exact: true }),
@@ -1052,12 +1129,24 @@ test("closing a saved catalog item blocks its fields while its neighbor remains 
   await expect(
     card.getByRole("textbox", { name: "Arabic name", exact: true }),
   ).toBeDisabled();
+  expect(writes).toHaveLength(0);
+  await card
+    .getByRole("button", { name: "Reopen Medicine", exact: true })
+    .click();
+  await expect(
+    card.getByRole("button", { name: "Edit medicine", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    card.getByRole("textbox", { name: "Arabic name", exact: true }),
+  ).toBeDisabled();
+  await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).toMatchObject({
     applicationId: "medications",
     resourceType: "setting-item",
     resourceId: "clinicalMasterData",
     itemKey: "medications/medicine",
-    closed: true,
+    version: 1,
+    closed: false,
   });
 });
 test("account identity edits never resubmit a raw stored wildcard grant", async ({
@@ -1177,7 +1266,7 @@ test("delegation rejection identifies the application and keeps the new-account 
     has: page.getByRole("textbox", { name: "Username", exact: true }),
   });
   await card
-    .getByRole("textbox", { name: "Name", exact: true })
+    .getByRole("textbox", { name: "Name in Arabic", exact: true })
     .fill("Draft person");
   await card
     .getByRole("textbox", { name: "Username", exact: true })
@@ -1187,10 +1276,12 @@ test("delegation rejection identifies the application and keeps the new-account 
     .selectOption("doctor");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByText("Cannot delegate this level — Patients", { exact: true }),
+    card
+      .getByRole("alert")
+      .filter({ hasText: "Cannot delegate this level — Patients" }),
   ).toBeVisible();
   await expect(
-    card.getByRole("textbox", { name: "Name", exact: true }),
+    card.getByRole("textbox", { name: "Name in Arabic", exact: true }),
   ).toHaveValue("Draft person");
   await expect(
     card.getByRole("combobox", { name: "Role", exact: true }),

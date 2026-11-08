@@ -1,6 +1,6 @@
 import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   BellOff,
@@ -48,6 +48,7 @@ function NotificationCentre() {
   const { actor, lang, online } = useApp();
   const ar = lang === "ar";
   const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
   const [cursors, setCursors] = useState([""]);
   const [busy, setBusy] = useState("");
   const [error, setError, reportError, inlineError] = useOperationFeedback();
@@ -73,6 +74,13 @@ function NotificationCentre() {
   );
   const feed = oldPage;
   const resource = older;
+  const visible = open && ready;
+  useLayoutEffect(() => {
+    // Commit the heading and first page together, including empty/error states.
+    // Once open, background refreshes and pagination keep the panel mounted.
+    if (open && !older.loading && !older.fetching && !latest.loading)
+      setReady(true);
+  }, [open, older.loading, older.fetching, latest.loading]);
   const events = feed.items.filter((event) => event.delivery.bell);
   const today = fileDate(feed.serverNow || new Date().toISOString());
   const groups = new Map<string, typeof events>();
@@ -86,13 +94,17 @@ function NotificationCentre() {
   const NextIcon = ar ? ChevronLeft : ChevronRight;
   const close = () => {
     setOpen(false);
+    setReady(false);
     setCursors([""]);
     setError("");
   };
 
+  useLayoutEffect(() => {
+    if (visible) closeButton.current?.focus({ preventScroll: true });
+  }, [visible]);
+
   useEffect(() => {
     if (!open) return;
-    closeButton.current?.focus({ preventScroll: true });
     const outside = (event: Event) => {
       if (container.current?.contains(event.target as Node)) return;
       // Shared tooltips are portaled into the body. Their associated controls
@@ -129,10 +141,10 @@ function NotificationCentre() {
       document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [open]);
+  }, [open, visible]);
   useEffect(() => {
     list.current?.scrollTo({ top: 0 });
-  }, [before, open]);
+  }, [before, visible]);
 
   const markRead = async (id?: string) => {
     if (busy || !online) return;
@@ -160,7 +172,8 @@ function NotificationCentre() {
           type="button"
           ref={trigger}
           aria-label={ar ? "الإشعارات" : "Notifications"}
-          aria-expanded={open}
+          aria-expanded={visible}
+          aria-busy={(open && !ready) || undefined}
           aria-haspopup="dialog"
           aria-controls="notification-panel"
           onClick={() => (open ? close() : setOpen(true))}
@@ -172,7 +185,7 @@ function NotificationCentre() {
             </span>
           )}
         </button>
-        {open && (
+        {visible && (
           <section
             className="notification-panel"
             id="notification-panel"

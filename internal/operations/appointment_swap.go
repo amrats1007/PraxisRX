@@ -8,6 +8,7 @@ import (
 
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/holidays"
+	"github.com/misktech/praxisrx/internal/workday"
 )
 
 type appointmentSwapInput struct {
@@ -164,6 +165,15 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 			updated = append(updated, row)
+		}
+		// Validate both final dates after the exchange, so a same-family pair
+		// and any other existing reservation are checked against final state.
+		// A failure rolls back the entire exchange and its history.
+		for _, booking := range proposed {
+			day := booking.start.In(workday.Location()).Format("2006-01-02")
+			if err = s.requirePatientBooking(ctx, tx, booking.row["patientId"].(string), day, booking.row["id"].(string)); err != nil {
+				return nil, err
+			}
 		}
 		// Engine.Command emits the source event. A second invalidation reaches
 		// guardians bound only to the target patient, within the same transaction.

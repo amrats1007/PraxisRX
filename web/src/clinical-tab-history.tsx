@@ -50,6 +50,10 @@ import {
 } from "./clinical-tab-history-model";
 import "./clinical-tab-history.css";
 import { resultStatusLabel } from "./result-history-card";
+import {
+  ClinicalHistoryTimeline,
+  ClinicalHistoryTimelineEntry,
+} from "./clinical-history-timeline";
 
 type HistoryResource = ReturnType<typeof useResource<Row[]>>;
 const historyDetailIcons: Record<string, typeof History> = {
@@ -210,15 +214,9 @@ export function ClinicalTabHistory({
                       )}
                     </p>
                   )}
-                <div
-                  className={
-                    allVisits
-                      ? "clinical-history-visits"
-                      : "clinical-history-strips"
-                  }
-                >
-                  {visitEntries.map((entry) =>
-                    allVisits ? (
+                {allVisits ? (
+                  <ClinicalHistoryTimeline>
+                    {visitEntries.map((entry) => (
                       <ClinicalVisitDetails
                         key={entry.id}
                         entry={entry}
@@ -227,11 +225,13 @@ export function ClinicalTabHistory({
                         fields={intakeFields.data?.fields || []}
                         inline
                       />
-                    ) : (
-                      strip(entry)
-                    ),
-                  )}
-                </div>
+                    ))}
+                  </ClinicalHistoryTimeline>
+                ) : (
+                  <div className="clinical-history-strips">
+                    {visitEntries.map(strip)}
+                  </div>
+                )}
               </State>
             </State>
           </State>
@@ -686,31 +686,28 @@ export function ClinicalVisitDetails({
             : `clinical-history-content clinical-history-details clinical-history-dialog-${tab}`;
   if (inline)
     return (
-      <article
-        className={`clinical-history-visit clinical-details-content ${contentClass}`}
-        data-visit-id={entry.visitId}
+      <ClinicalHistoryTimelineEntry
+        date={entry.date}
+        visitId={entry.visitId}
+        status={
+          !entry.visitId || !(visit || entry.visit)
+            ? entry.visitId
+              ? ar
+                ? "زيارة مسجلة"
+                : "Recorded visit"
+              : ar
+                ? "سجل غير مرتبط بزيارة"
+                : "Record without a linked visit"
+            : undefined
+        }
       >
-        <header className="clinical-history-visit-heading">
-          <h4 className="clinical-history-date">
-            <CalendarDays size={18} aria-hidden="true" />
-            <time dateTime={entry.date || undefined} dir="ltr">
-              {fileDate(entry.date)}
-            </time>
-          </h4>
-          {(!entry.visitId || !(visit || entry.visit)) && (
-            <span className="file-history-lifecycle">
-              {entry.visitId
-                ? ar
-                  ? "زيارة مسجلة"
-                  : "Recorded visit"
-                : ar
-                  ? "سجل غير مرتبط بزيارة"
-                  : "Record without a linked visit"}
-            </span>
-          )}
-        </header>
-        {content}
-      </article>
+        <article
+          className={`clinical-history-visit clinical-details-content ${contentClass}`}
+          data-visit-id={entry.visitId}
+        >
+          {content}
+        </article>
+      </ClinicalHistoryTimelineEntry>
     );
   const DetailsModal = summaryDialog ? ClinicalDetailsModal : Modal;
   return (

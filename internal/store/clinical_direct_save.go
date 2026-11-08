@@ -15,7 +15,7 @@ const clinicalDirectSaveMigration = "clinical-direct-save-v1"
 const retiredClinicalApprovalPermission = "retired.clinical-approval"
 
 // Open runs this inside its schema-upgrade transaction. Record identities,
-// content, versions, stock movements and immutable command/PDF snapshots stay
+// content, versions and immutable command/PDF snapshots stay
 // intact. Formerly private content retains privacy through ordinary restrictions.
 func applyClinicalDirectSave(ctx context.Context, tx *sql.Tx) error {
 	var applied int

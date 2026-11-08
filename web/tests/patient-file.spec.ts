@@ -285,7 +285,12 @@ async function fixture(
       if (legacyClinicalPages)
         historyVisits = [
           ...historyVisits,
-          { ...visit, id: "older", arrivedAt: "2029-12-01T08:00:00Z" },
+          {
+            ...visit,
+            id: "older",
+            slotAt: "2029-12-01T08:00:00Z",
+            arrivedAt: "2029-12-01T08:00:00Z",
+          },
         ];
       let historyBookings =
         resources["/staff/appointments"] ||
@@ -443,12 +448,20 @@ async function fixture(
           {
             ...visit,
             id: url.searchParams.get("id"),
+            slotAt: "2029-12-01T08:00:00Z",
             arrivedAt: "2029-12-01T08:00:00Z",
           },
         ];
       else if (options.emptyVisits) data = [];
       else if (url.searchParams.get("offset"))
-        data = [{ ...visit, id: "older", arrivedAt: "2029-12-01T08:00:00Z" }];
+        data = [
+          {
+            ...visit,
+            id: "older",
+            slotAt: "2029-12-01T08:00:00Z",
+            arrivedAt: "2029-12-01T08:00:00Z",
+          },
+        ];
       else {
         data = options.realistic
           ? [
@@ -681,10 +694,223 @@ async function openMedicalTab(
   });
   if ((await medical.getAttribute("aria-selected")) !== "true")
     await medical.click();
-  await page
+  const section = page
     .locator(".patient-file-medical-tabs")
-    .getByRole("tab", { name, exact: true })
-    .click();
+    .getByRole("tab", { name, exact: true });
+  await section.click();
+  await expect(section).toHaveAttribute("aria-selected", "true");
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} timeline review preserves measurement metadata and operational event times`, async ({
+    page,
+  }, info) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, { lang, nativeTimers: true });
+    f.resources["/staff/reception/intake-settings"] = {
+      fields: [
+        { key: "height", nameAr: "الطول", nameEn: "Height", type: "number" },
+      ],
+    };
+    const before = {
+      value: 80,
+      unit: "cm",
+      posture: "recumbent",
+      measuredAt: "2030-01-14T04:00:00Z",
+    };
+    const after = {
+      ...before,
+      posture: "standing",
+      measuredAt: "2030-01-14T04:30:00Z",
+    };
+    f.resources["/staff/visits/visit/timeline"] = [
+      {
+        id: "metadata",
+        action: "visit.observations",
+        occurredAt: "2030-01-14T05:00:00Z",
+        snapshotAvailable: true,
+        details: { observations: { height: after } },
+        changes: [
+          {
+            field: "observations",
+            before: { height: before },
+            after: { height: after },
+          },
+        ],
+      },
+      {
+        id: "room",
+        action: "visit.room_entry",
+        occurredAt: "2030-01-14T05:01:00Z",
+        snapshotAvailable: true,
+      },
+      {
+        id: "amend",
+        action: "record.amend",
+        occurredAt: "2030-01-14T05:02:00Z",
+        snapshotAvailable: true,
+      },
+    ];
+    await select(page, lang);
+    await page
+      .getByRole("tab", {
+        name: ar ? "تفاصيل الزيارات" : "Visit details",
+        exact: true,
+      })
+      .click();
+    const event = page.locator('[data-event-id="metadata"]');
+    await event.locator("summary").click();
+    const oldValue = event.locator('[data-change-value="before"]');
+    const newValue = event.locator('[data-change-value="after"]');
+    await expect(oldValue).toContainText(
+      ar ? "وضع القياس: مستلقي" : "Measurement position: Recumbent",
+    );
+    await expect(newValue).toContainText(
+      ar ? "وضع القياس: واقف" : "Measurement position: Standing",
+    );
+    await expect(oldValue.locator("time")).toHaveAttribute(
+      "datetime",
+      before.measuredAt,
+    );
+    await expect(newValue.locator("time")).toHaveAttribute(
+      "datetime",
+      after.measuredAt,
+    );
+    await expect(event.getByRole("table").locator("time")).toHaveAttribute(
+      "datetime",
+      after.measuredAt,
+    );
+    await expect(
+      page.locator('[data-event-id="room"] .visit-event-meta'),
+    ).toContainText(ar ? "الوقت:" : "Time:");
+    await expect(
+      page.locator('[data-event-id="amend"] .visit-event-meta'),
+    ).toContainText(ar ? "تعديل:" : "Updated:");
+    await event.screenshot({
+      path: info.outputPath(`timeline-review-metadata-${lang}.png`),
+    });
+    expect(f.posts).toEqual([]);
+  });
+
+  test(`${lang} timeline review distinguishes same-day entries and keeps narrow event labels readable`, async ({
+    page,
+  }, info) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 390, height: 844 });
+    const f = await fixture(page, { lang, nativeTimers: true });
+    f.resources["/staff/visits"] = [{ ...f.visit, queueOrder: 1 }];
+    f.resources["/staff/appointments"] = [2, 3].map((order) => ({
+      id: `booking-${order}`,
+      patientId: f.patient.id,
+      bookingDay: "2030-01-14",
+      bookingOrder: order,
+      status: "scheduled",
+      visitType: "consult",
+      createdAt: "2030-01-13T08:00:00Z",
+    }));
+    f.resources["/staff/appointments"].push(
+      ...["a", "b"].map((suffix) => ({
+        id: `cancelled-${suffix}`,
+        patientId: f.patient.id,
+        bookingDay: "2030-01-14",
+        bookingOrder: 0,
+        status: "cancelled",
+        createdAt: "2030-01-13T09:00:00Z",
+      })),
+    );
+    f.resources["/staff/visits/visit/timeline"] = [
+      {
+        id: "narrow",
+        action: "visit.arrive",
+        occurredAt: f.visit.arrivedAt,
+        snapshotAvailable: true,
+        details: {
+          visitType: "consult",
+          status: "waiting",
+          paymentMode: "later",
+          notes: "555",
+          doctorNote: "8888",
+        },
+      },
+    ];
+    await select(page, lang);
+    await page
+      .getByRole("tab", {
+        name: ar ? "تفاصيل الزيارات" : "Visit details",
+        exact: true,
+      })
+      .click();
+    const visit = page.locator(
+      '[data-history-kind="visit"][data-history-id="visit"]',
+    );
+    const firstBooking = page.locator('[data-history-id="booking-2"]');
+    const secondBooking = page.locator('[data-history-id="booking-3"]');
+    await expect(visit).toContainText(ar ? "زيارة" : "Visit");
+    await expect(firstBooking).toContainText(ar ? "حجز" : "Booking");
+    await expect(firstBooking).toContainText(ar ? "الدور: 2" : "Position: 2");
+    await expect(secondBooking).toContainText(ar ? "الدور: 3" : "Position: 3");
+    expect(await firstBooking.getAttribute("aria-label")).not.toBe(
+      await secondBooking.getAttribute("aria-label"),
+    );
+    const cancelledA = page.locator('[data-history-id="cancelled-a"]');
+    const cancelledB = page.locator('[data-history-id="cancelled-b"]');
+    await expect(cancelledA).toContainText(ar ? "الدور: 0" : "Position: 0");
+    await expect(cancelledA).toContainText(ar ? "البند" : "Item");
+    expect(await cancelledA.getAttribute("aria-label")).not.toBe(
+      await cancelledB.getAttribute("aria-label"),
+    );
+    await visit.click();
+    const event = page.locator('[data-event-id="narrow"]');
+    await event.locator("summary").click();
+    const table = event.getByRole("table");
+    await expect
+      .poll(() =>
+        table
+          .locator("tbody tr")
+          .evaluateAll((rows) =>
+            rows.every((row) => row.querySelectorAll("th").length === 1),
+          ),
+      )
+      .toBe(true);
+    expect(
+      await table
+        .locator("tbody th")
+        .first()
+        .evaluate((cell) => cell.getBoundingClientRect().width),
+    ).toBeGreaterThan(80);
+    expect(
+      await table.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+    ).toBe(true);
+    await table.screenshot({
+      path: info.outputPath(`timeline-review-narrow-${lang}.png`),
+    });
+    await page.screenshot({
+      path: info.outputPath(`timeline-review-mobile-${lang}.png`),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect
+      .poll(() =>
+        table
+          .locator("tbody tr")
+          .evaluateAll((rows) =>
+            rows.some((row) => row.querySelectorAll("th").length === 2),
+          ),
+      )
+      .toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() =>
+        table
+          .locator("tbody tr")
+          .evaluateAll((rows) =>
+            rows.every((row) => row.querySelectorAll("th").length === 1),
+          ),
+      )
+      .toBe(true);
+    await expect(event.locator("details")).toHaveAttribute("open", "");
+    expect(f.posts).toEqual([]);
+  });
 }
 
 for (const lang of ["ar", "en"] as const)
@@ -776,7 +1002,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     const rows = page.locator(".file-visit-options button");
     await expect(rows).toHaveCount(4);
-    await expect(rows).toHaveText([
+    await expect(rows.locator(".file-visit-option-main > strong")).toHaveText([
       "20/01/2030",
       "16/01/2030",
       "14/01/2030",
@@ -873,14 +1099,14 @@ for (const lang of ["ar", "en"] as const)
     await page
       .getByRole("button", {
         name: lang === "ar" ? "عرض حجز 16/01/2030" : "View booking 16/01/2030",
-        exact: true,
+        exact: false,
       })
       .click();
     await expect(timeline).toContainText("Cancellation receptionist");
     await expect(timeline.locator(".visit-event-meta")).toHaveText(
       lang === "ar"
-        ? "تعديل: 02/01/2030 10:00 ص، بواسطة: Cancellation receptionist."
-        : "Updated: 02/01/2030 10:00, by: Cancellation receptionist.",
+        ? "الوقت: 02/01/2030 10:00 ص، بواسطة: Cancellation receptionist."
+        : "Time: 02/01/2030 10:00, by: Cancellation receptionist.",
     );
     expect(
       f.reads.some(
@@ -946,7 +1172,7 @@ test("visit details sidebar opens a booking-only timeline without treating it as
   await expect(
     page.getByRole("button", {
       name: "View booking 21/01/2030",
-      exact: true,
+      exact: false,
       pressed: true,
     }),
   ).toBeVisible();
@@ -1082,7 +1308,7 @@ test("visit details sidebar retains an off-page booking then follows attendance 
   await expect(
     page.getByRole("button", {
       name: "View booking 20/01/2030",
-      exact: true,
+      exact: false,
       pressed: true,
     }),
   ).toBeVisible();
@@ -1177,6 +1403,355 @@ test("visit details sidebar retains an off-page booking then follows attendance 
   ).toBe(false);
   expect(f.posts).toEqual([]);
 });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} visit details retain the current panel throughout delayed navigation at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, { lang, nativeTimers: true });
+      f.resources["/staff/visits"] = [
+        { ...f.visit, id: "recent", slotAt: "2030-01-14T05:00:00Z" },
+        {
+          ...f.visit,
+          id: "older",
+          slotAt: "2029-12-01T08:00:00Z",
+          arrivedAt: "2029-12-01T08:00:00Z",
+        },
+      ];
+      for (const id of ["recent", "older"])
+        f.resources[`/staff/visits/${id}/timeline`] = [
+          {
+            id: `${id}-event`,
+            action: "visit.room_entry",
+            occurredAt: f.visit.arrivedAt,
+            actorName: `${id} visit data`,
+            snapshotAvailable: true,
+          },
+        ];
+      let releaseList!: () => void,
+        releaseRecent!: () => void,
+        releaseOlder!: () => void;
+      const listGate = new Promise<void>((resolve) => {
+        releaseList = resolve;
+      });
+      const recentGate = new Promise<void>((resolve) => {
+        releaseRecent = resolve;
+      });
+      const olderGate = new Promise<void>((resolve) => {
+        releaseOlder = resolve;
+      });
+      let listStarted = false,
+        recentStarted = false,
+        olderStarted = false;
+      await page.route(
+        "**/api/v1/staff/patient-visit-history?**",
+        async (route) => {
+          listStarted = true;
+          await listGate;
+          await route.fallback();
+        },
+      );
+      await page.route(
+        "**/api/v1/staff/visits/*/timeline?**",
+        async (route) => {
+          if (route.request().url().includes("/recent/")) {
+            recentStarted = true;
+            await recentGate;
+          } else {
+            olderStarted = true;
+            await olderGate;
+          }
+          await route.fallback();
+        },
+      );
+      try {
+        await select(page, lang);
+        const main = page.locator(".patient-file-tabs");
+        const detailsTab = main.getByRole("tab", {
+          name: lang === "ar" ? "بيانات المريض" : "Patient details",
+          exact: true,
+        });
+        const visitsTab = main.getByRole("tab", {
+          name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
+          exact: true,
+        });
+        await visitsTab.click();
+        await expect.poll(() => listStarted).toBe(true);
+        expect(await detailsTab.getAttribute("aria-selected")).toBe("true");
+        await expect(
+          page.getByRole("tabpanel", {
+            name: lang === "ar" ? "بيانات المريض" : "Patient details",
+            exact: true,
+          }),
+        ).toBeVisible();
+        releaseList();
+        await expect.poll(() => recentStarted).toBe(true);
+        expect(await detailsTab.getAttribute("aria-selected")).toBe("true");
+        releaseRecent();
+        await expect(visitsTab).toHaveAttribute("aria-selected", "true");
+        const timeline = page.getByRole("region", {
+          name: lang === "ar" ? "السجل الزمني للزيارة" : "Visit timeline",
+          exact: true,
+        });
+        await expect(timeline).toContainText("recent visit data");
+        const older = page.locator(
+          '.file-visit-option[data-history-id="older"]',
+        );
+        const recent = page.locator(
+          '.file-visit-option[data-history-id="recent"]',
+        );
+        await older.click();
+        await expect.poll(() => olderStarted).toBe(true);
+        expect(await timeline.textContent()).toContain("recent visit data");
+        expect(await recent.getAttribute("aria-pressed")).toBe("true");
+        expect(await older.getAttribute("aria-pressed")).toBe("false");
+        releaseOlder();
+        await expect(timeline).toContainText("older visit data");
+        await expect(timeline).not.toContainText("recent visit data");
+        await expect(older).toHaveAttribute("aria-pressed", "true");
+        expect(f.posts).toEqual([]);
+      } finally {
+        releaseList();
+        releaseRecent();
+        releaseOlder();
+      }
+    });
+
+test("visit details cancel superseded navigation and recover from a failed target", async ({
+  page,
+}) => {
+  const f = await fixture(page, { nativeTimers: true });
+  f.resources["/staff/visits"] = [
+    { ...f.visit, id: "recent" },
+    {
+      ...f.visit,
+      id: "older",
+      slotAt: "2029-12-01T08:00:00Z",
+      arrivedAt: "2029-12-01T08:00:00Z",
+    },
+  ];
+  for (const id of ["recent", "older"])
+    f.resources[`/staff/visits/${id}/timeline`] = [
+      {
+        id: `${id}-event`,
+        action: "visit.room_entry",
+        occurredAt: f.visit.arrivedAt,
+        actorName: `${id} visit data`,
+        snapshotAvailable: true,
+      },
+    ];
+  let releaseRecent!: () => void, releaseOlder!: () => void;
+  const recentGate = new Promise<void>((resolve) => {
+    releaseRecent = resolve;
+  });
+  const olderGate = new Promise<void>((resolve) => {
+    releaseOlder = resolve;
+  });
+  let recentStarted = false,
+    olderRequests = 0;
+  await page.route(
+    "**/api/v1/staff/visits/recent/timeline?**",
+    async (route) => {
+      recentStarted = true;
+      await recentGate;
+      await route.fallback();
+    },
+  );
+  await page.route(
+    "**/api/v1/staff/visits/older/timeline?**",
+    async (route) => {
+      olderRequests++;
+      if (olderRequests === 1) await olderGate;
+      else if (olderRequests === 2)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "unavailable", message: "Target visit unavailable" },
+          },
+        });
+      await route.fallback();
+    },
+  );
+  try {
+    await select(page);
+    const main = page.locator(".patient-file-tabs");
+    const detailsTab = main.getByRole("tab", {
+      name: "Patient details",
+      exact: true,
+    });
+    const visitsTab = main.getByRole("tab", {
+      name: "Visit details",
+      exact: true,
+    });
+    await visitsTab.click();
+    await expect.poll(() => recentStarted).toBe(true);
+    await detailsTab.click();
+    const cancelledMain = page.waitForResponse((response) =>
+      response.url().includes("/visits/recent/timeline?"),
+    );
+    releaseRecent();
+    await cancelledMain;
+    await expect(detailsTab).toHaveAttribute("aria-selected", "true");
+    await visitsTab.click();
+    await expect(visitsTab).toHaveAttribute("aria-selected", "true");
+    const timeline = page.getByRole("region", {
+      name: "Visit timeline",
+      exact: true,
+    });
+    await expect(timeline).toContainText("recent visit data");
+    const older = page.locator('.file-visit-option[data-history-id="older"]');
+    const recent = page.locator('.file-visit-option[data-history-id="recent"]');
+    await older.click();
+    await expect.poll(() => olderRequests).toBe(1);
+    await recent.click();
+    await expect(page.locator(".file-visits-layout")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    const cancelledVisit = page.waitForResponse((response) =>
+      response.url().includes("/visits/older/timeline?"),
+    );
+    releaseOlder();
+    await cancelledVisit;
+    await expect(timeline).toContainText("recent visit data");
+    await expect(recent).toHaveAttribute("aria-pressed", "true");
+    await older.click();
+    await expect(timeline.getByRole("alert")).toContainText(
+      "Target visit unavailable",
+    );
+    await expect(timeline).not.toContainText("recent visit data");
+    await timeline.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(timeline).toContainText("older visit data");
+    await expect(older).toHaveAttribute("aria-pressed", "true");
+    expect(f.posts).toEqual([]);
+  } finally {
+    releaseRecent();
+    releaseOlder();
+  }
+});
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} clinical timeline events show their own saved item data inline at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, { lang, nativeTimers: true });
+      f.resources["/staff/records/original-history"] = {
+        ...f.record,
+        id: "original-history",
+        kind: "longitudinal_history",
+        status: "superseded",
+        body: {
+          profile: {
+            familyHistory: "Original family history",
+            birthHistory: "Original birth history",
+          },
+        },
+      };
+      f.resources["/staff/records/amended-history"] = {
+        ...f.record,
+        id: "amended-history",
+        kind: "longitudinal_history",
+        sourceId: "original-history",
+        body: {
+          profile: {
+            familyHistory: "Updated family history",
+            birthHistory: "Updated birth history",
+          },
+        },
+      };
+      f.resources["/staff/visits/visit/timeline"] = [
+        {
+          id: "original",
+          action: "record.create",
+          occurredAt: "2030-01-14T05:00:00Z",
+          actorName: "Doctor",
+          snapshotAvailable: true,
+          recordId: "original-history",
+          details: { kind: "longitudinal_history" },
+        },
+        {
+          id: "amended",
+          action: "record.amend",
+          occurredAt: "2030-01-14T05:10:00Z",
+          actorName: "Doctor",
+          snapshotAvailable: true,
+          recordId: "amended-history",
+          details: { kind: "longitudinal_history" },
+        },
+      ];
+      let failed = false;
+      await page.route("**/api/v1/staff/records/amended-history", (route) => {
+        if (failed) return route.fallback();
+        failed = true;
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: {
+              code: "unavailable",
+              message: "Saved item temporarily unavailable",
+            },
+          },
+        });
+      });
+      await select(page, lang);
+      await page
+        .getByRole("tab", {
+          name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
+          exact: true,
+        })
+        .click();
+      const timeline = page.locator(".visit-event-timeline");
+      await expect(timeline.locator(".visit-event-item")).toHaveCount(2);
+      expect(f.reads.some((path) => /^\/staff\/records\//.test(path))).toBe(
+        false,
+      );
+      for (const [id, expected, other] of [
+        ["original", "Original", "Updated"],
+        ["amended", "Updated", "Original"],
+      ]) {
+        const event = timeline.locator(`[data-event-id="${id}"]`);
+        await event.locator(":scope > details > summary").click();
+        if (id === "amended") {
+          await expect(event.getByRole("alert")).toContainText(
+            "Saved item temporarily unavailable",
+          );
+          await event.getByRole("alert").getByRole("button").click();
+        }
+        await expect(
+          event.getByText(`${expected} family history`, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          event.getByText(`${expected} birth history`, { exact: true }),
+        ).toBeVisible();
+        await expect(event).not.toContainText(`${other} family history`);
+        await expect(
+          event.getByRole("rowheader", {
+            name: lang === "ar" ? "نوع السجل" : "Record type",
+            exact: true,
+          }),
+        ).toHaveCount(0);
+        await expect(
+          event.getByRole("button", {
+            name: lang === "ar" ? "عرض السجل السريري" : "View clinical record",
+            exact: true,
+          }),
+        ).toHaveCount(0);
+      }
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(
+        timeline.locator("input,textarea,select,form,.data-lock-state"),
+      ).toHaveCount(0);
+      expect(f.reads).toContain("/staff/records/original-history");
+      expect(f.reads).toContain("/staff/records/amended-history");
+      await timeline.screenshot({
+        path: info.outputPath(`inline-event-data-${lang}-${width}.png`),
+      });
+      expect(f.posts).toEqual([]);
+    });
 
 test("selected visit timeline presents booking actors and readable historical changes", async ({
   page,
@@ -1530,24 +2105,19 @@ test("selected visit timeline presents booking actors and readable historical ch
       name: "View clinical record",
       exact: true,
     }),
-  ).toBeHidden();
-  await clinicalEvent.locator("summary").click();
-  await timeline
-    .locator('[data-event-id="clinical-event"]')
-    .getByRole("button", { name: "View clinical record", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Clinical record",
-    exact: true,
-  });
-  await expect(dialog).toContainText("Prior respiratory assessment");
-  await expect(
-    dialog.getByRole("button", { name: "Close", exact: true }),
-  ).toHaveCount(1);
-  await expect(
-    dialog.getByRole("button", { name: "Reopen", exact: true }),
   ).toHaveCount(0);
-  await expect(dialog.locator(".data-lock-state")).toHaveCount(0);
+  await clinicalEvent.locator("summary").click();
+  await expect(clinicalEvent).toContainText("Prior respiratory assessment");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    clinicalEvent.getByRole("button", {
+      name: "View clinical record",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    clinicalEvent.locator(".data-lock-state,form,input,textarea,select"),
+  ).toHaveCount(0);
   expect(f.reads).toContain("/staff/records/record");
   expect(
     f.reads.some((path) =>
@@ -1566,6 +2136,8 @@ test("selected visit timeline paginates and refreshes without mixing older visit
   page,
 }) => {
   const f = await fixture(page);
+  // Direct visits use their own arrival day, without a shared booked slot.
+  f.visit.slotAt = "";
   f.resources["/staff/visits/visit/timeline"] = Array.from(
     { length: 51 },
     (_, index) => ({
@@ -1615,7 +2187,7 @@ test("selected visit timeline paginates and refreshes without mixing older visit
   await page
     .getByRole("button", {
       name: "View visit 01/12/2029",
-      exact: true,
+      exact: false,
     })
     .click();
   await expect(timeline.getByRole("listitem")).toHaveCount(1);
@@ -1766,6 +2338,582 @@ test("patient files clear the selection after returning from administration", as
   expect(f.posts).toEqual([]);
 });
 
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} visits tab reveals its filters and cards together at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, { lang, nativeTimers: true });
+      let releaseList!: () => void, releaseDefinitions!: () => void;
+      const listGate = new Promise<void>((resolve) => {
+        releaseList = resolve;
+      });
+      const definitionsGate = new Promise<void>((resolve) => {
+        releaseDefinitions = resolve;
+      });
+      let listStarted = false,
+        definitionsStarted = false;
+      await page.route(
+        "**/api/v1/staff/patient-visit-history?**",
+        async (route) => {
+          listStarted = true;
+          await listGate;
+          await route.fallback();
+        },
+      );
+      await page.route(
+        "**/api/v1/staff/reception/intake-settings",
+        async (route) => {
+          definitionsStarted = true;
+          await definitionsGate;
+          await route.fallback();
+        },
+      );
+      try {
+        await select(page, lang);
+        const main = page.locator(".patient-file-tabs");
+        const source = main.getByRole("tab", {
+          name: lang === "ar" ? "بيانات المريض" : "Patient details",
+          exact: true,
+        });
+        const visits = main.getByRole("tab", {
+          name: lang === "ar" ? "الزيارات" : "Visits",
+          exact: true,
+        });
+        const heading = page.getByRole("heading", {
+          name: lang === "ar" ? "زيارات المريض" : "Patient visits",
+          exact: true,
+        });
+        const filters = page.getByRole("group", {
+          name:
+            lang === "ar"
+              ? "تصفية السجلات المعروضة"
+              : "Filter displayed records",
+          exact: true,
+        });
+        await visits.click();
+        await expect.poll(() => listStarted).toBe(true);
+        expect(await source.getAttribute("aria-selected")).toBe("true");
+        await expect(heading).toHaveCount(0);
+        await expect(filters).toBeHidden();
+        releaseList();
+        await expect.poll(() => definitionsStarted).toBe(true);
+        expect(await source.getAttribute("aria-selected")).toBe("true");
+        await expect(heading).toHaveCount(0);
+        await expect(filters).toBeHidden();
+        releaseDefinitions();
+        await expect(visits).toHaveAttribute("aria-selected", "true");
+        await expect(heading).toHaveCount(0);
+        await expect(filters).toBeVisible();
+        await expect(
+          page.locator(".file-timeline-entry").first(),
+        ).toBeVisible();
+        expect(f.posts).toEqual([]);
+      } finally {
+        releaseList();
+        releaseDefinitions();
+      }
+    });
+
+test("visits tab cancels a delayed entry and retries a failed initial page", async ({
+  page,
+}) => {
+  const f = await fixture(page, { nativeTimers: true });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route(
+    "**/api/v1/staff/patient-visit-history?**",
+    async (route) => {
+      requests++;
+      if (requests === 1) await gate;
+      else if (requests === 2)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "unavailable", message: "Visits page unavailable" },
+          },
+        });
+      await route.fallback();
+    },
+  );
+  try {
+    await select(page);
+    const main = page.locator(".patient-file-tabs");
+    const visits = main.getByRole("tab", { name: "Visits", exact: true });
+    const details = main.getByRole("tab", {
+      name: "Patient details",
+      exact: true,
+    });
+    await visits.click();
+    await expect.poll(() => requests).toBe(1);
+    await details.click();
+    const response = page.waitForResponse((response) =>
+      response.url().includes("/staff/patient-visit-history?"),
+    );
+    release();
+    await response;
+    await expect(details).toHaveAttribute("aria-selected", "true");
+    await visits.click();
+    await expect(visits).toHaveAttribute("aria-selected", "true");
+    const error = page.locator("#patient-file-appointments").getByRole("alert");
+    await expect(error).toContainText("Visits page unavailable");
+    await error.getByRole("button").click();
+    await expect(page.locator(".file-timeline-entry").first()).toBeVisible();
+    expect(f.posts).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} medical main tab keeps every source tab visible until its data is ready at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, { lang, nativeTimers: true });
+      f.resources["/staff/visits"] = [
+        { ...f.visit, observations: { weight: { value: 12, unit: "kg" } } },
+      ];
+      type Gates = {
+        list: Promise<void>;
+        detail: Promise<void>;
+        releaseList: () => void;
+        releaseDetail: () => void;
+        listStarted: boolean;
+        detailStarted: boolean;
+      };
+      let gates: Gates | null = null;
+      await page.route("**/api/v1/staff/visits?**", async (route) => {
+        const gate = gates;
+        if (gate) {
+          if (new URL(route.request().url()).searchParams.has("id")) {
+            gate.detailStarted = true;
+            await gate.detail;
+          } else {
+            gate.listStarted = true;
+            await gate.list;
+          }
+        }
+        await route.fallback();
+      });
+      await select(page, lang);
+      const main = page.locator(".patient-file-tabs");
+      const medical = main.getByRole("tab", {
+        name: lang === "ar" ? "البيانات الطبية" : "Medical data",
+        exact: true,
+      });
+      try {
+        for (const sourceName of lang === "ar"
+          ? ["بيانات المريض", "الزيارات", "تفاصيل الزيارات"]
+          : ["Patient details", "Visits", "Visit details"]) {
+          const source = main.getByRole("tab", {
+            name: sourceName,
+            exact: true,
+          });
+          await source.click();
+          await expect(source).toHaveAttribute("aria-selected", "true");
+          const sourcePanel = page.getByRole("tabpanel", {
+            name: sourceName,
+            exact: true,
+          });
+          await expect(sourcePanel.locator('[aria-busy="true"]')).toHaveCount(
+            0,
+          );
+          const text = await sourcePanel.textContent();
+          expect(text?.trim().length).toBeGreaterThan(0);
+          let releaseList!: () => void, releaseDetail!: () => void;
+          const list = new Promise<void>((resolve) => {
+            releaseList = resolve;
+          });
+          const detail = new Promise<void>((resolve) => {
+            releaseDetail = resolve;
+          });
+          const gate: Gates = {
+            list,
+            detail,
+            releaseList,
+            releaseDetail,
+            listStarted: false,
+            detailStarted: false,
+          };
+          gates = gate;
+          await medical.click();
+          await expect.poll(() => gate.listStarted).toBe(true);
+          expect(await source.getAttribute("aria-selected")).toBe("true");
+          await expect(sourcePanel).toBeVisible();
+          expect(await sourcePanel.textContent()).toBe(text);
+          releaseList();
+          await expect.poll(() => gate.detailStarted).toBe(true);
+          expect(await source.getAttribute("aria-selected")).toBe("true");
+          expect(await sourcePanel.textContent()).toBe(text);
+          releaseDetail();
+          await expect(medical).toHaveAttribute("aria-selected", "true");
+          await expect(page.locator(".file-medical-panel")).toContainText("12");
+          gates = null;
+        }
+        expect(f.posts).toEqual([]);
+      } finally {
+        gates?.releaseList();
+        gates?.releaseDetail();
+      }
+    });
+
+test("medical main tab cancels stale entry and exposes retry after a failed load", async ({
+  page,
+}) => {
+  const f = await fixture(page, { nativeTimers: true });
+  f.resources["/staff/visits"] = [
+    { ...f.visit, observations: { weight: { value: 12, unit: "kg" } } },
+  ];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let listRequests = 0;
+  await page.route("**/api/v1/staff/visits?**", async (route) => {
+    if (!new URL(route.request().url()).searchParams.has("id")) {
+      listRequests++;
+      if (listRequests === 1) await gate;
+      else if (listRequests === 2)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: {
+              code: "unavailable",
+              message: "Medical data temporarily unavailable",
+            },
+          },
+        });
+    }
+    await route.fallback();
+  });
+  try {
+    await select(page);
+    const main = page.locator(".patient-file-tabs");
+    const medical = main.getByRole("tab", {
+      name: "Medical data",
+      exact: true,
+    });
+    const details = main.getByRole("tab", {
+      name: "Patient details",
+      exact: true,
+    });
+    await medical.click();
+    await expect.poll(() => listRequests).toBe(1);
+    await details.click();
+    const response = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/staff/visits"),
+    );
+    release();
+    await response;
+    await expect(details).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("tabpanel", { name: "Patient details", exact: true }),
+    ).toBeVisible();
+    await medical.click();
+    await expect(medical).toHaveAttribute("aria-selected", "true");
+    const error = page
+      .locator(".file-medical-panel")
+      .getByRole("alert")
+      .first();
+    await expect(error).toContainText("Medical data temporarily unavailable");
+    await error.getByRole("button").click();
+    await expect(page.locator(".file-medical-panel")).toContainText("12");
+    expect(f.posts).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
+test("medical section navigation keeps the current data visible until the next section is complete", async ({
+  page,
+}) => {
+  const f = await fixture(page, { nativeTimers: true });
+  f.resources["/staff/records"] = [
+    {
+      ...f.record,
+      id: "diagnosis",
+      kind: "diagnosis",
+      body: { description: "Visible diagnosis" },
+    },
+    {
+      ...f.record,
+      id: "plan",
+      kind: "treatment_plan",
+      body: { treatment: "Ready treatment plan" },
+    },
+  ];
+  let releaseList!: () => void;
+  let releaseDetail!: () => void;
+  const listGate = new Promise<void>((resolve) => {
+    releaseList = resolve;
+  });
+  const detailGate = new Promise<void>((resolve) => {
+    releaseDetail = resolve;
+  });
+  let listStarted = false;
+  let detailStarted = false;
+  await page.route("**/api/v1/staff/records?**", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("kind") === "treatment_plan") {
+      if (query.has("visitId")) {
+        detailStarted = true;
+        await detailGate;
+      } else {
+        listStarted = true;
+        await listGate;
+      }
+    }
+    await route.fulfill({
+      json: {
+        data: f.resources["/staff/records"].filter(
+          (record: any) =>
+            (query.get("kind") || "").split(",").includes(record.kind) &&
+            (!query.has("visitId") || record.visitId === query.get("visitId")),
+        ),
+      },
+    });
+  });
+  try {
+    await select(page);
+    await openMedicalTab(page, "Diagnosis");
+    const panel = page.locator(".file-medical-panel:visible");
+    await expect(panel).toContainText("Visible diagnosis");
+    await page
+      .locator(".patient-file-medical-tabs")
+      .getByRole("tab", { name: "Treatment plan", exact: true })
+      .click();
+    await expect.poll(() => listStarted).toBe(true);
+    expect(await panel.textContent()).toContain("Visible diagnosis");
+    releaseList();
+    await expect.poll(() => detailStarted).toBe(true);
+    expect(await panel.textContent()).toContain("Visible diagnosis");
+    releaseDetail();
+    await expect(panel).toContainText("Ready treatment plan");
+    await expect(panel).not.toContainText("Visible diagnosis");
+    await expect(
+      page
+        .locator(".patient-file-medical-tabs")
+        .getByRole("tab", { selected: true }),
+    ).toHaveText("Treatment plan");
+  } finally {
+    releaseList();
+    releaseDetail();
+  }
+});
+
+test("medical section navigation ignores a superseded delayed section", async ({
+  page,
+}) => {
+  const f = await fixture(page, { nativeTimers: true });
+  f.resources["/staff/records"] = [
+    {
+      ...f.record,
+      id: "diagnosis",
+      kind: "diagnosis",
+      body: { description: "Current diagnosis" },
+    },
+    {
+      ...f.record,
+      id: "plan",
+      kind: "treatment_plan",
+      body: { treatment: "Superseded plan" },
+    },
+    {
+      ...f.record,
+      id: "history",
+      kind: "longitudinal_history",
+      body: { profile: { familyHistory: "Latest selected history" } },
+    },
+  ];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started = false;
+  await page.route("**/api/v1/staff/records?**", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("kind") === "treatment_plan") {
+      started = true;
+      await gate;
+    }
+    await route.fulfill({
+      json: {
+        data: f.resources["/staff/records"].filter(
+          (record: any) =>
+            (query.get("kind") || "").split(",").includes(record.kind) &&
+            (!query.has("visitId") || record.visitId === query.get("visitId")),
+        ),
+      },
+    });
+  });
+  try {
+    await select(page);
+    await openMedicalTab(page, "Diagnosis");
+    const panel = page.locator(".file-medical-panel:visible");
+    await expect(panel).toContainText("Current diagnosis");
+    await page
+      .locator(".patient-file-medical-tabs")
+      .getByRole("tab", { name: "Treatment plan", exact: true })
+      .click();
+    await expect.poll(() => started).toBe(true);
+    // Returning to the displayed section cancels the pending selection.
+    await openMedicalTab(page, "Diagnosis");
+    await expect(page.locator(".file-workspace-layout")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await page
+      .locator(".patient-file-medical-tabs")
+      .getByRole("tab", { name: "Treatment plan", exact: true })
+      .click();
+    await openMedicalTab(page, "Medical history");
+    await expect(panel).toContainText("Latest selected history");
+    const response = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).searchParams.get("kind") === "treatment_plan",
+    );
+    release();
+    await response;
+    await expect(panel).toContainText("Latest selected history");
+    await expect(panel).not.toContainText("Superseded plan");
+    await expect(page.locator(".file-medical-panel")).toHaveCount(1);
+  } finally {
+    release();
+  }
+});
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [1440, 390])
+    test(`${lang} medical visit timeline keeps dates and details in order at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, {
+        lang,
+        theme: width === 390 ? "dark" : "light",
+      });
+      f.resources["/staff/visits"] = [
+        {
+          ...f.visit,
+          id: "older",
+          arrivedAt: "2029-12-01T08:00:00Z",
+          slotAt: "2029-12-01T08:00:00Z",
+        },
+        {
+          ...f.visit,
+          id: "recent",
+          arrivedAt: "2030-01-14T08:00:00Z",
+          slotAt: "2030-01-14T08:00:00Z",
+        },
+      ];
+      f.resources["/staff/records"] = ["older", "recent"].map((visitId) => ({
+        ...f.record,
+        id: `diagnosis-${visitId}`,
+        visitId,
+        kind: "diagnosis",
+        body: { description: `Complete diagnosis ${visitId}` },
+      }));
+      f.resources["/staff/test-orders"] = ["older", "recent"].map(
+        (visitId) => ({
+          id: `test-${visitId}`,
+          patientId: "child",
+          visitId,
+          name: `Laboratory test ${visitId}`,
+          status: "ordered",
+          category: "lab",
+          instructions: `Sample instructions ${visitId}`,
+          createdAt: "2030-01-14T08:00:00Z",
+        }),
+      );
+      await select(page, lang);
+      for (const section of [
+        {
+          name: lang === "ar" ? "التشخيص" : "Diagnosis",
+          text: "Complete diagnosis",
+        },
+        {
+          name: lang === "ar" ? "الفحوصات" : "Tests",
+          text: "Sample instructions",
+        },
+      ]) {
+        await openMedicalTab(page, section.name, lang);
+        const timeline = page.locator(".file-medical-panel").getByRole("list", {
+          name: lang === "ar" ? "التسلسل الزمني للزيارات" : "Visit timeline",
+          exact: true,
+        });
+        await expect(timeline).toBeVisible();
+        const items = timeline.locator(":scope > li");
+        await expect(items).toHaveCount(2);
+        await expect(items.nth(0)).toContainText(`${section.text} recent`);
+        await expect(items.nth(1)).toContainText(`${section.text} older`);
+        await expect(items.nth(0).locator("header time")).toHaveAttribute(
+          "datetime",
+          "2030-01-14T08:00:00Z",
+        );
+        await expect(items.nth(1).locator("header time")).toHaveAttribute(
+          "datetime",
+          "2029-12-01T08:00:00Z",
+        );
+        const layout = await items.evaluateAll((rows) =>
+          rows.map((row) => {
+            const rtl = getComputedStyle(row).direction === "rtl";
+            const box = row.getBoundingClientRect();
+            const card = row.querySelector("article")!.getBoundingClientRect();
+            const dot = getComputedStyle(row, "::after");
+            const rail = getComputedStyle(row, "::before");
+            const dotWidth = parseFloat(dot.width);
+            const dateElement = row.querySelector("header time")!;
+            const date = dateElement.getBoundingClientRect();
+            const dotY =
+              box.top + parseFloat(dot.top) + parseFloat(dot.height) / 2;
+            const x = rtl
+              ? box.right - parseFloat(dot.right) - dotWidth / 2
+              : box.left + parseFloat(dot.left) + dotWidth / 2;
+            return {
+              markerVisible: dot.content !== "none" && dotWidth > 0,
+              markerBesideCard: rtl ? x > card.right : x < card.left,
+              dateOutsideCard:
+                date.bottom <= card.top && !dateElement.closest("article"),
+              dateAlignedWithMarker:
+                Math.abs(dotY - (date.top + date.height / 2)) < 4,
+              connectorVisible:
+                rail.content !== "none" && parseFloat(rail.width) > 0,
+              withinViewport: box.left >= 0 && box.right <= innerWidth,
+            };
+          }),
+        );
+        expect(layout).toEqual([
+          {
+            markerVisible: true,
+            markerBesideCard: true,
+            dateOutsideCard: true,
+            dateAlignedWithMarker: true,
+            connectorVisible: true,
+            withinViewport: true,
+          },
+          {
+            markerVisible: true,
+            markerBesideCard: true,
+            dateOutsideCard: true,
+            dateAlignedWithMarker: true,
+            connectorVisible: false,
+            withinViewport: true,
+          },
+        ]);
+      }
+      await page.screenshot({
+        path: info.outputPath(`visit-timeline-${lang}-${width}.png`),
+        fullPage: true,
+      });
+      expect(f.posts).toEqual([]);
+    });
+
 test("horizontal main tabs retain vertical medical sections and all diagnosis visits", async ({
   page,
 }) => {
@@ -1898,7 +3046,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await openMedicalTab(
         page,
-        ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs",
+        ar ? "القياسات" : "Measurements and vital signs",
         lang,
       );
       const cards = page.locator(".clinical-history-visit");
@@ -2611,7 +3759,9 @@ test("inline visit details retain independent retries pagination and unlinked re
     "Saved visit temporarily unavailable",
   );
   await expect(
-    cards.filter({ hasText: "Preserved unlinked diagnosis" }),
+    page
+      .locator(".clinical-history-timeline-entry")
+      .filter({ hasText: "Preserved unlinked diagnosis" }),
   ).toContainText("Record without a linked visit");
   await closed.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(closed).toContainText("Complete closed diagnosis");
@@ -3477,6 +4627,12 @@ for (const lang of ["ar", "en"] as const)
         Math.max(...filtered.map((frame) => Math.abs(frame.y - filtered[0].y))),
       ).toBeLessThanOrEqual(1);
       const readsBefore = requests;
+      // Keep both rows of the mobile tabs visible before sampling navigation.
+      // Otherwise Playwright scrolls the off-screen details tab into view.
+      await page.evaluate(() => {
+        const tabs = document.querySelector(".patient-file-tabs")!;
+        scrollTo(0, scrollY + tabs.getBoundingClientRect().top - 100);
+      });
       await startLayoutSampling(page, samples);
       await detailsTab.click();
       await expect(page.locator(".file-details-layout")).toBeVisible();
@@ -3871,7 +5027,11 @@ test("visits list combines bookings and direct visits and opens the selected det
       .getByRole("rowheader", { name: "Visit status", exact: true })
       .locator("xpath=following-sibling::td[1]"),
   ).toHaveText("Closed");
-  await expect(page.locator(".file-timeline")).toContainText("Booking");
+  const booking = page.locator(
+    '.file-timeline-entry[data-kind="appointment"][data-appointment-id="future"]',
+  );
+  await expect(booking).toHaveCount(1);
+  await expect(booking).toContainText("Scheduled");
   await page
     .locator('[data-visit-id="direct"]')
     .getByRole("button", { name: "Visit details", exact: true })
@@ -4050,7 +5210,7 @@ test("test history resolves visit metadata outside the first visit page", async 
     "Older visit test",
   );
   const caption = page.locator(
-    '.clinical-history-visit[data-visit-id="old-test-visit"] .clinical-history-date',
+    '.clinical-history-timeline-entry[data-visit-id="old-test-visit"] .clinical-history-date',
   );
   await expect(caption).toContainText("01/12/2029");
   await expect(caption).not.toContainText("old-test-visit");
@@ -4724,7 +5884,7 @@ test("selecting an older visit replaces its records and closes the previous reco
   await page
     .getByRole("button", {
       name: "View visit 01/12/2029",
-      exact: true,
+      exact: false,
     })
     .click();
   await expect(
@@ -4791,7 +5951,7 @@ test("an older selected visit keeps its timeline and selected row after tabs and
   await page
     .getByRole("button", {
       name: "View visit 01/12/2029",
-      exact: true,
+      exact: false,
     })
     .click();
   const timeline = page.getByRole("region", {
@@ -5519,7 +6679,7 @@ for (const { width, lang, theme } of [
             name: lang === "ar" ? "زيارات المريض" : "Patient visits",
             exact: true,
           }),
-        ).toBeVisible();
+        ).toHaveCount(0);
         await expect(panel.locator("[data-booking-order]")).toHaveText("3");
       }
       if (id === "results") {

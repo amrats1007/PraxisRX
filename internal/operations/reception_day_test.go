@@ -464,12 +464,13 @@ func TestReceptionDayFractionalBoundaryAndSkippedMidnight(t *testing.T) {
 		t.Fatal(data)
 	}
 }
-func TestMultipleStaffFutureAppointmentsMayOverlap(t *testing.T) {
+func TestDifferentPatientsStaffFutureAppointmentsMayOverlap(t *testing.T) {
 	h := setup(t)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC) }
 	booking(t, h, "p", "2026-10-13T13:00:00+03:00", "first")
-	booking(t, h, "p", "2026-10-14T13:00:00+03:00", "second")
-	code, out := h.call("staff", "POST", "appointments", `{"patientId":"p","startAt":"2026-10-14T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "overlap")
+	booking(t, h, "q", "2026-10-14T13:00:00+03:00", "second")
+	patient := bookingPatient(t, h, "overlapping-future")
+	code, out := h.call("staff", "POST", "appointments", fmt.Sprintf(`{"patientId":%q,"startAt":"2026-10-14T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, patient), "overlap")
 	if code != 200 {
 		t.Fatal(code, out)
 	}

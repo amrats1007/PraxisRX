@@ -164,7 +164,6 @@ export function notificationTitle(
     patient: ["تحديث ملف مريض", "Patient updated"],
     child: ["طلب تسجيل مريض", "Patient registration request"],
     binding: ["تحديث ربط ولي الأمر", "Guardian binding updated"],
-    stock: ["تحديث المخزون", "Inventory updated"],
     backup: ["تحديث النسخ الاحتياطي", "Backup updated"],
   };
   return (specific[event.action] ||

@@ -131,31 +131,69 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 		return core.E("invalid_observations", 400)
 	}
 	for key, m := range values {
-		if !req(key) || key == "chiefComplaint" || len(m.Unit) > 40 || !req(m.MeasuredAt) || !measurements.Primitive(m.Value) || len(m.LinkedValues) > 30 {
-			return core.E("invalid_observations", 400)
+		reject := func(code, reason string) error {
+			return core.WithDetails(core.E(code, 400), measurementDetails(intakeField{Key: key}, reason))
+		}
+		if !req(key) || key == "chiefComplaint" {
+			return reject("invalid_observations", "unknown_field")
+		}
+		if len(m.Unit) > 40 {
+			return reject("invalid_observations", "unit_length")
+		}
+		if !req(m.MeasuredAt) {
+			return reject("invalid_observations", "time")
+		}
+		if !measurements.Primitive(m.Value) {
+			return reject("invalid_observations", "value")
+		}
+		if len(m.LinkedValues) > 30 {
+			return reject("invalid_observations", "linked_limit")
 		}
 		for linkedKey, value := range m.LinkedValues {
 			if !req(linkedKey) || !measurements.Primitive(value) {
-				return core.E("invalid_observations", 400)
+				details := measurementDetails(intakeField{Key: key}, "value")
+				details.LinkedFieldKey = linkedKey
+				return core.WithDetails(core.E("invalid_observations", 400), details)
 			}
 		}
 		value, numeric := measurements.Number(m.Value)
 		at, err := timeValue(m.MeasuredAt)
 		if err != nil || at.After(s.e.Now()) {
-			return core.E("invalid_measurement_time", 400)
+			return reject("invalid_measurement_time", "time")
 		}
 		switch key {
 		case "weight":
-			if !numeric || m.Unit != "kg" || value <= 0 || value > 300 {
-				return core.E("invalid_weight", 400)
+			if !numeric {
+				return reject("invalid_weight", "number")
+			}
+			if m.Unit != "kg" {
+				return measurementUnitError("invalid_weight", key, "kg", m.Unit)
+			}
+			if value <= 0 || value > 300 {
+				return reject("invalid_weight", "range")
 			}
 		case "height":
-			if !numeric || m.Unit != "cm" || value <= 0 || value > 250 || (m.Posture != "standing" && m.Posture != "recumbent") {
-				return core.E("invalid_height", 400)
+			if !numeric {
+				return reject("invalid_height", "number")
+			}
+			if m.Unit != "cm" {
+				return measurementUnitError("invalid_height", key, "cm", m.Unit)
+			}
+			if value <= 0 || value > 250 {
+				return reject("invalid_height", "range")
+			}
+			if m.Posture != "standing" && m.Posture != "recumbent" {
+				return reject("invalid_height", "posture")
 			}
 		case "temperature":
-			if !numeric || m.Unit != "°C" || value < 25 || value > 45 {
-				return core.E("invalid_temperature", 400)
+			if !numeric {
+				return reject("invalid_temperature", "number")
+			}
+			if m.Unit != "°C" {
+				return measurementUnitError("invalid_temperature", key, "°C", m.Unit)
+			}
+			if value < 25 || value > 45 {
+				return reject("invalid_temperature", "range")
 			}
 		}
 	}

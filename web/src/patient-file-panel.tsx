@@ -9,8 +9,8 @@ export function PatientFilePanel({
   className = "",
   children,
 }: {
-  title: ReactNode;
-  icon: LucideIcon;
+  title?: ReactNode;
+  icon?: LucideIcon;
   aside?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -19,10 +19,14 @@ export function PatientFilePanel({
     <Card
       className={`file-panel file-section ${className}`}
       title={
-        <>
-          <Icon size={20} aria-hidden="true" />
-          {title}
-        </>
+        title && Icon ? (
+          <>
+            <Icon size={20} aria-hidden="true" />
+            {title}
+          </>
+        ) : (
+          title
+        )
       }
       aside={aside}
     >

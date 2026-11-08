@@ -1,12 +1,64 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 	"strings"
 
 	"github.com/misktech/praxisrx/internal/core"
 )
+
+type accountProfileInput struct {
+	Name   string  `json:"name,omitempty"`
+	NameAr *string `json:"nameAr,omitempty"`
+	NameEn *string `json:"nameEn,omitempty"`
+	Phone  string  `json:"phone"`
+	Email  *string `json:"email,omitempty"`
+}
+
+func (b *accountProfileInput) normalize() error {
+	b.Name = strings.TrimSpace(b.Name)
+	b.Phone = strings.TrimSpace(b.Phone)
+	if b.NameAr != nil {
+		name := strings.TrimSpace(*b.NameAr)
+		if b.Name != "" && b.Name != name {
+			return core.E("invalid_input", 400)
+		}
+		b.Name = name
+		*b.NameAr = name
+	}
+	if b.NameEn != nil {
+		*b.NameEn = strings.TrimSpace(*b.NameEn)
+		if len(*b.NameEn) > 1000 {
+			return core.E("invalid_input", 400)
+		}
+	}
+	if b.Email != nil {
+		*b.Email = strings.TrimSpace(*b.Email)
+		if *b.Email != "" && !validEmail(*b.Email) {
+			return core.E("invalid_input", 400)
+		}
+	}
+	if b.Name == "" || !validPhone(b.Phone) {
+		return core.E("invalid_input", 400)
+	}
+	return nil
+}
+
+type accountProfileReader interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func readAccountProfile(ctx context.Context, reader accountProfileReader, id string, guardian bool) (map[string]any, error) {
+	var username, name, nameEn, phone, email, address string
+	err := reader.QueryRowContext(ctx, "SELECT username,name,name_en,phone,email,address FROM users WHERE id=?", id).Scan(&username, &name, &nameEn, &phone, &email, &address)
+	profile := map[string]any{"id": id, "username": username, "name": name, "nameAr": name, "nameEn": nameEn, "phone": phone, "email": email}
+	if guardian {
+		profile["address"] = address
+	}
+	return profile, err
+}
 
 // A staff member can maintain their own contact details without account-
 // administration grants. The account identity always comes from the session.
@@ -23,23 +75,17 @@ func (s *Service) staffAccountProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		var username, name, phone, email string
-		err = s.e.DB.QueryRowContext(r.Context(), "SELECT username,name,phone,email FROM users WHERE id=? AND portal='staff'", a.ID).Scan(&username, &name, &phone, &email)
-		core.Handle(w, r, map[string]any{"id": a.ID, "username": username, "name": name, "phone": phone, "email": email}, err)
+		profile, err := readAccountProfile(r.Context(), s.e.DB, a.ID, false)
+		core.Handle(w, r, profile, err)
 		return
 	}
-	var b struct {
-		Name  string `json:"name"`
-		Phone string `json:"phone"`
-	}
+	var b accountProfileInput
 	if err = core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	b.Name = strings.TrimSpace(b.Name)
-	b.Phone = strings.TrimSpace(b.Phone)
-	if b.Name == "" || !validPhone(b.Phone) {
-		core.Fail(w, r, core.E("invalid_input", 400))
+	if err = b.normalize(); err != nil {
+		core.Fail(w, r, err)
 		return
 	}
 	cookie, _ := r.Cookie(cookieName("staff"))
@@ -57,8 +103,11 @@ func (s *Service) staffAccountProfile(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE users SET name=?,phone=? WHERE id=? AND portal='staff'", b.Name, b.Phone, a.ID)
-		return b, err
+		_, err = tx.ExecContext(ctx, "UPDATE users SET name=?,name_en=COALESCE(?,name_en),phone=?,email=COALESCE(?,email) WHERE id=? AND portal='staff'", b.Name, b.NameEn, b.Phone, b.Email, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		return readAccountProfile(ctx, tx, a.ID, false)
 	})
 	core.Handle(w, r, result, err)
 }

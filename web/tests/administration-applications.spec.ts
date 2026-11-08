@@ -11,10 +11,8 @@ const applicationIds = [
   "visit-types",
   "registration-sources",
   "payment-methods",
-  "daily-capacity",
-  "portal-capacity",
+  "booking-capacity",
   "team",
-  "administrators",
   "roles",
   "security",
   "vitals",
@@ -43,12 +41,12 @@ const applicationChildren: Record<string, string[]> = {
   hours: [
     "Home",
     "Automatic visit closure",
-    "Booking days and hours",
+    "Working hours",
     "Clinic holidays",
   ],
   clinic: ["Home", "Clinic identity", "Clinic services", "Address & delivery"],
   team: ["Home", "Accounts & access", "New account"],
-  administrators: ["Home", "Accounts & access", "New account"],
+  "booking-capacity": ["Home", "Daily capacity", "Guardian portal booking"],
   vitals: ["Home", "Complaint", "Measurements & vital signs"],
   policies: ["Home", "Policy versions", "New policy version"],
 };
@@ -57,7 +55,7 @@ const applicationSectionIds: Record<string, string[]> = {
   clinic: ["identity", "services", "contact"],
   hours: ["workday", "booking-hours", "holidays"],
   team: ["accounts", "new"],
-  administrators: ["accounts", "new"],
+  "booking-capacity": ["daily", "portal"],
   vitals: ["complaint", "measurements"],
   policies: ["versions", "new"],
 };
@@ -127,17 +125,20 @@ const schedule = {
   retainedScheduleExtension: { mode: "keep schedule extension" },
 };
 
-type Request = { path: string; method: string; body?: any };
+type Request = { path: string; method: string; body?: any; scope?: string };
 
 async function administration(
   page: Page,
   options: {
     permissions?: string[];
+    levels?: Record<string, number>;
+    scopesConfigured?: boolean;
     role?: "doctor" | "assistant" | "admin";
     lang?: "ar" | "en";
     path?: string;
     medicationCatalog?: boolean;
     lockControls?: boolean;
+    closedMedicine?: boolean;
     vitalsCatalog?: boolean;
   } = {},
 ) {
@@ -210,6 +211,15 @@ async function administration(
     settings._versions.vitals = 7;
   }
   const lockStates = new Map<string, { closed: boolean; version: number }>();
+  if (options.closedMedicine)
+    lockStates.set(
+      JSON.stringify([
+        "setting-item",
+        "clinicalMasterData",
+        "medications/medicine-a",
+      ]),
+      { closed: true, version: 1 },
+    );
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   await page.addInitScript(
     (lang) => localStorage.setItem("praxisrx-language", lang),
@@ -220,7 +230,12 @@ async function administration(
     const path = new URL(request.url()).pathname;
     const method = request.method();
     const body = request.postData() ? request.postDataJSON() : undefined;
-    requests.push({ path, method, body });
+    requests.push({
+      path,
+      method,
+      body,
+      scope: request.headers()["x-praxisrx-application"],
+    });
     let data: unknown = [];
     if (path.endsWith("/data-access")) {
       const target =
@@ -257,6 +272,10 @@ async function administration(
           portal: "staff",
           workspaceRole: options.role || "admin",
           permissions: options.permissions || ["*"],
+          ...(options.levels ? { applicationLevels: options.levels } : {}),
+          ...(options.scopesConfigured
+            ? { applicationScopesConfigured: true, applicationScopes: {} }
+            : {}),
           mustChangePassword: false,
         },
         csrf: "synthetic-csrf",
@@ -356,6 +375,57 @@ async function administration(
 
 function cards(page: Page) {
   return page.locator(".administration-tool[data-application-id]");
+}
+
+async function expectBreadcrumbAboveHeading(page: Page) {
+  const header = page.locator(".administration-app-header");
+  const breadcrumb = header.locator(".administration-app-breadcrumb");
+  const heading = header.locator(".administration-app-title");
+  await expect(breadcrumb).toBeVisible();
+  await expect(heading).toBeVisible();
+  await expect(header.locator(":scope > :first-child")).toHaveClass(
+    "administration-app-breadcrumb",
+  );
+  const breadcrumbBox = (await breadcrumb.boundingBox())!;
+  const headingBox = (await heading.boundingBox())!;
+  expect(breadcrumbBox.y + breadcrumbBox.height).toBeLessThanOrEqual(
+    headingBox.y,
+  );
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} working hours uses the section title without a repeated editor heading`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const label = ar ? "مواعيد العمل" : "Working hours";
+    await administration(page, { lang, path: "/staff/admin/hours" });
+    await expect(
+      page.locator(".administration-sections-grid .administration-tool strong"),
+    ).toContainText([label]);
+    await page
+      .locator(".administration-app-navigation")
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/hours\?section=booking-hours$/);
+    const content = page.locator(".administration-app-content");
+    await expect(
+      page
+        .locator(".administration-app-breadcrumb")
+        .locator('[aria-current="page"]'),
+    ).toHaveText(label);
+    await expect(content.locator(".admin-section-heading")).toHaveCount(0);
+    await expect(content.locator(".clinic-hours-row")).toHaveCount(7);
+    await expect(content.locator('input[type="checkbox"]')).toHaveCount(7);
+    await expect(content.locator('input[type="time"]')).toHaveCount(14);
+    await expect(
+      content.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+    ).toBeEnabled();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 950 });
+      await expectBreadcrumbAboveHeading(page);
+    }
+  });
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -583,6 +653,7 @@ for (const lang of ["ar", "en"] as const) {
       path: "/staff/admin/medications",
       medicationCatalog: true,
       lockControls: true,
+      closedMedicine: true,
     });
     const card = page.locator(".medication-settings");
     const actions = card.locator(".medication-form-actions");
@@ -595,28 +666,25 @@ for (const lang of ["ar", "en"] as const) {
       name: ar ? "إغلاق كل إعدادات الأدوية" : "Close all medication settings",
       exact: true,
     });
-    const closeItem = itemActions.getByRole("button", {
-      name: ar ? "إغلاق دواء الاختبار" : "Close Test medicine",
+    const reopenItem = itemActions.getByRole("button", {
+      name: ar ? "فتح دواء الاختبار" : "Reopen Test medicine",
       exact: true,
     });
     await expect(closeAll).toBeEnabled();
-    await expect(closeItem).toBeEnabled();
+    await expect(reopenItem).toBeEnabled();
+    await expect(
+      card.getByRole("textbox", {
+        name: ar ? "الاسم بالعربية" : "Arabic name",
+        exact: true,
+      }),
+    ).toBeDisabled();
     await expect(
       card.getByText(ar ? "كل إعدادات الأدوية" : "all medication settings", {
         exact: true,
       }),
     ).not.toBeVisible();
-    const editBox = (await edit.boundingBox())!;
-    const closeBox = (await closeAll.boundingBox())!;
-    expect(Math.abs(editBox.y - closeBox.y)).toBeLessThan(2);
-    expect(ar ? editBox.x > closeBox.x : editBox.x < closeBox.x).toBe(true);
-    await closeItem.click();
-    await expect(
-      itemActions.getByRole("button", {
-        name: ar ? "فتح دواء الاختبار" : "Reopen Test medicine",
-        exact: true,
-      }),
-    ).toBeEnabled();
+    await reopenItem.click();
+    await expect(edit).toBeEnabled();
     expect(
       f.requests
         .filter((r) => r.path.endsWith("/data-access") && r.method === "POST")
@@ -624,15 +692,13 @@ for (const lang of ["ar", "en"] as const) {
     ).toMatchObject({
       resourceType: "setting-item",
       itemKey: "medications/medicine-a",
-      closed: true,
+      version: 1,
+      closed: false,
     });
-    await itemActions
-      .getByRole("button", {
-        name: ar ? "فتح دواء الاختبار" : "Reopen Test medicine",
-        exact: true,
-      })
-      .click();
-    await expect(edit).toBeEnabled();
+    const editBox = (await edit.boundingBox())!;
+    const closeBox = (await closeAll.boundingBox())!;
+    expect(Math.abs(editBox.y - closeBox.y)).toBeLessThan(2);
+    expect(ar ? editBox.x > closeBox.x : editBox.x < closeBox.x).toBe(true);
     await closeAll.click();
     const catalogWrite = f.requests
       .filter((r) => r.path.endsWith("/data-access") && r.method === "POST")
@@ -796,17 +862,17 @@ for (const scenario of [
     );
   });
 
-test("the authorized administration directory contains exactly 30 applications in six groups", async ({
+test("the authorized administration directory contains exactly 29 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(29);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(30);
+  expect(new Set(ids).size).toBe(29);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration workspace",
@@ -830,13 +896,13 @@ test("directory search filters applications and clearing it restores the full di
     exact: true,
   });
   await search.fill("portal");
-  await expect(application(page, "portal-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(30);
+  await expect(application(page, "booking-capacity")).toBeVisible();
+  expect(await cards(page).count()).toBeLessThan(29);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(29);
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -870,12 +936,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(29);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(29);
   });
 }
 
@@ -884,11 +950,16 @@ test("every directory card opens its own canonical application", async ({
 }) => {
   test.setTimeout(120000);
   await administration(page);
-  for (const id of applicationIds) {
+  const directoryIds = await cards(page).evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute("data-application-id")!),
+  );
+  expect(directoryIds.length).toBeGreaterThan(0);
+  for (const id of directoryIds) {
     const title = await application(page, id).locator("strong").innerText();
     await application(page, id).click();
     await expect(page).toHaveURL(new RegExp(`/staff/admin/${id}$`));
     await expect(page.locator(".administration-app-header")).toBeVisible();
+    await expectBreadcrumbAboveHeading(page);
     await expect(
       page.locator(".administration-app-header").getByRole("heading", {
         name: title,
@@ -907,7 +978,7 @@ test("every directory card opens its own canonical application", async ({
     } else await expect(navigation).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(directoryIds.length);
   }
 });
 
@@ -941,12 +1012,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(29);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(29);
   });
 }
 
@@ -985,7 +1056,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(29);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -1036,6 +1107,181 @@ test("a contact-only clinic save retains identity, services and hidden extension
   );
 });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} merged booking capacity saves each section and preserves the other limits`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    const ar = lang === "ar";
+    const { requests, settings } = await administration(page, {
+      lang,
+      levels: { "daily-capacity": 5, "portal-capacity": 5 },
+      scopesConfigured: true,
+    });
+    await expect(application(page, "daily-capacity")).toHaveCount(0);
+    await expect(application(page, "portal-capacity")).toHaveCount(0);
+    await application(page, "booking-capacity").click();
+    const navigation = page.locator(".administration-app-navigation");
+    await navigation
+      .getByRole("button", {
+        name: ar ? "السعة اليومية" : "Daily capacity",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await page
+      .getByRole("spinbutton", {
+        name: ar
+          ? "الحد اليومي للزيارات العادية يوم الأحد"
+          : "Sunday daily normal limit",
+        exact: true,
+      })
+      .fill("14");
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(() => requests.filter((request) => request.method === "PUT").length)
+      .toBe(1);
+    expect(settings.schedule).toEqual({
+      ...schedule,
+      dailyLimits: [
+        { ...schedule.dailyLimits[0], normal: 14 },
+        schedule.dailyLimits[1],
+      ],
+    });
+    await navigation
+      .getByRole("button", {
+        name: ar ? "حجز بوابة ولي الأمر" : "Guardian portal booking",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await page
+      .getByRole("spinbutton", {
+        name: ar
+          ? "الحد اليومي لجميع حجوزات البوابة"
+          : "Daily limit for all portal bookings",
+        exact: true,
+      })
+      .fill("0");
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(() => requests.filter((request) => request.method === "PUT").length)
+      .toBe(2);
+    expect(
+      requests
+        .filter((request) => request.method === "PUT")
+        .map((request) => request.scope),
+    ).toEqual([
+      "administration/daily-capacity",
+      "administration/portal-capacity",
+    ]);
+    expect(settings.schedule).toEqual({
+      ...schedule,
+      dailyLimits: [
+        { ...schedule.dailyLimits[0], normal: 14 },
+        schedule.dailyLimits[1],
+      ],
+      portalLimits: { ...schedule.portalLimits, daily: 0 },
+    });
+    await page.reload();
+    await expect(
+      page.getByRole("spinbutton", {
+        name: ar
+          ? "الحد اليومي لجميع حجوزات البوابة"
+          : "Daily limit for all portal bookings",
+        exact: true,
+      }),
+    ).toHaveValue("0");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 950 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+    }
+    await navigation
+      .getByRole("button", {
+        name: ar ? "السعة اليومية" : "Daily capacity",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole("spinbutton", {
+        name: ar
+          ? "الحد اليومي للزيارات العادية يوم الأحد"
+          : "Sunday daily normal limit",
+        exact: true,
+      }),
+    ).toHaveValue("14");
+  });
+
+for (const scenario of [
+  {
+    allowed: "daily",
+    denied: "portal",
+    levels: { "daily-capacity": 1, "portal-capacity": 0 },
+    label: "Daily capacity",
+    editor: ".daily-capacity-settings",
+  },
+  {
+    allowed: "portal",
+    denied: "daily",
+    levels: { "daily-capacity": 0, "portal-capacity": 3 },
+    label: "Guardian portal booking",
+    editor: ".portal-capacity-editor",
+  },
+])
+  test(`merged booking capacity keeps ${scenario.allowed} access independent from the denied section`, async ({
+    page,
+  }) => {
+    const { requests } = await administration(page, {
+      levels: scenario.levels,
+      path: `/staff/admin/booking-capacity?section=${scenario.denied}`,
+    });
+    await expect(page.locator(".administration-app-header")).toBeVisible();
+    await expect(page.locator(scenario.editor)).toHaveCount(0);
+    expect(
+      requests.some((request) => request.path.endsWith("/staff/settings")),
+    ).toBe(false);
+    const navigation = page.locator(".administration-app-navigation");
+    await expect(navigation.getByRole("button")).toHaveCount(2);
+    await navigation
+      .getByRole("button", { name: scenario.label, exact: true })
+      .click();
+    await expect(page.locator(scenario.editor)).toBeVisible();
+    const edit = page.getByRole("button", { name: "Edit", exact: true });
+    if (scenario.allowed === "daily") await expect(edit).toBeDisabled();
+    else {
+      await expect(edit).toBeEnabled();
+      await edit.click();
+      await page
+        .getByRole("spinbutton", {
+          name: "Daily limit for all portal bookings",
+          exact: true,
+        })
+        .fill("4");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect
+        .poll(
+          () => requests.filter((request) => request.method === "PUT").length,
+        )
+        .toBe(1);
+      expect(
+        requests.find((request) => request.method === "PUT")!.body.value
+          .dailyLimits,
+      ).toEqual(schedule.dailyLimits);
+    }
+  });
+
 test("daily-capacity saves preserve working hours, visit types and portal limits", async ({
   page,
 }) => {
@@ -1043,6 +1289,9 @@ test("daily-capacity saves preserve working hours, visit types and portal limits
     permissions: ["settings.manage"],
     path: "/staff/admin/daily-capacity",
   });
+  await expect(page).toHaveURL(
+    /\/staff\/admin\/booking-capacity\?section=daily$/,
+  );
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "Sunday daily normal limit", exact: true })
@@ -1074,6 +1323,9 @@ test("portal-capacity saves preserve daily limits, visit types and weekly hours"
     permissions: ["settings.manage"],
     path: "/staff/admin/portal-capacity",
   });
+  await expect(page).toHaveURL(
+    /\/staff\/admin\/booking-capacity\?section=portal$/,
+  );
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("spinbutton", {
@@ -1097,15 +1349,15 @@ test("portal-capacity saves preserve daily limits, visit types and weekly hours"
   });
 });
 
-test("users-only access exposes team and administrators without requesting clinic settings", async ({
+test("users-only access exposes a merged team application without requesting clinic settings", async ({
   page,
 }) => {
   const { requests } = await administration(page, {
     permissions: ["users.manage"],
   });
-  await expect(cards(page)).toHaveCount(3);
+  await expect(cards(page)).toHaveCount(2);
   await expect(application(page, "team")).toBeVisible();
-  await expect(application(page, "administrators")).toBeVisible();
+  await expect(application(page, "administrators")).toHaveCount(0);
   await application(page, "team").click();
   await expect(page).toHaveURL(/\/staff\/admin\/team$/);
   const sections = page.getByRole("navigation", { name: / sections$/ });
@@ -1121,19 +1373,20 @@ test("users-only access exposes team and administrators without requesting clini
   ).toBeVisible();
   await expect(
     page.getByText("Synthetic administrator account", { exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await page.reload();
   await expect(page.locator(".administration-app-header")).toBeVisible();
   expect(
     requests.some((request) => /\/staff\/settings(?:\/|$)/.test(request.path)),
   ).toBe(false);
   await page.goto("/staff/admin/administrators?section=accounts");
+  await expect(page).toHaveURL(/\/staff\/admin\/team\?section=accounts$/);
   await expect(
     page.getByText("Synthetic administrator account", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Synthetic doctor account", { exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   expect(
     requests.some((request) => /\/staff\/settings(?:\/|$)/.test(request.path)),
   ).toBe(false);
@@ -1258,7 +1511,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(29);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&

@@ -1,17 +1,20 @@
 import { test, expect } from "@playwright/test";
 import {
   administrationApplications,
-  administrationApplicationPermissionId,
+  administrationApplicationPermissionIds,
 } from "../src/administration-model";
 import { systemRolePermissionGroups } from "../src/system-role-permission-groups";
 import definitions from "../../internal/core/application_manifest.json" with { type: "json" };
 
 test("frontend administration registry matches the backend role catalog", () => {
   expect(
-    definitions
-      .filter((app) => app.administrationId)
-      .map((app) => app.administrationId)
-      .sort(),
+    [
+      ...new Set(
+        definitions
+          .filter((app) => app.administrationId)
+          .map((app) => app.administrationId),
+      ),
+    ].sort(),
   ).toEqual(administrationApplications.map((app) => app.id).sort());
 });
 
@@ -36,11 +39,13 @@ test("role management derives administration choices from the actual application
       ?.permissions.map((permission) => permission.id),
   ).toEqual(["clinic"]);
   const allGroups = systemRolePermissionGroups(
-    administrationApplications.map((app) => ({
-      id: administrationApplicationPermissionId(app.id),
-      nameAr: app.title[0],
-      nameEn: app.title[1],
-    })),
+    administrationApplications.flatMap((app) =>
+      administrationApplicationPermissionIds(app.id).map((id) => ({
+        id,
+        nameAr: app.title[0],
+        nameEn: app.title[1],
+      })),
+    ),
     { ar: false, applicationTitle: (id) => id },
   );
   expect(
@@ -50,7 +55,7 @@ test("role management derives administration choices from the actual application
       .sort(),
   ).toEqual(
     administrationApplications
-      .map((app) => administrationApplicationPermissionId(app.id))
+      .flatMap((app) => administrationApplicationPermissionIds(app.id))
       .sort(),
   );
 });

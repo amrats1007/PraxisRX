@@ -301,9 +301,27 @@ export function PaymentMethodsSettings({
           className="wide payment-methods-list administration-settings-collection"
           title={ar ? "طرق الدفع المتاحة" : "Available payment methods"}
           description={
-            ar
-              ? "أضف الطرق الرئيسية والطرق الفرعية الاختيارية. تعطيل طريقة يُخفيها من الاختيارات الجديدة ويحتفظ بها في الزيارات السابقة."
-              : "Manage main methods and optional submethods. Disabled choices remain on existing visits and are hidden from new selections."
+            ar ? (
+              <>
+                {"أضف الطرق الرئيسية والطرق الفرعية الاختيارية."}
+                <br />
+                {
+                  "تعطيل طريقة يُخفيها من الاختيارات الجديدة ويحتفظ بها في الزيارات السابقة."
+                }
+                <br />
+                {"غير مدفوع خيار ثابت ومتاح دائمًا."}
+              </>
+            ) : (
+              <>
+                {"Manage main methods and optional submethods."}
+                <br />
+                {
+                  "Disabled choices remain on existing visits and are hidden from new selections."
+                }
+                <br />
+                {"Unpaid is a fixed choice and is always available."}
+              </>
+            )
           }
         >
           {draft.methods.map((method, index) => (
@@ -373,11 +391,6 @@ export function PaymentMethodsSettings({
             {ar ? "إضافة طريقة دفع" : "Add method"}
           </button>
         </div>
-        <p className="wide muted payment-methods-unpaid">
-          {ar
-            ? "غير مدفوع خيار ثابت ومتاح دائمًا."
-            : "Unpaid is a fixed choice and is always available."}
-        </p>
       </CommandForm>
     </Card>
   );

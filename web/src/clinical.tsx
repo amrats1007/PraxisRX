@@ -145,25 +145,29 @@ export function Results() {
 export function Clinical({
   guardian = false,
   clinic,
+  hidden = false,
 }: {
   guardian?: boolean;
   clinic: Row;
+  hidden?: boolean;
 }) {
   const doctor = useActiveWorkspaceRole() === "doctor" && !guardian;
   return doctor ? (
     <ResourceTransitionBoundary>
-      <ClinicalWorkspace guardian={guardian} clinic={clinic} />
+      <ClinicalWorkspace guardian={guardian} clinic={clinic} hidden={hidden} />
     </ResourceTransitionBoundary>
   ) : (
-    <ClinicalWorkspace guardian={guardian} clinic={clinic} />
+    <ClinicalWorkspace guardian={guardian} clinic={clinic} hidden={hidden} />
   );
 }
 function ClinicalWorkspace({
   guardian,
   clinic,
+  hidden,
 }: {
   guardian: boolean;
   clinic: Row;
+  hidden: boolean;
 }) {
   const {
     t,
@@ -282,7 +286,7 @@ function ClinicalWorkspace({
     const active = nav?.querySelector<HTMLButtonElement>(
       '[aria-pressed="true"]',
     );
-    if (guardian || !nav || !active) return;
+    if (hidden || guardian || !nav || !active) return;
     const rail = nav.getBoundingClientRect();
     const selected = active.getBoundingClientRect();
     const offset =
@@ -292,7 +296,7 @@ function ClinicalWorkspace({
           ? selected.right - rail.right
           : 0;
     if (offset) nav.scrollBy({ left: offset, behavior: "instant" });
-  }, [guardian, patientId, availableTabs.join("|"), tab]);
+  }, [hidden, guardian, patientId, availableTabs.join("|"), tab]);
   useEffect(() => {
     // Explicit workflow selection takes precedence over live dashboard context.
     // The doctor's default selection comes from the displayed room list below.
@@ -654,6 +658,8 @@ function ClinicalWorkspace({
     >
       <div
         className={`clinical-workspace${guardian ? " guardian-records" : ""}`}
+        hidden={hidden}
+        style={hidden ? { display: "none" } : undefined}
         onChange={() => setDraftRevision((revision) => revision + 1)}
       >
         {doctor && (

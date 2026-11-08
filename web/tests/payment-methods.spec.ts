@@ -253,9 +253,7 @@ test("delete permission can remove saved definitions while unpaid remains fixed"
     .getByRole("button", { name: "Delete method", exact: true })
     .click();
   await expect(
-    page.getByText("Unpaid is a fixed choice and is always available.", {
-      exact: true,
-    }),
+    page.getByText("Unpaid is a fixed choice and is always available."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);

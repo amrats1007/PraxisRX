@@ -18,7 +18,9 @@ func TestClientDiagnosticLogPreservesNestedNetworkFailureAndQuotedPath(t *testin
 	const raw = "Windows network operation failed: New-NetIPAddress : تعذّر تنفيذ طلب CIM.\r\n    + FullyQualifiedErrorId : Windows System Error 87,New-NetIPAddress\r\n: exit status 1\nWindows network operation failed: Selected adapter must have one identifiable network profile: exit status 1"
 	for _, language := range []string{"ar", "en"} {
 		t.Run(language, func(t *testing.T) {
-			directory := t.TempDir()
+			// Windows accepts slash-form directories; the diagnostic must expose
+			// the same native path in both display languages.
+			directory := filepath.ToSlash(t.TempDir())
 			details := clientDiagnosticWithLogAt(language, errors.New(raw), directory)
 			files, err := os.ReadDir(directory)
 			if err != nil || len(files) != 1 {

@@ -882,12 +882,12 @@ function HolidayPreview() {
     <Card
       className="clinic-holiday-preview"
       title={ar ? "معاينة اليوم" : "Day preview"}
-    >
-      <p className="muted holiday-preview-intro">
-        {ar
+      subtitle={
+        ar
           ? "تعرض المعاينة الإعدادات المحفوظة. احفظ تعديلاتك لتظهر هنا."
-          : "The preview uses saved settings. Save your changes to include them here."}
-      </p>
+          : "The preview uses saved settings. Save your changes to include them here."
+      }
+    >
       <label className="field holiday-preview-date">
         <span>{ar ? "تاريخ المعاينة" : "Preview date"}</span>
         <input

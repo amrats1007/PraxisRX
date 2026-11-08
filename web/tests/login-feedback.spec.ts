@@ -165,7 +165,7 @@ for (const lang of ["ar", "en"] as const)
       await form.locator('[type="submit"]').click();
       await expect(page.getByRole("alert")).toHaveText(failure);
       await expect(form).toBeVisible();
-      await expect(page.locator(".toast button")).toHaveCount(0);
+      await expect(page.locator(".toast button")).toHaveCount(1);
       await expect(page.locator(".toast")).toHaveCount(0, { timeout: 10000 });
 
       await form.locator('[name="password"]').fill("Synthetic password 123");

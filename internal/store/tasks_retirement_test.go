@@ -60,10 +60,6 @@ func taskRetirementFixture(t *testing.T) (string, *sql.DB) {
 		`INSERT INTO task_booking_history(id,task_id,appointment_id,source_snapshot) VALUES('history','historic-task','task-origin','{"recordId":"r"}')`,
 		`INSERT INTO settings(key,value,version,updated_at) VALUES('taskRules','[{"recordKind":"note","taskKind":"check","title":"Old rule","enabled":true}]',4,'old'),('schedule','{"visitTypes":[]}',7,'old')`,
 		`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('tasks',1,3,'staff','old'),('task-rules',1,4,'staff','old'),('appointments',0,2,'staff','old')`,
-		`INSERT INTO stock_products(id,name,unit,units_per_container,created_at) VALUES('product','Vaccine','dose',10,'old')`,
-		`INSERT INTO stock_lots(id,product_id,lot_number,expires_at,created_at) VALUES('lot','product','lot-number','2035-01-01','old')`,
-		`INSERT INTO stock_containers(id,lot_id,created_at) VALUES('container','lot','old')`,
-		`INSERT INTO stock_movements(id,product_id,lot_id,container_id,kind,quantity,record_id,actor_id,created_at) VALUES('movement','product','lot','container','administer',-1,'r','staff','old')`,
 		`INSERT INTO charges(id,patient_id,appointment_id,description,amount_minor,actor_id,created_at) VALUES('charge','p','task-origin','consultation',1000,'staff','old')`,
 		`INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('payment','p','cash',1000,'staff','old')`,
 		`INSERT INTO appointment_advances(id,appointment_id,payment_id,amount_minor,state,actor_id,created_at,updated_at,reason) VALUES('advance','task-origin','payment',1000,'held','staff','old','old','retained')`,
@@ -110,7 +106,7 @@ func taskRetirementFixture(t *testing.T) (string, *sql.DB) {
 func taskPreservedData(t *testing.T, db *sql.DB) map[string]string {
 	t.Helper()
 	result := map[string]string{}
-	for _, table := range []string{"patients", "appointments", "visits", "records", "record_restrictions", "test_orders", "stock_products", "stock_lots", "stock_containers", "stock_movements", "stock_discrepancies", "charges", "payments", "payment_allocations", "payment_reports", "refunds", "appointment_advances", "appointment_advance_history", "appointment_transfer_reports", "appointment_transfer_history", "appointment_booking_positions", "visit_registration", "visit_registration_origins", "commands", "audit", "outbox", "staff_workspace_roles"} {
+	for _, table := range []string{"patients", "appointments", "visits", "records", "record_restrictions", "test_orders", "charges", "payments", "payment_allocations", "payment_reports", "refunds", "appointment_advances", "appointment_advance_history", "appointment_transfer_reports", "appointment_transfer_history", "appointment_booking_positions", "visit_registration", "visit_registration_origins", "commands", "audit", "outbox", "staff_workspace_roles"} {
 		rows, err := db.Query(`SELECT * FROM ` + table + ` ORDER BY rowid`)
 		if err != nil {
 			t.Fatal(err)
@@ -139,7 +135,7 @@ func taskPreservedData(t *testing.T, db *sql.DB) map[string]string {
 	return result
 }
 
-func TestTaskRetirementPreservesClinicalAppointmentsInventoryFinanceAndReplay(t *testing.T) {
+func TestTaskRetirementPreservesClinicalAppointmentsFinanceAndReplay(t *testing.T) {
 	path, db := taskRetirementFixture(t)
 	preserved := taskPreservedData(t, db)
 	db.Close()

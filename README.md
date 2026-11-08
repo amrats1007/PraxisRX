@@ -12,6 +12,8 @@ Follow [deployment instructions](docs/deployment.md) for production prerequisite
 
 See the [source map](docs/IMPLEMENTATION.md) for code ownership and the [web development guide](docs/web.md) for build and browser-check instructions. Actual hardware/cold-boot, enabled LAN/tunnel/cloud, replacement-machine restore and physical A5 print acceptance remain operator checks. Building does not install the host; the setup executable performs local installation after Windows elevation and the operator's choices.
 
+Run Go checks in PowerShell with `./scripts/test-go.ps1 ./...`, or pass a package and filters such as `./scripts/test-go.ps1 ./internal/app -run '^TestPatientFile' -count=1`. The runner uses the ignored `.local/go-test-temp` directory for temporary test data and restores `TEMP`/`TMP` afterward. This supports Windows sandboxes whose default temporary directory rejects the vault's atomic file renames; clinic runtime storage and permissions are unchanged.
+
 For installation on the clinic host, use the [acceptance worksheet](docs/INSTALLATION-ACCEPTANCE.md) to record prerequisites, actual configuration, recovery drills and physical-device evidence. A [LAN-only runtime example](deployment/runtime.lan.example.json) keeps external listeners absent until provisioned.
 
 تم تطوير نظام PraxisRX بواسطة مسك التقنية، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة.

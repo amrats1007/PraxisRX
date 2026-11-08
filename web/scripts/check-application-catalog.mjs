@@ -28,10 +28,9 @@ new Function("module", "exports", "require", result.outputFiles[0].text)(
 const actual = registry.exports.administrationApplications
   .map((app) => app.id)
   .sort();
-const declared = definitions
-  .map((app) => app.administrationId)
-  .filter(Boolean)
-  .sort();
+const declared = [
+  ...new Set(definitions.map((app) => app.administrationId).filter(Boolean)),
+].sort();
 const ids = definitions.map((app) => app.id);
 if (
   new Set(ids).size !== ids.length ||

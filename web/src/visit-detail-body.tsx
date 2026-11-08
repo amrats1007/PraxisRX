@@ -17,13 +17,16 @@ export function VisitDetailBody({
   groups,
   prefix,
   heading,
+  singleColumnBelow = 0,
 }: {
   groups: VisitDetail[][];
   prefix: string;
   heading?: string;
+  singleColumnBelow?: number;
 }) {
   const body = useRef<HTMLTableSectionElement>(null);
   const [wide, setWide] = useState<Set<number>>(() => new Set());
+  const [singleColumn, setSingleColumn] = useState(false);
   const measured = useRef(new Map<number, { key: string; wide: boolean }>());
   let next = 0;
   const populated = groups.flatMap((group) =>
@@ -37,6 +40,10 @@ export function VisitDetailBody({
     if (!node || !table) return;
     let frame = 0;
     const measure = () => {
+      const tableWidth = table.getBoundingClientRect().width;
+      if (tableWidth <= 0) return;
+      const narrow = singleColumnBelow > 0 && tableWidth <= singleColumnBelow;
+      setSingleColumn(narrow);
       const valueColumn = table.querySelector("colgroup col:nth-child(2)");
       const width =
         valueColumn?.getBoundingClientRect().width || table.clientWidth * 0.29;
@@ -50,7 +57,7 @@ export function VisitDetailBody({
       )) {
         const index = Number(cell.dataset.visitDetailIndex);
         indices.add(index);
-        if (/[\r\n]/.test(cell.textContent || "")) {
+        if (narrow || /[\r\n]/.test(cell.textContent || "")) {
           expanded.add(index);
           continue;
         }
@@ -145,7 +152,7 @@ export function VisitDetailBody({
       content.disconnect();
       document.fonts.removeEventListener("loadingdone", fontChanged);
     };
-  }, [groups]);
+  }, [groups, singleColumnBelow]);
   const rows: (typeof populated)[] = [];
   let pending: typeof populated = [];
   for (const entry of populated) {
@@ -163,7 +170,7 @@ export function VisitDetailBody({
   }
   if (pending.length) rows.push(pending);
   return (
-    <tbody ref={body}>
+    <tbody ref={body} data-single-column={singleColumn || undefined}>
       {heading && (
         <tr className="patient-directory-measurements-heading">
           <th colSpan={4} scope="colgroup">

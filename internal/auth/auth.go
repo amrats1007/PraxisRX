@@ -974,28 +974,29 @@ func grants(a core.Actor, p []string) bool {
 }
 func (s *Service) profile(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
-	var username, name, phone, address string
-	err := s.e.DB.QueryRow("SELECT username,name,phone,address FROM users WHERE id=?", a.ID).Scan(&username, &name, &phone, &address)
-	core.Handle(w, r, map[string]any{"id": a.ID, "username": username, "name": name, "phone": phone, "address": address}, err)
+	profile, err := readAccountProfile(r.Context(), s.e.DB, a.ID, true)
+	core.Handle(w, r, profile, err)
 }
 func (s *Service) updateProfile(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Name    string  `json:"name"`
-		Phone   string  `json:"phone"`
+		accountProfileInput
 		Address *string `json:"address,omitempty"`
 	}
 	if err := core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	if b.Name == "" || !validPhone(b.Phone) {
-		core.Fail(w, r, core.E("invalid_input", 400))
+	if err := b.normalize(); err != nil {
+		core.Fail(w, r, err)
 		return
 	}
 	a := core.ActorFrom(r.Context())
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "profile.update", a.ID, b, func(tx *sql.Tx) (any, error) {
-		_, err := tx.Exec("UPDATE users SET name=?,phone=?,address=COALESCE(?,address) WHERE id=?", b.Name, b.Phone, b.Address, a.ID)
-		return b, err
+		_, err := tx.ExecContext(r.Context(), "UPDATE users SET name=?,name_en=COALESCE(?,name_en),phone=?,email=COALESCE(?,email),address=COALESCE(?,address) WHERE id=?", b.Name, b.NameEn, b.Phone, b.Email, b.Address, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		return readAccountProfile(r.Context(), tx, a.ID, true)
 	})
 	core.Handle(w, r, result, err)
 }

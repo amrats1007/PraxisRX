@@ -114,6 +114,36 @@
 .visit-event-value-fields dd {
   font-size: inherit;
 }
+.visit-event-measurement {
+  display: grid;
+  gap: 4px;
+}
+.visit-event-measurement-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: normal;
+}
+.visit-event-timeline
+  .visit-event-content
+  .visit-event-snapshot:has(tbody[data-single-column="true"])
+  colgroup
+  > col:first-child {
+  width: 36%;
+}
+.visit-event-timeline
+  .visit-event-content
+  .visit-event-snapshot:has(tbody[data-single-column="true"])
+  colgroup
+  > col:not(:first-child) {
+  width: auto;
+}
+.visit-event-timeline
+  .visit-event-content
+  .visit-event-snapshot:has(tbody[data-single-column="true"])
+  th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
 .visit-event-changes {
   display: grid;
   gap: 10px;
@@ -151,8 +181,9 @@
 .visit-event-legacy {
   color: var(--muted);
 }
-.visit-event-content > button {
+.visit-event-record {
   margin-block-start: 12px;
+  min-width: 0;
 }
 .visit-event-snapshot {
   margin-block-start: 12px;

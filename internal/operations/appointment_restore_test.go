@@ -7,9 +7,12 @@ import (
 
 func TestCancelledBookingsFilterByOriginalDayAndExcludeAttendedVisits(t *testing.T) {
 	h := setup(t)
+	if _, err := h.db.Exec(`INSERT INTO patients(id,name,dob,gender,created_at) VALUES('r','Third child','2023-01-03','male','2026-10-06T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
 	a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
 	h.post("appointments/"+a+"/cancel", `{"version":1,"reason":"Cannot attend"}`, "cancel", 200)
-	dailyBooking(t, h, "2026-10-06", 0, "active")
+	h.post("appointments", patientBookingBody("r", "2026-10-06"), "active", 200)
 	b := dailyBooking(t, h, "2026-10-07", 0, "other-day")["id"].(string)
 	h.post("appointments/"+b+"/cancel", `{"version":1,"reason":"Other date"}`, "cancel-other", 200)
 	c := booking(t, h, "q", "2026-10-06T13:00:00+03:00", "attended")
@@ -26,10 +29,13 @@ func TestCancelledBookingsFilterByOriginalDayAndExcludeAttendedVisits(t *testing
 
 func TestRestoreCancelledBookingAppendsOriginalRecordAndIsIdempotent(t *testing.T) {
 	h := setup(t)
+	if _, err := h.db.Exec(`INSERT INTO patients(id,name,dob,gender,created_at) VALUES('r','Third child','2023-01-03','male','2026-10-06T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
 	a := dailyBooking(t, h, "2026-10-06", 0, "a")["id"].(string)
 	h.post("appointments/"+a+"/cancel", `{"version":1,"reason":"Cannot attend"}`, "cancel", 200)
-	b := dailyBooking(t, h, "2026-10-06", 0, "b")["id"].(string)
-	dailyBooking(t, h, "2026-10-07", 0, "other-day")
+	b := h.post("appointments", patientBookingBody("q", "2026-10-06"), "b", 200)["data"].(map[string]any)["id"].(string)
+	h.post("appointments", patientBookingBody("r", "2026-10-07"), "other-day", 200)
 	body := `{"version":2}`
 	out := h.post("appointments/"+a+"/restore", body, "restore", 200)["data"].(map[string]any)
 	if out["id"] != a || out["patientId"] != "p" || out["status"] != "scheduled" || out["bookingDay"] != "2026-10-06" || out["bookingOrder"] != float64(2) || out["version"] != float64(3) || out["cancelledReason"] != "Cannot attend" {

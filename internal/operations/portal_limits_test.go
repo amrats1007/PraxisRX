@@ -228,7 +228,7 @@ func TestSharedDurationPreservesExistingUrgentReservationInterval(t *testing.T) 
 	h := setup(t)
 	seedPortalAppointment(t, h, "legacy-urgent", "2026-10-06T10:00:00Z", "2026-10-06T10:30:00Z", "scheduled", "consult", "urgent", "staff", "s")
 	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("q", "2026-10-06T13:25:00+03:00", "consult", "normal", false), "overlap", 200, "")
-	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("q", "2026-10-06T13:30:00+03:00", "consult", "urgent", false), "next", 200, "")
+	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking(bookingPatient(t, h, "urgent-next"), "2026-10-06T13:30:00+03:00", "consult", "urgent", false), "next", 200, "")
 	var end string
 	if err := h.db.QueryRow("SELECT end_at FROM appointments WHERE id='legacy-urgent'").Scan(&end); err != nil || end != "2026-10-06T10:30:00Z" {
 		t.Fatalf("existing urgent interval changed: %s %v", end, err)

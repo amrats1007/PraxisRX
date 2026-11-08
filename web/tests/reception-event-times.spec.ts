@@ -6,7 +6,12 @@ import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
 
-async function fixture(page: Page, lang: string, presentation: string) {
+async function fixture(
+  page: Page,
+  lang: string,
+  presentation: string,
+  statusFilter = "",
+) {
   const writes: string[] = [];
   const base = {
     patientId: "p",
@@ -52,6 +57,24 @@ async function fixture(page: Page, lang: string, presentation: string) {
     visitId: "invalid",
     roomEnteredAt: "invalid",
   });
+  const selectedRows =
+    statusFilter === "post_consultation"
+      ? [
+          rows[2],
+          {
+            ...rows[2],
+            id: "exit-missing",
+            visitId: "exit-missing",
+            roomExitedAt: "",
+          },
+          {
+            ...rows[2],
+            id: "exit-invalid",
+            visitId: "exit-invalid",
+            roomExitedAt: "invalid",
+          },
+        ]
+      : rows;
   const bookings = ["scheduled", "cancelled"].map((status) => ({
     ...base,
     id: `booking-${status}`,
@@ -101,8 +124,8 @@ async function fixture(page: Page, lang: string, presentation: string) {
   const script = buildSync({
     stdin: {
       contents: `import React,{useRef} from 'react'; import {createRoot} from 'react-dom/client'; import {QueuePanel} from './src/reception-queue'; import {AppointmentsPanel} from './src/reception-appointments'; import {AppContext} from './src/ui'; import {ApplicationAccessProvider} from './src/application-access'; import {dictionary} from './src/i18n';
-const rows=${JSON.stringify(rows)},lang=${JSON.stringify(lang)},presentation=${JSON.stringify(presentation)},clinic={visitTypes:[{id:'exam',nameAr:'كشف جديد',nameEn:'New consultation'}]};
-function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{actor:{id:'s',portal:'staff',permissions:['*']},lang,t:k=>dictionary[lang][k]||k,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},changed:()=>{},notify:()=>{}}}><ApplicationAccessProvider><div className="reception-desk" data-layout={presentation==='compact'?'split':'stacked'}><section className="reception-queue-panel" data-event-queue><QueuePanel clinic={clinic} day={{day:'2026-10-13',serverNow:'2026-10-13T10:00:00Z',nextDayAt:'2026-10-14T00:00:00Z',rows,counts:{waiting:1,inRoom:2,postConsultation:1,cancelled:2},hasMore:false}} presentation={presentation}/></section><section className="reception-booking-panel" data-event-bookings><AppointmentsPanel clinic={clinic} day="2026-10-13" columns={['name','status','slot']} presentation={presentation} onSelect={()=>{}}/></section></div></ApplicationAccessProvider></AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const rows=${JSON.stringify(selectedRows)},lang=${JSON.stringify(lang)},presentation=${JSON.stringify(presentation)},statusFilter=${JSON.stringify(statusFilter)},clinic={visitTypes:[{id:'exam',nameAr:'كشف جديد',nameEn:'New consultation'}]};
+function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{actor:{id:'s',portal:'staff',permissions:['*']},lang,t:k=>dictionary[lang][k]||k,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},changed:()=>{},notify:()=>{}}}><ApplicationAccessProvider><div className="reception-desk" data-layout={presentation==='compact'?'split':'stacked'}><section className="reception-queue-panel" data-event-queue><QueuePanel clinic={clinic} filters={{status:statusFilter}} day={{day:'2026-10-13',serverNow:'2026-10-13T10:00:00Z',nextDayAt:'2026-10-14T00:00:00Z',rows,counts:{waiting:1,inRoom:2,postConsultation:1,cancelled:2},hasMore:false}} presentation={presentation}/></section><section className="reception-booking-panel" data-event-bookings><AppointmentsPanel clinic={clinic} day="2026-10-13" columns={['name','status','slot']} presentation={presentation} onSelect={()=>{}}/></section></div></ApplicationAccessProvider></AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -115,7 +138,72 @@ function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{a
   }).outputFiles[0].text;
   await page.addScriptTag({ content: script });
   await expect(page.locator("[data-event-bookings] tbody tr")).toHaveCount(2);
-  return { writes, rows };
+  return { writes, rows: selectedRows };
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} consulted ledger separates room exit immediately after room entry`, async ({
+    page,
+  }) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1100 });
+      const f = await fixture(page, lang, "ledger", "post_consultation");
+      const queue = page.locator("[data-event-queue]");
+      const columns = await queue
+        .locator("thead th")
+        .evaluateAll((cells) =>
+          cells.map((cell) => cell.getAttribute("data-column")),
+        );
+      expect(columns).toContain("roomExit");
+      expect(columns.indexOf("roomExit")).toBe(
+        columns.indexOf("roomEntry") + 1,
+      );
+      await expect(queue.locator('th[data-column="roomExit"]')).toHaveText(
+        lang === "ar" ? "وقت الخروج من الغرفة" : "Room exit time",
+      );
+      const rows = queue.locator("tbody tr");
+      await expect(rows).toHaveCount(3);
+      await expect(
+        rows.locator('td[data-column="slot"] .reception-event-time-exit'),
+      ).toHaveCount(0);
+      const registration = rows
+        .first()
+        .locator('td[data-column="slot"] .reception-visit-time-badge');
+      await expect(registration).toHaveCount(1);
+      await expect(registration).toContainText("13/10/2026");
+      await expect(registration).toContainText("11:00");
+      await expect(
+        rows.first().locator('td[data-column="roomEntry"] time'),
+      ).toHaveAttribute("datetime", f.rows[0].roomEnteredAt);
+      await expect(
+        rows
+          .first()
+          .locator(
+            'td[data-column="roomExit"] .reception-event-time-exit time',
+          ),
+      ).toHaveAttribute("datetime", f.rows[0].roomExitedAt);
+      for (const index of [1, 2]) {
+        const exit = rows.nth(index).locator('td[data-column="roomExit"]');
+        await expect(exit).toHaveText("—");
+        await expect(exit.locator("time")).toHaveCount(0);
+      }
+      if (width === 1440) {
+        await rows
+          .first()
+          .locator('td[data-column="roomExit"]')
+          .scrollIntoViewIfNeeded();
+        await queue.screenshot({
+          path: test.info().outputPath(`consulted-room-exit-${lang}.png`),
+        });
+      }
+      expect(f.writes).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      ).toBe(true);
+    }
+  });
 }
 
 for (const [lang, presentation, width] of [

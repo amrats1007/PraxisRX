@@ -224,7 +224,7 @@ func TestStaffDailyLimitsDoNotConstrainReservationTimes(t *testing.T) {
 		want                           int
 	}{
 		{"overlap", "q", "2026-10-06T13:00:00+03:00", "", true, 200},
-		{"nonoverlapping patient", "p", "2026-10-06T14:00:00+03:00", "", true, 200},
+		{"nonoverlapping patient", "q", "2026-10-06T14:00:00+03:00", "", true, 200},
 		{"closing boundary", "p", "2026-10-06T23:50:00+03:00", "", false, 200},
 		{"off grid", "p", "2026-10-06T13:01:00+03:00", "", false, 200},
 		{"past booking", "p", "2026-10-06T11:00:00+03:00", "", false, 200},
@@ -296,7 +296,8 @@ func TestDailyLimitsArrivalDoesNotRecountExistingAppointment(t *testing.T) {
 	if n != 1 {
 		t.Fatal(n)
 	}
-	// Nonoverlapping reservations remain possible, but the daily count stays used.
+	// Another patient may reserve despite exhausted clinic capacity; attendance
+	// must not duplicate the original reservation in the daily count.
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 20, 0, 0, time.UTC) }
-	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("p", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "again", 200, "")
+	expectCapacityResponse(t, h, "staff", "appointments", capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "again", 200, "")
 }

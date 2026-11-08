@@ -1,4 +1,5 @@
 import { ActionButton } from "./action-button";
+import { ReceptionTableScroll } from "./reception-table-scroll";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { useRegistrationSources } from "./registration-sources";
@@ -85,6 +86,7 @@ export function AppointmentsPanel({
   filtersOpen = false,
   filterId,
   presentation = "compact",
+  tableNavigationTarget,
 }: {
   clinic: Row;
   day: string;
@@ -100,6 +102,7 @@ export function AppointmentsPanel({
   filtersOpen?: boolean;
   filterId?: string;
   presentation?: ReceptionPresentation;
+  tableNavigationTarget?: HTMLElement | null;
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp();
   const resourceTransition = useResourceTransition();
@@ -702,7 +705,11 @@ export function AppointmentsPanel({
         }}
       >
         {r.data?.length ? (
-          <div className="reception-table-scroll">
+          <ReceptionTableScroll
+            lang={lang}
+            label={ar ? "أعمدة قائمة الحجز" : "Booking list columns"}
+            navigationTarget={tableNavigationTarget}
+          >
             <table
               className={`reception-queue-table reception-appointments-table reception-list-table ${density}`}
               data-presentation={presentation}
@@ -837,7 +844,7 @@ export function AppointmentsPanel({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ReceptionTableScroll>
         ) : (
           <div data-empty-state="true" className="reception-empty">
             {emptyDataText(

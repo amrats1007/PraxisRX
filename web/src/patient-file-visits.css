@@ -16,6 +16,9 @@
   max-height: none;
   overflow: visible;
 }
+.patient-file .file-visit-record-list > [hidden] {
+  display: none;
+}
 .file-visits-layout .file-visit-options {
   gap: 10px;
   padding: 12px;
@@ -67,6 +70,12 @@
 }
 .file-visits-layout .file-visit-option-main > span {
   font-size: 0.8rem;
+}
+.file-visits-layout .file-visit-option-description {
+  color: var(--muted);
+  line-height: 1.8;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .file-visits-layout .file-visit-option-chevron {
   align-self: center;

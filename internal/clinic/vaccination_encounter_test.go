@@ -65,7 +65,7 @@ func TestVisitVaccinationAdministrationIsDistinctFromHistoricalDocumentation(t *
 		t.Fatal("visit administration breakdown lost clinical details or fabricated stock usage", row)
 	}
 	var movements int
-	if err := h.db.QueryRow(`SELECT COUNT(*) FROM stock_movements`).Scan(&movements); err != nil {
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='stock_movements'`).Scan(&movements); err != nil {
 		t.Fatal(err)
 	}
 	if movements != 0 {
@@ -176,7 +176,7 @@ func TestCombinedVaccinationOptionalNextAndAtomicRevisions(t *testing.T) {
 	}
 	save(revision(history, `{"vaccineName":"Stale"}`, 1), "null", "stale", 409)
 	var movements int
-	h.db.QueryRow(`SELECT COUNT(*) FROM stock_movements`).Scan(&movements)
+	h.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='stock_movements'`).Scan(&movements)
 	if movements != 0 {
 		t.Fatal("documentation altered stock")
 	}

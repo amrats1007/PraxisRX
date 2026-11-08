@@ -16,12 +16,16 @@ export function ReceptionEventTimeBadge({
     cancelledAt?: string;
   };
   lang: Lang;
-  eventType?: "entry";
+  eventType?: "entry" | "exit";
   hideEntry?: boolean;
 }) {
   const ar = lang === "ar";
   const status =
-    eventType === "entry" ? "in_room" : row.operatingStatus || row.status;
+    eventType === "entry"
+      ? "in_room"
+      : eventType === "exit"
+        ? "post_consultation"
+        : row.operatingStatus || row.status;
   if (hideEntry && status === "in_room") return null;
   const event =
     status === "in_room"

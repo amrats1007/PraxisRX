@@ -15,7 +15,7 @@ func TestMergePreviewRetainsDailyBookingDateAndPosition(t *testing.T) {
 		t.Fatal("daily booking lost its date or position in identity review", row)
 	}
 	oldToken := preview["reviewToken"]
-	dailyBooking(t, h, "2026-10-16", 1, "merge-insert-before")
+	dailyBookingForPatient(t, h, bookingPatient(t, h, "position-peer"), "2026-10-16", 1, "merge-insert-before")
 	if mergePreview(t, h)["reviewToken"] == oldToken {
 		t.Fatal("position shift did not invalidate identity review")
 	}

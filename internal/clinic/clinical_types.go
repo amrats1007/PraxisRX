@@ -278,7 +278,7 @@ func preserveAdministration(ctx context.Context, tx *sql.Tx, id string, b map[st
 		return err
 	}
 	// Historical coordination references remain immutable administration provenance.
-	for _, key := range []string{"lotNumber", "administeredAt", "doctorOrderId", "taskId", "intendedDoseAmount", "intendedDoseUnit"} {
+	for _, key := range []string{"vaccineName", "legacyUnit", "lotNumber", "administeredAt", "doctorOrderId", "taskId", "intendedDoseAmount", "intendedDoseUnit"} {
 		v, saved := original[key]
 		if supplied, present := b[key]; present && (!saved || core.JSON(supplied) != core.JSON(v)) {
 			return core.E("administration_facts_immutable", 409)
