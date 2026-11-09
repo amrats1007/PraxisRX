@@ -31,7 +31,7 @@
   display: grid;
   grid-template-columns: minmax(260px, 0.42fr) minmax(0, 1fr);
   gap: 18px;
-  align-items: stretch;
+  align-items: start;
 }
 .account-identity,
 .account-profile-content {
@@ -42,7 +42,50 @@
   background: var(--surface);
 }
 .account-identity {
+  overflow: hidden;
   text-align: center;
+  border-top: 3px solid var(--teal);
+}
+.account-photo-editor {
+  margin-bottom: 22px;
+}
+.account-photo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-photo-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: var(--font-size-small);
+  white-space: normal;
+}
+.account-photo-help,
+.account-photo-error {
+  margin: 10px 0 0;
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+.account-photo-help {
+  color: var(--muted);
+}
+.account-photo-error {
+  color: var(--danger);
+}
+.account-identity .account-identity-role {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: var(--font-size-small);
 }
 .account-profile-content {
   display: grid;
@@ -56,12 +99,12 @@
   justify-content: center;
 }
 .account-identity-avatar {
-  position: relative;
+  position: static;
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  width: 130px;
-  height: 130px;
+  width: 120px;
+  height: 120px;
   margin: 6px 0 16px;
   border-radius: 50%;
   background: var(--teal-soft);
@@ -69,9 +112,9 @@
   font-size: 48px;
   font-weight: 500;
   line-height: 1;
-  cursor: pointer;
   padding: 0;
-  border: 0;
+  border: 4px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
 }
 .account-identity-avatar-img {
   width: 100%;
@@ -80,23 +123,31 @@
   border-radius: 50%;
   display: block;
 }
-.account-avatar-edit {
+.account-identity-avatar-wrap
+  > :is(.account-avatar-edit, .account-avatar-remove) {
   position: absolute;
-  bottom: 6px;
-  inset-inline-end: 6px;
-  display: flex;
+  bottom: 20px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 34px;
   height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: var(--teal);
   color: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   cursor: pointer;
 }
-.account-avatar-edit:hover {
-  background: var(--teal);
+.account-avatar-edit {
+  inset-inline-end: 4px;
+}
+.account-identity-avatar-wrap > .account-avatar-remove {
+  inset-inline-start: 4px;
+  background: var(--danger);
 }
 .account-identity h2 {
   margin: 0 0 8px;
@@ -109,9 +160,10 @@
   font-size: var(--font-size-section);
 }
 .account-identity dl {
-  margin: 34px 0 24px;
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
   text-align: start;
-  border-top: 1px solid var(--border);
 }
 .account-identity dl > div {
   display: flex;
@@ -119,11 +171,16 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 8px 14px;
-  padding-block: 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
   font-size: var(--font-size-body);
 }
 .account-identity dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--muted);
 }
 .account-identity dd {
@@ -229,29 +286,6 @@
 }
 .account-profile .account-locked-field:focus-within {
   border-color: var(--teal);
-}
-.account-avatar-remove {
-  position: absolute;
-  bottom: 22px;
-  inset-inline-start: 0;
-  background: var(--danger);
-  color: #fff;
-  border: none;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.account-avatar-remove:hover {
-  background: #c0392b;
 }
 .account-profile-help {
   grid-column: 1 / -1;

@@ -48,6 +48,7 @@ async function fixture(
     lang?: "ar" | "en";
     theme?: "light" | "dark";
     visits?: Row[];
+    beforeRead?: (url: URL) => Promise<void>;
   } = {},
 ) {
   const reads: string[] = [],
@@ -66,6 +67,7 @@ async function fixture(
     const url = new URL(route.request().url());
     reads.push(url.pathname + url.search);
     if (route.request().method() !== "GET") writes.push(url.pathname);
+    await options.beforeRead?.(url);
     if (url.pathname.endsWith("/intake-settings") && options.definitionsFail)
       return route.fulfill({
         status: 503,
@@ -164,6 +166,98 @@ async function open(page: Page) {
     .getByRole("button", { name: "Compare measurements", exact: true })
     .click();
 }
+
+for (const delayed of ["history", "definitions"] as const)
+  test(`comparison waits for ${delayed} before showing its first table`, async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    let paused = false;
+    await fixture(page, {
+      count: 6,
+      beforeRead: async (url) => {
+        if (
+          delayed === "definitions"
+            ? url.pathname.endsWith("/intake-settings")
+            : url.searchParams.get("offset") === "3"
+        ) {
+          paused = true;
+          await pending;
+        }
+      },
+    });
+    await page.addStyleTag({
+      content:
+        ":root{--border:#ddd;--surface:white}" +
+        readFileSync(
+          resolve(process.cwd(), "src/measurement-comparison.css"),
+          "utf8",
+        ),
+    });
+    await open(page);
+    await expect.poll(() => paused).toBe(true);
+    try {
+      await expect(
+        page.locator(".measurement-comparison-content"),
+      ).toHaveAttribute("aria-busy", "true");
+      await expect(page.locator(".measurement-comparison-grid")).toHaveCount(0);
+      await expect(page.locator('[data-empty-state="true"]')).toHaveCount(0);
+      await expect(page.locator(".measurement-comparison-panel")).toHaveCSS(
+        "border-top-width",
+        "0px",
+      );
+    } finally {
+      release();
+    }
+    await expect(
+      page.locator(".measurement-comparison-content"),
+    ).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator("tr[data-visit-id]")).toHaveCount(6);
+    await expect(page.locator(".measurement-comparison-panel")).toHaveCSS(
+      "border-top-width",
+      "1px",
+    );
+    await expect(
+      page.getByRole("columnheader", { name: "Custom", exact: true }),
+    ).toBeVisible();
+  });
+
+test("comparison keeps its saved table until every refresh page is ready", async ({
+  page,
+}) => {
+  let refreshing = false;
+  let paused = false;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  const f = await fixture(page, {
+    count: 6,
+    beforeRead: async (url) => {
+      if (refreshing && url.searchParams.get("offset") === "3") {
+        paused = true;
+        await pending;
+      }
+    },
+  });
+  await open(page);
+  const content = page.locator(".measurement-comparison-content");
+  await expect(content).toHaveAttribute("aria-busy", "false");
+  const saved = page.locator('tr[data-visit-id="v6"]');
+  await expect(saved).toContainText("6 kg");
+  refreshing = true;
+  f.update();
+  await page.evaluate(() => (window as any).refreshSaved());
+  await expect.poll(() => paused).toBe(true);
+  try {
+    await expect(content).toHaveAttribute("aria-busy", "true");
+    await expect(page.locator("tr[data-visit-id]")).toHaveCount(6);
+    await expect(saved).toContainText("6 kg");
+  } finally {
+    release();
+  }
+  await expect(content).toHaveAttribute("aria-busy", "false");
+  await expect(saved).toContainText("77 kg");
+});
 
 for (const { lang, width, theme } of [
   { lang: "ar", width: 1440, theme: "light" },
@@ -514,6 +608,13 @@ test("mobile dialog traps focus, closes with Escape and restores trigger focus",
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  // The complete comparison is now ready when the dialog opens, so the
+  // modal's initial-input focus lands on its measurement selector.
+  await expect(dialog.getByLabel("Measurement to display")).toBeFocused();
+  await dialog.locator(".modal-close").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.locator("circle").last()).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(dialog.locator(".modal-close")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

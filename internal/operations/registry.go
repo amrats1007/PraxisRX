@@ -38,7 +38,27 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "GET", "staff/child-requests", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
-		out, err := pageRows(w, r, s.e.DB, "SELECT cr.*,u.name AS guardian_name,u.phone AS guardian_phone FROM child_requests cr JOIN users u ON u.id=cr.guardian_id ORDER BY cr.created_at DESC,cr.id DESC")
+		if r.URL.Query().Get("countOnly") == "true" {
+			var pending int
+			err := s.e.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM child_requests WHERE status='pending'").Scan(&pending)
+			core.Handle(w, r, map[string]any{"pending": pending}, err)
+			return
+		}
+		where, args := "1=1", []any{}
+		if status := r.URL.Query().Get("status"); status != "" && status != "all" {
+			if status != "pending" && status != "verified" {
+				core.Fail(w, r, core.E("invalid_input", 400))
+				return
+			}
+			where += " AND cr.status=?"
+			args = append(args, status)
+		}
+		if search := strings.TrimSpace(r.URL.Query().Get("search")); search != "" {
+			where += " AND (cr.name LIKE ? OR u.name LIKE ? OR u.phone LIKE ?)"
+			pattern := "%" + search + "%"
+			args = append(args, pattern, pattern, pattern)
+		}
+		out, err := pageRows(w, r, s.e.DB, "SELECT cr.*,u.name AS guardian_name,u.phone AS guardian_phone FROM child_requests cr JOIN users u ON u.id=cr.guardian_id WHERE "+where+" ORDER BY cr.created_at DESC,cr.id DESC", args...)
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "GET", "staff/bindings", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {

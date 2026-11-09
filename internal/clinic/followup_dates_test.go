@@ -1,10 +1,38 @@
 package clinic
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
 )
+
+func TestFollowupDateIsOptionalOnCreateAndEdit(t *testing.T) {
+	for _, dateField := range []string{"", `,"targetDate":""`} {
+		t.Run(dateField, func(t *testing.T) {
+			h := setup(t)
+			id := h.create("records", `{"patientId":"p","visitId":"v","kind":"followup","body":{"type":"review","notes":"Review symptoms"`+dateField+`}}`, "undated-followup")
+			h.savedRecord(id)
+			child := h.update("records/"+id, `{"version":1,"body":{"type":"review","notes":"Updated instructions"`+dateField+`}}`, "update-undated-followup")
+			h.savedRecord(child)
+			var raw string
+			if err := h.db.QueryRow("SELECT body FROM records WHERE id=?", child).Scan(&raw); err != nil {
+				t.Fatal(err)
+			}
+			var body map[string]any
+			if err := json.Unmarshal([]byte(raw), &body); err != nil {
+				t.Fatal(err)
+			}
+			if textField(body, "notes") != "Updated instructions" || textField(body, "targetDate") != "" {
+				t.Fatal("undated follow-up lost its notes or gained a date", body)
+			}
+		})
+	}
+	h := setup(t)
+	id := h.create("records", `{"patientId":"p","visitId":"v","kind":"followup","body":{"type":"review","targetDate":"2026-10-09"}}`, "dated-followup")
+	child := h.update("records/"+id, `{"version":1,"body":{"type":"review","notes":"Date to be arranged"}}`, "clear-followup-date")
+	h.savedRecord(child)
+}
 
 func TestFollowupDatesMustBeAfterCairoTodayOnCreateAndEdit(t *testing.T) {
 	for _, method := range []string{"POST", "PUT"} {

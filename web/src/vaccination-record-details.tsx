@@ -103,7 +103,7 @@ export function VaccinationRecordDetails({
       >
         <div className="vaccination-record-identity">
           <span className="vaccination-record-icon">
-            <Syringe size={24} aria-hidden="true" />
+            <Syringe size={18} aria-hidden="true" />
           </span>
           <h3>{name}</h3>
         </div>

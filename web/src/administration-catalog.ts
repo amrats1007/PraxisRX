@@ -259,16 +259,6 @@ export const administrationApplications: AdministrationApplication[] = [
     ["فريق بصلاحيات واضحة", "Access for your team"],
   ),
   app(
-    "security",
-    "team",
-    ["أمان الجلسات والوصول", "Session & access security"],
-    [
-      "تشغيل بوابة ولي الأمر والجلسات والوصول الخارجي",
-      "Guardian portal, sessions and remote access",
-    ],
-    KeyRound,
-  ),
-  app(
     "roles",
     "team",
     ["إدارة الأدوار", "Role management"],
@@ -278,6 +268,16 @@ export const administrationApplications: AdministrationApplication[] = [
     ],
     KeyRound,
     ["users.manage"],
+  ),
+  app(
+    "security",
+    "team",
+    ["أمان الجلسات والوصول", "Session & access security"],
+    [
+      "تشغيل بوابة ولي الأمر والجلسات والوصول الخارجي",
+      "Guardian portal, sessions and remote access",
+    ],
+    KeyRound,
   ),
   app(
     "vitals",

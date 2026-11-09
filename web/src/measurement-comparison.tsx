@@ -10,7 +10,7 @@ import {
 import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
-import { useApp, useResource } from "./ui";
+import { State, useApp, useResource } from "./ui";
 import { useTooltipHoverDelay } from "./tooltip-delay";
 import { fileDate, fileDateTime } from "./patient-file-date";
 import { LocalizedDateTime } from "./localized-date-time";
@@ -207,6 +207,20 @@ function ComparisonContent({
     const at = visits.findIndex((row) => row.id === visit?.id);
     if (at >= 0) setPage(Math.floor(at / pageSize));
   }, [visit?.id, history.rows.length]);
+  const initialLoading =
+    (history.loading && !history.authorized) || fields.loading;
+  if (initialLoading)
+    return (
+      <div
+        className="measurement-comparison-content"
+        data-initial-loading="true"
+        aria-busy="true"
+      >
+        <State resource={{ loading: true, error: "", reload: history.retry }}>
+          {null}
+        </State>
+      </div>
+    );
   return (
     <div className="measurement-comparison-content" aria-busy={history.loading}>
       {dirty && (

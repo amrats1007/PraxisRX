@@ -6,6 +6,7 @@ func init() {
 		codes  []string
 		ar, en string
 	}{
+		{[]string{"account_photo_invalid"}, "تعذر حفظ الصورة؛ اختر صورة حساب صالحة ثم حاول مجددًا", "The photo could not be saved. Choose a valid profile photo and try again."},
 		{[]string{"report_invalid_timestamps"}, "تعذر إعداد التقرير لوجود توقيت غير صالح في البيانات المسجلة", "The report could not be prepared because saved data contains an invalid timestamp"},
 		{[]string{"clinic_holiday"}, "هذا الإجراء غير مسموح في يوم أجازة العيادة", "This action is unavailable on a clinic holiday"},
 		{[]string{"guardian_portal_disabled"}, "بوابة ولي الأمر غير متاحة حاليًا", "Guardian portal is currently unavailable"},

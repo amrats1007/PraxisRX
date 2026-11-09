@@ -4,7 +4,7 @@ import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { hasOperation, resourceAccess } from "./permissions";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VisitIntake } from "./visit-intake";
 import {
   formattedMeasurementResult,
@@ -24,7 +24,7 @@ import { ReceptionPagination } from "./reception-pagination";
 import { PatientDirectoryVisits } from "./patient-directory-visits";
 import Modal from "./modal";
 import { patientBirthDate } from "./patient-birth";
-import { CredentialReissue } from "./credentials";
+import { CredentialReissue, CredentialCopy } from "./credentials";
 import { bookWithCapacityConfirmation } from "./booking-capacity";
 import {
   HolidayDateField,
@@ -108,12 +108,16 @@ export function BindingReview({ patientId }: { patientId: string }) {
 }
 export function GuardianCredentialRecovery({
   guardians,
+  guardian,
+  active = true,
 }: {
   guardians: Row[];
+  guardian?: Row;
+  active?: boolean;
 }) {
   const { lang, actor } = useApp();
   const [id, setId] = useState("");
-  const selected = guardians.find((user) => user.id === id);
+  const selected = guardian || guardians.find((user) => user.id === id);
   if (!hasOperation(actor, "guardians.manage")) return null;
   return (
     <Card
@@ -123,16 +127,25 @@ export function GuardianCredentialRecovery({
           : "Guardian account access recovery"
       }
     >
-      <Field
-        name="recoveryGuardianId"
-        label={lang === "ar" ? "ولي الأمر" : "Guardian"}
-        onValue={setId}
-        options={guardians.map((user) => ({
-          value: user.id,
-          label: user.name + " · " + user.username,
-        }))}
-      />
-      {selected && <CredentialReissue key={id} user={selected} guardian />}
+      {!guardian && (
+        <Field
+          name="recoveryGuardianId"
+          label={lang === "ar" ? "ولي الأمر" : "Guardian"}
+          onValue={setId}
+          options={guardians.map((user) => ({
+            value: user.id,
+            label: user.name + " · " + user.username,
+          }))}
+        />
+      )}
+      {selected && (
+        <CredentialReissue
+          key={selected.id}
+          user={selected}
+          guardian
+          active={active}
+        />
+      )}
     </Card>
   );
 }
@@ -152,6 +165,8 @@ export function VerifyBinding({
   const { t, lang, actor } = useApp();
   const canReadPatients = hasPermission(actor, "patients.read");
   const [selectedPatient, setPatient] = useState(patientId || "");
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(false), [selectedPatient]);
   const patients = useResource<Row[]>(
     patientId || !canReadPatients ? null : "/staff/patients?search=",
   );
@@ -165,7 +180,37 @@ export function VerifyBinding({
   );
   return (
     <CommandForm
-      disabled={!hasOperation(actor, "guardians.create")}
+      key={selectedPatient}
+      submitLabel={lang === "ar" ? "تأكيد الربط" : "Confirm link"}
+      onDraft={(v) =>
+        setReady(
+          !!(
+            selectedPatient &&
+            (guardianId || v.guardianId) &&
+            v.visitId &&
+            (relationship || v.relationship) &&
+            v.evidenceNote?.trim() &&
+            v.inPerson
+          ),
+        )
+      }
+      disabled={
+        !hasOperation(actor, "guardians.create") ||
+        (!patientId && !canReadPatients)
+      }
+      submitDisabled={
+        !ready ||
+        (!!selectedPatient &&
+          (visits.loading ||
+            !!visits.error ||
+            !(visits.data || []).some(
+              (v) =>
+                v.patientId === selectedPatient &&
+                v.arrivedAt &&
+                !v.cancelledAt &&
+                !["cancelled", "no_show"].includes(v.status),
+            )))
+      }
       onSubmit={async (v, form) => {
         if (!new FormData(form).has("inPerson"))
           throw new Error(
@@ -173,7 +218,7 @@ export function VerifyBinding({
               ? "أكد التحقق الفعلي داخل العيادة"
               : "Confirm actual in-person verification",
           );
-        return api("/staff/bindings", "POST", {
+        const result = await api("/staff/bindings", "POST", {
           guardianId: guardianId || v.guardianId,
           patientId: selectedPatient,
           visitId: v.visitId,
@@ -182,9 +227,19 @@ export function VerifyBinding({
           evidenceNote: v.evidenceNote,
           ...(requestId ? { requestId } : {}),
         });
+        setPatient(patientId || "");
+        setReady(false);
+        return result;
       }}
     >
-      {!patientId && (
+      {!patientId && !canReadPatients && (
+        <p className="callout wide">
+          {lang === "ar"
+            ? "يتطلب اختيار الطفل صلاحية قراءة ملفات المرضى."
+            : "Selecting a child requires patient read access."}
+        </p>
+      )}
+      {!patientId && canReadPatients && (
         <div className="wide">
           <SelectPatient
             patients={patients.data || []}
@@ -218,14 +273,34 @@ export function VerifyBinding({
             (v) =>
               field(v, "patientId") === selectedPatient &&
               !field(v, "cancelledAt") &&
-              v.status !== "cancelled" &&
-              field(v, "arrivedAt"),
+              !["cancelled", "no_show"].includes(v.status) &&
+              field(v, "arrivedAt") &&
+              new Date(v.arrivedAt).getTime() <= Date.now(),
           )
           .map((v) => ({
             value: v.id,
             label: date(field(v, "arrivedAt"), lang) + " · " + t(v.status),
           }))}
       />
+      {selectedPatient && (
+        <div className="wide">
+          <State
+            resource={{
+              error: visits.error,
+              loading: visits.loading,
+              reload: visits.reload,
+            }}
+          >
+            {!visits.data?.length && (
+              <p className="muted">
+                {lang === "ar"
+                  ? "لا توجد زيارة حضور متاحة. سجّل حضور الطفل الفعلي أولًا."
+                  : "No attended visit is available. Record the child's actual attendance first."}
+              </p>
+            )}
+          </State>
+        </div>
+      )}
       {!relationship && (
         <Field name="relationship" label={t("relationship")} required />
       )}
@@ -270,9 +345,19 @@ export function VerifyBinding({
     </CommandForm>
   );
 }
-export function ProvisionGuardian() {
+export function ProvisionGuardian({
+  active = true,
+  onLink,
+}: { active?: boolean; onLink?: (guardian: Row) => void } = {}) {
   const { t, lang, actor } = useApp();
   const [credentials, setCredentials] = useState<Row | null>(null);
+  const [createdGuardian, setCreatedGuardian] = useState<Row | null>(null);
+  const visibility = useRef({ active, epoch: 0 });
+  if (visibility.current.active !== active)
+    visibility.current = { active, epoch: visibility.current.epoch + 1 };
+  useEffect(() => {
+    if (!active) setCredentials(null);
+  }, [active]);
   if (!actor?.permissions.some((p) => p === "*" || p === "guardians.create"))
     return null;
   return (
@@ -283,18 +368,30 @@ export function ProvisionGuardian() {
           : "Create guardian account at the clinic"
       }
     >
+      <p className="muted">
+        {lang === "ar"
+          ? "إنشاء الحساب لا يربطه بأي طفل تلقائيًا."
+          : "Creating an account does not automatically link a child."}
+      </p>
       <CommandForm
-        onSubmit={async (v) =>
-          setCredentials(
-            await api("/staff/guardian-accounts", "POST", {
-              name: v.name,
-              phone: v.phone,
-              identity: v.identity,
-              address: v.address,
-              username: v.username || undefined,
-            }),
-          )
+        submitLabel={
+          lang === "ar" ? "إنشاء حساب ولي أمر" : "Create guardian account"
         }
+        onSubmit={async (v) => {
+          const epoch = visibility.current.epoch;
+          setCredentials(null);
+          setCreatedGuardian(null);
+          const result = await api("/staff/guardian-accounts", "POST", {
+            name: v.name,
+            phone: v.phone,
+            identity: v.identity,
+            address: v.address,
+            username: v.username || undefined,
+          });
+          setCreatedGuardian({ ...v, ...result.user, active: true });
+          if (visibility.current.active && visibility.current.epoch === epoch)
+            setCredentials(result);
+        }}
       >
         <Field name="name" label={t("name")} required />
         <Field name="phone" label={t("phone")} type="tel" required />
@@ -310,7 +407,20 @@ export function ProvisionGuardian() {
           }
         />
       </CommandForm>
-      {credentials && (
+      {createdGuardian && onLink && (
+        <button
+          type="button"
+          onClick={() => {
+            setCredentials(null);
+            onLink(createdGuardian);
+          }}
+        >
+          {lang === "ar"
+            ? "ربط طفل بهذا الحساب"
+            : "Link a child to this account"}
+        </button>
+      )}
+      {credentials && active && (
         <div className="callout">
           <p>
             {lang === "ar"
@@ -325,6 +435,10 @@ export function ProvisionGuardian() {
             {t("password")}: <bdi>{credentials.temporaryPassword}</bdi>
           </p>
           <div className="row-actions">
+            <CredentialCopy
+              username={credentials.user?.username || credentials.username}
+              password={credentials.temporaryPassword}
+            />
             <button
               onClick={() => {
                 const win = window.open("", "_blank", "width=600,height=500");
@@ -365,21 +479,63 @@ export function ProvisionGuardian() {
 export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
   const { lang, actor } = useApp();
   const allowed = resourceAccess(actor, "guardians.manage");
-  const r = useResource<Row[]>(allowed ? "/staff/child-requests" : null);
+  const [status, setStatus] = useState("pending");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const r = useResource<Row[]>(
+    allowed
+      ? `/staff/child-requests?limit=25&status=${status}&search=${encodeURIComponent(query)}`
+      : null,
+  );
   if (!allowed) return null;
-  const pending = (r.data || []).filter((q) => q.status === "pending");
+  const pending = r.data || [];
   return (
     <Card
       title={
         lang === "ar" ? "طلبات تسجيل الأطفال" : "Child registration requests"
       }
     >
+      <div className="portal-request-filters">
+        <label className="field">
+          <span>
+            {lang === "ar" ? "البحث في طلبات الأطفال" : "Search child requests"}
+          </span>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={
+              lang === "ar"
+                ? "اسم الطفل أو ولي الأمر أو هاتفه"
+                : "Child, guardian or phone"
+            }
+          />
+        </label>
+        <label className="field">
+          <span>{lang === "ar" ? "الحالة" : "Status"}</span>
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="pending">
+              {lang === "ar" ? "بانتظار المراجعة" : "Awaiting review"}
+            </option>
+            <option value="verified">
+              {lang === "ar" ? "تم التحقق والربط" : "Verified and linked"}
+            </option>
+            <option value="all">
+              {lang === "ar" ? "كل الحالات" : "All statuses"}
+            </option>
+          </select>
+        </label>
+      </div>
       <State resource={r}>
         {pending.length === 0 && (
           <Empty context="pendingChildRegistrationRequests" />
         )}
         {pending.map((q) => (
-          <details key={q.id}>
+          <details key={q.id} className="portal-child-request">
             <summary>
               <PatientName>{q.name}</PatientName> · {q.dob} · {q.relationship}
             </summary>
@@ -398,12 +554,24 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
                 ? "طابق المريض مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
                 : "Match the patient to the actual patient registry, or register the patient first, then record verification evidence."}
             </p>
-            <VerifyBinding
-              patientId={patientId}
-              guardianId={field(q, "guardianId")}
-              requestId={q.id}
-              relationship={q.relationship}
-            />
+            <p className="muted">
+              {q.status === "pending"
+                ? lang === "ar"
+                  ? "بانتظار المراجعة"
+                  : "Awaiting review"
+                : lang === "ar"
+                  ? "تم التحقق والربط"
+                  : "Verified and linked"}
+              {q.createdAt && <> · {date(q.createdAt, lang)}</>}
+            </p>
+            {q.status === "pending" && (
+              <VerifyBinding
+                patientId={patientId}
+                guardianId={field(q, "guardianId")}
+                requestId={q.id}
+                relationship={q.relationship}
+              />
+            )}
           </details>
         ))}
       </State>
@@ -753,11 +921,7 @@ export function Patients({ clinic }: { clinic: Row }) {
                     <Rows
                       emptyContext="directoryContacts"
                       rows={patientContacts}
-                      scrollLabel={
-                        lang === "ar"
-                          ? "جهات الاتصال"
-                          : "Contacts"
-                      }
+                      scrollLabel={lang === "ar" ? "جهات الاتصال" : "Contacts"}
                       columns={[
                         {
                           key: "name",

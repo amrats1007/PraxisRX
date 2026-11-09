@@ -1349,7 +1349,8 @@ function RecordComposer({
             );
           body = {
             ...original,
-            targetDate: v.followupDate,
+            targetDate: v.followupDate || undefined,
+            date: undefined,
             type: visitType.id,
             typeNameAr: visitType.nameAr || visitType.nameEn || visitType.id,
             typeNameEn: visitType.nameEn || visitType.nameAr || visitType.id,
@@ -1560,7 +1561,6 @@ function RecordComposer({
             defaultValue={(saved?.fields || originalFields).followupDate || ""}
             warningOnly
             futureOnly
-            required
           />
           <Field
             name="followupNotes"

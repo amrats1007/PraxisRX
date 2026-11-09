@@ -57,6 +57,13 @@
 .measurement-comparison-content {
   min-width: 0;
 }
+.measurement-comparison-panel:not(.measurement-comparison-modal):has(
+    > .measurement-comparison-content[data-initial-loading="true"]
+  ) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
 .measurement-comparison-notice {
   background: var(--teal-soft);
   border-inline-start: 3px solid var(--teal);

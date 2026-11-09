@@ -38,3 +38,131 @@
 .reception-guardian-portal .callout {
   overflow-wrap: anywhere;
 }
+.portal-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+  gap: 20px;
+  align-items: start;
+}
+.portal-actions-stack,
+.portal-directory-results {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.portal-guardian-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.portal-guardian-result[data-selected="true"] {
+  background: var(--teal-soft);
+  border-color: var(--primary);
+}
+.portal-guardian-result > svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.portal-guardian-result > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-guardian-result strong,
+.portal-guardian-result small {
+  display: block;
+}
+.portal-guardian-result small {
+  color: var(--muted);
+}
+.portal-guardian-result button {
+  flex-shrink: 0;
+  padding-inline: 10px;
+}
+.portal-account-summary {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  overflow-wrap: anywhere;
+}
+.portal-account-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.portal-account-heading > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--primary);
+}
+.portal-account-summary h2 {
+  margin: 0;
+  font-size: var(--font-size-section);
+}
+.portal-account-summary dl {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.portal-account-summary dl > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.portal-account-summary dd {
+  margin: 0;
+}
+.portal-account-summary dt {
+  color: var(--muted);
+}
+.portal-account-summary details {
+  border-top: 1px solid var(--border);
+  padding-block-start: 10px;
+}
+.portal-pending-count {
+  padding: 0 7px;
+  border-radius: 20px;
+  background: var(--teal-soft);
+  color: var(--primary);
+}
+.portal-request-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.35fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.portal-child-request {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-block: 12px;
+}
+@media (max-width: 900px) {
+  .portal-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .portal-request-filters {
+    grid-template-columns: 1fr;
+  }
+  .portal-guardian-result > svg {
+    display: none;
+  }
+  .portal-account-summary {
+    padding: 14px;
+  }
+  .reception-guardian-portal-tabs button {
+    flex-basis: 40%;
+  }
+}

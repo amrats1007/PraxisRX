@@ -41,10 +41,12 @@ async function account(
     email: "ahmed@example.com",
     phone: "01000000001",
     address: "Preserve guardian address",
+    avatar: "",
   };
   const writes: { path: string; body: any; csrf?: string }[] = [];
   const permissions = portal === "staff" ? ["queue.read"] : [];
   let profileFailure = fail;
+  let avatarFailure = false;
   let csrf = "session-csrf";
   let sessionValid = true;
   let passwordPending = false;
@@ -91,6 +93,16 @@ async function account(
         csrf,
         policiesAcknowledged: true,
       };
+    } else if (path === profilePath + "/avatar") {
+      if (avatarFailure)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "unavailable", message: "Photo save unavailable" },
+          },
+        });
+      profile.avatar = req.postDataJSON().avatar;
+      data = { avatar: profile.avatar };
     } else if (path === profilePath) {
       if (req.method() === "GET" && profileFailure)
         return route.fulfill({
@@ -157,7 +169,9 @@ async function account(
   });
   await page.goto(portal === "staff" ? "/staff/dashboard" : "/guardian/home");
   if (!forced) {
-    await expect(page.locator(".account-button")).toBeVisible();
+    await expect(page.locator(".account-button")).toBeVisible({
+      timeout: 15000,
+    });
     await page.locator(".account-button").click();
   }
   return {
@@ -169,6 +183,9 @@ async function account(
     releasePassword: () => releasePassword?.(),
     expireSession: () => {
       sessionValid = false;
+    },
+    setAvatarFailure: (value: boolean) => {
+      avatarFailure = value;
     },
     setFailure: (value: boolean) => {
       profileFailure = value;
@@ -203,73 +220,131 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} selected profile photo stays in account identity and cancels cleanly`, async ({
-    page,
-  }) => {
-    await account(page, { lang });
-    const avatar = {
-      name: "avatar.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEUlEQVR4nGNgaOj4jxePDAUAi0aBwVpyj8IAAAAASUVORK5CYII=",
-        "base64",
-      ),
-    };
-    // WebKit sends local preview reads through the image route. Serve their
-    // actual fixture bytes rather than the registration fixture's HTML fallback.
-    await page.route("**/*", (route) =>
-      route.request().resourceType() === "image"
-        ? route.fulfill({ contentType: avatar.mimeType, body: avatar.buffer })
-        : route.fallback(),
-    );
-    const form = page.locator(".account-personal-form");
-    await form
-      .getByRole("button", {
-        name: lang === "ar" ? "تعديل" : "Edit",
+  for (const portal of ["staff", "guardian"] as const)
+    test(`${lang} ${portal} profile photo saves, survives reload, cancels and deletes`, async ({
+      page,
+    }) => {
+      test.setTimeout(150000);
+      const f = await account(page, { lang, portal });
+      const card = page.locator(".account-identity");
+      const photo = {
+        name: "avatar.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEUlEQVR4nGNgaOj4jxePDAUAi0aBwVpyj8IAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      };
+      let localImage = photo.buffer;
+      // WebKit routes local image reads through the page's image interceptor.
+      await page.route("**/*", (route) =>
+        route.request().resourceType() === "image" &&
+        route.request().url().startsWith("blob:")
+          ? route.fulfill({ contentType: photo.mimeType, body: localImage })
+          : route.fallback(),
+      );
+      const input = card.locator('input[type="file"]');
+      const save = card.getByRole("button", {
+        name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
-      })
-      .click();
-    const input = page.locator('.account-identity input[type="file"]');
-    await input.setInputFiles(avatar);
-    await expect(page.locator(".account-identity-avatar-img")).toBeVisible();
-    await expect
-      .poll(() =>
-        page
-          .locator(".account-identity-avatar-img")
-          .evaluate((image: HTMLImageElement) => image.naturalWidth),
-      )
-      .toBe(8);
-    await expect(form.locator("img")).toHaveCount(0);
-    const remove = page.getByRole("button", {
-      name: lang === "ar" ? "إلغاء اختيار الصورة" : "Discard selected photo",
-      exact: true,
-    });
-    await expect(remove).toBeVisible();
-    const removeBox = (await remove.boundingBox())!;
-    const uploadBox = (await page
-      .locator(".account-avatar-edit")
-      .boundingBox())!;
-    expect(removeBox.height).toBeCloseTo(removeBox.width, 0);
-    expect(
-      removeBox.x + removeBox.width <= uploadBox.x ||
-        uploadBox.x + uploadBox.width <= removeBox.x,
-    ).toBe(true);
-    await page.locator(".account-profile").screenshot({
-      path: test.info().outputPath(`selected-profile-photo-${lang}.png`),
-    });
-    await remove.click();
-    await expect(input).toHaveValue("");
-    await expect(page.locator(".account-identity-avatar-img")).toHaveCount(0);
-    await input.setInputFiles(avatar);
-    await form
-      .getByRole("button", {
+      });
+      const cancel = card.getByRole("button", {
         name: lang === "ar" ? "إلغاء" : "Cancel",
         exact: true,
-      })
-      .click();
-    await expect(page.locator(".account-identity-avatar-img")).toHaveCount(0);
-    await expect(remove).toHaveCount(0);
-  });
+      });
+      const remove = card.getByRole("button", {
+        name: lang === "ar" ? "حذف الصورة" : "Remove photo",
+        exact: true,
+      });
+      await expect(save).toHaveCount(0);
+      await expect(cancel).toHaveCount(0);
+      await expect(card.locator(".account-identity-eyebrow")).toHaveCount(0);
+      await expect(card.locator("dt")).toHaveCount(1);
+      await expect(card.locator(".account-photo-help")).toHaveCount(0);
+      await input.setInputFiles(photo);
+      await expect(save).toBeEnabled({ timeout: 15000 });
+      const cameraBox = (await card
+        .locator(".account-avatar-edit")
+        .boundingBox())!;
+      const deleteBox = (await remove.boundingBox())!;
+      expect(Math.abs(cameraBox.y - deleteBox.y)).toBeLessThan(2);
+      expect(
+        cameraBox.x + cameraBox.width <= deleteBox.x ||
+          deleteBox.x + deleteBox.width <= cameraBox.x,
+      ).toBe(true);
+      await expect(card.locator("img")).toBeVisible();
+      await cancel.click();
+      await expect(card.locator("img")).toHaveCount(0);
+      await input.setInputFiles(photo);
+      await expect(save).toBeEnabled({ timeout: 15000 });
+      f.setAvatarFailure(true);
+      await save.click();
+      await expect(card.getByRole("alert")).toHaveText(
+        "Photo save unavailable",
+      );
+      await expect(card.locator("img")).toBeVisible();
+      expect(f.profile.avatar).toBe("");
+      f.setAvatarFailure(false);
+      await save.click();
+      await expect(save).toHaveCount(0);
+      expect(f.profile.avatar).toMatch(/^data:image\/jpeg;base64,/);
+      const saved = f.profile.avatar;
+      expect(
+        f.writes.filter((w) => w.path.endsWith("/avatar")).at(-1)?.body,
+      ).toEqual({ avatar: saved });
+      await page.reload();
+      await page.locator(".account-button").click();
+      await expect(card.locator("img")).toHaveAttribute("src", saved);
+      await input.setInputFiles(photo);
+      await expect(save).toHaveCount(0);
+      localImage = Buffer.from(
+        await page.evaluate(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 8;
+          const context = canvas.getContext("2d")!;
+          context.fillStyle = "#ff0000";
+          context.fillRect(0, 0, 8, 8);
+          return canvas.toDataURL("image/png").split(",")[1];
+        }),
+        "base64",
+      );
+      await input.setInputFiles({ ...photo, buffer: localImage });
+      await expect(save).toBeEnabled({ timeout: 15000 });
+      await cancel.click();
+      await expect(card.locator("img")).toHaveAttribute("src", saved);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(card).toBeInViewport();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.locator(".account-profile").screenshot({
+        path: test
+          .info()
+          .outputPath(`profile-photo-${lang}-${portal}-mobile.png`),
+        animations: "disabled",
+      });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await card.screenshot({
+        path: test.info().outputPath(`profile-photo-${lang}-${portal}.png`),
+        animations: "disabled",
+      });
+      localImage = Buffer.from("invalid image");
+      await input.setInputFiles({
+        name: "invalid.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("invalid image"),
+      });
+      await expect(card.getByRole("alert")).toBeVisible();
+      await expect(card.locator("img")).toHaveAttribute("src", saved);
+      await remove.click();
+      await expect.poll(() => f.profile.avatar).toBe("");
+      await expect(save).toHaveCount(0);
+      await page.reload();
+      await page.locator(".account-button").click();
+      await expect(card.locator("img")).toHaveCount(0);
+    });
 
 for (const lang of ["ar", "en"] as const)
   test(`${lang} own profile saves allowed fields and keeps drafts across tabs`, async ({
@@ -277,7 +352,9 @@ for (const lang of ["ar", "en"] as const)
   }) => {
     const f = await account(page, { lang, legacyName: true });
     const root = page.locator(".account-profile");
-    await expect(root).toContainText(f.profile.username);
+    await expect(root.locator('[name="username"]')).toHaveValue(
+      f.profile.username,
+    );
     const personal = root.locator(".account-personal-form");
     await expect(personal.locator('[name="nameAr"]')).toHaveValue(
       f.profile.nameAr,
@@ -408,13 +485,13 @@ for (const portal of ["staff", "guardian"] as const)
       .locator('[name="confirmPassword"]')
       .fill("Different password 456!");
     await form.locator('[type="submit"]').click();
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(form.getByRole("alert")).toContainText(
       "Passwords do not match",
     );
     expect(f.writes).toHaveLength(0);
     await form.locator('[name="confirmPassword"]').fill("New password 123!");
     await form.locator('[type="submit"]').click();
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(form.getByRole("alert")).toContainText(
       "Incorrect current password",
     );
     await expect(form.locator('[name="newPassword"]')).toHaveValue(

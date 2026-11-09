@@ -7521,8 +7521,8 @@ test("previous visit diagnosis strips group visits and open immutable full detai
   await expect(history).toContainText("10/10/2026");
   await expect(history).not.toContainText("Test diagnosis");
   const trigger = history
-    .getByRole("button", { name: "View details", exact: true })
-    .first();
+    .locator('.clinical-history-strip[data-visit-id="previous-1"]')
+    .getByRole("button", { name: "View details", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Full first diagnosis");
@@ -9476,6 +9476,75 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} follow-up saves without a date and allows clearing a saved date`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      visitTypes: [
+        {
+          id: "review",
+          nameAr: "متابعة",
+          nameEn: "Review",
+          enabled: true,
+          doctorFollowup: true,
+        },
+      ],
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    const followup = page.getByRole("button", {
+      name: ar ? "متابعة" : "Follow-up",
+      exact: true,
+    });
+    const panel = page.locator("#clinical-tab-panel");
+    await expect(panel).toHaveAttribute("aria-busy", "false", {
+      timeout: 15000,
+    });
+    await followup.click();
+    const date = panel.locator('[name="followupDate"]');
+    const notes = panel.locator('[name="followupNotes"]');
+    const save = panel.getByRole("button", {
+      name: ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    const edit = panel.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await panel.locator('[name="followupType"]').selectOption("review");
+    await notes.fill("Review symptoms when needed");
+    await save.click();
+    await expect(edit).toBeVisible();
+    await expect(date).toHaveValue("");
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0].body.body).toMatchObject({
+      type: "review",
+      notes: "Review symptoms when needed",
+    });
+    expect(f.writes[0].body.body).not.toHaveProperty("targetDate");
+    await edit.click();
+    await date.fill("2026-10-25");
+    await save.click();
+    await expect(edit).toBeVisible();
+    await edit.click();
+    await date.fill("");
+    await save.click();
+    await expect(edit).toBeVisible();
+    expect(f.writes).toHaveLength(3);
+    expect(f.writes[2].body.body).not.toHaveProperty("targetDate");
+    await page.reload();
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await expect(panel).toHaveAttribute("aria-busy", "false", {
+      timeout: 15000,
+    });
+    await followup.click();
+    await expect(date).toHaveValue("");
+    await expect(notes).toHaveValue("Review symptoms when needed");
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} follow-up rejects today and past dates and accepts tomorrow across a month boundary`, async ({
     page,
   }) => {
@@ -10977,10 +11046,10 @@ for (const lang of ["ar", "en"] as const)
             ),
         )
         .toEqual([
-          "complete-old-1",
-          "complete-old-2",
-          "complete-old-3",
           "complete-old-4",
+          "complete-old-3",
+          "complete-old-2",
+          "complete-old-1",
         ]);
     }
     expect(requests).toContain("visits:4");

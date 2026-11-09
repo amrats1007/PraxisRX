@@ -57,7 +57,7 @@ export function PatientFileClinical({
   patient?: Row;
   tab: string;
 }) {
-  const { actor, lang, receptionAccessPending } = useApp();
+  const { actor, receptionAccessPending } = useApp();
   const clinical =
     hasPermission(actor, "clinical.read") && !receptionAccessPending;
   const visits = useResource<Row[]>(
@@ -91,11 +91,7 @@ export function PatientFileClinical({
         <GrowthPanel patientId={patientId} patient={growthPatient} />
       )}
       {tab === "vaccine" && (
-        <PatientFilePanel
-          title={lang === "ar" ? "جدول التطعيمات" : "Vaccination schedule"}
-          icon={Syringe}
-          className="file-vaccination-schedule"
-        >
+        <PatientFilePanel className="file-vaccination-schedule">
           <VaccinationScheduleEncounter
             patientId={patientId}
             visitId=""

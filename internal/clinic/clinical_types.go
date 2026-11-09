@@ -25,7 +25,7 @@ func validateFollowupDate(raw json.RawMessage, now time.Time) error {
 	if date == "" {
 		date = textField(body, "date")
 	}
-	// Legacy timeframe-only records remain readable and editable.
+	// Follow-ups may be saved before a date is arranged.
 	if date == "" {
 		return nil
 	}
@@ -114,7 +114,7 @@ func validateClinical(kind string, raw string) error {
 		if date == "" {
 			date = textField(b, "date")
 		}
-		if !required(textField(b, "type")) || (!clinicalDate(date) && !required(textField(b, "timeframe"))) {
+		if !required(textField(b, "type")) || (date != "" && !clinicalDate(date)) {
 			return invalid()
 		}
 	case "vaccination":

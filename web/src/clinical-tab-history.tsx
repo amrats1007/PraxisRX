@@ -176,15 +176,15 @@ export function ClinicalTabHistory({
   );
   return (
     <div className="clinical-history-section">
+      {!allVisits && (
+        <header className="clinical-history-heading">
+          <h3>
+            <History size={18} aria-hidden="true" />
+            {title}
+          </h3>
+        </header>
+      )}
       <section className="clinical-previous-visits" aria-label={title}>
-        {!allVisits && (
-          <header className="clinical-history-heading">
-            <h3>
-              <History size={18} aria-hidden="true" />
-              {title}
-            </h3>
-          </header>
-        )}
         <State resource={{ ...visitResource, hasMore: false }}>
           <State
             resource={visitBased ? visitResource : records}
@@ -228,8 +228,11 @@ export function ClinicalTabHistory({
                     ))}
                   </ClinicalHistoryTimeline>
                 ) : (
-                  <div className="clinical-history-strips">
-                    {visitEntries.map(strip)}
+                  <div
+                    className="clinical-history-strips"
+                    dir={ar ? "rtl" : "ltr"}
+                  >
+                    {[...visitEntries].reverse().map(strip)}
                   </div>
                 )}
               </State>

@@ -97,7 +97,6 @@ func TestFollowupVisitTypeAndDateSaveWithoutInstructions(t *testing.T) {
 	h := setup(t)
 	for _, body := range []string{
 		`{"targetDate":"2026-10-25"}`,
-		`{"type":"review"}`,
 		`{"type":"review","targetDate":"2026-02-30"}`,
 	} {
 		if validateClinical("followup", body) == nil {

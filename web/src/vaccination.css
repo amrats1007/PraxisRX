@@ -285,31 +285,30 @@
 }
 .vaccination-record-summary {
   min-width: 0;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--teal) 30%, var(--border));
-  border-inline-start: 4px solid var(--teal);
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--teal) 25%, var(--border));
   border-radius: 12px;
-  background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
+  background: color-mix(in srgb, var(--teal-soft) 35%, var(--surface));
 }
 .vaccination-record-identity {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 .vaccination-record-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 44px;
-  height: 44px;
-  border-radius: 12px;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
   color: var(--teal);
   background: var(--teal-soft);
 }
 .vaccination-record-identity h3 {
   margin: 0;
   color: var(--navy);
-  font-size: var(--font-size-section);
+  font-size: var(--font-size-body);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
@@ -506,7 +505,9 @@
 }
 .vaccination-registration-notes p {
   margin: 5px 0 0;
-  font-size: var(--font-size-small);
+  color: var(--navy);
+  font-size: var(--font-size-action);
+  font-weight: 700;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -547,9 +548,6 @@
 @media (max-width: 480px) {
   .vaccination-record-dialog .modal-content {
     padding: 16px;
-  }
-  .vaccination-record-summary {
-    padding: 14px;
   }
 }
 @media (max-width: 600px) {

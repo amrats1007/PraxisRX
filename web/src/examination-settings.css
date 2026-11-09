@@ -140,6 +140,62 @@
 }
 .configured-examination-form .examination-fields-grid {
   min-width: 0;
+  align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .configured-examination-form .examination-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .configured-examination-form .examination-fields-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.configured-examination-form .examination-fields-grid > .wide,
+.configured-examination-form .examination-choice-group {
+  grid-column: 1 / -1;
+}
+.configured-examination-form .examination-input {
+  min-width: 0;
+}
+.configured-examination-form .examination-input textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+.configured-examination-form .examination-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+.configured-examination-form .examination-choices .check {
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.configured-examination-form .examination-choices .check:has(input:checked) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.configured-examination-form .examination-choices .check:has(input:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.configured-examination-form .examination-choices .check:has(input:disabled) {
+  cursor: default;
+  opacity: 0.7;
+}
+.configured-examination-form
+  .examination-choices
+  .check:not(:has(input:disabled)):hover {
+  border-color: var(--teal);
 }
 .examination-input textarea {
   min-height: 110px;

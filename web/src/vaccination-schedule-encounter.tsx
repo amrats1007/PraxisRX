@@ -443,7 +443,7 @@ export function VaccinationScheduleEncounter({
             </dl>
             {selected.notes && (
               <div className="vaccination-registration-notes">
-                <strong>{ar ? "ملاحظات التطعيم" : "Vaccine notes"}</strong>
+                <strong>{ar ? "ملاحظات الجرعة" : "Dose notes"}</strong>
                 <p>{selected.notes}</p>
               </div>
             )}

@@ -5928,12 +5928,16 @@
           "staff"
         ],
         "summary": "staff child-requests",
+        "description": "Filter child registration requests before pagination. With countOnly=true, data is an object containing pending, the total pending request count independent of status/search/limit/offset; otherwise data is a paginated array. Reading never changes a request.",
         "security": [
           {
             "StaffSession": []
           }
         ],
         "parameters": [
+          {"name":"status","in":"query","required":false,"schema":{"type":"string","enum":["pending","verified","all"]}},
+          {"name":"search","in":"query","required":false,"schema":{"type":"string"}},
+          {"name":"countOnly","in":"query","required":false,"schema":{"type":"boolean","default":false}},
           {
             "name": "Accept-Language",
             "in": "header",
@@ -22501,6 +22505,257 @@
           "patients.read",
           "patients.merge"
         ]
+      }
+    },
+    "/api/v1/staff/auth/profile/avatar": {
+      "put": {
+        "operationId": "PUT_api_v1_staff_auth_profile_avatar",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Save or remove own profile photo",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Account application is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "avatar"
+                ],
+                "properties": {
+                  "avatar": {
+                    "type": "string",
+                    "maxLength": 720000,
+                    "description": "Empty string removes the photo; otherwise a PNG or JPEG base64 data URL, up to 512 KB decoded and 512 x 512 pixels."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "The authenticated staff session identifies the account. Username, permissions, workspace role, address and other accounts cannot be changed. The account application closure still applies."
+      }
+    },
+    "/api/v1/guardian/profile/avatar": {
+      "put": {
+        "operationId": "PUT_api_v1_guardian_profile_avatar",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Save or remove own profile photo",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "avatar"
+                ],
+                "properties": {
+                  "avatar": {
+                    "type": "string",
+                    "maxLength": 720000,
+                    "description": "Empty string removes the photo; otherwise a PNG or JPEG base64 data URL, up to 512 KB decoded and 512 x 512 pixels."
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

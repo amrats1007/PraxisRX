@@ -110,15 +110,18 @@ export function useMeasurementComparisonData(
           batch.offset += limit;
           batch.limit = limit;
           batch.more = more;
-          setState({
-            scope,
-            rows: batch.rows,
-            loading: more,
-            done: !more,
-            error: "",
-            denied: false,
-            authorized: true,
-          });
+          // Commit a complete history together; keep the last saved view
+          // visible while subsequent pages are being refreshed.
+          if (!more)
+            setState({
+              scope,
+              rows: batch.rows,
+              loading: false,
+              done: true,
+              error: "",
+              denied: false,
+              authorized: true,
+            });
         }
       } catch (error) {
         if (!active || controller.signal.aborted) return;
@@ -145,7 +148,9 @@ export function useMeasurementComparisonData(
           done: false,
           error: error instanceof Error ? error.message : String(error),
           denied: denied || (old.scope === scope && old.denied),
-          authorized: !denied && old.scope === scope && old.authorized,
+          authorized:
+            !denied &&
+            (batch.rows.length > 0 || (old.scope === scope && old.authorized)),
         }));
       }
     })();

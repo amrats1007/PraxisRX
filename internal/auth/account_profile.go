@@ -51,9 +51,9 @@ type accountProfileReader interface {
 }
 
 func readAccountProfile(ctx context.Context, reader accountProfileReader, id string, guardian bool) (map[string]any, error) {
-	var username, name, nameEn, phone, email, address string
-	err := reader.QueryRowContext(ctx, "SELECT username,name,name_en,phone,email,address FROM users WHERE id=?", id).Scan(&username, &name, &nameEn, &phone, &email, &address)
-	profile := map[string]any{"id": id, "username": username, "name": name, "nameAr": name, "nameEn": nameEn, "phone": phone, "email": email}
+	var username, name, nameEn, phone, email, address, avatar string
+	err := reader.QueryRowContext(ctx, "SELECT username,name,name_en,phone,email,address,COALESCE((SELECT avatar FROM account_photos WHERE user_id=users.id),'') FROM users WHERE id=?", id).Scan(&username, &name, &nameEn, &phone, &email, &address, &avatar)
+	profile := map[string]any{"id": id, "username": username, "name": name, "nameAr": name, "nameEn": nameEn, "phone": phone, "email": email, "avatar": avatar}
 	if guardian {
 		profile["address"] = address
 	}

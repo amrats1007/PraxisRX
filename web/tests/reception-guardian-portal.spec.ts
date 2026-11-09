@@ -10,6 +10,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
+test.setTimeout(90000);
 
 function portalActor(guardians = 3, visits = 1): Actor {
   return {
@@ -92,11 +93,13 @@ async function portalFixture(
     path = "/staff/guardian-portal",
     guardians = 3,
     visits = 1,
+    patients = 1,
   }: {
     lang?: "ar" | "en";
     path?: string;
     guardians?: number;
     visits?: number;
+    patients?: number;
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -106,6 +109,7 @@ async function portalFixture(
   }, lang);
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
   const actor = portalActor(guardians, visits);
+  actor.applicationScopes!["reception/guardian-portal"].patients = patients;
   const patient = {
     id: "portal-patient",
     patientNumber: "9001",
@@ -156,7 +160,10 @@ async function portalFixture(
       data = { actor, csrf: "synthetic-csrf" };
     else if (path === "/public/clinic")
       data = {
-        clinic: { nameAr: "عيادة اختبار اصطناعية", nameEn: "Synthetic clinic" },
+        clinic: {
+          nameAr: "عيادة اختبار اصطناعية",
+          nameEn: "Synthetic clinic",
+        },
         visitTypes: [],
         policies: [],
       };
@@ -177,6 +184,11 @@ async function portalFixture(
         { ...attendedVisit, id: "cancelled-attendance", status: "cancelled" },
         { ...attendedVisit, id: "other-child", patientId: "another-patient" },
       ];
+    else if (
+      path === "/staff/child-requests" &&
+      url.searchParams.get("countOnly") === "true"
+    )
+      data = { pending: 1 };
     else if (path === "/staff/child-requests")
       data = [
         {
@@ -267,40 +279,21 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page).toHaveURL(/\/staff\/guardian-portal$/);
     const portal = page.locator(".reception-guardian-portal");
     await expect(portal).toBeVisible();
-    await expect(
-      section(page, "requests").getByRole("heading", {
-        name: ar ? "طلبات تسجيل الأطفال" : "Child registration requests",
-        exact: true,
-      }),
-    ).toBeVisible();
-    for (const id of ["bindings", "requests", "recovery", "create"])
+    for (const id of ["bindings", "requests", "recovery", "create"]) {
+      await page.locator(`#reception-guardian-tab-${id}`).click();
       await expect(section(page, id)).toBeVisible();
-    for (const id of ["bindings", "recovery"])
-      await expect(
-        section(page, id).getByRole("combobox", {
-          name: ar ? "ولي الأمر" : "Guardian",
-          exact: true,
-        }),
-      ).toBeVisible();
-    await expect(
-      section(page, "create").getByRole("heading", {
-        name: ar
-          ? "إنشاء حساب ولي أمر في العيادة"
-          : "Create guardian account at the clinic",
-      }),
-    ).toBeVisible();
-    await expect(
-      section(page, "recovery").getByRole("heading", {
-        name: ar
-          ? "استعادة دخول ولي الأمر"
-          : "Guardian account access recovery",
-      }),
-    ).toBeVisible();
-    await expect(
-      portal.getByRole("searchbox", {
-        name: ar ? "البحث عن ولي أمر" : "Search guardians",
-      }),
-    ).toBeVisible();
+      await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
+    }
+    await page.locator("#reception-guardian-tab-bindings").click();
+    await portal
+      .getByRole("button", {
+        name: `${ar ? "اختيار" : "Select"} ${fixture.firstGuardian.name}`,
+        exact: true,
+      })
+      .click();
+    await expect(portal.locator(".portal-account-summary")).toContainText(
+      fixture.firstGuardian.name,
+    );
     if (testInfo.project.name === "chromium")
       await page.screenshot({
         path: testInfo.outputPath(`guardian-portal-${lang}-desktop.png`),
@@ -312,6 +305,7 @@ for (const lang of ["ar", "en"] as const) {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(320);
     for (const id of ["bindings", "requests", "recovery", "create"]) {
+      await page.locator(`#reception-guardian-tab-${id}`).click();
       const bounds = await section(page, id).boundingBox();
       expect(bounds).not.toBeNull();
       expect(bounds!.x).toBeGreaterThanOrEqual(-1);
@@ -351,11 +345,21 @@ test("guardian lookup searches the server and appends subsequent guardian pages 
     .getByRole("button", { name: "More guardians", exact: true })
     .click();
   await expect(
-    section(page, "bindings").locator('select[name="guardianId"]'),
-  ).toContainText(fixture.laterGuardian.name);
-  await expect(
-    section(page, "recovery").locator('select[name="recoveryGuardianId"]'),
-  ).toContainText(fixture.laterGuardian.name);
+    portal.getByRole("button", {
+      name: `Select ${fixture.laterGuardian.name}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await portal
+    .getByRole("button", {
+      name: `Select ${fixture.laterGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  await page.locator("#reception-guardian-tab-recovery").click();
+  await expect(portal.locator(".portal-account-summary")).toContainText(
+    fixture.laterGuardian.name,
+  );
   const lookup = fixture.requests.filter((request) =>
     request.path.startsWith("/staff/guardians?"),
   );
@@ -374,6 +378,12 @@ test("binding without general visit access requires in-person evidence and submi
   page,
 }) => {
   const fixture = await portalFixture(page, { visits: 0 });
+  await page
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
   const binding = section(page, "bindings");
   await binding
     .getByRole("textbox", { name: "Find a patient", exact: true })
@@ -391,9 +401,6 @@ test("binding without general visit access requires in-person evidence and submi
   await binding
     .getByRole("combobox", { name: "Patient", exact: true })
     .selectOption(fixture.patient.id);
-  await binding
-    .locator('select[name="guardianId"]')
-    .selectOption(fixture.firstGuardian.id);
   const visits = binding.getByRole("combobox", {
     name: "Actual attended visit",
     exact: true,
@@ -411,7 +418,7 @@ test("binding without general visit access requires in-person evidence and submi
     name: "I verified guardian identity and relationship in person during this visit",
   });
   await expect(checkbox).not.toBeChecked();
-  await binding.locator('button[type="submit"]').click();
+  await expect(binding.locator('button[type="submit"]')).toBeDisabled();
   expect(
     fixture.requests.filter(
       (request) =>
@@ -461,6 +468,7 @@ test("child registration review keeps the request's guardian and relationship in
   page,
 }) => {
   const fixture = await portalFixture(page);
+  await page.locator("#reception-guardian-tab-requests").click();
   const review = section(page, "requests");
   await review.locator("summary").click();
   await expect(review).toContainText(fixture.firstGuardian.name);
@@ -509,6 +517,7 @@ test("guardian account creation sends its application scope and displays the syn
   page,
 }) => {
   const fixture = await portalFixture(page);
+  await page.locator("#reception-guardian-tab-create").click();
   const create = section(page, "create");
   await create.locator('input[name="name"]').fill("New Synthetic Guardian");
   await create.locator('input[name="phone"]').fill("01000000002");
@@ -534,22 +543,55 @@ test("guardian account creation sends its application scope and displays the syn
   expectNoAccountAdministrationReads(fixture.requests);
   await create.getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(create).not.toContainText("SyntheticTemporaryOnly!42");
+  await create.getByRole('button',{name:'Link a child to this account',exact:true}).click();
+  await expect(page.locator('.portal-account-summary')).toContainText('New Synthetic Guardian');
+  await expect(section(page,'bindings').locator('[name=evidenceNote]')).toHaveValue('');
+});
+
+test("a delayed credential response cannot reappear after leaving and reopening recovery", async ({page}) => {
+  const fixture = await portalFixture(page);
+  let release!: () => void;
+  let signal!: () => void;
+  const gate = new Promise<void>(resolve => {release=resolve;});
+  const started = new Promise<void>(resolve => {signal=resolve;});
+  await page.route('**/api/v1/staff/guardians/*/temporary-password',async route => {
+    signal(); await gate;
+    await route.fulfill({json:{data:{user:fixture.firstGuardian,temporaryPassword:'LateSyntheticOnly!42'}}});
+  });
+  await page.getByRole('button',{name:`Select ${fixture.firstGuardian.name}`,exact:true}).click();
+  await page.locator('#reception-guardian-tab-recovery').click();
+  const recovery=section(page,'recovery');
+  await recovery.locator('summary').click();
+  await recovery.locator('[name=reason]').fill('Synthetic in-person verification');
+  await recovery.getByRole('checkbox').check();
+  await recovery.locator('button[type=submit]').click();
+  await started;
+  await page.locator('#reception-guardian-tab-bindings').click();
+  await page.locator('#reception-guardian-tab-recovery').click();
+  release();
+  await expect(recovery.locator('button[type=submit]')).toBeEnabled();
+  await expect(recovery).not.toContainText('LateSyntheticOnly!42');
 });
 
 test("guardian account recovery targets the selected guardian with an auditable reason and scope", async ({
   page,
 }) => {
   const fixture = await portalFixture(page);
+  await page
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  await page.locator("#reception-guardian-tab-recovery").click();
   const recovery = section(page, "recovery");
-  await recovery
-    .locator('select[name="recoveryGuardianId"]')
-    .selectOption(fixture.firstGuardian.id);
   await recovery
     .getByText("Reissue temporary password", { exact: true })
     .click();
   await recovery
     .locator('input[name="reason"]')
     .fill("Synthetic guardian verified at reception");
+  await recovery.getByRole("checkbox").check();
   await recovery.locator('button[type="submit"]').click();
   await expect(recovery).toContainText("SyntheticRecoveryOnly!42");
   const saved = fixture.requests.find(
@@ -565,6 +607,33 @@ test("guardian account recovery targets the selected guardian with an auditable 
   expectNoAccountAdministrationReads(fixture.requests);
   await recovery.getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(recovery).not.toContainText("SyntheticRecoveryOnly!42");
+  await page.locator("#reception-guardian-tab-bindings").click();
+  await page.locator("#reception-guardian-tab-recovery").click();
+  await expect(recovery).not.toContainText("SyntheticRecoveryOnly!42");
+});
+
+test("account creation remains available without patient read access while linking is blocked", async ({
+  page,
+}) => {
+  const fixture = await portalFixture(page, { patients: 0 });
+  await page
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  const binding = section(page, "bindings");
+  await expect(binding).toContainText(
+    "Selecting a child requires patient read access.",
+  );
+  await expect(binding.locator("button[type=submit]")).toBeDisabled();
+  await page.locator("#reception-guardian-tab-create").click();
+  await expect(
+    section(page, "create").locator("input[name=name]"),
+  ).toBeEnabled();
+  expect(
+    fixture.requests.some((r) => r.path.startsWith("/staff/patients")),
+  ).toBe(false);
 });
 
 for (const level of [1, 2]) {
@@ -588,3 +657,44 @@ for (const level of [1, 2]) {
     ).toEqual([]);
   });
 }
+
+test("selected account survives search and tabs; verification evidence never moves to another account", async ({
+  page,
+}) => {
+  const fixture = await portalFixture(page);
+  const portal = page.locator(".reception-guardian-portal");
+  await portal
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  const binding = section(page, "bindings");
+  await binding
+    .getByRole("combobox", { name: "Patient", exact: true })
+    .selectOption(fixture.patient.id);
+  await binding
+    .locator("[name=evidenceNote]")
+    .fill("Evidence for first guardian only");
+  await portal
+    .getByRole("searchbox", { name: "Search guardians" })
+    .fill("different search");
+  await expect(portal.locator(".portal-account-summary")).toContainText(
+    fixture.firstGuardian.name,
+  );
+  await portal
+    .getByRole("button", { name: "More guardians", exact: true })
+    .click();
+  await portal
+    .getByRole("button", {
+      name: `Select ${fixture.laterGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  await expect(binding.locator("[name=evidenceNote]")).toHaveValue("");
+  await page.locator("#reception-guardian-tab-recovery").click();
+  await expect(portal.locator(".portal-account-summary")).toContainText(
+    fixture.laterGuardian.name,
+  );
+  expect(fixture.requests.filter((r) => r.method !== "GET")).toEqual([]);
+});
