@@ -635,7 +635,9 @@ func (e *Engine) CheckPermissions(ctx context.Context, a Actor, required Permiss
 // CheckApplicationPermissions also checks scoped authority before effects that
 // must start outside the command transaction, such as writing a backup archive.
 func (e *Engine) CheckApplicationPermissions(ctx context.Context, a Actor, required PermissionRequirements, levels map[string]int) error {
-	e.mu.Lock()
+	if err := e.mu.Lock(ctx); err != nil {
+		return err
+	}
 	defer e.mu.Unlock()
 	tx, err := e.DB.BeginTx(ctx, nil)
 	if err != nil {

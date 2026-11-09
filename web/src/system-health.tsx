@@ -162,10 +162,10 @@ function HealthSnapshot() {
 
   const bytes = (value: unknown) =>
     formatBytes(value, displayLocale(lang)) ?? unknown;
-  const number = (value: unknown) =>
+  const number = (value: unknown, digits = 0) =>
     validMetric(value)
       ? new Intl.NumberFormat(displayLocale(lang), {
-          maximumFractionDigits: 0,
+          maximumFractionDigits: digits,
         }).format(value)
       : unknown;
   const bool = (
@@ -454,6 +454,73 @@ function HealthSnapshot() {
             ])}
           </p>
           <div className="health-grid health-sections">
+            <Card title={text(["الموارد والانتظار", "Resources and waits"])}>
+              <Details
+                rows={[
+                  [
+                    text(["ذاكرة العملية المقيمة", "Process working set"]),
+                    bytes(snapshot.resources?.process?.workingSetBytes),
+                  ],
+                  [
+                    text(["الذاكرة الخاصة المحجوزة", "Process private commit"]),
+                    bytes(snapshot.resources?.process?.privateCommitBytes),
+                  ],
+                  [
+                    text(["ذاكرة Go المستخدمة", "Go heap allocated"]),
+                    bytes(snapshot.resources?.heapAllocatedBytes),
+                  ],
+                  [
+                    text(["مهام Go المتزامنة", "Goroutines"]),
+                    number(snapshot.resources?.goroutines),
+                  ],
+                  [
+                    text([
+                      "وقت المعالج التراكمي بالثواني",
+                      "Cumulative CPU seconds",
+                    ]),
+                    number(snapshot.resources?.process?.cpuTotalSeconds, 3),
+                  ],
+                  [
+                    text([
+                      "اتصالات قاعدة البيانات المستخدمة",
+                      "Database connections in use",
+                    ]),
+                    number(snapshot.resources?.databasePool?.inUse),
+                  ],
+                  [
+                    text([
+                      "اتصالات قاعدة البيانات المفتوحة",
+                      "Database connections open",
+                    ]),
+                    number(snapshot.resources?.databasePool?.open),
+                  ],
+                  [
+                    text([
+                      "عدد مرات انتظار اتصال (تراكمي)",
+                      "Connection waits (cumulative)",
+                    ]),
+                    number(snapshot.resources?.databasePool?.waitCount),
+                  ],
+                  [
+                    text([
+                      "وقت انتظار الاتصالات بالثواني (تراكمي)",
+                      "Connection wait seconds (cumulative)",
+                    ]),
+                    number(
+                      snapshot.resources?.databasePool?.waitTotalSeconds,
+                      3,
+                    ),
+                  ],
+                  [
+                    text([
+                      "توقفات GC بالثواني (تراكمي)",
+                      "GC pause seconds (cumulative)",
+                    ]),
+                    number(snapshot.resources?.gcPauseTotalSeconds, 6),
+                  ],
+                ]}
+              />
+            </Card>
             <Card
               title={
                 <>
@@ -472,6 +539,52 @@ function HealthSnapshot() {
               <Details
                 rows={[
                   [text(["المحرك", "Runtime"]), database?.runtime || unknown],
+                  [
+                    text(["متانة الكتابة", "Write durability"]),
+                    database?.synchronous === 2
+                      ? "FULL"
+                      : number(database?.synchronous),
+                  ],
+                  [
+                    text(["المفاتيح الخارجية", "Foreign keys"]),
+                    bool(database?.foreignKeys),
+                  ],
+                  [
+                    text([
+                      "مهلة SQLite بالمللي ثانية",
+                      "SQLite busy timeout (ms)",
+                    ]),
+                    number(database?.busyTimeoutMilliseconds),
+                  ],
+                  [
+                    text([
+                      "صفحات Checkpoint التلقائي",
+                      "Automatic checkpoint pages",
+                    ]),
+                    number(database?.autoCheckpointPages),
+                  ],
+                  [
+                    text(["منتظرو الكتابة", "Queued writers"]),
+                    number(database?.writer?.waiting),
+                  ],
+                  [
+                    text([
+                      "انتظار الكتابة بالثواني (تراكمي)",
+                      "Writer wait seconds (cumulative)",
+                    ]),
+                    number(database?.writer?.waitTotalSeconds, 3),
+                  ],
+                  [
+                    text([
+                      "إطارات WAL المتبقية عند آخر فحص",
+                      "WAL frames pending at last checkpoint",
+                    ]),
+                    number(database?.checkpoint?.lastCheckpoint?.pendingFrames),
+                  ],
+                  [
+                    text(["آخر PASSIVE Checkpoint", "Last PASSIVE checkpoint"]),
+                    time(database?.checkpoint?.lastCheckpoint?.checkedAt),
+                  ],
                   [
                     text(["نمط التسجيل", "Journal mode"]),
                     database?.mode || unknown,

@@ -28,9 +28,51 @@ export type SystemHealthSnapshot = {
   startedAt?: string;
   uptimeSeconds?: number;
   sessionsConnected?: number;
+  resources?: {
+    heapAllocatedBytes?: number;
+    heapReservedBytes?: number;
+    goroutines?: number;
+    gcCycles?: number;
+    gcPauseTotalSeconds?: number;
+    process?: {
+      cpuTotalSeconds?: number;
+      workingSetBytes?: number;
+      privateCommitBytes?: number;
+    };
+    databasePool?: {
+      maxOpen?: number;
+      open?: number;
+      inUse?: number;
+      idle?: number;
+      waitCount?: number;
+      waitTotalSeconds?: number;
+    };
+  };
   database?: {
     status?: "ok" | "unavailable";
     runtime?: string;
+    synchronous?: number;
+    foreignKeys?: boolean;
+    busyTimeoutMilliseconds?: number;
+    autoCheckpointPages?: number;
+    writer?: {
+      waiting?: number;
+      waitCount?: number;
+      waitTotalSeconds?: number;
+    };
+    checkpoint?: {
+      observedAt?: string;
+      walBytes?: number;
+      errorCode?: string;
+      lastCheckpoint?: {
+        checkedAt?: string;
+        durationMilliseconds?: number;
+        busy?: number;
+        logFrames?: number;
+        checkpointedFrames?: number;
+        pendingFrames?: number;
+      };
+    };
     mode?: string;
     pageCount?: number;
     pageSize?: number;

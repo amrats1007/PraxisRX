@@ -12,6 +12,10 @@ import { PatientDetails, PatientAppointments } from "./patient-file-sections";
 import { patientClinicalTabs } from "./patient-file-clinical";
 import { PatientFileMedical } from "./patient-file-medical";
 import { ResourceLoadingBoundary } from "./resource-loading-boundary";
+import {
+  ResourceTransitionBoundary,
+  useResourceTransition,
+} from "./resource-transition";
 import { hasPermission } from "./workspace-model";
 import {
   receptionCapabilities,
@@ -24,6 +28,14 @@ import "./patient-file-design.css";
 import "./patient-file-tabs-design.css";
 import "./patient-file-visits.css";
 export function PatientFile({ clinic }: { clinic: Row }) {
+  return (
+    <ResourceTransitionBoundary prepareInitial={false}>
+      <PatientFileWorkspace clinic={clinic} />
+    </ResourceTransitionBoundary>
+  );
+}
+function PatientFileWorkspace({ clinic }: { clinic: Row }) {
+  const identityTransition = useResourceTransition();
   const {
       actor,
       lang,
@@ -143,11 +155,13 @@ export function PatientFile({ clinic }: { clinic: Row }) {
       visitId: "",
       appointmentId: "",
     };
-    setSelection(value);
-    setPreparation(null);
-    setTab("details");
-    setMedicalTab("visitIntake");
-    updateWorkflowContext?.(value);
+    identityTransition.run(() => {
+      setSelection(value);
+      setPreparation(null);
+      setTab("details");
+      setMedicalTab("visitIntake");
+      updateWorkflowContext?.(value);
+    });
   };
   const openVisit = (visit: Row) => {
     if (!selection) return;
@@ -255,7 +269,11 @@ export function PatientFile({ clinic }: { clinic: Row }) {
         </header>
         {selection && !patientReady && <State resource={patient}>{null}</State>}
         {selection && patientReady && (
-          <div className="file-patient-context">
+          <div
+            className="file-patient-context"
+            aria-busy={identityTransition.pending || undefined}
+            inert={identityTransition.pending || undefined}
+          >
             <PatientSearchResult
               patient={{
                 ...selection,
@@ -273,7 +291,11 @@ export function PatientFile({ clinic }: { clinic: Row }) {
           </div>
         )}
         {selection && patientReady && (
-          <div className="file-tabs-layout">
+          <div
+            className="file-tabs-layout"
+            aria-busy={identityTransition.pending || undefined}
+            inert={identityTransition.pending || undefined}
+          >
             <PatientFileTabs
               tabs={tabs}
               active={activeTab}
@@ -295,7 +317,7 @@ export function PatientFile({ clinic }: { clinic: Row }) {
                     role="tabpanel"
                     id={`patient-file-${activeTab}`}
                     aria-labelledby={`patient-tab-${activeTab}`}
-                    key={`${selection.patientId}|${activeTab}`}
+                    key={activeTab}
                   >
                     {active === "details" && (
                       <State resource={patient}>

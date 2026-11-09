@@ -390,8 +390,8 @@ for (const lang of ["ar", "en"] as const)
               heading.locator(".page-heading-description"),
             ).toHaveText(
               lang === "ar"
-                ? "راجع طلبات الحجز من متابعة الطبيب وبوابة ولي الأمر واستكمل حجز الزيارات."
-                : "Review doctor follow-up and guardian portal requests and complete visit bookings.",
+                ? "راجع طلبات حجز المتابعة واستكمل حجز الزيارات."
+                : "Review follow-up booking requests and complete visit bookings.",
             );
             const headerBox = (await heading.boundingBox())!;
             const contentBox = (await page

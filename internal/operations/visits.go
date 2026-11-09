@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/misktech/praxisrx/internal/clinic"
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
@@ -890,6 +891,13 @@ func dashboardWaitingQuery() string {
 }
 
 func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
+	stage := time.Now()
+	timings := make([]string, 0, 12)
+	mark := func(name string) {
+		now := time.Now()
+		timings = append(timings, fmt.Sprintf("%s;dur=%.3f", name, float64(now.Sub(stage))/float64(time.Millisecond)))
+		stage = now
+	}
 	ctx := r.Context()
 	view := r.URL.Query().Get("view")
 	if view != "" && view != "workday" {
@@ -901,6 +909,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	mark("workday")
 	limit, offset, err := core.ParsePage(r)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -931,6 +940,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	c, d := core.Time(opStart), core.Time(opNext)
 	out := map[string]any{"day": operatingDay, "serverNow": core.Time(day), "nextDayAt": d}
 	showFinancials := !workdayView && receptionFinancialRead(core.ActorFrom(ctx))
+	mark("clock")
 	for _, query := range []struct {
 		Key, SQL string
 		Args     []any
@@ -947,6 +957,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out[query.Key] = n
+		mark(query.Key)
 	}
 	if showFinancials {
 		for key, statement := range map[string]string{
@@ -959,6 +970,7 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			out[key] = amount
+			mark(key)
 		}
 	}
 	patientDetails := "p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,"
@@ -978,7 +990,8 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectVisits(queue, core.ActorFrom(ctx))
-	room, err := rows(ctx, s.e.DB, "SELECT rs.visit_id,v.patient_id,p.name AS patient_name,"+patientDetails+"v.visit_type,"+visitTypeNamesSQL("v.visit_type")+",v.priority,v.arrived_at,v.slot_at,v.created_at,COALESCE((SELECT origin FROM visit_registration_origins WHERE visit_id=v.id),'') AS registration_origin,rs.entered_at,"+patientNumberFields+" FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id JOIN patients p ON p.id=v.patient_id WHERE rs.exited_at IS NULL AND "+core.OpenVisitSQL("v")+" ORDER BY v.created_at DESC,v.id DESC")
+	mark("queue")
+	room, err := rows(ctx, s.e.DB, dashboardRoomsQuery())
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -993,6 +1006,8 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		out["room"] = room[0]
 	}
 	core.SetPageHeaders(w, limit, offset, queueMore)
+	mark("rooms")
+	w.Header().Set("Server-Timing", strings.Join(timings, ", "))
 	core.Reply(w, 200, out)
 }
 func projectVisits(visits []map[string]any, a core.Actor) {

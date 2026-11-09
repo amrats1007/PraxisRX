@@ -692,7 +692,8 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: "Directory patient", exact: true })
         .click();
       const profile = page.locator(".patient-profile");
-      expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
+      // A first selection now commits its panel after its initial reads settle.
+      await expect.poll(panelHeights).toEqual([initialHeight, initialHeight]);
       await expect(profile).toContainText(
         lang === "ar" ? "الرقم القومى" : "National ID",
       );
@@ -906,8 +907,12 @@ for (const lang of ["ar", "en"] as const)
           ? "القياسات والعلامات الحيوية"
           : "Measurements and vital signs",
       );
-      await expect(visit).toContainText("12.5 kg");
-      await expect(visit).toContainText("37.2 °C");
+      await expect(visit).toContainText(
+        lang === "ar" ? "12.5 كيلوجرام" : "12.5 kg",
+      );
+      await expect(visit).toContainText(
+        lang === "ar" ? "37.2 درجة مئوية" : "37.2 °C",
+      );
       await expect(visit).toContainText(
         lang === "ar" ? " . واقف" : " . Standing",
       );

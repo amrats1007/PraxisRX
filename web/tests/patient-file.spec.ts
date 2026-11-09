@@ -3851,6 +3851,19 @@ test("results-only file readers see only the authorized medical subsection", asy
     permissions: ["patients.read", "results.read"],
     tabDesign: true,
   });
+  const result = {
+    id: "standalone-lab",
+    patientId: f.patient.id,
+    name: "Complete blood count",
+    category: "lab",
+    status: "captured",
+    result: { text: "Recorded laboratory result" },
+    attachmentIds: [],
+    createdAt: f.visit.createdAt,
+    version: 1,
+  };
+  f.resources["/staff/external-results"] = [result];
+  f.resources["/staff/external-results/standalone-lab"] = result;
   await select(page);
   await expect(page.locator(".patient-file-tabs").getByRole("tab")).toHaveText([
     "Patient details",
@@ -3865,6 +3878,10 @@ test("results-only file readers see only the authorized medical subsection", asy
       .locator(".patient-file-medical-tabs")
       .getByRole("tab", { name: "Tests", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  await page
+    .locator(".file-medical-panel .visit-result-details > summary")
+    .filter({ hasText: "Complete blood count" })
+    .click();
   await expect(
     page
       .locator(".file-medical-panel")
@@ -5642,6 +5659,16 @@ test("selecting a patient defaults to details and loads clinical visits only whe
   page,
 }) => {
   const f = await fixture(page);
+  f.resources["/staff/visits/visit/timeline"] = [
+    {
+      id: "saved-note",
+      action: "record.create",
+      occurredAt: f.record.createdAt,
+      recordId: f.record.id,
+      snapshotAvailable: true,
+      details: { kind: f.record.kind },
+    },
+  ];
   await select(page);
   await expect(
     page.getByRole("tab", { name: "Patient details", exact: true }),
@@ -5656,6 +5683,9 @@ test("selecting a patient defaults to details and loads clinical visits only whe
   await expect(
     page.getByRole("tab", { name: "Visit details", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  await page
+    .locator('[data-event-id="saved-note"] > details > summary')
+    .click();
   await expect(
     page.getByText("Prior respiratory assessment", { exact: true }),
   ).toBeVisible();
@@ -5705,6 +5735,16 @@ test("clinical reader sees paged visits and historical record details without im
   page,
 }) => {
   const f = await fixture(page);
+  f.resources["/staff/visits/visit/timeline"] = [
+    {
+      id: "saved-note",
+      action: "record.create",
+      occurredAt: f.record.createdAt,
+      recordId: f.record.id,
+      snapshotAvailable: true,
+      details: { kind: f.record.kind },
+    },
+  ];
   await select(page);
   await page.getByRole("tab", { name: "Visit details", exact: true }).click();
   await page
@@ -5723,6 +5763,9 @@ test("clinical reader sees paged visits and historical record details without im
   await page
     .getByRole("button", { name: /^View visit / })
     .first()
+    .click();
+  await page
+    .locator('[data-event-id="saved-note"] > details > summary')
     .click();
   await expect(
     page.getByText("Prior respiratory assessment", { exact: true }),

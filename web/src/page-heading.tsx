@@ -110,16 +110,16 @@ export function workspacePageDescription(page: string, lang: "ar" | "en") {
       "Find patients, manage their details and review previous visits.",
     ],
     "booking-requests": [
-      "راجع طلبات الحجز من متابعة الطبيب وبوابة ولي الأمر واستكمل حجز الزيارات.",
-      "Review doctor follow-up and guardian portal requests and complete visit bookings.",
+      "راجع طلبات حجز المتابعة واستكمل حجز الزيارات.",
+      "Review follow-up booking requests and complete visit bookings.",
     ],
     "patient-merge": [
       "راجع الملفين وروابط الأسرة قبل تأكيد الدمج.",
       "Review both files and family links before confirming the merge.",
     ],
     "guardian-portal": [
-      "اربط ولي الأمر بعد التحقق الحضوري، وراجع طلبات تسجيل الأطفال وأدر حسابات الدخول.",
-      "Verify guardian links in person, review child registration requests and manage account access.",
+      "أدر حسابات أولياء الأمور وروابط الأطفال وراجع طلبات التسجيل والحجز.",
+      "Manage guardian accounts and child links, and review registration and booking requests.",
     ],
     "patient-file": [
       "استعرض بيانات المريض وتابع زياراته ونتائجه السابقة.",

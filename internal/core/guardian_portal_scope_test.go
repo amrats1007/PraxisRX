@@ -36,3 +36,27 @@ func TestGuardianPortalScopeUsesIndependentFamilyPermissions(t *testing.T) {
 		t.Fatalf("portal grant became global guardian administration: %v", err)
 	}
 }
+
+func TestGuardianPortalScopeUsesIndependentBookingPermissions(t *testing.T) {
+	for _, level := range []int{0, 1, 3} {
+		a := core.Actor{
+			Portal:                      "staff",
+			ApplicationLevels:           map[string]int{"appointments": 5},
+			ApplicationScopesConfigured: true,
+			ApplicationScopes: map[string]map[string]int{
+				"reception/guardian-portal":  {"appointments": level},
+				"reception/booking-requests": {"appointments": 5},
+			},
+		}
+		if err := core.ValidateApplicationScopes(a.ApplicationScopes); err != nil {
+			t.Fatal(err)
+		}
+		portal, err := core.ScopeActor(a, "reception/guardian-portal")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if portal.Can("appointments.read") != (level >= 1) || portal.Can("appointments.review") != (level >= 3) || portal.Can("appointments.delete") {
+			t.Fatalf("portal booking level %d borrowed sibling authority: %v", level, portal.Permissions)
+		}
+	}
+}

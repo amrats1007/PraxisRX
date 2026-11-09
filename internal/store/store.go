@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/localstorage"
 	_ "modernc.org/sqlite"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -19,10 +21,21 @@ const SchemaVersion = 1
 var Schema string
 
 func Open(ctx context.Context, path string) (*sql.DB, error) {
+	if err := localstorage.Validate(path); err != nil {
+		return nil, err
+	}
+	var err error
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkSchemaCompatibility(ctx, path); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=synchronous(FULL)")
+	db, err := sql.Open("sqlite", databaseURI(path, url.Values{"_pragma": {"foreign_keys(1)", "busy_timeout(5000)", "synchronous(FULL)", "wal_autocheckpoint(1000)"}}))
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +103,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyReceptionSchema(ctx, tx, numbered); err != nil {
 		return fail(err)
 	}
+	if err = applyPatientSearchIndex(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyPermissionSplit(ctx, tx); err != nil {
 		return fail(err)
 	}
@@ -136,6 +152,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return fail(err)
 	}
 	if err = applyInventoryRetirement(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyJSONWriteGuards(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO schema_version(version,applied_at) VALUES(1,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"); err != nil {

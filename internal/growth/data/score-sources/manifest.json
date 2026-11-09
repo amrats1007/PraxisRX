@@ -1,0 +1,80 @@
+{
+  "sources": [
+    {
+      "file": "WHOref_d.csv",
+      "url": "https://www.cdc.gov/growth-chart-training/media/files/WHOref_d.csv",
+      "sha256": "709d04e07de554b6e379aa21ede29b14e41946943f62b9fadea9f80c56f1c4d3",
+      "retrievedAt": "2026-11-09T07:22:04.238980+00:00",
+      "publisher": "CDC / WHO",
+      "role": "WHO 2006 daily source and source program"
+    },
+    {
+      "file": "who-source-code.sas",
+      "url": "https://www.cdc.gov/growth-chart-training/media/files/who-source-code.sas",
+      "sha256": "5ecaab7fc4939ae54a5d2d73d07b2b937a69a24a7a934cb81c45efb4e569d324",
+      "retrievedAt": "2026-11-09T07:22:04.239557+00:00",
+      "publisher": "CDC / WHO",
+      "role": "WHO 2006 daily source and source program"
+    },
+    {
+      "file": "wtageinf.csv",
+      "url": "https://www.cdc.gov/growthcharts/data/zscore/wtageinf.csv",
+      "sha256": "73221dd4de82eb9a70c1e6dd45c9b9e285fa1a3d7fff4971c3b85c1be6e5feed",
+      "publisher": "CDC 2000",
+      "metric": "weight",
+      "family": "infant",
+      "posture": "",
+      "acquisition": "Previously acquired official source cache; integrity rechecked 2026-11-09"
+    },
+    {
+      "file": "lenageinf.csv",
+      "url": "https://www.cdc.gov/growthcharts/data/zscore/lenageinf.csv",
+      "sha256": "a334b86bc0ecde80d12cdc172dde17b4390ca53ac372b26dd0d72d8502ac2687",
+      "publisher": "CDC 2000",
+      "metric": "height",
+      "family": "infant",
+      "posture": "recumbent",
+      "acquisition": "Previously acquired official source cache; integrity rechecked 2026-11-09"
+    },
+    {
+      "file": "wtage.csv",
+      "url": "https://www.cdc.gov/growthcharts/data/zscore/wtage.csv",
+      "sha256": "3406c9d125bcb69c062a9e84eb8c0209bfe9346542bdc1d308643750dcc241b7",
+      "publisher": "CDC 2000",
+      "metric": "weight",
+      "family": "child",
+      "posture": "",
+      "acquisition": "Previously acquired official source cache; integrity rechecked 2026-11-09"
+    },
+    {
+      "file": "statage.csv",
+      "url": "https://www.cdc.gov/growthcharts/data/zscore/statage.csv",
+      "sha256": "45130d2a9d7c50c54a47e7ba626b66c61d4554bc2d901198cedd9419a53f7251",
+      "publisher": "CDC 2000",
+      "metric": "height",
+      "family": "child",
+      "posture": "standing",
+      "acquisition": "Previously acquired official source cache; integrity rechecked 2026-11-09"
+    },
+    {
+      "file": "hcageinf.csv",
+      "url": "https://www.cdc.gov/growthcharts/data/zscore/hcageinf.csv",
+      "sha256": "bf7e2d7af8fdb336f0b159e480414842136da960ea6a730b7e73d1060b4549e9",
+      "publisher": "CDC 2000",
+      "metric": "headCircumference",
+      "family": "infant",
+      "posture": "",
+      "acquisition": "Previously acquired official source cache; integrity rechecked 2026-11-09"
+    },
+    {
+      "file": "bmiagerev.csv",
+      "url": "https://www.cdc.gov/growthcharts/data/zscore/bmiagerev.csv",
+      "sha256": "cbeea0e8d500ee15c652f3fdc45bcd02cb9c15d4d1e86f4d8048bbfea8d166e5",
+      "publisher": "CDC 2000",
+      "metric": "bmi",
+      "family": "child",
+      "posture": "",
+      "acquisition": "Previously acquired official source cache; integrity rechecked 2026-11-09"
+    }
+  ]
+}

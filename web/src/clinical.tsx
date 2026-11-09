@@ -153,7 +153,9 @@ export function Clinical({
 }) {
   const doctor = useActiveWorkspaceRole() === "doctor" && !guardian;
   return doctor ? (
-    <ResourceTransitionBoundary>
+    // Show the workspace frame immediately; later patient/tab changes still
+    // prepare their data together without replacing the displayed forms.
+    <ResourceTransitionBoundary prepareInitial={false}>
       <ClinicalWorkspace guardian={guardian} clinic={clinic} hidden={hidden} />
     </ResourceTransitionBoundary>
   ) : (
@@ -173,6 +175,7 @@ function ClinicalWorkspace({
     t,
     lang,
     clinicalContext,
+    workspaceLocation,
     workflowContext,
     updateWorkflowContext,
     actor,
@@ -665,7 +668,11 @@ function ClinicalWorkspace({
         {doctor && (
           <div className="clinical-page-heading">
             <PageHeading
-              title={workspacePageTitle(readWorkspaceLocation().page, lang, t)}
+              title={workspacePageTitle(
+                (workspaceLocation || readWorkspaceLocation()).page,
+                lang,
+                t,
+              )}
               description={workspacePageDescription("clinical", lang)}
               Icon={ClipboardPlus}
             />

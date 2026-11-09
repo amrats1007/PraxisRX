@@ -42,10 +42,13 @@ export function useLive(
     let stopped = false;
     let socket: WebSocket | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let coalesce = false;
+    let coalesce: ReturnType<typeof setTimeout> | undefined;
+    let pendingRoom: string | undefined;
+    let roomSequence = 0;
     let attempt = 0;
     const pending = new Set<string>();
     const room = async (resource?: string) => {
+      const sequence = ++roomSequence;
       if (
         !callbacks.current.clinicalEnabled ||
         actor.portal !== "staff" ||
@@ -56,6 +59,7 @@ export function useLive(
         const dashboard = await backgroundRead("/staff/dashboard?view=workday");
         if (
           !stopped &&
+          sequence === roomSequence &&
           callbacks.current.clinicalEnabled &&
           dashboard.room?.visitId &&
           (!resource || dashboard.room.visitId === resource)
@@ -139,18 +143,24 @@ export function useLive(
         }
         for (const scope of eventScopes(event.action)) pending.add(scope);
         pending.add("notifications");
-        if (event.action === "visit.room_entry") void room(event.resource);
-        if (!coalesce) {
-          coalesce = true;
-          queueMicrotask(() => {
-            coalesce = false;
+        if (event.action === "visit.room_entry") pendingRoom = event.resource;
+        if (coalesce === undefined) {
+          // WebSocket frames are separate tasks: a microtask does not batch a
+          // burst. Flush at a fixed deadline so continuous traffic cannot starve.
+          coalesce = setTimeout(() => {
+            coalesce = undefined;
             if (stopped) {
               pending.clear();
               return;
             }
             callbacks.current.onEpochs([...pending]);
             pending.clear();
-          });
+            if (pendingRoom !== undefined) {
+              const resource = pendingRoom;
+              pendingRoom = undefined;
+              void room(resource);
+            }
+          }, 40);
         }
       };
       socket.onclose = async () => {
@@ -210,6 +220,7 @@ export function useLive(
     return () => {
       stopped = true;
       if (retry) clearTimeout(retry);
+      if (coalesce !== undefined) clearTimeout(coalesce);
       pending.clear();
       socket?.close(1000, "workspace closed");
       setLive(false);

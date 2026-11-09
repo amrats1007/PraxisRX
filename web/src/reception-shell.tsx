@@ -11,9 +11,16 @@ import {
 } from "./workspace-model";
 import "./reception.css";
 export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
-  const { actor, lang, t, navigate, receptionAccessPending } = useApp();
+  const {
+    actor,
+    lang,
+    t,
+    navigate,
+    receptionAccessPending,
+    workspaceLocation,
+  } = useApp();
   const role = useActiveWorkspaceRole();
-  const location = readWorkspaceLocation();
+  const location = workspaceLocation || readWorkspaceLocation();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {
@@ -27,12 +34,12 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
       "Find, register and manage patients",
     ],
     "booking-requests": [
-      "طلبات متابعة الطبيب وبوابة ولي الأمر",
-      "Doctor follow-up and guardian portal requests",
+      "طلبات حجز متابعة الطبيب",
+      "Doctor follow-up booking requests",
     ],
     "guardian-portal": [
-      "ربط أولياء الأمور وطلبات تسجيل الأطفال وإدارة الدخول",
-      "Guardian links, child registration and account access",
+      "حسابات أولياء الأمور وروابط الأطفال وطلبات الحجز",
+      "Guardian accounts, child links and booking requests",
     ],
     "patient-file": [
       "بيانات المريض وزياراته وسجلاته",
@@ -90,8 +97,8 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
   );
 }
 export function ReceptionShell({ children }: { children: ReactNode }) {
-  const { lang, receptionAccessPending } = useApp();
-  const location = readWorkspaceLocation();
+  const { lang, receptionAccessPending, workspaceLocation } = useApp();
+  const location = workspaceLocation || readWorkspaceLocation();
   return (
     <>
       {receptionAccessPending && (

@@ -9,3 +9,18 @@ func TestPatientSearchNormalizesArabicDigitsAndName(t *testing.T) {
 		}
 	}
 }
+
+func TestTrigramQueryQuotesOperatorsAndUsesUnicodeCharacters(t *testing.T) {
+	if _, ok := SearchTrigramQuery("اح"); ok {
+		t.Fatal("short term must preserve substring fallback")
+	}
+	if got, ok := SearchTrigramQuery("احمد"); !ok || got != `"احم" AND "حمد"` {
+		t.Fatal(got, ok)
+	}
+	if got, ok := SearchTrigramQuery(`a"b`); !ok || got != `"a""b"` {
+		t.Fatal("FTS operator escaping", got)
+	}
+	if _, ok := SearchTrigramQuery("abc\x00def"); ok {
+		t.Fatal("NUL must use exact fallback")
+	}
+}

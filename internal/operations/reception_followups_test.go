@@ -67,6 +67,57 @@ func TestReceptionFollowupsAppearImmediatelyAndExposeOnlyBookingDetails(t *testi
 	}
 }
 
+func TestReceptionUndatedFollowupsRemainBookable(t *testing.T) {
+	for name, body := range map[string]string{
+		"omitted":    `{"type":"consult"}`,
+		"empty":      `{"type":"consult","targetDate":""}`,
+		"null":       `{"type":"consult","targetDate":null}`,
+		"whitespace": `{"type":"consult","targetDate":"  "}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := setup(t)
+			seedReceptionFollowup(t, h, "undated", "p", "", "saved", "")
+			if _, err := h.db.Exec(`UPDATE records SET body=? WHERE id='undated'`, body); err != nil {
+				t.Fatal(err)
+			}
+			seedReceptionFollowup(t, h, "dated", "q", "", "saved", "2026-10-07")
+			seedReceptionFollowup(t, h, "invalid", "p", "", "saved", "2026-02-30")
+			code, out := h.call("staff", "GET", "reception/followups?source=doctor_followup&status=pending&limit=1", "", "")
+			if code != 200 {
+				t.Fatal(code, out)
+			}
+			rows := out["data"].([]any)
+			if len(rows) != 1 || rows[0].(map[string]any)["id"] != "undated" || rows[0].(map[string]any)["requestedDate"] != "" {
+				t.Fatal("undated follow-up missing or given a synthetic requested date", out)
+			}
+			code, out = h.call("staff", "GET", "reception/followups?source=doctor_followup&status=pending&offset=1", "", "")
+			if code != 200 || len(out["data"].([]any)) != 1 || out["data"].([]any)[0].(map[string]any)["id"] != "dated" {
+				t.Fatal("invalid date leaked or pagination lost a request", code, out)
+			}
+			code, out = h.call("staff", "GET", "reception/followups?source=doctor_followup&day=2026-10-07", "", "")
+			if code != 200 || len(out["data"].([]any)) != 1 || out["data"].([]any)[0].(map[string]any)["id"] != "dated" {
+				t.Fatal("date filter incorrectly included an undated follow-up", code, out)
+			}
+			h.post("appointments", `{"patientId":"p","day":"2026-10-08","visitType":"consult","priority":"normal","source":"doctor-followup","followupRecordId":"undated","followupRecordVersion":1}`, "book-undated", 200)
+			code, out = h.call("staff", "GET", "reception/followups?source=doctor_followup&status=booked", "", "")
+			if code != 200 || len(out["data"].([]any)) != 1 {
+				t.Fatal(code, out)
+			}
+			row := out["data"].([]any)[0].(map[string]any)
+			if row["requestedDate"] != "" || row["bookingDay"] != "2026-10-08" || row["followupChanged"] != false {
+				t.Fatal(row)
+			}
+			var original, requested string
+			if err := h.db.QueryRow(`SELECT r.body,l.requested_date FROM records r JOIN appointment_followup_requests l ON l.record_id=r.id WHERE r.id='undated'`).Scan(&original, &requested); err != nil {
+				t.Fatal(err)
+			}
+			if original != body || requested != "" {
+				t.Fatal("booking rewrote the doctor's requested date", original, requested)
+			}
+		})
+	}
+}
+
 func TestReceptionRequestSourcesShareFiltersAndPaginationWithoutBooking(t *testing.T) {
 	h := bookingRequestHarness(t)
 	seedReceptionFollowup(t, h, "doctor-request", "p", "", "saved", "2026-10-07")

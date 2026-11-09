@@ -1,4 +1,4 @@
-const CACHE = "praxisrx-shell-v7";
+const CACHE = "praxisrx-shell-v8";
 const SHELL = [
   "/",
   "/index.html",
@@ -40,6 +40,25 @@ async function cacheShell() {
       dependencies.add(url.href);
   }
   await cache.addAll([...dependencies]);
+  const catalogue = await fetch("/shell-assets.json", { cache: "no-store" });
+  if (!catalogue.ok) throw new Error("Offline asset catalogue unavailable");
+  const files = await catalogue.json();
+  if (
+    !Array.isArray(files) ||
+    files.some(
+      (file) =>
+        typeof file !== "string" ||
+        !/^\/assets\/[^/?#]+\.(?:js|css|woff2)$/.test(file),
+    )
+  )
+    throw new Error("Invalid offline asset catalogue");
+  // Warm deferred pages at installation without a large parallel request burst.
+  // An update activates only after every required public asset is present.
+  const deferred = files.filter(
+    (file) => !dependencies.has(new URL(file, location.origin).href),
+  );
+  for (let i = 0; i < deferred.length; i += 4)
+    await cache.addAll(deferred.slice(i, i + 4));
 }
 self.addEventListener("install", (event) => event.waitUntil(cacheShell()));
 self.addEventListener("activate", (event) =>

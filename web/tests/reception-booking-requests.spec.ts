@@ -30,7 +30,7 @@ async function requestsFixture(
     ...(writable
       ? ["appointments.create", "appointments.manage", "patients.create"]
       : []),
-    ...(review ? ["appointments.review"] : []),
+    ...(review ? ["appointments.review", "guardians.read"] : []),
   ];
   let booked = false,
     fail = false;
@@ -128,6 +128,14 @@ async function requestsFixture(
           portal: "staff",
           workspaceRole: "assistant",
           permissions,
+          ...(review ? {
+            applicationScopesConfigured: true,
+            applicationLevels: { patients: 1, guardians: 1, appointments: 3, visits: 0, intake: 0 },
+            applicationScopes: {
+              "reception/booking-requests": { patients: 1, appointments: 3 },
+              "reception/guardian-portal": { patients: 1, guardians: 1, appointments: 3 },
+            },
+          } : {}),
           mustChangePassword: false,
         },
         csrf: "fixture",
@@ -218,7 +226,7 @@ async function requestsFixture(
 }
 
 for (const lang of ["ar", "en"])
-  test(`${lang} request source column separates doctor follow-ups from guardian portal requests`, async ({
+  test(`${lang} guardian bookings move from booking requests into the guardian portal tab`, async ({
     page,
   }) => {
     const ar = lang === "ar",
@@ -271,10 +279,12 @@ for (const lang of ["ar", "en"])
       },
     );
     const approvals: any[] = [];
+    const approvalScopes: string[] = [];
     await page.route(
       "**/api/v1/staff/booking-requests/guardian-request/approve",
       (route) => {
         approvals.push(route.request().postDataJSON());
+        approvalScopes.push(route.request().headers()["x-praxisrx-application"]);
         approved = true;
         return route.fulfill({
           json: {
@@ -288,66 +298,49 @@ for (const lang of ["ar", "en"])
     );
     await page
       .getByRole("button", {
-        name: ar ? "طلبات الحجز" : "Booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
         exact: true,
       })
       .click();
     const rows = page.locator(".reception-followup-request");
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(1);
     await expect(
       rows.nth(0).locator(".reception-request-source-column dt"),
     ).toHaveText(ar ? "المصدر" : "Source");
     await expect(rows.nth(0).locator(".reception-request-source")).toHaveText(
       ar ? "متابعة الطبيب" : "Doctor follow-up",
     );
-    await expect(rows.nth(1).locator(".reception-request-source")).toHaveText(
-      ar ? "بوابة ولي الأمر" : "Guardian portal",
-    );
     expect(
       f.requests.some((path) => path.includes("includeGuardian=true")),
+    ).toBe(false);
+    await expect(page.getByRole("combobox", { name: ar ? "المصدر" : "Source", exact: true })).toHaveCount(0);
+    expect(
+      f.requests.some((path) => path.includes("source=doctor_followup")),
     ).toBe(true);
-    const sourceFilter = page.getByLabel(ar ? "المصدر" : "Source", {
-      exact: true,
-    });
-    await sourceFilter.selectOption("guardian_portal");
+    await page.goto("/staff/guardian-portal");
+    await page.getByRole("tab", { name: ar ? "طلبات الحجز" : "Booking requests", exact: true }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.locator(".reception-request-source")).toHaveText(
       ar ? "بوابة ولي الأمر" : "Guardian portal",
     );
-    expect(
-      f.requests.some((path) => path.includes("source=guardian_portal")),
-    ).toBe(true);
-    await sourceFilter.selectOption("doctor_followup");
-    await expect(rows).toHaveCount(1);
-    await expect(rows.locator(".reception-request-source")).toHaveText(
-      ar ? "متابعة الطبيب" : "Doctor follow-up",
-    );
-    await sourceFilter.selectOption("all");
-    await expect(rows).toHaveCount(2);
+    expect(f.requests.some((path) => path.includes("includeGuardian=true") && path.includes("source=guardian_portal"))).toBe(true);
+    await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
     for (const width of [1440, 1200, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect(
-        rows.nth(1).locator(".reception-request-source"),
+        rows.locator(".reception-request-source"),
       ).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      if (width >= 390) {
-        const statusBox = (await page
-          .getByLabel(ar ? "حالة الحجز" : "Booking status", { exact: true })
-          .boundingBox())!;
-        const sourceBox = (await sourceFilter.boundingBox())!;
-        expect(Math.abs(statusBox.y - sourceBox.y)).toBeLessThanOrEqual(1);
-      }
       await page.screenshot({
         path: test.info().outputPath(`sources-${lang}-${width}.png`),
         fullPage: true,
       });
     }
     await rows
-      .nth(1)
       .getByRole("button", {
         name: ar ? "استكمال الحجز" : "Complete booking",
         exact: true,
@@ -368,6 +361,7 @@ for (const lang of ["ar", "en"])
     expect(approvals).toEqual([
       { version: 3, reason: "", paymentMode: "later" },
     ]);
+    expect(approvalScopes).toEqual(["reception/guardian-portal"]);
     expect(
       f.writes.filter((write) => write.path === "/staff/appointments"),
     ).toHaveLength(0);
@@ -381,14 +375,14 @@ for (const lang of ["ar", "en"])
       f = await requestsFixture(page, lang);
     await page
       .getByRole("button", {
-        name: ar ? "طلبات الحجز" : "Booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
         exact: true,
       })
       .click();
     await expect(page).toHaveURL(/\/staff\/booking-requests$/);
     await expect(
       page.getByRole("heading", {
-        name: ar ? "طلبات الحجز" : "Booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
         exact: true,
       }),
     ).toBeVisible();
@@ -455,12 +449,33 @@ for (const lang of ["ar", "en"])
     expect(f.requests.some((p) => p.includes("/staff/records"))).toBe(false);
   });
 
+for (const lang of ["ar", "en"])
+  test(`${lang} an undated follow-up requires choosing a booking date`, async ({ page }) => {
+    const ar = lang === "ar";
+    const f = await requestsFixture(page, lang);
+    f.setRows([{ ...f.followup, requestedDate: "" }]);
+    await page.getByRole("button", { name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests", exact: true }).click();
+    const row = page.locator(".reception-followup-request");
+    await expect(row.locator(".reception-request-date dd")).toHaveText(ar ? "غير محدد" : "Not specified");
+    await row.getByRole("button", { name: ar ? "استكمال الحجز" : "Complete booking", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const date = dialog.getByLabel(ar ? "التاريخ" : "Date", { exact: true });
+    await expect(date).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })).toBeDisabled();
+    await date.fill("2026-10-25");
+    await dialog.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(f.writes.find(write => write.path === "/staff/appointments")?.body).toMatchObject({
+      day: "2026-10-25", followupRecordId: f.followup.id, followupRecordVersion: f.followup.recordVersion,
+    });
+  });
+
 test("a failed follow-up booking keeps the patient and chosen booking fields", async ({
   page,
 }) => {
   const f = await requestsFixture(page);
   f.fail(true);
-  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
   await page
     .getByRole("button", { name: "استكمال الحجز", exact: true })
     .click();
@@ -480,7 +495,7 @@ test("read-only reception can inspect requests without booking or clinical acces
   page,
 }) => {
   const f = await requestsFixture(page, "ar", false);
-  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
   await expect(page.locator(".reception-followup-request")).toContainText(
     "نور أحمد",
   );
@@ -495,7 +510,7 @@ test("saved follow-up changes refresh reception immediately without clinical rec
   page,
 }) => {
   const f = await requestsFixture(page);
-  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
   await expect(page.locator(".reception-followup-request")).toContainText(
     "نور أحمد",
   );
@@ -529,7 +544,7 @@ test("request filtering and pagination preserve the full list across pages", asy
       patientNumber: String(i + 1),
     })),
   );
-  await page.getByRole("button", { name: "طلبات الحجز", exact: true }).click();
+  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
   await expect(page.locator(".reception-followup-request")).toHaveCount(25);
   await expect(
     page.getByRole("button", { name: "الصفحة التالية", exact: true }),
@@ -577,7 +592,7 @@ for (const width of [390, 1440])
     await page.setViewportSize({ width, height: 1000 });
     const fixture = await requestsFixture(page);
     await page
-      .getByRole("button", { name: "طلبات الحجز", exact: true })
+      .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
       .click();
     await expect(page.locator(".reception-followup-request")).toBeVisible();
     const followupDate = page.locator(

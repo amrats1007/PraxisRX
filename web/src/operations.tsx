@@ -5,6 +5,10 @@ import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
+import {
+  ResourceTransitionBoundary,
+  useResourceTransition,
+} from "./resource-transition";
 import { VisitIntake } from "./visit-intake";
 import {
   formattedMeasurementResult,
@@ -673,10 +677,22 @@ export function Dashboard() {
   );
 }
 export function Patients({ clinic }: { clinic: Row }) {
+  return (
+    <ResourceTransitionBoundary prepareInitial={false}>
+      <PatientDirectory clinic={clinic} />
+    </ResourceTransitionBoundary>
+  );
+}
+function PatientDirectory({ clinic }: { clinic: Row }) {
   const { t, lang, actor, workflowContext } = useApp();
+  const profileTransition = useResourceTransition();
   const can = (permission: string) => hasPermission(actor, permission);
   const [search, setSearch] = useState("");
   const [patientPage, setPatientPage] = useState(1);
+  const [patientCursors, setPatientCursors] = useState<Record<number, string>>({
+    1: "",
+  });
+  const cursorPage = !search && Object.hasOwn(patientCursors, patientPage);
   const [selected, setSelected] = useState<Row | null>(
     workflowContext?.patientId
       ? { id: workflowContext.patientId, name: workflowContext.patientName }
@@ -687,7 +703,7 @@ export function Patients({ clinic }: { clinic: Row }) {
   const [profileTab, setProfileTab] = useState("basic");
   const r = useResource<Row[]>(
     can("patients.read")
-      ? `/staff/patients?limit=10&offset=${(patientPage - 1) * 10}&search=` +
+      ? `/staff/patients?limit=10&${cursorPage ? `paging=cursor&cursor=${encodeURIComponent(patientCursors[patientPage])}` : `offset=${(patientPage - 1) * 10}`}&search=` +
           encodeURIComponent(search)
       : null,
   );
@@ -732,6 +748,7 @@ export function Patients({ clinic }: { clinic: Row }) {
           onChange={(e) => {
             setSearch(e.target.value);
             setPatientPage(1);
+            setPatientCursors({ 1: "" });
           }}
           placeholder={
             lang === "ar"
@@ -786,9 +803,11 @@ export function Patients({ clinic }: { clinic: Row }) {
                 }
                 rows={r.data || []}
                 onSelect={(row) => {
-                  setSelected(row);
-                  setEditingPatient(null);
-                  setProfileTab("basic");
+                  profileTransition.run(() => {
+                    setSelected(row);
+                    setEditingPatient(null);
+                    setProfileTab("basic");
+                  });
                 }}
                 selectedId={selected?.id}
                 columns={[
@@ -837,13 +856,20 @@ export function Patients({ clinic }: { clinic: Row }) {
                 onPrevious={() =>
                   setPatientPage((page) => Math.max(1, page - 1))
                 }
-                onNext={() => setPatientPage((page) => page + 1)}
+                onNext={() => {
+                  if (!search && r.nextCursor)
+                    setPatientCursors((cursors) => ({
+                      ...cursors,
+                      [patientPage + 1]: r.nextCursor!,
+                    }));
+                  setPatientPage((page) => page + 1);
+                }}
               />
             )}
           </div>
         </Card>
         {selected && (
-          <Card className="patient-profile">
+          <Card className="patient-profile" busy={profileTransition.pending}>
             <State resource={profile}>
               <div
                 className="patient-profile-tabs"
@@ -871,7 +897,9 @@ export function Patients({ clinic }: { clinic: Row }) {
                         : undefined
                     }
                     aria-pressed={profileTab === id}
-                    onClick={() => setProfileTab(id)}
+                    onClick={() =>
+                      profileTransition.run(() => setProfileTab(id))
+                    }
                   >
                     {label}
                     {id === "visits" && previousVisitCount !== null && (

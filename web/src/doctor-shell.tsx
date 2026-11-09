@@ -12,9 +12,9 @@ import "./doctor-page-fidelity.css";
 import "./clinical-overview.css";
 
 export function DoctorApplications() {
-  const { actor, lang, t, navigate } = useApp();
+  const { actor, lang, t, navigate, workspaceLocation } = useApp();
   const role = useActiveWorkspaceRole();
-  const { page } = readWorkspaceLocation();
+  const { page } = workspaceLocation || readWorkspaceLocation();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {

@@ -293,6 +293,27 @@ async function doctor(
       };
     else if (path === "/staff/visits")
       data = options.visit ? [options.visit] : [];
+    else if (path === "/staff/patient-visit-history")
+      data = {
+        items: options.visit ? [{ ...options.visit, kind: "visit" }] : [],
+      };
+    else if (
+      options.visit &&
+      path === `/staff/visits/${options.visit.id}/timeline`
+    )
+      data = [
+        {
+          id: "arrival",
+          action: "visit.arrive",
+          occurredAt: options.visit.arrivedAt,
+          snapshotAvailable: true,
+          details: options.visit,
+        },
+      ];
+    else if (path === "/staff/records")
+      data = writes
+        .filter((call) => call.path === "/staff/records")
+        .map((call) => ({ ...call.body, id: "saved", version: 1 }));
     else if (path === "/staff/appointments") {
       bookingQueries.push(url.search);
       data =
@@ -622,7 +643,7 @@ test("doctor cards respect grants and remain accessible on a phone", async ({
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`doctor ${lang} opens the shared patient file and retains its selection`, async ({
+  test(`doctor ${lang} opens the shared patient file and starts a fresh selection when reopening`, async ({
     page,
   }) => {
     const { child, reads, writes } = await doctor(page, {
@@ -675,11 +696,8 @@ for (const lang of ["ar", "en"] as const) {
     await openFile();
     await expect(
       page.locator(".patient-file-search").getByRole("combobox"),
-    ).toHaveValue(child.name);
-    await expect(page.getByRole("tab", { selected: true })).toHaveText(
-      lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
-    );
-    await expect(page.getByRole("tabpanel")).toContainText(
+    ).toHaveValue("");
+    await expect(page.locator(".patient-file")).not.toContainText(
       designVisit.chiefComplaint,
     );
     expect(reads).toContain("/staff/patients/child-1");
@@ -1110,7 +1128,9 @@ for (const lang of ["ar", "en"] as const) {
     await openDesignExamination(page, lang);
     const summary = page.locator(".clinical-patient-summary");
     await expect(summary).toContainText(designVisit.chiefComplaint);
-    await expect(summary).toContainText("14 kg");
+    await expect(summary).toContainText(
+      lang === "ar" ? "14 كيلوجرام" : "14 kg",
+    );
     await expect(
       summary.getByRole("button", {
         name: lang === "ar" ? "تغيير الطفل" : "Change child",
@@ -1123,7 +1143,8 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     await finding.fill("Normal synthetic examination");
-    await form
+    // The current tab's command actions are rendered in its shared action bar.
+    await page
       .getByRole("button", {
         name: lang === "ar" ? "حفظ" : "Save",
         exact: true,

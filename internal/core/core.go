@@ -135,7 +135,7 @@ func Now() string             { return Time(time.Now()) }
 type Engine struct {
 	DB               *sql.DB
 	Now              func() time.Time
-	mu               sync.Mutex
+	mu               writerGate
 	commandTimes     sync.Map // *sql.Tx -> the command's serialization instant
 	commandResources sync.Map // *sql.Tx -> extra resource effects discovered by domain callbacks
 	applicationMu    sync.Mutex
@@ -146,7 +146,9 @@ func New(db *sql.DB) *Engine { return &Engine{DB: db, Now: time.Now} }
 
 // Exec serializes infrastructure writes with domain commands. Do not call it from a Command callback.
 func (e *Engine) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	e.mu.Lock()
+	if err := e.mu.Lock(ctx); err != nil {
+		return nil, err
+	}
 	defer e.mu.Unlock()
 	return e.DB.ExecContext(ctx, query, args...)
 }
@@ -155,7 +157,9 @@ func (e *Engine) Exec(ctx context.Context, query string, args ...any) (sql.Resul
 // serialization lock as commands. Domain mutations must still use Command.
 // The callback must use tx, never nested Engine or DB writes.
 func (e *Engine) WriteTransaction(ctx context.Context, fn func(*sql.Tx) error) error {
-	e.mu.Lock()
+	if err := e.mu.Lock(ctx); err != nil {
+		return err
+	}
 	defer e.mu.Unlock()
 	tx, err := e.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -208,7 +212,9 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	}
 	digest := sha256.Sum256([]byte(JSON(identity)))
 	hash := hex.EncodeToString(digest[:])
-	e.mu.Lock()
+	if err := e.mu.Lock(ctx); err != nil {
+		return nil, err
+	}
 	defer e.mu.Unlock()
 	commandInstant := e.Now()
 	// Rollover is durable even when the following domain command fails.

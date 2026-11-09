@@ -10,6 +10,18 @@ import (
 	"time"
 )
 
+func TestHealthResourceCountersAreMeasuredAndCumulative(t *testing.T) {
+	a := testApp(t)
+	report := resourceHealth(a.Engine.DB)
+	if report["heapAllocatedBytes"].(uint64) == 0 || report["goroutines"].(int) < 1 {
+		t.Fatalf("missing runtime measurements: %v", report)
+	}
+	pool := report["databasePool"].(map[string]any)
+	if pool["waitCount"].(int64) < 0 || pool["waitTotalSeconds"].(float64) < 0 || pool["open"].(int) != pool["inUse"].(int)+pool["idle"].(int) {
+		t.Fatalf("invalid database counters: %v", pool)
+	}
+}
+
 func TestHealthReportsActualDatabaseAndStorageMeasurements(t *testing.T) {
 	a := testApp(t)
 	admin := fileActor(t, a, "health-admin", "staff", []string{"settings.manage"})
@@ -29,6 +41,13 @@ func TestHealthReportsActualDatabaseAndStorageMeasurements(t *testing.T) {
 	database := data["database"].(map[string]any)
 	if database["status"] != "ok" || database["mode"] != "wal" {
 		t.Fatalf("database response not measured: %#v", database)
+	}
+	if database["synchronous"] != float64(2) || database["foreignKeys"] != true || database["busyTimeoutMilliseconds"] != float64(5000) || database["autoCheckpointPages"] != float64(1000) {
+		t.Fatalf("missing durability measurements: %#v", database)
+	}
+	writer, ok := database["writer"].(map[string]any)
+	if !ok || writer["waiting"].(float64) < 0 || writer["waitCount"].(float64) < 0 {
+		t.Fatalf("missing application writer measurements: %#v", database)
 	}
 	info, err := os.Stat(filepath.Join(a.Config.DataDir, "clinic.db"))
 	if err != nil || database["sizeBytes"] != float64(info.Size()) {

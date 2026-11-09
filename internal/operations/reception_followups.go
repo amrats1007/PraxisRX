@@ -50,9 +50,10 @@ const followupRequestsSQL = followupChains + `, requests AS (
 ), ranked_requests AS (
  SELECT requests.*,ROW_NUMBER() OVER (PARTITION BY root_record_id ORDER BY saved_at DESC,id DESC) AS root_rank FROM requests
 ), valid_requests AS (
- SELECT * FROM ranked_requests WHERE root_rank=1 AND visit_type<>'' AND length(requested_date)=10
+ SELECT * FROM ranked_requests WHERE root_rank=1 AND visit_type<>''
+ AND (requested_date='' OR (length(requested_date)=10
  AND requested_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
- AND date(requested_date,'+0 days')=requested_date
+ AND date(requested_date,'+0 days')=requested_date))
 )`
 
 const receptionRequestColumns = `id,root_record_id,record_version,source,patient_id,source_patient_id,patient_name,patient_number,source_visit_id,saved_at,doctor_name,requested_date,visit_type,visit_type_name_ar,visit_type_name_en,booking_status,appointment_id,appointment_status,booking_day,booking_order,appointment_start_at,followup_changed`

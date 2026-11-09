@@ -64,7 +64,9 @@ func VisitLifecycleFields(alias string) string {
 }
 
 func (e *Engine) SyncWorkday(ctx context.Context) error {
-	e.mu.Lock()
+	if err := e.mu.Lock(ctx); err != nil {
+		return err
+	}
 	defer e.mu.Unlock()
 	return e.syncWorkdayLocked(ctx, e.Now())
 }

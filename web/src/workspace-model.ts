@@ -107,6 +107,7 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
   const registry = receptionCapabilities(scoped("patients"));
   const merge = receptionCapabilities(scoped("patient-merge"));
   const guardianPortal = scoped("guardian-portal");
+  const portalBooking = receptionCapabilities(guardianPortal);
   const desk =
     c.queueRead ||
     c.booking ||
@@ -121,7 +122,9 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     ...(booking.booking || booking.review
       ? [{ id: "booking-requests", icon: ClipboardList }]
       : []),
-    ...(resourceAccess(guardianPortal, "guardians.manage")
+    ...(resourceAccess(guardianPortal, "guardians.manage") ||
+    portalBooking.booking ||
+    portalBooking.review
       ? [{ id: "guardian-portal", icon: UsersRound }]
       : []),
     ...(registry.registryRead ? [{ id: "patients", icon: Users }] : []),

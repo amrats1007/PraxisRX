@@ -36,6 +36,7 @@ export type ResourcePage = {
   data?: unknown;
   more: boolean;
   limit: number;
+  nextCursor?: string | null;
   error?: string;
 };
 
@@ -55,6 +56,7 @@ function createResourceCache(preparing = true) {
         page = (async (): Promise<ResourcePage> => {
           let more = false;
           let limit = 200;
+          let nextCursor: string | null = null;
           try {
             const data = await api(
               path,
@@ -63,6 +65,7 @@ function createResourceCache(preparing = true) {
               undefined,
               (response) => {
                 more = response.headers.get("X-Has-More") === "true";
+                nextCursor = response.headers.get("X-Next-Cursor");
                 limit = Number(
                   response.headers.get("X-Page-Limit") ||
                     new URL(path, "http://clinic").searchParams.get("limit") ||
@@ -71,7 +74,7 @@ function createResourceCache(preparing = true) {
               },
               { applicationScope },
             );
-            return { data, more, limit };
+            return { data, more, limit, nextCursor };
           } catch (error) {
             return { error: (error as Error).message, more: false, limit };
           }

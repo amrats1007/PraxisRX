@@ -1,8 +1,76 @@
 # Growth charts in PraxisRX
 
-The doctor Growth tab plots ordinary visit observations. It does not create a
-second measurement store, calculate a child's percentile/z-score, derive BMI,
-or revive the retired growth/report/event endpoints or permission grants.
+The doctor Growth tab plots ordinary visit observations and derives percentile
+and Z-score results for supported official references. It does not create a
+second measurement store, derive BMI, or revive retired growth/report/event
+endpoints or permission grants.
+
+## Percentile and Z-score calculations
+
+The score summary follows the inspected point, otherwise the selected visit's
+measurement (or latest measurement in patient-file mode). It never substitutes
+a previous visit's score for a missing selected-visit measurement. The history
+also shows both scores, reference edition and unavailable reasons. Draft
+scores are explicitly marked **Unsaved preview**, recompute while editing and
+revert on cancellation. Switching references never changes observations.
+
+`web/src/growth-score-data.json` is a separate exact-age package with 20 tables.
+Original publisher bytes and a source manifest are retained under
+`internal/growth/data/score-sources/`; Git does not normalize those CSV/SAS
+files. Each source has its URL and SHA-256. WHO source/program acquisition time
+is recorded; previously acquired CDC bytes are identified as cached sources,
+not claimed as freshly downloaded. Reproduce/verify without network:
+
+```
+python scripts/build-growth-scores.py --verify
+```
+
+The packaged calculation rules are:
+
+- **WHO-Source-Day-v1**: WHO 2006 daily LMS from CDC's `WHOref_d.csv`, following
+  its pinned `who-source-code.sas`. Integer age days use the measurement's Cairo
+  calendar date. The source program supports days 0–730; the application also
+  requires a date before the second calendar birthday. Weight/BMI tails at
+  absolute Z >=3 use the source SD2–SD3 distance transformation; height and head
+  circumference retain ordinary LMS. WHO source extreme-value thresholds show
+  a measurement-review prompt, not a diagnosis. WHO charts after age two remain
+  viewable but scores are unavailable; the UI explains selecting CDC instead.
+- **CDC-LMS-Linear-v1**: select infant/child family by calendar birthday, then
+  use elapsed local calendar days / (365.25/12) for its age-month axis. Exact
+  source knots retain original coefficients; other ages linearly interpolate
+  L/M/S. The original source knots, rather than synthetic chart endpoints or
+  legacy half-month bin lookup, govern clinical numeric output. CDC infant
+  results before two are explicitly labelled legacy comparisons. Age 20 and
+  above is unavailable; head circumference stops before the third birthday.
+  For standard CDC BMI above P95, output **>95** without numeric Z/percentile.
+- Both algorithms use full double precision; rounding is display-only (Z two
+  decimals, percentile one). Extreme percentile displays use `<0.1` / `>99.9`
+  instead of misleading rounded 0/100. At L=0 the logarithmic LMS form is used.
+- Unknown/estimated birth date, unknown reference sex, invalid input, missing
+  or incompatible height posture and out-of-domain age never produce a score.
+  No extrapolation, silent posture conversion, sex inference, corrected-age
+  substitution, parameter averaging between references, or inversion of custom
+  P3/P10/P50/P90/P97 curves is performed. Custom references remain curve-only.
+- BMI output uses the already recorded BMI observation; it does not create BMI
+  from separately recorded height and weight. New BMI pairing/confirmation and
+  preterm-eligibility workflows, stored computation snapshots, automatic
+  WHO/CDC reference selection, and scored print reports are outside this change.
+
+Monthly chart curves retain their existing display age convention; the score
+uses the exact-day convention above. The UI explains the visual approximation
+and exposes reference, measurement-age days, algorithm, age axis and L/M/S for
+review. Changing demographics recalculates these derived results; this is not
+a persisted historical calculation snapshot.
+
+Validation includes the independent CDC published 9-month boy example
+(9.7 kg, Z about 0.207), normal quantiles, WHO daily medians, independently
+evaluated source tail fixtures, dates/birthdays, sex/posture/domain refusals,
+custom references and BMI limits. Numerical tests do not assert clinical-source
+approval or licensing clearance. Source-policy review remains a separate
+release responsibility.
+
+Primary algorithm references: [CDC LMS data and published example](https://www.cdc.gov/growthcharts/cdc-data-files.htm),
+[CDC WHO source program and daily data](https://www.cdc.gov/growth-chart-training/hcp/computer-programs/sas-who.html).
 
 ## Offline references
 

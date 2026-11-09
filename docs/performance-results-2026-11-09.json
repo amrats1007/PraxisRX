@@ -1,0 +1,365 @@
+{
+  "measuredAt": "2026-11-09T08:21:56.927314+00:00",
+  "environment": {
+    "os": "Windows amd64",
+    "logicalCPUs": 8,
+    "go": "go1.27.1",
+    "sqlite": "3.53.4",
+    "archivedVisits": 100000,
+    "patients": 20000,
+    "managedClients": 10,
+    "rounds": 3
+  },
+  "before": {
+    "backend": {
+      "passed": false,
+      "latency": {
+        "during_backup/dashboard": {
+          "samples": 243,
+          "p50Ms": 1677.16,
+          "p95Ms": 3541.68,
+          "p99Ms": 5267.25,
+          "maxMs": 6020.26
+        },
+        "during_backup/notifications": {
+          "samples": 243,
+          "p50Ms": 165.76,
+          "p95Ms": 527.91,
+          "p99Ms": 2115.19,
+          "maxMs": 3032.4
+        },
+        "during_backup/patient_records": {
+          "samples": 243,
+          "p50Ms": 39.02,
+          "p95Ms": 296.1,
+          "p99Ms": 791.18,
+          "maxMs": 1338.69
+        },
+        "during_backup/patient_visits": {
+          "samples": 243,
+          "p50Ms": 67.33,
+          "p95Ms": 270.36,
+          "p99Ms": 544.69,
+          "maxMs": 2461.84
+        },
+        "during_backup/reception": {
+          "samples": 243,
+          "p50Ms": 116.5,
+          "p95Ms": 455.85,
+          "p99Ms": 2901.77,
+          "maxMs": 5109.64
+        },
+        "during_backup/save": {
+          "samples": 243,
+          "p50Ms": 61.06,
+          "p95Ms": 360.85,
+          "p99Ms": 1987.95,
+          "maxMs": 2857.32
+        },
+        "during_backup/search": {
+          "samples": 243,
+          "p50Ms": 169.19,
+          "p95Ms": 416.38,
+          "p99Ms": 676.59,
+          "maxMs": 2945.19
+        },
+        "mixed/dashboard": {
+          "samples": 30,
+          "p50Ms": 2180.26,
+          "p95Ms": 3478.52,
+          "p99Ms": 3501.24,
+          "maxMs": 3501.24
+        },
+        "mixed/notifications": {
+          "samples": 30,
+          "p50Ms": 118.89,
+          "p95Ms": 190.05,
+          "p99Ms": 782.23,
+          "maxMs": 782.23
+        },
+        "mixed/patient_records": {
+          "samples": 30,
+          "p50Ms": 23.06,
+          "p95Ms": 735.82,
+          "p99Ms": 1111.28,
+          "maxMs": 1111.28
+        },
+        "mixed/patient_visits": {
+          "samples": 30,
+          "p50Ms": 43.39,
+          "p95Ms": 169.72,
+          "p99Ms": 173.36,
+          "maxMs": 173.36
+        },
+        "mixed/reception": {
+          "samples": 30,
+          "p50Ms": 114.47,
+          "p95Ms": 919.06,
+          "p99Ms": 1083.06,
+          "maxMs": 1083.06
+        },
+        "mixed/save": {
+          "samples": 30,
+          "p50Ms": 35.28,
+          "p95Ms": 99.15,
+          "p99Ms": 1141.78,
+          "maxMs": 1141.78
+        },
+        "mixed/search": {
+          "samples": 30,
+          "p50Ms": 173.23,
+          "p95Ms": 237.33,
+          "p99Ms": 291.6,
+          "maxMs": 291.6
+        }
+      },
+      "source": ".tmp/performance-backend-before.txt"
+    },
+    "browser": [
+      {
+        "role": "assistant",
+        "loadMs": 645.6525999999999,
+        "refreshMs": 402.36059999999975,
+        "burstRequests": 72,
+        "dayBurstRequests": 18,
+        "fontRequests": 8,
+        "domNodes": 378,
+        "longTasks": [
+          {
+            "start": 140.90000000596046,
+            "duration": 82
+          },
+          {
+            "start": 224.19999998807907,
+            "duration": 65
+          }
+        ],
+        "browserCpuDuringBurstSeconds": {
+          "ScriptDuration": 0.170113,
+          "TaskDuration": 0.245409,
+          "LayoutDuration": 0.001364,
+          "RecalcStyleDuration": 0.0
+        },
+        "layoutCountDuringBurst": 1,
+        "jsHeapUsedBytesAfterBurst": 7406000
+      },
+      {
+        "role": "doctor",
+        "loadMs": 747.6790000000001,
+        "refreshMs": 488.50890000000004,
+        "burstRequests": 80,
+        "dayBurstRequests": 16,
+        "fontRequests": 8,
+        "domNodes": 3070,
+        "longTasks": [
+          {
+            "start": 113.09999999403954,
+            "duration": 63
+          },
+          {
+            "start": 177.5,
+            "duration": 58
+          }
+        ],
+        "browserCpuDuringBurstSeconds": {
+          "ScriptDuration": 0.287733,
+          "TaskDuration": 0.397682,
+          "LayoutDuration": 0.010623,
+          "RecalcStyleDuration": 0.0
+        },
+        "layoutCountDuringBurst": 1,
+        "jsHeapUsedBytesAfterBurst": 10606204
+      }
+    ],
+    "assets": {
+      "metrics": {
+        "initialJavaScriptGzipBytes": 623196,
+        "initialCssGzipBytes": 91054,
+        "largestJavaScriptGzipBytes": 623196,
+        "allJavaScriptGzipBytes": 623196,
+        "fontBytes": 756164,
+        "fontFiles": 16
+      },
+      "initialRawJavaScriptBytes": 2055752,
+      "initialRawCssBytes": 628343
+    }
+  },
+  "after": {
+    "backend": {
+      "passed": true,
+      "latency": {
+        "during_backup/dashboard": {
+          "samples": 532,
+          "p50Ms": 81.55,
+          "p95Ms": 114.48,
+          "p99Ms": 132.9,
+          "maxMs": 179.91
+        },
+        "during_backup/notifications": {
+          "samples": 532,
+          "p50Ms": 101.1,
+          "p95Ms": 143.62,
+          "p99Ms": 171.97,
+          "maxMs": 235.51
+        },
+        "during_backup/patient_records": {
+          "samples": 532,
+          "p50Ms": 11.41,
+          "p95Ms": 36.23,
+          "p99Ms": 49.78,
+          "maxMs": 68.99
+        },
+        "during_backup/patient_visits": {
+          "samples": 532,
+          "p50Ms": 34.15,
+          "p95Ms": 57.95,
+          "p99Ms": 85.07,
+          "maxMs": 104.79
+        },
+        "during_backup/reception": {
+          "samples": 532,
+          "p50Ms": 81.68,
+          "p95Ms": 115.46,
+          "p99Ms": 137.26,
+          "maxMs": 166.25
+        },
+        "during_backup/save": {
+          "samples": 532,
+          "p50Ms": 38.41,
+          "p95Ms": 62.06,
+          "p99Ms": 81.76,
+          "maxMs": 91.07
+        },
+        "during_backup/search": {
+          "samples": 532,
+          "p50Ms": 122.61,
+          "p95Ms": 161.35,
+          "p99Ms": 188.53,
+          "maxMs": 207.06
+        },
+        "mixed/dashboard": {
+          "samples": 30,
+          "p50Ms": 63.01,
+          "p95Ms": 91.91,
+          "p99Ms": 97.79,
+          "maxMs": 97.79
+        },
+        "mixed/notifications": {
+          "samples": 30,
+          "p50Ms": 73.88,
+          "p95Ms": 94.5,
+          "p99Ms": 106.16,
+          "maxMs": 106.16
+        },
+        "mixed/patient_records": {
+          "samples": 30,
+          "p50Ms": 10.89,
+          "p95Ms": 25.81,
+          "p99Ms": 26.3,
+          "maxMs": 26.3
+        },
+        "mixed/patient_visits": {
+          "samples": 30,
+          "p50Ms": 28.07,
+          "p95Ms": 59.56,
+          "p99Ms": 62.26,
+          "maxMs": 62.26
+        },
+        "mixed/reception": {
+          "samples": 30,
+          "p50Ms": 68.45,
+          "p95Ms": 114.47,
+          "p99Ms": 123.31,
+          "maxMs": 123.31
+        },
+        "mixed/save": {
+          "samples": 30,
+          "p50Ms": 34.98,
+          "p95Ms": 49.0,
+          "p99Ms": 52.69,
+          "maxMs": 52.69
+        },
+        "mixed/search": {
+          "samples": 30,
+          "p50Ms": 118.85,
+          "p95Ms": 160.76,
+          "p99Ms": 164.86,
+          "maxMs": 164.86
+        }
+      },
+      "source": ".tmp/performance-backend-acceptance.txt"
+    },
+    "browser": [
+      {
+        "role": "assistant",
+        "loadMs": 557.0092,
+        "refreshMs": 200.11409999999978,
+        "burstRequests": 16,
+        "dayBurstRequests": 4,
+        "fontRequests": 2,
+        "domNodes": 379,
+        "longTasks": [
+          {
+            "start": 84.7999999821186,
+            "duration": 50
+          },
+          {
+            "start": 136.2999999821186,
+            "duration": 68
+          }
+        ],
+        "browserCpuDuringBurstSeconds": {
+          "ScriptDuration": 0.089376,
+          "TaskDuration": 0.122698,
+          "LayoutDuration": 0.001719,
+          "RecalcStyleDuration": 0.0
+        },
+        "layoutCountDuringBurst": 1,
+        "jsHeapUsedBytesAfterBurst": 5614384
+      },
+      {
+        "role": "doctor",
+        "loadMs": 636.2931999999996,
+        "refreshMs": 211.53960000000006,
+        "burstRequests": 15,
+        "dayBurstRequests": 3,
+        "fontRequests": 2,
+        "domNodes": 3071,
+        "longTasks": [
+          {
+            "start": 112.19999998807907,
+            "duration": 68
+          }
+        ],
+        "browserCpuDuringBurstSeconds": {
+          "ScriptDuration": 0.13791,
+          "TaskDuration": 0.202198,
+          "LayoutDuration": 0.015021,
+          "RecalcStyleDuration": 0.0
+        },
+        "layoutCountDuringBurst": 1,
+        "jsHeapUsedBytesAfterBurst": 8100628
+      }
+    ],
+    "assets": {
+      "metrics": {
+        "initialJavaScriptGzipBytes": 168308,
+        "initialCssGzipBytes": 34356,
+        "largestJavaScriptGzipBytes": 169799,
+        "allJavaScriptGzipBytes": 661945,
+        "fontBytes": 214216,
+        "fontFiles": 2
+      },
+      "initialRawJavaScriptBytes": 575677,
+      "initialRawCssBytes": 215927
+    }
+  },
+  "notes": [
+    "Synthetic temporary clinic data; the running clinic database/service were not changed.",
+    "Browser tests route synthetic API responses and block service workers; backend tests separately exercise real HTTP/auth/SQLite.",
+    "Single-machine measurements, not a controlled fleet benchmark or internet/network SLA.",
+    "During-backup sample counts differ because traffic runs until the backup completes.",
+    "A separate diagnostic run with profiling and concurrent tools exceeded search/notification budgets; it is excluded from the comparable acceptance run, whose complete endpoint budgets passed.",
+    "Gzip asset bytes are build estimates; they do not assert HTTP compression is enabled on the running clinic server."
+  ]
+}

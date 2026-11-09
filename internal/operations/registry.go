@@ -84,6 +84,10 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 
 }
 func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("paging") == "cursor" || r.URL.Query().Has("cursor") {
+		s.patientsCursor(w, r)
+		return
+	}
 	search := identity.NormalizeSearch(r.URL.Query().Get("search"))
 	// A complete public reference must remain first even when many newer phone
 	// numbers contain the same digit. Other matches retain ordinary fuzzy search.
@@ -91,6 +95,15 @@ func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
  SELECT p.id,p.canonical_id FROM patient_numbers n JOIN patients p ON p.id=n.patient_id WHERE n.number=? AND CAST(n.number AS TEXT)=?
  UNION SELECT p.id,p.canonical_id FROM patients p JOIN reference ref ON p.id=ref.canonical_id
  ) `
+	if match, indexed := identity.SearchTrigramQuery(search); indexed {
+		statement := reference + `, candidates(id) AS (
+ SELECT t.patient_id FROM patient_search_fts f JOIN patient_search_terms t ON t.rowid=f.rowid WHERE patient_search_fts MATCH ? AND instr(t.normalized_text,?)>0
+ UNION SELECT id FROM reference WHERE canonical_id IS NULL
+ ) SELECT p.*,` + patientNumberFields + ` FROM candidates c CROSS JOIN patients p ON p.id=c.id WHERE p.canonical_id IS NULL ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC`
+		out, err := pageRows(w, r, s.e.DB, statement, search, search, match, search)
+		core.Handle(w, r, out, err)
+		return
+	}
 	out, err := pageRows(w, r, s.e.DB, reference+"SELECT p.*,"+patientNumberFields+" FROM patients p LEFT JOIN patient_search_terms t ON t.patient_id=p.id WHERE p.canonical_id IS NULL AND (?='' OR p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) OR instr(COALESCE(t.normalized_text,''),?)>0) ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC", search, search, search, search)
 	core.Handle(w, r, out, err)
 }

@@ -12,6 +12,25 @@ const healthy = () => ({
   startedAt: "2026-10-25T10:00:00Z",
   uptimeSeconds: 7200,
   sessionsConnected: 3,
+  resources: {
+    heapAllocatedBytes: 33554432,
+    heapReservedBytes: 67108864,
+    goroutines: 12,
+    gcPauseTotalSeconds: 0.0025,
+    process: {
+      cpuTotalSeconds: 12.125,
+      workingSetBytes: 104857600,
+      privateCommitBytes: 83886080,
+    },
+    databasePool: {
+      open: 4,
+      maxOpen: 8,
+      inUse: 1,
+      idle: 3,
+      waitCount: 7,
+      waitTotalSeconds: 0.375,
+    },
+  },
   database: {
     status: "ok",
     runtime: "sqlite",
@@ -238,6 +257,14 @@ for (const lang of ["en", "ar"] as const) {
       }),
     ).toBeVisible();
     await expect(health.getByText("40 GiB", { exact: true })).toBeVisible();
+    await expect(
+      health.getByRole("heading", {
+        name: ar ? "الموارد والانتظار" : "Resources and waits",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(health.getByText("12.125", { exact: true })).toBeVisible();
+    await expect(health.getByText("0.375", { exact: true })).toBeVisible();
     await expect(health.getByRole("meter")).toHaveCount(2);
     await expect(
       health.getByText(ar ? "النسخ السحابي معطل" : "Cloud backup is disabled", {
@@ -1083,7 +1110,7 @@ test("a newer certificate from the post-renewal health read replaces the complet
   await expect(card.locator(".certificate-renewal-result")).toHaveCount(0);
 });
 
-test("an old in-flight health read cannot replace a completed renewal before the new read settles", async ({
+test("a superseded health read is aborted and cannot replace a completed renewal before the new read settles", async ({
   page,
 }) => {
   await fixture(page, { health: renewableHealth() });
@@ -1091,6 +1118,10 @@ test("an old in-flight health read cannot replace a completed renewal before the
     page.getByRole("button", { name: "Renew certificate", exact: true }),
   ).toBeEnabled();
   let reads = 0;
+  let abortedReads = 0;
+  page.on("requestfailed", (request) => {
+    if (request.url().endsWith("/staff/health")) abortedReads++;
+  });
   let releaseOld = () => {};
   let releaseNew = () => {};
   const oldRead = new Promise<void>((resolve) => {
@@ -1142,12 +1173,8 @@ test("an old in-flight health read cannot replace a completed renewal before the
     .locator(".health-details > div")
     .filter({ hasText: "Days remaining" });
   await expect(days).toContainText("731");
-  const oldResponse = page.waitForResponse(
-    (response) =>
-      response.url().endsWith("/staff/health") && response.status() === 200,
-  );
+  await expect.poll(() => abortedReads).toBe(1);
   releaseOld();
-  await oldResponse;
   await expect(days).toContainText("731");
   releaseNew();
   await expect(days).toContainText("800");

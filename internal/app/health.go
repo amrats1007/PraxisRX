@@ -42,12 +42,17 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 		"version": Version, "development": a.Config.Development,
 		"checkedAt": now.Format(time.RFC3339Nano),
 		"database":  database, "storage": storage,
+		"resources":   resourceHealth(a.Engine.DB),
 		"certificate": a.certificateStatus(r), "backup": backup,
 		"sessionsConnected": a.active.Load(), "security": security,
 		"lanListener":                      a.Config.Listen,
 		"remoteStaffListenerConfigured":    a.Config.RemoteStaffListen != "",
 		"remoteGuardianListenerConfigured": a.Config.RemoteGuardianListen != "",
 		"tunnel":                           platform.CloudflaredStatus(a.Config.CloudflaredService),
+	}
+	report["database"].(map[string]any)["writer"] = a.Engine.WriterStats()
+	if a.walMonitor != nil {
+		report["database"].(map[string]any)["checkpoint"] = a.walMonitor.Snapshot()
 	}
 	if !a.startedAt.IsZero() {
 		report["startedAt"] = a.startedAt.UTC().Format(time.RFC3339Nano)
@@ -60,12 +65,26 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 func databaseHealth(ctx context.Context, db *sql.DB, path string) map[string]any {
 	var runtime, mode string
 	var pages, pageSize, freePages int64
+	var synchronous, foreignKeys, busyTimeout, autoCheckpoint int
 	// Read-only pragmas: no integrity scan, checkpoint or filesystem traversal.
-	err := db.QueryRowContext(ctx, `SELECT sqlite_version(),
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return map[string]any{"status": "unavailable", "code": "database_query_failed", "fileStatsAvailable": false}
+	}
+	defer conn.Close()
+	err = conn.QueryRowContext(ctx, `SELECT sqlite_version(),
 		(SELECT journal_mode FROM pragma_journal_mode),
 		(SELECT page_count FROM pragma_page_count),
 		(SELECT page_size FROM pragma_page_size),
 		(SELECT freelist_count FROM pragma_freelist_count)`).Scan(&runtime, &mode, &pages, &pageSize, &freePages)
+
+	if err == nil {
+		for pragma, target := range map[string]*int{"synchronous": &synchronous, "foreign_keys": &foreignKeys, "busy_timeout": &busyTimeout, "wal_autocheckpoint": &autoCheckpoint} {
+			if err = conn.QueryRowContext(ctx, "PRAGMA "+pragma).Scan(target); err != nil {
+				break
+			}
+		}
+	}
 	if err != nil {
 		return map[string]any{"status": "unavailable", "code": "database_query_failed", "fileStatsAvailable": false}
 	}
@@ -74,6 +93,7 @@ func databaseHealth(ctx context.Context, db *sql.DB, path string) map[string]any
 		"pageCount": pages, "pageSize": pageSize, "freePages": freePages,
 		"logicalSizeBytes": pages * pageSize, "freeBytes": freePages * pageSize,
 		"fileStatsAvailable": true,
+		"synchronous":        synchronous, "foreignKeys": foreignKeys == 1, "busyTimeoutMilliseconds": busyTimeout, "autoCheckpointPages": autoCheckpoint,
 	}
 	for _, file := range []struct{ suffix, field string }{{"", "sizeBytes"}, {"-wal", "walBytes"}, {"-shm", "sharedMemoryBytes"}} {
 		info, err := os.Lstat(path + file.suffix)

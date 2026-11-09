@@ -1,5 +1,17 @@
 let pending = 0;
 const listeners = new Set<() => void>();
+let pendingNotification = false;
+
+function notifyPendingLoads() {
+  if (pendingNotification) return;
+  pendingNotification = true;
+  // A Suspense resource can start a read during render. Publish the counter
+  // after that stack unwinds instead of updating another component mid-render.
+  queueMicrotask(() => {
+    pendingNotification = false;
+    listeners.forEach((listener) => listener());
+  });
+}
 export type LoadingPresentation = "inline" | "page" | "dialog";
 const presentations = new Map<object, LoadingPresentation>();
 const presentationPriority = { inline: 0, page: 1, dialog: 2 };
@@ -42,11 +54,11 @@ export function subscribeDataLoading(listener: () => void) {
 /** Includes reading the response body, and always settles on error or abort. */
 export async function withDataLoading<T>(load: () => Promise<T>): Promise<T> {
   pending++;
-  listeners.forEach((listener) => listener());
+  notifyPendingLoads();
   try {
     return await load();
   } finally {
     pending--;
-    listeners.forEach((listener) => listener());
+    notifyPendingLoads();
   }
 }

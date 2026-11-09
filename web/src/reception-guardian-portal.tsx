@@ -3,7 +3,7 @@ import type { Row } from "./api";
 import {
   UsersRound,
   ClipboardList,
-  KeyRound,
+  CalendarDays,
   UserPlus,
   Check,
 } from "lucide-react";
@@ -16,11 +16,17 @@ import {
   VerifyBinding,
 } from "./operations";
 import "./reception-guardian-portal.css";
+import { ApplicationBoundary } from "./application-access";
+import { receptionCapabilities } from "./reception-model";
+import { ReceptionBookingRequests } from "./reception-booking-requests";
 
-export function ReceptionGuardianPortal() {
+export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   const { actor, lang, receptionAccessPending, accessRevision } = useApp();
   const ar = lang === "ar";
-  const allowed = resourceAccess(actor, "guardians.manage");
+  const canAccounts = resourceAccess(actor, "guardians.manage");
+  const booking = receptionCapabilities(actor);
+  const canBookings = booking.booking || booking.review;
+  const allowed = canAccounts || canBookings;
   const canCreate = hasOperation(actor, "guardians.create");
   const canRecover = hasOperation(actor, "guardians.manage");
   const [search, setSearch] = useState("");
@@ -41,12 +47,12 @@ export function ReceptionGuardianPortal() {
     setShowLinks(false);
   };
   const links = useResource<Row[]>(
-    allowed && selected && showLinks && !receptionAccessPending
+    canAccounts && selected && showLinks && !receptionAccessPending
       ? `/staff/bindings?guardianId=${encodeURIComponent(selected.id)}&limit=25`
       : null,
   );
   const counts = useResource<Row>(
-    allowed && !receptionAccessPending
+    canAccounts && !receptionAccessPending
       ? "/staff/child-requests?countOnly=true"
       : null,
   );
@@ -55,7 +61,7 @@ export function ReceptionGuardianPortal() {
     return () => clearTimeout(timer);
   }, [search]);
   const guardians = useResource<Row[]>(
-    allowed && !receptionAccessPending
+    canAccounts && !receptionAccessPending
       ? "/staff/guardians?limit=25&search=" + encodeURIComponent(query)
       : null,
   );
@@ -71,30 +77,22 @@ export function ReceptionGuardianPortal() {
   if (!allowed) return null;
   const rows = guardians.data || [];
   const tabs = [
-    {
-      id: "bindings",
-      label: ar ? "الحسابات والربط" : "Accounts & links",
-    },
-    {
-      id: "requests",
-      label: ar ? "طلبات الأطفال" : "Child requests",
-    },
-    ...(canRecover
+    ...(canAccounts
       ? [
           {
-            id: "recovery",
-            label: ar ? "استعادة الدخول" : "Access recovery",
+            id: "bindings",
+            label: ar ? "الحسابات والربط" : "Accounts & links",
+          },
+          {
+            id: "requests",
+            label: ar ? "طلبات الأطفال" : "Child requests",
           },
         ]
       : []),
-    ...(canCreate
-      ? [
-          {
-            id: "create",
-            label: ar ? "إنشاء حساب" : "Create account",
-          },
-        ]
-      : []),
+    {
+      id: "bookings",
+      label: ar ? "طلبات الحجز" : "Booking requests",
+    },
   ];
   const selectedTab = tabs.some((tab) => tab.id === activeTab)
     ? activeTab
@@ -176,7 +174,12 @@ export function ReceptionGuardianPortal() {
         </div>
       </State>
       {canCreate && (
-        <button type="button" onClick={() => setActiveTab("create")}>
+        <button
+          type="button"
+          onClick={() =>
+            document.getElementById("reception-guardian-create")?.focus()
+          }
+        >
           <UserPlus size={16} aria-hidden="true" />
           {ar ? "إنشاء حساب جديد" : "Create a new account"}
         </button>
@@ -230,10 +233,8 @@ export function ReceptionGuardianPortal() {
               <UsersRound size={18} aria-hidden="true" />
             ) : tab.id === "requests" ? (
               <ClipboardList size={18} aria-hidden="true" />
-            ) : tab.id === "recovery" ? (
-              <KeyRound size={18} aria-hidden="true" />
             ) : (
-              <UserPlus size={18} aria-hidden="true" />
+              <CalendarDays size={18} aria-hidden="true" />
             )}
             {tab.label}
             {tab.id === "requests" &&
@@ -249,212 +250,211 @@ export function ReceptionGuardianPortal() {
       <p className="muted">
         {selectedTab === "bindings"
           ? ar
-            ? "اختر الحساب، وطابق الطفل مع ملفه، ثم وثّق التحقق الحضوري."
-            : "Select an account, match the child to their record, then verify in person."
+            ? "اختر حسابًا أو أنشئ حسابًا جديدًا، ثم اربط طفلًا بعد التحقق الحضوري أو استعد الدخول بعد التحقق من صاحب الحساب."
+            : "Select or create an account, then link a child after in-person verification or recover access after verifying the account owner."
           : selectedTab === "requests"
             ? ar
               ? "راجع طلبات التسجيل وطابقها مع ملفات الأطفال الموجودة."
               : "Review requests and match existing child records."
-            : selectedTab === "recovery"
-              ? ar
-                ? "تحقق من صاحب الحساب قبل إصدار بيانات دخول مؤقتة."
-                : "Verify the account owner before issuing a temporary credential."
-              : ar
-                ? "أنشئ الحساب ثم اربطه بطفل بعد التحقق الحضوري."
-                : "Create the account, then link a child after verification."}
+            : ar
+              ? "راجع طلبات الحجز المرسلة عبر بوابة ولي الأمر واستكمل حجز الزيارات."
+              : "Review booking requests sent through the guardian portal and complete visit bookings."}
       </p>
       <div
         className={
-          selectedTab === "bindings" || selectedTab === "recovery"
+          selectedTab === "bindings"
             ? "portal-workspace-grid"
             : "portal-workspace-single"
         }
       >
-        {(selectedTab === "bindings" || selectedTab === "recovery") &&
-          renderGuardianSearch()}
+        {selectedTab === "bindings" && renderGuardianSearch()}
         <div className="portal-actions-stack">
-          {selected &&
-            (selectedTab === "bindings" || selectedTab === "recovery") && (
-              <div
-                className="portal-account-summary"
-                aria-label={ar ? "الحساب المختار" : "Selected account"}
-              >
-                <div className="portal-account-heading">
-                  <span>
-                    <Check size={16} aria-hidden="true" />
-                    {ar
-                      ? "الحساب المختار لهذا الإجراء"
-                      : "Selected account for this action"}
-                  </span>
-                  <button type="button" onClick={() => setSelection(null)}>
-                    {ar ? "تغيير الاختيار" : "Change selection"}
-                  </button>
-                </div>
-                <h2 dir="auto">{selected.name}</h2>
-                <dl>
-                  {[
-                    [ar ? "الهاتف" : "Phone", selected.phone],
-                    [ar ? "اسم المستخدم" : "Username", selected.username],
-                    [ar ? "الهوية" : "Identity", selected.identity],
-                  ].map(
-                    ([label, value]) =>
-                      value && (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd>
-                            <bdi>{value}</bdi>
-                          </dd>
-                        </div>
-                      ),
-                  )}
-                </dl>
-                {selected.active !== undefined && (
-                  <p className="muted">
-                    {selected.active
-                      ? ar
-                        ? "حساب نشط"
-                        : "Active account"
-                      : ar
-                        ? "الحساب معطّل؛ الربط غير متاح."
-                        : "Inactive account; linking is unavailable."}
-                  </p>
-                )}
-                <details
-                  open={showLinks}
-                  onToggle={(e) => setShowLinks(e.currentTarget.open)}
-                >
-                  <summary>
-                    {ar ? "الأطفال المرتبطون" : "Linked children"}
-                  </summary>
-                  {showLinks && (
-                    <State
-                      resource={links}
-                      moreLabel={ar ? "تحميل روابط إضافية" : "More links"}
-                    >
-                      {(links.data || [])
-                        .filter((row) => !row.revokedAt)
-                        .map((row) => (
-                          <p key={row.id}>
-                            <strong dir="auto">{row.patientName}</strong> ·{" "}
-                            {row.relationship}
-                          </p>
-                        ))}
-                      {!links.data?.some((row) => !row.revokedAt) && (
-                        <p className="muted">
-                          {ar
-                            ? "لا توجد روابط فعالة في النتائج المحمّلة."
-                            : "No active links in the loaded results."}
-                        </p>
-                      )}
-                    </State>
-                  )}
-                </details>
-              </div>
-            )}
-          <section
-            className="reception-guardian-portal-panel"
-            data-portal-section="bindings"
-            role="tabpanel"
-            id={panelId("bindings")}
-            aria-labelledby={tabId("bindings")}
-            tabIndex={0}
-            hidden={selectedTab !== "bindings"}
-          >
-            <Card
-              title={
-                ar
-                  ? "ربط ولي الأمر بعد التحقق الحضوري"
-                  : "Link guardian after in-person verification"
-              }
+          {selected && selectedTab === "bindings" && (
+            <div
+              className="portal-account-summary"
+              aria-label={ar ? "الحساب المختار" : "Selected account"}
             >
-              <p className="callout">
-                {ar
-                  ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
-                  : "Linking requires the child's actual attendance and in-person review of guardian identity and relationship."}
-              </p>
-              {selected &&
-              canCreate &&
-              selected.active !== false &&
-              selected.active !== 0 ? (
-                <VerifyBinding
-                  key={`${selected.id}:${accessRevision}`}
-                  guardianId={selected.id}
-                />
-              ) : (
-                <p className="muted">
+              <div className="portal-account-heading">
+                <span>
+                  <Check size={16} aria-hidden="true" />
                   {ar
-                    ? selected
-                      ? "الربط غير متاح لهذا الحساب أو لهذه الصلاحيات."
-                      : "اختر ولي الأمر من نتائج البحث للمتابعة."
-                    : selected
-                      ? "Linking is unavailable for this account or your permissions."
-                      : "Select a guardian from the search results to continue."}
+                    ? "الحساب المختار لهذا الإجراء"
+                    : "Selected account for this action"}
+                </span>
+                <button type="button" onClick={() => setSelection(null)}>
+                  {ar ? "تغيير الاختيار" : "Change selection"}
+                </button>
+              </div>
+              <h2 dir="auto">{selected.name}</h2>
+              <dl>
+                {[
+                  [ar ? "الهاتف" : "Phone", selected.phone],
+                  [ar ? "اسم المستخدم" : "Username", selected.username],
+                  [ar ? "الهوية" : "Identity", selected.identity],
+                ].map(
+                  ([label, value]) =>
+                    value && (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>
+                          <bdi>{value}</bdi>
+                        </dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+              {selected.active !== undefined && (
+                <p className="muted">
+                  {selected.active
+                    ? ar
+                      ? "حساب نشط"
+                      : "Active account"
+                    : ar
+                      ? "الحساب معطّل؛ الربط غير متاح."
+                      : "Inactive account; linking is unavailable."}
                 </p>
               )}
-            </Card>
-          </section>
-
-          <section
-            className="reception-guardian-portal-panel"
-            data-portal-section="requests"
-            role="tabpanel"
-            id={panelId("requests")}
-            aria-labelledby={tabId("requests")}
-            tabIndex={0}
-            hidden={selectedTab !== "requests"}
-          >
-            <ChildRequestReview />
-          </section>
-
-          {canRecover && (
+              <details
+                open={showLinks}
+                onToggle={(e) => setShowLinks(e.currentTarget.open)}
+              >
+                <summary>
+                  {ar ? "الأطفال المرتبطون" : "Linked children"}
+                </summary>
+                {showLinks && (
+                  <State
+                    resource={links}
+                    moreLabel={ar ? "تحميل روابط إضافية" : "More links"}
+                  >
+                    {(links.data || [])
+                      .filter((row) => !row.revokedAt)
+                      .map((row) => (
+                        <p key={row.id}>
+                          <strong dir="auto">{row.patientName}</strong> ·{" "}
+                          {row.relationship}
+                        </p>
+                      ))}
+                    {!links.data?.some((row) => !row.revokedAt) && (
+                      <p className="muted">
+                        {ar
+                          ? "لا توجد روابط فعالة في النتائج المحمّلة."
+                          : "No active links in the loaded results."}
+                      </p>
+                    )}
+                  </State>
+                )}
+              </details>
+            </div>
+          )}
+          {canAccounts && (
             <section
               className="reception-guardian-portal-panel"
-              data-portal-section="recovery"
+              data-portal-section="bindings"
               role="tabpanel"
-              id={panelId("recovery")}
-              aria-labelledby={tabId("recovery")}
+              id={panelId("bindings")}
+              aria-labelledby={tabId("bindings")}
               tabIndex={0}
-              hidden={selectedTab !== "recovery"}
+              hidden={selectedTab !== "bindings"}
             >
-              {selected ? (
-                <GuardianCredentialRecovery
-                  key={`${selected.id}:${accessRevision}`}
-                  guardians={[selected]}
-                  guardian={selected}
-                  active={selectedTab === "recovery"}
-                />
-              ) : (
-                <Card>
-                  <p>
+              <Card
+                title={
+                  ar
+                    ? "ربط ولي الأمر بعد التحقق الحضوري"
+                    : "Link guardian after in-person verification"
+                }
+              >
+                <p className="callout">
+                  {ar
+                    ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
+                    : "Linking requires the child's actual attendance and in-person review of guardian identity and relationship."}
+                </p>
+                {selected &&
+                canCreate &&
+                selected.active !== false &&
+                selected.active !== 0 ? (
+                  <VerifyBinding
+                    key={`${selected.id}:${accessRevision}`}
+                    guardianId={selected.id}
+                  />
+                ) : (
+                  <p className="muted">
                     {ar
-                      ? "اختر ولي الأمر من نتائج البحث للمتابعة."
-                      : "Select a guardian from the search results to continue."}
+                      ? selected
+                        ? "الربط غير متاح لهذا الحساب أو لهذه الصلاحيات."
+                        : "اختر ولي الأمر من نتائج البحث للمتابعة."
+                      : selected
+                        ? "Linking is unavailable for this account or your permissions."
+                        : "Select a guardian from the search results to continue."}
                   </p>
-                </Card>
+                )}
+              </Card>
+              {canRecover && selected && (
+                <div data-portal-section="recovery">
+                  <GuardianCredentialRecovery
+                    key={`${selected.id}:${accessRevision}`}
+                    guardians={[selected]}
+                    guardian={selected}
+                    active={selectedTab === "bindings"}
+                  />
+                </div>
+              )}
+              {canCreate && (
+                <div
+                  data-portal-section="create"
+                  id="reception-guardian-create"
+                  tabIndex={-1}
+                >
+                  <ProvisionGuardian
+                    key={accessRevision}
+                    active={selectedTab === "bindings"}
+                    onLink={(guardian) => {
+                      choose(guardian);
+                      document.getElementById(panelId("bindings"))?.focus();
+                    }}
+                  />
+                </div>
               )}
             </section>
           )}
 
-          {canCreate && (
+          {canAccounts && (
             <section
               className="reception-guardian-portal-panel"
-              data-portal-section="create"
+              data-portal-section="requests"
               role="tabpanel"
-              id={panelId("create")}
-              aria-labelledby={tabId("create")}
+              id={panelId("requests")}
+              aria-labelledby={tabId("requests")}
               tabIndex={0}
-              hidden={selectedTab !== "create"}
+              hidden={selectedTab !== "requests"}
             >
-              <ProvisionGuardian
-                key={accessRevision}
-                active={selectedTab === "create"}
-                onLink={(guardian) => {
-                  choose(guardian);
-                  setActiveTab("bindings");
-                }}
-              />
+              <ChildRequestReview />
             </section>
           )}
+          <section
+            className="reception-guardian-portal-panel"
+            data-portal-section="bookings"
+            role="tabpanel"
+            id={panelId("bookings")}
+            aria-labelledby={tabId("bookings")}
+            tabIndex={0}
+            hidden={selectedTab !== "bookings"}
+          >
+            {selectedTab === "bookings" &&
+              (canBookings ? (
+                <ApplicationBoundary id="appointments">
+                  <ReceptionBookingRequests
+                    clinic={clinic}
+                    source="guardian_portal"
+                  />
+                </ApplicationBoundary>
+              ) : (
+                <p className="callout">
+                  {ar
+                    ? "يتطلب عرض طلبات الحجز صلاحية قراءة الحجوزات ضمن تطبيق بوابة ولي الأمر."
+                    : "Viewing booking requests requires appointment read access in the Guardian portal application."}
+                </p>
+              ))}
+          </section>
         </div>
       </div>
     </section>

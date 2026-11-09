@@ -1,6 +1,8 @@
+import { lazyPage } from "./page-module-retry";
 import { confirmLeaveSettings, hasUnsavedSettings } from "./unsaved-settings";
 import { ActionButton } from "./action-button";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useTransition } from "react";
+import { PageModuleLoading, PageModuleBoundary } from "./page-module-boundary";
 import { Toast } from "./toast";
 import { useLive, Notifications } from "./live";
 import { createRoot } from "react-dom/client";
@@ -25,14 +27,7 @@ import {
   HeartPulse,
   KeyRound,
 } from "lucide-react";
-import "@fontsource/noto-sans-arabic/arabic-400.css";
-import "@fontsource/noto-sans-arabic/arabic-500.css";
-import "@fontsource/noto-sans-arabic/arabic-600.css";
-import "@fontsource/noto-sans-arabic/arabic-700.css";
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-600.css";
-import "@fontsource/inter/latin-700.css";
+import "./fonts.css";
 import {
   api,
   backgroundRead,
@@ -55,17 +50,7 @@ import {
   PageHeadingScope,
   workspacePageDescription,
 } from "./page-heading";
-import { AccountProfile } from "./account-profile";
-import { Appointments, Patients, Queue } from "./operations";
-import { PatientFile } from "./patient-file";
-import { PatientMerge } from "./patient-merge";
-import { Clinical, Results } from "./clinical";
-import { GuardianDocuments } from "./guardian-documents";
-import { Finance } from "./finance";
-import { Profile, Reports } from "./communication";
-import { GuardianChildren } from "./guardian-children";
 import { guardianPageDescription } from "./guardian-page-description";
-import { Settings } from "./settings";
 import { SystemBrand } from "./system-brand";
 import { SystemHeader } from "./system-header";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -80,21 +65,16 @@ import { version as systemVersion } from "../package.json";
 import { Landing } from "./landing";
 import { GuardianPortalUnavailable } from "./portal-entry";
 import { AdministrationHome } from "./administration-home";
-import { AdministrationApplication } from "./administration-application";
 import { StaffHome } from "./staff-home";
 import { ReceptionShell } from "./reception-shell";
 import { RegistrationSourcesProvider } from "./registration-sources";
 import { PaymentMethodsProvider } from "./payment-methods";
 import { ReceptionHome } from "./reception-home";
-import { ReceptionDesk } from "./reception-desk";
-import { ReceptionBookingRequests } from "./reception-booking-requests";
-import { ReceptionGuardianPortal } from "./reception-guardian-portal";
 import { receptionAliases } from "./reception-model";
 import {
   sanitizeReceptionDrafts,
   type ReceptionDraft,
 } from "./reception-state";
-import { GuardianHome } from "./guardian-home";
 import {
   activeWorkspaceRole,
   administratorWorkspaces,
@@ -127,7 +107,87 @@ import "./scrollbars.css";
 import "./system-toggle.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { projectApplicationActor } from "./permissions";
+
+// Declare at module scope so navigation preserves component identities and drafts.
+const AccountProfile = lazyPage("account-profile", "AccountProfile", () =>
+  import("./account-profile").then((m) => ({ default: m.AccountProfile })),
+);
+const Appointments = lazyPage("operations", "Appointments", () =>
+  import("./operations").then((m) => ({ default: m.Appointments })),
+);
+const Patients = lazyPage("operations", "Patients", () =>
+  import("./operations").then((m) => ({ default: m.Patients })),
+);
+const Queue = lazyPage("operations", "Queue", () =>
+  import("./operations").then((m) => ({ default: m.Queue })),
+);
+const PatientFile = lazyPage("patient-file", "PatientFile", () =>
+  import("./patient-file").then((m) => ({ default: m.PatientFile })),
+);
+const PatientMerge = lazyPage("patient-merge", "PatientMerge", () =>
+  import("./patient-merge").then((m) => ({ default: m.PatientMerge })),
+);
+const Clinical = lazyPage("clinical", "Clinical", () =>
+  import("./clinical").then((m) => ({ default: m.Clinical })),
+);
+const Results = lazyPage("clinical", "Results", () =>
+  import("./clinical").then((m) => ({ default: m.Results })),
+);
+const GuardianDocuments = lazyPage(
+  "guardian-documents",
+  "GuardianDocuments",
+  () =>
+    import("./guardian-documents").then((m) => ({
+      default: m.GuardianDocuments,
+    })),
+);
+const Finance = lazyPage("finance", "Finance", () =>
+  import("./finance").then((m) => ({ default: m.Finance })),
+);
+const Profile = lazyPage("communication", "Profile", () =>
+  import("./communication").then((m) => ({ default: m.Profile })),
+);
+const Reports = lazyPage("reports", "Reports", () =>
+  import("./reports").then((m) => ({ default: m.Reports })),
+);
+const GuardianChildren = lazyPage("guardian-children", "GuardianChildren", () =>
+  import("./guardian-children").then((m) => ({ default: m.GuardianChildren })),
+);
+const Settings = lazyPage("settings", "Settings", () =>
+  import("./settings").then((m) => ({ default: m.Settings })),
+);
+const AdministrationApplication = lazyPage(
+  "administration-application",
+  "AdministrationApplication",
+  () =>
+    import("./administration-application").then((m) => ({
+      default: m.AdministrationApplication,
+    })),
+);
+const ReceptionDesk = lazyPage("reception-desk", "ReceptionDesk", () =>
+  import("./reception-desk").then((m) => ({ default: m.ReceptionDesk })),
+);
+const ReceptionBookingRequests = lazyPage(
+  "reception-booking-requests",
+  "ReceptionBookingRequests",
+  () =>
+    import("./reception-booking-requests").then((m) => ({
+      default: m.ReceptionBookingRequests,
+    })),
+);
+const ReceptionGuardianPortal = lazyPage(
+  "reception-guardian-portal",
+  "ReceptionGuardianPortal",
+  () =>
+    import("./reception-guardian-portal").then((m) => ({
+      default: m.ReceptionGuardianPortal,
+    })),
+);
+const GuardianHome = lazyPage("guardian-home", "GuardianHome", () =>
+  import("./guardian-home").then((m) => ({ default: m.GuardianHome })),
+);
 function App() {
+  const [pagePending, startPageTransition] = useTransition();
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
   );
@@ -567,13 +627,15 @@ function App() {
       (doctor && destination === "clinical");
     const nextContext =
       selected || (resetPatientSelection ? null : workflowContext);
-    if (selected || resetPatientSelection) {
-      setWorkflowContext(nextContext);
-      if (destination === "clinical") setClinicalContext(nextContext);
-    }
-    setView(next);
+    startPageTransition(() => {
+      if (selected || resetPatientSelection) {
+        setWorkflowContext(nextContext);
+        if (destination === "clinical") setClinicalContext(nextContext);
+      }
+      setView(next);
+      setMobile(false);
+    });
     pushLocation(next, nextContext);
-    setMobile(false);
   };
   const switchWorkspace = (target?: StaffWorkspaceRole) => {
     if (!actor || !confirmLeaveSettings(lang)) return;
@@ -604,6 +666,8 @@ function App() {
       ["patient-file", "patient-merge"].includes(next.page) ||
       (activeWorkspaceRole(actor, next) === "doctor" &&
         next.page === "clinical");
+    // Workspace homes are already in the shell. Commit the role/scope change
+    // immediately; defer only first application loads inside that workspace.
     if (resetPatientSelection) {
       setWorkflowContext(null);
       setClinicalContext(null);
@@ -629,6 +693,8 @@ function App() {
     actor: pageActor,
     applicationScope,
     activeWorkspaceRole: workRole,
+    // Match presentation to the committed view while a destination suspends.
+    workspaceLocation: location,
     online,
     refresh,
     epochs,
@@ -1030,141 +1096,151 @@ function App() {
                     </>
                   )}
                   <div className="workspace">
+                    {pagePending && <PageModuleLoading />}
                     <main
                       tabIndex={-1}
                       aria-label={displayedPageTitle}
+                      aria-busy={pagePending || undefined}
+                      inert={pagePending || undefined}
                       className={`workspace-main${actor.portal === "guardian" ? " family-workspace" : ""}`}
                     >
-                      <PageHeadingScope
-                        title={displayedPageTitle}
-                        banner={
-                          (reception ||
-                            doctor ||
-                            (profileOpen && actor.portal === "staff")) &&
-                          !actor.mustChangePassword
-                        }
-                        home={
-                          (reception ||
-                            doctor ||
-                            (profileOpen && actor.portal === "staff")) &&
-                          (active !== "dashboard" || profileOpen)
-                            ? {
-                                label:
-                                  lang === "ar"
-                                    ? "العودة إلى الرئيسية"
-                                    : "Back to home",
-                                rtl: lang === "ar",
-                                onClick: () => {
-                                  setProfileOpen(false);
-                                  navigate(
-                                    administrative
-                                      ? "administration"
-                                      : "dashboard",
-                                  );
-                                },
-                              }
-                            : undefined
-                        }
+                      <PageModuleBoundary
+                        resetKey={`${actor.id}|${active}|${profileOpen}`}
                       >
-                        {!ownsPageHeading && (
-                          <PageHeading
-                            title={displayedPageTitle}
-                            Icon={PageIcon}
-                            eyebrow={
-                              !actor.mustChangePassword &&
-                              !policyReviewRequired &&
-                              !administrative &&
-                              !reception &&
-                              active !== "patients" &&
-                              active !== "patient-file" &&
-                              active !== "clinical"
-                                ? new Intl.DateTimeFormat(displayLocale(lang), {
-                                    dateStyle: "full",
-                                    timeZone: "Africa/Cairo",
-                                  }).format(new Date())
-                                : undefined
-                            }
-                            description={
-                              policyReviewRequired
-                                ? lang === "ar"
-                                  ? "اقرأ النسخ الحالية ووافق عليها لإتاحة الحجز والسجلات والمدفوعات."
-                                  : "Read and acknowledge the current policies to access booking, records and payments."
-                                : !actor.mustChangePassword
-                                  ? actor.portal === "guardian"
-                                    ? guardianPageDescription(active, lang)
-                                    : workspacePageDescription(active, lang)
+                        <PageHeadingScope
+                          title={displayedPageTitle}
+                          banner={
+                            (reception ||
+                              doctor ||
+                              (profileOpen && actor.portal === "staff")) &&
+                            !actor.mustChangePassword
+                          }
+                          home={
+                            (reception ||
+                              doctor ||
+                              (profileOpen && actor.portal === "staff")) &&
+                            (active !== "dashboard" || profileOpen)
+                              ? {
+                                  label:
+                                    lang === "ar"
+                                      ? "العودة إلى الرئيسية"
+                                      : "Back to home",
+                                  rtl: lang === "ar",
+                                  onClick: () => {
+                                    setProfileOpen(false);
+                                    navigate(
+                                      administrative
+                                        ? "administration"
+                                        : "dashboard",
+                                    );
+                                  },
+                                }
+                              : undefined
+                          }
+                        >
+                          {!ownsPageHeading && (
+                            <PageHeading
+                              title={displayedPageTitle}
+                              Icon={PageIcon}
+                              eyebrow={
+                                !actor.mustChangePassword &&
+                                !policyReviewRequired &&
+                                !administrative &&
+                                !reception &&
+                                active !== "patients" &&
+                                active !== "patient-file" &&
+                                active !== "clinical"
+                                  ? new Intl.DateTimeFormat(
+                                      displayLocale(lang),
+                                      {
+                                        dateStyle: "full",
+                                        timeZone: "Africa/Cairo",
+                                      },
+                                    ).format(new Date())
                                   : undefined
-                            }
-                          />
-                        )}
-                        {!online && (
-                          <p className="offline-banner" role="alert">
-                            {t("offline")}
-                          </p>
-                        )}
-                        {retainClinicalWorkspace && (
-                          <ApplicationScope
-                            key={actor.id + "|" + accessRevision}
-                            id="clinical"
-                          >
-                            {/* The account page temporarily covers this workspace.
+                              }
+                              description={
+                                policyReviewRequired
+                                  ? lang === "ar"
+                                    ? "اقرأ النسخ الحالية ووافق عليها لإتاحة الحجز والسجلات والمدفوعات."
+                                    : "Read and acknowledge the current policies to access booking, records and payments."
+                                  : !actor.mustChangePassword
+                                    ? actor.portal === "guardian"
+                                      ? guardianPageDescription(active, lang)
+                                      : workspacePageDescription(active, lang)
+                                    : undefined
+                              }
+                            />
+                          )}
+                          {!online && (
+                            <p className="offline-banner" role="alert">
+                              {t("offline")}
+                            </p>
+                          )}
+                          {retainClinicalWorkspace && (
+                            <ApplicationScope
+                              key={actor.id + "|" + accessRevision}
+                              id="clinical"
+                            >
+                              {/* The account page temporarily covers this workspace.
                                 Preserve its loaded resources, selected tab and draft. */}
-                            <Clinical clinic={clinic} hidden={profileOpen} />
-                          </ApplicationScope>
-                        )}
-                        {actor.mustChangePassword ? (
-                          <PasswordChange
-                            onDone={(result) => {
-                              acceptAuth(result);
-                              setProfileOpen(false);
-                            }}
-                          />
-                        ) : profileOpen ? (
-                          <AccountProfile
-                            key={actor.id}
-                            workspace={surfaceTitle}
-                            onUpdated={(saved) =>
-                              setActor((current) =>
-                                current && current.id === saved.id
-                                  ? { ...current, name: saved.nameAr }
-                                  : current,
-                              )
-                            }
-                            onAuthUpdated={acceptAuth}
-                          />
-                        ) : retainClinicalWorkspace ? null : actor.portal ===
-                            "guardian" && !policiesAcknowledged ? (
-                          <PolicyAcknowledgement onDone={acceptAuth} />
-                        ) : reception || (doctor && active === "patients") ? (
-                          <ReceptionShell>
+                              <Clinical clinic={clinic} hidden={profileOpen} />
+                            </ApplicationScope>
+                          )}
+                          {actor.mustChangePassword ? (
+                            <PasswordChange
+                              onDone={(result) => {
+                                acceptAuth(result);
+                                setProfileOpen(false);
+                              }}
+                            />
+                          ) : profileOpen ? (
+                            <AccountProfile
+                              key={actor.id}
+                              workspace={surfaceTitle}
+                              onUpdated={(saved) =>
+                                setActor((current) =>
+                                  current && current.id === saved.id
+                                    ? { ...current, name: saved.nameAr }
+                                    : current,
+                                )
+                              }
+                              onAuthUpdated={acceptAuth}
+                            />
+                          ) : retainClinicalWorkspace ? null : actor.portal ===
+                              "guardian" && !policiesAcknowledged ? (
+                            <PolicyAcknowledgement onDone={acceptAuth} />
+                          ) : reception || (doctor && active === "patients") ? (
+                            <ReceptionShell>
+                              <Content
+                                key={actor.id + "|" + accessRevision}
+                                page={active}
+                                guardian={false}
+                                clinic={clinic}
+                                administrative={false}
+                                section={location.section}
+                              />
+                            </ReceptionShell>
+                          ) : (
                             <Content
                               key={actor.id + "|" + accessRevision}
                               page={active}
-                              guardian={false}
+                              guardian={actor.portal === "guardian"}
                               clinic={clinic}
-                              administrative={false}
+                              administrative={administrative}
                               section={location.section}
+                              onProfileUpdated={(saved) =>
+                                setActor((current) =>
+                                  current && current.id === saved.id
+                                    ? { ...current, name: saved.nameAr }
+                                    : current,
+                                )
+                              }
+                              onAuthUpdated={acceptAuth}
                             />
-                          </ReceptionShell>
-                        ) : (
-                          <Content
-                            key={actor.id + "|" + accessRevision}
-                            page={active}
-                            guardian={actor.portal === "guardian"}
-                            clinic={clinic}
-                            administrative={administrative}
-                            section={location.section}
-                            onProfileUpdated={(saved) =>
-                              setActor((current) =>
-                                current && current.id === saved.id
-                                  ? { ...current, name: saved.nameAr }
-                                  : current,
-                              )
-                            }
-                            onAuthUpdated={acceptAuth}
-                          />
-                        )}
-                      </PageHeadingScope>
+                          )}
+                        </PageHeadingScope>
+                      </PageModuleBoundary>
                     </main>
                     <Attribution dark={dark} />
                   </div>
@@ -1273,7 +1349,7 @@ function Content({
     case "guardian-portal":
       return (
         <ApplicationBoundary id="guardians">
-          <ReceptionGuardianPortal />
+          <ReceptionGuardianPortal clinic={clinic} />
         </ApplicationBoundary>
       );
     case "queue":

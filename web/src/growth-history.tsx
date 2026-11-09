@@ -3,6 +3,11 @@ import { growthMetrics } from "./growth-model";
 import { growthAgeText } from "./growth-overview-model";
 import { measurementUnitLabel } from "./measurement-units";
 import { date } from "./ui";
+import {
+  growthPercentileText,
+  growthScoreReason,
+  type GrowthScore,
+} from "./growth-score-model";
 
 export function GrowthHistory({
   points,
@@ -11,6 +16,8 @@ export function GrowthHistory({
   selectedVisitId,
   lang,
   onSelect,
+  scoreFor,
+  draftVisitId,
 }: {
   points: GrowthPoint[];
   metric: GrowthMetric;
@@ -18,6 +25,8 @@ export function GrowthHistory({
   selectedVisitId?: string;
   lang: "ar" | "en";
   onSelect: (point: GrowthPoint) => void;
+  scoreFor: (point: GrowthPoint) => GrowthScore;
+  draftVisitId?: string;
 }) {
   const ar = lang === "ar";
   const measurement = growthMetrics[metric];
@@ -62,6 +71,8 @@ export function GrowthHistory({
                   {ar ? "العمر وقت القياس" : "Age at measurement"}
                 </th>
                 <th scope="col">{ar ? "القيمة" : "Value"}</th>
+                <th scope="col">{ar ? "المئين" : "Percentile"}</th>
+                <th scope="col">Z-score</th>
                 {metric === "height" && (
                   <th scope="col">{ar ? "الوضعية" : "Posture"}</th>
                 )}
@@ -70,6 +81,7 @@ export function GrowthHistory({
             <tbody>
               {rows.map((point) => {
                 const selected = point.visitId === selectedVisitId;
+                const score = scoreFor(point);
                 return (
                   <tr
                     key={point.visitId}
@@ -85,6 +97,11 @@ export function GrowthHistory({
                       >
                         {date(point.measuredAt, lang)}
                       </button>
+                      {point.visitId === draftVisitId && (
+                        <span className="growth-preview-label">
+                          {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
+                        </span>
+                      )}
                     </td>
                     <td>{growthAgeText(point.age, lang)}</td>
                     <td>
@@ -92,6 +109,41 @@ export function GrowthHistory({
                         {point.value} {unit}
                       </bdi>
                     </td>
+                    {score.status === "unavailable" ? (
+                      <td colSpan={2} className="growth-score-unavailable">
+                        {growthScoreReason(score.reason, ar)}
+                      </td>
+                    ) : (
+                      <>
+                        <td>
+                          <bdi>
+                            {score.status === "above95"
+                              ? ">95"
+                              : growthPercentileText(score.percentile)}
+                          </bdi>
+                          <small className="growth-score-reference">
+                            {score.edition}
+                            {score.legacy
+                              ? ar
+                                ? " · تاريخي"
+                                : " · Legacy"
+                              : ""}
+                          </small>
+                        </td>
+                        <td>
+                          <bdi>
+                            {score.status === "available"
+                              ? score.z.toFixed(2).replace("-0.00", "0.00")
+                              : "—"}
+                          </bdi>
+                          {score.status === "available" && score.review && (
+                            <small className="growth-score-reference">
+                              {ar ? "راجع القياس" : "Review measurement"}
+                            </small>
+                          )}
+                        </td>
+                      </>
+                    )}
                     {metric === "height" && (
                       <td>
                         {point.posture === "recumbent"

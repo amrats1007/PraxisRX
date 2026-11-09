@@ -22,7 +22,7 @@ func ApplicationScopeCatalog() []ApplicationScopeDefinition {
 		{"doctor/patient-file", append([]string{}, files...)},
 		{"reception/reception", []string{"patients", "guardians", "appointments", "visits", "intake", "clinical", "results", "attachments", "payments", "charges", "refunds"}},
 		{"reception/booking-requests", []string{"patients", "guardians", "appointments", "visits", "intake"}},
-		{"reception/guardian-portal", append([]string{}, patients...)},
+		{"reception/guardian-portal", []string{"patients", "guardians", "visits", "appointments", "intake"}},
 		{"reception/patients", append([]string{}, patients...)},
 		{"reception/patient-file", append([]string{}, files...)},
 		{"reception/patient-merge", []string{"patients", "guardians"}},

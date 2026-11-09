@@ -24,7 +24,7 @@ func TestSQLiteCapacityFailurePreservesHistoryAndReturnsSafeAction(t *testing.T)
 		t.Fatal(err)
 	}
 	_, err := e.Command(context.Background(), core.Actor{ID: "doctor"}, "capacity", "record.create", "historic", nil, func(tx *sql.Tx) (any, error) {
-		_, err := tx.Exec("INSERT INTO records(id,patient_id,kind,body,created_by,created_at) VALUES('new','historic','note',?,'doctor',?)", strings.Repeat("private clinical text", 20000), core.Now())
+		_, err := tx.Exec("INSERT INTO records(id,patient_id,kind,body,created_by,created_at) VALUES('new','historic','note',?,'doctor',?)", core.JSON(map[string]any{"note": strings.Repeat("private clinical text", 20000)}), core.Now())
 		return true, err
 	})
 	if err == nil {

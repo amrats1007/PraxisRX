@@ -34,6 +34,7 @@ import (
 const Version = platform.ProductVersion
 
 type App struct {
+	walMonitor          *store.WALMonitor
 	Config              platform.Runtime
 	Engine              *core.Engine
 	Auth                *auth.Service
@@ -168,6 +169,8 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 		}
 	}
 	a.startWorkdayClock()
+	a.walMonitor = store.NewWALMonitor(a.Engine.DB, dbPath)
+	go a.walMonitor.Run(a.lifetime, a.updateWorkAllowed)
 	release = false
 	return a, nil
 }

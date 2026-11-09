@@ -296,7 +296,7 @@ export const receptionAliases: Record<
 };
 export const receptionTitles: Record<string, [string, string]> = {
   reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],
-  "booking-requests": ["طلبات الحجز", "Booking requests"],
+  "booking-requests": ["طلبات حجز المتابعة", "Follow-up booking requests"],
   "guardian-portal": ["بوابة ولي الأمر", "Guardian portal"],
   "patient-file": ["ملفات المرضى", "Patient files"],
   "patient-merge": ["دمج المرضى", "Merge patient files"],

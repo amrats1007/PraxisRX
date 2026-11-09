@@ -44,6 +44,7 @@ func TestClinicPerformance(t *testing.T) {
 	defer server.Close()
 	httpClient := &http.Client{Timeout: 30 * time.Second}
 	defer httpClient.CloseIdleConnections()
+	collectTiming := true
 	request := func(client int, method, path, body, key string) (time.Duration, error) {
 		r, err := http.NewRequest(method, server.URL+"/api/v1"+path, strings.NewReader(body))
 		if err != nil {
@@ -60,6 +61,9 @@ func TestClinicPerformance(t *testing.T) {
 		}
 		content, err := io.ReadAll(response.Body)
 		response.Body.Close()
+		if collectTiming && strings.HasPrefix(path, "/staff/dashboard") {
+			t.Logf("dashboard_server_timing path=%s phases=%s", path, response.Header.Get("Server-Timing"))
+		}
 		elapsed := time.Since(start)
 		if err != nil {
 			return elapsed, err
@@ -138,10 +142,16 @@ func TestClinicPerformance(t *testing.T) {
 	} else {
 		t.Logf("full_lifetime_dashboard_once %.2f_ms (separate aggregate request)", float64(d)/float64(time.Millisecond))
 	}
+	collectTiming = false
+	if os.Getenv("PRAXISRX_PERF_DIAG_ONLY") == "1" {
+		return
+	}
 	runtime.GC()
 	var memoryBefore, memoryAfter runtime.MemStats
 	runtime.ReadMemStats(&memoryBefore)
 	performanceProcessMemory(t, "before_traffic")
+	poolBefore := a.Engine.DB.Stats()
+	resourcesBefore := resourceHealth(a.Engine.DB)
 	goroutinesBefore := runtime.NumGoroutine()
 	var mu sync.Mutex
 	samples := map[string][]time.Duration{}
@@ -211,6 +221,9 @@ func TestClinicPerformance(t *testing.T) {
 	runtime.GC()
 	runtime.ReadMemStats(&memoryAfter)
 	performanceProcessMemory(t, "after_traffic_and_backup")
+	poolAfter := a.Engine.DB.Stats()
+	t.Logf("traffic_db_waits count=%d total_seconds=%.3f (excludes synthetic seeding)", poolAfter.WaitCount-poolBefore.WaitCount, (poolAfter.WaitDuration - poolBefore.WaitDuration).Seconds())
+	t.Logf("resources_before=%v resources_after=%v", resourcesBefore, resourceHealth(a.Engine.DB))
 	t.Logf("memory heap_before_MiB=%.2f heap_after_GC_MiB=%.2f goroutines_before=%d goroutines_after=%d db=%+v", float64(memoryBefore.HeapAlloc)/(1<<20), float64(memoryAfter.HeapAlloc)/(1<<20), goroutinesBefore, runtime.NumGoroutine(), a.Engine.DB.Stats())
 	keys := make([]string, 0, len(samples))
 	for name := range samples {

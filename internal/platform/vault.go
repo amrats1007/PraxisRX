@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/misktech/praxisrx/internal/localstorage"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,6 +35,14 @@ func OpenVault(dataDir string, development, create bool) (*Vault, error) {
 // OpenVaultWithState keeps machine-wrapped keys in protected state while blobs
 // remain in the selected data directory. An omitted stateDir uses the legacy layout.
 func OpenVaultWithState(dataDir, stateDir string, development, create bool) (*Vault, error) {
+	if err := localstorage.Validate(dataDir); err != nil {
+		return nil, err
+	}
+	if stateDir != "" {
+		if err := localstorage.Validate(stateDir); err != nil {
+			return nil, err
+		}
+	}
 	dir, err := filepath.Abs(dataDir)
 	if err != nil {
 		return nil, err

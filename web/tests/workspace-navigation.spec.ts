@@ -201,10 +201,15 @@ test("live room entry does not move an administrative workspace into clinical", 
   await expect(page.locator(".administration-home")).toBeVisible();
 });
 
-test("legacy full-capability doctor keeps clinical workspace and administrative switch", async ({
+test("legacy doctor with administration access keeps clinical workspace and administrative switch", async ({
   page,
 }) => {
-  await workspace(page, "", ["*"]);
+  await workspace(page, "", [
+    "patients.read",
+    "clinical.read",
+    "clinical.write",
+    "users.manage",
+  ]);
   await expect(page.locator(".sidebar")).toHaveCount(0);
   await expect(page.locator(".doctor-app-cards")).toBeVisible();
   await expect(

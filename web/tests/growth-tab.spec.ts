@@ -20,6 +20,7 @@ async function growthFixture(
     references: [],
   },
   theme = "light",
+  patientPatch: Record<string, unknown> = {},
 ) {
   await serveRegistrationBuild(page);
   const fixture = await receptionFixture(page, {
@@ -40,6 +41,7 @@ async function growthFixture(
     dob: "2024-01-01",
     gender: "male",
     patientNumber: "1",
+    ...patientPatch,
   };
   let current: any = {
     id: "growth-now",
@@ -187,6 +189,108 @@ async function growthFixture(
     },
   };
 }
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} growth scores follow saved points, reference changes and unsaved previews`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 1000 });
+    const f = await growthFixture(page, lang);
+    const panel = page.locator(".growth-panel");
+    const score = panel.locator(".growth-score");
+    await expect(score).toContainText("WHO 2006");
+    await expect(score.locator(".growth-score-values")).toContainText(
+      "Z-score",
+    );
+    const saved =
+      (await score.locator(".growth-score-values").textContent()) || "";
+    await panel.locator('[name="growthReference"]').selectOption("cdc");
+    await expect(score).toContainText("CDC 2000");
+    await expect(score).toContainText(lang === "ar" ? "تاريخية" : "legacy");
+    await panel.locator('[name="growthReference"]').selectOption("who");
+    await expect(score.locator(".growth-score-values")).toHaveText(saved);
+    await panel.locator('[name="growthValue"]').fill("14");
+    await expect(score).toContainText(
+      lang === "ar" ? "معاينة غير محفوظة" : "Unsaved preview",
+    );
+    await expect(score.locator(".growth-score-values")).not.toHaveText(saved);
+    expect(f.saved).toHaveLength(0);
+    await panel
+      .getByRole("button", {
+        name: lang === "ar" ? "إلغاء" : "Cancel",
+        exact: true,
+      })
+      .click();
+    await expect(score.locator(".growth-score-values")).toHaveText(saved);
+    await panel.locator('[data-growth-history-visit="growth-before"]').click();
+    await expect(score).toContainText("366");
+    await expect(panel.locator(".growth-history thead")).toContainText(
+      "Z-score",
+    );
+    const dimensions = await panel.evaluate((e) => ({
+      width: e.getBoundingClientRect().width,
+      viewport: window.innerWidth,
+    }));
+    expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewport);
+    if (lang === "ar")
+      await panel.screenshot({ path: "../.tmp/growth-score-ar.png" });
+  });
+}
+
+test("estimated birth dates show a reason instead of scores", async ({
+  page,
+}) => {
+  await growthFixture(page, "en", undefined, undefined, "light", {
+    dobEstimated: true,
+  });
+  await expect(page.locator(".growth-score")).toContainText(
+    "Birth date is estimated",
+  );
+  await expect(page.locator(".growth-score-values")).toHaveCount(0);
+});
+
+test("a missing selected-visit measurement never borrows an earlier growth score", async ({
+  page,
+}) => {
+  const f = await growthFixture(page);
+  const panel = page.locator(".growth-panel");
+  await expect(panel.locator(".growth-score-values")).toBeVisible();
+  f.update({ observations: {} });
+  await expect(panel.locator(".growth-score")).toHaveCount(0);
+  const previous = panel.locator('[data-growth-history-visit="growth-before"]');
+  await expect(previous).toBeVisible();
+  await previous.click();
+  await expect(panel.locator(".growth-score")).toContainText("366");
+});
+
+test("custom references and older WHO observations never fabricate scores; CDC high BMI stays bounded", async ({
+  page,
+}) => {
+  const custom = cloneGrowthReference("who");
+  const f = await growthFixture(page, "en", undefined, {
+    defaultReference: custom.id,
+    defaultMetric: "weight",
+    references: [custom],
+  });
+  const panel = page.locator(".growth-panel");
+  const score = panel.locator(".growth-score");
+  await expect(score).toContainText("LMS coefficients");
+  await expect(score.locator(".growth-score-values")).toHaveCount(0);
+  await panel.locator('[name="growthReference"]').selectOption("who");
+  f.update({
+    observations: {
+      weight: { value: 14, unit: "kg", measuredAt: "2027-01-01T09:00:00Z" },
+      bmi: { value: 40, unit: "kg/m²", measuredAt: "2027-01-01T09:00:00Z" },
+    },
+  });
+  await expect(score).toContainText("before age two");
+  await panel.locator('[name="growthReference"]').selectOption("cdc");
+  await expect(score).toContainText("CDC 2000");
+  await panel.locator('[name="growthMetric"]').selectOption("bmi");
+  await expect(score).toContainText("Above the 95th percentile");
+  await expect(score.locator(".growth-score-values")).toContainText(">95");
+  expect(f.saved).toHaveLength(0);
+});
 
 for (const lang of ["ar", "en"] as const) {
   for (const width of [390, 1440])
@@ -580,7 +684,7 @@ for (const lang of ["ar", "en"])
     await expect(
       panel.getByText(
         lang === "ar"
-          ? /لا يتوفر هذا المنحنى لعمر المريض/
+          ? /لا يتوفر منحنى CDC لمؤشر كتلة الجسم لهذا العمر/
           : /unavailable for the patient's age/,
       ),
     ).toBeVisible();
@@ -638,13 +742,19 @@ for (const lang of ["ar", "en"])
     });
     const headers =
       lang === "ar"
-        ? ["تاريخ القياس", "العمر وقت القياس", "القيمة"]
-        : ["Measured at", "Age at measurement", "Value"];
+        ? ["تاريخ القياس", "العمر وقت القياس", "القيمة", "المئين", "Z-score"]
+        : [
+            "Measured at",
+            "Age at measurement",
+            "Value",
+            "Percentile",
+            "Z-score",
+          ];
     await expect(currentRow.locator("td").nth(2)).toHaveText(
       lang === "ar" ? "12 كيلوجرام" : "12 kg",
     );
     await expect(history.getByRole("columnheader")).toHaveText(headers);
-    await expect(currentRow.getByRole("cell")).toHaveCount(3);
+    await expect(currentRow.getByRole("cell")).toHaveCount(5);
     await expect(panel.locator("[data-growth-point]")).toHaveCount(2);
     await expect(
       panel.locator('[data-growth-point="growth-now"]'),
@@ -663,7 +773,7 @@ for (const lang of ["ar", "en"])
       ...headers,
       lang === "ar" ? "الوضعية" : "Posture",
     ]);
-    await expect(currentRow.getByRole("cell")).toHaveCount(4);
+    await expect(currentRow.getByRole("cell")).toHaveCount(6);
     await panel.locator('select[name="growthMetric"]').selectOption("bmi");
     await expect(currentRow.locator("td").nth(2)).toHaveText(
       lang === "ar" ? "17.4 كيلوجرام/متر مربع" : "17.4 kg/m²",

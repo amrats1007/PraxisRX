@@ -43,6 +43,7 @@ import {
 import { PageHeadingTitleContext } from "./page-heading";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useAdministrationDesign } from "./administration-design";
+import type { WorkspaceLocation } from "./workspace-model";
 import type { PrescriptionTestPrintOverrides } from "./prescription-print-options";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
@@ -62,6 +63,7 @@ type Context = {
   t: T;
   actor: Actor | null;
   activeWorkspaceRole?: "doctor" | "assistant" | "admin";
+  workspaceLocation?: WorkspaceLocation;
   applicationScope?: string | null;
   online: boolean;
   refresh: number;
@@ -183,6 +185,7 @@ export function useResource<T = any>(
   const [loadedAccess, setLoadedAccess] = useState(accessRevision);
   const [loadedScope, setLoadedScope] = useState(applicationScope);
   const [hasMore, setMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageRequest, setPageRequest] = useState({
     path,
@@ -213,6 +216,7 @@ export function useResource<T = any>(
   const pageLimit = useRef(200);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     // Refresh already displayed data quietly. New identities, pages and retries
     // after an error still need foreground feedback.
     const background =
@@ -247,6 +251,7 @@ export function useResource<T = any>(
       }
       let more = false;
       let limit = 200;
+      let nextCursor: string | null = null;
       const data = await api<T>(
         url,
         "GET",
@@ -254,15 +259,16 @@ export function useResource<T = any>(
         undefined,
         (response) => {
           more = response.headers.get("X-Has-More") === "true";
+          nextCursor = response.headers.get("X-Next-Cursor");
           limit = Number(
             response.headers.get("X-Page-Limit") ||
               new URL(url, "http://clinic").searchParams.get("limit") ||
               200,
           );
         },
-        { background, applicationScope },
+        { background, applicationScope, signal: controller.signal },
       );
-      return { data, more, limit };
+      return { data, more, limit, nextCursor };
     };
     const fetchPages = async () => {
       let firstPath = path;
@@ -279,6 +285,7 @@ export function useResource<T = any>(
         firstPath = url.pathname + url.search;
       }
       const first = await read(firstPath);
+      if (!active) return;
       pageLimit.current = first.limit;
       const subsequent = await Promise.all(
         Array.from({ length: mode === "page" ? 0 : pages - 1 }, (_, index) => {
@@ -309,6 +316,7 @@ export function useResource<T = any>(
       if (active) {
         setData(mergePages(result.map((page) => page.data)));
         setMore(result[result.length - 1].more);
+        setNextCursor(result[result.length - 1].nextCursor || null);
         setLoadedPath(path);
         setLoadedAccess(accessRevision);
         setLoadedScope(applicationScope);
@@ -326,6 +334,7 @@ export function useResource<T = any>(
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [
     path,
@@ -374,6 +383,11 @@ export function useResource<T = any>(
     fetching: snapshot ? false : !!path && settledRequest !== requestKey,
     reload: () => setReload((value) => value + 1),
     hasMore: snapshot ? snapshot.more : current && hasMore,
+    nextCursor: snapshot
+      ? snapshot.nextCursor || null
+      : current && settledRequest === requestKey
+        ? nextCursor
+        : null,
     loadingMore,
     paginationMode: mode,
     hasPrevious: mode === "page" && pages > 1,
@@ -546,12 +560,14 @@ export function Card({
   aside,
   children,
   className = "",
+  busy = false,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
+  busy?: boolean;
 }) {
   const pageTitle = useContext(PageHeadingTitleContext);
   const administrative = useAdministrationDesign();
@@ -560,6 +576,8 @@ export function Card({
   return (
     <section
       className={`card ${administrative ? "admin-panel" : ""} ${className}`}
+      aria-busy={busy || undefined}
+      inert={busy || undefined}
     >
       {(visibleTitle || subtitle || aside) && (
         <div className="card-title">

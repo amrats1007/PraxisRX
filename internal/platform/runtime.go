@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/localstorage"
 	"net"
 	"net/url"
 	"os"
@@ -62,6 +63,14 @@ func LoadRuntime(path string) (Runtime, error) {
 func (c *Runtime) Validate() error {
 	if c.DataDir == "" || c.BackupDir == "" {
 		return errors.New("dataDir and backupDir are required")
+	}
+	if err := localstorage.Validate(c.DataDir); err != nil {
+		return err
+	}
+	if c.StateDir != "" {
+		if err := localstorage.Validate(c.StateDir); err != nil {
+			return err
+		}
 	}
 	var err error
 	c.DataDir, err = filepath.Abs(c.DataDir)

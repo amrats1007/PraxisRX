@@ -47,6 +47,16 @@ async function pwaFixture() {
     } else if (path === "/app/sw-v6.js") {
       type = "text/javascript";
       body = oldWorker;
+    } else if (path === "/shell-assets.json") {
+      type = "application/json";
+      body = JSON.stringify([
+        "/assets/offline-shell.js",
+        "/assets/offline-shell.css",
+        "/assets/offline-report.js",
+      ]);
+    } else if (path === "/assets/offline-report.js") {
+      type = "text/javascript";
+      body = "export const availableOffline = true;";
     } else if (path === "/assets/offline-shell.js") {
       type = "text/javascript";
       body =
@@ -231,7 +241,7 @@ test("install metadata refreshes stale branding and survives offline use", async
   }
 });
 
-test("v7 activation retains a working shell without v6 bundles or HTTP cache", async ({
+test("v8 activation retains a working split shell without v6 bundles or HTTP cache", async ({
   page: control,
   context,
 }) => {
@@ -283,7 +293,7 @@ test("v7 activation retains a working shell without v6 bundles or HTTP cache", a
       .toBe(true);
     await expect
       .poll(() => control.evaluate(() => caches.keys()))
-      .toEqual(["praxisrx-shell-v7"]);
+      .toEqual(["praxisrx-shell-v8"]);
     expect(
       fixture.requested.filter((path) => path.startsWith("/api/")),
     ).toEqual([]);
@@ -299,12 +309,19 @@ test("v7 activation retains a working shell without v6 bundles or HTTP cache", a
       "rgb(8, 119, 120)",
     );
     const cachedPaths = await offline.evaluate(async () =>
-      (await (await caches.open("praxisrx-shell-v7")).keys()).map(
+      (await (await caches.open("praxisrx-shell-v8")).keys()).map(
         (entry) => new URL(entry.url).pathname,
       ),
     );
     expect(cachedPaths).toContain("/assets/offline-shell.js");
     expect(cachedPaths).toContain("/assets/offline-shell.css");
+    expect(cachedPaths).toContain("/assets/offline-report.js");
+    expect(
+      await offline.evaluate(
+        async () =>
+          (await import("/assets/offline-report.js")).availableOffline,
+      ),
+    ).toBe(true);
     expect(cachedPaths.filter((path) => path.startsWith("/api/"))).toEqual([]);
   } finally {
     await fixture.stop();

@@ -21,12 +21,17 @@ import {
 } from "./reception-model";
 import "./reception-booking-requests.css";
 
-export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
+export function ReceptionBookingRequests({
+  clinic,
+  source = "doctor_followup",
+}: {
+  clinic: Row;
+  source?: "doctor_followup" | "guardian_portal";
+}) {
   const { actor, lang, receptionAccessPending } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor);
   const [status, setStatus] = useState("pending"),
-    [source, setSource] = useState("all"),
     [day, setDay] = useState(""),
     [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
@@ -36,10 +41,10 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
-  const canReadGuardian = c.booking || c.review;
+  const guardian = source === "guardian_portal";
   const requests = useResource<ReceptionBookingRequest[]>(
     (c.booking || c.review) && !receptionAccessPending
-      ? `/staff/reception/followups?status=${status}&limit=25${canReadGuardian ? "&includeGuardian=true" : ""}${source !== "all" ? "&source=" + encodeURIComponent(source) : ""}${day ? "&day=" + encodeURIComponent(day) : ""}${query ? "&search=" + encodeURIComponent(query) : ""}`
+      ? `/staff/reception/followups?status=${status}&limit=25&source=${source}${guardian ? "&includeGuardian=true" : ""}${day ? "&day=" + encodeURIComponent(day) : ""}${query ? "&search=" + encodeURIComponent(query) : ""}`
       : null,
     "page",
   );
@@ -95,22 +100,6 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
             </option>
             <option value="booked">{ar ? "تم الحجز" : "Booked"}</option>
             <option value="all">{ar ? "الكل" : "All"}</option>
-          </select>
-        </label>
-        <label className="field reception-request-source-filter">
-          <span>{ar ? "المصدر" : "Source"}</span>
-          <select
-            aria-label={ar ? "المصدر" : "Source"}
-            value={source}
-            onChange={(event) => setSource(event.target.value)}
-          >
-            <option value="all">{ar ? "الكل" : "All"}</option>
-            <option value="doctor_followup">
-              {ar ? "متابعة الطبيب" : "Doctor follow-up"}
-            </option>
-            <option value="guardian_portal">
-              {ar ? "بوابة ولي الأمر" : "Guardian portal"}
-            </option>
           </select>
         </label>
         <label className="field reception-request-date-filter">
@@ -182,9 +171,13 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
                         : "Follow-up date"}
                   </dt>
                   <dd>
-                    <time dateTime={row.requestedDate}>
-                      {calendarDate(row.requestedDate)}
-                    </time>
+                    {row.requestedDate ? (
+                      <time dateTime={row.requestedDate}>
+                        {calendarDate(row.requestedDate)}
+                      </time>
+                    ) : (
+                      <span>{ar ? "غير محدد" : "Not specified"}</span>
+                    )}
                   </dd>
                 </div>
               </dl>
@@ -234,7 +227,7 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
               <p data-empty-state="true">
                 {emptyDataText(
                   ar,
-                  query || source !== "all" || day
+                  query || day
                     ? "receptionVisitRequestMatches"
                     : status === "pending"
                       ? "receptionAwaitingBookings"
@@ -244,9 +237,13 @@ export function ReceptionBookingRequests({ clinic }: { clinic: Row }) {
                 )}
               </p>
               <small>
-                {ar
-                  ? "ستظهر هنا طلبات متابعة الطبيب وبوابة ولي الأمر المتاحة لحسابك."
-                  : "Doctor follow-up and guardian portal requests available to your account appear here."}
+                {guardian
+                  ? ar
+                    ? "ستظهر هنا طلبات الحجز المرسلة عبر بوابة ولي الأمر."
+                    : "Booking requests sent through the guardian portal appear here."
+                  : ar
+                    ? "ستظهر هنا طلبات متابعة الطبيب المتاحة لحسابك."
+                    : "Doctor follow-up requests available to your account appear here."}
               </small>
             </div>
           )}

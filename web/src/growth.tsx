@@ -20,6 +20,8 @@ import { fileDate } from "./patient-file-date";
 import { GrowthOverview } from "./growth-overview";
 import { growthAgeText } from "./growth-overview-model";
 import { GrowthHistory } from "./growth-history";
+import { GrowthScoreSummary } from "./growth-score";
+import { growthScore } from "./growth-score-model";
 import {
   ageMonths,
   growthMetrics,
@@ -588,6 +590,10 @@ export function GrowthPanel({
           patientId={patientId}
           dob={dob}
           sex={sex}
+          dobEstimated={
+            !!(selected?.dobEstimated ?? current?.patientDobEstimated)
+          }
+          reference={reference}
           visit={current}
           visits={rows}
           metric={metric}
@@ -613,6 +619,8 @@ function GrowthMeasurement({
   patientId,
   dob,
   sex,
+  dobEstimated,
+  reference,
   visit,
   visits,
   metric,
@@ -624,6 +632,8 @@ function GrowthMeasurement({
   patientId: string;
   dob: string;
   sex: string;
+  dobEstimated: boolean;
+  reference: string;
   visit?: Row;
   visits: Row[];
   metric: GrowthMetric;
@@ -735,6 +745,20 @@ function GrowthMeasurement({
     (a, b) => a.age - b.age || a.measuredAt.localeCompare(b.measuredAt),
   );
   const detail = selected && points.find((p) => p.visitId === selected.visitId);
+  const scorePoint =
+    detail ||
+    (visit ? points.find((p) => p.visitId === visit.id) : points.at(-1));
+  const scoreFor = (point: GrowthPoint) =>
+    growthScore({
+      reference,
+      metric,
+      sex,
+      dob,
+      dobEstimated,
+      measuredAt: point.measuredAt,
+      value: point.value,
+      posture: point.posture,
+    });
   const compatible =
     age !== null &&
     tables.some((t) => fits(t, { age, posture } as GrowthPoint, metric));
@@ -941,6 +965,14 @@ function GrowthMeasurement({
             : ""}
         </p>
       )}
+      {scorePoint && (
+        <GrowthScoreSummary
+          score={scoreFor(scorePoint)}
+          point={scorePoint}
+          lang={lang}
+          preview={!!draft && scorePoint.visitId === visit?.id}
+        />
+      )}
       {!unitCompatible && (
         <p className="muted">
           {ar
@@ -1080,6 +1112,8 @@ function GrowthMeasurement({
         selectedVisitId={detail?.visitId}
         lang={lang}
         onSelect={selectPoint}
+        scoreFor={scoreFor}
+        draftVisitId={draft ? visit?.id : undefined}
       />
     </>
   );

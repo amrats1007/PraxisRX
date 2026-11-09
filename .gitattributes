@@ -1,6 +1,10 @@
 * text=auto
 *.ttf binary
 
+# Exact publisher bytes are hashed by the offline growth score package.
+internal/growth/data/score-sources/*.csv -text -whitespace
+internal/growth/data/score-sources/*.sas -text -whitespace
+
 # Preserve upstream license text, including its original whitespace.
 web/public/THIRD-PARTY-NOTICES.txt -whitespace
 internal/documents/fonts/*-OFL.txt -whitespace

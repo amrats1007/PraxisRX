@@ -1,0 +1,257 @@
+{
+  "measuredAt": "2026-11-09T09:19:45.350966+00:00",
+  "environment": {
+    "os": "Windows amd64",
+    "go": "go1.27.1",
+    "sqlite": "3.53.4",
+    "logicalCPUs": 8,
+    "syntheticPatients": 20000,
+    "archivedVisits": 100000,
+    "liveVisits": 200,
+    "managedClients": 10,
+    "mixedRounds": 3,
+    "databaseMiBIncludingDerivedIndexes": 551.09
+  },
+  "backend": {
+    "passed": true,
+    "latency": {
+      "during_backup/dashboard": {
+        "samples": 719,
+        "p50Ms": 81.8,
+        "p95Ms": 109.94,
+        "p99Ms": 127.63,
+        "maxMs": 143.33
+      },
+      "during_backup/notifications": {
+        "samples": 719,
+        "p50Ms": 103.7,
+        "p95Ms": 148.56,
+        "p99Ms": 186.78,
+        "maxMs": 333.11
+      },
+      "during_backup/patient_records": {
+        "samples": 719,
+        "p50Ms": 10.37,
+        "p95Ms": 26.68,
+        "p99Ms": 45.19,
+        "maxMs": 71.39
+      },
+      "during_backup/patient_visits": {
+        "samples": 719,
+        "p50Ms": 33.34,
+        "p95Ms": 56.0,
+        "p99Ms": 70.9,
+        "maxMs": 117.68
+      },
+      "during_backup/reception": {
+        "samples": 719,
+        "p50Ms": 87.8,
+        "p95Ms": 119.67,
+        "p99Ms": 133.55,
+        "maxMs": 147.6
+      },
+      "during_backup/save": {
+        "samples": 719,
+        "p50Ms": 36.08,
+        "p95Ms": 58.47,
+        "p99Ms": 77.39,
+        "maxMs": 141.85
+      },
+      "during_backup/search": {
+        "samples": 719,
+        "p50Ms": 9.72,
+        "p95Ms": 26.11,
+        "p99Ms": 41.68,
+        "maxMs": 62.63
+      },
+      "mixed/dashboard": {
+        "samples": 30,
+        "p50Ms": 69.05,
+        "p95Ms": 108.49,
+        "p99Ms": 120.3,
+        "maxMs": 120.3
+      },
+      "mixed/notifications": {
+        "samples": 30,
+        "p50Ms": 77.96,
+        "p95Ms": 131.62,
+        "p99Ms": 163.94,
+        "maxMs": 163.94
+      },
+      "mixed/patient_records": {
+        "samples": 30,
+        "p50Ms": 9.6,
+        "p95Ms": 24.03,
+        "p99Ms": 24.04,
+        "maxMs": 24.04
+      },
+      "mixed/patient_visits": {
+        "samples": 30,
+        "p50Ms": 25.33,
+        "p95Ms": 62.04,
+        "p99Ms": 70.55,
+        "maxMs": 70.55
+      },
+      "mixed/reception": {
+        "samples": 30,
+        "p50Ms": 76.98,
+        "p95Ms": 92.97,
+        "p99Ms": 93.83,
+        "maxMs": 93.83
+      },
+      "mixed/save": {
+        "samples": 30,
+        "p50Ms": 27.57,
+        "p95Ms": 61.77,
+        "p99Ms": 67.28,
+        "maxMs": 67.28
+      },
+      "mixed/search": {
+        "samples": 30,
+        "p50Ms": 9.81,
+        "p95Ms": 55.29,
+        "p99Ms": 55.29,
+        "maxMs": 55.29
+      }
+    },
+    "backupElapsedSecondsIncludingConcurrentRequests": 27.5534968,
+    "afterTrafficProcessWorkingSetMiB": 68.86,
+    "afterGCHeapMiB": 2.22,
+    "poolWaitsDuringTraffic": 25173,
+    "poolWaitSecondsDuringTraffic": 22.5196971
+  },
+  "durability": {
+    "journalMode": "wal",
+    "synchronous": 2,
+    "foreignKeys": true,
+    "busyTimeoutMilliseconds": 5000,
+    "autoCheckpointPages": 1000,
+    "connectionsVerified": 8,
+    "maxOpenConnections": 8,
+    "maxIdleConnections": 8,
+    "writerWaitCancellationVerified": true,
+    "newerSchemaRejectedBeforeWriteVerified": true,
+    "legacyClinicalBytesPreservedVerified": true,
+    "schemaVersion": 1
+  },
+  "checkpointPolicy": {
+    "mode": "PASSIVE",
+    "sampleIntervalSeconds": 60,
+    "fileThresholdMiB": 16,
+    "contextTimeoutSeconds": 1,
+    "pinnedReaderTestPassed": true,
+    "automaticTruncate": false
+  },
+  "queryPlans": {
+    "directory": "SEARCH patients USING INDEX patient_directory_recent (canonical_id=? AND (created_at,id)<(?,?))",
+    "search": [
+      "SCAN f VIRTUAL TABLE INDEX 0:M1",
+      "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    "directoryTemporarySort": false
+  },
+  "candidateSearchDiagnostics": {
+    "patients": 20000,
+    "runs": [
+      {
+        "source": "database-search-benchmark.txt",
+        "methods": {
+          "substring_scan": {
+            "samples": 20,
+            "p50Ms": 3.72,
+            "p95Ms": 4.0
+          },
+          "trigram_index": {
+            "samples": 20,
+            "p50Ms": 2.168,
+            "p95Ms": 2.755
+          }
+        }
+      },
+      {
+        "source": "database-index-results.txt",
+        "methods": {
+          "substring_scan": {
+            "samples": 20,
+            "p50Ms": 5.051,
+            "p95Ms": 8.751
+          },
+          "trigram_index": {
+            "samples": 20,
+            "p50Ms": 3.411,
+            "p95Ms": 9.916
+          }
+        }
+      }
+    ],
+    "interpretation": "Observational only. Run-to-run tail variance includes a run where indexed p95 exceeded scan p95. No universal elapsed-time speedup is asserted; plan and semantics are regression gates."
+  },
+  "deepDirectoryDiagnostics": {
+    "syntheticPatients": 20000,
+    "skippedRowsWithOffset": 19990,
+    "batches": 20,
+    "queriesPerBatch": 100,
+    "offset": {
+      "p50BatchMeanMs": 1.56,
+      "p95BatchMeanMs": 2.809
+    },
+    "cursor": {
+      "p50BatchMeanMs": 0.059,
+      "p95BatchMeanMs": 0.073
+    },
+    "interpretation": "SQL-only batch means; these are not individual HTTP latency percentiles. Both methods verified identical boundary rows."
+  },
+  "frontend": {
+    "metrics": {
+      "initialJavaScriptGzipBytes": 168387,
+      "initialCssGzipBytes": 34356,
+      "largestJavaScriptGzipBytes": 169799,
+      "allJavaScriptGzipBytes": 662437,
+      "fontBytes": 214216,
+      "fontFiles": 2
+    },
+    "budgets": {
+      "initialJavaScriptGzipBytes": 200000,
+      "initialCssGzipBytes": 40000,
+      "largestJavaScriptGzipBytes": 190000,
+      "allJavaScriptGzipBytes": 800000,
+      "fontBytes": 230000,
+      "fontFiles": 2
+    },
+    "failures": []
+  },
+  "verification": {
+    "fullPackagesPassed": [
+      "internal/core",
+      "internal/store",
+      "internal/identity",
+      "internal/localstorage"
+    ],
+    "operationsFullPassedBeforeFinalOrderingIndexRefinement": true,
+    "finalQueryPlansPassed": true,
+    "appHealthCursorCapacityBackupFilesPassed": true,
+    "finalHealthDurabilityAssertionsPassed": true,
+    "platformBackupVaultSnapshotFilesPassed": true,
+    "chromium": {
+      "uniqueCases": 94,
+      "firstRunPassed": 90,
+      "firstRunFailed": 4,
+      "targetedRerunPassed": 6,
+      "unresolvedFailures": 0
+    },
+    "webkitPassed": 5,
+    "productionBuildPassed": true,
+    "formatCheckPassed": true,
+    "diffWhitespaceCheckPassed": true
+  },
+  "limits": [
+    "Temporary synthetic data only; no clinic data was opened or migrated.",
+    "No live service restart, activation, deployment or commit.",
+    "Three to 256 Unicode code points use FTS; shorter/longer/NUL queries retain literal scan fallback.",
+    "Only the unfiltered patient directory uses cursor paging; existing offset clients and search pagination remain compatible.",
+    "JSON guards validate syntax, not clinical shape, and preserve unchanged legacy malformed values.",
+    "WAL physical size alone does not establish a pinned reader; checkpoint result has its own timestamp.",
+    "Windows mapped remote drives and UNC/URI primary paths are rejected; symlink/mount topology still requires deployment controls.",
+    "No physical power-loss or arbitrary historical-binary downgrade test."
+  ]
+}

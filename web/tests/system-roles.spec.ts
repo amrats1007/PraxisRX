@@ -1362,8 +1362,8 @@ for (const lang of ["ar", "en"] as const) {
         }),
     ).toBeVisible();
     for (const title of ar
-      ? ["طلبات الحجز", "دمج المرضى"]
-      : ["Booking requests", "Merge patient files"])
+      ? ["طلبات حجز المتابعة", "دمج المرضى"]
+      : ["Follow-up booking requests", "Merge patient files"])
       await expect(
         details
           .getByRole("region", {

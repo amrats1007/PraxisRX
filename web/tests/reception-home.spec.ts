@@ -22,7 +22,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(6);
     await expect(
       page.locator(".reception-home .reception-app-cards").getByRole("button", {
-        name: ar ? "طلبات الحجز" : "Booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
         exact: true,
       }),
     ).toBeVisible();
