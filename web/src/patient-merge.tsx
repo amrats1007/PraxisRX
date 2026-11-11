@@ -86,11 +86,14 @@ export function PatientMerge() {
    * The comparison is only ever visible through the explicit "Review selected
    * files" action. Whenever the selected pair changes — clearing a field or
    * re-picking a patient reviewed earlier in this session — drop the saved
-   * review so it never auto-appears. Runs in a layout effect so the stale
+   * review so it never auto-appears. An unresolved command retains its original
+   * review so the same attempt can be recovered without issuing a new merge.
+   * Runs in a layout effect so the stale
    * review is dropped before the browser paints the new pair, and re-renders
    * only when a saved review was actually dropped.
    */
   useLayoutEffect(() => {
+    if (unresolved) return;
     if (
       draft.sections.mergeReview ||
       draft.versions["reviewRequired:patient.merge"]

@@ -444,7 +444,7 @@ test("reviewed merge aligns matching patient fields and exposes both values", as
   expect(f.posts).toHaveLength(0);
 });
 
-test("clearing a chosen merge file clears the reviewed pair without a mutation", async ({
+test("clearing the source file resets both selections and the reviewed pair without a mutation", async ({
   page,
 }) => {
   const f = await fixture(page);
@@ -462,7 +462,9 @@ test("clearing a chosen merge file clears the reviewed pair without a mutation",
     page
       .getByRole("group", { name: "Reference file", exact: true })
       .getByRole("combobox"),
-  ).toHaveValue(f.target.name);
+  ).toHaveValue("");
+  await expect(page.locator(".merge-clear-file")).toHaveCount(0);
+  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveCount(0);
   expect(f.posts).toHaveLength(0);
 });
 async function selectPair(page: Page, review = true, lang: "ar" | "en" = "en") {
@@ -629,7 +631,7 @@ test("Arabic merge candidate cards show all approved patient badges and the link
     gender: "ذكر",
     phone: f.target.phone,
     address: f.target.address,
-    dob: "14/05/2020",
+    dob: "2020/05/14",
   })) {
     await expect(candidate.locator(`[data-field="${field}"]`)).toContainText(
       value,
@@ -656,17 +658,16 @@ test("Arabic merge candidate cards show all approved patient badges and the link
       .getByRole("table", { name: "مقارنة بيانات المريض", exact: true })
       .getByRole("columnheader"),
   ).toHaveText(["البيان", "الملف المصدر", "الملف المرجعي"]);
-  // The estimated-birth-date mark must start the run, so an RTL cell keeps it
-  // to the right of the date instead of letting bidi move it to the end.
+  // Numeric dates and the estimated-date prefix share a left-to-right run.
   const birthDateRow = page.getByRole("row").filter({
     has: page.getByRole("rowheader", { name: "تاريخ الميلاد", exact: true }),
   });
   await expect(birthDateRow.getByRole("cell").nth(1)).toHaveText(
-    "≈ 14/05/2020",
+    "≈ 2020/05/14",
   );
   await expect(
     birthDateRow.getByRole("cell").nth(1).locator("bdi"),
-  ).toHaveAttribute("dir", "rtl");
+  ).toHaveAttribute("dir", "ltr");
   await expect(
     page.getByRole("heading", {
       name: "الزيارات المرتبطة بالملفين",
@@ -730,7 +731,7 @@ test("empty merge family state is centered and linked visits paginate without dr
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [1440, 390])
-    test(`${lang} merge uses full-width family decisions, a short reason and collapsed visit detail tables at ${width}px`, async ({
+    test(`${lang} merge uses full-width family decisions, actions below the short reason and collapsed visit detail tables at ${width}px`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 1000 });
@@ -751,11 +752,12 @@ for (const lang of ["ar", "en"] as const)
       const reasonBox = await reason.boundingBox();
       expect(Math.abs(family!.width - form!.width)).toBeLessThan(2);
       expect(reasonBox!.y).toBeGreaterThanOrEqual(family!.y + family!.height);
-      if (width > 850) {
-        const actions = await page.locator(".merge-actions").boundingBox();
-        expect(reasonBox!.y).toBeLessThan(actions!.y + actions!.height);
-        expect(actions!.y).toBeLessThan(reasonBox!.y + reasonBox!.height);
-      }
+      const actions = await page.locator(".merge-actions").boundingBox();
+      expect(actions!.y).toBeGreaterThanOrEqual(
+        reasonBox!.y + reasonBox!.height,
+      );
+      expect(Math.abs(reasonBox!.x - actions!.x)).toBeLessThan(2);
+      expect(Math.abs(reasonBox!.width - actions!.width)).toBeLessThan(2);
       const visits = page.locator(".merge-linked-visits");
       await expect(visits).not.toHaveAttribute("open", "");
       await visits.locator("summary").click();
@@ -933,6 +935,10 @@ test("merge live changed comparison requires reload and preserves deliberate rea
   await expect(page).toHaveURL(/\/staff\/patient-merge$/);
   await expect(page.locator(".merge-clear-file")).toHaveCount(0);
   await selectPair(page, false);
+  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Review selected files", exact: true })
+    .click();
   await expect(page.getByLabel("Merge reason", { exact: true })).toHaveValue(
     "Verified duplicate",
   );
@@ -948,48 +954,66 @@ test("merge-only account cannot open protected patient comparison", async ({
   expect(f.reads.some((x) => x.startsWith("/staff/patients"))).toBe(false);
 });
 
-test("confirmed merge with lost outcome read verifies the same receipt without another merge", async ({
-  page,
-}) => {
-  const f = await fixture(page, ["patients.read", "patients.merge"], true);
-  await selectPair(page);
-  await page
-    .getByLabel("Merge reason", { exact: true })
-    .fill("Verified same child");
-  await page.getByLabel("Decision for Mother").selectOption("retain-source");
-  await page.getByLabel("Decision reason for Mother").fill("Source proof");
-  await page
-    .getByRole("button", { name: "Confirm reviewed merge", exact: true })
-    .click();
-  await expect
-    .poll(() => page.evaluate(() => (window as any).mergeConnectionLoss))
-    .toBeGreaterThan(0);
-  await expect(
-    page.getByRole("button", {
+for (const loseMergeResponse of [false, true])
+  test(`${loseMergeResponse ? "uncertain merge with lost response" : "confirmed merge with lost outcome read"} recovers the same attempt after re-entry without another merge`, async ({
+    page,
+  }) => {
+    const f = await fixture(
+      page,
+      ["patients.read", "patients.merge"],
+      !loseMergeResponse,
+      { loseMergeResponse },
+    );
+    await selectPair(page);
+    await page
+      .getByLabel("Merge reason", { exact: true })
+      .fill("Verified same child");
+    await page.getByLabel("Decision for Mother").selectOption("retain-source");
+    await page.getByLabel("Decision reason for Mother").fill("Source proof");
+    await page
+      .getByRole("button", { name: "Confirm reviewed merge", exact: true })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => (window as any).mergeConnectionLoss))
+      .toBeGreaterThan(0);
+    await expect(
+      page.getByRole("button", {
+        name: "Retry same attempt and review outcome",
+        exact: true,
+      }),
+    ).toBeEnabled({ timeout: 20000 });
+    await expect(
+      page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Back to home", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Merge patient files", exact: true })
+      .click();
+    await expect(page.locator(".merge-clear-file")).toHaveCount(0);
+    await selectPair(page, false);
+    const retry = page.getByRole("button", {
       name: "Retry same attempt and review outcome",
       exact: true,
-    }),
-  ).toBeEnabled({ timeout: 20000 });
-  await expect(
-    page.getByRole("status").filter({ hasText: "Merge confirmed" }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to home", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Merge patient files", exact: true })
-    .click();
-  await expect(page.locator(".merge-clear-file")).toHaveCount(0);
-  await selectPair(page, false);
-  await page
-    .getByRole("button", {
-      name: "Retry same attempt and review outcome",
-      exact: true,
-    })
-    .click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Merge confirmed" }),
-  ).toBeVisible();
-  expect(f.posts).toHaveLength(1);
-});
+    });
+    await expect(retry).toBeEnabled();
+    await retry.click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+    ).toBeVisible();
+    expect(f.posts).toHaveLength(loseMergeResponse ? 2 : 1);
+    expect(f.commits).toBe(1);
+    if (loseMergeResponse) {
+      expect(f.posts[1].body).toEqual(f.posts[0].body);
+      expect(f.posts[1].headers["idempotency-key"]).toBe(
+        f.posts[0].headers["idempotency-key"],
+      );
+      expect(f.posts[1].headers["x-merge-review"]).toBe(
+        f.posts[0].headers["x-merge-review"],
+      );
+    }
+  });
 
 test("a file cannot be selected as its own merge reference", async ({
   page,
@@ -1043,10 +1067,13 @@ for (const lang of ["ar", "en"] as const)
           : "Only one open visit on either file is allowed",
       );
       const table = await page.locator(".merge-table-scroll").boundingBox();
-      const alert = await page
-        .locator(".merge-comparison > .merge-alert")
-        .boundingBox();
+      const conflict = page
+        .locator(".merge-confirmation-form")
+        .getByRole("alert");
+      const alert = await conflict.boundingBox();
       expect(alert!.y - (table!.y + table!.height)).toBeGreaterThanOrEqual(12);
+      const reason = await page.locator(".merge-reason-card").boundingBox();
+      expect(alert!.y + alert!.height).toBeLessThanOrEqual(reason!.y);
       await expect(
         page.getByRole("button", {
           name:
@@ -1397,12 +1424,28 @@ for (const { width, lang, theme } of [
       exact: true,
     });
     const tableBox = await comparison.boundingBox();
+    const detailBox = await comparison
+      .getByRole("columnheader")
+      .nth(0)
+      .boundingBox();
+    const sourceBox = await comparison
+      .getByRole("columnheader")
+      .nth(1)
+      .boundingBox();
     const referenceBox = await comparison
       .getByRole("columnheader")
       .nth(2)
       .boundingBox();
-    // The divider between the two patient files must sit on the center line.
-    expect(Math.abs(referenceBox!.width - tableBox!.width / 2)).toBeLessThan(2);
+    // Both files share the space left after the compact detail-label column.
+    expect(Math.abs(referenceBox!.width - sourceBox!.width)).toBeLessThan(2);
+    expect(
+      Math.abs(
+        detailBox!.width +
+          sourceBox!.width +
+          referenceBox!.width -
+          tableBox!.width,
+      ),
+    ).toBeLessThan(2);
     await page.screenshot({
       path: testInfo.outputPath(`merge-${width}-${lang}-${theme}.png`),
       fullPage: true,

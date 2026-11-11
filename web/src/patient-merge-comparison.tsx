@@ -7,16 +7,8 @@ export function MergeComparison({ preview }: { preview: Row }) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const patients = [preview.source, preview.target] as Row[];
-  const direction = (key: string): "ltr" | "rtl" | "auto" =>
-    key === "dob"
-      ? // Keep the estimated-date mark outside the date run so bidi renders it
-        // before the date in Arabic instead of moving it to the end.
-        ar
-        ? "rtl"
-        : "ltr"
-      : ["phone", "nationalId", "file"].includes(key)
-        ? "ltr"
-        : "auto";
+  const direction = (key: string): "ltr" | "auto" =>
+    ["dob", "phone", "nationalId", "file"].includes(key) ? "ltr" : "auto";
   const fields = [
     {
       key: "file",
@@ -40,11 +32,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
     {
       key: "dob",
       label: ar ? "تاريخ الميلاد" : "Birth date",
-      value: (p: Row) =>
-        patientBirthDate(p, lang).replace(
-          /^(≈ )?(\d{4})-(\d{2})-(\d{2})/,
-          "$1$4/$3/$2",
-        ),
+      value: (p: Row) => patientBirthDate(p, lang),
     },
     {
       key: "age",
