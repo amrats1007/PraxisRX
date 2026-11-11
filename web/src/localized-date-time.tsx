@@ -9,7 +9,7 @@ export function LocalizedDateTime({
   value: string;
   lang: string;
 }) {
-  const date = fileDate(value);
+  const date = fileDate(value, lang);
   if (date === "—") return <span>—</span>;
   const direction = lang === "ar" ? "rtl" : "ltr";
   return (

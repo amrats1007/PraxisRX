@@ -227,7 +227,7 @@ function ClinicalHistoryTestResult({
               <>
                 {ar ? "زيارة " : "Visit "}
                 <time dateTime={order.visitDate || undefined} dir="ltr">
-                  {fileDate(order.visitDate || "")}
+                  {fileDate(order.visitDate || "", lang)}
                 </time>
                 {" · "}
               </>

@@ -1087,7 +1087,7 @@ for (const lang of ["ar", "en"] as const) {
     await dose.getByRole("button", edit).click();
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await expect(card).toHaveText(ar ? "غير مفعّل" : "Disabled");
+    await expect(card).toHaveText(ar ? "غير فعّال" : "Disabled");
     expect(f.writes).toHaveLength(0);
     await toggle.press("Space");
     await expect(toggle).toBeChecked();
@@ -1643,7 +1643,7 @@ for (const lang of ["ar", "en"] as const) {
       });
     }
     await expect(card.locator(".admin-status")).toHaveText(
-      ar ? "مفعّل" : "Enabled",
+      ar ? "فعّال" : "Enabled",
     );
     for (const name of ar ? ["لأعلى", "لأسفل"] : ["Move up", "Move down"]) {
       await expect(

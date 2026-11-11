@@ -1,3 +1,4 @@
+import { NumericDateInput } from "./numeric-date-input";
 import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
@@ -104,12 +105,10 @@ export function ReceptionBookingRequests({
         </label>
         <label className="field reception-request-date-filter">
           <span>{ar ? "تاريخ الزيارة" : "Visit date"}</span>
-          <input
-            type="date"
-            lang="en"
+          <NumericDateInput
             aria-label={ar ? "تاريخ الزيارة" : "Visit date"}
             value={day}
-            onChange={(event) => setDay(event.target.value)}
+            onValue={(value) => setDay(value)}
           />
         </label>
       </div>

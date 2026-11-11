@@ -1,3 +1,4 @@
+import { NumericDateInput } from "./numeric-date-input";
 import { RequiredMark } from "./required-mark";
 import { useEffect, useState } from "react";
 import { CalendarDays, Download, RefreshCw } from "lucide-react";
@@ -199,15 +200,11 @@ export function Reports({ view }: { view?: ReportView }) {
               {text("من", "From")}
               <RequiredMark />
             </span>
-            <input
+            <NumericDateInput
               aria-label={text("من", "From")}
-              type="date"
-              lang="en"
               required
               value={draft.from}
-              onChange={(event) =>
-                setDraft({ ...draft, from: event.target.value })
-              }
+              onValue={(value) => setDraft({ ...draft, from: value })}
             />
           </label>
           <label className="field">
@@ -215,15 +212,11 @@ export function Reports({ view }: { view?: ReportView }) {
               {text("إلى", "To")}
               <RequiredMark />
             </span>
-            <input
+            <NumericDateInput
               aria-label={text("إلى", "To")}
-              type="date"
-              lang="en"
               required
               value={draft.to}
-              onChange={(event) =>
-                setDraft({ ...draft, to: event.target.value })
-              }
+              onValue={(value) => setDraft({ ...draft, to: value })}
             />
           </label>
           <button
@@ -267,9 +260,9 @@ export function Reports({ view }: { view?: ReportView }) {
         <div>
           <CalendarDays size={18} aria-hidden="true" />
           <span>
-            <bdi>{fileDate(period.from)}</bdi>
+            <bdi dir="ltr">{fileDate(period.from, lang)}</bdi>
             <span aria-hidden="true"> — </span>
-            <bdi>{fileDate(period.to)}</bdi>
+            <bdi dir="ltr">{fileDate(period.to, lang)}</bdi>
           </span>
         </div>
         <div>
@@ -377,8 +370,10 @@ export function Reports({ view }: { view?: ReportView }) {
                         {
                           key: "date",
                           title: text("التاريخ", "Date"),
-                          searchValue: (row) => fileDate(row.date),
-                          render: (row) => <bdi>{fileDate(row.date)}</bdi>,
+                          searchValue: (row) => fileDate(row.date, lang),
+                          render: (row) => (
+                            <bdi dir="ltr">{fileDate(row.date, lang)}</bdi>
+                          ),
                         },
                         {
                           key: "visits",

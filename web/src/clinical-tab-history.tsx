@@ -122,7 +122,7 @@ export function ClinicalTabHistory({
     kinds?.length
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${kinds.join(",")}&limit=25`
       : null,
-    allVisits ? "append" : "all",
+    allVisits && tab !== "clinicalProfile" ? "append" : "all",
   );
   const missingVisits = useHistoryVisitMetadata(patientId, visits, [
     ...(records.data || []),
@@ -159,7 +159,7 @@ export function ClinicalTabHistory({
       <span className="clinical-history-date">
         <CalendarDays size={16} aria-hidden="true" />
         <time dateTime={entry.date || undefined} dir="ltr">
-          {fileDate(entry.date)}
+          {fileDate(entry.date, lang)}
         </time>
       </span>
       <button
@@ -365,7 +365,7 @@ export function ClinicalVisitDetails({
       kinds?.length
       ? `/staff/records?${query}&kind=${kinds.join(",")}&limit=25`
       : null,
-    inline ? "append" : "all",
+    inline && tab !== "clinicalProfile" ? "append" : "all",
   );
   const orders = useResource<Row[]>(
     !orderedResults && entry.visitId && tab === "test"

@@ -44,10 +44,16 @@ for (const lang of ["ar", "en"] as const)
     await expect.poll(() => side(phone)).toBe("left");
     await phone.clear();
     await expect.poll(() => side(phone)).toBe(ar ? "right" : "left");
-    const birthDate = dialog.locator('input[type="date"]').first();
+    const birthDate = dialog.getByLabel(
+      ar ? "تاريخ الميلاد" : "Date of birth",
+      { exact: true },
+    );
     await expect(birthDate).toHaveValue("");
-    await expect(birthDate).toHaveAttribute("data-native-placeholder", "");
-    await expect(birthDate).toHaveCSS("font-weight", "400");
+    await expect(birthDate).toHaveAttribute(
+      "placeholder",
+      ar ? "YYYY/MM/DD" : "DD/MM/YYYY",
+    );
+    await expect(birthDate).toHaveAttribute("dir", "ltr");
     await page.screenshot({
       path: test.info().outputPath(`registration-placeholder-${lang}-390.png`),
     });
@@ -55,7 +61,9 @@ for (const lang of ["ar", "en"] as const)
       document.documentElement.dataset.theme = "dark";
     });
     await page.screenshot({
-      path: test.info().outputPath(`registration-placeholder-${lang}-390-dark.png`),
+      path: test
+        .info()
+        .outputPath(`registration-placeholder-${lang}-390-dark.png`),
     });
   });
 

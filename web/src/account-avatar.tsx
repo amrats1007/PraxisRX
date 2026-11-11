@@ -195,11 +195,6 @@ export function AccountAvatar({
           </button>
         </div>
       )}
-      {busy && (
-        <p className="account-photo-help" role="status">
-          {ar ? "جارٍ معالجة الصورة…" : "Processing photo…"}
-        </p>
-      )}
       {error && (
         <p className="account-photo-error" role="alert">
           {error}

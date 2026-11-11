@@ -1,5 +1,6 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { toggleStateText } from "./toggle-state-text";
 import { useApplicationOperation } from "./application-access";
 import { useState } from "react";
 import { api, type Row, list } from "./api";
@@ -146,7 +147,7 @@ export function MasterDataSettings({
         </span>
         <span>
           <strong>{items.filter((item) => item.enabled).length}</strong>{" "}
-          {lang === "ar" ? "بنود مفعّلة" : "enabled entries"}
+          {lang === "ar" ? "بنود فعّالة" : "enabled entries"}
         </span>
       </AdministrationSummary>
       <AdministrationToolbar>
@@ -254,13 +255,7 @@ export function MasterDataSettings({
                   <AdministrationStatus
                     tone={item.enabled ? "success" : "neutral"}
                   >
-                    {item.enabled
-                      ? lang === "ar"
-                        ? "مفعّل"
-                        : "Enabled"
-                      : lang === "ar"
-                        ? "غير مفعّل"
-                        : "Disabled"}
+                    {toggleStateText(lang === "ar", !!item.enabled)}
                   </AdministrationStatus>
                 }
               >
@@ -444,7 +439,7 @@ export function MasterDataSettings({
                         update(index, "enabled", event.target.checked)
                       }
                     />
-                    {lang === "ar" ? "مفعل" : "Enabled"}
+                    {toggleStateText(lang === "ar", !!item.enabled)}
                   </label>
                   <button
                     data-action="delete"

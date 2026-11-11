@@ -265,7 +265,7 @@ export function MedicationSettings({ values }: { values: Row }) {
         </span>
         <span>
           <strong>{medicines.filter((m) => m.enabled).length}</strong>
-          {ar ? "دواء مفعّل" : "enabled medicines"}
+          {ar ? "دواء فعّال" : "enabled medicines"}
         </span>
         <span>
           <strong>{totalDoses}</strong>
@@ -374,10 +374,10 @@ export function MedicationSettings({ values }: { values: Row }) {
                           >
                             {m.enabled
                               ? ar
-                                ? "مفعّل"
+                                ? "فعّال"
                                 : "Enabled"
                               : ar
-                                ? "غير مفعّل"
+                                ? "غير فعّال"
                                 : "Disabled"}
                           </AdministrationStatus>
                           <span>
@@ -459,7 +459,13 @@ export function MedicationSettings({ values }: { values: Row }) {
                     checked={!!medicine.enabled}
                     onChange={(e) => update("enabled", e.target.checked)}
                   />
-                  {ar ? "دواء مفعّل" : "Medicine enabled"}
+                  {ar
+                    ? medicine.enabled
+                      ? "دواء فعّال"
+                      : "دواء غير فعّال"
+                    : medicine.enabled
+                      ? "Medicine enabled"
+                      : "Medicine disabled"}
                 </label>
                 <div className="medication-item-actions">
                   {savedMedicine &&
@@ -553,7 +559,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                   title={ar ? "جرعات الدواء" : "Medicine doses"}
                   description={
                     <>
-                      {ar ? "الجرعات المفعّلة: " : "Enabled doses: "}
+                      {ar ? "الجرعات الفعّالة: " : "Enabled doses: "}
                       {
                         (medicine.doses || []).filter((d: Row) => d.enabled)
                           .length
@@ -637,7 +643,13 @@ export function MedicationSettings({ values }: { values: Row }) {
                               updateDose(index, "enabled", e.target.checked)
                             }
                           />
-                          {ar ? "جرعة مفعّلة" : "Dose enabled"}
+                          {ar
+                            ? dose.enabled
+                              ? "جرعة فعّالة"
+                              : "جرعة غير فعّالة"
+                            : dose.enabled
+                              ? "Dose enabled"
+                              : "Dose disabled"}
                         </label>
                         <button
                           data-action="delete"

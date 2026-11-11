@@ -91,3 +91,121 @@ func TestMergeVisitsSortsDayBookingsByDateAndPosition(t *testing.T) {
 		t.Fatal("day bookings are not in date/position order", got)
 	}
 }
+
+func TestMergeBookingsCarryFullVisitTabDetails(t *testing.T) {
+	h := setup(t)
+	for _, statement := range []string{
+		`INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,notes,price_minor,actor_id,created_at,arrived_at,status) VALUES('full-booking','p','2026-10-07T09:00:00Z','2026-10-07T09:20:00Z','consult','urgent','guardian','BOOKING_NOTES',10000,'s','2026-10-01T08:00:00Z','2026-10-07T09:05:00Z','scheduled')`,
+		`INSERT INTO appointment_booking_positions(appointment_id,booking_day,booking_order) VALUES('full-booking','2026-10-07',2)`,
+		`INSERT INTO appointment_intake(appointment_id,chief_complaint) VALUES('full-booking','BOOKING_COMPLAINT')`,
+		`INSERT INTO appointment_doctor_notes(appointment_id,note) VALUES('full-booking','BOOKING_DOCTOR_NOTE')`,
+	} {
+		if _, err := h.db.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(permissions []string) (map[string]any, string) {
+		t.Helper()
+		w := mergeRequest(h, "GET", "patients/p/merge-visits?targetId=q", "", "", "", permissions)
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		var out struct{ Data []map[string]any }
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Data) != 1 || out.Data[0]["id"] != "full-booking" {
+			t.Fatal(out.Data)
+		}
+		return out.Data[0], w.Body.String()
+	}
+	detail, body := read([]string{"patients.read", "patients.merge", "visits.intake"})
+	for field, want := range map[string]any{
+		"bookingDay":     "2026-10-07",
+		"bookingOrder":   float64(2),
+		"startAt":        "2026-10-07T09:00:00Z",
+		"endAt":          "2026-10-07T09:20:00Z",
+		"arrivedAt":      "2026-10-07T09:05:00Z",
+		"createdAt":      "2026-10-01T08:00:00Z",
+		"notes":          "BOOKING_NOTES",
+		"chiefComplaint": "BOOKING_COMPLAINT",
+		"doctorNote":     "BOOKING_DOCTOR_NOTE",
+		"status":         "scheduled",
+		"side":           "source",
+	} {
+		if detail[field] != want {
+			t.Fatalf("booking %s: got %v want %v", field, detail[field], want)
+		}
+	}
+	for _, internal := range []string{"priceMinor", "actorId"} {
+		if strings.Contains(body, internal) {
+			t.Fatal("booking response exposes internal fields", internal, body)
+		}
+	}
+	hidden, _ := read([]string{"patients.read", "patients.merge"})
+	for _, field := range []string{"chiefComplaint", "doctorNote"} {
+		if _, ok := hidden[field]; ok {
+			t.Fatal("clinical booking detail leaked without intake permission", field)
+		}
+	}
+	if hidden["notes"] != "BOOKING_NOTES" {
+		t.Fatal("registration notes missing", hidden)
+	}
+}
+
+func TestMergeVisitDetailsFollowStoredReadPermissions(t *testing.T) {
+	h := setup(t)
+	seedReceptionVisit(t, h, "detail-visit", "p", "post_consultation", "2026-10-06T09:00:00Z", 1)
+	for _, statement := range []string{
+		`UPDATE visits SET chief_complaint='MERGE_COMPLAINT',observations='{"weight":{"value":20,"unit":"kg"}}' WHERE id='detail-visit'`,
+		`INSERT INTO room_sessions(id,visit_id,entered_at,entered_by,exited_at) VALUES('merge-room','detail-visit','2026-10-06T09:01:00Z','s','2026-10-06T09:11:00Z')`,
+	} {
+		if _, err := h.db.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, clinical := range []bool{false, true} {
+		for _, storedClinical := range []bool{false, true} {
+			permissions := []string{"patients.read", "patients.merge"}
+			if clinical {
+				permissions = append(permissions, "clinical.read")
+			}
+			storedPermissions := []string{"patients.read", "patients.merge"}
+			if storedClinical {
+				storedPermissions = append(storedPermissions, "clinical.read")
+			}
+			storedJSON, err := json.Marshal(storedPermissions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.db.Exec(`UPDATE users SET permissions=? WHERE id='s'`, string(storedJSON)); err != nil {
+				t.Fatal(err)
+			}
+			w := mergeRequest(h, "GET", "patients/p/merge-visits?targetId=q", "", "", "", permissions)
+			if w.Code != 200 {
+				t.Fatal(w.Code, w.Body.String())
+			}
+			var result struct{ Data []map[string]any }
+			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Data) != 1 {
+				t.Fatal(result.Data)
+			}
+			visit := result.Data[0]
+			if sessions, ok := visit["roomSessions"].([]any); !ok || len(sessions) != 1 {
+				t.Fatal("missing room detail", visit)
+			}
+			_, hasComplaint := visit["chiefComplaint"]
+			_, hasMeasurements := visit["observations"]
+			if hasComplaint != (clinical && storedClinical) || hasMeasurements != (clinical && storedClinical) {
+				t.Fatal("incorrect clinical projection", clinical, visit)
+			}
+			for _, hidden := range []string{"priceMinor", "patientName", "enteredBy", "observationHistory"} {
+				if strings.Contains(w.Body.String(), hidden) {
+					t.Fatal("unexpected field", hidden, w.Body.String())
+				}
+			}
+		}
+	}
+}

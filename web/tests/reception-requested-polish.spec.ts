@@ -42,7 +42,7 @@ for (const width of [1440, 390])
     const expectTabsBeforeInputs = async (mode: string) => {
       const tabs = (await choice.boundingBox())!,
         fields = await birth
-          .locator('input[type="date"], input[type="number"]')
+          .locator('.numeric-date-control, input[type="number"]')
           .evaluateAll((inputs) =>
             inputs.map((input) => {
               const box = input.getBoundingClientRect();
@@ -76,14 +76,16 @@ for (const width of [1440, 390])
     };
     await expect(dialog).toBeVisible();
     await expect(dob).toBeVisible();
-    await expect(birth.getByText("تاريخ الميلاد", { exact: true })).toHaveCount(
-      1,
-    );
     await expect(
-      birth.locator(":scope > label.field > span:visible"),
+      choice.locator("label").filter({ hasText: "تاريخ الميلاد" }),
+    ).toHaveCount(1);
+    await expect(
+      birth.locator(
+        ":scope > label.field > span:not(.numeric-date-control):visible",
+      ),
     ).toHaveCount(0);
     await expectTabsBeforeInputs("dob");
-    await dob.fill("2023-05-01");
+    await dob.fill("2023/05/01");
     await page.screenshot({
       path: test.info().outputPath(`combined-birth-dob-${width}.png`),
       fullPage: true,
@@ -112,7 +114,7 @@ for (const width of [1440, 390])
     await birth
       .getByRole("radio", { name: "استخدام تاريخ الميلاد", exact: true })
       .check();
-    await expect(dob).toHaveValue("2023-05-01");
+    await expect(dob).toHaveValue("2023/05/01");
     await expectTabsBeforeInputs("dob-return");
     await test.info().attach("birth-input-gaps.json", {
       body: JSON.stringify(gaps, null, 2),
@@ -314,12 +316,14 @@ for (const [lang, width] of [
       });
     await expect(dob).toHaveCount(1);
     await expect(dob).toBeVisible();
-    await expect(dob).toHaveAttribute("type", "date");
+    await expect(dob).toHaveAttribute("type", "text");
     await expect(birth.getByText(dobLabel, { exact: true })).toHaveCount(1);
     await expect(
-      birth.locator(":scope > label.field > span:visible"),
+      birth.locator(
+        ":scope > label.field > span:not(.numeric-date-control):visible",
+      ),
     ).toHaveCount(0);
-    await dob.fill("2023-05-01");
+    await dob.fill(f.ar ? "2023/05/01" : "01/05/2023");
     await birth
       .getByRole("radio", {
         name: f.ar ? "إدخال السن" : "Enter age",
@@ -338,7 +342,7 @@ for (const [lang, width] of [
         exact: true,
       })
       .check();
-    await expect(dob).toHaveValue("2023-05-01");
+    await expect(dob).toHaveValue(f.ar ? "2023/05/01" : "01/05/2023");
     await expect(contacts).toHaveAttribute("open", "");
     await contacts
       .getByRole("button", {

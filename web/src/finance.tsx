@@ -659,7 +659,7 @@ export function Finance({
                               )
                               .map((v) => ({
                                 value: v.id,
-                                label: fileDate(visitDateValue(v)),
+                                label: fileDate(visitDateValue(v), lang),
                               }))}
                             help={
                               lang === "ar"

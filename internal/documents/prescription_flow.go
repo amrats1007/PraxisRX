@@ -317,10 +317,16 @@ func prescriptionFlowPagesWithTests(l Layout, values map[string]string, testCont
 					column = row.Columns - 1 - column
 				}
 				field := *medicineField
+				text := texts[i]
 				if len(medicines) > 0 && medicines[0] != nil {
 					field.directionPrefix = medicineMarkerPrefix(style, i)
+					var err error
+					field, text, err = medicineFormattingField(field, style, medicines[0][i], i)
+					if err != nil {
+						return nil, err
+					}
 				}
-				lines, err := shape(field, texts[i], flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
+				lines, err := shape(field, text, flow.StartX+float64(column)*(columnWidth+prescriptionColumnGap), columnWidth)
 				if err != nil {
 					return nil, err
 				}

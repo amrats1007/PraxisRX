@@ -18,18 +18,21 @@ type accessRoleInput struct {
 type roleAccount struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	NameEn   string `json:"nameEn"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
 	Username string `json:"username"`
 }
 
 func roleAccounts(ctx context.Context, q core.AccessQueryer, id string) ([]roleAccount, error) {
-	rows, err := q.QueryContext(ctx, "SELECT u.id,u.name,u.username FROM account_application_access a JOIN users u ON u.id=a.user_id WHERE a.role_id=? ORDER BY u.name", id)
+	rows, err := q.QueryContext(ctx, "SELECT u.id,u.name,u.name_en,u.email,u.phone,u.username FROM account_application_access a JOIN users u ON u.id=a.user_id WHERE a.role_id=? ORDER BY u.name", id)
 	if err != nil {
 		return nil, err
 	}
 	out := []roleAccount{}
 	for rows.Next() {
 		var a roleAccount
-		if err = rows.Scan(&a.ID, &a.Name, &a.Username); err != nil {
+		if err = rows.Scan(&a.ID, &a.Name, &a.NameEn, &a.Email, &a.Phone, &a.Username); err != nil {
 			break
 		}
 		out = append(out, a)

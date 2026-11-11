@@ -29,6 +29,10 @@ const css = readFileSync(
   ),
   "utf8",
 );
+const fullCSS = readdirSync(join(buildDir, "assets"))
+  .filter((file) => file.endsWith(".css"))
+  .map((file) => readFileSync(join(buildDir, "assets", file), "utf8"))
+  .join("\n");
 const dose = (id: string, name: string) => ({
   id,
   nameAr: name,
@@ -185,10 +189,15 @@ async function fixture(page: Page, config: any = {}) {
       const req = route.request(),
         url = new URL(req.url()),
         path = url.pathname;
+      if (config.fullStyles && path.startsWith("/assets/"))
+        return route.fulfill({
+          body: readFileSync(join(buildDir, path.slice(1))),
+          contentType: path.endsWith(".ttf") ? "font/ttf" : "font/woff2",
+        });
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html; charset=utf-8",
-          body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, permissions, settings })}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
+          body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${config.fullStyles ? fullCSS : css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, permissions, settings })}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
         });
       let data: any = null;
       if (path.endsWith("/data-access")) {
@@ -388,6 +397,202 @@ async function fixture(page: Page, config: any = {}) {
     },
   };
 }
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} medicine name and dose formatting stay independent through save draft cancel and reset`, async ({
+    page,
+  }) => {
+    // Full production styles/fonts plus two viewport captures and the complete
+    // draft/save/cancel/reload sequence need more time on WebKit CI hosts.
+    test.setTimeout(180_000);
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 390, height: 1000 });
+    const f = await fixture(page, { lang, fullStyles: true });
+    for (const [medicine, doseName] of ar
+      ? [
+          ["دواء اختبار أ", "جرعة أ"],
+          ["دواء اختبار ب", "جرعة ج"],
+        ]
+      : [
+          ["Test medicine A", "Dose A"],
+          ["Test medicine B", "Dose C"],
+        ]) {
+      await page.getByRole("button", { name: medicine, exact: true }).click();
+      await page.getByRole("button", { name: doseName, exact: true }).click();
+    }
+    const row = page.locator(".prescription-selected-row").first();
+    await expect(row.locator(".prescription-medicine-name")).toHaveCSS(
+      "font-weight",
+      "700",
+    );
+    const open = async () => {
+      if ((await row.locator("details").getAttribute("open")) === null)
+        await row.locator("summary").click();
+    };
+    await open();
+    const toolbar = row.getByRole("toolbar");
+    await toolbar
+      .getByRole("button", { name: ar ? "عريض" : "Bold", exact: true })
+      .click();
+    await toolbar
+      .getByRole("combobox", { name: ar ? "نوع الخط" : "Font", exact: true })
+      .selectOption("NotoSans");
+    await toolbar
+      .getByRole("combobox", {
+        name: ar ? "حجم الخط" : "Font size",
+        exact: true,
+      })
+      .selectOption("7");
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat?.fontSize)
+      .toBe(7);
+    await toolbar
+      .getByRole("combobox", {
+        name: ar ? "حجم الخط" : "Font size",
+        exact: true,
+      })
+      .selectOption("37");
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat?.fontSize)
+      .toBe(37);
+    await toolbar
+      .getByRole("combobox", {
+        name: ar ? "حجم الخط" : "Font size",
+        exact: true,
+      })
+      .selectOption("18");
+    await toolbar
+      .getByRole("combobox", { name: ar ? "تظليل" : "Highlight", exact: true })
+      .selectOption("yellow");
+    const nameFormat = {
+      bold: true,
+      font: "NotoSans",
+      fontSize: 18,
+      highlight: "yellow",
+    };
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat)
+      .toEqual(nameFormat);
+    expect(f.previews.at(-1)?.medicines?.[0]?.doseFormat).toBeUndefined();
+    await toolbar
+      .getByRole("button", { name: ar ? "الجرعة" : "Dose", exact: true })
+      .click();
+    await toolbar
+      .getByRole("button", { name: ar ? "مائل" : "Italic", exact: true })
+      .click();
+    await toolbar
+      .getByRole("button", { name: ar ? "تسطير" : "Underline", exact: true })
+      .click();
+    await toolbar
+      .getByRole("combobox", { name: ar ? "تظليل" : "Highlight", exact: true })
+      .selectOption("pink");
+    const doseFormat = { italic: true, underline: true, highlight: "pink" };
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.doseFormat)
+      .toEqual(doseFormat);
+    expect(f.previews.at(-1)?.medicines?.[0]?.nameFormat).toEqual(nameFormat);
+    expect(f.previews.at(-1)?.medicines?.[1]?.nameFormat).toBeUndefined();
+    expect(f.previews.at(-1)?.medicines?.[1]?.doseFormat).toBeUndefined();
+    await expect(row.locator(".prescription-medicine-name")).toHaveCSS(
+      "font-weight",
+      "700",
+    );
+    await expect(row.locator(".prescription-medicine-dose")).toHaveCSS(
+      "font-style",
+      "italic",
+    );
+    await page
+      .getByRole("button", { name: "Patient two", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Patient one", exact: true })
+      .click();
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.doseFormat)
+      .toEqual(doseFormat);
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    const edit = page.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await expect(edit).toBeEnabled();
+    expect(f.records[0].body.medicines[0].nameFormat).toEqual(nameFormat);
+    expect(f.records[0].body.medicines[0].doseFormat).toEqual(doseFormat);
+    await open();
+    await expect(
+      toolbar.getByRole("button", { name: ar ? "عريض" : "Bold", exact: true }),
+    ).toBeDisabled();
+    await page.screenshot({
+      path: test.info().outputPath(`formatted-${lang}-mobile.png`),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.screenshot({
+      path: test.info().outputPath(`formatted-${lang}-desktop.png`),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await edit.click();
+    await toolbar
+      .getByRole("button", { name: ar ? "الجرعة" : "Dose", exact: true })
+      .click();
+    await toolbar
+      .getByRole("button", {
+        name: ar ? "إعادة التنسيق الافتراضي" : "Reset formatting",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.doseFormat)
+      .toBeUndefined();
+    expect(f.previews.at(-1)?.medicines?.[0]?.nameFormat).toEqual(nameFormat);
+    await page
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.doseFormat)
+      .toEqual(doseFormat);
+    await page.reload();
+    await page.addScriptTag({ content: code });
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat)
+      .toEqual(nameFormat);
+    await edit.click();
+    await open();
+    await toolbar
+      .getByRole("button", {
+        name: ar ? "اسم الدواء" : "Medicine name",
+        exact: true,
+      })
+      .click();
+    await toolbar
+      .getByRole("button", {
+        name: ar ? "إعادة التنسيق الافتراضي" : "Reset formatting",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat)
+      .toBeUndefined();
+    expect(f.previews.at(-1)?.medicines?.[0]?.doseFormat).toEqual(doseFormat);
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(edit).toBeEnabled({ timeout: 15_000 });
+    expect(f.records[0].body.medicines[0].nameFormat).toBeUndefined();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath(`independent-format-${lang}.png`),
+      fullPage: true,
+    });
+  });
+}
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} prescription item print overrides persist, reset and follow record editing`, async ({
     page,

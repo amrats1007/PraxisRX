@@ -10,7 +10,7 @@ import {
   Stethoscope,
   Users,
 } from "lucide-react";
-import { api, field, type Row } from "./api";
+import { api, ApiError, field, type Row } from "./api";
 import { ClinicSpecialty } from "./clinic-presentation";
 import { Card, CommandForm, Field, useApp } from "./ui";
 import { PortalGuide } from "./portal-guide";
@@ -180,6 +180,14 @@ export function PortalEntry({
             submitAction="login"
             reset={false}
             notifySuccess={false}
+            errorMode="inline"
+            errorPosition="after-fields"
+            errorFields={(failure) =>
+              failure instanceof ApiError &&
+              failure.code === "invalid_credentials"
+                ? ["username", "password"]
+                : []
+            }
             submitLabel={t("login")}
             onSubmit={async (values) =>
               onLogin(await api(`/${portal}/auth/login`, "POST", values))

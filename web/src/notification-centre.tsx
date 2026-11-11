@@ -82,10 +82,10 @@ function NotificationCentre() {
       setReady(true);
   }, [open, older.loading, older.fetching, latest.loading]);
   const events = feed.items.filter((event) => event.delivery.bell);
-  const today = fileDate(feed.serverNow || new Date().toISOString());
+  const today = fileDate(feed.serverNow || new Date().toISOString(), lang);
   const groups = new Map<string, typeof events>();
   for (const event of events) {
-    const day = fileDate(event.createdAt);
+    const day = fileDate(event.createdAt, lang);
     const items = groups.get(day) || [];
     items.push(event);
     groups.set(day, items);

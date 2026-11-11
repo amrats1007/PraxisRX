@@ -416,7 +416,7 @@ function PersonalDetails({
                 ? "نوع الحساب"
                 : "Account type"
               : ar
-                ? "الدور الوظيفي"
+                ? "الدور"
                 : "Role"}
           </span>
           <span className="account-locked-field">
@@ -428,7 +428,7 @@ function PersonalDetails({
                     ? "نوع الحساب"
                     : "Account type"
                   : ar
-                    ? "الدور الوظيفي"
+                    ? "الدور"
                     : "Role",
                 "text",
               )}

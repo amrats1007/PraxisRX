@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>معاينة: مقارنة بيانات المرمض</title>
+<link rel="stylesheet" href="../web/src/design-system.css" />
+<link rel="stylesheet" href="../web/src/patient-merge.css" />
+<style>
+  body { background: var(--bg); padding: 20px; direction: rtl; }
+  .merge-comparison { max-width: 1200px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .merge-comparison > h2 { text-align: start; }
+</style>
+</head>
+<body>
+<section class="patient-file patient-merge merge-comparison" aria-labelledby="merge-comparison-title">
+  <h2 id="merge-comparison-title">مقارنة بيانات المرمض</h2>
+  <div class="merge-table-scroll" role="region" aria-label="مقارنة بيانات المرمض" tabindex="0">
+    <table class="merge-comparison-table">
+      <thead>
+        <tr>
+          <th scope="col">البيان</th>
+          <th scope="col">الملف المصدر</th>
+          <th scope="col">الملف المرجعي</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">رقم الملف</th><td><bdi dir="ltr">13</bdi></td><td><bdi dir="ltr">5</bdi></td></tr>
+        <tr><th scope="row">الرقم القومى</th><td data-different="true"><bdi dir="ltr">32307151201096</bdi></td><td data-different="true"><bdi dir="ltr">32307151201015</bdi></td></tr>
+        <tr><th scope="row">الاسم</th><td><bdi dir="auto">عموره عبد الغنى طه سليم</bdi></td><td data-different="true"><bdi dir="auto">عموره عبد الغنى طه سليم</bdi> 15</td></tr>
+        <tr><th scope="row">تاريخ الميلاد</th><td><bdi dir="rtl">2023/07/15</bdi></td><td><bdi dir="rtl">2023/07/15</bdi></td></tr>
+        <tr><th scope="row">السن</th><td><bdi dir="auto">3 سنوات و3 أشهر</bdi></td><td><bdi dir="auto">3 سنوات و3 أشهر</bdi></td></tr>
+        <tr><th scope="row">النوع</th><td><bdi dir="auto">ذكر</bdi></td><td><bdi dir="auto">ذكر</bdi></td></tr>
+        <tr><th scope="row">الهاتف</th><td data-different="true"><bdi dir="ltr">01020100656</bdi></td><td data-different="true"><bdi dir="ltr">010254552112</bdi></td></tr>
+        <tr><th scope="row">العنوان</th><td><bdi dir="auto">13 ش بدر العطار المقابل لمفلة 6 تخور خلف عوض الله القديم</bdi></td><td data-different="true"><bdi dir="auto">طلخا</bdi></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</body>
+</html>

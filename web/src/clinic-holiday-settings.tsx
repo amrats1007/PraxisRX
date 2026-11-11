@@ -1,5 +1,8 @@
+import { fileDate } from "./patient-file-date";
+import { NumericDateInput } from "./numeric-date-input";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { toggleStateText } from "./toggle-state-text";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import {
@@ -543,13 +546,7 @@ export function ClinicHolidaySettings({
                       <AdministrationStatus
                         tone={entry.enabled ? "success" : "neutral"}
                       >
-                        {entry.enabled
-                          ? ar
-                            ? "مفعّلة"
-                            : "Enabled"
-                          : ar
-                            ? "متوقفة"
-                            : "Disabled"}
+                        {toggleStateText(ar, !!entry.enabled, true)}
                       </AdministrationStatus>
                       <button
                         data-action="delete"
@@ -647,9 +644,7 @@ export function ClinicHolidaySettings({
                                   : "Holiday date"}
                               <RequiredMark />
                             </span>
-                            <input
-                              type="date"
-                              lang="en"
+                            <NumericDateInput
                               aria-label={
                                 ar
                                   ? entry.kind === "range"
@@ -661,9 +656,9 @@ export function ClinicHolidaySettings({
                               }
                               value={entry.startDate || ""}
                               required
-                              onChange={(event) =>
+                              onValue={(value) =>
                                 update(entry.id, {
-                                  startDate: event.target.value,
+                                  startDate: value,
                                 })
                               }
                             />
@@ -675,16 +670,14 @@ export function ClinicHolidaySettings({
                               {ar ? "إلى تاريخ — شامل" : "End date"}
                               <RequiredMark />
                             </span>
-                            <input
-                              type="date"
-                              lang="en"
+                            <NumericDateInput
                               aria-label={ar ? "إلى تاريخ — شامل" : "End date"}
                               value={entry.endDate || ""}
                               min={entry.startDate}
                               required
-                              onChange={(event) =>
+                              onValue={(value) =>
                                 update(entry.id, {
-                                  endDate: event.target.value,
+                                  endDate: value,
                                 })
                               }
                             />
@@ -735,7 +728,7 @@ export function ClinicHolidaySettings({
                               })
                             }
                           />
-                          <span>{ar ? "مفعّلة" : "Enabled"}</span>
+                          <span>{toggleStateText(ar, !!entry.enabled, true)}</span>
                         </label>
                         {entry.kind !== "weekly" && (
                           <label className="check system-toggle">
@@ -890,14 +883,12 @@ function HolidayPreview() {
     >
       <label className="field holiday-preview-date">
         <span>{ar ? "تاريخ المعاينة" : "Preview date"}</span>
-        <input
-          type="date"
-          lang="en"
+        <NumericDateInput
           aria-label={ar ? "تاريخ المعاينة" : "Preview date"}
           value={selectedDay}
-          onChange={(event) => {
+          onValue={(value) => {
             setDateEdited(true);
-            setSelectedDay(event.target.value);
+            setSelectedDay(value);
           }}
         />
       </label>
@@ -917,7 +908,7 @@ function HolidayPreview() {
                     ? "هذا اليوم ليس أجازة"
                     : "This day is not a holiday"}
               </strong>
-              <bdi dir="ltr">{preview.date}</bdi>
+              <bdi dir="ltr">{fileDate(preview.date, lang)}</bdi>
             </div>
             {!!preview.holidayNames?.length && (
               <p className="holiday-preview-names">

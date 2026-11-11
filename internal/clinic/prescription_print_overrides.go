@@ -1,6 +1,7 @@
 package clinic
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/misktech/praxisrx/internal/core"
@@ -21,6 +22,17 @@ func validatePrescriptionPrintOverrides(body map[string]any) error {
 		for _, value := range medicines {
 			if medicine, ok := value.(map[string]any); ok && !validPrescriptionRowLayout(medicine) {
 				return invalid()
+			}
+			if medicine, ok := value.(map[string]any); ok {
+				for _, key := range []string{"nameFormat", "doseFormat"} {
+					if value, present := medicine[key]; present {
+						raw, err := json.Marshal(value)
+						var format core.PrescriptionTextFormat
+						if err != nil || json.Unmarshal(raw, &format) != nil {
+							return invalid()
+						}
+					}
+				}
 			}
 		}
 	}
@@ -56,5 +68,11 @@ func applyPrescriptionRowLayout(snapshot, incoming map[string]any) {
 	delete(snapshot, "rowLayout")
 	if mode := textField(incoming, "rowLayout"); mode != "" {
 		snapshot["rowLayout"] = mode
+	}
+	for _, key := range []string{"nameFormat", "doseFormat"} {
+		delete(snapshot, key)
+		if format, present := incoming[key]; present {
+			snapshot[key] = format
+		}
 	}
 }

@@ -28,13 +28,14 @@ export function ClinicalHistoryTimelineEntry({
   status?: string;
   children: ReactNode;
 }) {
+  const { lang } = useApp();
   return (
     <li className="clinical-history-timeline-entry" data-visit-id={visitId}>
       <header className="clinical-history-timeline-heading">
         <h4 className="clinical-history-date">
           <CalendarDays size={18} aria-hidden="true" />
           <time dateTime={date || undefined} dir="ltr">
-            {fileDate(date)}
+            {fileDate(date, lang)}
           </time>
         </h4>
         {status && <span className="file-history-lifecycle">{status}</span>}

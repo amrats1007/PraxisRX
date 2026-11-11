@@ -3,12 +3,12 @@ package operations
 import (
 	"database/sql"
 	"net/http"
+	"strings"
 
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-// Scheduling metadata for the two original families; clinical and financial
-// records keep their independent access rules and are not projected here.
+// Original-family visit details use the same read permissions as patient files.
 func (s *Service) mergeVisits(w http.ResponseWriter, r *http.Request) {
 	if !mergeClaimed(core.ActorFrom(r.Context())) {
 		core.Fail(w, r, core.E("forbidden", 403))
@@ -27,7 +27,7 @@ func (s *Service) mergeVisits(w http.ResponseWriter, r *http.Request) {
 	}
 	source, target := r.PathValue("id"), r.URL.Query().Get("targetId")
 	if source == target || !req(target) {
-		core.Fail(w, r, core.E("invalid_input", 400))
+		core.Fail(w, r, core.E("merge_same_file", 400))
 		return
 	}
 	for _, id := range []string{source, target} {
@@ -63,6 +63,72 @@ func (s *Service) mergeVisits(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		core.Fail(w, r, err)
 		return
+	}
+	visitIDs, bookingIDs := []any{}, []any{}
+	for _, entry := range out {
+		if entry["kind"] == "visit" {
+			visitIDs = append(visitIDs, entry["id"])
+		} else {
+			bookingIDs = append(bookingIDs, entry["id"])
+		}
+	}
+	if len(visitIDs) > 0 {
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(visitIDs)), ",")
+		details, readErr := rows(r.Context(), tx, visitHistoryProjection+" WHERE v.id IN ("+placeholders+")", visitIDs...)
+		if readErr == nil {
+			readErr = addVisitRoomSessions(r.Context(), tx, details)
+		}
+		if readErr != nil {
+			core.Fail(w, r, readErr)
+			return
+		}
+		fields := []string{"visitDate", "closedAt", "registrationOrigin", "bookingCreatedAt", "source", "notes", "roomSessions"}
+		if receptionPreparationRead(current) && receptionPreparationRead(core.ActorFrom(r.Context())) {
+			fields = append(fields, "chiefComplaint", "observations", "doctorNote")
+		}
+		if receptionPaymentChoiceRead(current) && receptionPaymentChoiceRead(core.ActorFrom(r.Context())) {
+			fields = append(fields, "paymentMode", "transferType", "paymentLabelAr", "paymentLabelEn")
+		}
+		byVisit := map[any]map[string]any{}
+		for _, detail := range details {
+			byVisit[detail["id"]] = detail
+		}
+		for _, entry := range out {
+			if entry["kind"] != "visit" {
+				continue
+			}
+			for _, field := range fields {
+				entry[field] = byVisit[entry["id"]][field]
+			}
+		}
+	}
+	if len(bookingIDs) > 0 {
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(bookingIDs)), ",")
+		bookings, readErr := rows(r.Context(), tx, `SELECT a.id,a.visit_type,a.priority,a.status,a.source,a.start_at,a.end_at,a.arrived_at,a.created_at,a.cancelled_reason,a.notes,`+bookingPositionFields+` FROM appointments a`+bookingPositionJoin+` WHERE a.id IN (`+placeholders+`)`, bookingIDs...)
+		// Booking cards follow the patient-file visit tab, which shows intake
+		// complaints and doctor notes only to preparation readers.
+		if readErr == nil && receptionPreparationRead(current) && receptionPreparationRead(core.ActorFrom(r.Context())) {
+			actor := core.ActorFrom(r.Context())
+			if readErr = addAppointmentComplaints(r.Context(), tx, actor, bookings); readErr == nil {
+				readErr = addAppointmentDoctorNotes(r.Context(), tx, actor, bookings)
+			}
+		}
+		if readErr != nil {
+			core.Fail(w, r, readErr)
+			return
+		}
+		byBooking := map[any]map[string]any{}
+		for _, booking := range bookings {
+			byBooking[booking["id"]] = booking
+		}
+		for _, entry := range out {
+			if entry["kind"] != "booking" {
+				continue
+			}
+			for key, value := range byBooking[entry["id"]] {
+				entry[key] = value
+			}
+		}
 	}
 	labels, err := rows(r.Context(), tx, `SELECT json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.nameAr') AS name_ar,json_extract(t.value,'$.nameEn') AS name_en FROM settings s,json_each(s.value,'$.visitTypes') t WHERE s.key='schedule'`)
 	if err != nil {

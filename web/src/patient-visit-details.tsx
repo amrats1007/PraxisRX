@@ -69,12 +69,14 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
   definitions,
   showMeasurements,
   now,
+  singleColumnBelow = 0,
 }: {
   visit: Row;
   clinic: Row;
   definitions?: Row | null;
   showMeasurements: boolean;
   now: number;
+  singleColumnBelow?: number;
 }) {
   const { lang } = useApp();
   const tableId = useId();
@@ -89,7 +91,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     : lang === "ar"
       ? "وقت الحضور"
       : "Arrival time";
-  const visitDate = fileDate(visitDateValue(visit));
+  const visitDate = fileDate(visitDateValue(visit), lang);
   const stage =
     visit.status === "post_consultation"
       ? lang === "ar"
@@ -223,6 +225,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
         <col />
       </colgroup>
       <VisitDetailBody
+        singleColumnBelow={singleColumnBelow}
         prefix={`${tableId}-${visit.id}-details`}
         groups={[
           fields,
@@ -266,6 +269,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
       />
       {showMeasurements && measurements.length > 0 && (
         <VisitDetailBody
+          singleColumnBelow={singleColumnBelow}
           prefix={`${tableId}-${visit.id}-measurements`}
           heading={
             lang === "ar"

@@ -16,9 +16,11 @@ export const PatientAppointmentDetails = memo(
   function PatientAppointmentDetails({
     appointment,
     clinic,
+    singleColumnBelow = 0,
   }: {
     appointment: Row;
     clinic: Row;
+    singleColumnBelow?: number;
   }) {
     const { lang } = useApp();
     const ar = lang === "ar";
@@ -60,7 +62,7 @@ export const PatientAppointmentDetails = memo(
             data-booking-day={appointment.bookingDay}
             dir="ltr"
           >
-            {fileDate(appointment.bookingDay)}
+            {fileDate(appointment.bookingDay, lang)}
           </time>
         ) : (
           timestamp(appointment.startAt || appointment.slotAt)
@@ -90,7 +92,7 @@ export const PatientAppointmentDetails = memo(
     return (
       <table
         className="patient-visit-details"
-        aria-label={`${ar ? "بيانات الزيارة المحجوزة" : "Booked visit details"} · ${fileDate(appointment.bookingDay || appointment.startAt || appointment.createdAt)}`}
+        aria-label={`${ar ? "بيانات الزيارة المحجوزة" : "Booked visit details"} · ${fileDate(appointment.bookingDay || appointment.startAt || appointment.createdAt, lang)}`}
       >
         <colgroup>
           <col className="visit-detail-label" />
@@ -100,6 +102,7 @@ export const PatientAppointmentDetails = memo(
         </colgroup>
         <VisitDetailBody
           prefix={`${tableId}-${appointment.id}-booking`}
+          singleColumnBelow={singleColumnBelow}
           groups={[
             fields,
             schedule,

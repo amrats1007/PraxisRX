@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, ApiError, list, type Row } from "./api";
 import { ActionButton } from "./action-button";
+import { toggleStateText } from "./toggle-state-text";
 import {
   AdministrationEditorLayout,
   AdministrationStatus,
@@ -389,11 +390,11 @@ export function InvestigationSettings({
           <strong>{items.length}</strong>
         </span>
         <span>
-          {ar ? "المفعّلة" : "Enabled"}:{" "}
+          {ar ? "الفعّالة" : "Enabled"}:{" "}
           <strong>{items.filter((item) => item.enabled).length}</strong>
         </span>
         <span>
-          {ar ? "غير المفعّلة" : "Disabled"}:{" "}
+          {ar ? "غير الفعّالة" : "Disabled"}:{" "}
           <strong>{items.filter((item) => !item.enabled).length}</strong>
         </span>
       </AdministrationSummary>
@@ -489,9 +490,9 @@ export function InvestigationSettings({
                   <option value="all">
                     {ar ? "كل الحالات" : "All statuses"}
                   </option>
-                  <option value="enabled">{ar ? "المفعّلة" : "Enabled"}</option>
+                  <option value="enabled">{ar ? "الفعّالة" : "Enabled"}</option>
                   <option value="disabled">
-                    {ar ? "غير المفعّلة" : "Disabled"}
+                    {ar ? "غير الفعّالة" : "Disabled"}
                   </option>
                 </select>
               </label>
@@ -542,13 +543,7 @@ export function InvestigationSettings({
                     <AdministrationStatus
                       tone={item.enabled ? "success" : "neutral"}
                     >
-                      {item.enabled
-                        ? ar
-                          ? "مفعّل"
-                          : "Enabled"
-                        : ar
-                          ? "غير مفعّل"
-                          : "Disabled"}
+                      {toggleStateText(ar, !!item.enabled)}
                     </AdministrationStatus>
                   </span>
                   <span
@@ -715,7 +710,7 @@ export function InvestigationSettings({
                         )
                       }
                     />
-                    <span>{ar ? "مفعّل" : "Enabled"}</span>
+                    <span>{toggleStateText(ar, current.enabled)}</span>
                   </label>
                 </div>
               </fieldset>

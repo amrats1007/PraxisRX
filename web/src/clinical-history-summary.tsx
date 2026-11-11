@@ -98,6 +98,7 @@ export function ClinicalHistorySummary({
     if (!value) return "—";
     const formatted = fileDate(
       value.length === 10 ? value + "T12:00:00Z" : value,
+      lang,
     );
     return formatted === "—" ? value : formatted;
   };

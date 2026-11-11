@@ -28,7 +28,7 @@ func (b *flowBudget) addText(text string) error {
 func (b *flowBudget) addLine(line drawnLine) error {
 	// Include both serializers, translated PDF path copies, escaped/searchable
 	// text, and per-line markup. Static copies are charged again on every sheet.
-	b.sceneBytes += len(line.SVGPath) + 2*len(line.PDFPath) + 12*len(line.Text) + 256
+	b.sceneBytes += len(line.SVGPath) + len(line.SVGMarkup) + 2*len(line.PDFPath) + 12*len(line.Text) + 256
 	if b.sceneBytes > maxPrescriptionFlowScene {
 		return fmt.Errorf("prescription flow scene limit exceeded")
 	}

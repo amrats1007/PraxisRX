@@ -5,6 +5,8 @@ import { displayLocale } from "./i18n";
 import { PatientName } from "./patient-name";
 import { receptionAge } from "./reception-model";
 import { State, useApp, useResource } from "./ui";
+import { ReceptionPagination } from "./reception-pagination";
+import { useHomeListPage } from "./home-list-page";
 
 export function HomeBookingPreview({
   day,
@@ -22,17 +24,17 @@ export function HomeBookingPreview({
   const titleId = `${workspace}-home-bookings-title`;
   const bookings = useResource<Row[]>(
     !receptionAccessPending
-      ? `/staff/appointments?day=${day}&status=scheduled&sort=queue&limit=${workspace === "doctor" ? 200 : 4}`
+      ? `/staff/appointments?day=${day}&status=scheduled&sort=queue&limit=200`
       : null,
-    workspace === "doctor" ? "all" : "page",
+    "all",
   );
   const counts = useResource<{ scheduled: number }>(
     !receptionAccessPending
       ? `/staff/appointments?day=${day}&countsOnly=true`
       : null,
   );
-  const rows =
-    (workspace === "doctor" ? bookings.data : bookings.data?.slice(0, 4)) || [];
+  const pagination = useHomeListPage(bookings.data || [], day);
+  const rows = pagination.rows;
   const time = (value: string) =>
     value && Number.isFinite(Date.parse(value))
       ? new Intl.DateTimeFormat(displayLocale(lang), {
@@ -129,6 +131,7 @@ export function HomeBookingPreview({
               </p>
             </div>
           ))}
+        {pagination.paginated && <ReceptionPagination {...pagination} />}
       </State>
       {workspace === "reception" && (
         <button

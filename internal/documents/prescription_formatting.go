@@ -3,6 +3,7 @@ package documents
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/core"
 	"strings"
 )
 
@@ -48,15 +49,17 @@ type PrescriptionFlow struct {
 }
 
 type PrescriptionMedicine struct {
-	Name         string `json:"name"`
-	NameAr       string `json:"nameAr,omitempty"`
-	NameEn       string `json:"nameEn,omitempty"`
-	Amount       any    `json:"amount,omitempty"`
-	Unit         string `json:"unit,omitempty"`
-	Schedule     string `json:"schedule,omitempty"`
-	Duration     string `json:"duration,omitempty"`
-	Instructions string `json:"instructions,omitempty"`
-	RowLayout    string `json:"rowLayout,omitempty"`
+	Name         string                       `json:"name"`
+	NameAr       string                       `json:"nameAr,omitempty"`
+	NameEn       string                       `json:"nameEn,omitempty"`
+	Amount       any                          `json:"amount,omitempty"`
+	Unit         string                       `json:"unit,omitempty"`
+	Schedule     string                       `json:"schedule,omitempty"`
+	Duration     string                       `json:"duration,omitempty"`
+	Instructions string                       `json:"instructions,omitempty"`
+	RowLayout    string                       `json:"rowLayout,omitempty"`
+	NameFormat   *core.PrescriptionTextFormat `json:"nameFormat,omitempty"`
+	DoseFormat   *core.PrescriptionTextFormat `json:"doseFormat,omitempty"`
 	// Catalog identities are retained by the clinical editor, not interpreted by printing.
 	MedicineID string `json:"medicineId,omitempty"`
 	DoseID     string `json:"doseId,omitempty"`
@@ -77,6 +80,15 @@ func (m *PrescriptionMedicine) UnmarshalJSON(data []byte) error {
 	}
 	if err := validatePrescriptionRowLayout(fields.RowLayout); err != nil {
 		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	for _, key := range []string{"nameFormat", "doseFormat"} {
+		if value, present := raw[key]; present && string(value) == "null" {
+			return fmt.Errorf("text format must be an object")
+		}
 	}
 	*m = PrescriptionMedicine(fields)
 	return nil
@@ -237,7 +249,11 @@ func shapeMedicines(field Field, style PrescriptionStyle, items []PrescriptionMe
 			if f.Height <= 0 {
 				return nil, fmt.Errorf("medicine content overflows")
 			}
-			lines, err := shapeField(f, formattedMedicineText(style, items[i], i), paperHeight)
+			f, text, err := medicineFormattingField(f, style, items[i], i)
+			if err != nil {
+				return nil, err
+			}
+			lines, err := shapeField(f, text, paperHeight)
 			if err != nil {
 				return nil, err
 			}

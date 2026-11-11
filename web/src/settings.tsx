@@ -1,6 +1,7 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { toggleStateText } from "./toggle-state-text";
 import { hasOperation, resourceAccess } from "./permissions";
 import {
   useApplicationOperation,
@@ -638,6 +639,11 @@ function SettingEditor({
                     ? "البوابة ومدة الجلسة"
                     : "Portal and session duration"
                 }
+                description={
+                  lang === "ar"
+                    ? "شغّل بوابة ولي الأمر وحدّد مدة بقاء جلسات الفريق وولي الأمر مفتوحة."
+                    : "Enable the guardian portal and set how long staff and guardian sessions stay open."
+                }
               >
                 <Field
                   name="guardianPortalEnabled"
@@ -652,11 +658,11 @@ function SettingEditor({
                   options={[
                     {
                       value: "false",
-                      label: lang === "ar" ? "غير مفعّلة" : "Disabled",
+                      label: lang === "ar" ? "غير فعّالة" : "Disabled",
                     },
                     {
                       value: "true",
-                      label: lang === "ar" ? "مفعّلة" : "Enabled",
+                      label: lang === "ar" ? "فعّالة" : "Enabled",
                     },
                   ]}
                 />
@@ -697,6 +703,11 @@ function SettingEditor({
                     ? "الوصول خارج الشبكة"
                     : "Access outside the local network"
                 }
+                description={
+                  lang === "ar"
+                    ? "اسمح لفريق العيادة وأولياء الأمور بالوصول عبر الأصل المعتمد خارج الشبكة المحلية."
+                    : "Allow the clinic team and guardians to reach the clinic through the approved origin outside the local network."
+                }
               >
                 <Field
                   name="remoteStaffEnabled"
@@ -709,13 +720,13 @@ function SettingEditor({
                   options={[
                     {
                       value: "false",
-                      label: lang === "ar" ? "معطلة" : "Disabled",
+                      label: lang === "ar" ? "غير فعّالة" : "Disabled",
                     },
                     {
                       value: "true",
                       label:
                         lang === "ar"
-                          ? "مفعلة عبر الأصل المعتمد"
+                          ? "فعّالة عبر الأصل المعتمد"
                           : "Enabled via approved origin",
                     },
                   ]}
@@ -733,13 +744,13 @@ function SettingEditor({
                   options={[
                     {
                       value: "false",
-                      label: lang === "ar" ? "معطلة" : "Disabled",
+                      label: lang === "ar" ? "غير فعّالة" : "Disabled",
                     },
                     {
                       value: "true",
                       label:
                         lang === "ar"
-                          ? "مفعلة عبر الأصل المعتمد"
+                          ? "فعّالة عبر الأصل المعتمد"
                           : "Enabled via approved origin",
                     },
                   ]}
@@ -1117,9 +1128,7 @@ function EditRow({
           ? lang === "ar"
             ? "مطلوب"
             : "Required"
-          : lang === "ar"
-            ? "مفعل"
-            : "Enabled"}
+          : toggleStateText(lang === "ar", row.enabled !== false)}
       </label>
       {doctorFollowupToggle && (
         <label className="check system-toggle">
@@ -1377,13 +1386,18 @@ function Backups({ view }: { view?: string } = {}) {
                 ? "تُرفع النسخ المشفرة فقط إلى الحساب المهيأ. المفاتيح لا تُعاد إلى المتصفح بعد الحفظ."
                 : "Only encrypted backups are uploaded to the configured account. Keys are never returned to the browser after saving."}
             </p>
+            <p className="muted">
+              {lang === "ar"
+                ? "للإعداد، انسخ عنوان الاتصال واسم الحاوية ومفاتيح الوصول من حساب Cloudflare R2 إلى الحقول أدناه."
+                : "To set up cloud backups, copy the service endpoint, bucket name and access credentials from your Cloudflare R2 account into the fields below."}
+            </p>
             <AdministrationSummary>
               <AdministrationStatus
                 tone={r2.data?.enabled ? "success" : "warning"}
               >
                 {r2.data?.enabled
                   ? lang === "ar"
-                    ? "الرفع مفعّل"
+                    ? "الرفع فعّال"
                     : "Upload enabled"
                   : lang === "ar"
                     ? "الرفع معطّل"
@@ -1434,23 +1448,31 @@ function Backups({ view }: { view?: string } = {}) {
                   options={[
                     {
                       value: "false",
-                      label: lang === "ar" ? "معطل" : "Disabled",
+                      label: lang === "ar" ? "غير فعّال" : "Disabled",
                     },
                     {
                       value: "true",
-                      label: lang === "ar" ? "مفعل" : "Enabled",
+                      label: lang === "ar" ? "فعّال" : "Enabled",
                     },
                   ]}
                 />
                 <Field
                   name="endpoint"
-                  label="Endpoint"
+                  label={lang === "ar" ? "نقطة النهاية (Endpoint)" : "Endpoint"}
+                  placeholder={
+                    lang === "ar"
+                      ? "أدخل رابط نقطة النهاية (Endpoint)"
+                      : undefined
+                  }
                   type="url"
                   defaultValue={r2.data?.endpoint}
                 />
                 <Field
                   name="bucket"
-                  label="Bucket"
+                  label={lang === "ar" ? "الحاوية (Bucket)" : "Bucket"}
+                  placeholder={
+                    lang === "ar" ? "أدخل اسم الحاوية (Bucket)" : undefined
+                  }
                   defaultValue={r2.data?.bucket}
                 />
               </AdministrationSection>
@@ -1464,7 +1486,12 @@ function Backups({ view }: { view?: string } = {}) {
               >
                 <Field
                   name="accessKey"
-                  label="Access key"
+                  label={
+                    lang === "ar" ? "مفتاح الوصول (Access key)" : "Access key"
+                  }
+                  placeholder={
+                    lang === "ar" ? "أدخل مفتاح الوصول (Access key)" : undefined
+                  }
                   type="password"
                   help={
                     lang === "ar"
@@ -1472,7 +1499,18 @@ function Backups({ view }: { view?: string } = {}) {
                       : "Leave blank to retain the existing key"
                   }
                 />
-                <Field name="secretKey" label="Secret key" type="password" />
+                <Field
+                  name="secretKey"
+                  label={
+                    lang === "ar" ? "المفتاح السري (Secret key)" : "Secret key"
+                  }
+                  placeholder={
+                    lang === "ar"
+                      ? "أدخل المفتاح السري (Secret key)"
+                      : undefined
+                  }
+                  type="password"
+                />
                 <Field name="reason" label={t("reason")} required />
               </AdministrationSection>
             </CommandForm>

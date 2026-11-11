@@ -886,7 +886,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       page
         .getByRole("checkbox", {
-          name: lang === "ar" ? "مفعل" : "Enabled",
+          name: lang === "ar" ? "غير فعّال" : "Disabled",
           exact: true,
         })
         .first(),

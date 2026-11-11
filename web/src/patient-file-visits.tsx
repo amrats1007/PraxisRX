@@ -34,7 +34,7 @@ const visitTargetKey = (target: VisitTarget | null) =>
     : "";
 
 export function fileVisitDate(visit: Row, lang: string) {
-  return fileDate(visitDateValue(visit));
+  return fileDate(visitDateValue(visit), lang);
 }
 
 function fileVisitDescription(visit: Row, clinic: Row, lang: string) {
@@ -55,7 +55,7 @@ function fileVisitDescription(visit: Row, clinic: Row, lang: string) {
     visit.status && receptionLabel(visit.status, lang),
     visit.lifecycle === "closed" && (ar ? "مغلقة" : "Closed"),
     order != null && `${ar ? "الدور" : "Position"}: ${order}`,
-    fileDate(stamp) !== "—" &&
+    fileDate(stamp, lang) !== "—" &&
       `${booking ? (ar ? "وقت الحجز" : "Booked at") : ar ? "وقت الحضور" : "Arrived at"}: ${fileDateTime(stamp, lang)}`,
   ]
     .filter((part) => part !== false && part != null && part !== "")

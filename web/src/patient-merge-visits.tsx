@@ -1,19 +1,13 @@
-import { useRef } from "react";
-import {
-  CalendarDays,
-  ClipboardList,
-  Clock3,
-  Folder,
-  ListOrdered,
-  LockKeyhole,
-} from "lucide-react";
+import { useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { Row } from "./api";
-import { Badge, More, State, useApp, useResource } from "./ui";
+import { More, State, useApp, useResource } from "./ui";
 import { emptyDataText } from "./i18n";
-import { AppointmentSchedule } from "./appointment-schedule";
-import { fileDateTime } from "./patient-file-date";
-import { ReceptionPill } from "./reception-record";
-import { receptionLabel } from "./reception-model";
+import {
+  PatientVisitDetails,
+  usePatientVisitDetails,
+} from "./patient-visit-details";
+import { PatientAppointmentDetails } from "./patient-appointment-details";
 
 export function MergeLinkedVisits({
   sourceId,
@@ -26,6 +20,7 @@ export function MergeLinkedVisits({
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
+  const [expanded, setExpanded] = useState(false);
   const visits = useResource<Row[]>(
     active
       ? `/staff/patients/${encodeURIComponent(sourceId)}/merge-visits?targetId=${encodeURIComponent(targetId)}&limit=25`
@@ -35,11 +30,11 @@ export function MergeLinkedVisits({
   if (visits.data) lastRows.current = visits.data;
   const rows = visits.data || lastRows.current;
   return (
-    <section
+    <details
       className="merge-linked-visits merge-card"
-      aria-labelledby="merge-linked-visits-title"
+      onToggle={(e) => setExpanded(e.currentTarget.open)}
     >
-      <header className="merge-section-heading">
+      <summary className="merge-section-heading">
         <div>
           <h2 id="merge-linked-visits-title">
             {ar ? "الزيارات المرتبطة بالملفين" : "Visits linked to both files"}
@@ -50,139 +45,113 @@ export function MergeLinkedVisits({
               : "Bookings and registered visits, retaining each original file reference"}
           </p>
         </div>
-      </header>
-      {active && <State resource={{ ...visits, hasMore: false }}>{null}</State>}
-      {active && !visits.loading && !visits.error && !rows.length && (
-        <div data-empty-state="true" className="merge-visits-empty">
-          {emptyDataText(ar, "patientMergeVisits")}
-        </div>
-      )}
-      <div className="merge-visit-list">
-        {rows.map((row) => {
-          const booking = row.kind === "booking",
-            closed = row.lifecycle === "closed";
-          return (
-            <article
-              key={`${row.kind}:${row.id}`}
-              className="merge-visit-card"
-              data-linked-id={row.id}
-              data-kind={row.kind}
-              data-side={row.side}
-            >
-              <header>
-                <div className="merge-visit-title">
-                  <h3>
-                    {row[ar ? "visitTypeNameAr" : "visitTypeNameEn"] ||
-                      row[ar ? "visitTypeNameEn" : "visitTypeNameAr"] ||
-                      row.visitType ||
-                      "—"}
-                  </h3>
-                  <span className="merge-visit-kind">
-                    {booking
-                      ? ar
-                        ? "حجز زيارة"
-                        : "Visit booking"
-                      : ar
-                        ? "زيارة مسجلة"
-                        : "Registered visit"}
-                  </span>
-                </div>
-                <Badge status={row.status}>
-                  {receptionLabel(row.status, lang)}
-                </Badge>
-              </header>
-              <div className="merge-visit-badges">
-                <ReceptionPill
-                  Icon={Folder}
-                  tone={row.side === "source" ? "blue" : "teal"}
-                  title={ar ? "رقم الملف الأصلي" : "Original file number"}
-                >
-                  {row.side === "source"
-                    ? ar
-                      ? "المصدر"
-                      : "Source"
-                    : ar
-                      ? "المرجع"
-                      : "Reference"}
-                  {" · "}
-                  <bdi dir="ltr">{row.patientNumber || "—"}</bdi>
-                </ReceptionPill>
-                {!booking && (
-                  <ReceptionPill
-                    Icon={closed ? LockKeyhole : ClipboardList}
-                    tone={closed ? "neutral" : "teal"}
-                  >
-                    {closed
-                      ? ar
-                        ? "زيارة مغلقة"
-                        : "Closed visit"
-                      : ar
-                        ? "زيارة مفتوحة"
-                        : "Open visit"}
-                  </ReceptionPill>
-                )}
-                {row.priority && (
-                  <ReceptionPill
-                    tone={row.priority === "urgent" ? "warning" : "neutral"}
-                  >
-                    {receptionLabel(row.priority, lang)}
-                  </ReceptionPill>
-                )}
-              </div>
-              <dl className="merge-visit-details">
-                {booking || row.bookingDay || row.appointmentStartAt ? (
-                  <div>
-                    <dt>
-                      <CalendarDays size={15} aria-hidden="true" />
-                      {ar ? "الحجز" : "Booking"}
-                    </dt>
-                    <dd>
-                      <AppointmentSchedule
-                        appointment={{
-                          bookingDay: row.bookingDay,
-                          bookingOrder: row.bookingOrder,
-                          startAt: row.appointmentStartAt || row.slotAt,
-                        }}
-                        lang={lang}
-                      />
-                    </dd>
-                  </div>
-                ) : null}
-                {!booking && row.arrivedAt && (
-                  <div>
-                    <dt>
-                      <Clock3 size={15} aria-hidden="true" />
-                      {ar ? "الحضور" : "Arrival"}
-                    </dt>
-                    <dd>
-                      <time dateTime={row.arrivedAt}>
-                        {fileDateTime(row.arrivedAt, lang)}
-                      </time>
-                    </dd>
-                  </div>
-                )}
-                {row.queueOrder > 0 && (
-                  <div>
-                    <dt>
-                      <ListOrdered size={15} aria-hidden="true" />
-                      {ar ? "دور الزيارة" : "Visit position"}
-                    </dt>
-                    <dd>
-                      <bdi dir="ltr">{row.queueOrder}</bdi>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </article>
-          );
-        })}
-      </div>
-      {active && (
-        <More
-          resource={visits}
-          label={ar ? "تحميل زيارات أخرى" : "Load more visits"}
+        <ChevronDown
+          className="merge-visits-chevron"
+          size={20}
+          aria-hidden="true"
         />
+      </summary>
+      {expanded && (
+        <>
+          {active && (
+            <State resource={{ ...visits, hasMore: false }}>{null}</State>
+          )}
+          {active && !visits.loading && !visits.error && !rows.length && (
+            <div data-empty-state="true" className="merge-visits-empty">
+              {emptyDataText(ar, "patientMergeVisits")}
+            </div>
+          )}
+          <MergeVisitList rows={rows} />
+          {active && (
+            <More
+              resource={visits}
+              label={ar ? "تحميل زيارات أخرى" : "Load more visits"}
+            />
+          )}
+        </>
       )}
-    </section>
+    </details>
+  );
+}
+
+function MergeVisitList({ rows }: { rows: Row[] }) {
+  const { lang } = useApp(),
+    ar = lang === "ar";
+  const details = usePatientVisitDetails(rows);
+  if (!rows.length) return null;
+  return (
+    <div className="merge-visit-list patient-directory-visits">
+      {(["source", "target"] as const).map((side) => (
+        <section
+          className="merge-visit-column"
+          data-side={side}
+          key={side}
+          aria-label={
+            side === "source"
+              ? ar
+                ? "زيارات الملف المصدر"
+                : "Source file visits"
+              : ar
+                ? "زيارات الملف المرجعي"
+                : "Reference file visits"
+          }
+        >
+          <div className="merge-visit-column-items">
+            {rows
+              .filter((row) => row.side === side)
+              .map((row) => {
+                const booking = row.kind === "booking";
+                return (
+                  <article
+                    key={`${row.kind}:${row.id}`}
+                    className="merge-visit-card"
+                    data-linked-id={row.id}
+                    data-kind={row.kind}
+                    data-side={row.side}
+                  >
+                    {booking ? (
+                      <PatientAppointmentDetails
+                        appointment={row}
+                        clinic={{
+                          visitTypes: [
+                            {
+                              id: row.visitType,
+                              nameAr: row.visitTypeNameAr,
+                              nameEn: row.visitTypeNameEn,
+                            },
+                          ],
+                        }}
+                        singleColumnBelow={560}
+                      />
+                    ) : (
+                      <PatientVisitDetails
+                        visit={row}
+                        singleColumnBelow={560}
+                        clinic={{
+                          visitTypes: [
+                            {
+                              id: row.visitType,
+                              nameAr: row.visitTypeNameAr,
+                              nameEn: row.visitTypeNameEn,
+                            },
+                          ],
+                        }}
+                        {...details}
+                      />
+                    )}
+                  </article>
+                );
+              })}
+            {!rows.some((row) => row.side === side) && (
+              <p className="merge-visits-empty" data-empty-state="true">
+                {ar
+                  ? "لا توجد زيارات معروضة لهذا الملف."
+                  : "No visits currently shown for this file."}
+              </p>
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

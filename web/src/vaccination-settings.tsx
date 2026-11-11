@@ -1,6 +1,7 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { toggleStateText } from "./toggle-state-text";
 import {
   AdministrationEditorLayout,
   AdministrationSummary,
@@ -344,7 +345,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
         </span>
         <span>
           <strong>{rows.filter((item) => item.enabled).length}</strong>{" "}
-          {ar ? "مفعّلة" : "enabled"}
+          {ar ? "فعّالة" : "enabled"}
         </span>
       </AdministrationSummary>
       <div className="admin-form">
@@ -431,13 +432,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                         <AdministrationStatus
                           tone={r.enabled ? "success" : "neutral"}
                         >
-                          {r.enabled
-                            ? ar
-                              ? "مفعّل"
-                              : "Enabled"
-                            : ar
-                              ? "غير مفعّل"
-                              : "Disabled"}
+                          {toggleStateText(ar, !!r.enabled)}
                         </AdministrationStatus>
                       </div>
                     </div>
@@ -604,15 +599,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   onClick={() => update("enabled", !row.enabled)}
                 >
                   <span className="system-toggle-track" aria-hidden="true" />
-                  <span>
-                    {row.enabled
-                      ? ar
-                        ? "مفعّل"
-                        : "Enabled"
-                      : ar
-                        ? "غير مفعّل"
-                        : "Disabled"}
-                  </span>
+                  <span>{toggleStateText(ar, !!row.enabled)}</span>
                 </button>
                 <div className="row-actions">
                   {doseEdit.closed ? null : doseEdit.locked ? (

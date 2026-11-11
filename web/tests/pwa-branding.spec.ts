@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 test.use({ serviceWorkers: "allow" });
 
-async function pwaFixture() {
+async function pwaFixture(includePrescriptionFonts = false) {
   // Real HTTP responses reach worker fetches in every engine. no-store removes
   // the browser's HTTP cache as a fallback for missing CacheStorage bundles.
   const index = readFileSync(resolve("index.html"), "utf8").replace(
@@ -53,7 +53,23 @@ async function pwaFixture() {
         "/assets/offline-shell.js",
         "/assets/offline-shell.css",
         "/assets/offline-report.js",
+        ...(includePrescriptionFonts
+          ? ["/assets/rx-amiri.ttf", "/assets/rx-noto.ttf"]
+          : []),
       ]);
+    } else if (
+      includePrescriptionFonts &&
+      (path === "/assets/rx-amiri.ttf" || path === "/assets/rx-noto.ttf")
+    ) {
+      type = "font/ttf";
+      body = readFileSync(
+        resolve(
+          "../internal/documents/fonts",
+          path === "/assets/rx-amiri.ttf"
+            ? "Amiri-Regular.ttf"
+            : "NotoSans.ttf",
+        ),
+      );
     } else if (path === "/assets/offline-report.js") {
       type = "text/javascript";
       body = "export const availableOffline = true;";
@@ -98,6 +114,47 @@ async function pwaFixture() {
     },
   };
 }
+
+test("prescription fonts remain available and load without a connection", async ({
+  page,
+}) => {
+  const fixture = await pwaFixture(true);
+  try {
+    await page.goto(fixture.origin + "/control.html");
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const worker = registration.installing || registration.waiting;
+      if (worker && worker.state !== "activated")
+        await new Promise<void>((resolve, reject) => {
+          const check = () => {
+            if (worker.state === "activated") resolve();
+            else if (worker.state === "redundant")
+              reject(
+                new Error("Prescription font cache worker failed to install"),
+              );
+          };
+          worker.addEventListener("statechange", check);
+          check();
+        });
+      await navigator.serviceWorker.ready;
+    });
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+    );
+    // Stop the server as in the existing offline shell tests. WebKit's offline
+    // emulation bypasses service-worker fallback for font requests.
+    await fixture.stop();
+    const loaded = await page.evaluate(async () =>
+      Promise.all([
+        new FontFace("rx-amiri", 'url("/assets/rx-amiri.ttf")').load(),
+        new FontFace("rx-noto", 'url("/assets/rx-noto.ttf")').load(),
+      ]).then((fonts) => fonts.map((font) => font.status)),
+    );
+    expect(loaded).toEqual(["loaded", "loaded"]);
+  } finally {
+    await fixture.stop();
+  }
+});
 
 test("install metadata refreshes stale branding and survives offline use", async ({
   page,

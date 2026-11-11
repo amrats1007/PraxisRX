@@ -11,6 +11,7 @@ import { EncounterRecordBody } from "./encounter-record-body";
 import { examinationLabel, examinationAnswer } from "./examination-values";
 import { vaccinationDoseUnitLabel } from "./vaccination-model";
 import { medicineName, medicineDoseText } from "./prescription-labels";
+import { prescriptionTextStyle } from "./prescription-text-format";
 import { PrescriptionRequestedTests } from "./prescription-requested-tests";
 import "./prescription-record-body.css";
 export function PatientRecordBody({
@@ -81,12 +82,20 @@ export function PatientRecordBody({
             {
               key: "name",
               title: lang === "ar" ? "الدواء" : "Medicine",
-              render: (r) => medicineName(r, lang) || "—",
+              render: (r) => (
+                <bdi style={prescriptionTextStyle(r.nameFormat)}>
+                  {medicineName(r, lang) || "—"}
+                </bdi>
+              ),
             },
             {
               key: "dose",
               title: lang === "ar" ? "الجرعة" : "Dose",
-              render: (r) => medicineDoseText(r, lang) || "—",
+              render: (r) => (
+                <bdi style={prescriptionTextStyle(r.doseFormat)}>
+                  {medicineDoseText(r, lang) || "—"}
+                </bdi>
+              ),
             },
           ]}
         />
@@ -172,10 +181,10 @@ export function PatientRecordBody({
               ) : followup &&
                 key === "targetDate" &&
                 typeof value === "string" &&
-                fileDate(value) !== "—" ? (
+                fileDate(value, lang) !== "—" ? (
                 <p>
                   <time dateTime={value} dir="ltr">
-                    {fileDate(value)}
+                    {fileDate(value, lang)}
                   </time>
                 </p>
               ) : (

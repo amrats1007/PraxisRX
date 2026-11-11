@@ -54,16 +54,16 @@ test("timed datepicker retains the allowed early part of a holiday civil day and
     .getByRole("button", { name: "Open Approval day calendar", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "2026-10-07, holiday", exact: true }),
+    page.getByRole("button", { name: "07/10/2026, holiday", exact: true }),
   ).toBeEnabled();
   await expect(
     page.getByRole("button", {
-      name: "2026-10-08, holiday, unavailable",
+      name: "08/10/2026, holiday, unavailable",
       exact: true,
     }),
   ).toBeDisabled();
   await page
-    .getByRole("button", { name: "2026-10-07, holiday", exact: true })
+    .getByRole("button", { name: "07/10/2026, holiday", exact: true })
     .click();
   await page
     .getByRole("button", {
@@ -72,10 +72,10 @@ test("timed datepicker retains the allowed early part of a holiday civil day and
     })
     .click();
   await expect(
-    page.getByRole("button", { name: "2026-10-07, holiday", exact: true }),
+    page.getByRole("button", { name: "07/10/2026, holiday", exact: true }),
   ).toBeEnabled();
   await page
-    .getByRole("button", { name: "2026-10-07, holiday", exact: true })
+    .getByRole("button", { name: "07/10/2026, holiday", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Save timed visit", exact: true })
@@ -117,7 +117,7 @@ test("timed datepicker retains the allowed early part of a holiday civil day and
     })
     .click();
   await page
-    .getByRole("button", { name: "2026-10-07, holiday", exact: true })
+    .getByRole("button", { name: "07/10/2026, holiday", exact: true })
     .focus();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).toHaveJSProperty("open", true);

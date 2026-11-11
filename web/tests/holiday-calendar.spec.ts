@@ -99,14 +99,14 @@ test("shared calendar disables holiday and past days while named native form val
     .click();
   await expect(
     page.getByRole("button", {
-      name: "2030-01-15, holiday, unavailable",
+      name: "15/01/2030, holiday, unavailable",
       exact: true,
     }),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "2030-01-13, unavailable", exact: true }),
+    page.getByRole("button", { name: "13/01/2030, unavailable", exact: true }),
   ).toBeDisabled();
-  await page.getByRole("button", { name: "2030-01-16", exact: true }).click();
+  await page.getByRole("button", { name: "16/01/2030", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).draft?.bookingDay))
     .toBe("2030-01-16");
@@ -125,17 +125,17 @@ test("typed forbidden days block form submission while medical documentation rem
   page,
 }) => {
   await fixture(page);
-  await page.getByLabel("Booking day", { exact: true }).fill("2030-01-15");
+  await page.getByLabel("Booking day", { exact: true }).fill("15/01/2030");
   await expect(page.getByLabel("Booking day", { exact: true })).toHaveAttribute(
     "aria-invalid",
     "true",
   );
   await page.getByRole("button", { name: "Save form", exact: true }).click();
   expect(await page.evaluate(() => (window as any).saved)).toBeUndefined();
-  await page.getByLabel("Booking day", { exact: true }).fill("2030-01-14");
+  await page.getByLabel("Booking day", { exact: true }).fill("14/01/2030");
   await page
     .getByLabel("Documentation day", { exact: true })
-    .fill("2030-01-15");
+    .fill("15/01/2030");
   await expect(
     page.getByText(/Follow-up documentation can be saved/),
   ).toBeVisible();
@@ -149,12 +149,12 @@ test("native form reset restores date and time together", async ({ page }) => {
   await fixture(page);
   await page
     .getByLabel("Registration time — date", { exact: true })
-    .fill("2030-01-17");
+    .fill("17/01/2030");
   await page.getByLabel("Registration time", { exact: true }).fill("12:45");
   await page.locator("form").evaluate((form: HTMLFormElement) => form.reset());
   await expect(
     page.getByLabel("Registration time — date", { exact: true }),
-  ).toHaveValue("2030-01-14");
+  ).toHaveValue("14/01/2030");
   await expect(
     page.getByLabel("Registration time", { exact: true }),
   ).toHaveValue("10:30");
@@ -170,7 +170,7 @@ test("policy invalidation enables newly allowed dates and focus failure preserve
   await page
     .getByLabel("Notes", { exact: true })
     .fill("Unsaved clinical and reception context");
-  await page.getByLabel("Booking day", { exact: true }).fill("2030-01-15");
+  await page.getByLabel("Booking day", { exact: true }).fill("15/01/2030");
   await expect(page.getByLabel("Booking day", { exact: true })).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -190,7 +190,7 @@ test("policy invalidation enables newly allowed dates and focus failure preserve
     page.getByText(/Day availability could not be refreshed/).first(),
   ).toBeVisible();
   await expect(page.getByLabel("Booking day", { exact: true })).toHaveValue(
-    "2030-01-15",
+    "15/01/2030",
   );
   await expect(page.getByLabel("Notes", { exact: true })).toHaveValue(
     "Unsaved clinical and reception context",

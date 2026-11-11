@@ -491,12 +491,12 @@ export function healthAlerts(snapshot: SystemHealthSnapshot): HealthAlert[] {
       snapshot.remoteGuardianListenerConfigured === false)
   )
     add("remote-listener", "warning", [
-      "الوصول عن بُعد مفعّل لكن مستمع الاتصال المطلوب غير مهيأ.",
+      "الوصول عن بُعد فعّال لكن مستمع الاتصال المطلوب غير مهيأ.",
       "Remote access is enabled but its required listener is not configured.",
     ]);
   if (remoteTunnelStatus(snapshot) === "warning")
     add("remote-tunnel", "warning", [
-      "الوصول عن بُعد مفعّل لكن خدمة النفق لا تعمل؛ راجع الخدمة المحلية.",
+      "الوصول عن بُعد فعّال لكن خدمة النفق لا تعمل؛ راجع الخدمة المحلية.",
       "Remote access is enabled but the tunnel service is not running; review the local service.",
     ]);
   return alerts;

@@ -122,7 +122,7 @@ for (const lang of ["ar", "en"] as const) {
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`reception home ${lang} previews four waiting visits and bookings below the full-width room`, async ({
+  test(`reception home ${lang} shows all six waiting visits and bookings below the full-width room`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1050 });
@@ -179,13 +179,13 @@ for (const lang of ["ar", "en"] as const) {
     const waiting = page.locator(".reception-home-waiting");
     const bookings = page.locator(".reception-home-bookings");
     const room = page.locator(".reception-home-room");
-    await expect(waiting.locator("tbody tr")).toHaveCount(4);
-    await expect(bookings.locator("tbody tr")).toHaveCount(4);
+    await expect(waiting.locator("tbody tr")).toHaveCount(6);
+    await expect(bookings.locator("tbody tr")).toHaveCount(6);
     await expect(waiting.locator("tbody .patient-name-text")).toHaveText(
-      rows.slice(0, 4).map((row) => row.patientName),
+      rows.map((row) => row.patientName),
     );
     await expect(bookings.locator("tbody .patient-name-text")).toHaveText(
-      [1, 2, 3, 4].map((index) => `Booked patient ${index}`),
+      [1, 2, 3, 4, 5, 6].map((index) => `Booked patient ${index}`),
     );
     await expect(waiting.locator(".reception-home-panel-count")).toHaveText(
       "6",
@@ -210,14 +210,14 @@ for (const lang of ["ar", "en"] as const) {
     });
     expect(
       fixture.requests.some(
-        (path) => path.includes("reception/day?") && path.includes("limit=4"),
+        (path) => path.includes("reception/day?") && path.includes("limit=200"),
       ),
     ).toBe(true);
     expect(
       bookingQueries.some(
         (path) =>
           path.includes("appointments?") &&
-          path.includes("limit=4") &&
+          path.includes("limit=200") &&
           path.includes("sort=queue") &&
           path.includes("day=2026-10-13"),
       ),

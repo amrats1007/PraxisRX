@@ -1,10 +1,12 @@
+import { numericDate } from "../../src/clinic-date";
 // Existing workflow fixtures have no configured holidays. Keep their API
 // contracts complete; holiday-specific tests supply their own denied days.
 import type { Locator } from "@playwright/test";
 export async function fillRegistrationTime(scope: Locator, value: string) {
-  await scope
-    .locator('.holiday-date-time input[type="text"]')
-    .fill(value.slice(0, 10));
+  const date = scope.locator('.holiday-date-time input[type="text"]');
+  const lang =
+    (await date.getAttribute("placeholder")) === "YYYY/MM/DD" ? "ar" : "en";
+  await date.fill(numericDate(value.slice(0, 10), lang));
   await scope
     .locator('.holiday-date-time input[type="time"]')
     .fill(value.slice(11));

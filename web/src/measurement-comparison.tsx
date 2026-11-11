@@ -292,7 +292,7 @@ function ComparisonContent({
                       >
                         <th scope="row">
                           <button type="button" onClick={() => select(row.id)}>
-                            <bdi>{fileDate(visitDateValue(row))}</bdi>
+                            <bdi>{fileDate(visitDateValue(row), lang)}</bdi>
                           </button>
                         </th>
                         {columns.map((field) => {
@@ -630,7 +630,7 @@ function ComparisonChart({
                   data-active={point.visit.id === activeId}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDate(visitDateValue(point.visit))}, ${ar ? "الحضور" : "Arrival"}: ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
+                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDate(visitDateValue(point.visit), lang)}, ${ar ? "الحضور" : "Arrival"}: ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
                   aria-describedby={
                     point.visit.id === activeId ? tooltipId : undefined
                   }
@@ -660,7 +660,7 @@ function ComparisonChart({
                 y="236"
                 textAnchor={index === 0 ? "start" : "end"}
               >
-                {fileDate(visitDateValue(series[index].visit))}
+                {fileDate(visitDateValue(series[index].visit), lang)}
               </text>
             ))}
           <text x={(width + 28) / 2} y="260" textAnchor="middle">
@@ -684,7 +684,7 @@ function ComparisonChart({
               {unit && <bdi dir="auto">{measurementUnitLabel(unit, lang)}</bdi>}
             </strong>
             <bdi className="comparison-visit-date" dir="ltr">
-              {fileDate(visitDateValue(activePoint.visit))}
+              {fileDate(visitDateValue(activePoint.visit), lang)}
             </bdi>
             <span>
               {ar ? "الحضور: " : "Arrival: "}

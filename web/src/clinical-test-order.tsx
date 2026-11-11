@@ -274,7 +274,7 @@ export function ClinicalTestOrder({
               <div>
                 <dt>{ar ? "تاريخ الزيارة:" : "Visit date:"}</dt>
                 <dd>
-                  <bdi dir="ltr">{fileDate(visitDate)}</bdi>
+                  <bdi dir="ltr">{fileDate(visitDate, lang)}</bdi>
                 </dd>
               </div>
             )}

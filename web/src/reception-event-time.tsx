@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { CalendarX2, DoorOpen, LogOut } from "lucide-react";
 import { displayLocale, type Lang } from "./i18n";
 import { ReceptionFact } from "./reception-record";
@@ -70,14 +71,7 @@ export function ReceptionEventTimeBadge({
     >
       {timestamp ? (
         <time dateTime={event.at}>
-          <bdi dir="ltr">
-            {new Intl.DateTimeFormat(displayLocale("en"), {
-              day: "2-digit",
-              month: "2-digit",
-              year: "numeric",
-              timeZone: "Africa/Cairo",
-            }).format(timestamp)}
-          </bdi>
+          <bdi dir="ltr">{fileDate(event.at!, lang)}</bdi>
           {" · "}
           <bdi>
             {new Intl.DateTimeFormat(displayLocale(lang), {

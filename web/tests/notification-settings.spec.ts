@@ -505,10 +505,10 @@ test("decision filters reach server with Cairo date bounds and structured presen
     .selectOption("quiet");
   await editor
     .getByLabel("From date — Cairo", { exact: true })
-    .fill("2026-10-20");
+    .fill("20/10/2026");
   await editor
     .getByLabel("To date — Cairo", { exact: true })
-    .fill("2026-10-23");
+    .fill("23/10/2026");
   await expect
     .poll(() => {
       const query = new URL(f.historyRequests.at(-1)!).searchParams;

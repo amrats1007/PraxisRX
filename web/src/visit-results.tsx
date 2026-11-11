@@ -180,7 +180,7 @@ export function VisitResults({
         {visitGroups.map((group) => (
           <div key={group.visitId} data-result-visit-id={group.visitId}>
             <ResultHistoryCard
-              title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate)}
+              title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate, lang)}
               headingActions={<VisitTestResultCounts orders={group.orders} />}
               compact
               visitSymbol={ar ? "<" : ">"}

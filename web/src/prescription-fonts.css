@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Prescription Amiri";
+  src: url("../../internal/documents/fonts/Amiri-Regular.ttf")
+    format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Noto Sans";
+  src: url("../../internal/documents/fonts/NotoSans.ttf") format("truetype");
+  font-display: swap;
+}

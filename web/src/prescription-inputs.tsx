@@ -5,6 +5,8 @@ import { type Row } from "./api";
 import { useApp } from "./ui";
 import { medicineName, medicineDoseText } from "./prescription-labels";
 import { PrescriptionRowChoice } from "./prescription-print-options";
+import { PrescriptionMedicineFormatting } from "./prescription-medicine-formatting";
+import { prescriptionTextStyle } from "./prescription-text-format";
 
 export function MedicineDosePicker({
   all,
@@ -115,11 +117,29 @@ export function MedicineDosePicker({
             key={`${m.medicineId || i}:${m.doseId || i}`}
           >
             <p tabIndex={0}>
-              <strong>{label(m)}</strong>
+              <strong
+                className="prescription-medicine-name"
+                style={
+                  showPrintOptions
+                    ? prescriptionTextStyle(m.nameFormat)
+                    : undefined
+                }
+              >
+                {label(m)}
+              </strong>
               <span className="prescription-dose-separator" aria-hidden="true">
                 |
               </span>
-              <bdi>{medicineDoseText(m, lang)}</bdi>
+              <bdi
+                className="prescription-medicine-dose"
+                style={
+                  showPrintOptions
+                    ? prescriptionTextStyle(m.doseFormat)
+                    : undefined
+                }
+              >
+                {medicineDoseText(m, lang)}
+              </bdi>
             </p>
             {showPrintOptions && (
               <PrescriptionRowChoice
@@ -149,6 +169,24 @@ export function MedicineDosePicker({
             >
               <Trash2 size={18} />
             </button>
+            {showPrintOptions && (
+              <PrescriptionMedicineFormatting
+                medicineName={label(m)}
+                nameFormat={m.nameFormat}
+                doseFormat={m.doseFormat}
+                onChange={(target, format) =>
+                  onChange(
+                    medicines.map((medicine, index) => {
+                      if (index !== i) return medicine;
+                      const next = { ...medicine };
+                      if (format) next[target] = format;
+                      else delete next[target];
+                      return next;
+                    }),
+                  )
+                }
+              />
+            )}
           </div>
         ))}
       </div>

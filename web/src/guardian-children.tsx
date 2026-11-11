@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { useState, type ReactElement } from "react";
 import {
   CalendarDays,
@@ -39,7 +40,7 @@ export function GuardianChildren(): ReactElement {
   const requestRows = list(requests.data?.requests);
   const pending = requestRows.filter((row) => row.status === "pending");
   const history = requestRows.filter((row) => row.status !== "pending");
-  const birthDate = (value: string) => value || "—";
+  const birthDate = (value: string) => fileDate(value, lang);
   const renderRequests = (rows: Row[]) =>
     rows.map((row) => (
       <article

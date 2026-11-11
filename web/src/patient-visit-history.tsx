@@ -27,7 +27,7 @@ export function PatientVisitHistory({
       {(visits.data || []).map((visit) => (
         <Card
           key={visit.id}
-          title={fileDate(visitDateValue(visit))}
+          title={fileDate(visitDateValue(visit), lang)}
           aside={<Badge>{receptionLabel(visit.status, lang)}</Badge>}
         >
           <p>{visit.chiefComplaint}</p>

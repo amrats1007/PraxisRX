@@ -48,7 +48,7 @@ export default defineConfig({
           // Installation caches the complete version, including deferred pages.
           // This catalogue contains immutable public assets only, never API data.
           const files = Object.keys(bundle)
-            .filter((file) => /^assets\/.*\.(?:js|css|woff2)$/.test(file))
+            .filter((file) => /^assets\/.*\.(?:js|css|woff2|ttf)$/.test(file))
             .sort();
           this.emitFile({
             type: "asset",

@@ -48,7 +48,7 @@ async function cacheShell() {
     files.some(
       (file) =>
         typeof file !== "string" ||
-        !/^\/assets\/[^/?#]+\.(?:js|css|woff2)$/.test(file),
+        !/^\/assets\/[^/?#]+\.(?:js|css|woff2|ttf)$/.test(file),
     )
   )
     throw new Error("Invalid offline asset catalogue");

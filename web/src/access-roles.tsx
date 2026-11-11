@@ -71,7 +71,7 @@ export function AccessRoles() {
   const { actor, lang } = useApp();
   const ar = lang === "ar";
   const resource = useResource<SystemRole[]>("/staff/system-roles");
-  const [selectedId, setSelectedId] = useState<SystemRole["id"] | null>(null);
+  const [selectedId, setSelectedId] = useState<SystemRole["id"]>("admin");
   const [creating, setCreating] = useState(false);
   const mutable = useApplicationMutation("roles");
   const canCreate =
@@ -94,6 +94,16 @@ export function AccessRoles() {
         className="system-roles"
         navigation={
           <Card className="system-role-sidebar">
+            {canCreate && (
+              <button
+                className="system-role-create"
+                type="button"
+                onClick={() => setCreating(true)}
+              >
+                <Plus size={18} aria-hidden="true" />
+                {ar ? "دور جديد" : "New role"}
+              </button>
+            )}
             <div
               className="system-role-navigation"
               role="group"
@@ -136,16 +146,6 @@ export function AccessRoles() {
                 );
               })}
             </div>
-            {canCreate && (
-              <button
-                className="system-role-create"
-                type="button"
-                onClick={() => setCreating(true)}
-              >
-                <Plus size={18} aria-hidden="true" />
-                {ar ? "دور جديد" : "New role"}
-              </button>
-            )}
           </Card>
         }
       >
@@ -157,15 +157,27 @@ export function AccessRoles() {
             onSaved={saved}
             onCancel={() => setCreating(false)}
           />
+        ) : selected ? (
+          <RoleDetails
+            key={`${selected.id}:${selected.version}`}
+            role={selected}
+            onSaved={saved}
+            onDeleted={() => saved("admin")}
+          />
         ) : (
-          selected && (
-            <RoleDetails
-              key={`${selected.id}:${selected.version}`}
-              role={selected}
-              onSaved={saved}
-              onDeleted={() => saved("admin")}
-            />
-          )
+          <Card className="system-role-empty">
+            <ShieldCheck size={36} aria-hidden="true" />
+            <h2>
+              {ar
+                ? "اختر دورًا لعرض صلاحياته"
+                : "Select a role to view its permissions"}
+            </h2>
+            <p className="muted">
+              {ar
+                ? "اختر أحد الأدوار من القائمة لعرض التطبيقات المتاحة له ومستويات الوصول."
+                : "Choose a role from the list to view its available applications and access levels."}
+            </p>
+          </Card>
         )}
       </AdministrationEditorLayout>
     </State>
@@ -380,8 +392,12 @@ function RoleDetails({
               <table className="system-role-accounts-table">
                 <thead>
                   <tr>
-                    <th scope="col">{ar ? "الاسم" : "Name"}</th>
-                    <th scope="col">{ar ? "اسم المستخدم" : "Username"}</th>
+                    <th scope="col">{ar ? "الاسم بالعربية" : "Name in Arabic"}</th>
+                    <th scope="col">
+                      {ar ? "الاسم بالانجليزية" : "Name in English"}
+                    </th>
+                    <th scope="col">{ar ? "البريد الإلكتروني" : "Email"}</th>
+                    <th scope="col">{ar ? "رقم الهاتف" : "Phone number"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -389,18 +405,20 @@ function RoleDetails({
                     <tr key={account.id}>
                       <td>
                         <span className="system-role-account-identity">
-                          <span
-                            className="system-role-account-avatar"
-                            aria-hidden="true"
-                          >
-                            <UserRound size={18} />
-                          </span>
                           <bdi>{account.name}</bdi>
                         </span>
                       </td>
                       <td>
-                        <bdi className="system-role-account-username" dir="ltr">
-                          {account.username}
+                        <bdi>{account.nameEn || "—"}</bdi>
+                      </td>
+                      <td>
+                        <bdi className="system-role-account-latin" dir="ltr">
+                          {account.email || "—"}
+                        </bdi>
+                      </td>
+                      <td>
+                        <bdi className="system-role-account-latin" dir="ltr">
+                          {account.phone || "—"}
                         </bdi>
                       </td>
                     </tr>

@@ -1,3 +1,4 @@
+import { NumericDateInput } from "./numeric-date-input";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   useEffect,
@@ -1016,14 +1017,14 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 {ar ? "قائمة الحجز" : "Booking list"}
               </h2>
               <div className="reception-booking-header-controls">
-                <input
+                <NumericDateInput
                   className="reception-booking-date reception-list-date"
-                  type="date"
-                  lang="en"
                   aria-label={ar ? "تاريخ الحجز" : "Booking date"}
                   value={bookingDay}
-                  onChange={(event) =>
-                    setSelectedBookingDay(event.target.value || null)
+                  onValue={(value) =>
+                    resourceTransition.run(() =>
+                      setSelectedBookingDay(value || null),
+                    )
                   }
                 />
                 <div

@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { emptyDataText } from "./i18n";
 import { ReceptionTableScroll } from "./reception-table-scroll";
 import { ActionButton } from "./action-button";
@@ -161,14 +162,7 @@ export function QueuePanel({
     const direct = row.registrationOrigin === "direct";
     const at = direct ? row.slotAt : row.arrivedAt;
     const calendarDate =
-      at && Number.isFinite(Date.parse(at))
-        ? new Intl.DateTimeFormat(displayLocale("en"), {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-            timeZone: "Africa/Cairo",
-          }).format(new Date(at))
-        : null;
+      at && Number.isFinite(Date.parse(at)) ? fileDate(at, lang) : null;
     const label = direct
       ? lang === "ar"
         ? "وقت التسجيل"

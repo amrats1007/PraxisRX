@@ -66,17 +66,11 @@
   font-size: var(--font-size-small);
   white-space: normal;
 }
-.account-photo-help,
 .account-photo-error {
   margin: 10px 0 0;
   font-size: var(--font-size-small);
   line-height: var(--line-body);
   overflow-wrap: anywhere;
-}
-.account-photo-help {
-  color: var(--muted);
-}
-.account-photo-error {
   color: var(--danger);
 }
 .account-identity .account-identity-role {

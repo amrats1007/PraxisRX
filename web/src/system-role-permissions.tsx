@@ -177,7 +177,7 @@ export function SystemRolePermissions({
                   <bdi>
                     {active} / {total}
                   </bdi>
-                  <span>{ar ? "مفعّل" : "enabled"}</span>
+                  <span>{ar ? "فعّال" : "enabled"}</span>
                 </span>
                 <ChevronDown
                   className="system-role-workspace-chevron"
@@ -274,10 +274,10 @@ export function SystemRolePermissions({
                               >
                                 {selected
                                   ? ar
-                                    ? "مفعّل"
+                                    ? "فعّال"
                                     : "Enabled"
                                   : ar
-                                    ? "غير مفعّل"
+                                    ? "غير فعّال"
                                     : "Disabled"}
                               </span>
                               <ChevronDown

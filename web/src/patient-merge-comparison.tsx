@@ -7,6 +7,16 @@ export function MergeComparison({ preview }: { preview: Row }) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const patients = [preview.source, preview.target] as Row[];
+  const direction = (key: string): "ltr" | "rtl" | "auto" =>
+    key === "dob"
+      ? // Keep the estimated-date mark outside the date run so bidi renders it
+        // before the date in Arabic instead of moving it to the end.
+        ar
+        ? "rtl"
+        : "ltr"
+      : ["phone", "nationalId", "file"].includes(key)
+        ? "ltr"
+        : "auto";
   const fields = [
     {
       key: "file",
@@ -68,7 +78,6 @@ export function MergeComparison({ preview }: { preview: Row }) {
       : []),
   ];
   const title = ar ? "مقارنة بيانات المريض" : "Patient details comparison";
-  const openVisitConflict = preview.conflicts?.includes("two_open_visits");
   return (
     <section
       className="merge-comparison merge-card"
@@ -98,15 +107,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
                   <th scope="row">{field.label}</th>
                   {values.map((value, i) => (
                     <td key={i} data-different={different || undefined}>
-                      <bdi
-                        dir={
-                          ["phone", "nationalId", "file"].includes(field.key)
-                            ? "ltr"
-                            : "auto"
-                        }
-                      >
-                        {value}
-                      </bdi>
+                      <bdi dir={direction(field.key)}>{value}</bdi>
                     </td>
                   ))}
                 </tr>
@@ -115,17 +116,6 @@ export function MergeComparison({ preview }: { preview: Row }) {
           </tbody>
         </table>
       </div>
-      {!!preview.conflicts?.length && (
-        <p className="merge-alert" role="alert">
-          {openVisitConflict
-            ? ar
-              ? "لا يمكن الدمج لوجود أكثر من زيارة مفتوحة بين الملفين؛ يُسمح بزيارة مفتوحة واحدة فقط لدى أحدهما."
-              : "Merge is blocked because the files have more than one open visit. Only one open visit on either file is allowed."
-            : ar
-              ? "يوجد تعارض يمنع الدمج؛ راجع الملفات أولًا"
-              : "A conflict prevents merge; review the files first"}
-        </p>
-      )}
     </section>
   );
 }

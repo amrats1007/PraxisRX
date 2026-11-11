@@ -1,3 +1,4 @@
+import { numericDate } from "./clinic-date";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -119,7 +120,7 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
     !isNaN(parsedDob.getTime()) &&
     parsedDob.toISOString().slice(0, 10) === dob &&
     dob <= day()
-      ? (patient.dobEstimated ? "≈ " : "") + dob.split("-").reverse().join("/")
+      ? (patient.dobEstimated ? "≈ " : "") + numericDate(dob, lang)
       : "";
   const contacts = list(parse(patient.contacts))
     .filter(

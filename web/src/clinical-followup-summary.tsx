@@ -102,7 +102,7 @@ export function ClinicalFollowupSummary({
         age: latestDose.hasTargetAge
           ? vaccinationAgeLabel(latestDose, ar, true)
           : "—",
-        date: fileDate(latestDose.targetDate),
+        date: fileDate(latestDose.targetDate, lang),
         amount:
           latestDose.doseAmount != null
             ? `${latestDose.doseAmount}${latestDose.doseUnit ? ` ${vaccinationDoseUnitLabel(latestDose.doseUnit, ar)}` : ""}`

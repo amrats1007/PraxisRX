@@ -718,7 +718,7 @@ function ClinicalWorkspace({
           <div className="callout clinical-context" aria-live="polite">
             <strong>{lang === "ar" ? "زيارة مغلقة" : "Closed visit"}</strong>
             <span>{field(activeVisit, "patientName")}</span>
-            <span>{fileDate(visitDateValue(activeVisit))}</span>
+            <span>{fileDate(visitDateValue(activeVisit), lang)}</span>
             <Badge>{activeVisit.status}</Badge>
             <small>
               {lang === "ar"
@@ -776,7 +776,8 @@ function ClinicalWorkspace({
                   </option>
                   {visits.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {field(v, "patientName")} · {fileDate(visitDateValue(v))}
+                      {field(v, "patientName")} ·{" "}
+                      {fileDate(visitDateValue(v), lang)}
                     </option>
                   ))}
                 </select>
@@ -822,7 +823,7 @@ function ClinicalWorkspace({
             <span>
               {visitId
                 ? visitDateValue(activeVisit)
-                  ? fileDate(visitDateValue(activeVisit))
+                  ? fileDate(visitDateValue(activeVisit), lang)
                   : lang === "ar"
                     ? "الزيارة المحددة"
                     : "Selected visit"

@@ -54,6 +54,7 @@ func init() {
 		{[]string{"duplicate_national_id"}, "الرقم القومي مسجل لمريض آخر. لا يمكن تكراره؛ راجع الرقم أو افتح ملف المريض المسجل.", "This national ID is registered to another patient. Check the ID or open the existing patient file."},
 		{[]string{"invalid_national_id"}, "راجع الرقم القومي؛ يجب أن يتكون من 14 رقمًا ويتضمن تاريخ ميلاد صحيحًا", "Check the national ID: enter 14 digits containing a valid birth date"},
 		{[]string{"merged_patient"}, "تم دمج هذا السجل؛ افتح السجل الموحد لعمل الموظفين", "Open the canonical patient record for further staff work"},
+		{[]string{"merge_same_file"}, "اختر ملفين مختلفين؛ لا يمكن دمج ملف المريض في نفسه.", "Choose two different files; a patient file cannot be merged into itself."},
 		{[]string{"date_of_birth_required", "invalid_date_of_birth"}, "أدخل تاريخ ميلاد صحيحاً؛ الهوية المؤقتة تتطلب سبباً موثقاً", "Enter a valid date of birth; a temporary identity requires a documented reason"},
 		{[]string{"age_or_date_of_birth"}, "أدخل العمر أو تاريخ الميلاد باستخدام طريقة واحدة", "Enter either age or date of birth using one method"},
 		{[]string{"invalid_patient_age"}, "أدخل عمراً صحيحاً بالسنوات والشهور والأيام ينتج عنه تاريخ ميلاد من عام 1900 فصاعداً", "Enter valid whole years, months and days producing a birth date on or after 1900-01-01"},

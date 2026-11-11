@@ -1052,7 +1052,7 @@ function GrowthMeasurement({
                 </select>
               </label>
             )}
-            <span className="growth-measured-at">{fileDate(measuredAt)}</span>
+            <span className="growth-measured-at">{fileDate(measuredAt, lang)}</span>
             <div className="growth-actions">
               <ActionButton
                 busy={busy}

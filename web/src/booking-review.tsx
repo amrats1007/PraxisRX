@@ -1,3 +1,4 @@
+import { NumericDateInput } from "./numeric-date-input";
 import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
 import { useState } from "react";
@@ -59,12 +60,10 @@ export function BookingReview({ clinic }: { clinic: Row }) {
         </label>
         <label className="field">
           <span>{ar ? "تاريخ الوقت المطلوب" : "Requested date"}</span>
-          <input
-            type="date"
-            lang="en"
+          <NumericDateInput
             aria-label={ar ? "تاريخ الوقت المطلوب" : "Requested date"}
             value={selectedDay}
-            onChange={(e) => setDay(e.target.value)}
+            onValue={(value) => setDay(value)}
           />
         </label>
         <button onClick={() => requests.reload()}>

@@ -401,7 +401,7 @@ export function GrowthStandardsSettings({
                           ? "مرجع خاص"
                           : "Custom reference"
                         : ar
-                          ? "غير مفعّل"
+                          ? "غير فعّال"
                           : "Disabled"}
                   </small>
                 </button>

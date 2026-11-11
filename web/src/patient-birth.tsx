@@ -1,3 +1,5 @@
+import { numericDate } from "./clinic-date";
+import { NumericDateInput } from "./numeric-date-input";
 import { RequiredMark } from "./required-mark";
 import { useId } from "react";
 import type { Row } from "./api";
@@ -35,7 +37,7 @@ export function patientBirthPayload(values: Row, patient?: Row): Row {
 }
 
 export function patientBirthDate(patient: Row, lang: string) {
-  const dob = westernDigits(patient.dob) || "—";
+  const dob = numericDate(westernDigits(patient.dob), lang) || "—";
   return patient.dobEstimated ? `≈ ${dob}` : dob;
 }
 
@@ -123,19 +125,15 @@ export function PatientBirthFields({
               <RequiredMark required={required} />
             </span>
           )}
-          <input
+          <NumericDateInput
             id={id + "-dob"}
             name="dob"
             aria-label={t("dob")}
-            type="date"
-            lang="en"
             min="1900-01-01"
             max={referenceDay || day()}
             required={required}
             value={values.dob ?? patient?.dob ?? ""}
-            onChange={(event) =>
-              onChange({ dob: event.target.value, dobEstimated: false })
-            }
+            onValue={(value) => onChange({ dob: value, dobEstimated: false })}
           />
         </label>
       ) : (

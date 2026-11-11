@@ -2270,6 +2270,12 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.locator(".file-patient-context")).toHaveCount(0);
       await expect(page.getByRole("tab")).toHaveCount(0);
       await expect(
+        page.locator(".file-search-empty").getByRole("heading", {
+          name: lang === "ar" ? "ابحث عن ملف مريض" : "Find a patient file",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
         page.getByText(
           lang === "ar"
             ? "اختر مريضًا لعرض أقسام ملفه حسب صلاحيات حسابك"
@@ -2311,7 +2317,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(fields).toHaveCount(2);
     await expect(fields.first()).toHaveValue("");
     await expect(fields.nth(1)).toHaveValue("");
-    await expect(page.locator(".merge-selected-file")).toHaveCount(0);
+    await expect(page.locator(".merge-clear-file")).toHaveCount(0);
     expect(f.posts).toEqual([]);
   });
 
@@ -3594,6 +3600,91 @@ for (const lang of ["ar", "en"] as const)
         path: info.outputPath(`medical-tests-${lang}-${width}.png`),
       });
     }
+    await expect(
+      panel.locator("form,input,textarea,select,[contenteditable=true]"),
+    ).toHaveCount(0);
+    expect(f.posts).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} medical history automatically shows every page and each visit's complete records`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, { lang, nativeTimers: true });
+    const ar = lang === "ar";
+    const olderVisit = {
+      ...f.visit,
+      id: "older-history",
+      arrivedAt: "2029-12-01T08:00:00Z",
+    };
+    f.resources["/staff/visits"] = [f.visit, olderVisit];
+    const history = (id: string, text: string, visitId?: string) => ({
+      ...f.record,
+      id,
+      visitId,
+      kind: "longitudinal_history",
+      body: { profile: { familyHistory: text } },
+    });
+    const current = history(
+      "current-history",
+      "First page history",
+      f.visit.id,
+    );
+    const additional = history(
+      "additional-history",
+      "Additional visit history",
+      f.visit.id,
+    );
+    const older = history(
+      "older-history-record",
+      "Older visit history",
+      olderVisit.id,
+    );
+    const unlinked = history("unlinked-history", "Unlinked older history");
+    await page.route("**/api/v1/staff/records?**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("kind") !== "longitudinal_history") return route.fallback();
+      const visitId = query.get("visitId");
+      const rows =
+        visitId === f.visit.id
+          ? [current, additional]
+          : visitId === olderVisit.id
+            ? [older]
+            : [current, older, unlinked];
+      const offset = Number(query.get("offset") || 0);
+      return route.fulfill({
+        json: { data: rows.slice(offset, offset + 1) },
+        headers: {
+          "X-Has-More": String(offset + 1 < rows.length),
+          "X-Page-Limit": "1",
+        },
+      });
+    });
+    await select(page, lang);
+    await openMedicalTab(page, ar ? "التاريخ المرضى" : "Medical history", lang);
+    const panel = page.locator("#patient-medical-file-clinicalProfile");
+    for (const text of [
+      "First page history",
+      "Additional visit history",
+      "Older visit history",
+      "Unlinked older history",
+    ])
+      await expect(panel.getByText(text, { exact: true })).toBeVisible({
+        timeout: 15000,
+      });
+    await expect(panel.locator(".clinical-history-visit")).toHaveCount(3);
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? "تحميل بيانات أقدم" : "Load older data",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? "تحميل بقية السجلات" : "Load remaining records",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await expect(
       panel.locator("form,input,textarea,select,[contenteditable=true]"),
     ).toHaveCount(0);
@@ -5417,6 +5508,22 @@ for (const lang of ["ar", "en"] as const)
         name: searchLabel,
         exact: true,
       });
+      const guidance = page.locator(".file-search-empty");
+      await expect(
+        guidance.getByRole("heading", {
+          name: lang === "ar" ? "ابحث عن ملف مريض" : "Find a patient file",
+          exact: true,
+        }),
+      ).toBeVisible({ timeout: 15000 });
+      await expect(guidance).toContainText(
+        lang === "ar"
+          ? "اكتب اسم المريض أو رقمه أو هاتفه أو عنوانه في البحث بالأعلى، ثم اختره لعرض ملفه."
+          : "Enter the patient's name, patient number, phone or address in the search above, then select a result to open their file.",
+      );
+      await page.screenshot({
+        path: testInfo.outputPath(`file-search-initial-${width}-${lang}.png`),
+        fullPage: true,
+      });
       const requests: URL[] = [];
       await page.route("**/api/v1/staff/patients?**", async (route) => {
         requests.push(new URL(route.request().url()));
@@ -5494,6 +5601,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.getByRole("tabpanel")).toContainText(f.patient.name);
       await expect(search).toHaveValue(f.patient.name);
       await expect(field.getByRole("listbox")).toHaveCount(0);
+      await expect(guidance).toHaveCount(0);
       expect(f.forbidden).toEqual([]);
       expect(f.posts).toEqual([]);
     });

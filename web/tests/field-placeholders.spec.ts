@@ -276,42 +276,44 @@ for (const lang of ["ar", "en"] as const)
       await expect(name).toHaveCSS("font-size", "16px");
       await name.clear();
       await expect(name).toHaveValue("");
-      for (const key of [
-        "empty-date",
-        "empty-time",
-        "readonly-date",
-        "controlled-date",
+      const emptyTime = page.locator('[name="empty-time"]');
+      await expect(emptyTime).toHaveAttribute("data-native-placeholder", "");
+      await expect(emptyTime).toHaveCSS("color", colors.hint);
+      for (const label of [
+        lang === "ar" ? "تاريخ فارغ" : "Empty date",
+        "Read-only date",
+        "Controlled date",
       ]) {
-        const control = page.locator(`[name="${key}"]`);
-        await expect(control).toHaveAttribute("data-native-placeholder", "");
-        await expect(control).toHaveCSS("color", colors.hint);
-        await expect(control).toHaveCSS("font-weight", "400");
+        const control = page.getByLabel(label, { exact: true });
+        await expect(control).toHaveAttribute(
+          "placeholder",
+          lang === "ar" ? "YYYY/MM/DD" : "DD/MM/YYYY",
+        );
+        await expect(control).toHaveValue("");
       }
-      await expect(page.locator('[name="date"]')).toHaveCSS(
-        "color",
-        colors.value,
+      const date = page.getByLabel(
+        lang === "ar" ? "تاريخ فارغ" : "Empty date",
+        { exact: true },
       );
-      const date = page.locator('[name="empty-date"]');
-      await date.focus();
-      await expect(date).toHaveCSS("color", colors.value);
-      await date.fill("2026-10-29");
+      await date.fill(lang === "ar" ? "2026/10/29" : "29/10/2026");
       await date.blur();
-      await expect(date).not.toHaveAttribute("data-native-placeholder");
       await expect(date).toHaveCSS("color", colors.value);
-      await expect(date).toHaveCSS("font-weight", "600");
       await page
         .locator("#hints")
         .evaluate((form) => (form as HTMLFormElement).reset());
       await expect(date).toHaveValue("");
-      await expect(date).toHaveCSS("color", colors.hint);
-      const controlledDate = page.locator('[name="controlled-date"]');
+      const controlledDate = page.getByLabel("Controlled date", {
+        exact: true,
+      });
       await page.evaluate(() =>
         (window as any).setNativeHintDate("2026-10-29"),
       );
-      await expect(controlledDate).toHaveValue("2026-10-29");
+      await expect(controlledDate).toHaveValue(
+        lang === "ar" ? "2026/10/29" : "29/10/2026",
+      );
       await expect(controlledDate).toHaveCSS("color", colors.value);
       await page.evaluate(() => (window as any).setNativeHintDate(""));
-      await expect(controlledDate).toHaveCSS("color", colors.hint);
+      await expect(controlledDate).toHaveValue("");
     }
   });
 

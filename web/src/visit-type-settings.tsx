@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { ActionButton } from "./action-button";
+import { toggleStateText } from "./toggle-state-text";
 import {
   AdministrationEditorLayout,
   AdministrationStatus,
@@ -296,9 +297,9 @@ export function VisitTypeSettings({
                   onChange={(event) => setFilter(event.target.value)}
                 >
                   <option value="all">{ar ? "كل الأنواع" : "All types"}</option>
-                  <option value="enabled">{ar ? "المفعّلة" : "Enabled"}</option>
+                  <option value="enabled">{ar ? "الفعّالة" : "Enabled"}</option>
                   <option value="disabled">
-                    {ar ? "غير المفعّلة" : "Disabled"}
+                    {ar ? "غير الفعّالة" : "Disabled"}
                   </option>
                 </select>
               </label>
@@ -339,13 +340,7 @@ export function VisitTypeSettings({
                     <AdministrationStatus
                       tone={type.enabled !== false ? "success" : "neutral"}
                     >
-                      {type.enabled !== false
-                        ? ar
-                          ? "مفعّل"
-                          : "Enabled"
-                        : ar
-                          ? "غير مفعّل"
-                          : "Disabled"}
+                      {toggleStateText(ar, type.enabled !== false)}
                     </AdministrationStatus>
                   </span>
                 </button>
@@ -424,7 +419,7 @@ export function VisitTypeSettings({
                         )
                       }
                     />
-                    {ar ? "مفعل" : "Enabled"}
+                    {toggleStateText(ar, current.enabled)}
                   </label>
                   <label className="check system-toggle">
                     <input

@@ -11,18 +11,21 @@ const cases = [
     slotAt: "2026-11-02T10:00:00+02:00",
     arrivedAt: "2026-11-02T00:15:00+02:00",
     expected: "01/11/2026",
+    expectedAr: "2026/11/01",
   },
   {
     id: "legacy-booking",
     bookingStartAt: "2026-11-01T21:00:00+02:00",
     arrivedAt: "2026-11-02T00:15:00+02:00",
     expected: "01/11/2026",
+    expectedAr: "2026/11/01",
   },
   {
     id: "direct",
     slotAt: "2026-10-30T23:50:00+02:00",
     arrivedAt: "2026-10-31T00:15:00+02:00",
     expected: "30/10/2026",
+    expectedAr: "2026/10/30",
   },
   {
     id: "projected",
@@ -30,15 +33,27 @@ const cases = [
     slotAt: "2026-11-02T09:00:00+02:00",
     arrivedAt: "2026-11-02T00:15:00+02:00",
     expected: "01/11/2026",
+    expectedAr: "2026/11/01",
   },
-  { id: "arrival", arrivedAt: "2026-11-01T22:15:00Z", expected: "02/11/2026" },
-  { id: "creation", createdAt: "2026-11-01T22:15:00Z", expected: "02/11/2026" },
+  {
+    id: "arrival",
+    arrivedAt: "2026-11-01T22:15:00Z",
+    expected: "02/11/2026",
+    expectedAr: "2026/11/02",
+  },
+  {
+    id: "creation",
+    createdAt: "2026-11-01T22:15:00Z",
+    expected: "02/11/2026",
+    expectedAr: "2026/11/02",
+  },
   {
     id: "appointment",
     kind: "appointment",
     bookingDay: "2026-11-01",
     startAt: "2026-11-02T09:00:00+02:00",
     expected: "01/11/2026",
+    expectedAr: "2026/11/01",
   },
 ];
 
@@ -87,13 +102,18 @@ test.describe("visit date labels in other browser time zones", () => {
       await page.addScriptTag({ content: script });
       for (const visit of cases) {
         const section = page.locator(`[data-date-case="${visit.id}"]`);
-        await expect(section.locator("output")).toHaveText(visit.expected);
+        await expect(section.locator("output")).toHaveText(
+          lang === "ar" ? visit.expectedAr : visit.expected,
+        );
         await expect(section.getByRole("table")).toHaveAccessibleName(
-          `${lang === "ar" ? "بيانات الزيارة" : "Visit details"} · ${visit.expected}`,
+          `${lang === "ar" ? "بيانات الزيارة" : "Visit details"} · ${lang === "ar" ? visit.expectedAr : visit.expected}`,
         );
       }
       await expect(
-        page.getByRole("heading", { name: "01/11/2026", exact: true }),
+        page.getByRole("heading", {
+          name: lang === "ar" ? "2026/11/01" : "01/11/2026",
+          exact: true,
+        }),
       ).toHaveCount(4);
       await expect(
         page.locator(

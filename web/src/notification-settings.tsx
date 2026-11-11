@@ -1,7 +1,9 @@
+import { NumericDateInput, NumericDateTimeInput } from "./numeric-date-input";
 import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { toggleStateText } from "./toggle-state-text";
 import { ResourceLoadingText } from "./resource-loading-boundary";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, Eye, History, Settings2, Users, Volume2 } from "lucide-react";
@@ -144,7 +146,7 @@ function ChannelSummary({
       {(["bell", "popup", "sound"] as const).map((key) => (
         <span key={key} data-active={channels[key]}>
           {fieldLabels[key][ar ? 0 : 1]}:{" "}
-          {channels[key] ? (ar ? "مفعّل" : "On") : ar ? "متوقف" : "Off"}
+          {toggleStateText(ar, !!channels[key])}
         </span>
       ))}
     </div>
@@ -280,7 +282,7 @@ function NotificationSettingsEditor({
           <AdministrationStatus tone={draft.enabled ? "success" : "warning"}>
             {draft.enabled
               ? ar
-                ? "الإشعارات التلقائية مفعّلة"
+                ? "الإشعارات التلقائية فعّالة"
                 : "Automatic notifications enabled"
               : ar
                 ? "الإشعارات التلقائية متوقفة"
@@ -646,19 +648,15 @@ function GeneralSettings({
               : "Temporary mute — Cairo time"}
           </h3>
           <Control label={ar ? "الكتم حتى" : "Mute until"}>
-            <input
+            <NumericDateTimeInput
               aria-label={ar ? "الكتم حتى" : "Mute until"}
-              type="datetime-local"
-              lang="en"
               value={cairoNotificationInput(draft.mute.until)}
-              onChange={(event) =>
+              onValue={(value) =>
                 setDraft({
                   ...draft,
                   mute: {
                     ...draft.mute,
-                    until: event.target.value
-                      ? timestamp(event.target.value)
-                      : "",
+                    until: value ? timestamp(value) : "",
                   },
                 })
               }
@@ -820,7 +818,7 @@ function RuleFields({
               ? ar
                 ? "الموروث: يلزم حساب متاح لحسابه"
                 : "Inherited: requires an available account"
-              : `${selector.recipient === "accessRole" ? (ar ? "الأساس الموروث" : "Common inherited base") : ar ? "الموروث" : "Inherited"}: ${inherited[key] ? (ar ? "مفعّل" : "On") : ar ? "متوقف" : "Off"}`
+              : `${selector.recipient === "accessRole" ? (ar ? "الأساس الموروث" : "Common inherited base") : ar ? "الموروث" : "Inherited"}: ${toggleStateText(ar, !!inherited[key])}`
           }
         >
           <select
@@ -1714,13 +1712,11 @@ function DecisionHistory({
             </select>
           </Control>
           <Control label={ar ? "من تاريخ — القاهرة" : "From date — Cairo"}>
-            <input
-              type="date"
-              lang="en"
+            <NumericDateInput
               aria-label={ar ? "من تاريخ — القاهرة" : "From date — Cairo"}
               value={from}
-              onChange={(event) => {
-                setFrom(event.target.value);
+              onValue={(value) => {
+                setFrom(value);
                 resetPage();
               }}
             />
@@ -1760,13 +1756,11 @@ function DecisionHistory({
             </select>
           </Control>
           <Control label={ar ? "إلى تاريخ — القاهرة" : "To date — Cairo"}>
-            <input
-              type="date"
-              lang="en"
+            <NumericDateInput
               aria-label={ar ? "إلى تاريخ — القاهرة" : "To date — Cairo"}
               value={to}
-              onChange={(event) => {
-                setTo(event.target.value);
+              onValue={(value) => {
+                setTo(value);
                 resetPage();
               }}
             />

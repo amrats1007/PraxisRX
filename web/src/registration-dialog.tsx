@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
@@ -508,7 +509,7 @@ function RegularRegistrationDialog({
   }, [mode, fields.day, bookingPosition.data?.day]);
   const bookingDescription = (row: Row) =>
     row.bookingDay
-      ? `${row.bookingDay} · ${ar ? "الدور" : "Booking position"} ${row.bookingOrder}`
+      ? `${fileDate(row.bookingDay, lang)} · ${ar ? "الدور" : "Booking position"} ${row.bookingOrder}`
       : date(row.startAt || row.slotAt, lang);
   const queueDay = useResource<Row>(
     !patientOnly &&

@@ -1,4 +1,4 @@
-import { emptyDataText, westernDigits } from "./i18n";
+import { emptyDataText } from "./i18n";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -76,7 +76,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
     ar = lang === "ar";
   const estimatedDob = Boolean(patient.dob && patient.dobEstimated);
   const age = patient.dob ? receptionAge(patient.dob, day(), lang) : "";
-  const birthDate = westernDigits(patient.dob) || "—";
+  const birthDate = fileDate(patient.dob, lang);
   const facts = [
     ["name", t("name"), patient.name],
     [

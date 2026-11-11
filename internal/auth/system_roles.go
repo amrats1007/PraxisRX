@@ -10,14 +10,14 @@ import (
 )
 
 func systemRoleAccounts(ctx context.Context, q core.AccessQueryer, roleID string) ([]roleAccount, error) {
-	rows, err := q.QueryContext(ctx, "SELECT id,name,username FROM users ORDER BY name,id")
+	rows, err := q.QueryContext(ctx, "SELECT id,name,name_en,email,phone,username FROM users ORDER BY name,id")
 	if err != nil {
 		return nil, err
 	}
 	all := []roleAccount{}
 	for rows.Next() {
 		var a roleAccount
-		if err = rows.Scan(&a.ID, &a.Name, &a.Username); err != nil {
+		if err = rows.Scan(&a.ID, &a.Name, &a.NameEn, &a.Email, &a.Phone, &a.Username); err != nil {
 			break
 		}
 		all = append(all, a)

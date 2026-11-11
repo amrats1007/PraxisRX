@@ -10,6 +10,7 @@ import (
 	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/shaping"
+	"github.com/misktech/praxisrx/internal/core"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/text/unicode/bidi"
 	"html"
@@ -45,6 +46,7 @@ type Field struct {
 	LineSpacing float64 `json:"lineSpacing,omitempty"`
 	// Generated medicine markers are drawn, but do not choose clinical direction.
 	directionPrefix string
+	textFormats     []prescriptionTextRange
 }
 type Layout struct {
 	Preprinted        bool               `json:"preprinted,omitempty"`
@@ -160,6 +162,7 @@ type drawnLine struct {
 	Text              string
 	X, Y, Size, Width float64
 	SVGPath, PDFPath  string
+	SVGMarkup         string
 	Top, Bottom       float64
 	PathOffsetY       float64
 	Stroke, Dashed    bool
@@ -210,6 +213,17 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 	if err != nil {
 		return nil, err
 	}
+	styleFaces := map[string]faceMap{f.Font: faces}
+	for _, span := range f.textFormats {
+		name := span.format.Font
+		if name != "" && styleFaces[name] == nil {
+			loaded, err := loadFaces(name)
+			if err != nil {
+				return nil, err
+			}
+			styleFaces[name] = loaded
+		}
+	}
 	for _, r := range text {
 		if r == '\n' || r == '\r' || r == '\t' {
 			continue
@@ -231,13 +245,16 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 	}
 	var lines []drawnLine
 	y := f.Y
-	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	text = normalizedPrintText(text)
+	paragraphOffset := 0
 	for paragraphIndex, paragraph := range strings.Split(text, "\n") {
 		if paragraph == "" {
 			y += f.FontSize*ptPerMM/8 + f.LineSpacing
+			paragraphOffset++
 			continue
 		}
 		rs := []rune(paragraph)
+		paragraphStyled, italicPadding := f.paragraphFormatting(paragraphOffset, paragraphOffset+len(rs))
 		paragraphDir := dir
 		if f.Key == "medicines" || f.Key == "tests" {
 			// A prescription can put an English name above an Arabic dose
@@ -254,20 +271,34 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 		var shaper shaping.HarfbuzzShaper
 		var runs []shaping.Output
 		for _, in := range seg.Split(shaping.Input{Text: rs, RunEnd: len(rs), Direction: paragraphDir, Size: fixed.Int26_6(f.FontSize * 64)}, faces) {
-			runs = append(runs, shaper.Shape(in))
+			for _, part := range formattedShapingInputs(in, f, paragraphOffset, styleFaces) {
+				runs = append(runs, shaper.Shape(part))
+			}
 		}
 		var wrap shaping.LineWrapper
-		wrapped, _ := wrap.WrapParagraphF(shaping.WrapConfig{Direction: paragraphDir, BreakPolicy: shaping.WhenNecessary}, fixed.Int26_6((f.Width-1)*ptPerMM*64), rs, shaping.NewSliceIterator(runs))
+		if f.Width-1-2*italicPadding <= 0 {
+			return nil, fmt.Errorf("formatted text cannot fit field")
+		}
+		wrapped, _ := wrap.WrapParagraphF(shaping.WrapConfig{Direction: paragraphDir, BreakPolicy: shaping.WhenNecessary}, fixed.Int26_6((f.Width-1-2*italicPadding)*ptPerMM*64), rs, shaping.NewSliceIterator(runs))
 		for _, line := range wrapped {
 			start, end := len(rs), 0
 			ascent, descent, width := 0.0, 0.0, 0.0
+			lineSize := 0.0
+			lineStyled := false
+			boldPadding := 0.0
 			for _, r := range line {
 				start = min(start, r.Runes.Offset)
 				end = max(end, r.Runes.Offset+r.Runes.Count)
 				ascent = max(ascent, float64(r.LineBounds.Ascent)/64)
 				descent = min(descent, float64(r.LineBounds.Descent)/64)
 				width += float64(r.Advance) / 64
-				if measureInk {
+				lineSize = max(lineSize, float64(r.Size)/64)
+				style := f.formatAt(paragraphOffset + r.Runes.Offset)
+				lineStyled = lineStyled || style != (core.PrescriptionTextFormat{})
+				if style.Bold {
+					boldPadding = max(boldPadding, float64(r.Size)/64*.0125)
+				}
+				if measureInk || paragraphStyled {
 					// Flow allocates its own line boxes. Arabic marks can extend
 					// beyond a font's nominal ascent/descent, so include the same
 					// offset outline points that the strict drawing check uses.
@@ -286,22 +317,27 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 					}
 				}
 			}
-			h := (ascent - descent + f.FontSize*.12) / ptPerMM
+			ascent += boldPadding
+			descent -= boldPadding
+			h := (ascent - descent + lineSize*.12) / ptPerMM
 			if y+h > f.Y+f.Height+.0001 {
 				return nil, fmt.Errorf("field %s overflows; increase its height", f.ID)
 			}
-			x := f.X + .5
+			x := f.X + .5 + italicPadding
 			if f.Alignment == "right" {
-				x = f.X + f.Width - .5 - width/ptPerMM
+				x = f.X + f.Width - .5 - italicPadding - width/ptPerMM
 			} else if f.Alignment == "center" {
 				x = f.X + (f.Width-width/ptPerMM)/2
 			}
 			baseline := y + ascent/ptPerMM
-			d := drawnLine{Text: string(rs[start:end]), X: x, Y: baseline, Size: f.FontSize, Width: width, Top: y, Bottom: y + h}
+			d := drawnLine{Text: string(rs[start:end]), X: x, Y: baseline, Size: lineSize, Width: width, Top: y, Bottom: y + h}
 			sort.SliceStable(line, func(i, j int) bool { return line[i].VisualIndex < line[j].VisualIndex })
-			var svg, pdf strings.Builder
+			var combinedSVG, combinedPDF, styledSVG, backgroundSVG, backgroundPDF strings.Builder
 			dot := x
 			for _, r := range line {
+				var svg, pdf strings.Builder
+				runX := dot
+				style := f.formatAt(paragraphOffset + r.Runes.Offset)
 				for _, g := range r.Glyphs {
 					outline, ok := r.Face.GlyphData(g.GlyphID).(font.GlyphOutline)
 					if !ok && g.Width != 0 {
@@ -316,6 +352,9 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 						coords := make([][2]float64, len(a))
 						for i, p := range a {
 							coords[i] = [2]float64{gx + float64(r.FromFontUnit(p.X))/64/ptPerMM, gy - float64(r.FromFontUnit(p.Y))/64/ptPerMM}
+							if style.Italic {
+								coords[i][0] += (baseline - coords[i][1]) * .2
+							}
 							if coords[i][0] < f.X-.001 || coords[i][0] > f.X+f.Width+.001 || coords[i][1] < f.Y-.001 || coords[i][1] > f.Y+f.Height+.001 {
 								return nil, fmt.Errorf("glyph outside field %s", f.ID)
 							}
@@ -347,13 +386,24 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 					}
 					if started {
 						svg.WriteString("Z ")
-						pdf.WriteString("h f\n")
+						if style.Bold {
+							pdf.WriteString("h B\n")
+						} else {
+							pdf.WriteString("h f\n")
+						}
 					}
 					dot += float64(g.Advance) / 64 / ptPerMM
 				}
+				combinedSVG.WriteString(svg.String())
+				if lineStyled {
+					writeFormattedRun(&backgroundSVG, &backgroundPDF, &styledSVG, &combinedPDF, svg.String(), pdf.String(), style, runX, y, baseline, y+h, dot-runX, float64(r.Size)/64, paperHeight)
+				} else {
+					combinedPDF.WriteString(pdf.String())
+				}
 			}
-			d.SVGPath = svg.String()
-			d.PDFPath = pdf.String()
+			d.SVGPath = combinedSVG.String()
+			d.PDFPath = backgroundPDF.String() + combinedPDF.String()
+			d.SVGMarkup = backgroundSVG.String() + styledSVG.String()
 			if budget != nil {
 				if err := budget.addLine(d); err != nil {
 					return nil, err
@@ -362,6 +412,7 @@ func shapeFieldScene(f Field, text string, paperHeight float64, budget *flowBudg
 			lines = append(lines, d)
 			y += h + f.LineSpacing
 		}
+		paragraphOffset += len(rs) + 1
 	}
 	return lines, nil
 }
@@ -392,8 +443,21 @@ func renderWithTests(l Layout, values map[string]string, tests *prescriptionTest
 		}
 		var ls []drawnLine
 		var err error
-		if f.Key == "medicines" && l.PrescriptionStyle != nil && len(medicines) > 0 && medicines[0] != nil {
-			ls, err = shapeMedicines(f, *l.PrescriptionStyle, medicines[0], l.HeightMm)
+		if f.Key == "medicines" && len(medicines) > 0 && medicines[0] != nil && (l.PrescriptionStyle != nil || hasMedicineTextFormatting(medicines[0])) {
+			style := PrescriptionStyle{}
+			items := medicines[0]
+			if l.PrescriptionStyle != nil {
+				style = *l.PrescriptionStyle
+			} else {
+				style.MedicineSpacing = f.LineSpacing
+				// Legacy fields used one newline per medicine and did not apply
+				// item row overrides. Text formatting must preserve that layout.
+				items = append([]PrescriptionMedicine(nil), items...)
+				for i := range items {
+					items[i].RowLayout = ""
+				}
+			}
+			ls, err = shapeMedicines(f, style, items, l.HeightMm)
 		} else if f.Key == "tests" && l.testsStyle() != nil && tests != nil {
 			rows, shapeErr := shapeTestRows(f, *l.testsStyle(), *tests, l.HeightMm, nil)
 			err = shapeErr
@@ -446,6 +510,10 @@ func writeSVGLine(svg *strings.Builder, line drawnLine) {
 	transform := ""
 	if line.PathOffsetY != 0 {
 		transform = fmt.Sprintf(` transform="translate(0 %g)"`, line.PathOffsetY)
+	}
+	if line.SVGMarkup != "" {
+		fmt.Fprintf(svg, `<g aria-label="%s"%s>%s</g>`, html.EscapeString(line.Text), transform, line.SVGMarkup)
+		return
 	}
 	fmt.Fprintf(svg, `<path aria-label="%s" d="%s"%s/>`, html.EscapeString(line.Text), line.SVGPath, transform)
 }

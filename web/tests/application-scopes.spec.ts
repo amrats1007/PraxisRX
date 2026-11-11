@@ -338,7 +338,14 @@ for (const scenario of [
     });
     fixture.setLevels({ "backups-cloud": 2, "backups-local": 5 });
     await page.goto("/staff/admin/backups-cloud");
-    await expect(page.getByLabel("Endpoint", { exact: true })).toBeVisible();
+    await page
+      .locator('input[name="endpoint"]')
+      .waitFor({ state: "visible", timeout: 15000 });
+    await expect(
+      page.getByLabel(ar ? "نقطة النهاية (Endpoint)" : "Endpoint", {
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect.soft(save).toBeDisabled();
     fixture.setLevels({ "backups-cloud": 3 });
     await page.reload();
@@ -384,6 +391,9 @@ for (const scenario of [
     });
     fixture.setLevels({ "backups-cloud": 2, "backups-local": 5 });
     await page.goto("/staff/admin/backups-cloud");
+    await page
+      .locator('input[name="endpoint"]')
+      .waitFor({ state: "visible", timeout: 15000 });
     await expect(
       page.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
     ).toBeDisabled();
@@ -397,10 +407,11 @@ for (const scenario of [
     ).toBeEnabled();
     fixture.setLevels({ "backups-cloud": 3 });
     await page.reload();
-    await expect(page.getByLabel("Endpoint", { exact: true })).toHaveValue(
-      "https://synthetic.example.test",
-      { timeout: 15000 },
-    );
+    await expect(
+      page.getByLabel(ar ? "نقطة النهاية (Endpoint)" : "Endpoint", {
+        exact: true,
+      }),
+    ).toHaveValue("https://synthetic.example.test", { timeout: 15000 });
     await expect(
       page.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
     ).toBeEnabled();

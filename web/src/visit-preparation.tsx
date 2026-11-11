@@ -187,7 +187,7 @@ export function VisitPreparation({
                 if (!sourceSettings.ready || !sources.includes(v.source))
                   throw new Error(
                     ar
-                      ? "اختر مصدرًا مفعّلًا أو احتفظ بالمصدر المسجل للزيارة."
+                      ? "اختر مصدرًا فعّالًا أو احتفظ بالمصدر المسجل للزيارة."
                       : "Select an enabled source or retain the visit's recorded source.",
                   );
                 return {

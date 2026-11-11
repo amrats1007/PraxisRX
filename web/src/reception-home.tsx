@@ -36,15 +36,15 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
   );
   const day = useResource<ReceptionDay>(
     canReadDay && !receptionAccessPending
-      ? "/staff/reception/day?status=waiting&sort=queue&limit=4"
+      ? "/staff/reception/day?status=waiting&sort=queue&limit=200"
       : null,
-    "page",
+    "all",
   );
   useReceptionDayRefresh(day.data, day.reload);
   const bookingDay = useReceptionToday(day.data);
   const snapshot = day.data;
   const waiting =
-    snapshot?.rows.filter((row) => row.status === "waiting").slice(0, 4) || [];
+    snapshot?.rows.filter((row) => row.status === "waiting") || [];
   const rooms = snapshot?.rooms || (snapshot?.room ? [snapshot.room] : []);
   const visitType = (id: string) => {
     const type = (clinic.visitTypes || []).find((item: Row) => item.id === id);

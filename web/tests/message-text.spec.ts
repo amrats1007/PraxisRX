@@ -79,7 +79,9 @@ async function fixture(page: Page, lang: "ar" | "en") {
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} preview handles empty and non-JSON error responses without exposing parser errors`, async ({ page }) => {
+  test(`${lang} preview handles empty and non-JSON error responses without exposing parser errors`, async ({
+    page,
+  }) => {
     await fixture(page, lang);
     await page.route("**/api/v1/preview-response/**", async (route) => {
       const kind = route.request().url().split("/").at(-1);
@@ -87,16 +89,30 @@ for (const lang of ["ar", "en"] as const) {
         status: kind === "empty" ? 500 : 502,
         contentType: kind === "html" ? "text/html" : "application/json",
         headers: { "X-Request-ID": requestId },
-        body: kind === "empty" ? "" : kind === "html" ? "<h1>Temporary proxy failure</h1>" : "null",
+        body:
+          kind === "empty"
+            ? ""
+            : kind === "html"
+              ? "<h1>Temporary proxy failure</h1>"
+              : "null",
       });
     });
     const outcomes = await page.evaluate(async () => {
       const results = [];
       for (const kind of ["empty", "html", "null"]) {
-        try { await (window as any).messageAPI.preview("/preview-response/" + kind, {}); }
-        catch (error) {
+        try {
+          await (window as any).messageAPI.preview(
+            "/preview-response/" + kind,
+            {},
+          );
+        } catch (error) {
           const actual = error as any;
-          results.push({ code: actual.code, message: actual.message, httpStatus: actual.httpStatus, requestId: actual.requestId });
+          results.push({
+            code: actual.code,
+            message: actual.message,
+            httpStatus: actual.httpStatus,
+            requestId: actual.requestId,
+          });
         }
       }
       return results;
@@ -105,26 +121,37 @@ for (const lang of ["ar", "en"] as const) {
     for (const [index, outcome] of outcomes.entries()) {
       expect(outcome).toEqual({
         code: "preview_failed",
-        message: lang === "ar" ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة." : "Could not prepare the print preview. Check the connection and try again.",
+        message:
+          lang === "ar"
+            ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة."
+            : "Could not prepare the print preview. Check the connection and try again.",
         httpStatus: index === 0 ? 500 : 502,
         requestId,
       });
     }
   });
 
-  test(`${lang} preview reports interrupted connections with a readable localized error`, async ({ page }) => {
+  test(`${lang} preview reports interrupted connections with a readable localized error`, async ({
+    page,
+  }) => {
     await fixture(page, lang);
-    await page.route("**/api/v1/preview-connection", (route) => route.abort("connectionfailed"));
+    await page.route("**/api/v1/preview-connection", (route) =>
+      route.abort("connectionfailed"),
+    );
     const outcome = await page.evaluate(async () => {
-      try { await (window as any).messageAPI.preview("/preview-connection", {}); }
-      catch (error) {
+      try {
+        await (window as any).messageAPI.preview("/preview-connection", {});
+      } catch (error) {
         const actual = error as any;
         return { code: actual.code, message: actual.message };
       }
     });
     expect(outcome).toEqual({
       code: "disconnected",
-      message: lang === "ar" ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة." : "Could not prepare the print preview. Check the connection and try again.",
+      message:
+        lang === "ar"
+          ? "تعذر تجهيز معاينة الطباعة. تحقق من الاتصال ثم أعد المحاولة."
+          : "Could not prepare the print preview. Check the connection and try again.",
     });
   });
 
@@ -234,9 +261,10 @@ for (const lang of ["ar", "en"] as const) {
       .fill("Synthetic-password-123");
     await page.locator('#login button[type="submit"]').click();
     const notifications = page.locator('#notifications [role="alert"]');
-    await expect(notifications.last()).toHaveText(
+    await expect(page.locator("#login").getByRole("alert")).toHaveText(
       messages[lang].invalid_credentials,
     );
+    await expect(notifications).toHaveCount(0);
     for (const [button, code] of [
       ["Submit fixture", "forbidden"],
       ["Action fixture", "conflict"],
@@ -246,7 +274,7 @@ for (const lang of ["ar", "en"] as const) {
       await page.getByRole("button", { name: button, exact: true }).click();
       await expect(notifications.last()).toHaveText(messages[lang][code]);
     }
-    await expect(notifications).toHaveCount(5);
+    await expect(notifications).toHaveCount(4);
     await expect(page.locator("body")).not.toContainText(requestId);
   });
 }

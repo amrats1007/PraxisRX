@@ -307,7 +307,7 @@ test("preview shows all effective rules and permitted booking details without ch
 }) => {
   const f = await fixture(page),
     preview = page.locator(".clinic-holiday-preview");
-  await preview.getByLabel("Preview date", { exact: true }).fill("2027-03-10");
+  await preview.getByLabel("Preview date", { exact: true }).fill("10/03/2027");
   await expect(preview).toContainText("أجازة العيد");
   await expect(preview).toContainText("إغلاق أسبوعي");
   await expect(preview.locator(".holiday-preview-rule")).toHaveCount(7);
@@ -343,7 +343,7 @@ test("settings-only preview omits affected patients and explains the workday fal
     workday: false,
   });
   const preview = page.locator(".clinic-holiday-preview");
-  await preview.getByLabel("Preview date", { exact: true }).fill("2027-03-10");
+  await preview.getByLabel("Preview date", { exact: true }).fill("10/03/2027");
   await expect(preview).toContainText("calendar day");
   await expect(preview).not.toContainText("Existing Synthetic");
   await expect(preview).not.toContainText("Affected bookings: 1");
@@ -361,8 +361,8 @@ test("date range and weekly holiday forms retain stable IDs and use independent 
   let added = editor.locator(".clinic-holiday-entry").last();
   await added.getByLabel("Holiday name", { exact: true }).fill("Range holiday");
   await added.getByLabel("Holiday type", { exact: true }).selectOption("range");
-  await added.getByLabel("Start date", { exact: true }).fill("2027-03-11");
-  await added.getByLabel("End date", { exact: true }).fill("2027-03-13");
+  await added.getByLabel("Start date", { exact: true }).fill("11/03/2027");
+  await added.getByLabel("End date", { exact: true }).fill("13/03/2027");
   await added
     .getByLabel("Customize this holiday's rules", { exact: true })
     .check();

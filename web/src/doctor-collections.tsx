@@ -1,3 +1,4 @@
+import { NumericDateInput } from "./numeric-date-input";
 import { displayLocale } from "./i18n";
 import { emptyDataText } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
@@ -439,26 +440,22 @@ export function DoctorCollections({
         >
           <label>
             {text("من", "From")}
-            <input
-              type="date"
-              lang="en"
+            <NumericDateInput
               aria-label={text("من", "From")}
               value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
+              onValue={(value) => {
+                setFrom(value);
                 setPreset("custom");
               }}
             />
           </label>
           <label>
             {text("إلى", "To")}
-            <input
-              type="date"
-              lang="en"
+            <NumericDateInput
               aria-label={text("إلى", "To")}
               value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
+              onValue={(value) => {
+                setTo(value);
                 setPreset("custom");
               }}
             />

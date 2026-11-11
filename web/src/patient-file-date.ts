@@ -1,4 +1,5 @@
-export function fileDate(value: string) {
+import { numericDate } from "./clinic-date";
+export function fileDate(value: string, lang = "en") {
   if (!value || Number.isNaN(new Date(value).getTime())) return "—";
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Cairo",
@@ -7,10 +8,10 @@ export function fileDate(value: string) {
     year: "numeric",
   }).formatToParts(new Date(value));
   const part = (name: string) => parts.find((p) => p.type === name)?.value;
-  return `${part("day")}/${part("month")}/${part("year")}`;
+  return numericDate(`${part("year")}-${part("month")}-${part("day")}`, lang);
 }
 export function fileDateTime(value: string, lang: string) {
-  const date = fileDate(value);
+  const date = fileDate(value, lang);
   if (date === "—") return date;
   return `${date} ${fileTime(value, lang)}`;
 }

@@ -328,7 +328,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await en.fill("Complete blood count — retained clinic label");
     await page
-      .getByRole("checkbox", { name: ar ? "مفعّل" : "Enabled", exact: true })
+      .getByRole("checkbox", { name: ar ? "فعّال" : "Enabled", exact: true })
       .uncheck();
     expect(f.writes).toEqual([]);
     await action(page, ar ? "حفظ" : "Save").click();

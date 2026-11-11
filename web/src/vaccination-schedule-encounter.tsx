@@ -208,7 +208,7 @@ export function VaccinationScheduleEncounter({
           {!entries.length ? (
             <p data-empty-state="true" className="muted">
               {ar
-                ? "لا توجد جرعات مفعّلة في جدول التطعيمات. أضفها من تطبيق جدول التطعيمات بالإدارة."
+                ? "لا توجد جرعات فعّالة في جدول التطعيمات. أضفها من تطبيق جدول التطعيمات بالإدارة."
                 : "No enabled schedule doses. Add them in the administration Vaccination schedule application."}
             </p>
           ) : (
@@ -263,7 +263,9 @@ export function VaccinationScheduleEncounter({
                         {vaccinationAgeLabel(entry, ar)}
                       </td>
                       <td data-label={labels[6]}>
-                        <bdi dir="ltr">{fileDate(entry.targetDate) || "—"}</bdi>
+                        <bdi dir="ltr">
+                          {fileDate(entry.targetDate, lang) || "—"}
+                        </bdi>
                       </td>
                       {showStatus && (
                         <td data-label={statusLabel}>

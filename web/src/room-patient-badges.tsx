@@ -1,3 +1,4 @@
+import { numericDate } from "./clinic-date";
 import {
   AlertTriangle,
   CalendarDays,
@@ -61,13 +62,8 @@ export function roomPatientDetailBadges(visit: Row, lang: Lang) {
       {validDOB ? (
         <>
           {estimated ? "≈ " : ""}
-          <time dateTime={dob}>
-            {new Intl.DateTimeFormat(displayLocale(lang), {
-              year: "numeric",
-              month: "2-digit",
-              day: "2-digit",
-              timeZone: "UTC",
-            }).format(birthDate)}
+          <time dateTime={dob} dir="ltr">
+            {numericDate(dob, lang)}
           </time>
         </>
       ) : (

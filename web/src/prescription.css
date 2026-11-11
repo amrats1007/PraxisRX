@@ -203,6 +203,64 @@
   min-height: 28px;
   padding: 4px;
 }
+.prescription-medicine-formatting {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: var(--font-size-small);
+}
+.prescription-medicine-formatting > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 2px 0;
+  color: var(--teal);
+  cursor: pointer;
+}
+.prescription-medicine-formatting[open] > summary {
+  margin-bottom: 6px;
+}
+.prescription-format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.prescription-format-toolbar > label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+.prescription-format-toolbar select {
+  min-height: 30px;
+  max-width: 100%;
+  padding: 2px 6px;
+  font-size: inherit;
+}
+.prescription-format-target,
+.prescription-format-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+.prescription-format-target {
+  flex-basis: 100%;
+}
+.prescription-format-toolbar button {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: inherit;
+}
+.prescription-format-toolbar button[aria-pressed="true"] {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-soft);
+}
 .prescription-paper {
   position: relative;
   background: white;

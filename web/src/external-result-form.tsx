@@ -478,7 +478,7 @@ export function ExternalResultDetailsCard({
           <span>
             {ar ? "تاريخ الفحص: " : "Test date: "}
             <bdi dir="ltr">
-              {result.testDate ? fileDate(result.testDate) : "—"}
+              {result.testDate ? fileDate(result.testDate, lang) : "—"}
             </bdi>
           </span>
           <span>

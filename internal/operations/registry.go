@@ -389,7 +389,10 @@ func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
 	}
 	s.command(w, r, "patient.merge", id, payload, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
-		if id == in.TargetID || !req(in.Reason) {
+		if id == in.TargetID {
+			return nil, core.E("merge_same_file", 400)
+		}
+		if !req(in.Reason) {
 			return nil, core.E("invalid_input", 400)
 		}
 		if err := core.Version(tx, ctx, "patients", id, in.Version); err != nil {

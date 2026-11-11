@@ -195,7 +195,7 @@ for (const lang of ["ar", "en"])
       }
       await page
         .getByLabel(ar ? "من" : "From", { exact: true })
-        .fill("2026-10-30");
+        .fill(ar ? "2026/10/30" : "30/10/2026");
       await expect(page.getByRole("alert")).toBeVisible();
       await expect(
         page.getByRole("button", {
@@ -206,7 +206,7 @@ for (const lang of ["ar", "en"])
       expect(f.requests).toHaveLength(previous);
       await page
         .getByLabel(ar ? "من" : "From", { exact: true })
-        .fill("2026-10-01");
+        .fill(ar ? "2026/10/01" : "01/10/2026");
       await page
         .getByRole("button", {
           name: ar ? "عرض النتائج" : "Apply period",

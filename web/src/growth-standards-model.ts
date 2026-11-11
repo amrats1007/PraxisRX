@@ -305,7 +305,7 @@ export function growthStandardsError(
     )
   )
     return error(
-      "اختر مرجعًا افتراضيًا رسميًا أو مرجعًا مخصصًا موجودًا ومفعّلًا.",
+      "اختر مرجعًا افتراضيًا رسميًا أو مرجعًا مخصصًا موجودًا وفعّالًا.",
       "The default reference must be official or an existing enabled custom reference.",
     );
   return "";

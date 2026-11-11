@@ -2,6 +2,7 @@ import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { toggleStateText } from "./toggle-state-text";
 import {
   AdministrationEditorLayout,
   AdministrationSummary,
@@ -229,7 +230,7 @@ export function ExaminationSettings({
       {!medicalHistory && !vaccinationMode && (
         <p className="muted">
           {ar
-            ? "حدّد البنود التي يجيب عنها الطبيب أثناء الكشف. تظهر البنود المفعّلة بالترتيب التالي، وتحتفظ الزيارات المحفوظة ببنودها الأصلية."
+            ? "حدّد البنود التي يجيب عنها الطبيب أثناء الكشف. تظهر البنود الفعّالة بالترتيب التالي، وتحتفظ الزيارات المحفوظة ببنودها الأصلية."
             : "Configure the fields physicians complete during examination. Enabled fields appear in this order; saved visits retain their original definitions."}
         </p>
       )}
@@ -244,7 +245,7 @@ export function ExaminationSettings({
         </span>
         <span>
           <strong>{fields.filter((item) => item.enabled).length}</strong>{" "}
-          {ar ? "مفعّلة" : "enabled"}
+          {ar ? "فعّالة" : "enabled"}
         </span>
         <span>
           <strong>{fields.filter((item) => item.required).length}</strong>{" "}
@@ -280,7 +281,7 @@ export function ExaminationSettings({
                     </span>
                     <small>
                       {types[f.type]?.[ar ? 0 : 1]}
-                      {!f.enabled ? (ar ? " · غير مفعّل" : " · Disabled") : ""}
+                      {!f.enabled ? (ar ? " · غير فعّال" : " · Disabled") : ""}
                     </small>
                   </button>
                   <div className="examination-field-order">
@@ -342,13 +343,7 @@ export function ExaminationSettings({
                   <AdministrationStatus
                     tone={field.enabled ? "success" : "neutral"}
                   >
-                    {field.enabled
-                      ? ar
-                        ? "مفعّل"
-                        : "Enabled"
-                      : ar
-                        ? "غير مفعّل"
-                        : "Disabled"}
+                    {toggleStateText(ar, !!field.enabled)}
                   </AdministrationStatus>
                 }
               >
@@ -442,7 +437,7 @@ export function ExaminationSettings({
                 <div className="examination-definition-flags">
                   {[
                     ["required", ar ? "مطلوب" : "Required"],
-                    ["enabled", ar ? "مفعّل" : "Enabled"],
+                    ["enabled", toggleStateText(ar, !!field.enabled)],
                   ].map(([key, label]) => (
                     <label className="check system-toggle" key={key}>
                       <input

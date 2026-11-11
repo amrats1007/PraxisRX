@@ -1,7 +1,7 @@
+import { fileDateTime } from "./patient-file-date";
 import { useState } from "react";
 import { api, ApiError, type Row } from "./api";
 import { hasOperation } from "./permissions";
-import { displayLocale } from "./i18n";
 import { Card, CommandForm, Field, useApp } from "./ui";
 import {
   AdministrationSection,
@@ -66,10 +66,10 @@ export function ClinicWorkdaySettings({
         <AdministrationStatus tone={stored ? "success" : "warning"}>
           {stored
             ? ar
-              ? "موعد الإغلاق مفعّل"
+              ? "موعد الإغلاق فعّال"
               : "Closure time active"
             : ar
-              ? "موعد الإغلاق غير مفعّل"
+              ? "موعد الإغلاق غير فعّال"
               : "Closure time inactive"}
         </AdministrationStatus>
         {snapshot && (
@@ -206,12 +206,5 @@ function validDefinition(value: WorkdayDefinition) {
 function cairoDateTime(value: string, lang: string) {
   const time = new Date(value);
   if (!Number.isFinite(time.getTime())) return "—";
-  return new Intl.DateTimeFormat(displayLocale(lang === "ar" ? "ar" : "en"), {
-    timeZone: "Africa/Cairo",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(time);
+  return fileDateTime(value, lang);
 }

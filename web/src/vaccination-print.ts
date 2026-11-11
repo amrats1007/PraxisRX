@@ -85,7 +85,7 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
               : "",
             location === "outside"
               ? ""
-              : `${text("تاريخ الإعطاء", "Given on")}: ${typeof administered === "string" ? fileDate(administered) : "—"}`,
+              : `${text("تاريخ الإعطاء", "Given on")}: ${typeof administered === "string" ? fileDate(administered, ar ? "ar" : "en") : "—"}`,
             product ? `${text("النوع", "Product")}: ${product}` : "",
             lot ? `${text("التشغيلة", "Lot")}: ${lot}` : "",
           ]
@@ -98,7 +98,7 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
       <td>${escape(entry[ar ? "doseAr" : "doseEn"] || entry.doseAr || entry.doseEn)}</td>
       <td class="notes">${escape(entry.notes || "—")}</td>
       <td>${escape(vaccinationAgeLabel(entry, ar, true))}</td>
-      <td class="target-date"><bdi dir="ltr">${escape(fileDate(entry.targetDate))}</bdi></td>
+      <td class="target-date"><bdi dir="ltr">${escape(fileDate(entry.targetDate, ar ? "ar" : "en"))}</bdi></td>
       <td data-column="location">${escape(vaccinationLocationLabel(entry.record, ar))}</td>
       <td>${administration}</td>
     </tr>`;
@@ -119,10 +119,10 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
   </style></head><body><main class="paper"><header><div class="clinic">${escape(clinicName || "PraxisRX")}</div><h1>${escape(title)}</h1><div class="patient">
     <p><strong>${text("المريض", "Patient")}:</strong> ${escape(patientName)}</p>
     ${patientNumber ? `<p><strong>${text("رقم الملف", "Record number")}:</strong> <bdi>${escape(patientNumber)}</bdi></p>` : ""}
-    <p><strong>${text("تاريخ الميلاد", "Birth date")}:</strong> <bdi dir="ltr">${escape(fileDate(birthDate))}</bdi></p>
+    <p><strong>${text("تاريخ الميلاد", "Birth date")}:</strong> <bdi dir="ltr">${escape(fileDate(birthDate, ar ? "ar" : "en"))}</bdi></p>
   </div></header>${ageUnavailable ? `<p class="notice">${text("تعذّر تحديد مواعيد التطعيمات؛ راجع تاريخ ميلاد المريض.", "Vaccination dates could not be determined; review the patient's birth date.")}</p>` : ""}
   <table><colgroup><col style="width:16%"><col style="width:10%"><col style="width:18%"><col style="width:10%"><col style="width:14%"><col style="width:12%"><col style="width:20%"></colgroup><thead><tr>${heads.map((head) => `<th scope="col">${escape(head)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
-  <footer>${text("تاريخ الطباعة", "Printed on")}: <bdi dir="ltr">${escape(fileDate(today))}</bdi></footer></main></body></html>`;
+  <footer>${text("تاريخ الطباعة", "Printed on")}: <bdi dir="ltr">${escape(fileDate(today, ar ? "ar" : "en"))}</bdi></footer></main></body></html>`;
   try {
     popup.opener = null;
     popup.document.open();

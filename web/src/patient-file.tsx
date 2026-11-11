@@ -1,7 +1,13 @@
 import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, FileText, Stethoscope, UserRound } from "lucide-react";
+import {
+  CalendarDays,
+  FileText,
+  FolderSearch,
+  Stethoscope,
+  UserRound,
+} from "lucide-react";
 import { ApplicationScope } from "./application-access";
 import { type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
@@ -267,6 +273,31 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
             )}
           </div>
         </header>
+        {!selection && (
+          <div className="file-search-empty">
+            <span className="file-search-empty-icon" aria-hidden="true">
+              <FolderSearch size={32} />
+            </span>
+            <h2>
+              {c.registryRead
+                ? ar
+                  ? "ابحث عن ملف مريض"
+                  : "Find a patient file"
+                : ar
+                  ? "افتح ملف المريض"
+                  : "Open a patient file"}
+            </h2>
+            <p>
+              {c.registryRead
+                ? ar
+                  ? "اكتب اسم المريض أو رقمه أو هاتفه أو عنوانه في البحث بالأعلى، ثم اختره لعرض ملفه."
+                  : "Enter the patient's name, patient number, phone or address in the search above, then select a result to open their file."
+                : ar
+                  ? "أدخل معرّف المريض المعروف بالأعلى، ثم افتح أقسام الملف المتاحة لحسابك."
+                  : "Enter the known patient identifier above, then open the file sections available to your account."}
+            </p>
+          </div>
+        )}
         {selection && !patientReady && <State resource={patient}>{null}</State>}
         {selection && patientReady && (
           <div

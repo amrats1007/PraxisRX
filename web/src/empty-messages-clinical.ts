@@ -76,27 +76,27 @@ export const clinicalEmptyMessages = {
     "The chronic condition list is empty.",
   ],
   clinicalHistoryFieldsUnavailable: [
-    "لا توجد بنود مفعّلة للتاريخ المرضي.",
+    "لا توجد بنود فعّالة للتاريخ المرضي.",
     "No medical history fields are enabled.",
   ],
   clinicalExaminationFieldsUnavailable: [
-    "لا توجد بنود مفعّلة للفحص الطبي.",
+    "لا توجد بنود فعّالة للفحص الطبي.",
     "No medical examination fields are enabled.",
   ],
   clinicalVaccinationAdministrationFieldsUnavailable: [
-    "لا توجد بنود مفعّلة لتسجيل التطعيم.",
+    "لا توجد بنود فعّالة لتسجيل التطعيم.",
     "No vaccination recording fields are enabled.",
   ],
   clinicalVaccinationRecommendationFieldsUnavailable: [
-    "لا توجد بنود مفعّلة للتطعيم القادم.",
+    "لا توجد بنود فعّالة للتطعيم القادم.",
     "No next vaccination fields are enabled.",
   ],
   clinicalDiagnosisCatalogue: [
-    "لا توجد تشخيصات مفعّلة في قائمة التشخيصات.",
+    "لا توجد تشخيصات فعّالة في قائمة التشخيصات.",
     "No diagnoses are enabled in the diagnosis catalogue.",
   ],
   clinicalMedicationCatalogue: [
-    "لا توجد أدوية مفعّلة في قائمة الأدوية.",
+    "لا توجد أدوية فعّالة في قائمة الأدوية.",
     "No medicines are enabled in the medicine catalogue.",
   ],
   clinicalMedicineDoses: [

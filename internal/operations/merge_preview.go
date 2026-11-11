@@ -16,7 +16,10 @@ func mergeClaimed(a core.Actor) bool {
 
 // One coherent snapshot; original ownership is projected, never rewritten.
 func mergeReview(ctx context.Context, q queryer, source, target string) (map[string]any, error) {
-	if source == target || !req(target) {
+	if source == target {
+		return nil, core.E("merge_same_file", 400)
+	}
+	if !req(target) {
 		return nil, core.E("invalid_input", 400)
 	}
 	for _, id := range []string{source, target} {

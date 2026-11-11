@@ -13,6 +13,8 @@ import { RoomPatientBadges } from "./room-patient-badges";
 import { receptionAge } from "./reception-model";
 import { ReceptionPill } from "./reception-record";
 import { useApp } from "./ui";
+import { ReceptionPagination } from "./reception-pagination";
+import { useHomeListPage } from "./home-list-page";
 
 type Workspace = "reception" | "doctor";
 
@@ -137,7 +139,8 @@ export function HomeWaitingPreview({
     return count ? minutes.format(count) : ar ? "الآن" : "Just now";
   };
   const allWaiting = rows.filter((row) => row.status === "waiting");
-  const waiting = workspace === "doctor" ? allWaiting : allWaiting.slice(0, 4);
+  const pagination = useHomeListPage(allWaiting, day);
+  const waiting = pagination.rows;
   const titleId = `${workspace}-home-waiting-title`;
   return (
     <section
@@ -220,6 +223,7 @@ export function HomeWaitingPreview({
           </p>
         </div>
       )}
+      {pagination.paginated && <ReceptionPagination {...pagination} />}
       {workspace === "reception" && (
         <button
           className="reception-home-desk-link"

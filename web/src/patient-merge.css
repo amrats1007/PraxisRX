@@ -60,21 +60,6 @@
   border: 0;
   background: transparent;
 }
-.merge-selected-file {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  margin-top: 10px;
-  border-radius: var(--radius-control);
-  background: var(--teal-soft);
-  font-size: var(--font-size-label);
-  line-height: 1.5;
-}
-.merge-selected-file > span {
-  color: var(--muted);
-}
 .patient-merge .merge-card {
   min-width: 0;
   padding: 12px;
@@ -96,7 +81,7 @@
 }
 .patient-merge .merge-comparison-table {
   width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
   margin: 0;
   min-width: 520px;
@@ -113,8 +98,17 @@
 .patient-merge .merge-comparison-table th {
   background: var(--bg);
 }
+/*
+ * Squeeze the detail (label) column down to its content, and split the rest
+ * evenly between the two patient-file columns so their divider stays centered.
+ */
 .patient-merge .merge-comparison-table th:first-child {
-  width: 19%;
+  width: 1%;
+  white-space: nowrap;
+}
+.patient-merge .merge-comparison-table th:nth-child(2),
+.patient-merge .merge-comparison-table th:nth-child(3) {
+  width: 49%;
 }
 .patient-merge .merge-comparison-table td[data-different="true"] {
   background: var(--bg);
@@ -173,7 +167,7 @@
 }
 .merge-decisions-layout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 16px;
 }
@@ -188,36 +182,42 @@
   border: 0;
 }
 .merge-binding {
-  clear: both;
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px 16px;
   min-width: 0;
-}
-.merge-binding + .merge-binding {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 10px;
+  background: var(--bg);
 }
 .merge-binding-contact {
-  margin: 0;
-  font-size: var(--font-size-small);
-}
-.merge-binding-contact > div {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0;
-  border: 0;
-}
-.merge-binding-contact dd {
-  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-  padding: 6px 10px;
-  color: var(--muted);
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+  font-size: var(--font-size-small);
+}
+.merge-binding-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-radius: 10px;
+}
+.merge-binding-name {
   min-width: 0;
+  color: var(--navy);
+  font-size: var(--font-size-body);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .patient-merge .merge-binding label {
@@ -237,15 +237,17 @@
   overflow-wrap: anywhere;
 }
 .merge-binding select,
-.merge-binding textarea {
+.merge-binding input[type="text"] {
   display: block;
   width: 100%;
   margin-top: 0;
 }
-.patient-merge .merge-binding textarea {
-  height: 48px;
-  min-height: 48px;
-  padding: 8px 10px;
+/*
+ * Same control type and height as the merge-reason input; its single-line
+ * text is centered by the shared control line-height.
+ */
+.patient-merge .merge-binding input[type="text"] {
+  background: var(--surface);
 }
 .patient-merge .merge-binding select {
   min-height: var(--control-height);
@@ -270,12 +272,17 @@
   line-height: 1.6;
   clear: both;
 }
+.patient-merge .merge-family-card .merge-family-help {
+  margin-block-start: 16px;
+}
+/*
+ * The merge reason sits on top with the confirmation buttons directly under
+ * it, in one full-width column.
+ */
 .merge-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .merge-footer > p {
   display: flex;
@@ -284,6 +291,9 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-small);
+}
+.merge-footer[data-reviewed="false"] .merge-actions {
+  margin-block-start: 4px;
 }
 .merge-footer > p > svg {
   flex-shrink: 0;
@@ -303,9 +313,6 @@
   color: var(--danger);
   margin: 0;
   font-size: var(--font-size-label);
-}
-.merge-comparison > .merge-alert {
-  margin-block-start: 12px;
 }
 .merge-notice {
   color: var(--teal);
@@ -330,10 +337,6 @@
   }
 }
 @media (max-width: 440px) {
-  .patient-merge .merge-binding textarea {
-    height: 84px;
-    min-height: 84px;
-  }
   .patient-merge .merge-binding label {
     display: block;
   }
@@ -350,15 +353,19 @@
   .patient-merge .merge-card {
     padding: 10px;
   }
+  .merge-family-heading {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .merge-family-progress {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
   .merge-actions {
     flex-direction: column;
   }
-  .merge-binding-contact > div {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .merge-binding-contact dd {
-    flex-basis: 100%;
+  .merge-binding-contact {
+    gap: 6px;
   }
 }
 .app-shell[data-reception="true"] .workspace-main:has(.patient-merge) {
@@ -402,25 +409,64 @@
   min-height: 32px;
   font-weight: 700;
 }
-.merge-duplicate-list,
 .merge-visit-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+/*
+ * Two cards per row; explicit start alignment so each card's content begins
+ * at its top/start edge instead of the button's default centering.
+ */
+.merge-duplicate-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
 }
 .merge-visit-list {
   align-items: start;
   gap: 10px;
 }
-.merge-linked-visits .merge-section-heading {
-  margin-bottom: 12px;
+.merge-visit-column,
+.merge-visit-column-items {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
 }
-.merge-duplicate-card:only-child {
-  grid-column: 1 / -1;
+.merge-linked-visits > summary.merge-section-heading {
+  margin: 0;
+  cursor: pointer;
+  list-style: none;
 }
+.merge-linked-visits > summary::-webkit-details-marker {
+  display: none;
+}
+.merge-linked-visits > summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.merge-linked-visits[open] > summary {
+  padding-bottom: 12px;
+}
+.merge-visits-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.merge-linked-visits[open] .merge-visits-chevron {
+  transform: rotate(180deg);
+}
+/*
+ * Buttons carry UA-level centering; restore normal block flow so the card
+ * content starts from its top/start edge.
+ */
 .patient-merge .merge-duplicate-card {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  justify-items: stretch;
   width: 100%;
   min-width: 0;
   padding: 16px;
@@ -436,8 +482,7 @@
   border-color: var(--teal);
   background: var(--teal-soft);
 }
-.patient-merge .merge-family-card,
-.patient-merge .merge-reason-card {
+.patient-merge .merge-family-card {
   display: flex;
   flex-direction: column;
   padding: 16px;
@@ -452,7 +497,7 @@
   flex: 1;
   flex-direction: column;
   gap: 12px;
-  min-height: 200px;
+  min-height: 96px;
 }
 .merge-family-empty {
   display: grid;
@@ -460,7 +505,7 @@
   gap: 12px;
   margin: 0;
   width: 100%;
-  min-height: 200px;
+  min-height: 96px;
   align-content: center;
   text-align: center;
   color: var(--muted);
@@ -469,33 +514,48 @@
 .merge-family-empty p {
   margin: 0;
 }
-.patient-merge .merge-binding {
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-}
-.merge-binding + .merge-binding {
-  margin-top: 0;
-}
-.patient-merge .merge-binding textarea {
-  height: 80px;
-  min-height: 80px;
-  background: var(--surface);
-}
 .merge-binding-field-title {
   background: var(--bg);
 }
 .patient-merge .reception-merge-reason {
   display: flex;
-  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
 }
-.patient-merge .reception-merge-reason textarea {
-  flex: 1;
-  min-height: 200px;
+.patient-merge .reception-merge-reason input {
+  width: 100%;
+  min-height: 44px;
   margin-top: 0;
-  line-height: 1.8;
+}
+.merge-family-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-radius: 10px;
+}
+.merge-family-heading {
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.merge-family-progress {
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  background: var(--teal-soft);
+  padding: 5px 10px;
+  border-radius: var(--radius-control);
+}
+.merge-binding-relationship {
+  color: var(--muted);
+  padding: 2px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
 }
 .merge-visit-card {
   display: grid;
@@ -510,30 +570,6 @@
 }
 .merge-visit-card[data-side="source"] {
   border-inline-start-color: var(--navy);
-}
-.merge-visit-card > header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.merge-visit-title {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 8px;
-  min-width: 100px;
-}
-.merge-visit-kind {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.merge-visit-card h3 {
-  margin: 0;
-  color: var(--navy);
-  font-size: var(--font-size-label);
-  overflow-wrap: anywhere;
 }
 .merge-visit-badges {
   display: flex;
@@ -597,8 +633,13 @@
   font-weight: 700;
 }
 @media (max-width: 850px) {
-  .merge-duplicate-list,
+  .merge-duplicate-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .merge-visit-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .patient-merge .merge-binding {
     grid-template-columns: minmax(0, 1fr);
   }
 }

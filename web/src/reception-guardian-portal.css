@@ -50,6 +50,20 @@
   gap: 16px;
   min-width: 0;
 }
+.portal-guardian-directory {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+.portal-guardian-directory > button {
+  justify-self: start;
+}
+.portal-directory-results {
+  max-height: min(62vh, 680px);
+  overflow-y: auto;
+  padding-inline-end: 4px;
+  scrollbar-gutter: stable;
+}
 .portal-guardian-result {
   display: flex;
   align-items: center;

@@ -80,7 +80,7 @@
   justify-content: center;
   gap: var(--space-2, 0.5rem);
   width: 100%;
-  margin-block-start: var(--space-4, 1rem);
+  margin-block-end: var(--space-3, 0.75rem);
   border-style: dashed;
   color: var(--admin-accent, var(--teal));
   background: var(--admin-soft, var(--teal-soft));
@@ -88,6 +88,22 @@
 .system-role-details,
 .system-role-details .admin-section {
   min-width: 0;
+}
+.system-role-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  gap: var(--space-3, 0.75rem);
+  text-align: center;
+}
+.system-role-empty > svg {
+  color: var(--admin-accent, var(--teal));
+}
+.system-role-empty > h2,
+.system-role-empty > p {
+  margin: 0;
 }
 .administration-design .system-role-details > .card-title {
   align-items: center;
@@ -187,7 +203,7 @@
   margin-inline-start: auto;
 }
 .app-modal.system-role-accounts-dialog {
-  width: min(640px, calc(100% - 32px));
+  width: min(820px, calc(100% - 32px));
   border-radius: 18px;
 }
 .app-modal.system-role-accounts-dialog > .modal-heading {
@@ -257,34 +273,32 @@
 .system-role-accounts-table :is(th, td) {
   overflow-wrap: anywhere;
 }
+/* The email column carries the widest unbreakable token, so it keeps the
+   extra room instead of letting every column share an equal slice. */
+.system-role-accounts-table :is(th, td):nth-child(1) {
+  width: 25%;
+}
+.system-role-accounts-table :is(th, td):nth-child(2) {
+  width: 25%;
+}
+.system-role-accounts-table :is(th, td):nth-child(3) {
+  width: 32%;
+}
+.system-role-accounts-table :is(th, td):nth-child(4) {
+  width: 18%;
+}
 .system-role-account-identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: block;
   min-width: 0;
   font-weight: 500;
 }
 .system-role-account-identity bdi {
   min-width: 0;
 }
-.system-role-account-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.system-role-account-username {
+.system-role-account-latin {
   display: inline-block;
   max-width: 100%;
-  padding: 4px 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+  overflow-wrap: break-word;
   color: var(--muted);
   font-size: var(--font-size-small);
   line-height: 1.6;
@@ -327,13 +341,15 @@
     height: 34px;
     border-radius: 10px;
   }
+  .system-role-accounts-list {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .system-role-accounts-table {
+    min-width: 460px;
+  }
   .system-role-accounts-table :is(th, td) {
     padding: 12px;
-  }
-  .system-role-account-identity {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
   }
 }
 
@@ -612,7 +628,7 @@
     display: none;
   }
   .system-role-create {
-    margin-block-start: var(--space-3, 0.75rem);
+    margin-block-end: var(--space-2, 0.5rem);
   }
 }
 @media (max-width: 700px) {

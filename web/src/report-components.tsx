@@ -171,14 +171,16 @@ export function ReportDailyChart({ rows, ar }: { rows: Row[]; ar: boolean }) {
               cy={y}
               r={points.length === 1 ? 4 : 2.5}
               fill="var(--teal)"
-              data-tooltip={`${fileDate(rows[index].date)}: ${reportNumber(rows[index].visits, ar)}`}
-              aria-label={`${fileDate(rows[index].date)}: ${reportNumber(rows[index].visits, ar)}`}
+              data-tooltip={`${fileDate(rows[index].date, ar ? "ar" : "en")}: ${reportNumber(rows[index].visits, ar)}`}
+              aria-label={`${fileDate(rows[index].date, ar ? "ar" : "en")}: ${reportNumber(rows[index].visits, ar)}`}
             />
           ))}
       </svg>
       <figcaption>
-        <bdi>{fileDate(rows[0].date)}</bdi>
-        {rows.length > 1 && <bdi>{fileDate(rows.at(-1)!.date)}</bdi>}
+        <bdi>{fileDate(rows[0].date, ar ? "ar" : "en")}</bdi>
+        {rows.length > 1 && (
+          <bdi>{fileDate(rows.at(-1)!.date, ar ? "ar" : "en")}</bdi>
+        )}
       </figcaption>
     </figure>
   );

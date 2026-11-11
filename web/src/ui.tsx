@@ -1,3 +1,8 @@
+import {
+  NumericDateInput,
+  NumericDateTimeInput,
+  syncNumericDates,
+} from "./numeric-date-input";
 import { settingsFormSnapshot } from "./unsaved-settings";
 import { operationErrorMessage } from "./operation-errors";
 import { RequiredMark } from "./required-mark";
@@ -14,6 +19,7 @@ import {
   use,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   useRef,
   useId,
@@ -596,6 +602,11 @@ export function Card({
     </section>
   );
 }
+const FormErrorContext = createContext<{
+  id: string;
+  fields: readonly string[];
+} | null>(null);
+
 export function Field({
   name,
   label,
@@ -620,8 +631,9 @@ export function Field({
   options?: { value: string; label: string; disabled?: boolean }[];
   defaultValue?: any;
   help?: string;
-  min?: number;
-  max?: number;
+  min?: number | string;
+  max?: number | string;
+  value?: string;
   step?: string;
   placeholder?: string;
   hidePlaceholderOption?: boolean;
@@ -636,6 +648,12 @@ export function Field({
   rows?: number;
 }) {
   const helpId = useId();
+  const formError = useContext(FormErrorContext);
+  const invalid = !!formError?.fields.includes(name);
+  const description =
+    [help ? helpId : "", invalid ? formError?.id : ""]
+      .filter(Boolean)
+      .join(" ") || undefined;
   const lang = useApp()?.lang;
   const hint = placeholder?.trim()
     ? placeholder
@@ -653,7 +671,8 @@ export function Field({
       </span>
       {options ? (
         <select
-          aria-describedby={help ? helpId : undefined}
+          aria-describedby={description}
+          aria-invalid={invalid || undefined}
           aria-label={label}
           name={name}
           defaultValue={
@@ -682,7 +701,8 @@ export function Field({
       ) : type === "textarea" ? (
         <textarea
           placeholder={hint}
-          aria-describedby={help ? helpId : undefined}
+          aria-describedby={description}
+          aria-invalid={invalid || undefined}
           aria-label={label}
           name={name}
           defaultValue={defaultValue}
@@ -691,10 +711,37 @@ export function Field({
           onChange={(e) => onValue?.(e.target.value)}
           {...rest}
         />
+      ) : type === "date" || type === "datetime-local" ? (
+        type === "date" ? (
+          <NumericDateInput
+            aria-describedby={description}
+            aria-invalid={invalid || undefined}
+            aria-label={label}
+            name={name}
+            required={required}
+            defaultValue={defaultValue}
+            min={min}
+            max={max}
+            onValue={onValue}
+            {...rest}
+          />
+        ) : (
+          <NumericDateTimeInput
+            aria-describedby={description}
+            aria-invalid={invalid || undefined}
+            aria-label={label}
+            name={name}
+            required={required}
+            defaultValue={defaultValue}
+            onValue={onValue}
+            {...rest}
+          />
+        )
       ) : (
         <input
           placeholder={hint}
-          aria-describedby={help ? helpId : undefined}
+          aria-describedby={description}
+          aria-invalid={invalid || undefined}
           aria-label={label}
           name={name}
           type={type}
@@ -733,6 +780,9 @@ export function CommandForm({
   submitAction = "save",
   reset = true,
   notifySuccess = true,
+  errorMode = "both",
+  errorPosition = "start",
+  errorFields,
   disabled = false,
   submitDisabled = false,
   className = "",
@@ -761,6 +811,10 @@ export function CommandForm({
   submitAction?: SystemAction;
   reset?: boolean;
   notifySuccess?: boolean;
+  /** Inline mode owns its error feedback and clears stale feedback on correction. */
+  errorMode?: "both" | "inline";
+  errorPosition?: "start" | "after-fields";
+  errorFields?: (failure: unknown) => readonly string[];
   disabled?: boolean;
   /** Block submission while leaving the form available for editing. */
   submitDisabled?: boolean;
@@ -813,8 +867,15 @@ export function CommandForm({
   const formRef = useRef<HTMLFormElement>(null);
   const settingsBaseline = useRef<string | null>(null);
   const [submitError, setSubmitError] = useState("");
+  const [submitErrorFields, setSubmitErrorFields] = useState<readonly string[]>(
+    [],
+  );
   const errorId = useId();
   const errorRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (errorMode === "inline" && submitError && !busy)
+      errorRef.current?.focus();
+  }, [errorMode, submitError, busy]);
   function clearUnsaved() {
     settingsBaseline.current = null;
     if (formRef.current) delete formRef.current.dataset.unsaved;
@@ -867,7 +928,10 @@ export function CommandForm({
       if (control instanceof HTMLInputElement && checked !== undefined)
         control.checked = checked;
     }
-    if (formRef.current) onDraft?.(values(formRef.current));
+    if (formRef.current) {
+      syncNumericDates(formRef.current);
+      onDraft?.(values(formRef.current));
+    }
     onCancel?.();
     record?.cancel();
     edit.end();
@@ -886,6 +950,7 @@ export function CommandForm({
         control.value = value;
       }
     }
+    syncNumericDates(formRef.current);
   }, []);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -902,6 +967,7 @@ export function CommandForm({
     submitting.current = true;
     setBusy(true);
     setSubmitError("");
+    setSubmitErrorFields([]);
     try {
       await onSubmit(values(form), form);
       clearUnsaved();
@@ -911,8 +977,11 @@ export function CommandForm({
       changed();
     } catch (e) {
       setSubmitError(operationErrorMessage(e));
-      requestAnimationFrame(() => errorRef.current?.focus());
-      notifyOperationError(notify, e);
+      setSubmitErrorFields(errorFields?.(e) || []);
+      if (errorMode !== "inline") {
+        requestAnimationFrame(() => errorRef.current?.focus());
+        notifyOperationError(notify, e);
+      }
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -970,6 +1039,17 @@ export function CommandForm({
       </div>
     </FormEditingContext.Provider>
   );
+  const errorFeedback = submitError && (
+    <div
+      className="callout error wide"
+      role="alert"
+      id={errorId}
+      tabIndex={-1}
+      ref={errorRef}
+    >
+      {submitError}
+    </div>
+  );
   return (
     <>
       <form
@@ -991,6 +1071,10 @@ export function CommandForm({
         }}
         data-edit-locked={saved && edit.locked ? "true" : undefined}
         onChange={(event) => {
+          if (errorMode === "inline" && submitError && !busy) {
+            setSubmitError("");
+            setSubmitErrorFields([]);
+          }
           if (settingsBaseline.current !== null)
             event.currentTarget.dataset.unsaved = String(
               settingsFormSnapshot(event.currentTarget) !==
@@ -1002,25 +1086,22 @@ export function CommandForm({
         onSubmit={submit}
         className={`form-grid ${administrative ? "admin-form" : ""} ${className}`}
       >
-        {submitError && (
-          <div
-            className="callout error wide"
-            role="alert"
-            id={errorId}
-            tabIndex={-1}
-            ref={errorRef}
-          >
-            {submitError}
-          </div>
-        )}
+        {errorPosition === "start" && errorFeedback}
         <fieldset
           disabled={busy || !online || disabled || closed || edit.locked}
         >
-          {children}
-          {!saved &&
-            !hasActionControls &&
-            externalActionsTarget === undefined &&
-            actions}
+          <FormErrorContext.Provider
+            value={
+              submitError ? { id: errorId, fields: submitErrorFields } : null
+            }
+          >
+            {children}
+            {errorPosition === "after-fields" && errorFeedback}
+            {!saved &&
+              !hasActionControls &&
+              externalActionsTarget === undefined &&
+              actions}
+          </FormErrorContext.Provider>
         </fieldset>
         {(saved || hasActionControls) &&
           externalActionsTarget === undefined &&

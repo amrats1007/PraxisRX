@@ -42,7 +42,14 @@ async function fixture(
     )
       return route.fulfill({
         status: 401,
-        json: { error: { code: "unauthorized", message: failure } },
+        json: {
+          error: {
+            code: path.endsWith("/auth/login")
+              ? "invalid_credentials"
+              : "unauthorized",
+            message: failure,
+          },
+        },
       });
     let data: unknown = [];
     if (path === "/setup") data = { required: false, development: true };
@@ -163,12 +170,29 @@ for (const lang of ["ar", "en"] as const)
       await form.locator('[name="username"]').fill("synthetic.user");
       await form.locator('[name="password"]').fill("Wrong password");
       await form.locator('[type="submit"]').click();
-      await expect(page.getByRole("alert")).toHaveText(failure);
+      const loginError = form.getByRole("alert");
+      await expect(loginError).toHaveText(failure);
+      await expect(page.getByText(failure, { exact: true })).toHaveCount(1);
+      await expect(loginError).toBeFocused();
+      for (const name of ["username", "password"]) {
+        const input = form.locator(`[name="${name}"]`);
+        await expect(input).toHaveAttribute("aria-invalid", "true");
+        await expect(input).toHaveAccessibleDescription(failure);
+      }
       await expect(form).toBeVisible();
-      await expect(page.locator(".toast button")).toHaveCount(1);
-      await expect(page.locator(".toast")).toHaveCount(0, { timeout: 10000 });
+      await expect(page.locator(".toast")).toHaveCount(0);
+      await page
+        .locator(".portal-login-card")
+        .screenshot({
+          path: test.info().outputPath(`login-error-${lang}-${portal}.png`),
+        });
 
       await form.locator('[name="password"]').fill("Synthetic password 123");
+      await expect(loginError).toHaveCount(0);
+      await expect(form.locator('[name="username"]')).not.toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
       await form.locator('[type="submit"]').click();
       await expect(page.locator(".app-shell")).toBeVisible();
       await expect(page.locator(".portal-login-card")).toHaveCount(0);

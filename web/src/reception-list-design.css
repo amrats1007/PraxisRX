@@ -171,20 +171,42 @@
 .app-shell[data-reception="true"]
   .reception-desk
   :is(.reception-booking-header-controls, .reception-queue-counts)
+  > .numeric-date-control {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.app-shell[data-reception="true"]
+  .reception-desk
+  :is(.reception-booking-header-controls, .reception-queue-counts)
+  .numeric-date-control
   > input.reception-list-date {
   min-width: 0;
-  width: 144px;
+  width: auto;
   max-width: 100%;
   flex-shrink: 0;
   height: 28px;
   min-height: 28px;
   padding: 3px 6px;
+  padding-inline-end: 2.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
   font-size: var(--font-size-control);
   line-height: var(--line-control);
+  font-variant-numeric: tabular-nums;
+  field-sizing: content;
+}
+@supports not (field-sizing: content) {
+  .app-shell[data-reception="true"]
+    .reception-desk
+    :is(.reception-booking-header-controls, .reception-queue-counts)
+    .numeric-date-control
+    > input.reception-list-date {
+    width: 138px;
+  }
 }
 
 .reception-desk .reception-booking-statuses {
@@ -1920,4 +1942,13 @@
   .reception-desk .reception-list-table .reception-fact {
     border-color: CanvasText;
   }
+}
+
+.reception-desk
+  .reception-booking-header-controls
+  > .numeric-date-control
+  > button {
+  height: 28px;
+  min-height: 28px;
+  padding: 3px 6px;
 }

@@ -20,11 +20,21 @@ function portalActor(guardians = 3, visits = 1, appointments = 0): Actor {
     workspaceRole: "assistant",
     permissions: ["*"],
     mustChangePassword: false,
-    applicationLevels: { patients: 5, guardians: 5, visits: 5, appointments: 5 },
+    applicationLevels: {
+      patients: 5,
+      guardians: 5,
+      visits: 5,
+      appointments: 5,
+    },
     applicationBaseLevels: { patients: 0, guardians: 0, visits: 0 },
     applicationScopesConfigured: true,
     applicationScopes: {
-      "reception/guardian-portal": { patients: 1, guardians, visits, appointments },
+      "reception/guardian-portal": {
+        patients: 1,
+        guardians,
+        visits,
+        appointments,
+      },
       "reception/reception": { patients: 0, guardians: 0, visits: 0 },
       "reception/patients": { patients: 0 },
       "reception/patient-file": { patients: 0, guardians: 0 },
@@ -58,8 +68,15 @@ test("guardian portal model keeps navigation and action grants in its own applic
   expect(hasOperation(portal, "guardians.manage")).toBe(true);
   expect(hasOperation(portal, "appointments.read")).toBe(false);
   const bookingOnly = portalActor(0, 0, 3);
-  expect(workspaceNavigation(bookingOnly, "work", "assistant").map(({ id }) => id)).toContain("guardian-portal");
-  expect(hasOperation(projectApplicationActor(bookingOnly, "reception/guardian-portal"), "appointments.review")).toBe(true);
+  expect(
+    workspaceNavigation(bookingOnly, "work", "assistant").map(({ id }) => id),
+  ).toContain("guardian-portal");
+  expect(
+    hasOperation(
+      projectApplicationActor(bookingOnly, "reception/guardian-portal"),
+      "appointments.review",
+    ),
+  ).toBe(true);
   expect(
     hasOperation(
       projectApplicationActor(actor, "reception/reception"),
@@ -198,12 +215,17 @@ async function portalFixture(
     )
       data = { pending: 1 };
     else if (path === "/staff/reception/followups")
-      data = [{
-        id: "portal-booking-request", source: "guardian_portal",
-        patientId: patient.id, patientName: patient.name,
-        requestedDate: "2026-11-12T09:00:00Z", visitType: "consult",
-        bookingStatus: "pending",
-      }];
+      data = [
+        {
+          id: "portal-booking-request",
+          source: "guardian_portal",
+          patientId: patient.id,
+          patientName: patient.name,
+          requestedDate: "2026-11-12T09:00:00Z",
+          visitType: "consult",
+          bookingStatus: "pending",
+        },
+      ];
     else if (path === "/staff/child-requests")
       data = [
         {
@@ -256,23 +278,49 @@ const section = (page: Page, id: string) =>
   page.locator(`[data-portal-section="${id}"]`);
 
 for (const appointments of [0, 1, 3]) {
-  test(`portal booking tab uses its own appointment level ${appointments}`, async ({ page }) => {
-    const fixture = await portalFixture(page, { appointments, guardians: appointments ? 0 : 3 });
-    const tab = page.getByRole("tab", { name: "Booking requests", exact: true });
+  test(`portal booking tab uses its own appointment level ${appointments}`, async ({
+    page,
+  }) => {
+    const fixture = await portalFixture(page, {
+      appointments,
+      guardians: appointments ? 0 : 3,
+    });
+    const tab = page.getByRole("tab", {
+      name: "Booking requests",
+      exact: true,
+    });
     await tab.click();
     const bookings = section(page, "bookings");
     if (!appointments) {
       await expect(bookings).toContainText("requires appointment read access");
-      expect(fixture.requests.some(r => r.path.startsWith("/staff/reception/followups"))).toBe(false);
+      expect(
+        fixture.requests.some((r) =>
+          r.path.startsWith("/staff/reception/followups"),
+        ),
+      ).toBe(false);
     } else {
-      await expect(bookings.locator(".reception-followup-request")).toHaveCount(1);
-      await expect(bookings.getByRole("button", { name: "Complete booking", exact: true })).toHaveCount(appointments === 3 ? 1 : 0);
-      const read = fixture.requests.find(r => r.path.startsWith("/staff/reception/followups"))!;
+      await expect(bookings.locator(".reception-followup-request")).toHaveCount(
+        1,
+      );
+      await expect(
+        bookings.getByRole("button", { name: "Complete booking", exact: true }),
+      ).toHaveCount(appointments === 3 ? 1 : 0);
+      const read = fixture.requests.find((r) =>
+        r.path.startsWith("/staff/reception/followups"),
+      )!;
       expect(read.headers["x-praxisrx-application"]).toBe(scope);
-      expect(new URL(read.path, "http://synthetic").searchParams.get("source")).toBe("guardian_portal");
-      expect(fixture.requests.some(r => r.path.startsWith("/staff/guardians") || r.path.startsWith("/staff/child-requests"))).toBe(false);
+      expect(
+        new URL(read.path, "http://synthetic").searchParams.get("source"),
+      ).toBe("guardian_portal");
+      expect(
+        fixture.requests.some(
+          (r) =>
+            r.path.startsWith("/staff/guardians") ||
+            r.path.startsWith("/staff/child-requests"),
+        ),
+      ).toBe(false);
     }
-    expect(fixture.requests.filter(r => r.method !== "GET")).toEqual([]);
+    expect(fixture.requests.filter((r) => r.method !== "GET")).toEqual([]);
   });
 }
 
@@ -316,9 +364,11 @@ for (const lang of ["ar", "en"] as const) {
     const portal = page.locator(".reception-guardian-portal");
     await expect(portal).toBeVisible();
     await expect(portal.getByRole("tab")).toHaveCount(3);
-    await expect(page.locator("#reception-guardian-tab-recovery")).toHaveCount(0);
+    await expect(page.locator("#reception-guardian-tab-recovery")).toHaveCount(
+      0,
+    );
     await expect(page.locator("#reception-guardian-tab-create")).toHaveCount(0);
-    await expect(section(page, "bindings").locator('[data-portal-section="create"]')).toBeVisible();
+    await expect(section(page, "create")).toHaveCount(0);
     for (const id of ["bindings", "requests", "bookings"]) {
       await page.locator(`#reception-guardian-tab-${id}`).click();
       await expect(section(page, id)).toBeVisible();
@@ -356,7 +406,6 @@ for (const lang of ["ar", "en"] as const) {
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(321);
       if (id === "bindings") {
         await expect(section(page, "recovery")).toBeVisible();
-        await expect(section(page, "create")).toBeVisible();
       }
     }
     if (testInfo.project.name === "chromium")
@@ -370,7 +419,7 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
-test("guardian lookup searches the server and appends subsequent guardian pages for linking and recovery", async ({
+test("guardian lookup searches the server and pages through the guardian directory for linking and recovery", async ({
   page,
 }) => {
   const fixture = await portalFixture(page);
@@ -389,9 +438,7 @@ test("guardian lookup searches the server and appends subsequent guardian pages 
       }),
     )
     .toBe(true);
-  await portal
-    .getByRole("button", { name: "More guardians", exact: true })
-    .click();
+  await portal.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(
     portal.getByRole("button", {
       name: `Select ${fixture.laterGuardian.name}`,
@@ -561,13 +608,18 @@ test("child registration review keeps the request's guardian and relationship in
   expectNoAccountAdministrationReads(fixture.requests);
 });
 
-test("guardian account creation sends its application scope and displays the synthetic one-time credential", async ({
+test("guardian account creation opens a dialog, sends its application scope and displays the synthetic one-time credential", async ({
   page,
 }) => {
   const fixture = await portalFixture(page);
-  await page.getByRole("button", { name: "Create a new account", exact: true }).click();
-  const create = section(page, "create");
-  await expect(create).toBeFocused();
+  await page
+    .getByRole("button", { name: "Create a new account", exact: true })
+    .click();
+  const create = page.locator("#reception-guardian-create-dialog");
+  await expect(create).toBeVisible();
+  await expect(create).toContainText(
+    "Creating an account does not automatically link a child.",
+  );
   await create.locator('input[name="name"]').fill("New Synthetic Guardian");
   await create.locator('input[name="phone"]').fill("01000000002");
   await create.locator('input[name="identity"]').fill("SYNTHETIC-NEW-IDENTITY");
@@ -590,37 +642,65 @@ test("guardian account creation sends its application scope and displays the syn
   });
   expectScopedMutation(saved);
   expectNoAccountAdministrationReads(fixture.requests);
-  await page.locator("#reception-guardian-tab-requests").click();
-  await page.locator("#reception-guardian-tab-bindings").click();
-  await expect(create).not.toContainText("SyntheticTemporaryOnly!42");
-  await create.getByRole('button',{name:'Link a child to this account',exact:true}).click();
-  await expect(section(page, 'bindings')).toBeFocused();
-  await expect(page.locator('.portal-account-summary')).toContainText('New Synthetic Guardian');
-  await expect(section(page,'bindings').locator('[name=evidenceNote]')).toHaveValue('');
+  await create
+    .getByRole("button", { name: "Link a child to this account", exact: true })
+    .click();
+  await expect(create).toHaveCount(0);
+  await expect(section(page, "bindings")).toBeFocused();
+  await expect(page.locator(".portal-account-summary")).toContainText(
+    "New Synthetic Guardian",
+  );
+  await expect(
+    section(page, "bindings").locator("[name=evidenceNote]"),
+  ).toHaveValue("");
 });
 
-test("a delayed credential response cannot reappear after leaving and reopening recovery", async ({page}) => {
+test("a delayed credential response cannot reappear after leaving and reopening recovery", async ({
+  page,
+}) => {
   const fixture = await portalFixture(page);
   let release!: () => void;
   let signal!: () => void;
-  const gate = new Promise<void>(resolve => {release=resolve;});
-  const started = new Promise<void>(resolve => {signal=resolve;});
-  await page.route('**/api/v1/staff/guardians/*/temporary-password',async route => {
-    signal(); await gate;
-    await route.fulfill({json:{data:{user:fixture.firstGuardian,temporaryPassword:'LateSyntheticOnly!42'}}});
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  await page.getByRole('button',{name:`Select ${fixture.firstGuardian.name}`,exact:true}).click();
-  const recovery=section(page,'recovery');
-  await recovery.locator('summary').click();
-  await recovery.locator('[name=reason]').fill('Synthetic in-person verification');
-  await recovery.getByRole('checkbox').check();
-  await recovery.locator('button[type=submit]').click();
+  const started = new Promise<void>((resolve) => {
+    signal = resolve;
+  });
+  await page.route(
+    "**/api/v1/staff/guardians/*/temporary-password",
+    async (route) => {
+      signal();
+      await gate;
+      await route.fulfill({
+        json: {
+          data: {
+            user: fixture.firstGuardian,
+            temporaryPassword: "LateSyntheticOnly!42",
+          },
+        },
+      });
+    },
+  );
+  await page
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  const recovery = section(page, "recovery");
+  await recovery.locator("summary").click();
+  await recovery
+    .locator("[name=reason]")
+    .fill("Synthetic in-person verification");
+  await recovery.getByRole("checkbox").check();
+  await recovery.locator("button[type=submit]").click();
   await started;
-  await page.locator('#reception-guardian-tab-requests').click();
-  await page.locator('#reception-guardian-tab-bindings').click();
+  await page.locator("#reception-guardian-tab-requests").click();
+  await page.locator("#reception-guardian-tab-bindings").click();
   release();
-  await expect(recovery.locator('button[type=submit]')).toBeEnabled();
-  await expect(recovery).not.toContainText('LateSyntheticOnly!42');
+  await expect(recovery.locator("button[type=submit]")).toBeEnabled();
+  await expect(recovery).not.toContainText("LateSyntheticOnly!42");
 });
 
 test("guardian account recovery targets the selected guardian with an auditable reason and scope", async ({
@@ -676,9 +756,11 @@ test("account creation remains available without patient read access while linki
     "Selecting a child requires patient read access.",
   );
   await expect(binding.locator("button[type=submit]")).toBeDisabled();
-  await expect(
-    section(page, "create").locator("input[name=name]"),
-  ).toBeEnabled();
+  await page
+    .getByRole("button", { name: "Create a new account", exact: true })
+    .click();
+  const create = page.locator("#reception-guardian-create-dialog");
+  await expect(create.locator('input[name="name"]')).toBeEnabled();
   expect(
     fixture.requests.some((r) => r.path.startsWith("/staff/patients")),
   ).toBe(false);
@@ -690,9 +772,21 @@ for (const level of [1, 2]) {
   }) => {
     const fixture = await portalFixture(page, { guardians: level });
     await expect(page.locator(".reception-guardian-portal")).toBeVisible();
-    await expect(section(page, "create").locator("form")).toHaveCount(
-      level === 2 ? 1 : 0,
-    );
+    if (level === 2) {
+      await page
+        .getByRole("button", { name: "Create a new account", exact: true })
+        .click();
+      await expect(
+        page.locator("#reception-guardian-create-dialog").locator("form"),
+      ).toHaveCount(1);
+    } else {
+      await expect(
+        page.getByRole("button", { name: "Create a new account", exact: true }),
+      ).toHaveCount(0);
+      await expect(page.locator("#reception-guardian-create-dialog")).toHaveCount(
+        0,
+      );
+    }
     await expect(
       section(page, "recovery").locator("form, summary"),
     ).toHaveCount(0);
@@ -726,7 +820,9 @@ test("selected account survives search and tabs; verification evidence never mov
     .fill("Evidence for first guardian only");
   const recovery = section(page, "recovery");
   await recovery.locator("summary").click();
-  await recovery.locator("[name=reason]").fill("Recovery for first guardian only");
+  await recovery
+    .locator("[name=reason]")
+    .fill("Recovery for first guardian only");
   await recovery.getByRole("checkbox").check();
   await portal
     .getByRole("searchbox", { name: "Search guardians" })
@@ -734,9 +830,7 @@ test("selected account survives search and tabs; verification evidence never mov
   await expect(portal.locator(".portal-account-summary")).toContainText(
     fixture.firstGuardian.name,
   );
-  await portal
-    .getByRole("button", { name: "More guardians", exact: true })
-    .click();
+  await portal.getByRole("button", { name: "Next page", exact: true }).click();
   await portal
     .getByRole("button", {
       name: `Select ${fixture.laterGuardian.name}`,

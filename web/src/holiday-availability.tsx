@@ -1,3 +1,5 @@
+import { NumericDateInput } from "./numeric-date-input";
+import { numericDate } from "./clinic-date";
 import { RequiredMark } from "./required-mark";
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
@@ -47,8 +49,8 @@ function actionName(action: HolidayAction, ar: boolean) {
 }
 function denial(action: HolidayAction, day: string, ar: boolean) {
   return ar
-    ? `يوم ${day} أجازة؛ ${actionName(action, ar)} غير مسموح.`
-    : `${day} is a clinic holiday; ${actionName(action, ar)} is unavailable.`;
+    ? `يوم ${numericDate(day, ar ? "ar" : "en")} أجازة؛ ${actionName(action, ar)} غير مسموح.`
+    : `${numericDate(day, ar ? "ar" : "en")} is a clinic holiday; ${actionName(action, ar)} is unavailable.`;
 }
 
 export function useHolidayAvailability(
@@ -191,8 +193,8 @@ export function HolidayNotice({
     <p className="holiday-status" role="status">
       {entry.allowed
         ? ar
-          ? `يوم ${target} أجازة؛ ${actionName(action, ar)} مسموح.`
-          : `${target} is a clinic holiday; ${actionName(action, ar)} is allowed.`
+          ? `يوم ${numericDate(target, lang)} أجازة؛ ${actionName(action, ar)} مسموح.`
+          : `${numericDate(target, lang)} is a clinic holiday; ${actionName(action, ar)} is allowed.`
         : denial(action, target, ar)}
       {warningOnly &&
         (ar
@@ -279,8 +281,8 @@ export function HolidayDateField({
   const message =
     selected && !validDate(selected)
       ? ar
-        ? "أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
-        : "Enter a valid date in YYYY-MM-DD format."
+        ? "أدخل تاريخًا صحيحًا بصيغة سنة/شهر/يوم (YYYY/MM/DD)."
+        : "Enter a valid date in DD/MM/YYYY format."
       : futureOnly && tooEarly
         ? ar
           ? "اختر تاريخًا بعد اليوم؛ أقرب موعد متاح هو غدًا."
@@ -292,12 +294,9 @@ export function HolidayDateField({
               ? "اختر تاريخ اليوم أو تاريخًا لاحقًا."
               : "Choose today or a later date."
           : "";
-  useEffect(() => {
-    input.current?.setCustomValidity(message);
-  }, [message]);
   useLayoutEffect(() => {
     const panel = calendar.current;
-    const control = input.current?.parentElement;
+    const control = container.current?.querySelector(".holiday-date-control");
     if (!open || !panel || !control) return;
     // Keep the calendar in the top layer so rounded cards and scrolling dialogs
     // cannot clip its final week. Anchor it to the field within the viewport.
@@ -353,7 +352,7 @@ export function HolidayDateField({
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       "value",
-    )!.set!.call(field, day);
+    )!.set!.call(field, numericDate(day, lang));
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
     setLocal(day);
@@ -395,27 +394,27 @@ export function HolidayDateField({
         )}
       </label>
       <div className="holiday-date-control">
-        <input
-          ref={input}
+        <NumericDateInput
+          inputRef={input}
           id={id}
-          type="text"
-          inputMode="numeric"
-          dir="ltr"
+          calendar={false}
           name={name}
           aria-label={label}
-          placeholder="YYYY-MM-DD"
-          pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
-          min={minimum || undefined}
+          min={
+            (!warningOnly || futureOnly) && (!existing || futureOnly)
+              ? minimum || undefined
+              : undefined
+          }
           required={required}
           disabled={disabled}
-          value={value}
-          defaultValue={value === undefined ? defaultValue : undefined}
+          value={selected}
+          defaultValue={defaultValue}
+          validationMessage={message}
           aria-describedby={`${id}-status`}
-          aria-invalid={!!message || undefined}
-          onChange={(event) => {
-            setLocal(event.target.value);
+          onValue={(day) => {
+            setLocal(day);
             setMonth("");
-            onChange?.(event.target.value);
+            onChange?.(day);
           }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" && event.altKey) {
@@ -516,7 +515,7 @@ export function HolidayDateField({
                 (item) => item.date === day,
               );
               const caption =
-                day +
+                numericDate(day, lang) +
                 (entry?.holiday ? (ar ? "، أجازة" : ", holiday") : "") +
                 (blocked ? (ar ? "، غير متاح" : ", unavailable") : "");
               return (

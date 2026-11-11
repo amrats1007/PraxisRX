@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>معاينة: مراجعة علاقة ولي الأمر</title>
+<link rel="stylesheet" href="../web/src/design-system.css" />
+<link rel="stylesheet" href="../web/src/patient-merge.css" />
+<style>
+  body { background: var(--bg); padding: 20px; direction: rtl; }
+  form.merge-confirmation-form { max-width: 1100px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<form class="merge-confirmation-form">
+  <div class="merge-decisions-layout">
+    <section class="merge-family-card merge-card patient-merge">
+      <header class="merge-section-heading merge-family-heading">
+        <span class="merge-family-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2-.9 2-2v-2c0-1.1-.9-2-2-2H12"/><path d="M4.5 13a6.5 6.5 0 1 0 11-4.5h-4"/><circle cx="12" cy="9" r="1"/><circle cx="19" cy="7" r="1"/></svg>
+        </span>
+        <div>
+          <h2 id="merge-family-title">مراجعة علاقة ولي الأمر في الملف المصدر</h2>
+          <p>راجع كل علاقة وحدد القرار وسببه قبل تأكيد الدمج.</p>
+        </div>
+        <span class="merge-family-progress"><bdi dir="ltr">0 / 2</bdi> تمت مراجعتها</span>
+      </header>
+      <fieldset class="merge-family-decisions" aria-labelledby="merge-family-title">
+        <div class="merge-binding">
+          <div class="merge-binding-contact">
+            <span class="merge-binding-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <strong class="merge-binding-name">amr</strong>
+            <span class="merge-binding-relationship">555</span>
+          </div>
+          <label>
+            <span class="merge-binding-field-title">القرار<span class="required" aria-hidden="true"> *</span></span>
+            <select aria-label="القرار لجهة الاتصال amr" value=""><option value="" data-field-placeholder="true">اختر القرار</option><option value="retain-source">احتفاظ بالمصدر فقط</option><option value="revoke">إلغاء الرابط</option></select>
+          </label>
+          <label>
+            <span class="merge-binding-field-title">سبب القرار<span class="required" aria-hidden="true"> *</span></span>
+            <textarea aria-label="سبب القرار لجهة الاتصال amr" placeholder="أدخل سبب القرار"></textarea>
+          </label>
+        </div>
+        <div class="merge-binding">
+          <div class="merge-binding-contact">
+            <span class="merge-binding-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <strong class="merge-binding-name">تاتا تانيت</strong>
+            <span class="merge-binding-relationship">تقفيت</span>
+          </div>
+          <label>
+            <span class="merge-binding-field-title">القرار<span class="required" aria-hidden="true"> *</span></span>
+            <select aria-label="القرار لجهة الاتصال تاتا تانيت"><option value="" data-field-placeholder="true">اختر القرار</option><option value="retain-source">احتفاظ بالمصدر فقط</option><option value="revoke">إلغاء الرابط</option></select>
+          </label>
+          <label>
+            <span class="merge-binding-field-title">سبب القرار<span class="required" aria-hidden="true"> *</span></span>
+            <textarea aria-label="سبب القرار لجهة الاتصال تاتا تانيت" placeholder="أدخل سبب القرار"></textarea>
+          </label>
+        </div>
+      </fieldset>
+      <p class="merge-family-help">الاحتفاظ بالرابط يتيح بيانات الملف المصدر فقط، ولا يمنح بيانات الملف المرجعي.</p>
+    </section>
+  </div>
+</form>
+</body>
+</html>

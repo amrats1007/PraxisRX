@@ -145,7 +145,10 @@ async function roleFixture(
     assignedAccounts: [
       {
         id: `${role.id}-account`,
-        name: `${role.nameEn} account`,
+        name: `${role.nameAr} حساب`,
+        nameEn: `${role.nameEn} account`,
+        email: `${role.id}@example.test`,
+        phone: "01000000000",
         username: `${role.id}.test`,
       },
     ],
@@ -249,8 +252,18 @@ async function roleFixture(
   await expect(page.locator(".system-role-navigation button")).toHaveCount(4);
   await expect(
     page.locator('.system-role-navigation button[aria-pressed="true"]'),
-  ).toHaveCount(0);
-  await expect(page.locator(".system-role-details")).toHaveCount(0);
+  ).toHaveAccessibleName(
+    lang === "ar" ? "مدير النظام" : "System administrator",
+  );
+  await expect(
+    page.locator(".system-role-details").getByRole("heading", {
+      name:
+        lang === "ar"
+          ? "صلاحيات الدور: مدير النظام"
+          : "Role permissions: System administrator",
+      exact: true,
+    }),
+  ).toBeVisible();
   await selectDoctorRole(page, lang);
   return { writes, roles };
 }
@@ -738,11 +751,47 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     await expect(
+      accountsDialog.getByRole("columnheader", {
+        name: ar ? "الاسم بالعربية" : "Name in Arabic",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      accountsDialog.getByRole("columnheader", {
+        name: ar ? "الاسم بالانجليزية" : "Name in English",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      accountsDialog.getByRole("columnheader", {
+        name: ar ? "البريد الإلكتروني" : "Email",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      accountsDialog.getByRole("columnheader", {
+        name: ar ? "رقم الهاتف" : "Phone number",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      accountsDialog.getByRole("cell", { name: "طبيب حساب", exact: true }),
+    ).toBeVisible();
+    await expect(
       accountsDialog.getByRole("cell", { name: "Doctor account", exact: true }),
     ).toBeVisible();
     await expect(
-      accountsDialog.getByRole("cell", { name: "doctor.test", exact: true }),
+      accountsDialog.getByRole("cell", {
+        name: "doctor@example.test",
+        exact: true,
+      }),
     ).toBeVisible();
+    await expect(
+      accountsDialog.getByRole("cell", { name: "01000000000", exact: true }),
+    ).toBeVisible();
+    await expect(
+      accountsDialog.getByRole("cell", { name: "doctor.test", exact: true }),
+    ).toHaveCount(0);
     await page.screenshot({
       path: test.info().outputPath(`role-accounts-${lang}-desktop.png`),
       fullPage: true,
@@ -1247,13 +1296,19 @@ for (const lang of ["ar", "en"] as const) {
       ),
     });
     await page.reload();
-    await page
+    const administratorButton = page
       .locator(".system-role-navigation")
       .getByRole("button", {
         name: lang === "ar" ? "مدير النظام" : "System administrator",
         exact: true,
-      })
-      .click();
+      });
+    await expect(administratorButton).toHaveAttribute("aria-pressed", "true", {
+      timeout: 15000,
+    });
+    await page.screenshot({
+      path: test.info().outputPath(`default-administrator-${lang}.png`),
+      fullPage: true,
+    });
     const details = page.locator(".system-role-details");
     await expandPermissionApplications(page);
     await expect(
@@ -1292,6 +1347,24 @@ for (const lang of ["ar", "en"] as const) {
       }
     }
     expect(writes).toEqual([]);
+    roles.splice(roles.indexOf(administrator), 1);
+    await page.reload();
+    await expect(
+      page.getByRole("heading", {
+        name:
+          lang === "ar"
+            ? "اختر دورًا لعرض صلاحياته"
+            : "Select a role to view its permissions",
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 15000 });
+    await page.screenshot({
+      path: test.info().outputPath(`select-role-empty-${lang}.png`),
+      fullPage: true,
+    });
+    await selectDoctorRole(page, lang);
+    await expect(page.locator(".system-role-empty")).toHaveCount(0);
+    await expect(page.locator(".system-role-details")).toBeVisible();
   });
 }
 

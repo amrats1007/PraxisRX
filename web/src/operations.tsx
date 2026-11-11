@@ -1,3 +1,5 @@
+import { fileDate } from "./patient-file-date";
+import { NumericDateInput } from "./numeric-date-input";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
@@ -352,7 +354,12 @@ export function VerifyBinding({
 export function ProvisionGuardian({
   active = true,
   onLink,
-}: { active?: boolean; onLink?: (guardian: Row) => void } = {}) {
+  variant = "card",
+}: {
+  active?: boolean;
+  onLink?: (guardian: Row) => void;
+  variant?: "card" | "modal";
+} = {}) {
   const { t, lang, actor } = useApp();
   const [credentials, setCredentials] = useState<Row | null>(null);
   const [createdGuardian, setCreatedGuardian] = useState<Row | null>(null);
@@ -364,19 +371,15 @@ export function ProvisionGuardian({
   }, [active]);
   if (!actor?.permissions.some((p) => p === "*" || p === "guardians.create"))
     return null;
-  return (
-    <Card
-      title={
-        lang === "ar"
-          ? "إنشاء حساب ولي أمر في العيادة"
-          : "Create guardian account at the clinic"
-      }
-    >
-      <p className="muted">
-        {lang === "ar"
-          ? "إنشاء الحساب لا يربطه بأي طفل تلقائيًا."
-          : "Creating an account does not automatically link a child."}
-      </p>
+  const content = (
+    <>
+      {variant !== "modal" && (
+        <p className="muted">
+          {lang === "ar"
+            ? "إنشاء الحساب لا يربطه بأي طفل تلقائيًا."
+            : "Creating an account does not automatically link a child."}
+        </p>
+      )}
       <CommandForm
         submitLabel={
           lang === "ar" ? "إنشاء حساب ولي أمر" : "Create guardian account"
@@ -477,6 +480,18 @@ export function ProvisionGuardian({
           </div>
         </div>
       )}
+    </>
+  );
+  if (variant === "modal") return content;
+  return (
+    <Card
+      title={
+        lang === "ar"
+          ? "إنشاء حساب ولي أمر في العيادة"
+          : "Create guardian account at the clinic"
+      }
+    >
+      {content}
     </Card>
   );
 }
@@ -541,7 +556,8 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
         {pending.map((q) => (
           <details key={q.id} className="portal-child-request">
             <summary>
-              <PatientName>{q.name}</PatientName> · {q.dob} · {q.relationship}
+              <PatientName>{q.name}</PatientName> · {fileDate(q.dob, lang)} ·{" "}
+              {q.relationship}
             </summary>
             <p>
               {lang === "ar" ? "ولي الأمر" : "Guardian"}:{" "}
@@ -1173,11 +1189,9 @@ function LegacyAppointments({
           )}
           <label className="field">
             <span>{t("date")}</span>
-            <input
-              type="date"
-              lang="en"
+            <NumericDateInput
               value={selectedDay}
-              onChange={(e) => chooseDay(e.target.value)}
+              onValue={(value) => chooseDay(value)}
             />
           </label>
           {doctor && (

@@ -408,13 +408,13 @@ export function DailyCapacitySettings({
                     onChange={(event) => setFilter(event.target.value)}
                   >
                     <option value="enabled">
-                      {ar ? "المفعّلة" : "Enabled"}
+                      {ar ? "الفعّالة" : "Enabled"}
                     </option>
                     <option value="all">
                       {ar ? "كل الأنواع" : "All types"}
                     </option>
                     <option value="disabled">
-                      {ar ? "غير المفعّلة" : "Disabled"}
+                      {ar ? "غير الفعّالة" : "Disabled"}
                     </option>
                   </select>
                 </label>
@@ -433,7 +433,7 @@ export function DailyCapacitySettings({
                       <strong dir="auto">{name(type)}</strong>
                       {type.enabled === false && (
                         <AdministrationStatus>
-                          {ar ? "غير مفعّل" : "Disabled"}
+                          {ar ? "غير فعّال" : "Disabled"}
                         </AdministrationStatus>
                       )}
                     </div>

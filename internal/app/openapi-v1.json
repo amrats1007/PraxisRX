@@ -22359,7 +22359,7 @@
         "tags": [
           "staff"
         ],
-        "summary": "Read paginated scheduling history from both merge identity families without clinical or financial details",
+        "summary": "Read paginated visit and booking history from both merge identity families; clinical preparation and payment choices follow their independent read permissions",
         "security": [
           {
             "StaffSession": []

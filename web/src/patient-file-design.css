@@ -29,6 +29,37 @@
   flex: 1;
   min-width: 0;
 }
+.file-search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 260px;
+  padding: 32px 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: center;
+}
+.file-search-empty-icon {
+  display: inline-flex;
+  padding: 14px;
+  border-radius: 50%;
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.file-search-empty h2,
+.file-search-empty p {
+  margin: 0;
+}
+.file-search-empty p {
+  max-width: 52ch;
+  color: var(--muted);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
 .file-search-field .patient-search > label {
   position: relative;
   color: var(--muted);

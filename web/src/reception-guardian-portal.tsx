@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Row } from "./api";
 import {
   UsersRound,
@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { hasOperation, resourceAccess } from "./permissions";
 import { Card, Empty, State, useApp, useResource } from "./ui";
+import Modal from "./modal";
 import {
   ChildRequestReview,
   GuardianCredentialRecovery,
@@ -19,6 +20,7 @@ import "./reception-guardian-portal.css";
 import { ApplicationBoundary } from "./application-access";
 import { receptionCapabilities } from "./reception-model";
 import { ReceptionBookingRequests } from "./reception-booking-requests";
+import { ReceptionPagination } from "./reception-pagination";
 
 export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   const { actor, lang, receptionAccessPending, accessRevision } = useApp();
@@ -42,6 +44,8 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       ? selection.row
       : null;
   const [showLinks, setShowLinks] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const choose = (row: Row) => {
     setSelection({ row, revision: accessRevision, actorId: actor?.id });
     setShowLinks(false);
@@ -62,8 +66,9 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   }, [search]);
   const guardians = useResource<Row[]>(
     canAccounts && !receptionAccessPending
-      ? "/staff/guardians?limit=25&search=" + encodeURIComponent(query)
+      ? "/staff/guardians?limit=20&search=" + encodeURIComponent(query)
       : null,
+    "page",
   );
   useEffect(() => {
     const current = guardians.data?.find((row) => row.id === selected?.id);
@@ -74,6 +79,9 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
         actorId: actor?.id,
       });
   }, [guardians.data, selected?.id, accessRevision, actor?.id]);
+  useEffect(() => {
+    resultsRef.current?.scrollTo({ top: 0 });
+  }, [guardians.page, query]);
   if (!allowed) return null;
   const rows = guardians.data || [];
   const tabs = [
@@ -98,7 +106,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
     ? activeTab
     : tabs[0].id;
   const renderGuardianSearch = () => (
-    <Card title={ar ? "البحث عن ولي أمر" : "Search guardians"}>
+    <Card className="portal-guardian-directory">
       <label className="field">
         <span>{ar ? "البحث عن ولي أمر" : "Search guardians"}</span>
         <input
@@ -116,27 +124,34 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           {ar ? "مسح البحث" : "Clear search"}
         </button>
       )}
+      {canCreate && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={createOpen}
+          onClick={() => setCreateOpen(true)}
+        >
+          <UserPlus size={16} aria-hidden="true" />
+          {ar ? "إنشاء حساب جديد" : "Create a new account"}
+        </button>
+      )}
       <State
         resource={{
-          ...guardians,
-          fetching: guardians.fetching || search.trim() !== query,
+          error: guardians.error,
+          loading: guardians.loading,
+          reload: guardians.reload,
         }}
-        moreLabel={ar ? "تحميل أولياء أمور إضافيين" : "More guardians"}
       >
         {rows.length === 0 && <Empty context="guardianDirectoryMatches" />}
         <div
+          ref={resultsRef}
           className="portal-directory-results"
+          role="region"
+          aria-label={ar ? "نتائج البحث عن ولي أمر" : "Guardian search results"}
+          tabIndex={0}
           aria-live="polite"
           aria-busy={search.trim() !== query || guardians.fetching}
         >
-          {!!rows.length && (
-            <p className="muted">
-              {ar ? "نتائج محمّلة: " : "Loaded results: "}
-              {rows.length}
-              {guardians.hasMore &&
-                (ar ? " · تتوفر نتائج إضافية" : " · more available")}
-            </p>
-          )}
           {rows.map((g) => (
             <article
               key={g.id}
@@ -173,16 +188,15 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           ))}
         </div>
       </State>
-      {canCreate && (
-        <button
-          type="button"
-          onClick={() =>
-            document.getElementById("reception-guardian-create")?.focus()
-          }
-        >
-          <UserPlus size={16} aria-hidden="true" />
-          {ar ? "إنشاء حساب جديد" : "Create a new account"}
-        </button>
+      {!guardians.error && !!rows.length && (
+        <ReceptionPagination
+          page={guardians.page}
+          hasPrevious={guardians.hasPrevious}
+          hasMore={guardians.hasMore}
+          loading={guardians.fetching || search.trim() !== query}
+          onPrevious={guardians.previousPage}
+          onNext={guardians.loadMore}
+        />
       )}
     </Card>
   );
@@ -247,19 +261,17 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           </button>
         ))}
       </nav>
-      <p className="muted">
-        {selectedTab === "bindings"
-          ? ar
-            ? "اختر حسابًا أو أنشئ حسابًا جديدًا، ثم اربط طفلًا بعد التحقق الحضوري أو استعد الدخول بعد التحقق من صاحب الحساب."
-            : "Select or create an account, then link a child after in-person verification or recover access after verifying the account owner."
-          : selectedTab === "requests"
+      {selectedTab !== "bindings" && (
+        <p className="muted">
+          {selectedTab === "requests"
             ? ar
               ? "راجع طلبات التسجيل وطابقها مع ملفات الأطفال الموجودة."
               : "Review requests and match existing child records."
             : ar
               ? "راجع طلبات الحجز المرسلة عبر بوابة ولي الأمر واستكمل حجز الزيارات."
               : "Review booking requests sent through the guardian portal and complete visit bookings."}
-      </p>
+        </p>
+      )}
       <div
         className={
           selectedTab === "bindings"
@@ -398,22 +410,6 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                   />
                 </div>
               )}
-              {canCreate && (
-                <div
-                  data-portal-section="create"
-                  id="reception-guardian-create"
-                  tabIndex={-1}
-                >
-                  <ProvisionGuardian
-                    key={accessRevision}
-                    active={selectedTab === "bindings"}
-                    onLink={(guardian) => {
-                      choose(guardian);
-                      document.getElementById(panelId("bindings"))?.focus();
-                    }}
-                  />
-                </div>
-              )}
             </section>
           )}
 
@@ -457,6 +453,36 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           </section>
         </div>
       </div>
+      {canCreate && createOpen && (
+        <Modal
+          id="reception-guardian-create-dialog"
+          title={
+            ar
+              ? "إنشاء حساب ولي أمر في العيادة"
+              : "Create guardian account at the clinic"
+          }
+          subtitle={
+            ar
+              ? "إنشاء الحساب لا يربطه بأي طفل تلقائيًا."
+              : "Creating an account does not automatically link a child."
+          }
+          titleIcon={<UserPlus size={20} aria-hidden="true" />}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => setCreateOpen(false)}
+        >
+          <ProvisionGuardian
+            key={accessRevision}
+            variant="modal"
+            onLink={(guardian) => {
+              setCreateOpen(false);
+              choose(guardian);
+              window.setTimeout(() =>
+                document.getElementById(panelId("bindings"))?.focus(),
+              );
+            }}
+          />
+        </Modal>
+      )}
     </section>
   );
 }

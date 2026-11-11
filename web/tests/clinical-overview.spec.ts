@@ -9179,7 +9179,7 @@ for (const lang of ["ar", "en"] as const)
         calendar.locator(".holiday-calendar-heading strong"),
       ).toContainText(ar ? "أكتوبر" : "October");
       await calendar.locator('[data-day="2026-10-20"]').click();
-      await expect(input).toHaveValue("2026-10-20");
+      await expect(input).toHaveValue("20/10/2026");
       await expect(calendar).toHaveCount(0);
       await input.press("Alt+ArrowDown");
       await expect(calendar).toBeVisible();
@@ -9232,7 +9232,9 @@ for (const lang of ["ar", "en"] as const)
       const panel = page.locator("#clinical-tab-panel");
       const notes = panel.locator('[name="followupNotes"]');
       await panel.locator('[name="followupType"]').selectOption("review");
-      await panel.locator('[name="followupDate"]').fill("2026-10-25");
+      await panel
+        .locator('.holiday-date-control input[type="text"]')
+        .fill("25/10/2026");
       await page.evaluate(() => document.fonts.ready);
       for (const stage of ["create", "update"] as const) {
         if (stage === "update")
@@ -9373,16 +9375,20 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     expect(f.writes).toEqual([]);
-    await panel.locator('[name="followupDate"]').fill("2026-10-25");
+    await panel
+      .locator('.holiday-date-control input[type="text"]')
+      .fill("25/10/2026");
     await rooms.locator('[data-visit-id="v3"]').click();
     await expect(type).toHaveValue("");
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue("");
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("");
     await expect(notes).toHaveValue("");
     await rooms.locator('[data-visit-id="v1"]').click();
     await expect(type).toHaveValue("review");
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-      "2026-10-25",
-    );
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("25/10/2026");
     await expect(notes).toHaveValue(savedNotes);
     await panel.screenshot({
       path: test.info().outputPath(`followup-${lang}.png`),
@@ -9407,9 +9413,9 @@ for (const lang of ["ar", "en"] as const)
       },
     });
     await expect(type).toHaveValue("review");
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-      "2026-10-25",
-    );
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("25/10/2026");
     const edit = panel.getByRole("button", {
       name: ar ? "تعديل" : "Edit",
       exact: true,
@@ -9422,21 +9428,23 @@ for (const lang of ["ar", "en"] as const)
     await followup.click();
     await expect(notes).toHaveValue(savedNotes);
     await expect(type).toHaveValue("review");
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-      "2026-10-25",
-    );
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("25/10/2026");
     await edit.click();
     await type.selectOption("exam");
-    await panel.locator('[name="followupDate"]').fill("2026-10-28");
+    await panel
+      .locator('.holiday-date-control input[type="text"]')
+      .fill("28/10/2026");
     await notes.fill(updatedNotes);
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect(edit).toBeVisible();
     await expect(type).toHaveValue("exam");
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-      "2026-10-28",
-    );
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("28/10/2026");
     expect(f.writes).toHaveLength(2);
     expect(f.writes[1].path).toBe("/staff/records/encounter-3");
     expect(f.writes[1].body).toMatchObject({
@@ -9452,14 +9460,16 @@ for (const lang of ["ar", "en"] as const)
     });
     await rooms.locator('[data-visit-id="v3"]').click();
     await expect(type).toHaveValue("");
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue("");
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("");
     await expect(notes).toHaveValue("");
     await rooms.locator('[data-visit-id="v1"]').click();
     await expect(type).toHaveValue("exam");
     await expect(notes).toHaveValue(updatedNotes);
-    await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-      "2026-10-28",
-    );
+    await expect(
+      panel.locator('.holiday-date-control input[type="text"]'),
+    ).toHaveValue("28/10/2026");
     await edit.click();
     await notes.fill("");
     await panel
@@ -9502,7 +9512,7 @@ for (const lang of ["ar", "en"] as const)
       timeout: 15000,
     });
     await followup.click();
-    const date = panel.locator('[name="followupDate"]');
+    const date = panel.locator('.holiday-date-control input[type="text"]');
     const notes = panel.locator('[name="followupNotes"]');
     const save = panel.getByRole("button", {
       name: ar ? "حفظ" : "Save",
@@ -9524,7 +9534,7 @@ for (const lang of ["ar", "en"] as const)
     });
     expect(f.writes[0].body.body).not.toHaveProperty("targetDate");
     await edit.click();
-    await date.fill("2026-10-25");
+    await date.fill(ar ? "2026/10/25" : "25/10/2026");
     await save.click();
     await expect(edit).toBeVisible();
     await edit.click();
@@ -9579,7 +9589,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
       .click();
     const panel = page.locator("#clinical-tab-panel");
-    const date = panel.locator('[name="followupDate"]');
+    const date = panel.locator('.holiday-date-control input[type="text"]');
     await panel
       .getByRole("combobox", {
         name: ar ? "نوع الزيارة" : "Visit type",
@@ -9588,7 +9598,9 @@ for (const lang of ["ar", "en"] as const)
       .selectOption("review");
     await expect(date).toHaveAttribute("min", "2026-11-01");
     for (const day of ["2026-10-30", "2026-10-31"]) {
-      await date.fill(day);
+      await date.fill(
+        ar ? day.replaceAll("-", "/") : day.split("-").reverse().join("/"),
+      );
       await expect(date).toHaveAttribute("aria-invalid", "true");
       await panel
         .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -9612,13 +9624,13 @@ for (const lang of ["ar", "en"] as const)
     await panel
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
-    await date.fill("2026-10-31");
+    await date.fill(ar ? "2026/10/31" : "31/10/2026");
     await expect(date).toHaveAttribute("aria-invalid", "true");
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     expect(f.writes).toHaveLength(1);
-    await date.fill("2026-11-02");
+    await date.fill(ar ? "2026/11/02" : "02/11/2026");
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -9665,22 +9677,22 @@ test("follow-up retains entered changes when a saved record cannot be edited", a
   await followup.click();
   const panel = page.locator("#clinical-tab-panel");
   const type = panel.getByRole("combobox", { name: "Visit type", exact: true });
-  const date = panel.locator('[name="followupDate"]');
+  const date = panel.locator('.holiday-date-control input[type="text"]');
   await expect(type).toHaveValue("review");
-  await expect(date).toHaveValue("2026-10-25");
+  await expect(date).toHaveValue("25/10/2026");
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
-  await date.fill("2026-10-29");
+  await date.fill("29/10/2026");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByText("Synthetic encounter changed", { exact: true }),
   ).toBeVisible();
   await expect(type).toHaveValue("review");
-  await expect(date).toHaveValue("2026-10-29");
+  await expect(date).toHaveValue("29/10/2026");
   await expect(date).toBeEnabled();
   await page.getByRole("button", { name: "Diagnosis", exact: true }).click();
   await followup.click();
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(date).toHaveValue("2026-10-29");
+  await expect(date).toHaveValue("29/10/2026");
   expect(f.writes).toEqual([
     {
       path: "/staff/records/saved-followup",
@@ -9740,9 +9752,9 @@ test("follow-up displays the saved visit type after it has been disabled", async
   await expect(type).toHaveValue("retired");
   await expect(type.locator("option:checked")).toHaveText("متابعة محفوظة");
   await expect(type).toBeDisabled();
-  await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-    "2026-10-25",
-  );
+  await expect(
+    panel.locator('.holiday-date-control input[type="text"]'),
+  ).toHaveValue("25/10/2026");
   expect(f.writes).toEqual([]);
   expect(f.runtimeErrors).toEqual([]);
 });
@@ -9805,7 +9817,9 @@ test("follow-up preserves saved unlinked types for display and requires an eligi
   await expect(type.locator("option:checked")).toHaveText("Saved type");
   await expect(type.locator('option[value="general"]')).toBeDisabled();
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
-  await panel.locator('[name="followupDate"]').fill("2026-10-28");
+  await panel
+    .locator('.holiday-date-control input[type="text"]')
+    .fill("28/10/2026");
   const diagnosis = page.getByRole("button", {
     name: "Diagnosis",
     exact: true,
@@ -9816,9 +9830,9 @@ test("follow-up preserves saved unlinked types for display and requires an eligi
   await page.getByRole("button", { name: "Follow-up", exact: true }).click();
   await expect(type).toHaveValue("general");
   await expect(type.locator("option:checked")).toHaveText("Saved type");
-  await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-    "2026-10-28",
-  );
+  await expect(
+    panel.locator('.holiday-date-control input[type="text"]'),
+  ).toHaveValue("28/10/2026");
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await type.selectOption("review");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
@@ -9851,7 +9865,9 @@ test("follow-up refreshes linked visit types without losing the entered date", a
   const panel = page.locator("#clinical-tab-panel");
   const type = panel.getByRole("combobox", { name: "Visit type", exact: true });
   await type.selectOption("review");
-  await panel.locator('[name="followupDate"]').fill("2026-10-25");
+  await panel
+    .locator('.holiday-date-control input[type="text"]')
+    .fill("25/10/2026");
   const notes = panel.getByRole("textbox", { name: "Notes", exact: true });
   await notes.fill("Retained note\nSecond line");
   await f.updateFollowupTypes([
@@ -9878,9 +9894,9 @@ test("follow-up refreshes linked visit types without losing the entered date", a
     "Growth review",
   ]);
   await expect(type).toHaveValue("");
-  await expect(panel.locator('[name="followupDate"]')).toHaveValue(
-    "2026-10-25",
-  );
+  await expect(
+    panel.locator('.holiday-date-control input[type="text"]'),
+  ).toHaveValue("25/10/2026");
   await expect(notes).toHaveValue("Retained note\nSecond line");
   await type.selectOption("growth");
   await panel.getByRole("button", { name: "Save", exact: true }).click();

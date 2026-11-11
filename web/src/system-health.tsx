@@ -170,8 +170,8 @@ function HealthSnapshot() {
       : unknown;
   const bool = (
     value: unknown,
-    yes = text(["مفعّل", "Enabled"]),
-    no = text(["معطّل", "Disabled"]),
+    yes = text(["فعّال", "Enabled"]),
+    no = text(["غير فعّال", "Disabled"]),
   ) => (value === true ? yes : value === false ? no : unknown);
   const time = (value?: string) =>
     value && Number.isFinite(Date.parse(value))
@@ -693,7 +693,7 @@ function HealthSnapshot() {
                   [
                     text(["آخر نجاح سحابي", "Last cloud success"]),
                     backup?.cloudEnabled === false
-                      ? text(["غير مفعّل", "Not enabled"])
+                      ? text(["غير فعّال", "Not enabled"])
                       : time(backup?.lastCloudSuccess),
                   ],
                 ]}

@@ -1,3 +1,4 @@
+import { syncNumericDates } from "./numeric-date-input";
 import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton, type SystemAction } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
@@ -239,6 +240,7 @@ export function PreparationForm({
         el.value = String(value ?? "");
       }
     }
+    syncNumericDates(form.current);
   }, [allowed, revision, version, JSON.stringify(initial)]);
   if (!allowed) return null;
   const submit = async (confirmed = false) => {

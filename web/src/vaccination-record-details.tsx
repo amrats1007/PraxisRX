@@ -132,7 +132,7 @@ export function VaccinationRecordDetails({
               label: examinationLabel(field, ar),
               value:
                 field.type === "date"
-                  ? fileDate(value(field.id))
+                  ? fileDate(value(field.id), lang)
                   : field.id === "doseUnit"
                     ? vaccinationDoseUnitLabel(
                         examinationAnswer(field, value(field.id), ar),
@@ -172,9 +172,9 @@ export function VaccinationRecordFooter({ record }: { record: Row }) {
       <p>
         {ar ? "إضافة/تعديل: " : "Added/updated: "}
         <span className="vaccination-record-timestamp">
-          {record.createdAt && fileDate(record.createdAt) !== "—" ? (
+          {record.createdAt && fileDate(record.createdAt, lang) !== "—" ? (
             <time dateTime={record.createdAt}>
-              <bdi dir="ltr">{fileDate(record.createdAt)}</bdi>{" "}
+              <bdi dir="ltr">{fileDate(record.createdAt, lang)}</bdi>{" "}
               <bdi dir="auto">{fileTime(record.createdAt, lang)}</bdi>
             </time>
           ) : (
@@ -233,7 +233,7 @@ function VaccinationDoseDetails({
     {
       id: "targetDate",
       label: ar ? "التاريخ المستهدف" : "Target date",
-      value: fileDate(vaccinationTargetDate(birthDate, dose)),
+      value: fileDate(vaccinationTargetDate(birthDate, dose), lang),
       date: true,
     },
     {

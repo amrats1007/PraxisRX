@@ -120,12 +120,13 @@ function EventMeasurementValue({
           <bdi dir="auto">{posture}</bdi>
         </span>
       )}
-      {observation.measuredAt && fileDate(observation.measuredAt) !== "—" && (
-        <span className="visit-event-measurement-meta">
-          {ar ? "وقت القياس: " : "Measured at: "}
-          <LocalizedDateTime value={observation.measuredAt} lang={lang} />
-        </span>
-      )}
+      {observation.measuredAt &&
+        fileDate(observation.measuredAt, lang) !== "—" && (
+          <span className="visit-event-measurement-meta">
+            {ar ? "وقت القياس: " : "Measured at: "}
+            <LocalizedDateTime value={observation.measuredAt} lang={lang} />
+          </span>
+        )}
     </span>
   );
 }
@@ -322,7 +323,7 @@ function EventValue({
       </span>
     );
   if (["bookingDay", "operatingDay", "fromDay", "toDay"].includes(field))
-    return <bdi dir="ltr">{fileDate(`${content}T12:00:00Z`)}</bdi>;
+    return <bdi dir="ltr">{fileDate(`${content}T12:00:00Z`, lang)}</bdi>;
   if (field.endsWith("At") && Number.isFinite(Date.parse(String(content))))
     return <LocalizedDateTime value={String(content)} lang={lang} />;
   if (["priority", "status"].includes(field))
@@ -619,7 +620,9 @@ export function PatientVisitEventTimeline({
                           dateTime={event.occurredAt}
                           dir={ar ? "rtl" : "ltr"}
                         >
-                          <bdi dir="ltr">{fileDate(event.occurredAt)}</bdi>{" "}
+                          <bdi dir="ltr">
+                            {fileDate(event.occurredAt, lang)}
+                          </bdi>{" "}
                           <bdi dir={ar ? "rtl" : "ltr"}>
                             {fileTime(event.occurredAt, lang)}
                           </bdi>

@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { useState } from "react";
 import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { AccountProfile } from "./account-profile";
@@ -176,6 +177,9 @@ export function GuardianChildren() {
               {
                 key: "dob",
                 title: t("dob"),
+                render: (child) => (
+                  <bdi dir="ltr">{fileDate(child.dob, lang)}</bdi>
+                ),
               },
               { key: "relationship", title: t("relationship") },
               {
