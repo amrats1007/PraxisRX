@@ -14,6 +14,34 @@ import (
 	"strings"
 )
 
+// PortableRecoveryPackage reads only the bounded recovery envelope from a
+// structurally valid portable export. The caller must authenticate the phrase;
+// RestoreWithState authenticates the snapshot and every referenced object.
+func PortableRecoveryPackage(path string) ([]byte, error) {
+	if err := rejectSymlink(path); err != nil {
+		return nil, err
+	}
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return nil, err
+	}
+	defer archive.Close()
+	parts, _, err := recoveryArchiveParts(archive.File)
+	if err != nil {
+		return nil, err
+	}
+	reader, err := parts["recovery.pkg"].Open()
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	pkg, err := io.ReadAll(io.LimitReader(reader, 4097))
+	if err != nil || len(pkg) == 0 || len(pkg) > 4096 {
+		return nil, ErrIntegrity
+	}
+	return pkg, nil
+}
+
 // Restore decrypts a portable export into an empty destination, then rewraps both keys for this host.
 // Development must be explicitly requested; production always uses Windows machine DPAPI.
 func Restore(ctx context.Context, archivePath, destination string, pkg []byte, passphrase string, development ...bool) (err error) {

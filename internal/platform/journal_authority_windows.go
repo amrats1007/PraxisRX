@@ -163,7 +163,7 @@ func setupPublicationParents(path, programFiles, programData string) (strict, in
 	if strings.EqualFold(filepath.Clean(path), filepath.Join(app, "ClientSetup", "PraxisRX-Client-Package.zip")) {
 		return []string{app}, []string{filepath.Join(app, "ClientSetup")}, nil
 	}
-	for _, name := range []string{"runtime.json", "setup-state.json", "generated-recovery.dpapi"} {
+	for _, name := range []string{"runtime.json", "setup-state.json", "generated-recovery.dpapi", "restore-source.zip"} {
 		if strings.EqualFold(filepath.Clean(path), filepath.Join(config, name)) {
 			return []string{namespace, config}, nil, nil
 		}

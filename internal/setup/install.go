@@ -52,6 +52,7 @@ type Result struct {
 	BootstrapToken      string `json:"-"`
 	RecoveryPassphrase  string `json:"-"`
 	Existing            bool   `json:"existing"`
+	Restored            bool   `json:"restored,omitempty"`
 }
 type journal struct {
 	Version            int               `json:"version"`
@@ -66,6 +67,7 @@ type journal struct {
 	Complete           bool              `json:"complete"`
 	LocalPraxisRXAlias int               `json:"localPraxisRXAlias,omitempty"`
 	Network            *hostNetworkState `json:"networkState,omitempty"`
+	Restore            *restoreState     `json:"restore,omitempty"`
 }
 
 func ExistingPlan(loc Locations) (Plan, bool, error) {
@@ -98,6 +100,10 @@ func ExistingPlan(loc Locations) (Plan, bool, error) {
 // Install retains data, keys and recovery on every failure. It only rolls back
 // privileged side effects newly created by this attempt, permitting safe retry.
 func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effects, progress func(string)) (result Result, err error) {
+	return install(ctx, p, payload, secret, nil, fx, progress)
+}
+
+func install(ctx context.Context, p Plan, payload []byte, secret string, restore *RestoreRequest, fx Effects, progress func(string)) (result Result, err error) {
 	providedSecret := secret
 	generated := ""
 	defer func() {
@@ -169,6 +175,9 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 			}
 		}
 		j = journal{Version: 1, Plan: p, ReleaseSHA256: releaseHash}
+		if restore != nil {
+			j.Restore = &restoreState{}
+		}
 	} else {
 		expected, e := effectiveJournalPlan(j)
 		if e != nil {
@@ -182,6 +191,31 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		}
 		if service.Exists && (!strings.EqualFold(service.Executable, p.Executable) || !strings.EqualFold(service.Config, p.ConfigFile)) {
 			return result, errors.New("existing clinic service belongs to a different installation")
+		}
+		if restore != nil && j.Restore == nil {
+			return result, ErrRestoreIdentity
+		}
+	}
+	var restorePackage []byte
+	if j.Restore != nil && !j.Restore.Complete {
+		if j.Restore.Started {
+			return result, ErrRestorePending
+		}
+		hash, pkg, e := checkRestoreInput(ctx, restore)
+		if e != nil {
+			return result, e
+		}
+		if j.Restore.ArchiveSHA256 != "" && j.Restore.ArchiveSHA256 != hash {
+			return result, ErrRestoreIdentity
+		}
+		j.Restore.ArchiveSHA256, restorePackage = hash, pkg
+		if service.Exists {
+			return result, ErrRestorePending
+		}
+		for _, dir := range []string{p.Runtime.DataDir, p.Runtime.StateDir} {
+			if err = emptyDirectory(dir); err != nil {
+				return result, err
+			}
 		}
 	}
 	notify := func(message string) {
@@ -216,8 +250,10 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if err = prepareHostNetwork(ctx, p, &j, fx, saveState); err != nil {
 		return result, err
 	}
-	if secret, generated, err = selectSetupRecoveryPhrase(ctx, p, j, secret, fx); err != nil {
-		return result, err
+	if j.Restore == nil {
+		if secret, generated, err = selectSetupRecoveryPhrase(ctx, p, j, secret, fx); err != nil {
+			return result, err
+		}
 	}
 	result.RecoveryPassphrase = generated
 	if !j.Copied {
@@ -261,6 +297,49 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 			if _, _, e := readOwnedLocalRuntime(ctx, j, p, fx); e != nil {
 				return result, e
 			}
+		}
+	}
+	if j.Restore != nil && !j.Restore.Complete {
+		notify("استعادة بيانات العيادة والتحقق من النسخة المشفرة")
+		source, e := stageRestoreSource(ctx, p, restore.Archive, j.Restore.ArchiveSHA256, fx)
+		if e != nil {
+			return result, e
+		}
+		if err = publish(p.RecoveryFile, restorePackage); err != nil {
+			return result, err
+		}
+		j.Restore.Started = true
+		if err = saveState(); err != nil {
+			return result, err
+		}
+		err = fx.RunServer(ctx, p, []string{"restore", "--config", p.ConfigFile, "--archive", source, "--recovery", p.RecoveryFile, "--destination", p.Runtime.DataDir}, secret)
+		if err != nil {
+			// Only a proved empty destination permits a normal retry. Ambiguous
+			// publication never licenses replay or removal of retained files.
+			if emptyDirectory(p.Runtime.DataDir) == nil && emptyDirectory(p.Runtime.StateDir) == nil {
+				if e = removeRestoreSource(context.WithoutCancel(ctx), p, j.Restore.ArchiveSHA256, fx); e != nil {
+					return result, errors.Join(ErrRestorePending, e)
+				}
+				j.Restore.Started = false
+				j.Restore.ArchiveSHA256 = ""
+				err = errors.Join(ErrRestoreArchive, saveState())
+			} else {
+				err = ErrRestorePending
+			}
+			return result, err
+		}
+		hash, e := restoreArchiveHash(ctx, source)
+		if e != nil || hash != j.Restore.ArchiveSHA256 {
+			return result, ErrRestorePending
+		}
+		j.Restore.Complete = true
+		if err = saveState(); err != nil {
+			return result, err
+		}
+	}
+	if j.Restore != nil && j.Restore.Complete {
+		if err = removeRestoreSource(ctx, p, j.Restore.ArchiveSHA256, fx); err != nil {
+			return result, err
 		}
 	}
 	createdService, createdRoot, createdFirewall, createdAlias := false, false, false, false
@@ -318,7 +397,11 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	}()
 	if !j.TLS {
 		notify("إنشاء اتصال HTTPS خاص بالعيادة")
-		if entries, e := os.ReadDir(filepath.Join(p.Runtime.StateDir, "tls")); e == nil && len(entries) > 0 {
+		if j.Restore != nil {
+			if err = fx.RunServer(ctx, p, []string{"tls-restore", "--resume", "--config", p.ConfigFile, "--san", strings.Join(p.SANs, ",")}, ""); err != nil {
+				return result, err
+			}
+		} else if entries, e := os.ReadDir(filepath.Join(p.Runtime.StateDir, "tls")); e == nil && len(entries) > 0 {
 			// A previous command may have completed before its journal update.
 			// The CLI verifies established DB authority and can repair only a
 			// fresh, owned partial publication with no clinical/recovery state.
@@ -352,6 +435,9 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 		} else if !os.IsNotExist(e) {
 			return result, e
 		} else {
+			if j.Restore != nil {
+				return result, errors.New("restored clinic is missing its recovery package; initialization is refused")
+			}
 			if err = fx.RunServer(ctx, p, []string{"init", "--config", p.ConfigFile, "--out", p.RecoveryFile}, secret); err != nil {
 				return result, err
 			}
@@ -460,7 +546,7 @@ func Install(ctx context.Context, p Plan, payload []byte, secret string, fx Effe
 	if err = saveState(); err != nil {
 		return result, err
 	}
-	result = Result{Origin: DisplayOrigin(p.Runtime.LANOrigin), RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), ClientPackageFile: clientPackage, BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh}
+	result = Result{Origin: DisplayOrigin(p.Runtime.LANOrigin), RecoveryFile: p.RecoveryFile, RootCertificateFile: filepath.Join(p.Runtime.StateDir, "tls", "root-ca.crt"), ClientPackageFile: clientPackage, BootstrapToken: strings.TrimSpace(string(token)), RecoveryPassphrase: generated, Existing: !fresh, Restored: j.Restore != nil}
 	notify("اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين")
 	return result, nil
 }
@@ -514,6 +600,9 @@ func readJournal(path string) (journal, error) {
 	}
 	if (j.RecoveryBinding != "" && !validUpdateHash(j.RecoveryBinding)) || (j.ActiveUpdateID != "" && !validUpdateJournalID(j.ActiveUpdateID)) {
 		return j, errors.New("invalid installer update authority")
+	}
+	if j.Restore != nil && ((j.Restore.ArchiveSHA256 != "" && !validUpdateHash(j.Restore.ArchiveSHA256)) || (j.Restore.Started && j.Restore.ArchiveSHA256 == "") || (j.Restore.Complete && !j.Restore.Started) || ((j.TLS || j.Initialized || j.Installed || j.Complete) && !j.Restore.Complete)) {
+		return j, errors.New("invalid installer restoration authority")
 	}
 	if err := validateHostNetworkState(j.Plan, j.Network); err != nil {
 		return j, err

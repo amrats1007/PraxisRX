@@ -24,6 +24,23 @@ func TestSetupPublicationCannotTargetOtherProgramOrAuthorityFiles(t *testing.T) 
 	}
 }
 
+func TestSetupRestoreSourceUsesProtectedConfigPublicationAuthority(t *testing.T) {
+	base := t.TempDir()
+	files := filepath.Join(base, "program-files")
+	data := filepath.Join(base, "program-data")
+	path := filepath.Join(data, "PraxisRX", "config", "restore-source.zip")
+	strict, inherited, err := setupPublicationParents(path, files, data)
+	if err != nil || len(strict) != 2 || len(inherited) != 0 || strict[1] != filepath.Dir(path) {
+		t.Fatal("restore archive has no strict config publication authority", err)
+	}
+	if !setupPermissionRepairAuthorityPath(path, files, data) {
+		t.Fatal("retained archive is excluded from authority inspection")
+	}
+	if _, err = setupPermissionRepairPathPolicy(path, files, data, false); err != nil {
+		t.Fatal("retained restore archive cannot be safely inspected", err)
+	}
+}
+
 func TestInstallerJournalCannotBeAdoptedFromAUserWritableDescriptor(t *testing.T) {
 	for _, sddl := range []string{
 		"O:BUD:(A;;FA;;;BA)(A;;FA;;;SY)",

@@ -226,7 +226,7 @@ func setupPermissionRepairAuthorityPath(path, files, data string) bool {
 	}
 	if strings.EqualFold(filepath.Dir(path), config) {
 		name := strings.ToLower(filepath.Base(path))
-		return name == "runtime.json" || name == "setup-state.json" || name == "generated-recovery.dpapi" || regexp.MustCompile(`^\.setup-[0-9]+\.pending$`).MatchString(name)
+		return name == "runtime.json" || name == "setup-state.json" || name == "generated-recovery.dpapi" || name == "restore-source.zip" || regexp.MustCompile(`^\.setup-[0-9]+\.pending$`).MatchString(name)
 	}
 	return false
 }
@@ -589,6 +589,11 @@ func setupPermissionRepairPathPolicy(path, programFiles, programData string, dir
 			return permissionRepairPolicy{immutable: true, readable: true}, nil
 		case "generated-recovery.dpapi":
 			return permissionRepairPolicy{phrase: true, immutable: true, readable: true}, nil
+		case "restore-source.zip":
+			// This potentially large encrypted input is not configuration authority.
+			// Pin its identity/ACL without reading it into the repair snapshot; the
+			// restore coordinator rechecks its protected journal hash before use.
+			return permissionRepairPolicy{}, nil
 		}
 		if regexp.MustCompile(`^\.setup-[0-9]+\.pending$`).MatchString(filepath.Base(path)) {
 			return permissionRepairPolicy{immutable: true}, nil

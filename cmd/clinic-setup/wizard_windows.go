@@ -52,6 +52,7 @@ const (
 	controlStatusScroll  = 118
 	controlInformation   = 119
 	controlUninstall     = 120
+	controlRestore       = 121
 	wmCommand            = 0x0111
 	wmClose              = 0x0010
 	wmDestroy            = 0x0002
@@ -148,6 +149,7 @@ func wizardFieldsFor(lang string) []field {
 		{controlStatus, "EDIT", text("readyStatus"), 0x0004 | 0x0040 | 0x0800 | 0x0002, 64, 568, 788, 64},
 		{controlInstall, "BUTTON", text("install"), themeButtonOwnerDraw, 698, 659, 178, 42},
 		{controlUninstall, "BUTTON", text("uninstall"), themeButtonOwnerDraw, 24, 659, 244, 42},
+		{controlRestore, "BUTTON", text("restoreTitle"), themeButtonOwnerDraw, 24, 659, 244, 42},
 		{controlOpen, "BUTTON", text("openClinic"), themeButtonOwnerDraw, 508, 659, 178, 42},
 		{controlInformation, "BUTTON", text("completionInformation"), themeButtonOwnerDraw, 280, 659, 216, 42},
 		{controlStatusScroll, "SCROLLBAR", "", 1, 40, 568, 12, 64},
@@ -230,6 +232,7 @@ type wizard struct {
 	ips               []string
 	network           *setup.NetworkPlan
 	existing          bool
+	restoreMode       bool
 	hostCompleted     bool
 	busy              bool
 	complete          bool
@@ -690,6 +693,8 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 					w.start()
 				case controlUninstall:
 					w.startUninstall()
+				case controlRestore:
+					w.startRestore()
 				case controlLAN:
 					w.chooseHostNetwork(selectHostNetwork, showError)
 				case controlLocal, controlBitLocker:
@@ -797,6 +802,7 @@ func (w *wizard) statusCardVisible() bool {
 // A failed setup retains normal instructions; error details stay in the dialog.
 // Keep the remaining actions together without leaving an empty card-sized gap.
 func (w *wizard) updateCompletionLayout() {
+	w.refreshRestoreAction()
 	showStatus, showInformation := uintptr(windows.SW_SHOWNA), uintptr(0)
 	if !w.statusCardVisible() {
 		showStatus = 0
@@ -808,7 +814,7 @@ func (w *wizard) updateCompletionLayout() {
 	procShowWindow.Call(w.controls[controlInformation], showInformation)
 	enable(w.controls[controlInformation], w.complete)
 	for _, f := range wizardFieldsFor(w.lang) {
-		if f.ID == controlInstall || f.ID == controlOpen || f.ID == controlInformation || f.ID == controlUninstall {
+		if f.ID == controlInstall || f.ID == controlOpen || f.ID == controlInformation || f.ID == controlUninstall || f.ID == controlRestore {
 			if !w.statusCardVisible() {
 				f.Y -= wizardHeight - wizardCompleteHeight
 			} else {
@@ -1087,6 +1093,10 @@ func (w *wizard) start() {
 }
 
 func (w *wizard) startWithNetworkSelection(selectNetwork hostNetworkSelector, reportError func(uintptr, string)) {
+	w.startWithRestore(selectNetwork, reportError, nil)
+}
+
+func (w *wizard) startWithRestore(selectNetwork hostNetworkSelector, reportError func(uintptr, string), input *setup.RestoreRequest) {
 	if w.busy {
 		return
 	}
@@ -1096,6 +1106,14 @@ func (w *wizard) startWithNetworkSelection(selectNetwork hostNetworkSelector, re
 	}
 	if w.updateSummary != nil {
 		w.startUpdate()
+		return
+	}
+	input, accepted, inputErr := w.restoreInputForAttempt(input, selectRestore)
+	if inputErr != nil {
+		reportError(w.window, inputErr.Error())
+		return
+	}
+	if !accepted {
 		return
 	}
 	w.refreshHostCompleted(setup.ExistingHostComplete)
@@ -1142,9 +1160,17 @@ func (w *wizard) startWithNetworkSelection(selectNetwork hostNetworkSelector, re
 	}
 	w.refresh()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Minute)
 		defer cancel()
-		result, err := setup.InstallNativeWithClientPackage(ctx, p, releasePayload, "", func(text string) { w.updates <- update{Text: text}; procPostMessage.Call(w.window, wmUpdate, 0, 0) }, buildHostClientPackage)
+		progress := func(text string) { w.updates <- update{Text: text}; procPostMessage.Call(w.window, wmUpdate, 0, 0) }
+		var result setup.Result
+		var err error
+		if input != nil {
+			result, err = setup.RestoreNativeWithClientPackage(ctx, p, releasePayload, *input, progress, buildHostClientPackage)
+			input.Passphrase = ""
+		} else {
+			result, err = setup.InstallNativeWithClientPackage(ctx, p, releasePayload, "", progress, buildHostClientPackage)
+		}
 		w.updates <- update{Result: result, Err: err, Finished: true}
 		procPostMessage.Call(w.window, wmUpdate, 0, 0)
 	}()

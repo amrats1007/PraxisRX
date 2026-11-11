@@ -51,6 +51,14 @@ func InstallNative(ctx context.Context, p Plan, payload []byte, secret string, p
 }
 
 func InstallNativeWithClientPackage(ctx context.Context, p Plan, payload []byte, secret string, progress func(string), build func(context.Context, Plan, []byte) ([]byte, error)) (Result, error) {
+	return installNative(ctx, p, payload, secret, nil, progress, build)
+}
+
+func RestoreNativeWithClientPackage(ctx context.Context, p Plan, payload []byte, input RestoreRequest, progress func(string), build func(context.Context, Plan, []byte) ([]byte, error)) (Result, error) {
+	return installNative(ctx, p, payload, input.Passphrase, &input, progress, build)
+}
+
+func installNative(ctx context.Context, p Plan, payload []byte, secret string, input *RestoreRequest, progress func(string), build func(context.Context, Plan, []byte) ([]byte, error)) (Result, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	name, _ := windows.UTF16PtrFromString(`Global\PraxisRXSetup`)
@@ -70,7 +78,7 @@ func InstallNativeWithClientPackage(ctx context.Context, p Plan, payload []byte,
 	if err := RequireNoPendingUpdate(ctx, p); err != nil {
 		return Result{}, err
 	}
-	return Install(ctx, p, payload, secret, NativeEffects{ClientPackageBuilder: build}, progress)
+	return install(ctx, p, payload, secret, input, NativeEffects{ClientPackageBuilder: build}, progress)
 }
 
 func NativeLocations() (Locations, error) {

@@ -76,12 +76,16 @@ func executeArgs(args []string) error {
 	username := flags.String("username", "", "Existing administrator's staff username for offline recovery")
 	recoveryReason := flags.String("reason", "", "Recorded reason for offline administrator recovery")
 	activate := flags.Bool("activate", false, "Explicitly reactivate the existing disabled administrator during recovery")
+	resumeTLSRestore := flags.Bool("resume", false, "Reconcile an interrupted offline tls-restore using the original clinic CA")
 	activationReason := flags.String("activation-reason", "", "Separate recorded reason for administrator reactivation")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments")
+	}
+	if *resumeTLSRestore && command != "tls-restore" {
+		return fmt.Errorf("--resume requires tls-restore")
 	}
 	if command == "release-info" {
 		return json.NewEncoder(os.Stdout).Encode(platform.CurrentReleaseDescriptor(app.Version))
@@ -241,6 +245,8 @@ func executeArgs(args []string) error {
 			}
 			if command == "tls-renew" {
 				material, e = platform.RenewTLS(v, caBlob, origin, extra)
+			} else if *resumeTLSRestore {
+				material, e = platform.ResumeRestoredTLS(v, caBlob, origin, extra)
 			} else {
 				material, e = platform.RestoreTLS(v, caBlob, origin, extra)
 			}

@@ -407,7 +407,7 @@ func (t *wizardTheme) DrawButton(item *drawItemInfo) bool {
 	rect := item.Rect
 	cornerBrush := t.surfaceBrush
 	switch int(item.ControlID) {
-	case controlInstall, controlOpen, controlInformation:
+	case controlInstall, controlOpen, controlInformation, controlRestore:
 		cornerBrush = t.backgroundBrush
 	}
 	themeFillRect.Call(item.HDC, uintptr(unsafe.Pointer(&rect)), cornerBrush)

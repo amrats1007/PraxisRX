@@ -71,7 +71,7 @@ func uninstallOwnedObject(p Plan, e platform.UninstallEntry) bool {
 		if e.Directory {
 			return r == "." || r == "protection"
 		}
-		return r == "setup-state.json" || r == "runtime.json" || r == "generated-recovery.dpapi" || match(`\.setup-[0-9]+\.pending|protection/(?:signing\.dpapi|verification\.pem|current\.json)|protection/current\.json\.`+uninstallUUID+`\.tmp`, r)
+		return r == "setup-state.json" || r == "runtime.json" || r == "generated-recovery.dpapi" || r == "restore-source.zip" || match(`\.setup-[0-9]+\.pending|protection/(?:signing\.dpapi|verification\.pem|current\.json)|protection/current\.json\.`+uninstallUUID+`\.tmp`, r)
 	}
 	if r, ok := rel(filepath.Dir(p.RecoveryFile)); ok {
 		if e.Directory {

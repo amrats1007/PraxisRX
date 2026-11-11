@@ -18,6 +18,22 @@ type installerText struct {
 // Keep the visible UI in one catalog so changing language updates controls,
 // painted labels, installation progress and dialogs together.
 var installerTexts = map[string]installerText{
+	"restoreTitle":                    {"استعادة عيادة", "Restore clinic"},
+	"restoreDetails":                  {"اختر النسخة المحمولة واستخدم عبارة الاسترداد الأصلية.", "Choose the portable export and use its original recovery phrase."},
+	"restoreArchive":                  {"ملف النسخة الاحتياطية المشفّرة (ZIP)", "Encrypted backup file (ZIP)"},
+	"restorePhrase":                   {"عبارة الاسترداد الأصلية", "Original recovery phrase"},
+	"restoreShow":                     {"إظهار العبارة", "Show phrase"},
+	"restoreHide":                     {"إخفاء العبارة", "Hide phrase"},
+	"restoreStart":                    {"بدء الاستعادة", "Start restore"},
+	"restoreNotice":                   {"ستُستخدم المجلدات وطريقة الاتصال التي اخترتها في شاشة المثبّت. يجب أن تكون المجلدات فارغة. استخدم «تنزيل النسخ المشفرة» من النظام القديم؛ حزمة الاسترداد موجودة داخل ملف التصدير.", "Setup will use the folders and connection mode selected in the main window. Destination folders must be empty. Use Download encrypted backups in the old clinic; the ZIP already includes the recovery package."},
+	"restoreFileError":                {"تعذر اختيار الملف. راجع مكان النسخة وصلاحية قراءتها.", "The file could not be selected. Check its location and read access."},
+	"restoreInputError":               {"اختر ملف التصدير المحمول وأدخل عبارة الاسترداد الأصلية.", "Choose the portable export and enter its original recovery phrase."},
+	"restoreArchiveError":             {"تعذر التحقق من النسخة أو عبارة الاسترداد. راجع العبارة واستخدم ملف التصدير المحمول الكامل، ثم أعد المحاولة.", "The archive or recovery phrase could not be verified. Check the phrase and use the complete portable export, then retry."},
+	"restoreIdentityError":            {"هذه المحاولة مرتبطة بنسخة احتياطية أخرى. استخدم الملف الأصلي لاستكمالها؛ احتُفظ بالبيانات دون استبدال.", "This attempt is bound to another backup. Use its original file to continue; retained data was not replaced."},
+	"restorePendingError":             {"انقطعت الاستعادة عند مرحلة نشر البيانات أو تعذر إثبات اكتمالها. احتُفظ بالملفات دون إعادة الاستعادة فوقها. يلزم فحص محلي قبل المتابعة.", "Restoration was interrupted during data publication or completion could not be proved. Files were retained without replaying the archive over them. Local review is required before continuing."},
+	"restoreComplete":                 {"اكتملت استعادة العيادة على هذا الجهاز.", "The clinic was restored on this computer."},
+	"restoreLogin":                    {"افتح العيادة وسجّل الدخول بحسابك السابق وكلمة مروره.", "Open the clinic and sign in with your existing account and password."},
+	"restoreKeepPhrase":               {"احتفظ بعبارة الاسترداد الأصلية؛ لم تتغير. احفظ حزمة الاسترداد بعيدًا عن العبارة.", "Keep the original recovery phrase; it has not changed. Store the recovery package separately from the phrase."},
 	"versionLabel":                    {"إصدار", "Version"},
 	"updateWizardIntro":               {"تحديث آمن من المثبت غير المتصل مع الحفاظ على بيانات العيادة.", "Safely update from this offline installer while retaining clinic data."},
 	"updateRecoveryHint":              {"تبقى عبارة الاسترداد الأصلية كما هي.", "Original recovery phrase retained."},
@@ -288,6 +304,7 @@ func uiText(lang, key string) string {
 // public notifications at the UI boundary; unknown diagnostic details remain
 // intact instead of being replaced with a misleading generic message.
 var installerProgress = []installerText{
+	{"استعادة بيانات العيادة والتحقق من النسخة المشفرة", "Restore clinic data and verify the encrypted backup"},
 	{"تجهيز مجلدات التثبيت الخاصة", "Preparing private installation folders"},
 	{"التحقق من ملفات الإصدار ونسخها", "Verifying and copying the release files"},
 	{"إنشاء اتصال HTTPS خاص بالعيادة", "Creating the clinic’s secure HTTPS connection"},
@@ -313,6 +330,10 @@ func localizedStatus(lang, text string) string {
 	// Match only complete known installer diagnostics. Native details containing
 	// these words remain intact; localized forms support later language switches.
 	for _, diagnostic := range []struct{ raw, key string }{
+		{setup.ErrRestoreInput.Error(), "restoreInputError"},
+		{setup.ErrRestoreArchive.Error(), "restoreArchiveError"},
+		{setup.ErrRestoreIdentity.Error(), "restoreIdentityError"},
+		{setup.ErrRestorePending.Error(), "restorePendingError"},
 		{"a different release is already staged; use the protected backup-and-upgrade workflow", "differentReleaseError"},
 		{"existing installer journal cannot be authenticated as an owned installation", "journalAuthorityError"},
 		{"existing setup uses different folders or network settings; existing clinical data is retained", "existingSetupMismatchError"},
@@ -648,7 +669,9 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 	var text string
 	if normalizedUILanguage(lang) == "en" {
 		text = fmt.Sprintf("Setup completed. Open the clinic and enter its actual details.\r\nAddress: %s\r\nRecovery package: %s", result.Origin, result.RecoveryFile)
-		if result.RecoveryPassphrase != "" {
+		if result.Restored {
+			text = uiText(lang, "restoreComplete") + "\r\n" + uiText(lang, "restoreLogin") + fmt.Sprintf("\r\nAddress: %s\r\nRecovery package: %s", result.Origin, result.RecoveryFile) + "\r\n" + uiText(lang, "restoreKeepPhrase")
+		} else if result.RecoveryPassphrase != "" {
 			text += "\r\nCopy the recovery phrase from its private field and store it separately from the recovery package."
 		} else {
 			text += "\r\nUse the recovery phrase held by the administrator who created the recovery package manually."
@@ -665,7 +688,9 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 		}
 	} else {
 		text = fmt.Sprintf("اكتمل التثبيت. افتح العيادة وأدخل بياناتها الفعلية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s", result.Origin, result.RecoveryFile)
-		if result.RecoveryPassphrase != "" {
+		if result.Restored {
+			text = uiText(lang, "restoreComplete") + "\r\n" + uiText(lang, "restoreLogin") + fmt.Sprintf("\r\nالعنوان: %s\r\nحزمة الاسترداد: %s", result.Origin, result.RecoveryFile) + "\r\n" + uiText(lang, "restoreKeepPhrase")
+		} else if result.RecoveryPassphrase != "" {
 			text += "\r\nانسخ عبارة الاسترداد من الحقل الخاص واحفظها بعيدًا عن حزمة الاسترداد."
 		} else {
 			text += "\r\nاستخدم عبارة الاسترداد الموجودة لدى المسؤول الذي أنشأ حزمة الاسترداد يدويًا."
