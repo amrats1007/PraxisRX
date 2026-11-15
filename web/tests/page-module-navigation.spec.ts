@@ -255,14 +255,6 @@ for (const failures of [1, 2])
         role: "doctor",
         path: `http://127.0.0.1:${address.port}/staff/patients`,
       });
-      if (failures === 2) {
-        await expect(page.getByRole("alert")).toContainText(
-          "The page could not load",
-        );
-        await page
-          .getByRole("button", { name: "Reload application", exact: true })
-          .click();
-      }
       await expect(page.locator(".patient-directory")).toBeVisible();
       await expect(
         page

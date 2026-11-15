@@ -131,7 +131,7 @@ test("filters match both names and localized categories, while omitted enabled r
       (row) => row.id,
     );
   expect(filter("أَشعّة")).toEqual(["xray"]);
-  expect(filter("معمل")).toEqual(["cbc"]);
+  expect(filter("تحليل")).toEqual(["cbc"]);
   expect(filter("Laboratory CBC")).toEqual(["cbc"]);
   expect(filter("", "category:imaging", "disabled")).toEqual(["xray"]);
   expect(filter("", "uncategorized")).toEqual(["legacy"]);

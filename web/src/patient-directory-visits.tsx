@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { Row } from "./api";
+import { PatientAppointmentDetails } from "./patient-appointment-details";
 import { Empty, State, useApp, useResource } from "./ui";
-import { ReceptionPagination } from "./reception-pagination";
 import {
   PatientVisitDetails,
   usePatientVisitDetails,
@@ -15,13 +15,16 @@ export function PatientDirectoryVisits({
   clinic: Row;
 }) {
   const { lang, receptionAccessPending } = useApp();
-  const visits = useResource<Row[]>(
+  const visits = useResource<{ items: Row[]; counts: { all: number } }>(
     !receptionAccessPending
-      ? `/staff/visits?patientId=${encodeURIComponent(patientId)}&limit=10`
+      ? `/staff/patient-visit-history?context=directory&patientId=${encodeURIComponent(patientId)}&limit=100`
       : null,
-    "page",
+    "all",
   );
-  const details = usePatientVisitDetails(visits.data || []);
+  const items = visits.data?.items || [];
+  const details = usePatientVisitDetails(
+    items.filter((item) => item.kind === "visit"),
+  );
   return (
     <div className="patient-directory-visits">
       <State
@@ -31,23 +34,30 @@ export function PatientDirectoryVisits({
           reload: visits.reload,
         }}
       >
-        {visits.data?.length ? (
+        {items.length ? (
           <div
             className="patient-directory-visit-list"
             role="region"
-            aria-label={lang === "ar" ? "الزيارات السابقة" : "Previous visits"}
+            aria-label={lang === "ar" ? "الزيارات" : "Visits"}
             tabIndex={0}
           >
-            {visits.data.map((visit, index) => (
-              <Fragment key={visit.id}>
+            {items.map((visit, index) => (
+              <Fragment key={`${visit.kind}:${visit.id}`}>
                 {index > 0 && (
                   <hr className="patient-directory-visit-separator" />
                 )}
-                <PatientVisitDetails
-                  visit={visit}
-                  clinic={clinic}
-                  {...details}
-                />
+                {visit.kind === "appointment" ? (
+                  <PatientAppointmentDetails
+                    appointment={visit}
+                    clinic={clinic}
+                  />
+                ) : (
+                  <PatientVisitDetails
+                    visit={visit}
+                    clinic={clinic}
+                    {...details}
+                  />
+                )}
               </Fragment>
             ))}
           </div>
@@ -55,16 +65,6 @@ export function PatientDirectoryVisits({
           <Empty context="patientVisits" />
         )}
       </State>
-      {!visits.error && (
-        <ReceptionPagination
-          page={visits.page}
-          hasPrevious={visits.hasPrevious}
-          hasMore={visits.hasMore}
-          loading={visits.fetching}
-          onPrevious={visits.previousPage}
-          onNext={visits.loadMore}
-        />
-      )}
     </div>
   );
 }

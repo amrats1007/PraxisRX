@@ -22,7 +22,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 .app-shell[data-doctor="true"] .clinical-page-heading > .page-heading {
   margin: 0;
@@ -461,6 +461,10 @@
   white-space: nowrap;
   vertical-align: middle;
 }
+.clinical-patient-summary
+  .clinical-summary-preview:has(> .clinical-summary-measurements) {
+  text-align: center;
+}
 .clinical-summary-measurements > .reception-pill {
   flex: 0 0 auto;
 }
@@ -497,10 +501,10 @@
   font-size: var(--font-size-small);
   line-height: var(--line-body);
 }
-.clinical-allergies[data-recorded="true"] {
+.clinical-allergies {
   border-inline-start: 2px solid var(--danger);
 }
-.clinical-allergies[data-recorded="true"] > strong {
+.clinical-allergies > strong {
   color: var(--danger);
 }
 .clinical-overview .clinical-overview-link {
@@ -819,6 +823,7 @@
 .clinical-overview-result-counts {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 4px 6px;
   min-width: 0;

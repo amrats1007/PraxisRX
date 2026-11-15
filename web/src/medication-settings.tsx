@@ -459,13 +459,18 @@ export function MedicationSettings({ values }: { values: Row }) {
                     checked={!!medicine.enabled}
                     onChange={(e) => update("enabled", e.target.checked)}
                   />
-                  {ar
-                    ? medicine.enabled
-                      ? "دواء فعّال"
-                      : "دواء غير فعّال"
-                    : medicine.enabled
-                      ? "Medicine enabled"
-                      : "Medicine disabled"}
+                  <span
+                    className="system-toggle-state"
+                    data-ghost={ar ? "دواء غير فعّال" : "Medicine disabled"}
+                  >
+                    {ar
+                      ? medicine.enabled
+                        ? "دواء فعّال"
+                        : "دواء غير فعّال"
+                      : medicine.enabled
+                        ? "Medicine enabled"
+                        : "Medicine disabled"}
+                  </span>
                 </label>
                 <div className="medication-item-actions">
                   {savedMedicine &&
@@ -643,13 +648,20 @@ export function MedicationSettings({ values }: { values: Row }) {
                               updateDose(index, "enabled", e.target.checked)
                             }
                           />
-                          {ar
-                            ? dose.enabled
-                              ? "جرعة فعّالة"
-                              : "جرعة غير فعّالة"
-                            : dose.enabled
-                              ? "Dose enabled"
-                              : "Dose disabled"}
+                          <span
+                            className="system-toggle-state"
+                            data-ghost={
+                              ar ? "جرعة غير فعّالة" : "Dose disabled"
+                            }
+                          >
+                            {ar
+                              ? dose.enabled
+                                ? "جرعة فعّالة"
+                                : "جرعة غير فعّالة"
+                              : dose.enabled
+                                ? "Dose enabled"
+                                : "Dose disabled"}
+                          </span>
                         </label>
                         <button
                           data-action="delete"

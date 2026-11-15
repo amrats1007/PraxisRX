@@ -396,7 +396,7 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		content = normalized.Bytes()
 	case "application/pdf":
-		if err := documents.ValidateUploadedPDF(content); err != nil {
+		if err := documents.ValidateUploadedPDFContext(r.Context(), content); err != nil {
 			core.Fail(w, r, err)
 			return
 		}
@@ -530,6 +530,13 @@ func (a *App) download(w http.ResponseWriter, r *http.Request) {
 	}
 	content, err := a.Vault.Get(v.BlobKey)
 	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		return a.fileScope(r.Context(), tx, user, v.PatientID, str(v.RecordID), str(v.TestOrderID), v.UploadedBy, false, v.ID)
+	})
+	if err = a.Engine.AuditAccess(ctx, user, nil, nil, "data.download", "attachment:"+v.ID); err != nil {
 		core.Fail(w, r, err)
 		return
 	}

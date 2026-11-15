@@ -5,7 +5,7 @@ import {
   type GrowthScore,
 } from "./growth-score-model";
 import { growthAgeText } from "./growth-overview-model";
-import { date } from "./ui";
+import { fileDate } from "./patient-file-date";
 
 export function GrowthScoreSummary({
   score,
@@ -22,18 +22,20 @@ export function GrowthScoreSummary({
   return (
     <section
       className="growth-score"
-      aria-label={ar ? "المئين وZ-score" : "Percentile and Z-score"}
+      aria-label={ar ? "المئين والدرجة المعيارية" : "Percentile and Z-score"}
     >
       <div className="growth-score-heading">
-        <strong>{ar ? "المئين وZ-score" : "Percentile and Z-score"}</strong>
+        <strong>
+          {ar ? "المئين والدرجة المعيارية" : "Percentile and Z-score"}
+        </strong>
+        <span>
+          {fileDate(point.measuredAt, lang)} · {growthAgeText(point.age, lang)}
+        </span>
         {preview && (
           <span className="growth-preview-label">
             {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
           </span>
         )}
-        <span>
-          {date(point.measuredAt, lang)} · {growthAgeText(point.age, lang)}
-        </span>
       </div>
       {score.status === "unavailable" ? (
         <p>{growthScoreReason(score.reason, ar)}</p>
@@ -49,7 +51,7 @@ export function GrowthScoreSummary({
               </bdi>
             </span>
             <span>
-              Z-score{" "}
+              {ar ? "الدرجة المعيارية" : "Z-score"}{" "}
               <bdi>
                 {score.status === "available"
                   ? score.z.toFixed(2).replace("-0.00", "0.00")
@@ -73,7 +75,7 @@ export function GrowthScoreSummary({
           {score.status === "above95" && (
             <p>
               {ar
-                ? "أعلى من المئين 95 في مرجع CDC القياسي؛ لا يُستكمل حساب Z-score أو مئين رقمي خارج هذا الحد."
+                ? "أعلى من المئين 95 في مرجع CDC القياسي؛ لا يُستكمل حساب الدرجة المعيارية أو مئين رقمي خارج هذا الحد."
                 : "Above the 95th percentile in the standard CDC reference; numeric percentile and Z-score are not extrapolated beyond this limit."}
             </p>
           )}
@@ -97,8 +99,10 @@ export function GrowthScoreSummary({
                   ? "شهرًا"
                   : "months"}
             </p>
-            <p dir="ltr">
-              L={score.lms[0]} · M={score.lms[1]} · S={score.lms[2]}
+            <p className="growth-score-lms" dir={ar ? "rtl" : "ltr"}>
+              <bdi dir="ltr">
+                L={score.lms[0]} · M={score.lms[1]} · S={score.lms[2]}
+              </bdi>
             </p>
           </details>
         </>

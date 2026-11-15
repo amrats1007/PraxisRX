@@ -35,6 +35,14 @@
   border-block-start: 1px solid var(--border);
 }
 
+/* The expand/collapse buttons live in the section heading, opposite the title,
+   instead of taking a row of their own above the permissions preview. */
+.account-role-access .admin-section-actions .system-role-permissions-toolbar {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
 .account-role-permission-preview {
   min-width: 0;
 }

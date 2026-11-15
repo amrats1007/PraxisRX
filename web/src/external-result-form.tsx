@@ -1,4 +1,6 @@
 import { useOperationFeedback } from "./operation-feedback";
+import { resultContentMessage, stageResultFiles } from "./result-content";
+import type { StagedResultFile } from "./result-content";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { useState, useRef, useEffect } from "react";
@@ -65,43 +67,17 @@ export function ExternalResultForm({
     ar = lang === "ar";
   const applicationWritable = useApplicationGate();
   const [files, setFiles] = useState<File[]>([]);
-  const [uploadIndex, setUploadIndex] = useState(0);
-  const [captured, setCaptured] = useState<ExternalResult | null>(null);
+  const stagedFiles = useRef(new Map<File, StagedResultFile>());
   const mayAttach =
     captureAttachment &&
     !result &&
     !!actor &&
     !receptionAccessPending &&
     receptionCommandPermissions(actor)["external.upload"];
-  const saved = (value: Row) => {
-    if (files.length && captureAttachment && !result)
-      setCaptured(value as ExternalResult);
-    else onSaved();
+  const saved = (_value: Row) => {
+    onSaved();
   };
   const catalog = useResource<Row>("/staff/clinical-master-data");
-  if (captured)
-    return (
-      <div
-        className="external-result-pending-upload"
-        data-result-id={captured.id}
-      >
-        <ResultUpload
-          key={uploadIndex}
-          compact
-          patientId={patientId}
-          visitId={visitId}
-          externalResultId={captured.id}
-          initialFile={files[uploadIndex]}
-          saveLabel={saveLabel}
-          onCancel={onSaved}
-          onSaved={() => {
-            if (uploadIndex + 1 < files.length)
-              setUploadIndex((index) => index + 1);
-            else onSaved();
-          }}
-        />
-      </div>
-    );
   return (
     <PreparationForm
       submitAction="save"
@@ -162,20 +138,40 @@ export function ExternalResultForm({
               : "Choose non-empty files no larger than 25 MB each.",
           );
       }}
-      body={(v) => ({
-        ...(!result
-          ? { patientId, visitId: visitId || undefined }
-          : { version: v.__version, reason: v.reason }),
-        name: v.name,
-        category: v.category,
-        testDate: v.testDate || undefined,
-        source: v.source || undefined,
-        provider: v.provider || undefined,
-        result: {
-          ...(parse(result?.result) || {}),
-          text: v.text ?? "",
-        },
-      })}
+      body={async (v) => {
+        if (
+          !String(v.text || "").trim() &&
+          !files.length &&
+          !result?.attachmentIds?.length
+        )
+          throw new Error(resultContentMessage(ar));
+        if (files.length && (!mayAttach || !applicationWritable("attachments")))
+          throw new Error(
+            ar
+              ? "رفع المرفقات غير متاح حاليًا لهذا الحساب."
+              : "Attachment upload is not currently available to this account.",
+          );
+        const attachmentIds = await stageResultFiles(
+          patientId,
+          files,
+          stagedFiles.current,
+        );
+        return {
+          ...(!result
+            ? { patientId, visitId: visitId || undefined }
+            : { version: v.__version, reason: v.reason }),
+          name: v.name,
+          category: v.category,
+          testDate: v.testDate || undefined,
+          source: v.source || undefined,
+          provider: v.provider || undefined,
+          result: {
+            ...(parse(result?.result) || {}),
+            text: v.text ?? "",
+          },
+          attachmentIds,
+        };
+      }}
     >
       <Field
         name="name"
@@ -351,12 +347,16 @@ export function ExternalResultCard({
             {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
             {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
           </p>
-          <pre className="preserve-lines">{resultText}</pre>
-          <p>
-            {ar
-              ? "المستند المرفوع هو تقرير النتيجة"
-              : "The uploaded document is the result report"}
-          </p>
+          {!!resultText.trim() && (
+            <pre className="preserve-lines">{resultText}</pre>
+          )}
+          {x.attachmentIds.length > 0 && (
+            <p>
+              {ar
+                ? "المستند المرفوع هو تقرير النتيجة"
+                : "The uploaded document is the result report"}
+            </p>
+          )}
           {(x.attachmentIds.length > 0 || mayCorrect) && (
             <div className="form-actions">
               {x.attachmentIds.map((file) => (

@@ -80,7 +80,7 @@ func rows(ctx context.Context, q queryer, statement string, args ...any) ([]map[
 						value = parsed
 					}
 				}
-			case "temporary", "dob_estimated":
+			case "temporary", "dob_estimated", "has_linked_guardians":
 				if n, ok := value.(int64); ok {
 					value = n != 0
 				}
@@ -172,7 +172,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.bookingRequestRoutes(m, mw)
 	s.route(m, mw, "GET", "staff/reception/followups", "appointments.manage|appointments.review", s.receptionFollowups)
 	s.visits(m, mw)
-	s.route(m, mw, "GET", "staff/patient-visit-history", "clinical.read|visits.read|appointments.manage", s.patientTimeline)
+	s.route(m, mw, "GET", "staff/patient-visit-history", "patients.read|clinical.read|visits.read|appointments.manage", s.patientTimeline)
 	s.route(m, mw, "GET", "staff/visits/{id}/timeline", "clinical.read", s.visitEventTimeline)
 	s.route(m, mw, "GET", "staff/appointments/{id}/timeline", "clinical.read", s.appointmentEventTimeline)
 }

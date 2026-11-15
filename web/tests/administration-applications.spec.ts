@@ -10,6 +10,7 @@ const applicationIds = [
   "hours",
   "visit-types",
   "registration-sources",
+  "registration-policy",
   "payment-methods",
   "booking-capacity",
   "team",
@@ -77,7 +78,11 @@ const clinic = {
   mapsUrl: "https://maps.example.test/fixture",
   logo: "",
   services: [
-    { nameAr: "متابعة الطفل", nameEn: "Child follow-up", enabled: true },
+    {
+      nameAr: "متابعة الطفل",
+      nameEn: "Child follow-up",
+      enabled: true,
+    },
   ],
   retainedClinicExtension: { enabled: true, value: "keep clinic extension" },
 };
@@ -377,19 +382,13 @@ function cards(page: Page) {
   return page.locator(".administration-tool[data-application-id]");
 }
 
-async function expectBreadcrumbAboveHeading(page: Page) {
+async function expectHeadingWithoutBreadcrumb(page: Page) {
   const header = page.locator(".administration-app-header");
-  const breadcrumb = header.locator(".administration-app-breadcrumb");
   const heading = header.locator(".administration-app-title");
-  await expect(breadcrumb).toBeVisible();
   await expect(heading).toBeVisible();
+  await expect(header.locator(".administration-app-breadcrumb")).toHaveCount(0);
   await expect(header.locator(":scope > :first-child")).toHaveClass(
-    "administration-app-breadcrumb",
-  );
-  const breadcrumbBox = (await breadcrumb.boundingBox())!;
-  const headingBox = (await heading.boundingBox())!;
-  expect(breadcrumbBox.y + breadcrumbBox.height).toBeLessThanOrEqual(
-    headingBox.y,
+    /page-heading/,
   );
 }
 
@@ -411,7 +410,7 @@ for (const lang of ["ar", "en"] as const) {
     const content = page.locator(".administration-app-content");
     await expect(
       page
-        .locator(".administration-app-breadcrumb")
+        .locator(".administration-app-navigation")
         .locator('[aria-current="page"]'),
     ).toHaveText(label);
     await expect(content.locator(".admin-section-heading")).toHaveCount(0);
@@ -419,11 +418,14 @@ for (const lang of ["ar", "en"] as const) {
     await expect(content.locator('input[type="checkbox"]')).toHaveCount(7);
     await expect(content.locator('input[type="time"]')).toHaveCount(14);
     await expect(
-      content.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
+      content.getByRole("button", {
+        name: ar ? "تعديل" : "Edit",
+        exact: true,
+      }),
     ).toBeEnabled();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 950 });
-      await expectBreadcrumbAboveHeading(page);
+      await expectHeadingWithoutBreadcrumb(page);
     }
   });
 }
@@ -517,7 +519,10 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     await editor.locator('[name="nameEn"]').fill("Edited temperature");
     await navigation
-      .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .getByRole("button", {
+        name: ar ? "الشكوى" : "Complaint",
+        exact: true,
+      })
       .click();
     await editor.locator('[name="nameEn"]').fill("Edited chief complaint");
     await navigation
@@ -531,7 +536,10 @@ for (const lang of ["ar", "en"] as const) {
     );
     await editor.locator('[name="nameEn"]').fill("");
     await navigation
-      .getByRole("button", { name: ar ? "الشكوى" : "Complaint", exact: true })
+      .getByRole("button", {
+        name: ar ? "الشكوى" : "Complaint",
+        exact: true,
+      })
       .click();
     await editor
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -862,17 +870,17 @@ for (const scenario of [
     );
   });
 
-test("the authorized administration directory contains exactly 29 applications in six groups", async ({
+test("the authorized administration directory contains exactly 30 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(29);
+  await expect(cards(page)).toHaveCount(30);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(29);
+  expect(new Set(ids).size).toBe(30);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration workspace",
@@ -887,6 +895,42 @@ test("the authorized administration directory contains exactly 29 applications i
   expect(protectedRequests(requests)).toEqual([]);
 });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} administration heading shows the workspace subtitle and today's date`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await administration(page, { lang });
+    const heading = page.locator(
+      "main .workspace-page-heading:has(h1):visible",
+    );
+    await expect(heading.locator("h1")).toHaveText(
+      ar ? "مساحة الإدارة" : "Administration",
+    );
+    const date = heading.locator(".administration-heading-date");
+    await expect(
+      heading.locator(".page-heading-actions .administration-heading-date"),
+    ).toHaveCount(1);
+    await expect(date).toHaveText(
+      new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB-u-nu-latn", {
+        dateStyle: "full",
+        timeZone: "Africa/Cairo",
+      }).format(new Date()),
+    );
+    await expect(date.locator("svg")).toBeVisible();
+    await expect(heading.locator(".page-heading-eyebrow")).toHaveCount(0);
+    const dateBox = (await date.boundingBox())!;
+    const titleBox = (await heading.locator("h1").boundingBox())!;
+    if (ar) expect(dateBox.x + dateBox.width).toBeLessThan(titleBox.x);
+    else expect(dateBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+    await expect(heading.locator(".page-heading-description")).toHaveText(
+      ar
+        ? "أدر تطبيقات العيادة وإعداداتها وصلاحيات الفريق من مكان واحد."
+        : "Manage clinic applications, settings and team permissions in one place.",
+    );
+  });
+}
+
 test("directory search filters applications and clearing it restores the full directory", async ({
   page,
 }) => {
@@ -897,12 +941,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "booking-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(29);
+  expect(await cards(page).count()).toBeLessThan(30);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(29);
+  await expect(cards(page)).toHaveCount(30);
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -936,12 +980,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(29);
+      await expect(cards(page)).toHaveCount(30);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(29);
+    await expect(cards(page)).toHaveCount(30);
   });
 }
 
@@ -959,7 +1003,7 @@ test("every directory card opens its own canonical application", async ({
     await application(page, id).click();
     await expect(page).toHaveURL(new RegExp(`/staff/admin/${id}$`));
     await expect(page.locator(".administration-app-header")).toBeVisible();
-    await expectBreadcrumbAboveHeading(page);
+    await expectHeadingWithoutBreadcrumb(page);
     await expect(
       page.locator(".administration-app-header").getByRole("heading", {
         name: title,
@@ -1012,12 +1056,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(29);
+      await expect(cards(page)).toHaveCount(30);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(29);
+    await expect(cards(page)).toHaveCount(30);
   });
 }
 
@@ -1056,7 +1100,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(29);
+  await expect(cards(page)).toHaveCount(30);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -1511,7 +1555,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(29);
+      await expect(cards(page)).toHaveCount(30);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&

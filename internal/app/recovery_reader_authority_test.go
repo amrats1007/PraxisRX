@@ -8,7 +8,7 @@ import (
 func TestRecoveryExternalLinkedVersionUsesActualSessionAuthorityAndOriginalAnchor(t *testing.T) {
 	a, _, _ := fileFixture(t)
 	capture := fileActor(t, a, "recovery-capture", "staff", []string{"results.create"})
-	out := fileJSON(t, a, capture, "POST", "/api/v1/staff/external-results", "recovery-create", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
+	out := fileJSON(t, a, capture, "POST", "/api/v1/staff/external-results", "recovery-create", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"Report result"}}`)
 	fileStatus(t, out, 200)
 	id := fileData(t, out)["id"].(string)
 	if _, err := a.Engine.DB.Exec(`INSERT INTO patients(id,name,created_at) VALUES('root','Reference','now');UPDATE patients SET canonical_id='root' WHERE id='child'`); err != nil {

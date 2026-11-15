@@ -90,6 +90,11 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
 	guardian := strings.Contains(r.URL.Path, "/guardian/")
 	patient := r.URL.Query().Get("patientId")
+	var sourceSequence int64
+	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT COALESCE(MAX(rowid),0) FROM outbox").Scan(&sourceSequence); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	if guardian && actor.Portal != "guardian" || !guardian && (actor.Portal != "staff" || !actor.Can("clinical.read")) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
@@ -184,6 +189,33 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 	b, media, err := Export(format, "التاريخ الطبي / Medical timeline - "+name+" (DOB "+patientDOBText(dob, dobEstimated)+")", []string{"التاريخ / Date", "النوع / Kind", "الحالة / Status", "الحقل / Field", "النص المدخل / Entered text"}, data)
 	if err != nil {
 		core.Fail(w, r, core.E("export_failed", 422))
+		return
+	}
+	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		if guardian {
+			var allowed int
+			if err := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.patient_id=? AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1", patient, actor.ID).Scan(&allowed); err != nil {
+				return err
+			}
+			if allowed == 0 {
+				return core.E("not_found", 404)
+			}
+			var currentSequence int64
+			if err := tx.QueryRowContext(r.Context(), "SELECT COALESCE(MAX(rowid),0) FROM outbox").Scan(&currentSequence); err != nil {
+				return err
+			}
+			if currentSequence != sourceSequence {
+				return core.E("conflict", 409)
+			}
+		}
+		return nil
+	})
+	var required core.PermissionRequirements
+	if !guardian {
+		required = core.PermissionRequirements{"clinical.read"}
+	}
+	if err := s.e.AuditAccess(ctx, actor, required, nil, "data.export", "medical-timeline:"+patient); err != nil {
+		core.Fail(w, r, err)
 		return
 	}
 	binary(w, media, "medical-timeline."+format, b)

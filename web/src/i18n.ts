@@ -398,7 +398,7 @@ Object.assign(dictionary.ar, {
   note: "ملاحظة سريرية",
   medical_examination: "الفحص الطبى",
   test_result: "نتيجة فحص",
-  laboratory: "معمل",
+  laboratory: "تحليل",
   imaging: "أشعة",
   other: "أخرى",
   procedure: "إجراء",

@@ -10,6 +10,7 @@ import (
 
 func TestPatientNationalIDSummaryProjectionsRespectRegistryRead(t *testing.T) {
 	h := setup(t)
+	allowOpenVisitBookings(t, h)
 	const nationalID = "32301010112347"
 	if _, err := h.db.Exec(`UPDATE patients SET national_id=? WHERE id='p'`, nationalID); err != nil {
 		t.Fatal(err)

@@ -24,6 +24,14 @@
     "administrationId": "visit-types"
   },
   {
+    "id": "registration-policy",
+    "nameAr": "قواعد تسجيل الزيارات والحجز",
+    "nameEn": "Registration and booking rules",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "registration-policy"
+  },
+  {
     "id": "registration-sources",
     "nameAr": "مصادر التسجيل والحجز",
     "nameEn": "Registration and booking sources",

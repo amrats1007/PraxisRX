@@ -22,9 +22,10 @@ import (
 )
 
 type backupMeta struct {
-	ID        string            `json:"id"`
-	CreatedAt string            `json:"createdAt"`
-	Objects   map[string]string `json:"objects"`
+	SnapshotNotBefore string            `json:"snapshotNotBefore,omitempty"`
+	ID                string            `json:"id"`
+	CreatedAt         string            `json:"createdAt"`
+	Objects           map[string]string `json:"objects"`
 }
 type backupManifest struct {
 	Version int `json:"version"`
@@ -33,19 +34,20 @@ type backupManifest struct {
 	DatabaseHash string `json:"databaseHash"`
 }
 type Backup struct {
-	e                   *core.Engine
-	v                   *Vault
-	dataDir, repository string
-	mu                  sync.Mutex
-	state               sync.RWMutex
-	ready               atomic.Bool
-	key                 []byte
-	catalog             []backupMeta
-	lastSuccess         time.Time
-	lastError           string
-	cloudEnabled        atomic.Bool
-	lastCloudSuccess    time.Time
-	lastCloudError      string
+	e                     *core.Engine
+	v                     *Vault
+	dataDir, repository   string
+	mu                    sync.Mutex
+	state                 sync.RWMutex
+	ready                 atomic.Bool
+	key                   []byte
+	catalog               []backupMeta
+	lastSuccess           time.Time
+	lastSnapshotNotBefore time.Time
+	lastError             string
+	cloudEnabled          atomic.Bool
+	lastCloudSuccess      time.Time
+	lastCloudError        string
 }
 
 type backupCommandKey struct{}
@@ -141,6 +143,15 @@ func NewBackup(e *core.Engine, v *Vault, dataDir, repository string) (*Backup, e
 				}
 				if stamp.After(b.lastSuccess) {
 					b.lastSuccess = stamp
+					if m.SnapshotNotBefore != "" {
+						bound, err := time.Parse(time.RFC3339Nano, m.SnapshotNotBefore)
+						if err != nil || bound.After(stamp) {
+							return nil, ErrIntegrity
+						}
+						b.lastSnapshotNotBefore = bound
+					} else {
+						b.lastSnapshotNotBefore = time.Time{}
+					}
 				}
 			}
 		} else if !os.IsNotExist(e) {
@@ -169,7 +180,12 @@ func (b *Backup) Status() map[string]any {
 	if !b.lastCloudSuccess.IsZero() {
 		cloudLast = core.Time(b.lastCloudSuccess)
 	}
-	return map[string]any{"ready": b.Ready(), "lastSuccess": last, "stale": b.lastSuccess.IsZero() || b.e.Now().Sub(b.lastSuccess) > 30*time.Minute, "error": b.lastError, "repositoryConfigured": true, "cloudEnabled": b.cloudEnabled.Load(), "lastCloudSuccess": cloudLast, "cloudError": b.lastCloudError}
+	bound, boundKind := "", "unknown"
+	if !b.lastSnapshotNotBefore.IsZero() {
+		bound = core.Time(b.lastSnapshotNotBefore)
+		boundKind = "not_before"
+	}
+	return map[string]any{"ready": b.Ready(), "lastSuccess": last, "lastSnapshotNotBefore": bound, "recoveryPointBound": boundKind, "stale": b.lastSuccess.IsZero() || b.e.Now().Sub(b.lastSuccess) > 30*time.Minute, "error": b.lastError, "repositoryConfigured": true, "cloudEnabled": b.cloudEnabled.Load(), "lastCloudSuccess": cloudLast, "cloudError": b.lastCloudError}
 }
 func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
 	return b.snapshot(ctx, false)
@@ -239,6 +255,7 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	id = u.String()
 	scratch := filepath.Join(b.dataDir, ".snapshot-"+id+".db")
 	defer os.Remove(scratch)
+	snapshotNotBefore := b.e.Now()
 	// INTO reads one consistent WAL snapshot without modifying the source DB.
 	// Do not hold the application writer mutex while copying years of data:
 	// concurrent commands can commit, and the final backup receipt still uses
@@ -251,6 +268,20 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 		return "", err
 	}
 	defer snapshotDB.Close()
+	var integrity string
+	if err = snapshotDB.QueryRowContext(ctx, "PRAGMA quick_check").Scan(&integrity); err != nil || integrity != "ok" {
+		return "", ErrIntegrity
+	}
+	foreignKeys, err := snapshotDB.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return "", err
+	}
+	invalidReferences := foreignKeys.Next()
+	checkErr := foreignKeys.Err()
+	foreignKeys.Close()
+	if invalidReferences || checkErr != nil {
+		return "", ErrIntegrity
+	}
 	rows, err := snapshotDB.QueryContext(ctx, "SELECT blob_key FROM attachments UNION SELECT blob_key FROM print_artifacts")
 	if err != nil {
 		return "", err
@@ -315,7 +346,7 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 		}
 	}
 	seenKeys := map[string]bool{}
-	meta := backupMeta{ID: id, CreatedAt: core.Time(b.e.Now()), Objects: map[string]string{}}
+	meta := backupMeta{ID: id, CreatedAt: core.Time(b.e.Now()), SnapshotNotBefore: core.Time(snapshotNotBefore), Objects: map[string]string{}}
 	for _, key := range keys {
 		if seenKeys[key] {
 			continue
@@ -434,6 +465,9 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	if err != nil {
 		return "", err
 	}
+	b.state.Lock()
+	b.lastSnapshotNotBefore = snapshotNotBefore
+	b.state.Unlock()
 	if err = b.retain(); err != nil {
 		return "", err
 	}

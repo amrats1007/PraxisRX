@@ -1,11 +1,6 @@
 .family-workspace {
   min-width: 0;
 }
-.family-workspace > .workspace-page-heading {
-  margin-bottom: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
 .family-workspace .page-heading-description {
   max-width: 760px;
 }
@@ -178,9 +173,6 @@
   white-space: pre-wrap;
 }
 @media (max-width: 700px) {
-  .family-workspace > .workspace-page-heading {
-    margin-bottom: 18px;
-  }
   .family-workspace .toolbar {
     align-items: stretch;
   }

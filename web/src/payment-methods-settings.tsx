@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { useApplicationOperation } from "./application-access";
-import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import {
   AdministrationSection,
   AdministrationStatus,
@@ -165,7 +165,7 @@ export function PaymentMethodsSettings({
               update(entry.id, { enabled: event.target.checked })
             }
           />
-          {toggleStateText(ar, entry.enabled)}
+          <ToggleState ar={ar} enabled={entry.enabled} />
         </label>
         <div className="payment-method-actions">
           <button

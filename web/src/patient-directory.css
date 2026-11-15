@@ -43,7 +43,7 @@
   min-width: 160px;
 }
 
-.doctor-patients .patient-directory :is(th:last-child, td:last-child) {
+.doctor-patients .patient-directory :is(th:nth-child(5), td:nth-child(5)) {
   min-width: 140px;
 }
 
@@ -60,6 +60,73 @@
   border: 0;
   border-block-start: 2px solid var(--teal);
   opacity: 0.8;
+}
+
+.patient-directory-guardians-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  color: var(--teal);
+}
+
+.patient-directory-guardians {
+  width: min(800px, calc(100% - 24px));
+}
+
+.patient-directory-guardians .modal-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: var(--line-heading);
+}
+
+.patient-directory-guardians .modal-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+@media (max-width: 600px) {
+  .patient-directory-guardians .modal-heading h2 {
+    gap: 9px;
+  }
+
+  .patient-directory-guardians .modal-title-icon {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+}
+
+.patient-directory-guardians .table-wrap {
+  max-width: 100%;
+}
+
+.patient-directory-guardians table {
+  min-width: 520px;
+}
+
+.patient-directory-guardians :is(th, td) {
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.patient-directory-guardians th {
+  white-space: nowrap;
+}
+
+.patient-directory-guardians td:last-child {
+  min-width: 180px;
 }
 
 .doctor-patients
@@ -98,6 +165,14 @@
   font-size: var(--font-size-small);
   font-variant-numeric: tabular-nums;
   line-height: var(--line-label);
+  white-space: nowrap;
+}
+
+.patient-directory-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
@@ -274,7 +349,7 @@
   white-space: nowrap;
 }
 
-.reception-patients .patient-directory td:last-child {
+.reception-patients .patient-directory td:nth-child(5) {
   white-space: normal;
   overflow-wrap: anywhere;
 }

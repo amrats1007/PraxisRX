@@ -3,6 +3,7 @@ import { Plus, Search } from "lucide-react";
 import { api, ApiError, list, type Row } from "./api";
 import { ActionButton } from "./action-button";
 import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import {
   AdministrationEditorLayout,
   AdministrationStatus,
@@ -710,7 +711,7 @@ export function InvestigationSettings({
                         )
                       }
                     />
-                    <span>{toggleStateText(ar, current.enabled)}</span>
+                    <ToggleState ar={ar} enabled={current.enabled} />
                   </label>
                 </div>
               </fieldset>

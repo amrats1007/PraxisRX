@@ -5,6 +5,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { FormEditingContext } from "./form-record-state";
 import { api } from "./api";
 import { useApp, useResource } from "./ui";
+import "./data-lock.css";
 export type DataResource = {
   applicationId: string;
   resourceType: string;

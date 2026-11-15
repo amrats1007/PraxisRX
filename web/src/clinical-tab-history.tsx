@@ -50,6 +50,7 @@ import {
 } from "./clinical-tab-history-model";
 import "./clinical-tab-history.css";
 import { resultStatusLabel } from "./result-history-card";
+import { resultText } from "./result-content";
 import {
   ClinicalHistoryTimeline,
   ClinicalHistoryTimelineEntry,
@@ -583,10 +584,11 @@ export function ClinicalVisitDetails({
                       ...record,
                       body: Object.fromEntries(
                         Object.entries(parse(record.body) || {}).filter(
-                          ([key]) =>
+                          ([key, value]) =>
                             !["externalResultId", "attachmentIds"].includes(
                               key,
-                            ),
+                            ) &&
+                            !(key === "result" && !resultText(value).trim()),
                         ),
                       ),
                     }}
@@ -603,6 +605,9 @@ export function ClinicalVisitDetails({
                   record={record}
                   separateHistoryLabels={tab === "clinicalProfile"}
                   fullTextValues={tab === "treatmentPlan"}
+                  ensureFields={
+                    record.kind === "followup" ? ["notes"] : undefined
+                  }
                   hideLabels={
                     record.kind === "treatment_plan" ? ["instructions"] : []
                   }
@@ -613,6 +618,7 @@ export function ClinicalVisitDetails({
                   patientId={record.patientId || patientId}
                   recordId={record.id}
                   readOnly
+                  hideWhenEmpty
                 />
               )}
             </article>
@@ -664,6 +670,7 @@ export function ClinicalVisitDetails({
                   patientId={order.patientId || patientId}
                   testOrderId={order.id}
                   readOnly
+                  hideWhenEmpty
                 />
               </article>
             );

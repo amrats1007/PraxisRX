@@ -112,3 +112,65 @@ export function takePWAInstallPrompt(): PWAInstallPrompt | null {
   window.dispatchEvent(new Event(stateEvent));
   return prompt;
 }
+
+export type PWAUpdateState = {
+  phase:
+    | "unknown"
+    | "installing"
+    | "waiting-for-windows"
+    | "active"
+    | "update-failed";
+};
+
+// Observation only: a waiting worker remains waiting until the browser retires
+// every old controlled page, even when another page is frozen or unresponsive.
+// A page must never acknowledge that another window's draft has been saved.
+export function observePWAUpdate(
+  registration: ServiceWorkerRegistration,
+  subscriber: (state: PWAUpdateState) => void,
+): () => void {
+  let active = true;
+  const workers = new Map<ServiceWorker, () => void>();
+  const update = () => {
+    if (!active) return;
+    subscriber({
+      phase: registration.waiting
+        ? "waiting-for-windows"
+        : registration.installing
+          ? "installing"
+          : registration.active
+            ? "active"
+            : "unknown",
+    });
+  };
+  const watch = () => {
+    const worker = registration.installing;
+    if (worker && !workers.has(worker)) {
+      const changed = () => {
+        if (!active) return;
+        if (worker.state === "activated") {
+          // Its later normal retirement is not a failed installation.
+          worker.removeEventListener("statechange", changed);
+          workers.delete(worker);
+          subscriber({ phase: "active" });
+        } else if (worker.state === "installed" && registration.active)
+          subscriber({ phase: "waiting-for-windows" });
+        else if (worker.state === "redundant")
+          subscriber({ phase: "update-failed" });
+        else update();
+      };
+      workers.set(worker, changed);
+      worker.addEventListener("statechange", changed);
+    }
+    update();
+  };
+  registration.addEventListener("updatefound", watch);
+  watch();
+  return () => {
+    active = false;
+    registration.removeEventListener("updatefound", watch);
+    for (const [worker, listener] of workers)
+      worker.removeEventListener("statechange", listener);
+    workers.clear();
+  };
+}

@@ -12,6 +12,7 @@ import { ClinicalTimelineExport } from "./clinical-timeline-export";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
+import { measurementUnitLabel } from "./measurement-units";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { PatientRecordBody } from "./patient-record-card";
 import { ApplicationScope, useApplicationGate } from "./application-access";
@@ -19,6 +20,7 @@ import { PatientName } from "./patient-name";
 import { TreatmentPlan } from "./treatment-plan";
 import { VisitResults } from "./visit-results";
 import { ExternalResultCard } from "./external-result-form";
+import { resultText } from "./result-content";
 import {
   useState,
   useEffect,
@@ -461,6 +463,14 @@ function ClinicalWorkspace({
       ? "/staff/reception/intake-settings"
       : null,
   );
+  // Keep intake with the selected visit so tab changes do not recreate its read.
+  const intakePreparation = useResource<Row>(
+    doctor && mayReadClinical && activeVisit?.id
+      ? "/staff/reception/visits/" +
+          encodeURIComponent(activeVisit.id) +
+          "/preparation"
+      : null,
+  );
   const roomWasEmpty = useRef(false);
   const selectRoomVisit = useCallback(
     (visit: Row) => {
@@ -862,7 +872,7 @@ function ClinicalWorkspace({
                     <span key={key}>
                       {" "}
                       · {t(key)}: {(observation as Row)?.value}{" "}
-                      {(observation as Row)?.unit}
+                      {measurementUnitLabel((observation as Row)?.unit, lang)}
                     </span>
                   ))}
                 </p>
@@ -945,6 +955,7 @@ function ClinicalWorkspace({
                               draftKey={intakeDraftKey}
                               clinical
                               clinicalSection="measurements"
+                              preparation={intakePreparation}
                               onSaved={() =>
                                 setComparisonRevision((value) => value + 1)
                               }
@@ -1034,6 +1045,7 @@ function ClinicalWorkspace({
                             draftKey={intakeDraftKey}
                             clinical
                             clinicalSection="complaint"
+                            preparation={intakePreparation}
                           />
                         </Card>
                       )}
@@ -1261,6 +1273,14 @@ function RecordComposer({
     "|" +
     (source?.id || "new");
   const saved = drafts.current[draftKey];
+  const [reviewedDraftVersion, setReviewedDraftVersion] = useState<
+    number | null
+  >(null);
+  const draftConflict =
+    !!source &&
+    saved?.baseVersion !== undefined &&
+    saved.baseVersion !== Number(source.version) &&
+    reviewedDraftVersion !== Number(source.version);
   const originalFields = Object.fromEntries(
     Object.entries({
       history: original.history,
@@ -1281,14 +1301,18 @@ function RecordComposer({
         { name: "", amount: "", unit: "", schedule: "", duration: "" },
       ],
   );
-  useEffect(() => {
+  const updateMedicines = (next: Row[]) => {
+    setMedicines(next);
     drafts.current[draftKey] = {
+      baseVersion:
+        drafts.current[draftKey]?.baseVersion ??
+        (source ? Number(source.version) : undefined),
       fields:
         drafts.current[draftKey]?.fields ||
         (kind === "followup" ? originalFields : {}),
-      medicines,
+      medicines: next,
     };
-  }, [draftKey, medicines]);
+  };
   if (kind === "followup" && (clinic.loading || clinic.error))
     return <State resource={clinic}>{null}</State>;
   return (
@@ -1296,6 +1320,7 @@ function RecordComposer({
       actionsTarget={actionsTarget}
       submitAction="save"
       disabled={kind === "followup" && !visitTypes.length}
+      submitDisabled={draftConflict}
       editFirst={!!source}
       editKey={draftKey + ":" + source?.version}
       reset={false}
@@ -1307,7 +1332,13 @@ function RecordComposer({
           : saved?.fields || originalFields
       }
       onDraft={(fields) => {
-        drafts.current[draftKey] = { fields, medicines };
+        drafts.current[draftKey] = {
+          fields,
+          medicines,
+          baseVersion:
+            drafts.current[draftKey]?.baseVersion ??
+            (source ? Number(source.version) : undefined),
+        };
       }}
       onCancel={() => {
         delete drafts.current[draftKey];
@@ -1318,6 +1349,12 @@ function RecordComposer({
         );
       }}
       onSubmit={async (v, form) => {
+        if (draftConflict)
+          throw new Error(
+            lang === "ar"
+              ? "راجع اختلاف المسودة مع النسخة الحالية أولًا"
+              : "Review the draft against the current version first",
+          );
         let body: Row = {
           history: v.history,
           examination: v.examination,
@@ -1394,6 +1431,125 @@ function RecordComposer({
         return result;
       }}
     >
+      {draftConflict && (
+        <section className="draft-conflict" role="alert">
+          <p>
+            {lang === "ar"
+              ? "تغير السجل منذ إنشاء هذه المسودة. راجع القيم الحالية والمسودة قبل السماح بالحفظ."
+              : "The record changed after this draft was created. Review the current values and the draft before saving."}
+          </p>
+          <details>
+            <summary>
+              {lang === "ar"
+                ? "مقارنة النسخة الحالية والمسودة"
+                : "Compare current record and draft"}
+            </summary>
+            <div
+              className="draft-comparison-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label={lang === "ar" ? "فروق المسودة" : "Draft differences"}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th>{lang === "ar" ? "البند" : "Field"}</th>
+                    <th>
+                      {lang === "ar" ? "النسخة الحالية" : "Current record"}
+                    </th>
+                    <th>{lang === "ar" ? "مسودتك" : "Your draft"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    [
+                      lang === "ar" ? "التاريخ المرضي" : "Medical history",
+                      original.history,
+                      saved?.fields.history,
+                    ],
+                    [
+                      lang === "ar" ? "الفحص" : "Examination",
+                      original.examination,
+                      saved?.fields.examination,
+                    ],
+                    [
+                      lang === "ar" ? "التشخيص" : "Diagnosis",
+                      original.diagnosis,
+                      saved?.fields.diagnosis,
+                    ],
+                    [
+                      lang === "ar" ? "التعليمات" : "Instructions",
+                      original.instructions,
+                      saved?.fields.instructions,
+                    ],
+                    [
+                      lang === "ar" ? "تاريخ المتابعة" : "Follow-up date",
+                      original.targetDate || original.date,
+                      saved?.fields.followupDate,
+                    ],
+                    [
+                      lang === "ar" ? "ملاحظات المتابعة" : "Follow-up notes",
+                      original.notes,
+                      saved?.fields.followupNotes,
+                    ],
+                    [
+                      lang === "ar" ? "الأدوية" : "Medicines",
+                      (original.medicines || [])
+                        .map((m: Row) =>
+                          [
+                            m.name,
+                            m.amount,
+                            m.unit,
+                            m.schedule,
+                            m.duration,
+                            m.instructions,
+                          ]
+                            .filter(Boolean)
+                            .join(" "),
+                        )
+                        .join("\n"),
+                      medicines
+                        .map((m: Row) =>
+                          [
+                            m.name,
+                            m.amount,
+                            m.unit,
+                            m.schedule,
+                            m.duration,
+                            m.instructions,
+                          ]
+                            .filter(Boolean)
+                            .join(" "),
+                        )
+                        .join("\n"),
+                    ],
+                  ]
+                    .filter(([, current, draft]) => current || draft)
+                    .map(([label, current, draft]) => (
+                      <tr key={String(label)}>
+                        <th scope="row">{label}</th>
+                        <td dir="auto">{String(current || "—")}</td>
+                        <td dir="auto">{String(draft || "—")}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewedDraftVersion(Number(source?.version));
+              if (drafts.current[draftKey])
+                drafts.current[draftKey].baseVersion = Number(source?.version);
+            }}
+          >
+            {lang === "ar"
+              ? "راجعت الفروق؛ السماح بالحفظ"
+              : "I reviewed the differences; allow saving"}
+          </button>
+        </section>
+      )}
       {kind === "note" && (
         <>
           {doctorNote ? (
@@ -1515,7 +1671,7 @@ function RecordComposer({
                       k,
                     )}
                     onChange={(e) =>
-                      setMedicines(
+                      updateMedicines(
                         medicines.map((x, index) =>
                           index === i ? { ...x, [k]: e.target.value } : x,
                         ),
@@ -1527,7 +1683,7 @@ function RecordComposer({
               <button
                 type="button"
                 onClick={() =>
-                  setMedicines(medicines.filter((_, j) => j !== i))
+                  updateMedicines(medicines.filter((_, j) => j !== i))
                 }
               >
                 ×
@@ -1537,7 +1693,7 @@ function RecordComposer({
           <button
             type="button"
             onClick={() =>
-              setMedicines([
+              updateMedicines([
                 ...medicines,
                 { name: "", amount: "", unit: "", schedule: "", duration: "" },
               ])
@@ -1805,67 +1961,68 @@ function Tests({
             </p>
           </div>
         )}
-        {(resource.data || []).map((test) => (
-          <Card
-            key={test.id}
-            title={test.name}
-            aside={<Badge>{test.status}</Badge>}
-          >
-            {test.instructions && <p>{test.instructions}</p>}
-            {(guardian ||
-              can("clinical.read") ||
-              can("results.read") ||
-              can("results.create") ||
-              can("results.capture") ||
-              can("attachments.upload")) && (
-              <Attachments
-                patientId={test.patientId || patientId}
-                testOrderId={test.id}
-                guardian={guardian}
-                readOnly={
-                  guardian ||
-                  !can("attachments.upload") ||
-                  test.status === "resulted"
-                }
-              />
-            )}
-            {test.result &&
-              (guardian ? (
-                <GuardianTestResult result={test.result} />
-              ) : (
-                <p className="preserve-lines">
-                  {parse(test.result)?.text ||
-                    JSON.stringify(parse(test.result))}
-                </p>
-              ))}
-            {!guardian &&
-              (test.status === "ordered"
-                ? can("clinical.create") || can("results.create")
-                : can("clinical.write") || can("results.capture")) &&
-              test.status !== "cancelled" && (
-                <CommandForm
-                  editFirst={test.status !== "ordered"}
-                  editKey={test.id + ":" + test.version}
-                  onSubmit={(v) =>
-                    api("/staff/test-orders/" + test.id + "/result", "POST", {
-                      version: test.version,
-                      result: { text: v.text },
-                    })
+        {(resource.data || []).map((test) => {
+          const text = resultText(test.result);
+          return (
+            <Card
+              key={test.id}
+              title={test.name}
+              aside={<Badge>{test.status}</Badge>}
+            >
+              {test.instructions && <p>{test.instructions}</p>}
+              {(guardian ||
+                can("clinical.read") ||
+                can("results.read") ||
+                can("results.create") ||
+                can("results.capture") ||
+                can("attachments.upload")) && (
+                <Attachments
+                  patientId={test.patientId || patientId}
+                  testOrderId={test.id}
+                  guardian={guardian}
+                  readOnly={
+                    guardian ||
+                    !can("attachments.upload") ||
+                    test.status === "resulted"
                   }
-                >
-                  <Field
-                    name="text"
-                    defaultValue={parse(test.result)?.text || ""}
-                    label={
-                      lang === "ar" ? "النتيجة المستلمة" : "Received result"
-                    }
-                    type="textarea"
-                    required
-                  />
-                </CommandForm>
+                  hideWhenEmpty
+                />
               )}
-          </Card>
-        ))}
+              {!!text.trim() &&
+                (guardian ? (
+                  <GuardianTestResult result={test.result} />
+                ) : (
+                  <p className="preserve-lines">{text}</p>
+                ))}
+              {!guardian &&
+                (test.status === "ordered"
+                  ? can("clinical.create") || can("results.create")
+                  : can("clinical.write") || can("results.capture")) &&
+                test.status !== "cancelled" && (
+                  <CommandForm
+                    editFirst={test.status !== "ordered"}
+                    editKey={test.id + ":" + test.version}
+                    onSubmit={(v) =>
+                      api("/staff/test-orders/" + test.id + "/result", "POST", {
+                        version: test.version,
+                        result: { text: v.text },
+                      })
+                    }
+                  >
+                    <Field
+                      name="text"
+                      defaultValue={parse(test.result)?.text || ""}
+                      label={
+                        lang === "ar" ? "النتيجة المستلمة" : "Received result"
+                      }
+                      type="textarea"
+                      required
+                    />
+                  </CommandForm>
+                )}
+            </Card>
+          );
+        })}
         {!(resource.data || []).length && (
           <Empty
             context={

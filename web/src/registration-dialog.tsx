@@ -1,4 +1,6 @@
 import { fileDate } from "./patient-file-date";
+import { stageResultFiles, resultContentMessage } from "./result-content";
+import type { StagedResultFile } from "./result-content";
 import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
@@ -48,6 +50,7 @@ import {
 import { registrationMeasurements } from "./intake-measurements";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { ReceptionBookingEditFields } from "./reception-booking-edit";
+import { RegistrationBookingConflict } from "./registration-booking-conflict";
 import {
   HolidayDateField,
   HolidayDateTimeField,
@@ -274,6 +277,10 @@ function RegularRegistrationDialog({
     [busy, setBusy] = useState(false),
     [revision, setRevision] = useState(0),
     [review, setReview] = useState<Row | null>(null),
+    [bookingConflict, setBookingConflict] = useState<{
+      patientId: string;
+      mode: "arrival" | "booking";
+    } | null>(null),
     [recoveryStage, setRecoveryStage] = useState<ReceptionCommandStage | null>(
       null,
     ),
@@ -303,6 +310,7 @@ function RegularRegistrationDialog({
     if (!(creating ? c.registryCreate : c.registryWrite)) return;
     duplicate.clear();
     draft.sections.patient = { ...draft.sections.patient, ...patch };
+    draft.versions["dirty:patient"] = 1;
     setRevision((r) => r + 1);
   };
   const mounted = useRef(false);
@@ -364,6 +372,7 @@ function RegularRegistrationDialog({
     )
       return;
     draft.sections[section] = { ...fields, ...patch };
+    draft.versions["dirty:" + section] = 1;
     setRevision((r) => r + 1);
   };
   useEffect(() => {
@@ -528,6 +537,7 @@ function RegularRegistrationDialog({
       draft.completedStages.includes("appointment.update"));
   const registrationResult = draft.attempts["visit.arrive"]?.result;
   const resultFiles = useRef<File[]>([]);
+  const stagedResultFiles = useRef(new Map<File, StagedResultFile>());
   useEffect(() => {
     if (owner === actor?.id && c.captureResults && c.uploadAttachments) return;
     resultFiles.current = [];
@@ -613,6 +623,7 @@ function RegularRegistrationDialog({
     if (!applicationWritable("intake")) return;
     if (!intakeCreate) return;
     draft.sections.intakeManual = { ...draft.sections.intakeManual, ...patch };
+    draft.versions["dirty:intakeManual"] = 1;
     setRevision((r) => r + 1);
   };
   useEffect(() => {
@@ -1061,6 +1072,11 @@ function RegularRegistrationDialog({
     }
   };
   const finish = (stage: ReceptionCommandStage, result: Row) => {
+    const savedSection =
+      stage === "patient.create" ? "patient"
+        : stage === "patient.update" ? "patientEdit"
+          : stage === "visit.arrive" ? "arrival" : "booking";
+    delete draft.versions["dirty:" + savedSection];
     if (stage === "patient.update") {
       if (
         draft.attempts[stage]?.status === "confirmed" &&
@@ -1172,6 +1188,8 @@ function RegularRegistrationDialog({
       else {
         if (!draft.completedStages.includes(stage))
           draft.completedStages.push(stage);
+        if (stage === "visit.intake.manual")
+          delete draft.versions["dirty:intakeManual"];
         if (stage === "external.upload" || stage === "result.upload") {
           const uploaded = draft.sections.externalUpload?.completed || [];
           draft.sections.externalUpload = {
@@ -1196,7 +1214,43 @@ function RegularRegistrationDialog({
       }
       return result;
     } catch (e) {
-      if (draft.attempts[stage] === attempt) reportSaveError(e);
+      if (draft.attempts[stage] === attempt) {
+        if (
+          e instanceof ApiError &&
+          e.outcome === "rejected" &&
+          attempt.status !== "uncertain" &&
+          ["patient_booking_pending", "patient_booking_same_day"].includes(
+            e.code,
+          ) &&
+          ["visit.arrive", "appointment.book"].includes(stage)
+        ) {
+          setBookingConflict({ patientId: draft.context.patientId, mode });
+          if (c.booking) setError("");
+          else
+            reportError(
+              new ApiError(
+                e.code,
+                mode === "arrival"
+                  ? ar
+                    ? "لم تُسجّل الزيارة لوجود حجز قائم للمريض. " +
+                      (c.booking
+                        ? "راجع تفاصيل الحجز داخل النافذة."
+                        : "اطلب من موظف مخوّل مراجعة الحجز لتسجيل الحضور منه.")
+                    : "The visit was not registered because this patient already has a booking. " +
+                      (c.booking
+                        ? "Review its details in this window."
+                        : "Ask an authorized colleague to review the booking and record attendance from it.")
+                  : ar
+                    ? "لم يُحفظ الحجز لوجود حجز قائم للمريض. راجع تفاصيله داخل النافذة."
+                    : "The booking was not saved because this patient already has a booking. Review its details in this window.",
+                e.requestId,
+                e.httpStatus,
+                e.details,
+                e.outcome,
+              ),
+            );
+        } else reportSaveError(e);
+      }
       if (
         stage === "appointment.update" &&
         e instanceof ApiError &&
@@ -1493,6 +1547,11 @@ function RegularRegistrationDialog({
           resultFields.name ||
           resultFiles.current.length)
       ) {
+        if (
+          !String(resultFields.text || "").trim() &&
+          !resultFiles.current.length
+        )
+          throw new Error(resultContentMessage(ar));
         let target: Row;
         if (resultFields.source === "doctor" && resultFields.order?.id) {
           const original = resultFields.order;
@@ -1591,6 +1650,12 @@ function RegularRegistrationDialog({
                 ? "أدخل اسم الفحص لإرفاق نتيجته"
                 : "Enter the test name to attach its result",
             );
+          const attachmentIds = await stageResultFiles(
+            draft.context.patientId,
+            resultFiles.current,
+            stagedResultFiles.current,
+          );
+          if (!ownsStage("result.capture")) return;
           const result =
             draft.attempts["result.capture"]?.status === "confirmed"
               ? draft.attempts["result.capture"].result
@@ -1601,6 +1666,7 @@ function RegularRegistrationDialog({
                   category: resultFields.category || "laboratory",
                   source: "patient",
                   result: { text: resultFields.text || "" },
+                  attachmentIds,
                 });
           if (!result || !ownsStage("result.capture")) return;
           target = {
@@ -1610,6 +1676,7 @@ function RegularRegistrationDialog({
           };
         }
         for (const file of resultFiles.current) {
+          if (target.externalResultId) continue;
           const bytes = await file.arrayBuffer();
           const digest = Array.from(
             new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
@@ -1854,11 +1921,13 @@ function RegularRegistrationDialog({
               patient={editing}
               draft={draft.sections.patientEdit?.fields}
               onDraft={(fields) => {
-                if (ownsStage("patient.update"))
+                if (ownsStage("patient.update")) {
                   draft.sections.patientEdit = {
                     snapshot: editing,
                     fields,
                   };
+                  draft.versions["dirty:patientEdit"] = 1;
+                }
               }}
               onSubmit={(values) =>
                 execute(
@@ -2300,6 +2369,18 @@ function RegularRegistrationDialog({
           </fieldset>
         )}
         {!showPatientLookup && !editingBooking && patientIdentity}
+        {bookingConflict &&
+          bookingConflict.patientId === draft.context.patientId &&
+          bookingConflict.mode === mode &&
+          !pinned &&
+          c.booking &&
+          !receptionAccessPending && (
+            <RegistrationBookingConflict
+              key={bookingConflict.patientId + mode}
+              patientId={bookingConflict.patientId}
+              mode={mode}
+            />
+          )}
         {editingBooking ? (
           <ReceptionBookingEditFields
             recorded={pinned}
@@ -2656,7 +2737,7 @@ function RegularRegistrationDialog({
         !editingBooking &&
         error &&
         !uncertain &&
-        (c.queueManage || (editingBooking && c.booking)) && (
+        (c.queueManage || (c.booking && (editingBooking || c.visitCreate))) && (
           <button
             disabled={busy || receptionAccessPending}
             onClick={() => void reviewAppointment()}
@@ -2664,53 +2745,57 @@ function RegularRegistrationDialog({
             {ar ? "مراجعة آخر بيانات الموعد" : "Review latest appointment"}
           </button>
         )}
-      {review && (c.queueManage || (editingBooking && c.booking)) && (
-        <div className="callout" role="status">
-          <p>
-            {bookingDescription(review)} ·{" "}
-            {types.find((type) => type.id === review.visitType)?.[
-              ar ? "nameAr" : "nameEn"
-            ] || review.visitType}{" "}
-            · · {receptionLabel(review.priority, lang)} · {review.notes}
-          </p>
-          {review.doctorNote?.trim() && (
-            <p className="registration-reviewed-doctor-note">
-              {ar ? "ملاحظة للطبيب" : "Note to doctor"}: {review.doctorNote}
+      {review &&
+        (c.queueManage || (c.booking && (editingBooking || c.visitCreate))) && (
+          <div className="callout" role="status">
+            <p>
+              {bookingDescription(review)} ·{" "}
+              {types.find((type) => type.id === review.visitType)?.[
+                ar ? "nameAr" : "nameEn"
+              ] || review.visitType}{" "}
+              · · {receptionLabel(review.priority, lang)} · {review.notes}
             </p>
-          )}
-          <button
-            onClick={() => {
-              draft.sections[editingBooking ? "booking" : "arrival"] = {
-                ...(editingBooking ? fields : {}),
-                ...(fields.doctorNote !== undefined
-                  ? { doctorNote: fields.doctorNote }
-                  : {}),
-                appointment: structuredClone(review),
-                visitType: editingBooking
-                  ? fields.visitType || review.visitType
-                  : review.visitType,
-                priority: editingBooking
-                  ? fields.priority || review.priority
-                  : review.priority,
-                slotAt: review.startAt,
-                ...(editingBooking
-                  ? {
-                      day: fields.day || receptionAppointmentDay(review),
-                    }
-                  : {}),
-              };
-              draft.versions.appointment = review.version;
-              delete draft.versions["reviewRequired:appointment.update"];
-              delete draft.attempts["appointment.update"];
-              setReview(null);
-              setError("");
-              setRevision(revision + 1);
-            }}
-          >
-            {ar ? "راجعت بيانات الموعد" : "Use reviewed appointment"}
-          </button>
-        </div>
-      )}
+            {review.doctorNote?.trim() && (
+              <p className="registration-reviewed-doctor-note">
+                {ar ? "ملاحظة للطبيب" : "Note to doctor"}: {review.doctorNote}
+              </p>
+            )}
+            <button
+              onClick={() => {
+                draft.sections[editingBooking ? "booking" : "arrival"] = {
+                  ...fields,
+                  ...(!editingBooking
+                    ? {
+                        paymentMode: review.paymentMode || "later",
+                        transferType: review.transferType || "",
+                      }
+                    : {}),
+                  appointment: structuredClone(review),
+                  visitType: editingBooking
+                    ? fields.visitType || review.visitType
+                    : review.visitType,
+                  priority: editingBooking
+                    ? fields.priority || review.priority
+                    : review.priority,
+                  slotAt: review.startAt,
+                  ...(editingBooking
+                    ? {
+                        day: fields.day || receptionAppointmentDay(review),
+                      }
+                    : {}),
+                };
+                draft.versions.appointment = review.version;
+                delete draft.versions["reviewRequired:appointment.update"];
+                delete draft.attempts["appointment.update"];
+                setReview(null);
+                setError("");
+                setRevision(revision + 1);
+              }}
+            >
+              {ar ? "راجعت بيانات الموعد" : "Use reviewed appointment"}
+            </button>
+          </div>
+        )}
     </Modal>
   );
 }

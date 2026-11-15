@@ -16,18 +16,24 @@ export function PrescriptionRowChoice({
   onChange,
   disabled = false,
   withPreviousDisabled = false,
+  hideLabel = false,
 }: {
   itemName: string;
   value?: PrescriptionRowLayout;
   onChange: (value: PrescriptionRowLayout) => void;
   disabled?: boolean;
   withPreviousDisabled?: boolean;
+  hideLabel?: boolean;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
   return (
-    <label className="prescription-print-choice" data-print-choice="row">
-      <span>{ar ? "الصف" : "Row"}</span>
+    <label
+      className="prescription-print-choice"
+      data-print-choice="row"
+      data-hide-label={hideLabel ? "" : undefined}
+    >
+      {!hideLabel && <span>{ar ? "الصف" : "Row"}</span>}
       <select
         aria-label={(ar ? "صف " : "Row for ") + itemName}
         value={value || ""}
@@ -36,7 +42,7 @@ export function PrescriptionRowChoice({
           onChange(event.target.value as PrescriptionRowLayout)
         }
       >
-        <option value="">{ar ? "حسب القالب" : "Template default"}</option>
+        <option value="">{ar ? "الصف" : "Row"}</option>
         <option value="with_previous" disabled={withPreviousDisabled}>
           {ar ? "مع السابق" : "With previous"}
         </option>

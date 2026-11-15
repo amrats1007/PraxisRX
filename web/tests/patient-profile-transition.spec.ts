@@ -43,24 +43,26 @@ async function fixture(
       },
     }),
   );
-  await page.route("**/api/v1/staff/visits?**", (route) => {
+  await page.route("**/api/v1/staff/patient-visit-history?**", (route) => {
     const query = new URL(route.request().url()).searchParams;
     return route.fulfill({
       json: {
-        data:
-          query.get("view") === "count"
-            ? { count: 1 }
-            : [
-                {
-                  id: `${query.get("patientId")}-visit`,
-                  patientId: query.get("patientId"),
-                  visitType: "exam",
-                  status: "completed",
-                  createdAt: "2026-10-01T08:00:00Z",
-                  notes: `${query.get("patientId")} visit notes`,
-                  registrationOrigin: "direct",
-                },
-              ],
+        data: {
+          counts: { all: 1, visit: 1, appointment: 0 },
+          items: [
+            {
+              kind: "visit",
+              id: `${query.get("patientId")}-visit`,
+              patientId: query.get("patientId"),
+              visitType: "exam",
+              status: "completed",
+              createdAt: "2026-10-01T08:00:00Z",
+              notes: `${query.get("patientId")} visit notes`,
+              registrationOrigin: "direct",
+            },
+          ],
+          hasMore: false,
+        },
       },
     });
   });
@@ -77,7 +79,7 @@ async function fixture(
   return {
     ...f,
     profile: page.locator(".patient-profile"),
-    visitsLabel: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+    visitsLabel: lang === "ar" ? "الزيارات" : "Visits",
   };
 }
 
@@ -104,17 +106,17 @@ for (const role of ["doctor", "assistant"] as const)
         await profileRead.promise;
         await route.fallback();
       });
-      await page.route("**/api/v1/staff/visits?**", async (route) => {
-        const query = new URL(route.request().url()).searchParams;
-        if (
-          query.get("patientId") === "beta" &&
-          query.get("view") === "count"
-        ) {
-          countRequested = true;
-          await countRead.promise;
-        }
-        await route.fallback();
-      });
+      await page.route(
+        "**/api/v1/staff/patient-visit-history?**",
+        async (route) => {
+          const query = new URL(route.request().url()).searchParams;
+          if (query.get("patientId") === "beta" && query.get("limit") === "1") {
+            countRequested = true;
+            await countRead.promise;
+          }
+          await route.fallback();
+        },
+      );
       try {
         await page
           .getByRole("button", { name: "Beta Synthetic", exact: true })
@@ -179,14 +181,17 @@ test("opening previous visits retains basic details until the visit list is read
   const f = await fixture(page, "assistant", "ar");
   const pending = hold();
   let requested = false;
-  await page.route("**/api/v1/staff/visits?**", async (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    if (query.get("patientId") === "alpha" && query.get("view") !== "count") {
-      requested = true;
-      await pending.promise;
-    }
-    await route.fallback();
-  });
+  await page.route(
+    "**/api/v1/staff/patient-visit-history?**",
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("patientId") === "alpha" && query.get("limit") === "100") {
+        requested = true;
+        await pending.promise;
+      }
+      await route.fallback();
+    },
+  );
   try {
     await f.profile
       .getByRole("button", { name: f.visitsLabel, exact: true })
@@ -201,6 +206,66 @@ test("opening previous visits retains basic details until the visit list is read
   await expect(
     f.profile.locator(".patient-directory-visit-list"),
   ).toContainText("alpha visit notes");
+  await expect(f.profile).not.toHaveAttribute("inert", "");
+});
+
+test("opening all visits retains basic details until the last page is ready", async ({
+  page,
+}) => {
+  const f = await fixture(page, "assistant", "en");
+  const pending = hold();
+  let requestedLast = false;
+  await page.route(
+    "**/api/v1/staff/patient-visit-history?**",
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("limit") !== "100") return route.fallback();
+      const last = query.get("offset") === "100";
+      if (last) {
+        requestedLast = true;
+        await pending.promise;
+      }
+      await route.fulfill({
+        headers: { "X-Has-More": String(!last), "X-Page-Limit": "100" },
+        json: {
+          data: {
+            counts: { all: 2, visit: 2, appointment: 0 },
+            items: [
+              {
+                kind: "visit",
+                id: last ? "last-visit" : "first-visit",
+                patientId: "alpha",
+                visitType: "exam",
+                status: "completed",
+                createdAt: "2026-10-01T08:00:00Z",
+                notes: last ? "last page notes" : "first page notes",
+                registrationOrigin: "direct",
+              },
+            ],
+          },
+        },
+      });
+    },
+  );
+  try {
+    await f.profile
+      .getByRole("button", { name: f.visitsLabel, exact: true })
+      .click();
+    await expect.poll(() => requestedLast).toBe(true);
+    await expect(f.profile.locator(".patient-profile-summary")).toBeVisible();
+    await expect(f.profile).toHaveAttribute("inert", "");
+    await expect(
+      f.profile.locator(".patient-directory-visit-list"),
+    ).not.toBeVisible();
+  } finally {
+    pending.release();
+  }
+  await expect(
+    f.profile.locator(".patient-directory-visit-list"),
+  ).toContainText("first page notes");
+  await expect(
+    f.profile.locator(".patient-directory-visit-list"),
+  ).toContainText("last page notes");
   await expect(f.profile).not.toHaveAttribute("inert", "");
 });
 

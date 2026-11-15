@@ -471,6 +471,15 @@ func (s *Service) updateOrder(w http.ResponseWriter, r *http.Request, action str
 			if (status != "ordered" && status != "resulted") || !validObject(in.Result) {
 				return nil, core.E("invalid_input", 400)
 			}
+			if !core.ResultHasContent(in.Result) {
+				var files int
+				if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments WHERE test_order_id=? AND patient_id=? AND size>0`, id, patient).Scan(&files); err != nil {
+					return nil, err
+				}
+				if files == 0 {
+					return nil, core.E("result_content_required", 400)
+				}
+			}
 			resultVisit, err := core.ResultCaptureVisit(ctx, tx, patient, id, in.ResultVisitID)
 			if err != nil {
 				return nil, err

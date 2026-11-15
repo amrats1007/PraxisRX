@@ -3,6 +3,10 @@
   "initialCssGzipBytes": 40000,
   "largestJavaScriptGzipBytes": 190000,
   "allJavaScriptGzipBytes": 800000,
-  "fontBytes": 230000,
-  "fontFiles": 2
+  "fontBytes": 2030000,
+  "fontFiles": 9,
+  "interfaceFontBytes": 230000,
+  "interfaceFontFiles": 2,
+  "documentFontBytes": 1800000,
+  "documentFontFiles": 7
 }

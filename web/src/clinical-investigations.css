@@ -282,6 +282,20 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+  .clinical-saved-test-layout:has(> .clinical-saved-test-value:empty),
+  .clinical-saved-test-layout:has(
+    > .clinical-saved-test-value:not(
+        :has(> .clinical-ordered-test-preview)
+      ):has(> .clinical-test-result-form[data-edit-locked="true"])
+  ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.clinical-saved-test-layout
+  > .clinical-saved-test-value:not(:has(> .clinical-ordered-test-preview)):has(
+    > .clinical-test-result-form[data-edit-locked="true"]
+  ) {
+  display: none;
 }
 .clinical-saved-test-layout:has(
   .clinical-test-result-form:not([data-edit-locked="true"])

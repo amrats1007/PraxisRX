@@ -1,7 +1,7 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
-import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import { hasOperation, resourceAccess } from "./permissions";
 import {
   useApplicationOperation,
@@ -22,6 +22,7 @@ import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
+import { RegistrationPolicyApplication } from "./registration-policy-application";
 import { PaymentMethodsSettings } from "./payment-methods-settings";
 import { MedicationSettings } from "./medication-settings";
 import { VisitTypeSettings } from "./visit-type-settings";
@@ -85,6 +86,7 @@ const applicationSettings: Record<string, string> = {
   hours: "schedule",
   "visit-types": "schedule",
   "registration-sources": "registrationSources",
+  "registration-policy": "registrationPolicy",
   "payment-methods": "paymentMethods",
   "daily-capacity": "schedule",
   "portal-capacity": "schedule",
@@ -149,6 +151,7 @@ export function Settings({
     "clinic",
     "schedule",
     "registrationSources",
+    "registrationPolicy",
     "paymentMethods",
     "vitals",
     "growthStandards",
@@ -190,6 +193,7 @@ export function Settings({
       "clinic",
       "schedule",
       "registrationSources",
+      "registrationPolicy",
       "paymentMethods",
       "vitals",
       "growthStandards",
@@ -223,6 +227,10 @@ export function Settings({
                       lang === "ar"
                         ? "مصادر التسجيل والحجز"
                         : "Registration & booking sources",
+                    registrationPolicy:
+                      lang === "ar"
+                        ? "قواعد تسجيل الزيارات والحجز"
+                        : "Registration & booking rules",
                     paymentMethods:
                       lang === "ar" ? "طرق الدفع" : "Payment methods",
                     vitals: lang === "ar" ? "القياسات" : "Vitals",
@@ -328,6 +336,18 @@ export function Settings({
         ) : selectedTab === "paymentMethods" ? (
           r.data ? (
             <PaymentMethodsSettings
+              key={actor?.id}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>{null}</State>
+          )
+        ) : selectedTab === "registrationPolicy" ? (
+          r.data ? (
+            <RegistrationPolicyApplication
               key={actor?.id}
               values={r.data}
               refreshing={r.fetching}
@@ -1124,11 +1144,15 @@ function EditRow({
             })
           }
         />
-        {requiredToggle
-          ? lang === "ar"
-            ? "مطلوب"
-            : "Required"
-          : toggleStateText(lang === "ar", row.enabled !== false)}
+        {requiredToggle ? (
+          lang === "ar" ? (
+            "مطلوب"
+          ) : (
+            "Required"
+          )
+        ) : (
+          <ToggleState ar={lang === "ar"} enabled={row.enabled !== false} />
+        )}
       </label>
       {doctorFollowupToggle && (
         <label className="check system-toggle">

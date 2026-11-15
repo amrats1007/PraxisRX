@@ -14,6 +14,16 @@ const ReportMaxDays = 366
 // ReportData supplies one coherent read snapshot to HTTP and document exporters.
 // Callers enforce reports.read at their own authenticated boundary.
 func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[string]any, error) {
+	return reportSnapshot(ctx, e, from, to, "")
+}
+
+// ReportExportData uses the same period and transaction as the screen summary.
+// Matching detail rows are bounded with an explicit error, never truncated.
+func ReportExportData(ctx context.Context, e *core.Engine, from, to, kind string) (map[string]any, error) {
+	return reportSnapshot(ctx, e, from, to, kind)
+}
+
+func reportSnapshot(ctx context.Context, e *core.Engine, from, to, kind string) (map[string]any, error) {
 	loc, err := time.LoadLocation("Africa/Cairo")
 	if err != nil {
 		return nil, err
@@ -54,6 +64,16 @@ func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[strin
 		return nil, err
 	}
 	out["sourceEventSequence"] = sequence
+	out["metadata"].(map[string]any)["sourceEventSequence"] = sequence
+	if kind != "" {
+		table, err := reportDetailTable(ctx, tx, kind, from, to, coreTime(start), coreTime(end))
+		if err != nil {
+			return nil, err
+		}
+		if table != nil {
+			out["exportTable"] = *table
+		}
+	}
 	return out, nil
 }
 
@@ -65,7 +85,8 @@ const periodAppointments = "((bp.booking_day>=? AND bp.booking_day<=?) OR (bp.ap
 
 func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Time, from, to string) (map[string]any, error) {
 	a, b := coreTime(start), coreTime(end)
-	out := map[string]any{"from": from, "to": to, "asOf": s.stamp()}
+	snapshotAt := s.E.Now()
+	out := map[string]any{"from": from, "to": to, "asOf": coreTime(snapshotAt)}
 	counts := map[string]int64{}
 	queries := []struct {
 		Key, SQL string
@@ -127,7 +148,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		if err != nil {
 			return nil, err
 		}
-		exited := s.E.Now()
+		exited := snapshotAt
 		if value, ok := session["exitedAt"].(string); ok {
 			exited, err = parseTime(value)
 			if err != nil {
@@ -171,7 +192,7 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		sort.Float64s(waits)
 		p95 = waits[int(math.Ceil(float64(len(waits))*0.95))-1]
 	}
-	out["queue"] = map[string]any{"enteredCount": enteredCount, "completedCount": completedCount, "waitingCount": counts["waitingCount"], "waitMinutes": waitTotal, "averageWaitMinutes": average, "p95WaitMinutes": p95, "waitSampleCount": len(waits), "roomMinutes": roomMinutes, "invalidIntervals": invalidIntervals}
+	out["queue"] = map[string]any{"enteredCount": enteredCount, "completedCount": completedCount, "waitingCount": counts["waitingCount"], "waitMinutes": waitTotal, "averageWaitMinutes": average, "p95WaitMinutes": p95, "waitSampleCount": len(waits), "roomMinutes": roomMinutes, "roomSessionSampleCount": len(sessions), "invalidIntervals": invalidIntervals}
 	out["roomMinutes"] = roomMinutes
 	out["queueWaitMinutes"] = waitTotal
 	byMethod, err := rows(ctx, tx, "SELECT method,COUNT(*) AS count,SUM(amount_minor) AS total_minor FROM payments WHERE "+periodCreated+" GROUP BY method ORDER BY method", a, b)
@@ -242,6 +263,9 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 	}
 	vaccinations["recommendations"] = counts["recommendations"]
 	out["vaccinations"] = vaccinations
+	if err := addReportMetricContract(ctx, tx, out, from, to, a, b); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 func coreTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

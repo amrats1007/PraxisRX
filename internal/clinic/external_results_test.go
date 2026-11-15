@@ -54,7 +54,7 @@ func TestExternalResultCorrectionRetainsSavedOriginalAndRestrictionChain(t *test
 func TestExternalResultGenericWorkflowCannotBypassDedicatedSave(t *testing.T) {
 	h := setup(t)
 	h.expect("staff", "records", `{"patientId":"p","kind":"external_test_result","body":{}}`, "generic", 400)
-	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"Image","category":"radiology","result":{}}`, "capture")
+	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"Image","category":"radiology","result":{"text":"Report result"}}`, "capture")
 	_, out := h.call("staff", "GET", "external-results/"+id, "", "")
 	rec := out["data"].(map[string]any)["recordId"].(string)
 	h.expectUpdate("records/"+rec, `{"version":1,"body":{},"reason":"bypass"}`, "generic-edit", 409)
@@ -67,8 +67,8 @@ func TestExternalResultGenericWorkflowCannotBypassDedicatedSave(t *testing.T) {
 
 func TestExternalResultCorruptAnchorsStayHidden(t *testing.T) {
 	h := setup(t)
-	root := h.create("external-results", `{"patientId":"p","name":"CBC","category":"lab","result":{}}`, "root")
-	child := h.create("external-results/"+root+"/correct", `{"version":1,"result":{}}`, "child")
+	root := h.create("external-results", `{"patientId":"p","name":"CBC","category":"lab","result":{"text":"Report result"}}`, "root")
+	child := h.create("external-results/"+root+"/correct", `{"version":1,"result":{"text":"Report result"}}`, "child")
 	_, out := h.call("staff", "GET", "external-results/"+child, "", "")
 	record := out["data"].(map[string]any)["recordId"].(string)
 	h.db.Exec(`INSERT INTO patients(id,name,created_at) VALUES('other','Other','2026-10-06T00:00:00Z')`)
@@ -85,7 +85,7 @@ func TestExternalResultCorruptAnchorsStayHidden(t *testing.T) {
 
 func TestExternalResultProjectsCurrentRestrictionForResultReader(t *testing.T) {
 	h := setup(t)
-	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{}}`, "capture")
+	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{"text":"Report result"}}`, "capture")
 	_, out := h.call("staff", "GET", "external-results/"+id, "", "")
 	rec := out["data"].(map[string]any)["recordId"].(string)
 	h.legacyPrivateRecord(rec, "sensitive")

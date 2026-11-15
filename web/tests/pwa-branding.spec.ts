@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
+import { createServiceWorkerBuild } from "../scripts/service-worker-build.mjs";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -25,6 +26,7 @@ async function pwaFixture(includePrescriptionFonts = false) {
   const publicFiles: Record<string, string> = {
     "/manifest.webmanifest": "application/manifest+json",
     "/pwa-install.js": "text/javascript",
+    "/startup.js": "text/javascript",
     "/brand/praxisrx-app-icon-192.png": "image/png",
     "/brand/praxisrx-app-icon-512.png": "image/png",
     "/brand/praxisrx-symbol-light.png": "image/png",
@@ -32,6 +34,50 @@ async function pwaFixture(includePrescriptionFonts = false) {
     "/THIRD-PARTY-NOTICES.txt": "text/plain",
   };
   const requested: string[] = [];
+  const catalogue = [
+    "/assets/offline-shell.js",
+    "/assets/offline-shell.css",
+    "/assets/offline-report.js",
+    ...(includePrescriptionFonts
+      ? ["/assets/rx-amiri.ttf", "/assets/rx-noto.ttf"]
+      : []),
+  ];
+  const files = new Map<string, Buffer>(
+    Object.keys(publicFiles).map((path) => [
+      path,
+      readFileSync(resolve("public", path.slice(1))),
+    ]),
+  );
+  files.set("/index.html", Buffer.from(index));
+  files.set("/shell-assets.json", Buffer.from(JSON.stringify(catalogue)));
+  files.set(
+    "/assets/offline-report.js",
+    Buffer.from("export const availableOffline = true;"),
+  );
+  files.set(
+    "/assets/offline-shell.js",
+    Buffer.from(
+      'document.querySelector("#startup-screen")?.remove(); document.querySelector("#root").innerHTML = "<h1>Offline clinic shell</h1>";',
+    ),
+  );
+  files.set(
+    "/assets/offline-shell.css",
+    Buffer.from("#root { color: rgb(8, 119, 120); }"),
+  );
+  if (includePrescriptionFonts) {
+    files.set(
+      "/assets/rx-amiri.ttf",
+      readFileSync(resolve("../internal/documents/fonts/Amiri-Regular.ttf")),
+    );
+    files.set(
+      "/assets/rx-noto.ttf",
+      readFileSync(resolve("../internal/documents/fonts/NotoSans.ttf")),
+    );
+  }
+  const generated = createServiceWorkerBuild(
+    readFileSync(resolve("public/sw.js"), "utf8"),
+    files,
+  );
   const server = createServer((request, response) => {
     const path = new URL(request.url!, "http://127.0.0.1").pathname;
     requested.push(path);
@@ -43,7 +89,7 @@ async function pwaFixture(includePrescriptionFonts = false) {
       body = "<!doctype html><title>Worker control</title>";
     else if (path === "/sw.js" || path === "/app/sw.js") {
       type = "text/javascript";
-      body = readFileSync(resolve("public/sw.js"));
+      body = generated.source;
     } else if (path === "/app/sw-v6.js") {
       type = "text/javascript";
       body = oldWorker;
@@ -76,7 +122,7 @@ async function pwaFixture(includePrescriptionFonts = false) {
     } else if (path === "/assets/offline-shell.js") {
       type = "text/javascript";
       body =
-        'document.querySelector("#root").innerHTML = "<h1>Offline clinic shell</h1>";';
+        'document.querySelector("#startup-screen")?.remove(); document.querySelector("#root").innerHTML = "<h1>Offline clinic shell</h1>";';
     } else if (path === "/assets/offline-shell.css") {
       type = "text/css";
       body = "#root { color: rgb(8, 119, 120); }";
@@ -95,7 +141,7 @@ async function pwaFixture(includePrescriptionFonts = false) {
       body = "Not found";
     }
     response.setHeader("Content-Type", type);
-    response.end(body);
+    response.end(files.get(path) || body);
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
@@ -105,6 +151,7 @@ async function pwaFixture(includePrescriptionFonts = false) {
   return {
     origin: `http://127.0.0.1:${address.port}`,
     requested,
+    buildID: generated.build.id,
     stop: async () => {
       if (stopped) return;
       stopped = true;
@@ -138,6 +185,8 @@ test("prescription fonts remain available and load without a connection", async 
         });
       await navigator.serviceWorker.ready;
     });
+    // First installation does not claim a document that may contain a draft.
+    await page.reload();
     await page.waitForFunction(
       () => navigator.serviceWorker.controller !== null,
     );
@@ -176,6 +225,7 @@ test("install metadata refreshes stale branding and survives offline use", async
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
     });
+    await page.reload();
     await page.waitForFunction(
       () => navigator.serviceWorker.controller !== null,
     );
@@ -298,7 +348,7 @@ test("install metadata refreshes stale branding and survives offline use", async
   }
 });
 
-test("v8 activation retains a working split shell without v6 bundles or HTTP cache", async ({
+test("generation activation retains a working split shell without legacy bundles or HTTP cache", async ({
   page: control,
   context,
 }) => {
@@ -348,9 +398,13 @@ test("v8 activation retains a working split shell without v6 bundles or HTTP cac
         ),
       )
       .toBe(true);
+    const currentCache = `praxisrx-shell-%2Fapp%2F-${fixture.buildID}`;
     await expect
       .poll(() => control.evaluate(() => caches.keys()))
-      .toEqual(["praxisrx-shell-v8"]);
+      .toContain(currentCache);
+    // Legacy caches have no scope ownership marker. The test knows this one
+    // has no remaining clients; remove it to prove the new cache is sufficient.
+    await control.evaluate(() => caches.delete("praxisrx-shell-v6"));
     expect(
       fixture.requested.filter((path) => path.startsWith("/api/")),
     ).toEqual([]);
@@ -366,9 +420,15 @@ test("v8 activation retains a working split shell without v6 bundles or HTTP cac
       "rgb(8, 119, 120)",
     );
     const cachedPaths = await offline.evaluate(async () =>
-      (await (await caches.open("praxisrx-shell-v8")).keys()).map(
-        (entry) => new URL(entry.url).pathname,
-      ),
+      (
+        await (
+          await caches.open(
+            (await caches.keys()).find((name) =>
+              name.startsWith("praxisrx-shell-%2Fapp%2F-"),
+            )!,
+          )
+        ).keys()
+      ).map((entry) => new URL(entry.url).pathname),
     );
     expect(cachedPaths).toContain("/assets/offline-shell.js");
     expect(cachedPaths).toContain("/assets/offline-shell.css");

@@ -1,7 +1,26 @@
 import { lazyPage } from "./page-module-retry";
+import { useStartupHandoff } from "./startup-handoff";
 import { confirmLeaveSettings, hasUnsavedSettings } from "./unsaved-settings";
+import { UnsavedSettingsDialog } from "./unsaved-settings-dialog";
+import { DraftRecovery } from "./draft-recovery";
+import {
+  hasClinicalDraftWork,
+  hasReceptionDraftWork,
+} from "./draft-recovery-content";
+import {
+  initialConnectivityStatus,
+  updateConnectivityStatus,
+  connectivityPresentation,
+} from "./connectivity-status";
+import "./draft-recovery.css";
 import { ActionButton } from "./action-button";
-import React, { useEffect, useState, useRef, useTransition } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  useTransition,
+} from "react";
 import { PageModuleLoading, PageModuleBoundary } from "./page-module-boundary";
 import { Toast } from "./toast";
 import { useLive, Notifications } from "./live";
@@ -26,6 +45,7 @@ import {
   UsersRound,
   HeartPulse,
   KeyRound,
+  CalendarDays,
 } from "lucide-react";
 import "./fonts.css";
 import {
@@ -58,6 +78,8 @@ import {
   getPWAInstallState,
   subscribePWAInstallState,
   takePWAInstallPrompt,
+  observePWAUpdate,
+  type PWAUpdateState,
 } from "./pwa-install";
 import Modal from "./modal";
 import { DataLoadingIndicator } from "./data-loading-indicator";
@@ -200,8 +222,17 @@ function App() {
   const [setup, setSetup] = useState(false);
   const [development, setDevelopment] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [bootstrapped, setBootstrapped] = useState(false);
+  useStartupHandoff(bootstrapped);
   const [error, setError] = useState("");
-  const [online, setOnline] = useState(navigator.onLine);
+  const [connectivity, setConnectivity] = useState(() =>
+    initialConnectivityStatus(navigator.onLine),
+  );
+  const connection = connectivityPresentation(connectivity, lang);
+  const online = connection.canSave;
+  const [pwaUpdate, setPWAUpdate] = useState<PWAUpdateState>({
+    phase: "unknown",
+  });
   const [refresh, setRefresh] = useState(0);
   const [accessRevision, setAccessRevision] = useState(0);
   const [epochs, setEpochs] = useState<Record<string, number>>({});
@@ -215,6 +246,7 @@ function App() {
         ? history.state.praxisrxEntry
         : crypto.randomUUID();
     historyContexts.current.set(token, selected);
+    historyEntry.current = token;
     if (history.state?.praxisrxEntry !== token)
       history.replaceState(
         {
@@ -237,6 +269,7 @@ function App() {
     rememberContext(workflowContext);
     const token = crypto.randomUUID();
     historyContexts.current.set(token, selected);
+    historyEntry.current = token;
     historyIndex.current += 1;
     history.pushState(
       { praxisrxEntry: token, praxisrxIndex: historyIndex.current },
@@ -249,7 +282,10 @@ function App() {
   viewLocation.current = view;
   const historyNavigation = useRef(false);
   const historyIndex = useRef(Number(history.state?.praxisrxIndex) || 0);
-  const restoringHistory = useRef(false);
+  const historyEntry = useRef<string | null>(
+    history.state?.praxisrxEntry || null,
+  );
+  const restoringHistory = useRef<number | null>(null);
   const operationalLocation = useRef<WorkspaceLocation>({
     surface: "work",
     page: "dashboard",
@@ -264,25 +300,10 @@ function App() {
         event.returnValue = "";
         return;
       }
-      const dirty = Object.values(drafts.current).some(
-        (draft) =>
-          Object.values(draft.fields).some((value) => value.trim() !== "") ||
-          draft.medicines.some((medicine) =>
-            Object.values(medicine).some(
-              (value) => String(value || "").trim() !== "",
-            ),
-          ),
-      );
+      const dirty = Object.values(drafts.current).some(hasClinicalDraftWork);
       if (
         dirty ||
-        Object.values(receptionDrafts.current).some(
-          (draft) =>
-            !!draft.legacyIntake ||
-            Object.keys(draft.sections).length > 0 ||
-            Object.values(draft.attempts).some(
-              (attempt) => attempt.status !== "confirmed",
-            ),
-        )
+        Object.values(receptionDrafts.current).some(hasReceptionDraftWork)
       ) {
         event.preventDefault();
         event.returnValue = "";
@@ -320,6 +341,7 @@ function App() {
   const notify = (message: string, isError = false) =>
     setToast({ message, error: isError });
   const acceptAuth = (result: any) => {
+    setToast(null);
     if (actor && actor.id !== result.actor.id) {
       drafts.current = {};
       receptionDrafts.current = {};
@@ -429,9 +451,24 @@ function App() {
     return () => clearTimeout(timer);
   }, [toast]);
   useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    const host = (e: Event) =>
-      setOnline((e as CustomEvent).detail && navigator.onLine);
+    const update = () =>
+      setConnectivity((current) =>
+        updateConnectivityStatus(current, {
+          type: "browser-link",
+          online: navigator.onLine,
+        }),
+      );
+    const host = (e: Event) => {
+      const reachable = (e as CustomEvent).detail;
+      if (typeof reachable === "boolean")
+        setConnectivity((current) =>
+          updateConnectivityStatus(current, {
+            type: "server",
+            status: reachable ? "reachable" : "unreachable",
+            observedAt: Date.now(),
+          }),
+        );
+    };
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     window.addEventListener("praxisrx-connection", host);
@@ -439,13 +476,25 @@ function App() {
       () => backgroundRead("/setup").catch(() => {}),
       15000,
     );
+    let disposed = false;
+    let stopObserving = () => {};
     if ("serviceWorker" in navigator && import.meta.env.PROD)
-      navigator.serviceWorker.register("/sw.js");
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((registration) => {
+          if (!disposed)
+            stopObserving = observePWAUpdate(registration, setPWAUpdate);
+        })
+        .catch(() => {
+          if (!disposed) setPWAUpdate({ phase: "update-failed" });
+        });
     return () => {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
       window.removeEventListener("praxisrx-connection", host);
       clearInterval(reconnect);
+      disposed = true;
+      stopObserving();
     };
   }, []);
   useEffect(
@@ -490,29 +539,62 @@ function App() {
       setError((e as Error).message);
     } finally {
       setLoading(false);
+      setBootstrapped(true);
     }
   }
   useEffect(() => {
     boot();
   }, []);
   useEffect(() => {
-    const pop = (event: PopStateEvent) => {
-      if (restoringHistory.current) {
-        restoringHistory.current = false;
+    let disposed = false;
+    let deciding = false;
+    let pendingPop: {
+      state: any;
+      index: number;
+      location: WorkspaceLocation;
+    } | null = null;
+    const pop = async (event: PopStateEvent) => {
+      const index = Number(event.state?.praxisrxIndex) || 0;
+      if (restoringHistory.current === index) {
+        restoringHistory.current = null;
         return;
       }
-      const nextIndex = Number(event.state?.praxisrxIndex) || 0;
-      if (!confirmLeaveSettings(document.documentElement.lang)) {
+      restoringHistory.current = null;
+      pendingPop = {
+        state: event.state,
+        index,
+        location: readWorkspaceLocation(),
+      };
+      // Back/Forward can fire again while the application dialog is open.
+      // Make one decision for the latest target, with its URL and state together.
+      if (deciding) return;
+      deciding = true;
+      const originEntry = historyEntry.current;
+      const leave = await confirmLeaveSettings(document.documentElement.lang);
+      const target = pendingPop!;
+      pendingPop = null;
+      deciding = false;
+      if (disposed) {
+        historyIndex.current = Number(history.state?.praxisrxIndex) || 0;
+        return;
+      }
+      const nextIndex = target.index;
+      if (!leave) {
         const distance = historyIndex.current - nextIndex;
         if (distance) {
-          restoringHistory.current = true;
+          restoringHistory.current = historyIndex.current;
           history.go(distance);
-        } else {
+        } else if (
+          !originEntry ||
+          target.state?.praxisrxEntry !== originEntry
+        ) {
           // Entries from an older client have no index. Keep the form mounted
           // rather than reloading through history.go(0).
+          const token = crypto.randomUUID();
+          historyEntry.current = token;
           history.pushState(
             {
-              praxisrxEntry: crypto.randomUUID(),
+              praxisrxEntry: token,
               praxisrxIndex: historyIndex.current,
             },
             "",
@@ -522,8 +604,9 @@ function App() {
         return;
       }
       historyIndex.current = nextIndex;
+      historyEntry.current = target.state?.praxisrxEntry || null;
       historyNavigation.current = true;
-      const requested = readWorkspaceLocation();
+      const requested = target.location;
       const next = actor
         ? resolveWorkspaceLocation(actor, requested)
         : requested;
@@ -533,13 +616,16 @@ function App() {
         (activeWorkspaceRole(actor, next) === "doctor" &&
           next.page === "clinical")
           ? null
-          : historyContexts.current.get(event.state?.praxisrxEntry) || null;
+          : historyContexts.current.get(target.state?.praxisrxEntry) || null;
       setWorkflowContext(selected);
       if (next.page === "clinical") setClinicalContext(selected);
       setView(next);
     };
     window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
+    return () => {
+      disposed = true;
+      window.removeEventListener("popstate", pop);
+    };
   }, [actor]);
   const nav = workspaceNavigation(actor, location.surface, workRole);
   const active = page;
@@ -607,7 +693,7 @@ function App() {
     location.section,
     location.workspace,
   ]);
-  const navigate = (id: string, selected?: Row) => {
+  const navigate = async (id: string, selected?: Row) => {
     if (!actor) return;
     const [destination, query = ""] = id.split("?");
     const next = resolveWorkspaceLocation(actor, {
@@ -621,7 +707,7 @@ function App() {
       !(reception && receptionAliases[destination]?.page === next.page)
     )
       return;
-    if (!confirmLeaveSettings(lang)) return;
+    if (!(await confirmLeaveSettings(lang))) return;
     const resetPatientSelection =
       ["patient-file", "patient-merge"].includes(next.page) ||
       (doctor && destination === "clinical");
@@ -637,8 +723,8 @@ function App() {
     });
     pushLocation(next, nextContext);
   };
-  const switchWorkspace = (target?: StaffWorkspaceRole) => {
-    if (!actor || !confirmLeaveSettings(lang)) return;
+  const switchWorkspace = async (target?: StaffWorkspaceRole) => {
+    if (!actor || !(await confirmLeaveSettings(lang))) return;
     const administrator = staffWorkspaceRole(actor) === "admin";
     if (
       administrator &&
@@ -678,7 +764,7 @@ function App() {
     setProfileOpen(false);
   };
   async function logout() {
-    if (!confirmLeaveSettings(lang)) return;
+    if (!(await confirmLeaveSettings(lang))) return;
     try {
       await api("/" + actor!.portal + "/auth/logout", "POST", {});
       signOutLocal();
@@ -952,7 +1038,12 @@ function App() {
                   : "Reconnecting live updates"
             }
           />
-          <span>{t(online ? "online" : "offline")}</span>
+          <span
+            data-tooltip={connection.detail}
+            aria-description={connection.detail}
+          >
+            {connection.label}
+          </span>
         </div>
       )}
       {installControl}
@@ -964,8 +1055,8 @@ function App() {
             data-tooltip={lang === "ar" ? "الملف الشخصي" : "My profile"}
             aria-label={lang === "ar" ? "الملف الشخصي" : "My profile"}
             aria-pressed={profileOpen}
-            onClick={() => {
-              if (!confirmLeaveSettings(lang)) return;
+            onClick={async () => {
+              if (!(await confirmLeaveSettings(lang))) return;
               setProfileOpen(!profileOpen);
               setMobile(false);
             }}
@@ -973,6 +1064,13 @@ function App() {
             <UserRound size={20} aria-hidden="true" />
             <span className="system-account-name">{actor.name}</span>
           </button>
+          <DraftRecovery
+            actor={actor}
+            lang={lang}
+            clinical={drafts}
+            reception={receptionDrafts}
+            notify={notify}
+          />
           {!actor.mustChangePassword &&
             (actor.portal === "staff" || policiesAcknowledged) && (
               <Notifications />
@@ -991,12 +1089,27 @@ function App() {
   );
   return (
     <AppContext.Provider value={context}>
+      {pwaUpdate.phase === "waiting-for-windows" && (
+        <aside className="draft-recovery-notice" role="status">
+          {lang === "ar"
+            ? "تحديث التطبيق جاهز. احفظ عملك ثم أغلق جميع نوافذ التطبيق لتطبيقه عند الفتح التالي."
+            : "An app update is ready. Save your work and close all app windows; it will apply on the next opening."}
+        </aside>
+      )}
+      {pwaUpdate.phase === "update-failed" && (
+        <aside className="draft-recovery-notice" role="status">
+          {lang === "ar"
+            ? "تعذر تجهيز تحديث التطبيق. تظل النسخة الحالية متاحة؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
+            : "The app update could not be prepared. The current version remains available. Check connectivity and reopen after saving your work."}
+        </aside>
+      )}
       <SystemTooltips lang={lang} />
-      <DataLoadingIndicator />
+      <UnsavedSettingsDialog />
+      {bootstrapped && <DataLoadingIndicator />}
       <RegistrationSourcesProvider>
         <PaymentMethodsProvider>
           <ApplicationAccessProvider>
-            {!actor ? (
+            {!bootstrapped ? null : !actor ? (
               <>
                 {header}
                 <main className="public-main">
@@ -1028,6 +1141,14 @@ function App() {
             ) : (
               <>
                 {header}
+                {!online && (
+                  <p
+                    className="offline-banner system-connection-banner"
+                    role="alert"
+                  >
+                    {connection.label}
+                  </p>
+                )}
                 <div
                   className="app-shell"
                   data-application={profileOpen ? "account" : active}
@@ -1109,12 +1230,7 @@ function App() {
                       >
                         <PageHeadingScope
                           title={displayedPageTitle}
-                          banner={
-                            (reception ||
-                              doctor ||
-                              (profileOpen && actor.portal === "staff")) &&
-                            !actor.mustChangePassword
-                          }
+                          banner={!actor.mustChangePassword}
                           home={
                             (reception ||
                               doctor ||
@@ -1159,6 +1275,25 @@ function App() {
                                     ).format(new Date())
                                   : undefined
                               }
+                              actions={
+                                administrative &&
+                                !actor.mustChangePassword &&
+                                !policyReviewRequired ? (
+                                  <span className="administration-heading-date">
+                                    <CalendarDays
+                                      size={17}
+                                      aria-hidden="true"
+                                    />
+                                    {new Intl.DateTimeFormat(
+                                      displayLocale(lang),
+                                      {
+                                        dateStyle: "full",
+                                        timeZone: "Africa/Cairo",
+                                      },
+                                    ).format(new Date())}
+                                  </span>
+                                ) : undefined
+                              }
                               description={
                                 policyReviewRequired
                                   ? lang === "ar"
@@ -1171,11 +1306,6 @@ function App() {
                                     : undefined
                               }
                             />
-                          )}
-                          {!online && (
-                            <p className="offline-banner" role="alert">
-                              {t("offline")}
-                            </p>
                           )}
                           {retainClinicalWorkspace && (
                             <ApplicationScope

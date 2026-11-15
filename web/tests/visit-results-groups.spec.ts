@@ -156,12 +156,15 @@ async function fixture(
               "",
             version: order.version + 1,
           });
-        uploads.set(key, { id: "file" });
+        const uploadedFile = {
+          id: order ? "file" : `external-file-${uploads.size + 1}`,
+        };
+        uploads.set(key, uploadedFile);
         if (failUpload) {
           failUpload = false;
           return route.abort("failed");
         }
-        return route.fulfill({ json: { data: { id: "file" } } });
+        return route.fulfill({ json: { data: uploadedFile } });
       }
       const body = req.postDataJSON();
       writes.push({
@@ -176,7 +179,7 @@ async function fixture(
           status: "captured",
           recordId: "external-record",
           version: 1,
-          attachmentIds: [],
+          attachmentIds: body.attachmentIds || [],
         };
         externalResults.push(result);
         return route.fulfill({ json: { data: result } });
@@ -322,7 +325,7 @@ for (const lang of ["ar", "en"] as const)
       "External CBC",
     );
     expect(writes).toHaveLength(3);
-    expect(writes[0]).toMatchObject({
+    expect(writes[2]).toMatchObject({
       path: "/api/v1/staff/external-results",
       body: {
         patientId: "canonical",
@@ -331,15 +334,47 @@ for (const lang of ["ar", "en"] as const)
         result: { text: "Hb 12" },
       },
     });
-    for (const upload of writes.slice(1)) {
+    expect(writes[2].body.attachmentIds).toEqual([
+      "external-file-1",
+      "external-file-2",
+    ]);
+    for (const upload of writes.slice(0, 2)) {
       expect(upload.path).toBe("/api/v1/staff/attachments");
-      expect(upload.body).toContain(
-        'name="externalResultId"\r\n\r\ncaptured-external',
-      );
+      expect(upload.body).not.toContain('name="externalResultId"');
       expect(upload.body).toContain('name="patientId"\r\n\r\ncanonical');
       expect(upload.body).not.toContain("discard.pdf");
     }
   });
+
+test("external capture rejects empty content and waits for a successful report upload", async ({
+  page,
+}) => {
+  const f = await fixture(page, "en", undefined, true, false);
+  await page.getByRole("tab", { name: /External test results/ }).click();
+  await page
+    .getByRole("button", { name: "Capture external result", exact: true })
+    .click();
+  await page.getByLabel("Test name", { exact: true }).fill("Report only");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  expect(f.writes).toHaveLength(0);
+  await page.getByLabel("Attachments", { exact: true }).setInputFiles({
+    name: "report.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 report"),
+  });
+  await save.click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0].path).toBe("/api/v1/staff/attachments");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => f.writes.length).toBe(3);
+  expect(f.writes[0].key).toBe(f.writes[1].key);
+  expect(f.writes[2]).toMatchObject({
+    path: "/api/v1/staff/external-results",
+    body: { attachmentIds: ["external-file-1"], result: { text: "" } },
+  });
+});
 
 test("reception external capture allows text-only entry without upload permission", async ({
   page,
@@ -351,7 +386,10 @@ test("reception external capture allows text-only entry without upload permissio
     .click();
   await expect(page.getByLabel("Attachments", { exact: true })).toHaveCount(0);
   await page.getByLabel("Test name", { exact: true }).fill("Text-only report");
-  await page.getByLabel("Result", { exact: true }).fill("Normal");
+  await page
+    .getByRole("tabpanel", { name: /External test results/ })
+    .getByLabel("Result", { exact: true })
+    .fill("Normal");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Test name", { exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(1);

@@ -171,6 +171,13 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 		// A failure rolls back the entire exchange and its history.
 		for _, booking := range proposed {
 			day := booking.start.In(workday.Location()).Format("2006-01-02")
+			complaint, err := bookingPolicyComplaint(ctx, tx, booking.row["id"].(string))
+			if err != nil {
+				return nil, err
+			}
+			if err = s.requireReservationPolicy(ctx, tx, appointmentInput{PatientID: booking.row["patientId"].(string), Priority: booking.row["priority"].(string), ChiefComplaint: &complaint}, day, false); err != nil {
+				return nil, err
+			}
 			if err = s.requirePatientBooking(ctx, tx, booking.row["patientId"].(string), day, booking.row["id"].(string)); err != nil {
 				return nil, err
 			}

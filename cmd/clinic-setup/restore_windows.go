@@ -23,10 +23,11 @@ const (
 )
 
 type restoreForm struct {
-	dialog   *setupErrorDialog
-	controls map[int]uintptr
-	visible  bool
-	result   setup.RestoreRequest
+	dialog        *setupErrorDialog
+	controls      map[int]uintptr
+	visible       bool
+	result        setup.RestoreRequest
+	chooseArchive func(uintptr, string) (string, error)
 }
 
 func (w *wizard) canRestoreClinic() bool {
@@ -110,7 +111,7 @@ func newRestoreDialog(w *wizard, preview bool) (_ *setupErrorDialog, _ *restoreF
 	d.customBody = true
 	procShowWindow.Call(d.detail, 0)
 	procShowWindow.Call(d.scroll, 0)
-	form := &restoreForm{dialog: d, controls: map[int]uintptr{}}
+	form := &restoreForm{dialog: d, controls: map[int]uintptr{}, chooseArchive: chooseRestoreArchive}
 	y := d.bodyTop + 10
 	create := func(id int, class, text string, style uint32, x, y, width, height int) error {
 		ex := uintptr(0)
@@ -128,6 +129,13 @@ func newRestoreDialog(w *wizard, preview bool) (_ *setupErrorDialog, _ *restoreF
 		d.theme.StyleControl(id, h)
 		if class == "EDIT" {
 			procSendMessage.Call(h, 0x0030, d.theme.LatinFont, 0)
+			// Single-line native EDIT controls paint at their top edge. Size
+			// the native editor to its actual font line and center that editor
+			// inside the unchanged parent-painted field frame.
+			if lineHeight := statusEditLineHeight(h); lineHeight > 0 {
+				top := d.theme.px(y) + (d.theme.px(height)-lineHeight)/2
+				procMoveWindow.Call(h, uintptr(d.theme.px(x)), uintptr(top), uintptr(d.theme.px(width)), uintptr(lineHeight), 1)
+			}
 		}
 		return nil
 	}
@@ -141,24 +149,24 @@ func newRestoreDialog(w *wizard, preview bool) (_ *setupErrorDialog, _ *restoreF
 	if w.lang == "ar" {
 		inputX, buttonX = 160, 28
 	}
-	if err = create(restoreArchiveControl, "EDIT", "", windowsTabstop|editAutoHScroll, inputX, y+30, d.width-188, 42); err != nil {
+	if err = create(restoreArchiveControl, "EDIT", "", windowsTabstop|editAutoHScroll, inputX, y+36, d.width-188, 42); err != nil {
 		return nil, nil, err
 	}
-	if err = create(restoreBrowseControl, "BUTTON", uiText(w.lang, "browse"), windowsTabstop|themeButtonOwnerDraw, buttonX, y+26, 120, 50); err != nil {
+	if err = create(restoreBrowseControl, "BUTTON", uiText(w.lang, "browse"), windowsTabstop|themeButtonOwnerDraw, buttonX, y+32, 120, 50); err != nil {
 		return nil, nil, err
 	}
 	if err = label(5111, "restorePhrase", y+90, 26); err != nil {
 		return nil, nil, err
 	}
-	if err = create(restorePhraseControl, "EDIT", "", windowsTabstop|editAutoHScroll|editPassword, inputX, y+120, d.width-188, 42); err != nil {
+	if err = create(restorePhraseControl, "EDIT", "", windowsTabstop|editAutoHScroll|editPassword, inputX, y+126, d.width-188, 42); err != nil {
 		return nil, nil, err
 	}
 	d.paintBody = func(dc uintptr) {
-		for _, item := range []struct{ id, top int }{{restoreArchiveControl, y + 26}, {restorePhraseControl, y + 116}} {
+		for _, item := range []struct{ id, top int }{{restoreArchiveControl, y + 32}, {restorePhraseControl, y + 122}} {
 			d.theme.DrawInputBorder(dc, themeRect{d.theme.px(inputX - 8), d.theme.px(item.top), d.theme.px(inputX + d.width - 180), d.theme.px(item.top + 50)}, KeyboardFocusVisible(form.controls[item.id]), false)
 		}
 	}
-	if err = create(restoreShowControl, "BUTTON", uiText(w.lang, "restoreShow"), windowsTabstop|themeButtonOwnerDraw, buttonX, y+116, 120, 50); err != nil {
+	if err = create(restoreShowControl, "BUTTON", uiText(w.lang, "restoreShow"), windowsTabstop|themeButtonOwnerDraw, buttonX, y+122, 120, 50); err != nil {
 		return nil, nil, err
 	}
 	procSendMessage.Call(form.controls[restorePhraseControl], 0x00c5, 512, 0)
@@ -178,7 +186,11 @@ func newRestoreDialog(w *wizard, preview bool) (_ *setupErrorDialog, _ *restoreF
 	d.onCommand = func(command uintptr) bool {
 		id := int(command & 0xffff)
 		if uint32(command>>16) == 0 && id == restoreBrowseControl {
-			path, e := chooseRestoreArchive(d.window, w.lang)
+			// Focus changes queue parent/owner-drawn button paints. Complete
+			// them before the native picker can block in shell initialization.
+			procRedrawWindow.Call(d.window, 0, 0, 0x185) // INVALIDATE|ERASE|ALLCHILDREN|UPDATENOW
+			defer procRedrawWindow.Call(d.window, 0, 0, 0x185)
+			path, e := form.chooseArchive(d.window, w.lang)
 			if e != nil && !preview {
 				showError(d.window, uiText(w.lang, "restoreFileError"))
 			}

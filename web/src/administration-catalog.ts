@@ -226,6 +226,16 @@ export const administrationApplications: AdministrationApplication[] = [
     ],
   ),
   app(
+    "registration-policy",
+    "clinic",
+    ["قواعد تسجيل الزيارات والحجز", "Registration & booking rules"],
+    [
+      "قواعد الحجز والتسجيل والتعارضات والتعديل والإلغاء",
+      "Booking and registration rules, conflicts, edits and cancellation",
+    ],
+    ClipboardCheck,
+  ),
+  app(
     "registration-sources",
     "clinic",
     ["مصادر التسجيل والحجز", "Registration & booking sources"],

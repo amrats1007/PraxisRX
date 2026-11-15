@@ -27,10 +27,7 @@ test("system symbol survives the first offline theme switch without caching API 
   await page.goto("/");
   const symbol = page.locator(".public-header .brand-symbol");
   await expect(symbol).toBeVisible();
-  await expect(symbol).toHaveAttribute(
-    "src",
-    "/brand/praxisrx-symbol-light.png",
-  );
+  await expect(symbol).toHaveAttribute("src", /^data:image\/png;base64,/);
   await expect
     .poll(() =>
       symbol.evaluate((image: HTMLImageElement) => image.naturalWidth),
@@ -81,10 +78,7 @@ test("system symbol survives the first offline theme switch without caching API 
   // The dark image has never been displayed in this fresh browser context.
   await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(symbol).toHaveAttribute(
-    "src",
-    "/brand/praxisrx-symbol-dark.png",
-  );
+  await expect(symbol).toHaveAttribute("src", /^data:image\/png;base64,/);
   await expect
     .poll(
       () => symbol.evaluate((image: HTMLImageElement) => image.naturalWidth),

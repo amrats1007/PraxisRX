@@ -1,5 +1,6 @@
 import { parse, download, type Row } from "./api";
 import { emptyValueProps } from "./empty-value";
+import { resultText } from "./result-content";
 import type { ReactNode } from "react";
 import { Clock3, FileText } from "lucide-react";
 import { fileDate, fileDateTime } from "./patient-file-date";
@@ -21,6 +22,7 @@ export function PatientRecordBody({
   hideLabels = [],
   separateHistoryLabels = false,
   fullTextValues = false,
+  ensureFields = [],
 }: {
   record: Row;
   legacy?: boolean;
@@ -28,6 +30,7 @@ export function PatientRecordBody({
   hideLabels?: readonly string[];
   separateHistoryLabels?: boolean;
   fullTextValues?: boolean;
+  ensureFields?: readonly string[];
 }) {
   const { t, lang } = useApp();
   if (record.kind === "diagnosis" || record.kind === "medical_examination")
@@ -110,9 +113,21 @@ export function PatientRecordBody({
       </div>
     );
   delete body.postTask;
+  // Older records can predate an optional field. Keep the field visible so its
+  // absence is shown as an empty value instead of disappearing from the record.
+  const entries = Object.entries(body).filter(
+    ([key, value]) =>
+      !(
+        key === "result" &&
+        (record.kind === "test_order" || record.kind === "test_result") &&
+        !resultText(value).trim()
+      ),
+  );
+  for (const key of ensureFields)
+    if (!(key in body)) entries.push([key, undefined]);
   return (
     <div className="record-body">
-      {Object.entries(body)
+      {entries
         .filter(
           ([k]) =>
             !["tasks", "amendment", "provenance"].includes(k) &&
@@ -322,7 +337,8 @@ export function PatientExternalResult({
   const result = useResource<Row>(
       allowed ? `/staff/external-results/${id}` : null,
     ),
-    x = result.data;
+    x = result.data,
+    text = x ? resultText(x.result) : "";
   return (
     <State resource={result}>
       {x && (
@@ -341,11 +357,7 @@ export function PatientExternalResult({
                 )[x.status] || x.status}{" "}
                 · {x.testDate || "—"} · {x.provider || x.source}
               </p>
-              <pre className="preserve-lines">
-                {typeof x.result?.text === "string"
-                  ? x.result.text
-                  : JSON.stringify(x.result, null, 2)}
-              </pre>
+              {!!text.trim() && <pre className="preserve-lines">{text}</pre>}
             </>
           )}
           {x.attachmentIds?.length > 0 && (

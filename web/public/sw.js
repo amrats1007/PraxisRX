@@ -1,136 +1,202 @@
-const CACHE = "praxisrx-shell-v8";
-const SHELL = [
-  "/",
-  "/index.html",
-  "/manifest.webmanifest",
-  "/pwa-install.js",
-  "/brand/praxisrx-app-icon-192.png",
-  "/brand/praxisrx-app-icon-512.png",
-  "/brand/praxisrx-symbol-light.png",
-  "/brand/praxisrx-symbol-dark.png",
-  "/THIRD-PARTY-NOTICES.txt",
-];
-async function cacheShell() {
-  const cache = await caches.open(CACHE);
-  await cache.addAll(SHELL);
-  const index = await cache.match("/index.html");
-  const html = await index.text();
-  const dependencies = new Set();
-  // Vite's current index names the hashed entry scripts/styles and any module
-  // preloads. Prepare those files before activation can remove the old cache.
-  for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) || []) {
-    const attributes = {};
-    for (const match of tag.matchAll(
-      /\s(src|href|rel)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
-    ))
-      attributes[match[1].toLowerCase()] = match[2] ?? match[3];
-    const rel = (attributes.rel || "").toLowerCase().split(/\s+/);
-    const reference = /^<script\b/i.test(tag)
-      ? attributes.src
-      : rel.includes("stylesheet") || rel.includes("modulepreload")
-        ? attributes.href
-        : null;
-    if (!reference) continue;
-    const url = new URL(reference, new URL("/index.html", location.origin));
-    if (
-      url.origin === location.origin &&
-      url.pathname.startsWith("/assets/") &&
-      /\.(?:m?js|css)$/i.test(url.pathname)
-    )
-      dependencies.add(url.href);
+// The build replaces this marker with the complete public asset catalogue.
+// Raw development copies deliberately cannot install an unversioned cache.
+const BUILD = /* PRAXISRX_BUILD */ null;
+const PREFIX = `praxisrx-shell-${encodeURIComponent(new URL(self.registration.scope).pathname)}-`;
+const CACHE = PREFIX + (BUILD?.id || "unbuilt");
+const ASSETS = new Map(
+  (BUILD?.assets || []).map((asset) => [asset.path, asset]),
+);
+
+async function boundedBytes(response, limit) {
+  if (!response.ok || response.redirected || response.type === "opaque")
+    throw new Error("Public asset unavailable");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Public asset body unavailable");
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > limit) throw new Error("Public asset exceeds declared size");
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
-  await cache.addAll([...dependencies]);
-  const catalogue = await fetch("/shell-assets.json", { cache: "no-store" });
-  if (!catalogue.ok) throw new Error("Offline asset catalogue unavailable");
-  const files = await catalogue.json();
-  if (
-    !Array.isArray(files) ||
-    files.some(
-      (file) =>
-        typeof file !== "string" ||
-        !/^\/assets\/[^/?#]+\.(?:js|css|woff2|ttf)$/.test(file),
-    )
-  )
-    throw new Error("Invalid offline asset catalogue");
-  // Warm deferred pages at installation without a large parallel request burst.
-  // An update activates only after every required public asset is present.
-  const deferred = files.filter(
-    (file) => !dependencies.has(new URL(file, location.origin).href),
-  );
-  for (let i = 0; i < deferred.length; i += 4)
-    await cache.addAll(deferred.slice(i, i + 4));
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
 }
-self.addEventListener("install", (event) => event.waitUntil(cacheShell()));
+
+async function fetchPublicAsset(asset) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(asset.path, {
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal,
+    });
+    const bytes = await boundedBytes(response, asset.bytes);
+    const digest = [
+      ...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    ]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+    if (bytes.length !== asset.bytes || digest !== asset.sha256)
+      throw new Error("Public asset does not match this application build");
+    const headers = new Headers(response.headers);
+    headers.delete("Content-Encoding");
+    headers.delete("Content-Length");
+    return new Response(bytes, { headers });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function manifestResponse(manifest = BUILD.manifest) {
+  return new Response(JSON.stringify(manifest), {
+    headers: { "Content-Type": "application/manifest+json" },
+  });
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, canonical(value[key])]),
+    );
+  return value;
+}
+
+function normalizedManifest(manifest) {
+  const result = structuredClone(manifest);
+  if (Array.isArray(result.related_applications)) {
+    for (const app of result.related_applications) {
+      if (app.id !== "/" && app.id !== location.origin + "/")
+        throw new Error("Unexpected installation identity");
+      app.id = "/";
+    }
+  }
+  return JSON.stringify(canonical(result));
+}
+
+async function currentManifest() {
+  const cache = await caches.open(CACHE);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch("/manifest.webmanifest", {
+      cache: "no-cache",
+      redirect: "error",
+      signal: controller.signal,
+    });
+    const bytes = await boundedBytes(response, 64 * 1024);
+    const manifest = JSON.parse(new TextDecoder().decode(bytes));
+    if (normalizedManifest(manifest) !== normalizedManifest(BUILD.manifest))
+      throw new Error("Installation metadata belongs to another build");
+    const result = manifestResponse(manifest);
+    await cache.put("/manifest.webmanifest", result.clone());
+    return result;
+  } catch {
+    return (await cache.match("/manifest.webmanifest")) || manifestResponse();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function installShell() {
+  if (!BUILD || !/^[a-f0-9]{64}$/.test(BUILD.id) || !ASSETS.has("/index.html"))
+    throw new Error("A generated application build is required");
+  const cache = await caches.open(CACHE);
+  try {
+    const assets = [...ASSETS.values()];
+    for (let start = 0; start < assets.length; start += 4)
+      await Promise.all(
+        assets.slice(start, start + 4).map(async (asset) => {
+          await cache.put(asset.path, await fetchPublicAsset(asset));
+        }),
+      );
+    await cache.put("/manifest.webmanifest", manifestResponse());
+  } catch (error) {
+    await caches.delete(CACHE);
+    throw error;
+  }
+}
+
+self.addEventListener("install", (event) => event.waitUntil(installShell()));
 self.addEventListener("activate", (event) =>
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
-        ),
+    (async () => {
+      // Wait for all old controlled windows, including frozen ones. Never skip
+      // waiting, claim an open document or proactively reload it.
+      // Only this registration's old generations belong to this cleanup.
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter((name) => name.startsWith(PREFIX) && name !== CACHE)
+          .map((name) => caches.delete(name)),
+      );
+      // Legacy names contain no registration ownership marker. Retire them only
+      // when no origin client (including an unresponsive window) can need them.
+      if (
+        (await self.clients.matchAll({ includeUncontrolled: true })).length ===
+        0
       )
-      .then(() => self.clients.claim()),
+        await Promise.all(
+          names
+            .filter((name) => /^praxisrx-shell-v\d+$/.test(name))
+            .map((name) => caches.delete(name)),
+        );
+    })(),
   ),
 );
+
+async function pinnedAsset(path) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(path);
+  if (cached) return cached;
+  try {
+    const response = await fetchPublicAsset(ASSETS.get(path));
+    await cache.put(path, response.clone());
+    return response;
+  } catch {
+    return new Response(
+      "This application version is unavailable. Keep open work and reconnect before closing the application.",
+      {
+        status: 503,
+        headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" },
+      },
+    );
+  }
+}
+
 self.addEventListener("fetch", (event) => {
-  const u = new URL(event.request.url);
+  const url = new URL(event.request.url);
   if (
+    !BUILD ||
     event.request.method !== "GET" ||
-    u.origin !== location.origin ||
-    u.pathname.startsWith("/api/")
+    url.origin !== location.origin ||
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/api/")
   )
     return;
-  // Installation metadata must reflect the running host, even if an older
-  // manifest remains cached. Use one canonical key for versioned links too.
-  if (u.pathname === "/manifest.webmanifest") {
-    event.respondWith(
-      fetch(event.request, { cache: "no-cache" })
-        .then(async (response) => {
-          if (response.ok) {
-            await caches
-              .open(CACHE)
-              .then((cache) =>
-                cache.put("/manifest.webmanifest", response.clone()),
-              )
-              .catch(() => {});
-          }
-          return response;
-        })
-        .catch(() =>
-          caches
-            .open(CACHE)
-            .then((cache) => cache.match("/manifest.webmanifest")),
-        ),
-    );
-    return;
+  if (url.pathname === "/manifest.webmanifest") {
+    event.respondWith(currentManifest());
+  } else if (event.request.mode === "navigate") {
+    // Stay with the complete generation; never cache arbitrary navigation HTML.
+    event.respondWith(pinnedAsset("/index.html"));
+  } else if (ASSETS.has(url.pathname)) {
+    // Canonical keys prevent arbitrary asset/query strings from growing storage.
+    event.respondWith(pinnedAsset(url.pathname));
   }
-  if (event.request.mode === "navigate")
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put("/index.html", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("/index.html")),
-    );
-  else if (u.pathname.startsWith("/assets/") || SHELL.includes(u.pathname))
-    event.respondWith(
-      caches.match(event.request).then(
-        (cached) =>
-          cached ||
-          fetch(event.request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches
-                .open(CACHE)
-                .then((cache) => cache.put(event.request, copy));
-            }
-            return response;
-          }),
-      ),
-    );
 });

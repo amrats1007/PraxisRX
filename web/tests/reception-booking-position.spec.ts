@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { registrationDesignFixture } from "./helpers/registration-design-fixture";
 import { openReceptionFilters } from "./helpers/reception-fixture";
+import { numericDate } from "../src/clinic-date";
 
 test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
 
@@ -238,7 +239,7 @@ async function fixture(
     await openReceptionFilters(page, "appointments", lang);
     await panel
       .getByLabel(f.ar ? "تاريخ الحجز" : "Booking date", { exact: true })
-      .fill(day);
+      .fill(numericDate(day, lang));
     return panel;
   };
   return {
@@ -590,7 +591,9 @@ for (const lang of ["ar", "en"] as const)
         },
       );
       await dialog.locator(".registration-save").click();
-      await expect(dialog.getByRole("alert")).toBeVisible();
+      await expect(page.locator('.toast[role="alert"]')).toContainText(
+        conflict ? "Appointment changed" : "Review the payment choice",
+      );
       const removedButton = () =>
         dialog.getByRole("button", {
           name: f.ar ? "مراجعة آخر بيانات الموعد" : "Review latest appointment",

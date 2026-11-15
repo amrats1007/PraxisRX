@@ -68,7 +68,11 @@ async function fixture(
   denied = false,
   editable: boolean | string[] = false,
   failure: "upload" | "upload-rejected" | "correction" | "" = "",
-  presentation: { clinical?: boolean; status?: string } = {},
+  presentation: {
+    clinical?: boolean;
+    status?: string;
+    text?: string | null;
+  } = {},
 ) {
   const reads: string[] = [],
     writes: string[] = [];
@@ -96,11 +100,15 @@ async function fixture(
     status:
       !corrected && updated ? "superseded" : presentation.status || "captured",
     recordId: corrected ? "corrected-record" : "external-record",
-    result: {
-      text: corrected
-        ? corrections.at(-1).result.text
-        : "Recorded result first line.\nSecond line of the result.",
-    },
+    result:
+      presentation.text === null
+        ? {}
+        : {
+            text: corrected
+              ? corrections.at(-1).result.text
+              : (presentation.text ??
+                "Recorded result first line.\nSecond line of the result."),
+          },
     version: !corrected && updated ? 2 : 1,
     recordVersion: 1,
     restricted: false,
@@ -351,10 +359,25 @@ test("a text-only external result has no attachment controls", async ({
   const card = page.locator(".external-result-card").first();
   await card.locator("summary").click();
   await expect(card.locator(".clinical-result-text")).toBeVisible();
+  await expect(card.locator(".external-result-attachments")).toHaveCount(0);
   await expect(
     card.locator(".external-result-attachments").getByRole("button"),
   ).toHaveCount(0);
   expect(f.reads).toEqual([]);
+});
+
+test("an attachment-only external result shows no empty result field", async ({
+  page,
+}) => {
+  await fixture(page, "en", true, false, false, "", { text: null });
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  await expect(card.locator(".clinical-ordered-test-preview")).toHaveCount(0);
+  await expect(card.locator(".clinical-result-text")).toHaveCount(0);
+  await expect(card.locator(".external-result-attachments")).toContainText(
+    "blood-count.png",
+  );
+  await expect(card.locator(".external-result-attachments li")).toHaveCount(2);
 });
 
 test("external attachment deletion is staged during editing and saved against its exact source", async ({

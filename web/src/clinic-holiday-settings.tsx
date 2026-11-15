@@ -3,6 +3,7 @@ import { NumericDateInput } from "./numeric-date-input";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import {
@@ -728,7 +729,11 @@ export function ClinicHolidaySettings({
                               })
                             }
                           />
-                          <span>{toggleStateText(ar, !!entry.enabled, true)}</span>
+                          <ToggleState
+                            ar={ar}
+                            enabled={!!entry.enabled}
+                            feminine
+                          />
                         </label>
                         {entry.kind !== "weekly" && (
                           <label className="check system-toggle">

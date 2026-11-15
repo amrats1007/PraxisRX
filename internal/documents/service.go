@@ -22,14 +22,18 @@ type Vault interface {
 	Get(string) ([]byte, error)
 }
 type Service struct {
-	e *core.Engine
-	v Vault
+	e           *core.Engine
+	v           Vault
+	workSlots   chan struct{}
+	renderPrint recordPrintRenderer
 }
 
-func New(e *core.Engine, v Vault) *Service { return &Service{e: e, v: v} }
+func New(e *core.Engine, v Vault) *Service {
+	return &Service{e: e, v: v, workSlots: make(chan struct{}, 2)}
+}
 func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	m.Handle("POST /api/v1/staff/print-paper-assets", mw("printing.manage", s.uploadPaper))
-	m.Handle("POST /api/v1/staff/print-templates/preview", mw(core.ReadPermissionEntry("printing.manage"), s.preview))
+	m.Handle("POST /api/v1/staff/print-templates/preview", mw(core.ReadPermissionEntry("printing.manage"), s.documentBudget(s.preview)))
 	m.Handle("GET /api/v1/staff/print-paper-assets/{id}", mw(core.ReadPermissionEntry("printing.manage|records.print"), s.paperAsset))
 	routes := []struct {
 		method, path, perm string
@@ -40,7 +44,11 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 		if route.method == http.MethodGet || strings.HasSuffix(route.path, "/preview") {
 			entry = core.ReadPermissionEntry(entry)
 		}
-		m.Handle(route.method+" /api/v1/"+route.path, mw(entry, route.fn))
+		handler := route.fn
+		if heavyDocumentRoute(route.path) {
+			handler = s.documentBudget(handler)
+		}
+		m.Handle(route.method+" /api/v1/"+route.path, mw(entry, handler))
 	}
 }
 func docError(err error) error {
@@ -332,10 +340,7 @@ type Artifact struct {
 }
 
 func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
-	var p struct {
-		TemplateID string `json:"templateId"`
-		Version    *int64 `json:"version,omitempty"`
-	}
+	var p recordPrintInput
 	if err := core.Decode(r, &p); err != nil {
 		core.Fail(w, r, err)
 		return
@@ -354,106 +359,71 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	}))
+	actor := core.ActorFrom(r.Context())
+	required := core.PermissionRequirements{"records.print", "records.read|clinical.read"}
+	r = r.WithContext(core.WithPermissionResolver(r.Context(), func(*sql.Tx) (core.PermissionRequirements, error) { return required, nil }))
+	// This preflight is short; final Command still rechecks current session,
+	// permissions, applications and resource guards before fresh work or replay.
+	if err := s.e.CheckApplicationPermissions(r.Context(), actor, required, map[string]int{"documents": 2}); err != nil {
+		core.Fail(w, r, docError(err))
+		return
+	}
+	key := core.Key(r)
+	if strings.TrimSpace(key) == "" || len(key) > 128 {
+		core.Fail(w, r, core.E("idempotency_required", 400))
+		return
+	}
+	var receipt bool
+	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM commands WHERE actor_id=? AND command_key=?)", actor.ID, key).Scan(&receipt); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if receipt {
+		// Replay never re-renders, nor does it compare the old receipt's requested
+		// record version with a newer record. Engine.Command owns replay authority.
+		s.command(w, r, "record.print", p, func(*sql.Tx) (any, error) { return nil, core.E("print_receipt_unavailable", 409) })
+		return
+	}
+	plan, err := s.prepareRecordPrint(r, p)
+	if err != nil {
+		core.Fail(w, r, docError(err))
+		return
+	}
+	fingerprint := plan.fingerprint()
+	renderer := s.renderPrint
+	if renderer == nil {
+		renderer = renderWithTests
+	}
+	pdf, _, err := renderer(prescriptionDisplayLayout(plan.Template.Body, plan.Language), plan.Values, plan.Tests, plan.Medicines)
+	if err != nil {
+		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
+		return
+	}
+	if err = r.Context().Err(); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if s.v == nil {
+		core.Fail(w, r, core.E("vault_unavailable", 503))
+		return
+	}
+	blob, err := s.v.Put(pdf)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	digest := sha256.Sum256(pdf)
 	s.command(w, r, "record.print", p, func(tx *sql.Tx) (any, error) {
-		actor := core.ActorFrom(r.Context())
-		if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
-			return nil, core.E("forbidden", 403)
-		}
-		var patient, visit, body, status, name, dob, createdAt, physician string
-		var dobEstimated bool
-		var version int64
-		err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,COALESCE(r.visit_id,''),r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,r.created_at,coalesce(creator.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&patient, &visit, &body, &status, &version, &name, &dob, &dobEstimated, &createdAt, &physician)
+		current, err := loadPreparedPrint(tx, r, p)
 		if err != nil {
 			return nil, err
 		}
-		if status != "saved" || name == "" || dob == "" {
-			return nil, core.E("saved_patient_context_required", 409)
-		}
-		if p.Version == nil {
-			return nil, core.E("version_required", 400)
-		}
-		if p.Version != nil && *p.Version != version {
+		if current.fingerprint() != fingerprint {
 			return nil, core.E("conflict", 409)
 		}
-		t, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", p.TemplateID))
-		if err != nil {
-			return nil, err
-		}
-		if t.Status != "published" {
-			return nil, core.E("published_template_required", 409)
-		}
-		var clinical map[string]any
-		if err = json.Unmarshal([]byte(body), &clinical); err != nil {
-			return nil, err
-		}
-		recordTime, err := time.Parse(time.RFC3339Nano, createdAt)
-		if err != nil {
-			return nil, core.E("invalid_record_timestamp", 422)
-		}
-		zone, err := time.LoadLocation("Africa/Cairo")
-		if err != nil {
-			return nil, err
-		}
-		values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": recordTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
-		if t.Body.Preprinted {
-			values = map[string]string{}
-		}
-		for _, key := range []string{"instructions", "diagnosis"} {
-			values[key] = clinicalText(clinical[key])
-		}
-		values["medicines"] = medicineText(clinical["medicines"])
-		values["tests"] = testText(clinical["tests"])
-		var testContent *prescriptionTestContent
-		if t.Body.testsStyle() != nil {
-			values["tests"] = ""
-			if t.Body.testsVisible() {
-				selectedIDs, err := prescriptionTestSelection(body)
-				if err != nil {
-					return nil, err
-				}
-				tests, err := visitPrescriptionTests(r.Context(), tx, patient, visit, selectedIDs)
-				if err != nil {
-					return nil, err
-				}
-				overrides, err := savedPrescriptionTestPrintOverrides(body)
-				if err != nil {
-					return nil, err
-				}
-				applyPrescriptionTestPrintOverrides(tests, overrides)
-				content := t.Body.requestedTestContent(tests, r.Header.Get("Accept-Language"))
-				testContent = &content
-				values["tests"] = content.text()
-			}
-		}
-		present := map[string]bool{}
-		for _, field := range t.Body.Fields {
-			if field.Visible && field.Key != "" {
-				present[field.Key] = true
-			}
-		}
-		for key, value := range values {
-			if value != "" && !present[key] {
-				return nil, core.E("clinical_field_missing_in_template", 422)
-			}
-		}
-		if err = addClinicTemplateValues(r.Context(), tx, values); err != nil {
-			return nil, err
-		}
-		pdf, _, err := renderWithTests(prescriptionDisplayLayout(t.Body, r.Header.Get("Accept-Language")), values, testContent, recordMedicines(clinical["medicines"]))
-		if err != nil {
-			return nil, core.E("layout_overflow_or_invalid", 422)
-		}
-		if s.v == nil {
-			return nil, core.E("vault_unavailable", 503)
-		}
-		blob, err := s.v.Put(pdf)
-		if err != nil {
-			return nil, err
-		}
-		h := sha256.Sum256(pdf)
-		a := Artifact{core.ID(), patient, r.PathValue("id"), t.ID, t.Version, version, hex.EncodeToString(h[:]), core.Time(s.e.Now())}
-		_, err = tx.ExecContext(r.Context(), "INSERT INTO print_artifacts(id,patient_id,record_id,template_id,template_version,record_version,hash,blob_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.PatientID, a.RecordID, a.TemplateID, a.TemplateVersion, a.RecordVersion, a.Hash, blob, actor.ID, a.CreatedAt)
-		return a, err
+		artifact := Artifact{core.ID(), plan.PatientID, plan.RecordID, plan.Template.ID, plan.Template.Version, plan.RecordVersion, hex.EncodeToString(digest[:]), core.Time(s.e.Now())}
+		_, err = tx.ExecContext(r.Context(), "INSERT INTO print_artifacts(id,patient_id,record_id,template_id,template_version,record_version,hash,blob_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", artifact.ID, artifact.PatientID, artifact.RecordID, artifact.TemplateID, artifact.TemplateVersion, artifact.RecordVersion, artifact.Hash, blob, actor.ID, artifact.CreatedAt)
+		return artifact, err
 	})
 }
 
@@ -610,9 +580,40 @@ func (s *Service) artifact(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("artifact_integrity_failure", 500))
 		return
 	}
+	ctx := core.WithCommandAuthorization(r.Context(), func(tx *sql.Tx) error {
+		var visible int
+		query := "SELECT COUNT(*) FROM print_artifacts a JOIN records r ON r.id=a.record_id WHERE a.id=? AND a.patient_id=r.patient_id AND " + core.ExternalSavedRecord
+		args := []any{r.PathValue("id")}
+		if guardianRoute {
+			query += " AND " + guardianArtifactVisibility + " AND EXISTS(SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id WHERE b.guardian_id=? AND b.patient_id=r.patient_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)"
+			args = append(args, a.ID)
+		}
+		if err := tx.QueryRowContext(r.Context(), query, args...).Scan(&visible); err != nil {
+			return err
+		}
+		if visible != 1 {
+			return core.E("not_found", 404)
+		}
+		return nil
+	})
+	required := core.PermissionRequirements{"records.read|clinical.read"}
+	if guardianRoute {
+		// Guardian authority is intrinsic feature/binding access, not a staff
+		// permission string. Session/feature and object visibility checks above
+		// still run inside AuditAccess before disclosure.
+		required = nil
+	}
+	if err := s.e.AuditAccess(ctx, a, required, nil, "data.download", "print-artifact:"+r.PathValue("id")); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	binary(w, "application/pdf", "prescription.pdf", b)
 }
 func (s *Service) report(w http.ResponseWriter, r *http.Request) {
+	if err := s.authorizeReport(r, false); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	from, err := time.Parse("2006-01-02", r.URL.Query().Get("from"))
 	if err != nil {
 		core.Fail(w, r, core.E("date_range_required", 400))
@@ -647,11 +648,21 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	format := r.URL.Query().Get("format")
-	b, media, err := Export(format, title, heads, data)
+	var b []byte
+	var media string
+	if format == "csv" {
+		b, media, err = exportReportCSV(title, heads, data)
+	} else {
+		b, media, err = Export(format, title, heads, data)
+	}
 	if err != nil {
 		core.Fail(w, r, core.E("export_failed", 422))
 		return
 	}
 	w.Header().Set("X-Report-Rows", strconv.Itoa(len(data)))
+	if err := s.authorizeReport(r, true); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	binary(w, media, "report."+format, b)
 }

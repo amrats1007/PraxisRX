@@ -197,6 +197,7 @@ async function fixture(
     state.surface = surface;
     state.signedIn = true;
     await page.goto(path);
+    await expect(page.locator("#startup-screen")).toHaveCount(0);
     await expect(header(page)).toBeVisible();
     await expect(page.locator("main")).toBeVisible();
     if (authenticated.has(surface))
@@ -282,6 +283,29 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
     }
   }
 }
+
+test("connection failure stays immediately below the system header", async ({
+  page,
+}) => {
+  const { show } = await fixture(page, { lang: "ar" });
+  await show("staff");
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("praxisrx-connection", { detail: false }),
+    ),
+  );
+  const alert = page.locator(".system-connection-banner");
+  await expect(alert).toBeVisible();
+  expect(
+    await alert.evaluate((el) =>
+      el.previousElementSibling?.classList.contains("system-header"),
+    ),
+  ).toBe(true);
+  const h = (await header(page).boundingBox())!,
+    a = (await alert.boundingBox())!;
+  expect(Math.abs(a.y - h.y - h.height)).toBeLessThanOrEqual(1);
+  await expect(page.locator(".workspace-main .offline-banner")).toHaveCount(0);
+});
 
 test("connection and installation stay with header actions before appearance", async ({
   page,
@@ -555,7 +579,7 @@ for (const surface of ["public", "staff", "guardian", "admin"] as const) {
     if (surface === "public")
       await expect(header(page).locator(".brand-symbol")).toHaveAttribute(
         "src",
-        "/brand/praxisrx-symbol-dark.png",
+        /^data:image\/png;base64,/,
       );
     else
       await expect(header(page).locator(".clinic-header-name")).toHaveText(

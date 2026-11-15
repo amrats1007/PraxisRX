@@ -1,4 +1,8 @@
 import { useRef, useState } from "react";
+import {
+  resultText as savedResultText,
+  resultContentMessage,
+} from "./result-content";
 import { emptyValueProps } from "./empty-value";
 import { ApiError, parse, type Row } from "./api";
 import { Attachments } from "./communication";
@@ -66,7 +70,7 @@ export function ClinicalTestOrder({
     ].some(can);
   const result = test.status === "ordered" ? null : parse(test.result);
   const savedResult = test.status === "resulted";
-  const text = result?.text || (result ? JSON.stringify(result, null, 2) : "");
+  const text = savedResultText(result);
   const capture =
     !guardian &&
     (test.status === "ordered"
@@ -99,10 +103,14 @@ export function ClinicalTestOrder({
       onEditingChange={setEditing}
       onSubmit={async (values) => {
         testAttachments.validate();
+        if (
+          !values.text?.trim() &&
+          !testAttachments.hasPendingFiles &&
+          !testAttachments.retainedFileCount
+        )
+          throw new Error(resultContentMessage(ar));
         const documentOnly =
-          !canCorrect &&
-          testAttachments.hasPendingFiles &&
-          !values.text?.trim();
+          testAttachments.hasPendingFiles && !values.text?.trim();
         if (
           testAttachments.hasPendingFiles &&
           !canCorrect &&
@@ -139,6 +147,10 @@ export function ClinicalTestOrder({
               current.version += 1;
             });
           } else {
+            if (!values.text?.trim())
+              await testAttachments.upload(() => {
+                current.version += 1;
+              });
             if (current.signature !== signature)
               await testAttachments.reconcile(() => {
                 current.version += 1;
@@ -208,13 +220,6 @@ export function ClinicalTestOrder({
         type="textarea"
         rows={compact ? 4 : 3}
         defaultValue={result?.text || ""}
-        required={
-          !(
-            incompleteSave ||
-            testAttachments.hasPendingRemovals ||
-            (compact && !canCorrect && testAttachments.hasPendingFiles)
-          )
-        }
       />
       {compact && testAttachments.picker}
       {compact &&
@@ -237,6 +242,7 @@ export function ClinicalTestOrder({
       testOrderId={test.id}
       guardian={guardian}
       readOnly={guardian || !can("attachments.upload") || savedResult}
+      hideWhenEmpty
     />
   );
   const resultText = (
@@ -248,7 +254,7 @@ export function ClinicalTestOrder({
     </p>
   );
   const preview =
-    (text || savedResult || (compact && !capture)) &&
+    !!text.trim() &&
     (compact || savedResult ? (
       <div className="clinical-ordered-test-preview">
         <strong>{ar ? "النتيجة" : "Result"}</strong>
@@ -325,17 +331,21 @@ export function ClinicalTestOrder({
               {!savedResult && !compact && canReadAttachments && attachments}
               {resultForm}
             </div>
-            {(savedResult || (compact && !capture)) && canReadAttachments && (
-              <section
-                className="clinical-saved-test-attachments"
-                aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
-              >
-                <strong>{ar ? "المرفقات" : "Attachments"}</strong>
-                <div className="clinical-saved-test-attachment-content">
-                  {testAttachments.list}
-                </div>
-              </section>
-            )}
+            {(savedResult || (compact && !capture)) &&
+              canReadAttachments &&
+              (testAttachments.retainedFileCount > 0 ||
+                editing ||
+                incompleteSave) && (
+                <section
+                  className="clinical-saved-test-attachments"
+                  aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+                >
+                  <strong>{ar ? "المرفقات" : "Attachments"}</strong>
+                  <div className="clinical-saved-test-attachment-content">
+                    {testAttachments.list}
+                  </div>
+                </section>
+              )}
           </div>
         </div>
       </div>

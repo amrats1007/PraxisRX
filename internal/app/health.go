@@ -40,8 +40,9 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	report := map[string]any{
 		"version": Version, "development": a.Config.Development,
-		"checkedAt": now.Format(time.RFC3339Nano),
-		"database":  database, "storage": storage,
+		"buildIdentity": platform.CurrentBuildIdentity(),
+		"checkedAt":     now.Format(time.RFC3339Nano),
+		"database":      database, "storage": storage,
 		"resources":   resourceHealth(a.Engine.DB),
 		"certificate": a.certificateStatus(r), "backup": backup,
 		"sessionsConnected": a.active.Load(), "security": security,
@@ -49,6 +50,17 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 		"remoteStaffListenerConfigured":    a.Config.RemoteStaffListen != "",
 		"remoteGuardianListenerConfigured": a.Config.RemoteGuardianListen != "",
 		"tunnel":                           platform.CloudflaredStatus(a.Config.CloudflaredService),
+	}
+	report["operationalReadiness"] = platform.AssessOperationalReadiness(a.Config, platform.OperationalEvidence{ObservedAt: now, StorageStatus: storage, BackupStatus: backup})
+	if a.updateWorkAllowed() {
+		if err := a.syncOperationalIncidents(ctx, a.operationalSignals()); err != nil {
+			report["incidentStatus"] = "unavailable"
+		}
+	}
+	if incidents, err := a.readOperationalIncidents(ctx); err == nil {
+		report["incidents"] = incidents
+	} else {
+		report["incidentStatus"] = "unavailable"
 	}
 	report["database"].(map[string]any)["writer"] = a.Engine.WriterStats()
 	if a.walMonitor != nil {

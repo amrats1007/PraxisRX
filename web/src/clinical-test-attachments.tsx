@@ -1,4 +1,5 @@
 import { useOperationFeedback } from "./operation-feedback";
+import { stageResultFiles, type StagedResultFile } from "./result-content";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { type Row } from "./api";
@@ -63,6 +64,7 @@ export function useClinicalTestAttachments({
   const [busy, setBusy] = useState(false);
   const [error, setError, reportError, inlineError] = useOperationFeedback();
   const pending = useRef<PendingFile[]>([]);
+  const stagedFiles = useRef(new Map<File, StagedResultFile>());
   const removals = useRef<{ id: string; attempt?: CommandAttempt }[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const running = useRef(false);
@@ -342,6 +344,13 @@ export function useClinicalTestAttachments({
     </section>
   );
   return {
+    stage: () =>
+      stageResultFiles(
+        patientId,
+        pending.current.map((item) => item.file),
+        stagedFiles.current,
+      ),
+    retainedFileCount: visibleFiles.length,
     hasPendingFiles: queue.length > 0,
     pendingFileCount: queue.length,
     hasPendingRemovals: removals.current.some(

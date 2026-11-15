@@ -83,6 +83,7 @@ export function PrescriptionTestPicker({
                   {onPrintOverridesChange && (
                     <div className="prescription-item-print-controls">
                       <PrescriptionRowChoice
+                        hideLabel
                         itemName={test.name}
                         value={override.rowLayout}
                         disabled={!selected}
@@ -103,7 +104,6 @@ export function PrescriptionTestPicker({
                           className="prescription-print-choice"
                           data-print-choice="instructions"
                         >
-                          <span>{ar ? "عرض الملاحظات" : "Show notes"}</span>
                           <select
                             aria-label={
                               (ar ? "عرض ملاحظات " : "Show notes for ") +
@@ -127,7 +127,7 @@ export function PrescriptionTestPicker({
                             }}
                           >
                             <option value="">
-                              {ar ? "حسب القالب" : "Template default"}
+                              {ar ? "عرض الملاحظات" : "Show notes"}
                             </option>
                             <option value="show">
                               {ar ? "إظهار" : "Show"}

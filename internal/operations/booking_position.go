@@ -127,6 +127,24 @@ func (s *Service) setBookingPosition(ctx context.Context, tx *sql.Tx, id, day st
 	if exists && active && oldDay == day && oldOrder == rank {
 		return []string{}, nil
 	}
+	if requested != nil {
+		policy, err := registrationPolicy(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if policy.DisableReorder {
+			if exists && active && oldDay == day {
+				return nil, core.E("registration_action_disabled", 409)
+			}
+			next, err := nextBookingOrder(ctx, tx, day, id)
+			if err != nil {
+				return nil, err
+			}
+			if rank < next {
+				return nil, core.E("registration_action_disabled", 409)
+			}
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `UPDATE appointment_booking_positions SET active=0 WHERE appointment_id=?`, id); err != nil {
 		return nil, err
 	}

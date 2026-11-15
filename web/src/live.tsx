@@ -73,7 +73,7 @@ export function useLive(
       } catch {}
     };
     const connect = () => {
-      if (stopped || !navigator.onLine) return;
+      if (stopped) return;
       socket = new WebSocket(
         (location.protocol === "https:" ? "wss://" : "ws://") +
           location.host +
@@ -208,7 +208,7 @@ export function useLive(
             return;
           }
         }
-        if (!stopped && navigator.onLine)
+        if (!stopped)
           retry = setTimeout(
             connect,
             Math.min(30000, 1000 * 2 ** Math.min(attempt++, 5)),

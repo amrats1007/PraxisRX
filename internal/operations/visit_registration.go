@@ -72,6 +72,9 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ctx := receptionCommandAuthority(r.Context(), a, "queue.manage|visits.manage")
 	result, err := s.e.Command(ctx, a, core.Key(r), "visit.registration", id, in, func(tx *sql.Tx) (any, error) {
+		if err := s.requireRegistrationAction(ctx, tx, "visit.registration"); err != nil {
+			return nil, err
+		}
 		if in.PriceAdjustmentMinor != nil {
 			return nil, core.E("invalid_input", 400)
 		}
@@ -109,6 +112,13 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		_, _, _, err = visitPrice(c, in.VisitType, in.Priority)
 		if err != nil {
 			return nil, err
+		}
+		policy, err := registrationPolicy(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if policy.DisableUrgent && in.Priority == "urgent" {
+			return nil, core.E("registration_action_disabled", 409)
 		}
 		required := old["requirements"]
 		if old["visitType"] != in.VisitType {

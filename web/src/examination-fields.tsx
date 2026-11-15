@@ -2,6 +2,8 @@ import { fieldPlaceholder } from "./field-placeholder";
 import type { Row } from "./api";
 import { useApp } from "./ui";
 import { examinationLabel } from "./examination-values";
+import { measurementUnitLabel } from "./measurement-units";
+import { ToggleState } from "./toggle-state";
 export {
   examinationAnswer,
   examinationLabel,
@@ -44,7 +46,7 @@ export function ExaminationInput({
   const title = (
     <>
       {label}
-      {field.unit && <small> · {field.unit}</small>}
+      {field.unit && <small> · {measurementUnitLabel(field.unit, lang)}</small>}
       {field.required && (
         <b className="required" aria-hidden="true">
           {" "}
@@ -94,6 +96,7 @@ export function ExaminationInput({
   if (field.type === "checkbox")
     return (
       <div className="examination-boolean">
+        <span className="examination-boolean-label">{title}</span>
         <label className="check system-toggle">
           <input
             type="checkbox"
@@ -101,9 +104,10 @@ export function ExaminationInput({
             required={field.required}
             checked={value === true}
             disabled={disabled}
+            aria-label={label}
             onChange={(e) => onChange(e.target.checked)}
           />
-          <span>{title}</span>
+          <ToggleState ar={ar} enabled={value === true} />
         </label>
         {help && <small className="muted">{help}</small>}
       </div>

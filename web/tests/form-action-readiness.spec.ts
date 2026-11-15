@@ -48,7 +48,7 @@ createRoot(document.getElementById('root')).render(<Fixture/>);`,
 const styles = [
   "style.css",
   "design-system.css",
-  "account-levels.css",
+  "data-lock.css",
   "action-button.css",
 ]
   .map((file) =>

@@ -6,7 +6,7 @@ func projectReportApplications(actor core.Actor, data map[string]any) map[string
 	if actor.ApplicationLevels == nil {
 		return data
 	}
-	allowed := map[string]bool{"from": true, "to": true, "asOf": true, "sourceEventSequence": true}
+	allowed := map[string]bool{"from": true, "to": true, "asOf": true, "sourceEventSequence": true, "metadata": true}
 	groups := map[string][]string{
 		"report-visits":   {"visits", "patientVolume", "patientsRegistered", "appointmentCount", "cancelledAppointments", "noShows", "lateArrivals", "noShowRate", "unarrivedNoShows", "cancelledVisits", "visitsByDay", "visitsByStatus", "visitsByType", "appointmentsByStatus"},
 		"report-queue":    {"queue", "roomMinutes", "queueWaitMinutes", "waitingCount"},
@@ -25,6 +25,20 @@ func projectReportApplications(actor core.Actor, data map[string]any) map[string
 		if allowed[key] {
 			out[key] = value
 		}
+	}
+	if dictionary, ok := data["metricDictionary"].([]ReportMetricDefinition); ok {
+		visible := []ReportMetricDefinition{}
+		metrics := map[string]any{}
+		values, _ := data["metricResults"].(map[string]any)
+		for _, definition := range dictionary {
+			if actor.ApplicationLevels[definition.Application] >= 1 {
+				visible = append(visible, definition)
+				if value, exists := values[definition.ID]; exists {
+					metrics[definition.ID] = value
+				}
+			}
+		}
+		out["metricDictionary"], out["metricResults"] = visible, metrics
 	}
 	return out
 }

@@ -98,7 +98,9 @@ npm run test:performance
 | Initial CSS gzip | 40,000 bytes |
 | Largest JS chunk gzip | 190,000 bytes |
 | All JS chunks gzip | 800,000 bytes |
-| All shipped fonts | 230,000 bytes / 2 WOFF2 files |
+| Interface fonts | 230,000 bytes / 2 WOFF2 files |
+| Document-preview fonts | 1,800,000 bytes / 7 WOFF2 files |
+| All shipped fonts | 2,030,000 bytes / 9 WOFF2 files |
 | Dashboard fixture ready, CPU rate 1 | 8,000 ms |
 | Dashboard event burst visible, CPU rate 1 | 1,500 ms |
 | Reception-day reads for twenty events spaced 5 ms | 5 |
@@ -137,3 +139,42 @@ has not been updated by this work.
 
 Implementation references: [React lazy and Suspense](https://react.dev/reference/react/lazy),
 [Vite CSS code splitting and async loading](https://vite.dev/guide/features.html).
+
+## Document-preview font packaging — 2026-11-14
+
+The recorded November 9 timings above remain historical. The current source
+already includes seven selectable document-preview families alongside the two
+interface families. Their TTF browser assets made the old two-font gate fail:
+4,017,564 emitted font bytes across nine files, including TrueType files.
+
+The browser now receives WOFF2 containers for those same seven fonts. Original
+TTF files used by server document generation remain the source. No font family,
+glyph coverage, variation axis or Arabic shaping table was subset or renamed.
+The preview files total 1,554,068 bytes versus 3,803,348 source bytes (59% less).
+The two interface fonts still total 214,216 bytes. Total browser font assets are
+1,768,284 bytes; installing the full public offline catalogue includes them.
+These are asset-byte measurements, not observed response-time improvements.
+
+The gate keeps its original interface cap of 230,000 bytes/two files, adds an
+explicit preview cap of 1,800,000 bytes/seven files, and checks their combined
+2,030,000-byte/nine-file ceiling. Unknown font assets count against the interface
+cap. TTF/WOFF browser assets still fail. JavaScript and CSS budgets are unchanged.
+The Vite manifest identifies preview font assets; they are not subtracted from
+total shipped assets or the offline catalogue.
+
+`python scripts/build-document-webfonts.py` regenerates the checked-in browser
+containers using the tools pinned in `scripts/document-webfonts-requirements.txt`.
+An isolated Python environment is needed only for regeneration, not a normal
+frontend or server build. The generator disables WOFF2 table transforms and
+compares all decoded OpenType tables. The allowed container differences are the
+head checksum adjustment, WOFF2 head flag bit 11 and omission of an empty DSIG;
+a font with a real signature is rejected. `--check` repeats the table comparison
+without rewriting output. The source/output SHA-256 provenance is checked by
+`web/tests/document-webfonts.test.mjs`; changing either file requires regeneration
+and review. Existing font licenses and notices also cover these containers.
+The encoder API is documented by [fontTools](https://fonttools.readthedocs.io/en/latest/ttLib/woff2.html).
+
+Browser checks load every named family for Arabic and Latin in Chromium and
+WebKit. They verify successful FontFace loading, not physical print appearance.
+The final clinic load run and exact current build evidence are recorded in
+`selected-upgrades-status.md` and `.local/selected-upgrades-20261114/`.

@@ -146,6 +146,8 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	a.Auth.Register(a.mux)
 	a.registerNotificationSettings()
 	a.registerDataAccess()
+	a.registerCommandReceipts()
+	a.mux.Handle("GET /api/v1/staff/drafts/key", a.Auth.Middleware("", a.draftRecoveryKey))
 	operationsService := operations.New(e)
 	operationsService.SetGuardianPolicyCheck(a.Auth.GuardianPoliciesAcknowledgedTx)
 	operationsService.Register(a.mux, a.Auth.Middleware)
@@ -169,6 +171,9 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 		}
 	}
 	a.startWorkdayClock()
+	if !a.Config.Development {
+		a.startOperationalMonitor()
+	}
 	a.walMonitor = store.NewWALMonitor(a.Engine.DB, dbPath)
 	go a.walMonitor.Run(a.lifetime, a.updateWorkAllowed)
 	release = false
@@ -210,6 +215,18 @@ func (a *App) Close() error {
 	return lockErr
 }
 func (a *App) Handler(mode string) http.Handler {
+	accessVerifier, accessErr := platform.NewCloudflareAccessVerifier(a.Config.CloudflareAccess)
+	// The bootstrap is included in the document to avoid a blank first paint.
+	// Authorize only its exact bundled bytes, without permitting arbitrary inline JS.
+	scriptSources := "'self'"
+	if a.assets != nil {
+		if script, err := fs.ReadFile(a.assets, "startup.js"); err == nil {
+			// HTML normalizes line endings before CSP hashes inline script text.
+			canonical := strings.ReplaceAll(strings.ReplaceAll(string(script), "\r\n", "\n"), "\r", "\n")
+			digest := sha256.Sum256([]byte(canonical))
+			scriptSources += " 'sha256-" + base64.StdEncoding.EncodeToString(digest[:]) + "'"
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := core.ID()
 		r = r.WithContext(core.WithRequest(r.Context(), id))
@@ -218,7 +235,7 @@ func (a *App) Handler(mode string) http.Handler {
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src "+scriptSources+"; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 		if !a.Config.Development {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
@@ -228,6 +245,16 @@ func (a *App) Handler(mode string) http.Handler {
 				core.Fail(w, r, core.E("internal", 500))
 			}
 		}()
+		// Access is checked before maintenance endpoints and initialization work.
+		if mode == "remote-staff" && a.Config.CloudflareAccess != nil {
+			host, _, remoteErr := net.SplitHostPort(r.RemoteAddr)
+			address := net.ParseIP(host)
+			if remoteErr != nil || address == nil || !address.IsLoopback() || a.Config.StaffOrigin == "" || !strings.EqualFold(r.Host, strings.TrimPrefix(a.Config.StaffOrigin, "https://")) || accessErr != nil || accessVerifier.VerifyRequest(r) != nil {
+				w.Header().Set("Cache-Control", "no-store")
+				core.Fail(w, r, core.E("cloudflare_access_required", 403))
+				return
+			}
+		}
 		if a.updateRequest(w, r) {
 			return
 		}
@@ -384,6 +411,7 @@ func (a *App) Background(ctx context.Context) {
 func (a *App) registerOperations() {
 	mw := a.Auth.Middleware
 	a.mux.Handle("GET /api/v1/staff/health", mw("settings.manage", a.health))
+	a.mux.Handle("POST /api/v1/staff/health/incidents/{code}/ack", mw("settings.manage", a.acknowledgeIncident))
 	a.mux.Handle("POST /api/v1/staff/health/certificate/renew", mw("settings.manage", a.renewCertificate))
 	a.mux.Handle("POST /api/v1/staff/branding/logo", mw("settings.manage", a.logo))
 	a.mux.Handle("GET /api/v1/staff/clinical-master-data", mw("clinical.read|clinical.write|results.capture|printing.manage", a.masters))

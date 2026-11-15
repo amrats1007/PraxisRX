@@ -206,7 +206,7 @@ export function growthScoreReason(reason: Reason, ar: boolean): string {
       "A positive measurement, valid birth and measurement dates, and recorded reference sex are required.",
     ],
     estimatedDob: [
-      "تاريخ الميلاد تقديري؛ يلزم تاريخ موثوق لحساب المئين وZ-score.",
+      "تاريخ الميلاد تقديري؛ يلزم تاريخ موثوق لحساب المئين والدرجة المعيارية.",
       "Birth date is estimated; a reliable date is required for percentile and Z-score.",
     ],
     custom: [

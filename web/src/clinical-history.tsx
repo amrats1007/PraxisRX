@@ -44,6 +44,18 @@ const emptyHistoryRow = (allergy: boolean): Row =>
     ? { name: "", reaction: "", severity: "" }
     : { name: "", status: "unknown", sinceDate: "", notes: "" };
 type HistoryEditSection = "allergies" | "chronic_conditions" | "history";
+type HistoryDraftSource = { id: string | null; version: number };
+const historyDraftSource = (record: Row | null): HistoryDraftSource => ({
+  id: record?.id || null,
+  version: Number(record?.version || 0),
+});
+const sameHistoryDraftSource = (
+  source: HistoryDraftSource | undefined,
+  record: Row | null,
+) =>
+  !!source &&
+  source.id === (record?.id || null) &&
+  source.version === Number(record?.version || 0);
 
 export function ClinicalProfile({
   patientId,
@@ -299,7 +311,15 @@ function ProfileForm({
         ? { allergies: true, chronic_conditions: true, history: true }
         : {}),
   );
+  const sourceVersions = useRef<
+    Partial<Record<HistoryEditSection, HistoryDraftSource>>
+  >(extra?.sourceVersions || {});
+  const [reviewedSources, setReviewedSources] = useState<
+    Partial<Record<HistoryEditSection, HistoryDraftSource>>
+  >({});
   const markDirty = (section: HistoryEditSection = "history") => {
+    if (!dirtySections.current[section])
+      sourceVersions.current[section] = historyDraftSource(savedProfile);
     dirtySections.current[section] = true;
     drafts.current[key] = {
       ...(drafts.current[key] || { medicines: [] }),
@@ -307,32 +327,54 @@ function ProfileForm({
         ...(drafts.current[key]?.fields || {}),
         historyChanged: "true",
       },
+      extra: {
+        ...(drafts.current[key] as any)?.extra,
+        dirtySections: { ...dirtySections.current },
+        sourceVersions: { ...sourceVersions.current },
+      },
     } as any;
   };
   const clearSectionDraft = (section: HistoryEditSection) => {
     delete dirtySections.current[section];
+    delete sourceVersions.current[section];
+    setReviewedSources((previous) => {
+      const next = { ...previous };
+      delete next[section];
+      return next;
+    });
     if (!Object.values(dirtySections.current).some(Boolean))
       delete drafts.current[key];
     else if (drafts.current[key])
       (drafts.current[key] as any).extra = {
         ...(drafts.current[key] as any).extra,
         dirtySections: { ...dirtySections.current },
+        sourceVersions: { ...sourceVersions.current },
       };
   };
   const [allergy, assignAllergy] = useState(
-    extra?.allergy || p.allergyAssessment || "unknown",
+    (dirtySections.current.allergies && extra?.allergy) ||
+      p.allergyAssessment ||
+      "unknown",
   );
   const [condition, assignCondition] = useState(
-    extra?.condition || p.conditionAssessment || "unknown",
+    (dirtySections.current.chronic_conditions && extra?.condition) ||
+      p.conditionAssessment ||
+      "unknown",
   );
   const [allergies, assignAllergies] = useState<Row[]>(
-    (extra?.allergies || p.allergies || []).length
-      ? extra?.allergies || p.allergies
+    ((dirtySections.current.allergies && extra?.allergies) || p.allergies || [])
+      .length
+      ? (dirtySections.current.allergies && extra?.allergies) || p.allergies
       : [emptyHistoryRow(true)],
   );
   const [conditions, assignConditions] = useState<Row[]>(
-    (extra?.conditions || p.chronicConditions || []).length
-      ? extra?.conditions || p.chronicConditions
+    (
+      (dirtySections.current.chronic_conditions && extra?.conditions) ||
+      p.chronicConditions ||
+      []
+    ).length
+      ? (dirtySections.current.chronic_conditions && extra?.conditions) ||
+          p.chronicConditions
       : [emptyHistoryRow(false)],
   );
   const setAllergy = (value: string) => {
@@ -352,16 +394,26 @@ function ProfileForm({
     assignConditions(rows);
   };
   const [fields, setFields] = useState<Row[]>(
-    () => extra?.historyFields || definitions.filter((f) => f.enabled),
+    () =>
+      (dirtySections.current.history && extra?.historyFields) ||
+      definitions.filter((f) => f.enabled),
   );
   const [configurationVersion, setConfigurationVersion] = useState<number>(
-    () => extra?.historySettingsVersion ?? settingsVersion,
+    () =>
+      (Object.values(dirtySections.current).some(Boolean)
+        ? extra?.historySettingsVersion
+        : undefined) ?? settingsVersion,
   );
   const [retainedEntries, setRetainedEntries] = useState<Row[]>(
-    () => extra?.retainedHistoryEntries || p.retainedHistoryEntries || [],
+    () =>
+      (dirtySections.current.history && extra?.retainedHistoryEntries) ||
+      p.retainedHistoryEntries ||
+      [],
   );
   const [answers, setAnswers] = useState<Row>(() => {
-    const values = extra?.historyAnswers || historyAnswers(p);
+    const values =
+      (dirtySections.current.history && extra?.historyAnswers) ||
+      historyAnswers(p);
     return Object.fromEntries(
       fields
         .filter(
@@ -407,6 +459,7 @@ function ProfileForm({
         historySettingsVersion: configurationVersion,
         retainedHistoryEntries: retainedEntries,
         dirtySections: { ...dirtySections.current },
+        sourceVersions: { ...sourceVersions.current },
       },
     } as any;
   }, [
@@ -427,6 +480,45 @@ function ProfileForm({
     );
   const completeHistoryRow = (row: Row) => !!String(row.name || "").trim();
   const savedBody = parse(savedProfile?.body)?.profile || {};
+  const draftNeedsReview = (section: HistoryEditSection) =>
+    !!dirtySections.current[section] &&
+    !sameHistoryDraftSource(sourceVersions.current[section], savedProfile) &&
+    !sameHistoryDraftSource(reviewedSources[section], savedProfile);
+  useEffect(() => {
+    // Clean sections follow a newer saved record; a sibling's dirty values stay
+    // intact and keep the source version captured when editing began.
+    if (!dirtySections.current.allergies) {
+      assignAllergy(savedBody.allergyAssessment || "unknown");
+      assignAllergies(
+        savedBody.allergies?.length
+          ? structuredClone(savedBody.allergies)
+          : [emptyHistoryRow(true)],
+      );
+    }
+    if (!dirtySections.current.chronic_conditions) {
+      assignCondition(savedBody.conditionAssessment || "unknown");
+      assignConditions(
+        savedBody.chronicConditions?.length
+          ? structuredClone(savedBody.chronicConditions)
+          : [emptyHistoryRow(false)],
+      );
+    }
+    if (!dirtySections.current.history) {
+      const values = historyAnswers(savedBody);
+      setAnswers(
+        Object.fromEntries(
+          fields
+            .filter(
+              (field) =>
+                !historySection(field) &&
+                compatibleHistoryAnswer(field, values[field.id]),
+            )
+            .map((field) => [field.id, values[field.id]]),
+        ),
+      );
+      setRetainedEntries(savedBody.retainedHistoryEntries || []);
+    }
+  }, [savedProfile?.id, savedProfile?.version]);
   const sectionSaved = (section: HistoryEditSection) =>
     !!savedProfile && savedBody.historySections?.[section] !== false;
   const samePatient =
@@ -630,9 +722,9 @@ function ProfileForm({
       }
       editFirst={sectionSaved(section)}
       editKey={key + ":" + section}
-      draft={prior?.fields}
+      draft={dirtySections.current[section] ? prior?.fields : undefined}
       reset={false}
-      submitDisabled={saving}
+      submitDisabled={saving || draftNeedsReview(section)}
       disabled={
         sectionSaved(section)
           ? !canEdit
@@ -674,6 +766,12 @@ function ProfileForm({
         } as any;
       }}
       onSubmit={async (v) => {
+        if (draftNeedsReview(section))
+          throw Error(
+            lang === "ar"
+              ? "تغير التاريخ المرضي المحفوظ. راجع البيانات الحالية ومسودتك قبل الحفظ."
+              : "The saved medical history changed. Review the current data and your draft before saving.",
+          );
         const allergyRows = allergies.filter(meaningful),
           conditionRows = conditions.filter(meaningful);
         const clean: Row = {};
@@ -752,11 +850,11 @@ function ProfileForm({
           }
         try {
           setSaving(true);
-          setDraft(
+          const result: Row =
             savedProfile &&
-              samePatient &&
-              (!visitId || savedProfile.visitId === visitId) &&
-              (sectionSaved(section) || !canCreate)
+            samePatient &&
+            (!visitId || savedProfile.visitId === visitId) &&
+            (sectionSaved(section) || !canCreate)
               ? await api("/staff/records/" + savedProfile.id, "PUT", {
                   version: savedProfile.version,
                   body: { profile, historySection: section },
@@ -772,8 +870,23 @@ function ProfileForm({
                       }
                     : {}),
                   profile,
-                }),
-          );
+                });
+          // This command changes only its selected section. A dirty sibling
+          // based on the same submitted record can follow our own new version.
+          for (const sibling of [
+            "allergies",
+            "chronic_conditions",
+            "history",
+          ] as const)
+            if (
+              sibling !== section &&
+              sameHistoryDraftSource(
+                sourceVersions.current[sibling],
+                savedProfile,
+              )
+            )
+              sourceVersions.current[sibling] = historyDraftSource(result);
+          setDraft(result);
         } catch (error) {
           onReloadSettings();
           throw error;
@@ -783,6 +896,91 @@ function ProfileForm({
         clearSectionDraft(section);
       }}
     >
+      {draftNeedsReview(section) && (
+        <div className="medical-history-settings-notice" role="alert">
+          <div className="medical-history-settings-copy">
+            <strong>
+              {lang === "ar"
+                ? "راجع المسودة مع التاريخ المرضي الحالي"
+                : "Review your draft against the current medical history"}
+            </strong>
+            <p>
+              {lang === "ar"
+                ? "احتفظنا بمسودتك في الحقول أدناه. تغير السجل المحفوظ أو تعذر التأكد من النسخة التي بدأت منها؛ راجع البيانات الحالية قبل الحفظ."
+                : "Your draft is retained in the fields below. The saved record changed, or its original version is unknown. Review the current data before saving."}
+            </p>
+            <details>
+              <summary>
+                {lang === "ar"
+                  ? "البيانات المحفوظة حاليًا"
+                  : "Currently saved data"}
+              </summary>
+              {section === "history" ? (
+                <HistoryArchive
+                  ar={lang === "ar"}
+                  title={
+                    lang === "ar"
+                      ? "التاريخ المرضي الحالي"
+                      : "Current medical history"
+                  }
+                  entries={(savedBody.historyFields || definitions)
+                    .filter((field: Row) => !historySection(field))
+                    .map((field: Row) => ({
+                      field,
+                      value: historyAnswers(savedBody)[field.id],
+                    }))}
+                />
+              ) : (
+                <>
+                  <p>
+                    {(section === "allergies"
+                      ? savedBody.allergyAssessment
+                      : savedBody.conditionAssessment) === "none"
+                      ? lang === "ar"
+                        ? "لا يوجد حسب تقييم الطبيب"
+                        : "None assessed"
+                      : lang === "ar"
+                        ? "المدخلات المسجلة حاليًا"
+                        : "Currently recorded entries"}
+                  </p>
+                  <Rows
+                    emptyContext={
+                      section === "allergies"
+                        ? "clinicalAllergyEntries"
+                        : "clinicalChronicConditionEntries"
+                    }
+                    rows={
+                      (section === "allergies"
+                        ? savedBody.allergies
+                        : savedBody.chronicConditions) || []
+                    }
+                    columns={(section === "allergies"
+                      ? ["name", "reaction", "severity"]
+                      : ["name", "status", "sinceDate", "notes"]
+                    ).map((key) => ({
+                      key,
+                      title: columnTitle(key, section === "allergies"),
+                    }))}
+                  />
+                </>
+              )}
+            </details>
+            <button
+              type="button"
+              onClick={() =>
+                setReviewedSources((previous) => ({
+                  ...previous,
+                  [section]: historyDraftSource(savedProfile),
+                }))
+              }
+            >
+              {lang === "ar"
+                ? "راجعت البيانات الحالية ومسودتي"
+                : "I reviewed the current data and my draft"}
+            </button>
+          </div>
+        </div>
+      )}
       {configurationVersion !== settingsVersion && (
         <div className="medical-history-settings-notice" role="alert">
           <span className="medical-history-settings-icon" aria-hidden="true">

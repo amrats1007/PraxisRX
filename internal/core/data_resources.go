@@ -478,6 +478,11 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		add("results", "external-result", text("externalResultId"))
 	case action == "attachment.remove":
 		add("attachments", "attachment", resource)
+		if text("externalResultId") != "" {
+			if err := queryIDs(`SELECT external_result_id FROM external_result_files WHERE attachment_id=?`, "results", "external-result", resource); err != nil {
+				return nil, err
+			}
+		}
 		add("clinical", "test-order", text("testOrderId"))
 		add("results", "external-result", text("externalResultId"))
 		if text("testOrderId") != "" {
@@ -538,6 +543,15 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 	}
 	for _, target := range indirect {
 		seen[target] = true
+	}
+	if action == "external.capture" || action == "external.correct" {
+		if ids, ok := p["attachmentIds"].([]any); ok {
+			for _, value := range ids {
+				if id, ok := value.(string); ok {
+					add("attachments", "attachment", id)
+				}
+			}
+		}
 	}
 	// APIs that save a whole object still have to check a previously locked
 	// stable child. Only old children that change/disappear are affected.

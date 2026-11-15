@@ -58,7 +58,8 @@ export function TooltipPopup({
     resize.observe(anchor);
     const scroll = (event: Event) => {
       if (!(event.target instanceof Node) || !element.contains(event.target))
-        onClose();
+        if (anchor.getAttribute("data-tooltip-follow") === "true") measure();
+        else onClose();
     };
     const outside = (event: PointerEvent) => {
       if (

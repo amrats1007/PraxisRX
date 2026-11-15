@@ -13,6 +13,17 @@ import (
 
 const patientNumberFields = identity.PatientNumberFields
 
+// Match the verified links exposed by patientGuardianContacts, including links
+// retained on merged identities, without loading contact details for each row.
+const patientGuardianPresenceFields = `EXISTS(
+ SELECT 1 FROM bindings b JOIN users u ON u.id=b.guardian_id
+ WHERE b.patient_id IN (
+  WITH RECURSIVE linked_family(id) AS (
+   SELECT p.id UNION SELECT child.id FROM patients child JOIN linked_family parent ON child.canonical_id=parent.id
+  ) SELECT id FROM linked_family
+ ) AND u.portal='guardian' AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>''
+) AS has_linked_guardians`
+
 func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/patients", "patients.read", s.patients)
 	s.route(m, mw, "POST", "staff/patients", "patients.register", s.createPatient)
@@ -84,6 +95,12 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 
 }
 func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("view") == "count" {
+		var count int64
+		err := s.e.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL").Scan(&count)
+		core.Handle(w, r, map[string]any{"count": count}, err)
+		return
+	}
 	if r.URL.Query().Get("paging") == "cursor" || r.URL.Query().Has("cursor") {
 		s.patientsCursor(w, r)
 		return
@@ -99,12 +116,12 @@ func (s *Service) patients(w http.ResponseWriter, r *http.Request) {
 		statement := reference + `, candidates(id) AS (
  SELECT t.patient_id FROM patient_search_fts f JOIN patient_search_terms t ON t.rowid=f.rowid WHERE patient_search_fts MATCH ? AND instr(t.normalized_text,?)>0
  UNION SELECT id FROM reference WHERE canonical_id IS NULL
- ) SELECT p.*,` + patientNumberFields + ` FROM candidates c CROSS JOIN patients p ON p.id=c.id WHERE p.canonical_id IS NULL ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC`
+ ) SELECT p.*,` + patientNumberFields + `,` + patientGuardianPresenceFields + ` FROM candidates c CROSS JOIN patients p ON p.id=c.id WHERE p.canonical_id IS NULL ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC`
 		out, err := pageRows(w, r, s.e.DB, statement, search, search, match, search)
 		core.Handle(w, r, out, err)
 		return
 	}
-	out, err := pageRows(w, r, s.e.DB, reference+"SELECT p.*,"+patientNumberFields+" FROM patients p LEFT JOIN patient_search_terms t ON t.patient_id=p.id WHERE p.canonical_id IS NULL AND (?='' OR p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) OR instr(COALESCE(t.normalized_text,''),?)>0) ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC", search, search, search, search)
+	out, err := pageRows(w, r, s.e.DB, reference+"SELECT p.*,"+patientNumberFields+","+patientGuardianPresenceFields+" FROM patients p LEFT JOIN patient_search_terms t ON t.patient_id=p.id WHERE p.canonical_id IS NULL AND (?='' OR p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) OR instr(COALESCE(t.normalized_text,''),?)>0) ORDER BY CASE WHEN p.id IN (SELECT id FROM reference WHERE canonical_id IS NULL) THEN 0 ELSE 1 END,p.created_at DESC,p.id DESC", search, search, search, search)
 	core.Handle(w, r, out, err)
 }
 

@@ -12,7 +12,7 @@ import {
   type MouseEvent,
 } from "react";
 import { api, ApiError, parse, type Row } from "./api";
-import { useApp, useResource, date } from "./ui";
+import { useApp, useResource } from "./ui";
 import { useApplicationGate } from "./application-access";
 import { measurementAccess } from "./intake-measurements";
 import { measurementUnitLabel } from "./measurement-units";
@@ -81,6 +81,7 @@ export function GrowthPlot({
   range = "age",
   selectedVisitId,
   draftVisitId,
+  postureNote,
 }: {
   tables: GrowthTable[];
   points: GrowthPoint[];
@@ -93,8 +94,11 @@ export function GrowthPlot({
   range?: GrowthRange;
   selectedVisitId?: string;
   draftVisitId?: string;
+  postureNote?: string;
 }) {
   const ar = lang === "ar";
+  // Chart units follow the interface language like every other measurement label.
+  const unit = measurementUnitLabel(growthMetrics[metric].unit, lang);
   const transitionNoteId = useId();
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(960);
@@ -269,7 +273,7 @@ export function GrowthPlot({
           );
         })}
         <text x={left} y={15}>
-          {growthMetrics[metric].unit}
+          {unit}
         </text>
         <text x={(left + right) / 2} y={402} textAnchor="middle">
           {ar ? "العمر بالأشهر" : "Age in months"}
@@ -324,7 +328,6 @@ export function GrowthPlot({
         {showTransition && (
           <g
             className="growth-reference-transition"
-            data-tooltip={`${transitionTitle}: ${transitionExplanation}`}
             aria-hidden="true"
             onClick={(event) => event.stopPropagation()}
           >
@@ -342,7 +345,11 @@ export function GrowthPlot({
               height={bottom - top - 26}
               fill="transparent"
             />
-            <g className="growth-transition-label">
+            <g
+              className="growth-transition-label"
+              data-tooltip={`${transitionTitle}: ${transitionExplanation}`}
+              data-tooltip-follow="true"
+            >
               <rect
                 x={transitionLabelX - 48}
                 y={top}
@@ -381,8 +388,8 @@ export function GrowthPlot({
             tabIndex={0}
             role="button"
             aria-pressed={p.visitId === selectedVisitId}
-            aria-label={`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}
-            data-tooltip={`${date(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${growthMetrics[metric].unit}`}
+            aria-label={`${fileDate(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${unit}`}
+            data-tooltip={`${fileDate(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${unit}`}
             onClick={(e) => {
               e.stopPropagation();
               onSelect?.(p);
@@ -407,6 +414,11 @@ export function GrowthPlot({
         <p className="growth-transition-note" id={transitionNoteId}>
           <strong>{transitionTitle}</strong>
           <span>{transitionExplanation}</span>
+        </p>
+      )}
+      {postureNote && (
+        <p className="growth-posture-note" role="status">
+          {postureNote}
         </p>
       )}
     </div>
@@ -621,8 +633,8 @@ function GrowthMeasurement({
   sex,
   dobEstimated,
   reference,
-  visit,
-  visits,
+  visit: sourceVisit,
+  visits: sourceVisits,
   metric,
   referenceLabel,
   tables,
@@ -643,6 +655,16 @@ function GrowthMeasurement({
   reload: () => void;
 }) {
   const app = useApp();
+  const [confirmedVisit, setConfirmedVisit] = useState<Row | null>(null);
+  const visit =
+    confirmedVisit?.id === sourceVisit?.id &&
+    Number(confirmedVisit?.version) > Number(sourceVisit?.version)
+      ? confirmedVisit
+      : sourceVisit;
+  const visits =
+    visit && visit !== sourceVisit
+      ? [...sourceVisits.filter((item) => item.id !== visit.id), visit]
+      : sourceVisits;
   const {
     actor,
     lang,
@@ -814,7 +836,7 @@ function GrowthMeasurement({
     setError("");
     try {
       const body = measurementUpdate(visit!, metric, numeric, posture);
-      await api(
+      const saved = await api<Row>(
         `/staff/visits/${encodeURIComponent(visit!.id)}/observations`,
         "POST",
         {
@@ -825,6 +847,7 @@ function GrowthMeasurement({
         },
         { "Idempotency-Key": draft.fields.requestKey },
       );
+      if (mounted.current && saved?.id === visit!.id) setConfirmedVisit(saved);
       if (drafts.current[key] === draft) delete drafts.current[key];
       if (mounted.current) setChartEditing(false);
       if (mounted.current && live.current.actor?.id === draft.fields.owner)
@@ -871,9 +894,6 @@ function GrowthMeasurement({
         <span>
           {sex === "male" ? (ar ? "ذكور" : "Boys") : ar ? "إناث" : "Girls"}
         </span>
-        <span>
-          {ar ? "القياسات المسجلة عبر الزيارات" : "Measurements across visits"}
-        </span>
       </div>
       <div className="growth-display-controls">
         <label className="field">
@@ -909,8 +929,8 @@ function GrowthMeasurement({
           {chartEditing && allowed && !busy && (
             <span>
               {ar
-                ? "اضغط على المنحنى لمعاينة قيمة جديدة؛ لن تُحفظ إلا بعد الضغط على حفظ القياس."
-                : "Click the chart to preview a new value, then save the measurement."}
+                ? "اضغط على المنحنى لمعاينة قيمة جديدة؛ لن تُحفظ إلا بعد الضغط على «حفظ»."
+                : "Click the chart to preview a new value, then press Save."}
             </span>
           )}
         </div>
@@ -943,18 +963,18 @@ function GrowthMeasurement({
               : undefined
           }
           onSelect={setSelected}
+          postureNote={
+            omittedPosture
+              ? ar
+                ? "بعض قياسات الطول لا تطابق وضعية القياس المطلوبة للمنحنى؛ راجع الاستلقاء أو الوقوف في القياس المسجل."
+                : "Some length/height measurements do not match the chart posture; review the recorded lying or standing measurement."
+              : undefined
+          }
         />
-      )}
-      {omittedPosture && (
-        <p className="muted">
-          {ar
-            ? "بعض قياسات الطول لا تطابق وضعية القياس المطلوبة للمنحنى؛ راجع الاستلقاء أو الوقوف في القياس المسجل."
-            : "Some length/height measurements do not match the chart posture; review the recorded lying or standing measurement."}
-        </p>
       )}
       {detail && (
         <p className="growth-point-details" role="status">
-          {date(detail.measuredAt, lang)} ·{" "}
+          {fileDate(detail.measuredAt, lang)} ·{" "}
           <bdi>
             {detail.value} {unitLabel}
           </bdi>
@@ -983,26 +1003,7 @@ function GrowthMeasurement({
       {visit && supported && unitCompatible && (
         <div className="growth-encounter-editor">
           <div className="growth-editor-heading">
-            <h3>
-              {ar ? "قياس الزيارة المختارة" : "Selected visit measurement"}
-            </h3>
-            <span>
-              {ar ? "المحفوظ" : "Saved"}:{" "}
-              {observation ? (
-                <bdi>
-                  {observation.value} {unitLabel}
-                </bdi>
-              ) : ar ? (
-                "غير مسجل"
-              ) : (
-                "Not recorded"
-              )}
-            </span>
-            {draft && (
-              <strong className="growth-preview-label" role="status">
-                {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
-              </strong>
-            )}
+            <h3>{ar ? "قياس الزيارة" : "Visit measurement"}</h3>
           </div>
           <form
             className="growth-editor"
@@ -1052,7 +1053,9 @@ function GrowthMeasurement({
                 </select>
               </label>
             )}
-            <span className="growth-measured-at">{fileDate(measuredAt, lang)}</span>
+            <span className="growth-measured-at">
+              {fileDate(measuredAt, lang)}
+            </span>
             <div className="growth-actions">
               <ActionButton
                 busy={busy}
@@ -1061,13 +1064,7 @@ function GrowthMeasurement({
                 type="submit"
                 disabled={!allowed || !draft || !valid || !postureValid || busy}
               >
-                {busy
-                  ? ar
-                    ? "جارٍ الحفظ…"
-                    : "Saving…"
-                  : ar
-                    ? "حفظ القياس"
-                    : "Save measurement"}
+                {busy ? (ar ? "جارٍ الحفظ…" : "Saving…") : ar ? "حفظ" : "Save"}
               </ActionButton>
               <ActionButton
                 action="cancel"

@@ -28,6 +28,7 @@ import {
 } from "./registration-sources";
 import { ReceptionPagination } from "./reception-pagination";
 import { PatientDirectoryVisits } from "./patient-directory-visits";
+import { PatientDirectoryGuardians } from "./patient-directory-guardians";
 import Modal from "./modal";
 import { patientBirthDate } from "./patient-birth";
 import { CredentialReissue, CredentialCopy } from "./credentials";
@@ -716,7 +717,11 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
   );
   const [create, setCreate] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Row | null>(null);
+  const [guardianPatient, setGuardianPatient] = useState<Row | null>(null);
   const [profileTab, setProfileTab] = useState("basic");
+  const patientCount = useResource<{ count: number }>(
+    can("patients.read") ? "/staff/patients?view=count" : null,
+  );
   const r = useResource<Row[]>(
     can("patients.read")
       ? `/staff/patients?limit=10&${cursorPage ? `paging=cursor&cursor=${encodeURIComponent(patientCursors[patientPage])}` : `offset=${(patientPage - 1) * 10}`}&search=` +
@@ -726,14 +731,16 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
   const profile = useResource<Row>(
     selected ? "/staff/patients/" + selected.id : null,
   );
-  const visitCount = useResource<{ count: number }>(
+  const visitCount = useResource<{ counts: { all: number } }>(
     selected
-      ? `/staff/visits?patientId=${encodeURIComponent(selected.id)}&view=count`
+      ? `/staff/patient-visit-history?context=directory&patientId=${encodeURIComponent(selected.id)}&limit=1`
       : null,
+    "append",
   );
   const previousVisitCount =
-    Number.isSafeInteger(visitCount.data?.count) && visitCount.data!.count >= 0
-      ? visitCount.data!.count
+    Number.isSafeInteger(visitCount.data?.counts?.all) &&
+    visitCount.data!.counts.all >= 0
+      ? visitCount.data!.counts.all
       : null;
   const patient = profile.data || selected;
   const patientContacts = patient
@@ -773,6 +780,28 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
           }
         />
       </form>
+      {Number.isSafeInteger(patientCount.data?.count) && (
+        <span className="patient-directory-total">
+          <span
+            className="patient-profile-visit-count"
+            aria-label={
+              lang === "ar" ? "عدد المرضى المسجلين" : "Registered patient count"
+            }
+          >
+            {patientCount.data!.count}{" "}
+            {lang === "ar"
+              ? patientCount.data!.count === 0 ||
+                patientCount.data!.count === 2 ||
+                (patientCount.data!.count % 100 >= 3 &&
+                  patientCount.data!.count % 100 <= 10)
+                ? "مرضى"
+                : "مريض"
+              : patientCount.data!.count === 1
+                ? "patient"
+                : "patients"}
+          </span>
+        </span>
+      )}
       {can("patients.create") && (
         <button className="primary" onClick={() => setCreate(true)}>
           {lang === "ar" ? "إضافة مريض" : "Add patient"}
@@ -782,6 +811,13 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
   );
   return (
     <div className="doctor-patients reception-patients">
+      {guardianPatient && can("patients.read") && (
+        <PatientDirectoryGuardians
+          key={guardianPatient.id}
+          patient={guardianPatient}
+          onClose={() => setGuardianPatient(null)}
+        />
+      )}
       {create && can("patients.create") && (
         <RegistrationDialog
           clinic={clinic}
@@ -858,6 +894,24 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                     render: (row: Row) => doctorAge(row, day(), lang),
                   },
                   { key: "address", title: t("address") },
+                  {
+                    key: "hasLinkedGuardians",
+                    title: lang === "ar" ? "أولياء الأمور" : "Guardians",
+                    render: (row: Row) =>
+                      row.hasLinkedGuardians ? (
+                        <button
+                          type="button"
+                          className="patient-directory-guardians-button"
+                          aria-label={`${lang === "ar" ? "عرض أولياء الأمور" : "View guardians"}: ${row.name}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setGuardianPatient(row)}
+                        >
+                          <Users size={19} aria-hidden="true" />
+                        </button>
+                      ) : (
+                        "—"
+                      ),
+                  },
                 ]}
               />
             </State>
@@ -899,17 +953,14 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                     "basic",
                     lang === "ar" ? "البيانات الأساسية" : "Basic details",
                   ],
-                  [
-                    "visits",
-                    lang === "ar" ? "الزيارات السابقة" : "Previous visits",
-                  ],
+                  ["visits", lang === "ar" ? "الزيارات" : "Visits"],
                 ].map(([id, label]) => (
                   <button
                     key={id}
                     aria-label={label}
                     aria-description={
                       id === "visits" && previousVisitCount !== null
-                        ? `${lang === "ar" ? "عدد الزيارات السابقة" : "Previous visit count"}: ${previousVisitCount}`
+                        ? `${lang === "ar" ? "عدد الزيارات" : "Visit count"}: ${previousVisitCount}`
                         : undefined
                     }
                     aria-pressed={profileTab === id}

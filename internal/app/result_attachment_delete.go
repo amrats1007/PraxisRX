@@ -47,6 +47,20 @@ func (a *App) removeResultAttachment(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		linkedExternal := external
+		if external != "" && external != in.ExternalResultID && in.ExternalResultID != "" {
+			var valid int
+			err = tx.QueryRowContext(ctx, `WITH RECURSIVE chain(id,source_id,patient_id,visit_id,record_id) AS (
+ SELECT id,source_id,patient_id,visit_id,record_id FROM external_results WHERE id=?
+ UNION SELECT p.id,p.source_id,p.patient_id,p.visit_id,p.record_id FROM external_results p JOIN chain c ON c.source_id=p.id
+ ) SELECT COUNT(*) FROM chain WHERE id=? AND NOT EXISTS(SELECT 1 FROM chain c JOIN records r ON r.id=c.record_id WHERE c.patient_id<>? OR NOT (`+core.ExternalRecordIntegrity+`))`, in.ExternalResultID, external, patient).Scan(&valid)
+			if err != nil {
+				return nil, err
+			}
+			if valid == 1 {
+				external = in.ExternalResultID
+			}
+		}
 		if patient != in.PatientID || order != in.TestOrderID || external != in.ExternalResultID || record != "" {
 			return nil, core.E("not_found", 404)
 		}
@@ -65,10 +79,21 @@ func (a *App) removeResultAttachment(w http.ResponseWriter, r *http.Request) {
 			if state != "captured" {
 				return nil, core.E("record_not_current", 409)
 			}
-			if err = removeResultFileReferences(ctx, tx, id, `id=?`, recordID); err != nil {
+			var result string
+			var remaining int
+			if err = tx.QueryRowContext(ctx, `SELECT result FROM external_results WHERE id=?`, external).Scan(&result); err != nil {
 				return nil, err
 			}
-			if _, err = tx.ExecContext(ctx, `DELETE FROM external_result_files WHERE attachment_id=? AND external_result_id=?`, id, external); err != nil {
+			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments a JOIN records r ON r.id=? JOIN json_each(r.body,'$.attachmentIds') j ON j.value=a.id WHERE a.id<>?`, recordID, id).Scan(&remaining); err != nil {
+				return nil, err
+			}
+			if remaining == 0 && !core.ResultHasContent([]byte(result)) {
+				return nil, core.E("result_content_required", 400)
+			}
+			if err = removeResultFileReferences(ctx, tx, id, `kind='external_test_result' AND patient_id=?`, patient); err != nil {
+				return nil, err
+			}
+			if _, err = tx.ExecContext(ctx, `DELETE FROM external_result_files WHERE attachment_id=? AND external_result_id=?`, id, linkedExternal); err != nil {
 				return nil, err
 			}
 			if _, err = tx.ExecContext(ctx, `UPDATE external_results SET version=version+1 WHERE id=?`, external); err != nil {
@@ -81,6 +106,17 @@ func (a *App) removeResultAttachment(w http.ResponseWriter, r *http.Request) {
 			}
 			if state != "ordered" && state != "resulted" {
 				return nil, core.E("conflict", 409)
+			}
+			var result string
+			var remaining int
+			if err = tx.QueryRowContext(ctx, `SELECT result FROM test_orders WHERE id=?`, order).Scan(&result); err != nil {
+				return nil, err
+			}
+			if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments WHERE test_order_id=? AND id<>?`, order, id).Scan(&remaining); err != nil {
+				return nil, err
+			}
+			if state == "resulted" && remaining == 0 && !core.ResultHasContent([]byte(result)) {
+				return nil, core.E("result_content_required", 400)
 			}
 			if err = removeResultFileReferences(ctx, tx, id, `kind='test_result' AND json_extract(body,'$.testOrderId')=?`, order); err != nil {
 				return nil, err

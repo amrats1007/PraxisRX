@@ -21,6 +21,7 @@ import {
 import { Card, Empty, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
 import { CertificateRenewal } from "./certificate-renewal";
+import { OperationalHealth } from "./operational-health";
 import {
   AdministrationStatus,
   AdministrationToolbar,
@@ -154,8 +155,7 @@ function HealthSnapshot() {
   useEffect(() => {
     if (!automatic || !online || resource.fetching) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && navigator.onLine)
-        resource.reload();
+      if (document.visibilityState === "visible") resource.reload();
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [automatic, online, resource.fetching]);
@@ -310,6 +310,13 @@ function HealthSnapshot() {
     <div
       className={`system-health${administrationDesign ? " administration-system-health" : ""}`}
     >
+      <OperationalHealth
+        readiness={snapshot?.operationalReadiness}
+        incidents={snapshot?.incidents}
+        status={snapshot?.incidentStatus}
+        reload={resource.reload}
+        stale={stale || !!resource.error}
+      />
       <section
         className={`card health-summary health-${stale ? "warning" : summaryStatus}`}
       >

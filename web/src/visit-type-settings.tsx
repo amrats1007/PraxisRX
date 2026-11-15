@@ -3,6 +3,7 @@ import { Plus, Search } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { ActionButton } from "./action-button";
 import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import {
   AdministrationEditorLayout,
   AdministrationStatus,
@@ -419,7 +420,7 @@ export function VisitTypeSettings({
                         )
                       }
                     />
-                    {toggleStateText(ar, current.enabled)}
+                    <ToggleState ar={ar} enabled={current.enabled} />
                   </label>
                   <label className="check system-toggle">
                     <input

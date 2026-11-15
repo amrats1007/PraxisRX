@@ -6,8 +6,8 @@ $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
 if (-not $outputPath.StartsWith($projectRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Build output must stay inside this checkout' }
 Push-Location $projectRoot
 try {
-    $env:GOTOOLCHAIN = 'local'; $env:CGO_ENABLED = '0'
-    if ((& go version) -notmatch 'go1\.27\.1 ') { throw 'Use the pinned Go 1.27.1 toolchain' }
+    $env:GOTOOLCHAIN = 'go1.27.4'; $env:CGO_ENABLED = '0'
+    if ((& go version) -notmatch 'go1\.27\.4 ') { throw 'Use the pinned Go 1.27.4 toolchain' }
     & go mod download; if ($LASTEXITCODE -ne 0) { throw 'Go dependency download failed' }
     Push-Location web
     try { & npm.cmd ci; if ($LASTEXITCODE -ne 0) { throw 'Pinned frontend dependency install failed' } } finally { Pop-Location }

@@ -141,7 +141,7 @@
   gap: 8px;
 }
 .prescription-selected-row:has(> .prescription-print-choice) {
-  grid-template-columns: minmax(0, 1fr) max-content 28px;
+  grid-template-columns: minmax(0, 1fr) 28px max-content 28px;
   align-items: center;
 }
 .prescription-item-print-controls {
@@ -166,6 +166,10 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 6px;
+}
+.prescription-selected-row
+  > .prescription-print-choice[data-print-choice="row"][data-hide-label] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .prescription-print-choice[data-print-choice="row"] > span {
   white-space: nowrap;
@@ -203,62 +207,139 @@
   min-height: 28px;
   padding: 4px;
 }
-.prescription-medicine-formatting {
+.prescription-selected-row > .prescription-format-toggle {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 4px;
+  color: var(--teal);
+}
+.prescription-selected-row > .prescription-format-toggle[aria-expanded="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.prescription-format-panel {
   grid-column: 1 / -1;
   min-width: 0;
   font-size: var(--font-size-small);
 }
-.prescription-medicine-formatting > summary {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  width: fit-content;
-  padding: 2px 0;
-  color: var(--teal);
-  cursor: pointer;
-}
-.prescription-medicine-formatting[open] > summary {
-  margin-bottom: 6px;
-}
 .prescription-format-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-  padding: 8px 0;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
   border-top: 1px solid var(--border);
   min-width: 0;
+  container-type: inline-size;
 }
-.prescription-format-toolbar > label {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  max-width: 100%;
-}
-.prescription-format-toolbar select {
-  min-height: 30px;
-  max-width: 100%;
-  padding: 2px 6px;
-  font-size: inherit;
+.prescription-format-target {
+  padding-inline-end: 6px;
+  border-inline-end: 1px dashed var(--border);
 }
 .prescription-format-target,
 .prescription-format-toggles {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
   gap: 4px;
   max-width: 100%;
 }
-.prescription-format-target {
-  flex-basis: 100%;
-}
 .prescription-format-toolbar button {
+  flex: 0 0 auto;
   min-height: 30px;
   padding: 4px 8px;
   font-size: inherit;
 }
-.prescription-format-toolbar button[aria-pressed="true"] {
+.prescription-format-toolbar button.prescription-format-icon {
+  width: 30px;
+  min-width: 30px;
+  padding: 4px;
+  justify-content: center;
+}
+.prescription-format-toolbar button[aria-pressed="true"],
+.prescription-format-toolbar button[aria-expanded="true"] {
   border-color: var(--teal);
   color: var(--teal);
+  background: var(--teal-soft);
+}
+.prescription-format-options {
+  /* The choices form their own column that starts after the divider, so any
+     extra row begins under the first choice instead of at the row start. */
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+/* When the toolbar is too narrow for that column, let the choices join the
+   toolbar flow instead of squeezing them into a sliver. */
+@container (max-width: 560px) {
+  .prescription-format-options {
+    display: contents;
+  }
+}
+/* Keep the divider with the controls so it never lands at the start of a
+   wrapped row (the font/highlight menu can drop to a second line). */
+.prescription-format-toolbar > button:has(+ .prescription-format-options) {
+  position: relative;
+  margin-inline-end: 8px;
+}
+.prescription-format-toolbar
+  > button:has(+ .prescription-format-options)::after {
+  content: "";
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-end: -6px;
+  border-inline-start: 1px dashed var(--border);
+}
+.prescription-format-options > button {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: inherit;
+}
+.prescription-format-options > button.prescription-format-color {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.prescription-format-color > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--swatch, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.prescription-format-color[data-color="yellow"] {
+  --swatch: #f5c518;
+}
+.prescription-format-color[data-color="green"] {
+  --swatch: #7ac77f;
+}
+.prescription-format-color[data-color="pink"] {
+  --swatch: #f39ac2;
+}
+.prescription-format-color[data-color="blue"] {
+  --swatch: #7fb6e6;
+}
+.prescription-format-color[data-color="none"] > span {
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--muted) 45% 55%,
+    transparent 55%
+  );
+}
+.prescription-format-color[aria-pressed="true"] {
+  border-color: var(--teal);
   background: var(--teal-soft);
 }
 .prescription-paper {

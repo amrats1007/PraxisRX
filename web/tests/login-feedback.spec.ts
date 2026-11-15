@@ -170,25 +170,25 @@ for (const lang of ["ar", "en"] as const)
       await form.locator('[name="username"]').fill("synthetic.user");
       await form.locator('[name="password"]').fill("Wrong password");
       await form.locator('[type="submit"]').click();
-      const loginError = form.getByRole("alert");
+      const loginError = page.locator(".toast[role=alert]");
       await expect(loginError).toHaveText(failure);
-      await expect(page.getByText(failure, { exact: true })).toHaveCount(1);
-      await expect(loginError).toBeFocused();
+      await expect(
+        page.getByText(failure, { exact: true }).filter({ visible: true }),
+      ).toHaveCount(1);
+      await expect(form.getByRole("alert")).toHaveCount(0);
       for (const name of ["username", "password"]) {
         const input = form.locator(`[name="${name}"]`);
         await expect(input).toHaveAttribute("aria-invalid", "true");
         await expect(input).toHaveAccessibleDescription(failure);
       }
       await expect(form).toBeVisible();
-      await expect(page.locator(".toast")).toHaveCount(0);
-      await page
-        .locator(".portal-login-card")
-        .screenshot({
-          path: test.info().outputPath(`login-error-${lang}-${portal}.png`),
-        });
+      await expect(loginError).toBeVisible();
+      await page.locator(".portal-login-card").screenshot({
+        path: test.info().outputPath(`login-error-${lang}-${portal}.png`),
+      });
 
       await form.locator('[name="password"]').fill("Synthetic password 123");
-      await expect(loginError).toHaveCount(0);
+      await expect(form.getByRole("alert")).toHaveCount(0);
       await expect(form.locator('[name="username"]')).not.toHaveAttribute(
         "aria-invalid",
         "true",

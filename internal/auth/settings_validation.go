@@ -40,6 +40,9 @@ func validateSetting(key string, raw json.RawMessage) bool {
 	case "registrationSources":
 		_, err := config.ParseRegistrationSources(raw)
 		return err == nil
+	case "registrationPolicy":
+		_, err := config.ParseRegistrationPolicy(raw)
+		return err == nil
 	case "paymentMethods":
 		_, err := config.ParsePaymentMethods(raw)
 		return err == nil

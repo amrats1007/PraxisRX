@@ -83,6 +83,7 @@ export function VisitIntake({
   measurementsOnly = false,
   clinical = false,
   clinicalSection = "all",
+  preparation,
   onSaved,
 }: {
   visitId: string;
@@ -92,6 +93,7 @@ export function VisitIntake({
   measurementsOnly?: boolean;
   clinical?: boolean;
   clinicalSection?: "all" | "complaint" | "measurements";
+  preparation?: ReturnType<typeof useResource<Row>>;
   onSaved?: () => void;
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp(),
@@ -109,13 +111,14 @@ export function VisitIntake({
       "visits.intake.delete",
       "clinical.read",
     ].some(can);
-  const r = useResource<Row>(
-    permitted
+  const ownPreparation = useResource<Row>(
+    permitted && !preparation
       ? "/staff/reception/visits/" +
           encodeURIComponent(visitId) +
           "/preparation"
       : null,
   );
+  const r = preparation || ownPreparation;
   const draft = usePreparationDraft(draftKey);
   const canLock = actor?.applicationLevels
     ? (actor.applicationLevels.intake || 0) >= 1

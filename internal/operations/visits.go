@@ -315,6 +315,37 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("patient_already_arrived", 409)
 		}
 		appointment := in.AppointmentID
+		policy, err := registrationPolicy(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if policy.RequireRegistrationComplaint && !req(in.ChiefComplaint) {
+			complaint := ""
+			if appointment != "" {
+				complaint, err = bookingPolicyComplaint(ctx, tx, appointment)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if !req(complaint) {
+				return nil, core.E("registration_complaint_required", 400)
+			}
+		}
+		if appointment == "" && policy.BlockRepeatDirectSameDay {
+			prior, err := rows(ctx, tx, `SELECT id FROM visits WHERE patient_id IN `+staffPatientFamily+` AND status<>'cancelled'`, root)
+			if err != nil {
+				return nil, err
+			}
+			for _, v := range prior {
+				previousDay, err := visitOperatingDay(ctx, tx, v["id"].(string))
+				if err != nil {
+					return nil, err
+				}
+				if previousDay == day {
+					return nil, core.E("patient_registered_same_day", 409)
+				}
+			}
+		}
 		registrationOrigin := "direct"
 		if appointment != "" {
 			registrationOrigin = "booking"
@@ -412,6 +443,9 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			if err = s.requireHolidayNow(ctx, tx, holidays.Attendance); err != nil {
 				return nil, err
 			}
+		}
+		if policy.DisableUrgent && priority == "urgent" {
+			return nil, core.E("registration_action_disabled", 409)
 		}
 		if err = saveRegistrationPayment(ctx, tx, appointment, in.PaymentMode, in.TransferType); err != nil {
 			return nil, err

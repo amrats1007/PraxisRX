@@ -185,7 +185,7 @@ for (const lang of ["ar", "en"])
       await expect(section).toContainText("Morning sample");
       await expect(section).toContainText("Urinalysis");
       await expect(section).toContainText(
-        lang === "ar" ? "معمل" : "Laboratory",
+        lang === "ar" ? "تحليل" : "Laboratory",
       );
       await expect(section).toContainText("Custom category");
       for (const text of [

@@ -845,17 +845,33 @@ for (const lang of ["ar", "en"] as const) {
     );
     const firstBooking = page.locator('[data-history-id="booking-2"]');
     const secondBooking = page.locator('[data-history-id="booking-3"]');
-    await expect(visit).toContainText(ar ? "زيارة" : "Visit");
-    await expect(firstBooking).toContainText(ar ? "حجز" : "Booking");
-    await expect(firstBooking).toContainText(ar ? "الدور: 2" : "Position: 2");
-    await expect(secondBooking).toContainText(ar ? "الدور: 3" : "Position: 3");
+    await expect(page.locator(".file-visit-option-description")).toHaveCount(0);
+    await expect(visit).toHaveAttribute("aria-label", ar ? /زيارة/ : /Visit/);
+    await expect(firstBooking).toHaveAttribute(
+      "aria-label",
+      ar ? /حجز/ : /Booking/,
+    );
+    await expect(firstBooking).toHaveAttribute(
+      "aria-label",
+      ar ? /الدور: 2/ : /Position: 2/,
+    );
+    await expect(secondBooking).toHaveAttribute(
+      "aria-label",
+      ar ? /الدور: 3/ : /Position: 3/,
+    );
     expect(await firstBooking.getAttribute("aria-label")).not.toBe(
       await secondBooking.getAttribute("aria-label"),
     );
     const cancelledA = page.locator('[data-history-id="cancelled-a"]');
     const cancelledB = page.locator('[data-history-id="cancelled-b"]');
-    await expect(cancelledA).toContainText(ar ? "الدور: 0" : "Position: 0");
-    await expect(cancelledA).toContainText(ar ? "البند" : "Item");
+    await expect(cancelledA).toHaveAttribute(
+      "aria-label",
+      ar ? /الدور: 0/ : /Position: 0/,
+    );
+    await expect(cancelledA).toHaveAttribute(
+      "aria-label",
+      ar ? /البند/ : /Item/,
+    );
     expect(await cancelledA.getAttribute("aria-label")).not.toBe(
       await cancelledB.getAttribute("aria-label"),
     );
@@ -1002,12 +1018,11 @@ for (const lang of ["ar", "en"] as const)
       .click();
     const rows = page.locator(".file-visit-options button");
     await expect(rows).toHaveCount(4);
-    await expect(rows.locator(".file-visit-option-main > strong")).toHaveText([
-      "20/01/2030",
-      "16/01/2030",
-      "14/01/2030",
-      "13/01/2030",
-    ]);
+    await expect(rows.locator(".file-visit-option-main > strong")).toHaveText(
+      lang === "ar"
+        ? ["2030/01/20", "2030/01/16", "2030/01/14", "2030/01/13"]
+        : ["20/01/2030", "16/01/2030", "14/01/2030", "13/01/2030"],
+    );
     await expect(
       page.locator(
         '[data-history-kind="appointment"][data-history-id="attended"]',
@@ -1025,7 +1040,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(timeline).toContainText("Future booking receptionist");
     await expect(timeline.locator(".visit-event-meta")).toHaveText(
       lang === "ar"
-        ? "إضافة: 01/01/2030 10:00 ص، بواسطة: Future booking receptionist."
+        ? "إضافة: 2030/01/01 10:00 ص، بواسطة: Future booking receptionist."
         : "Added: 01/01/2030 10:00, by: Future booking receptionist.",
     );
     const bookingEvent = timeline.locator('[data-event-id="future-booked"]');
@@ -1076,10 +1091,10 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveText(lang === "ar" ? "كاش" : "Cash");
     await expect(
       snapshotValue(lang === "ar" ? "موعد الزيارة" : "Visit date"),
-    ).toContainText("20/01/2030");
+    ).toContainText(lang === "ar" ? "2030/01/20" : "20/01/2030");
     await expect(
       snapshotValue(lang === "ar" ? "وقت الحجز" : "Booking time"),
-    ).toContainText("01/01/2030");
+    ).toContainText(lang === "ar" ? "2030/01/01" : "01/01/2030");
     await expect(
       snapshot.getByRole("rowheader", {
         name: lang === "ar" ? "نهاية الموعد" : "Scheduled end",
@@ -1098,14 +1113,14 @@ for (const lang of ["ar", "en"] as const)
     });
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "عرض حجز 16/01/2030" : "View booking 16/01/2030",
+        name: lang === "ar" ? "عرض حجز 2030/01/16" : "View booking 16/01/2030",
         exact: false,
       })
       .click();
     await expect(timeline).toContainText("Cancellation receptionist");
     await expect(timeline.locator(".visit-event-meta")).toHaveText(
       lang === "ar"
-        ? "الوقت: 02/01/2030 10:00 ص، بواسطة: Cancellation receptionist."
+        ? "الوقت: 2030/01/02 10:00 ص، بواسطة: Cancellation receptionist."
         : "Time: 02/01/2030 10:00, by: Cancellation receptionist.",
     );
     expect(
@@ -6771,7 +6786,7 @@ for (const { width, lang, theme } of [
         const guardiansPanel = panel.locator(".file-guardians-section");
         await expect(
           guardiansPanel.getByRole("heading", {
-            name: lang === "ar" ? "بيانات أولياء الأمور" : "Guardian details",
+            name: lang === "ar" ? "أولياء الأمور" : "Guardian details",
             exact: true,
           }),
         ).toBeVisible();

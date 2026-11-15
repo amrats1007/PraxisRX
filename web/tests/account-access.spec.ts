@@ -634,7 +634,7 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       }),
     ).toHaveCount(0);
-    const expand = preview.getByRole("button", {
+    const expand = card.getByRole("button", {
       name: ar ? "توسيع الكل" : "Expand all",
       exact: true,
     });
@@ -864,7 +864,7 @@ for (const lang of ["ar", "en"] as const)
       const preview = roleAccess.locator(".system-role-permissions");
       await expect(preview).toBeVisible();
       await expectWorkspacePermissionCaption(card, ar);
-      const expand = preview.getByRole("button", {
+      const expand = card.getByRole("button", {
         name: ar ? "توسيع الكل" : "Expand all",
         exact: true,
       });
@@ -876,7 +876,7 @@ for (const lang of ["ar", "en"] as const)
         .locator("select, input[type=checkbox]")
         .all())
         await expect(control).toBeDisabled();
-      await preview
+      await card
         .getByRole("button", {
           name: ar ? "طي الكل" : "Collapse all",
           exact: true,

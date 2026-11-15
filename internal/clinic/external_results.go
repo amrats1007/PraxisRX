@@ -32,17 +32,18 @@ type ExternalResult struct {
 	AttachmentIDs          []string        `json:"attachmentIds"`
 }
 type externalInput struct {
-	PatientID  string          `json:"patientId"`
-	VisitID    string          `json:"visitId"`
-	Name       string          `json:"name"`
-	Category   string          `json:"category"`
-	TestDate   string          `json:"testDate"`
-	Source     string          `json:"source"`
-	Provider   string          `json:"provider"`
-	Result     json.RawMessage `json:"result"`
-	Version    int64           `json:"version"`
-	Reason     string          `json:"reason"`
-	Restricted bool            `json:"restricted"`
+	AttachmentIDs []string        `json:"attachmentIds,omitempty"`
+	PatientID     string          `json:"patientId"`
+	VisitID       string          `json:"visitId"`
+	Name          string          `json:"name"`
+	Category      string          `json:"category"`
+	TestDate      string          `json:"testDate"`
+	Source        string          `json:"source"`
+	Provider      string          `json:"provider"`
+	Result        json.RawMessage `json:"result"`
+	Version       int64           `json:"version"`
+	Reason        string          `json:"reason"`
+	Restricted    bool            `json:"restricted"`
 }
 
 const externalCols = `x.id,x.patient_id,COALESCE(x.visit_id,''),x.name,x.category,x.test_date,x.source,x.provider,x.status,x.record_id,COALESCE(x.source_id,''),x.result,x.version,r.restricted,r.version`
@@ -61,7 +62,14 @@ func externalGet(ctx context.Context, q queryer, id string) (ExternalResult, err
 	x.Result = json.RawMessage(raw)
 	x.CanonicalPatientNumber = canonicalNumber.String
 	x.AttachmentIDs = []string{}
-	rs, err := q.QueryContext(ctx, `SELECT f.attachment_id FROM external_result_files f JOIN attachments a ON a.id=f.attachment_id WHERE f.external_result_id=? AND a.patient_id=? AND a.record_id IS NULL AND a.test_order_id IS NULL ORDER BY a.created_at,a.id`, id, x.PatientID)
+	rs, err := q.QueryContext(ctx, `WITH RECURSIVE chain(id,source_id) AS (
+ SELECT id,source_id FROM external_results WHERE id=?
+ UNION SELECT n.id,n.source_id FROM external_results n JOIN chain c ON n.source_id=c.id OR c.source_id=n.id
+ ) SELECT a.id FROM attachments a JOIN external_result_files f ON f.attachment_id=a.id
+ WHERE a.patient_id=? AND a.record_id IS NULL AND a.test_order_id IS NULL
+ AND f.external_result_id IN (SELECT id FROM chain)
+ AND (f.external_result_id=? OR EXISTS(SELECT 1 FROM records r,json_each(r.body,'$.attachmentIds') j WHERE r.id=? AND j.value=a.id))
+ ORDER BY a.created_at,a.id`, id, x.PatientID, id, x.RecordID)
 	if err != nil {
 		return x, err
 	}
@@ -230,11 +238,32 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 		if !validExternal(in) {
 			return nil, core.E("invalid_input", 400)
 		}
+		if len(in.AttachmentIDs) > 40 {
+			return nil, core.E("invalid_input", 400)
+		}
+		seen := map[string]bool{}
+		for _, file := range in.AttachmentIDs {
+			if seen[file] || !a.Can("attachments.upload") {
+				return nil, core.E("invalid_input", 400)
+			}
+			seen[file] = true
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments f WHERE f.id=? AND f.patient_id=? AND f.uploaded_by=? AND f.size>0 AND f.record_id IS NULL AND f.test_order_id IS NULL AND NOT EXISTS(SELECT 1 FROM external_result_files ef WHERE ef.attachment_id=f.id) AND NOT EXISTS(SELECT 1 FROM payment_reports p WHERE p.proof_id=f.id)`, file, in.PatientID, a.ID).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n != 1 {
+				return nil, core.E("invalid_attachment", 400)
+			}
+		}
+		in.AttachmentIDs = append(in.AttachmentIDs, old.AttachmentIDs...)
+		if !core.ResultHasContent(in.Result) && len(in.AttachmentIDs) == 0 {
+			return nil, core.E("result_content_required", 400)
+		}
 		if err = visitPatient(ctx, tx, in.PatientID, in.VisitID); err != nil {
 			return nil, err
 		}
 		next := core.ID()
-		body := map[string]any{"externalResultId": next, "name": in.Name, "category": in.Category, "testDate": in.TestDate, "source": in.Source, "provider": in.Provider, "result": in.Result, "revisionReason": in.Reason, "attachmentIds": []string{}}
+		body := map[string]any{"externalResultId": next, "name": in.Name, "category": in.Category, "testDate": in.TestDate, "source": in.Source, "provider": in.Provider, "result": in.Result, "revisionReason": in.Reason, "attachmentIds": in.AttachmentIDs}
 		record, err := s.insertRecord(ctx, tx, a, recordInput{in.PatientID, in.VisitID, "external_test_result", json.RawMessage(core.JSON(body))}, sourceRecord)
 		if err != nil {
 			return nil, err
@@ -248,6 +277,14 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 		}
 		if action == "correct" {
 			if _, err = tx.ExecContext(ctx, `UPDATE external_results SET status='superseded',version=version+1 WHERE id=? AND version=?`, id, in.Version); err != nil {
+				return nil, err
+			}
+		}
+		for _, file := range in.AttachmentIDs {
+			if seen[file] {
+				_, err = tx.ExecContext(ctx, `INSERT INTO external_result_files(attachment_id,external_result_id) VALUES(?,?)`, file, next)
+			}
+			if err != nil {
 				return nil, err
 			}
 		}

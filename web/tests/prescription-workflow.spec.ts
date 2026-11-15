@@ -11,7 +11,7 @@ const code = buildSync({
     loader: "tsx",
     contents: `
 import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {PrescriptionComposer} from './src/prescription-composer';import {ClinicalProfile} from './src/clinical-history';import {MedicationSettings} from './src/medication-settings';import {Settings} from './src/settings';import {AppContext} from './src/ui';import {ApplicationAccessProvider} from './src/application-access';import {AdministrationDesignScope} from './src/administration-design';import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
-const config=JSON.parse(document.body.dataset.config);const PrintingScope=config.administrationDesign?AdministrationDesignScope:React.Fragment;setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const [lang,setLang]=useState(config.lang);const drafts=useRef({});const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.languageToggle&&<button onClick={()=>{const next=lang==='ar'?'en':'ar';setLang(next);setLanguage(next);document.documentElement.lang=next;document.documentElement.dir=next==='ar'?'rtl':'ltr';}}>Switch language</button>}{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<PrintingScope><Settings applicationId="print-templates"/></PrintingScope>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const config=JSON.parse(document.body.dataset.config);const PrintingScope=config.administrationDesign?AdministrationDesignScope:React.Fragment;setLanguage(config.lang);function Fixture(){const [refresh,setRefresh]=useState(0),[patient,setPatient]=useState('p1'),[notice,setNotice]=useState('');const [mode,setMode]=useState(config.mode);const [lang,setLang]=useState(config.lang);const drafts=useRef(config.drafts||{});const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:config.permissions},online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:setNotice,changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider><p role="status">{notice}</p>{config.languageToggle&&<button onClick={()=>{const next=lang==='ar'?'en':'ar';setLang(next);setLanguage(next);document.documentElement.lang=next;document.documentElement.dir=next==='ar'?'rtl':'ltr';}}>Switch language</button>}{config.mode==='printing'&&<button onClick={()=>setMode(mode==='printing'?'doctor':'printing')}>{mode==='printing'?'Doctor view':'Print settings'}</button>}{mode==='printing'?<PrintingScope><Settings applicationId="print-templates"/></PrintingScope>:config.mode==='history'?<ClinicalProfile patientId="p1"/>:config.mode==='medications'?<MedicationSettings values={config.settings}/>:<><nav><button onClick={()=>setPatient('p1')}>Patient one</button><button onClick={()=>setPatient('p2')}>Patient two</button></nav><PrescriptionComposer key={patient} patientId={patient} visitId={patient==='p1'?'v1':'v2'}/></>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -33,6 +33,112 @@ const fullCSS = readdirSync(join(buildDir, "assets"))
   .filter((file) => file.endsWith(".css"))
   .map((file) => readFileSync(join(buildDir, "assets", file), "utf8"))
   .join("\n");
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} recovered prescription requires reviewing a newer record before saving`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const medicines = [
+      {
+        medicineId: "m1",
+        doseId: "d1",
+        name: "Test medicine A",
+        amount: 2,
+        unit: "ml",
+        schedule: "Entered frequency",
+      },
+    ];
+    const f = await fixture(page, {
+      lang,
+      permissions: ["clinical.read", "clinical.write", "records.print"],
+      records: [
+        {
+          id: "recovered-rx",
+          patientId: "p1",
+          visitId: "v1",
+          kind: "prescription",
+          status: "saved",
+          version: 2,
+          createdAt: "2026-10-18T10:00:00Z",
+          body: {
+            medicines,
+            instructions: "Current record instructions",
+            templateId: "template",
+          },
+        },
+      ],
+      drafts: {
+        "p1|v1|prescription|recovered-rx": {
+          baseVersion: 1,
+          fields: { instructions: "Earlier recovered instructions" },
+          medicines,
+        },
+      },
+    });
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      page.getByText(
+        ar
+          ? "تغيرت الروشتة منذ إنشاء المسودة؛ راجع الفروق قبل الحفظ."
+          : "The prescription changed after this draft was created. Review the differences before saving.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await page
+      .getByText(
+        ar ? "مقارنة الروشتة والمسودة" : "Compare prescription and draft",
+        { exact: true },
+      )
+      .click();
+    await expect(
+      page.getByRole("cell", {
+        name: "Current record instructions",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", {
+        name: "Earlier recovered instructions",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(f.writes.filter((w) => w.path.includes("/records/"))).toHaveLength(
+      0,
+    );
+    await page
+      .getByRole("button", {
+        name: ar
+          ? "راجعت الفروق؛ السماح بالحفظ"
+          : "I reviewed the differences; allow saving",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(
+        () =>
+          f.writes.filter(
+            (w) => w.path === "/api/v1/staff/records/recovered-rx",
+          ).length,
+      )
+      .toBe(1);
+    expect(
+      f.writes.find((w) => w.path === "/api/v1/staff/records/recovered-rx")
+        .body,
+    ).toMatchObject({
+      version: 2,
+      body: { instructions: "Earlier recovered instructions" },
+    });
+  });
+}
 const dose = (id: string, name: string) => ({
   id,
   nameAr: name,
@@ -425,44 +531,61 @@ for (const lang of ["ar", "en"] as const) {
       "700",
     );
     const open = async () => {
-      if ((await row.locator("details").getAttribute("open")) === null)
-        await row.locator("summary").click();
+      const toggle = row.getByRole("button", {
+        name: new RegExp(ar ? "تنسيق النص" : "Text formatting"),
+      });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true")
+        await toggle.click();
     };
     await open();
     const toolbar = row.getByRole("toolbar");
+    const showMenu = async (label: string) => {
+      const toggle = toolbar.getByRole("button", { name: label, exact: true });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true")
+        await toggle.click();
+    };
+    const smaller = toolbar.getByRole("button", {
+      name: ar ? "تصغير حجم الخط" : "Decrease font size",
+      exact: true,
+    });
+    const larger = toolbar.getByRole("button", {
+      name: ar ? "تكبير حجم الخط" : "Increase font size",
+      exact: true,
+    });
     await toolbar
       .getByRole("button", { name: ar ? "عريض" : "Bold", exact: true })
       .click();
-    await toolbar
-      .getByRole("combobox", { name: ar ? "نوع الخط" : "Font", exact: true })
-      .selectOption("NotoSans");
-    await toolbar
-      .getByRole("combobox", {
-        name: ar ? "حجم الخط" : "Font size",
+    await showMenu(ar ? "نوع الخط" : "Font");
+    await row
+      .getByRole("button", {
+        name: ar ? "نوتو سانس" : "Noto Sans",
         exact: true,
       })
-      .selectOption("7");
+      .click();
+    // Choosing a family keeps the font chooser on screen.
+    await expect(
+      row.getByRole("button", {
+        name: ar ? "نوتو سانس" : "Noto Sans",
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    for (let step = 0; step < 5; step++) await smaller.click();
     await expect
       .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat?.fontSize)
       .toBe(7);
-    await toolbar
-      .getByRole("combobox", {
-        name: ar ? "حجم الخط" : "Font size",
-        exact: true,
-      })
-      .selectOption("37");
+    for (let step = 0; step < 30; step++) await larger.click();
     await expect
       .poll(() => f.previews.at(-1)?.medicines?.[0]?.nameFormat?.fontSize)
       .toBe(37);
-    await toolbar
-      .getByRole("combobox", {
-        name: ar ? "حجم الخط" : "Font size",
-        exact: true,
-      })
-      .selectOption("18");
-    await toolbar
-      .getByRole("combobox", { name: ar ? "تظليل" : "Highlight", exact: true })
-      .selectOption("yellow");
+    for (let step = 0; step < 19; step++) await smaller.click();
+    await showMenu(ar ? "تظليل" : "Highlight");
+    await row
+      .getByRole("button", { name: ar ? "أصفر" : "Yellow", exact: true })
+      .click();
+    // Choosing a highlight keeps the color chooser on screen.
+    await expect(
+      row.getByRole("button", { name: ar ? "أصفر" : "Yellow", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     const nameFormat = {
       bold: true,
       font: "NotoSans",
@@ -482,9 +605,10 @@ for (const lang of ["ar", "en"] as const) {
     await toolbar
       .getByRole("button", { name: ar ? "تسطير" : "Underline", exact: true })
       .click();
-    await toolbar
-      .getByRole("combobox", { name: ar ? "تظليل" : "Highlight", exact: true })
-      .selectOption("pink");
+    await showMenu(ar ? "تظليل" : "Highlight");
+    await row
+      .getByRole("button", { name: ar ? "وردي" : "Pink", exact: true })
+      .click();
     const doseFormat = { italic: true, underline: true, highlight: "pink" };
     await expect
       .poll(() => f.previews.at(-1)?.medicines?.[0]?.doseFormat)
@@ -492,13 +616,17 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.previews.at(-1)?.medicines?.[0]?.nameFormat).toEqual(nameFormat);
     expect(f.previews.at(-1)?.medicines?.[1]?.nameFormat).toBeUndefined();
     expect(f.previews.at(-1)?.medicines?.[1]?.doseFormat).toBeUndefined();
-    await expect(row.locator(".prescription-medicine-name")).toHaveCSS(
-      "font-weight",
-      "700",
-    );
+    // Formatting drives the printed prescription only; the composer row keeps
+    // its neutral text styling.
+    await expect(
+      row.locator(".prescription-medicine-name"),
+    ).not.toHaveAttribute("style", /font/);
+    await expect(
+      row.locator(".prescription-medicine-dose"),
+    ).not.toHaveAttribute("style", /font/);
     await expect(row.locator(".prescription-medicine-dose")).toHaveCSS(
       "font-style",
-      "italic",
+      "normal",
     );
     await page
       .getByRole("button", { name: "Patient two", exact: true })
@@ -519,9 +647,10 @@ for (const lang of ["ar", "en"] as const) {
     await expect(edit).toBeEnabled();
     expect(f.records[0].body.medicines[0].nameFormat).toEqual(nameFormat);
     expect(f.records[0].body.medicines[0].doseFormat).toEqual(doseFormat);
-    await open();
     await expect(
-      toolbar.getByRole("button", { name: ar ? "عريض" : "Bold", exact: true }),
+      row.getByRole("button", {
+        name: new RegExp(ar ? "تنسيق النص" : "Text formatting"),
+      }),
     ).toBeDisabled();
     await page.screenshot({
       path: test.info().outputPath(`formatted-${lang}-mobile.png`),
@@ -534,6 +663,7 @@ for (const lang of ["ar", "en"] as const) {
     });
     await page.setViewportSize({ width: 390, height: 1000 });
     await edit.click();
+    await open();
     await toolbar
       .getByRole("button", { name: ar ? "الجرعة" : "Dose", exact: true })
       .click();
@@ -562,7 +692,7 @@ for (const lang of ["ar", "en"] as const) {
     await open();
     await toolbar
       .getByRole("button", {
-        name: ar ? "اسم الدواء" : "Medicine name",
+        name: ar ? "الدواء" : "Medicine name",
         exact: true,
       })
       .click();
@@ -1265,7 +1395,16 @@ test("prescription failed or pending preview cannot print stale content", async 
   await expect.poll(() => f.previews.length).toBeGreaterThan(1);
   f.fail();
   f.release();
-  await expect(page.getByRole("alert")).toContainText("Text does not fit");
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "false",
+  );
+  await expect(
+    page.locator(".prescription-preview-panel [role=alert]"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "إعادة تجهيز المعاينة", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "طباعة", exact: true }),
   ).toBeDisabled();

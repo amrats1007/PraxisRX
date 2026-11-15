@@ -2,6 +2,13 @@
   --workspace-accent: var(--teal);
   --workspace-heading-gap: var(--space-6);
 }
+.offline-banner.system-connection-banner {
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--danger);
+}
 @media (max-width: 700px) {
   .app-shell {
     --workspace-heading-gap: var(--space-4);
@@ -153,6 +160,17 @@
 .administration-identity span {
   font-size: var(--font-size-small);
   color: var(--muted);
+}
+.administration-heading-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.administration-heading-date svg {
+  flex-shrink: 0;
 }
 .administration-group {
   margin-bottom: 27px;
@@ -327,22 +345,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
 }
 .administration-app-header .administration-app-title {
   margin-bottom: 0;
-}
-.administration-app-breadcrumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.administration-app-breadcrumb button {
-  background: none;
-  border: 0;
-  padding: 0;
-  min-height: 28px;
-  color: var(--workspace-accent);
-  font-size: inherit;
 }
 .administration-back {
   align-self: center;
@@ -700,4 +702,7 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   .clinical-tab-content {
     padding: 14px;
   }
+}
+.workspace-main:focus {
+  outline: none;
 }

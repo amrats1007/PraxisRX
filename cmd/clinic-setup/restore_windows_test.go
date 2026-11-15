@@ -121,6 +121,79 @@ func TestRestoreFilePickerStructureMatchesWindowsABI(t *testing.T) {
 	}
 }
 
+func TestRestoreInputsLeaveSpaceForCompleteTopBorders(t *testing.T) {
+	for _, language := range []string{"ar", "en"} {
+		t.Run(language, func(t *testing.T) {
+			runtime.LockOSThread()
+			t.Cleanup(runtime.UnlockOSThread)
+			w := errorDialogTestOwner(t, language, false)
+			d, f, err := newRestoreDialog(w, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, pair := range [][2]int{{5110, restoreArchiveControl}, {5111, restorePhraseControl}} {
+				var label, input themeRect
+				snapshotGetWindowRect.Call(f.controls[pair[0]], uintptr(unsafe.Pointer(&label)))
+				snapshotGetWindowRect.Call(f.controls[pair[1]], uintptr(unsafe.Pointer(&input)))
+				if gap := (input.Top - label.Bottom) - d.theme.px(4); gap < d.theme.px(6) {
+					t.Errorf("%s input %d label overlaps border: gap=%d", language, pair[1], gap)
+				}
+				button := restoreBrowseControl
+				if pair[1] == restorePhraseControl {
+					button = restoreShowControl
+				}
+				var frame themeRect
+				snapshotGetWindowRect.Call(f.controls[button], uintptr(unsafe.Pointer(&frame)))
+				setText(f.controls[pair[1]], "sample value")
+				position, _, _ := procSendMessage.Call(f.controls[pair[1]], 0x00d6, 0, 0) // EM_POSFROMCHAR
+				top := input.Top + int32(int16(position>>16))
+				delta := top*2 + statusEditLineHeight(f.controls[pair[1]]) - frame.Top - frame.Bottom
+				if delta < -2 || delta > 2 {
+					t.Errorf("%s input %d text is not vertically centered: doubled delta=%d", language, pair[1], delta)
+				}
+			}
+			d.Close()
+		})
+	}
+}
+
+func TestRestoreBrowseFlushesPendingControlsBeforeAndAfterPicker(t *testing.T) {
+	for _, language := range []string{"ar", "en"} {
+		t.Run(language, func(t *testing.T) {
+			runtime.LockOSThread()
+			t.Cleanup(runtime.UnlockOSThread)
+			w := errorDialogTestOwner(t, language, false)
+			d, f, err := newRestoreDialog(w, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			offscreen := -32000
+			snapshotSetWindowPos.Call(d.window, 0, uintptr(offscreen), uintptr(offscreen), 0, 0, 0x15)
+			procShowWindow.Call(d.window, 4)
+			procRedrawWindow.Call(d.window, 0, 0, 0x185)
+			buttons := []uintptr{d.closeButton, d.dismiss, d.actionButton, f.controls[restoreBrowseControl], f.controls[restoreShowControl]}
+			check := func(phase string) {
+				for _, h := range buttons {
+					if pending, _, _ := user32.NewProc("GetUpdateRect").Call(h, 0, 0); pending != 0 {
+						t.Errorf("%s/%s button has deferred paint", language, phase)
+					}
+				}
+			}
+			f.chooseArchive = func(uintptr, string) (string, error) {
+				check("before picker")
+				procRedrawWindow.Call(d.window, 0, 0, 0x85)
+				return "", nil
+			}
+			procRedrawWindow.Call(d.window, 0, 0, 0x85)
+			if !d.onCommand(restoreBrowseControl) {
+				t.Fatal("browse command not handled")
+			}
+			check("after picker")
+			d.Close()
+		})
+	}
+}
+
 func TestRestoreDialogAcceptsOriginalPhrasePrivately(t *testing.T) {
 	runtime.LockOSThread()
 	t.Cleanup(runtime.UnlockOSThread)

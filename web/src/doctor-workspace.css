@@ -81,27 +81,27 @@
   outline-offset: 3px;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading {
+  .page-heading:not(.workspace-page-heading) {
   margin-bottom: 20px;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   > div {
   width: 100%;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   h1 {
   font-size: var(--font-size-page);
   margin-block: 2px 6px;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   p {
   font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   .doctor-page-description {
   font-size: var(--font-size-small);
   margin-top: 6px;
@@ -391,12 +391,12 @@
   gap: 14px;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   > div {
   position: relative;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   > div
   > p:first-child {
   position: absolute;
@@ -404,7 +404,7 @@
   top: 18px;
 }
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-  .page-heading
+  .page-heading:not(.workspace-page-heading)
   h1 {
   padding-inline-end: 220px;
 }
@@ -540,13 +540,13 @@ html[dir="rtl"] .doctor-appointments .appointments-layout > * {
     grid-template-columns: minmax(0, 1fr);
   }
   .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-    .page-heading
+    .page-heading:not(.workspace-page-heading)
     > div
     > p:first-child {
     position: static;
   }
   .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
-    .page-heading
+    .page-heading:not(.workspace-page-heading)
     h1 {
     padding-inline-end: 0;
   }

@@ -1,6 +1,6 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
-import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { api, type Row } from "./api";
@@ -291,7 +291,7 @@ export function RegistrationSourcesSettings({
                       update(source.id, { enabled: event.target.checked })
                     }
                   />
-                  {toggleStateText(ar, source.enabled)}
+                  <ToggleState ar={ar} enabled={source.enabled} />
                 </label>
                 <div className="registration-source-actions">
                   <button

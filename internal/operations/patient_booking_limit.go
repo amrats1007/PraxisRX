@@ -27,7 +27,12 @@ func appointmentCivilDay(day, start string) (string, error) {
 // Run inside the same Engine.Command transaction as the reservation write.
 // Commands serialize checks and writes, while confirmed idempotent replays
 // return their saved receipt before entering this guard.
-func (s *Service) requirePatientBooking(ctx context.Context, tx *sql.Tx, patient, day, exclude string) error {
+func (s *Service) requirePatientBooking(ctx context.Context, tx *sql.Tx, patient, day, exclude string, direct ...bool) error {
+	policy, err := registrationPolicy(ctx, tx)
+	if err != nil {
+		return err
+	}
+	isDirect := len(direct) > 0 && direct[0]
 	root, err := canonicalPatient(ctx, tx, patient)
 	if err != nil {
 		return err
@@ -55,17 +60,17 @@ func (s *Service) requirePatientBooking(ctx context.Context, tx *sql.Tx, patient
 		}
 		// Closing an attended visit permits another date, never a second
 		// booking on its original day. Cancelled bookings reserve no date.
-		if savedDay == day {
+		if savedDay == day && !(policy.AllowMultipleSameDayBookings || isDirect && policy.AllowDirectWithUpcoming) {
 			return core.E("patient_booking_same_day", 409)
 		}
-		if savedDay >= today && !closed {
+		if savedDay >= today && !closed && !(savedDay == day && policy.AllowMultipleSameDayBookings) {
 			pending = true
 		}
 	}
 	if err := bookings.Err(); err != nil {
 		return err
 	}
-	if pending {
+	if pending && !(policy.AllowBookingWithUpcoming && !isDirect || policy.AllowDirectWithUpcoming && isDirect) {
 		return core.E("patient_booking_pending", 409)
 	}
 	return nil

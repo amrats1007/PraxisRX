@@ -26,6 +26,8 @@ func SettingsApplications(key string, previous, incoming any) []string {
 		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations"}
 	case "registrationSources":
 		return []string{"registration-sources"}
+	case "registrationPolicy":
+		return []string{"registration-policy"}
 	case "paymentMethods":
 		return []string{"payment-methods"}
 	default:
@@ -343,6 +345,9 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "external.capture", "external.correct", "test.result", "test.restrict":
 		add("results", "clinical")
+		if ids, ok := p["attachmentIds"].([]any); ok && len(ids) > 0 {
+			add("attachments")
+		}
 	case "test.attachment", "external.attachment":
 		add("attachments", "results", "clinical")
 	case "attachment.upload", "attachment.remove":

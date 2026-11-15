@@ -1,12 +1,105 @@
 import { emptyDataText } from "./i18n";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Pill, Pipette, Trash2 } from "lucide-react";
 import { type Row } from "./api";
 import { useApp } from "./ui";
 import { medicineName, medicineDoseText } from "./prescription-labels";
 import { PrescriptionRowChoice } from "./prescription-print-options";
-import { PrescriptionMedicineFormatting } from "./prescription-medicine-formatting";
-import { prescriptionTextStyle } from "./prescription-text-format";
+import {
+  PrescriptionFormatPanel,
+  PrescriptionFormatToggle,
+} from "./prescription-medicine-formatting";
+
+function SelectedMedicineRow({
+  medicine: m,
+  index: i,
+  medicines,
+  lang,
+  ar,
+  showPrintOptions,
+  onChange,
+}: {
+  medicine: Row;
+  index: number;
+  medicines: Row[];
+  lang: string;
+  ar: boolean;
+  showPrintOptions: boolean;
+  onChange: (next: Row[]) => void;
+}) {
+  const [formatOpen, setFormatOpen] = useState(false);
+  const formatPanelId = useId();
+  const label = medicineName(m, lang);
+  const updateMedicine = (change: (next: Row) => void) =>
+    onChange(
+      medicines.map((medicine, index) => {
+        if (index !== i) return medicine;
+        const next = { ...medicine };
+        change(next);
+        return next;
+      }),
+    );
+  return (
+    <div className="prescription-selected-row">
+      <p tabIndex={0}>
+        <strong className="prescription-medicine-name">{label}</strong>
+        <span className="prescription-dose-separator" aria-hidden="true">
+          |
+        </span>
+        <bdi className="prescription-medicine-dose">
+          {medicineDoseText(m, lang)}
+        </bdi>
+      </p>
+      {showPrintOptions && (
+        <PrescriptionFormatToggle
+          medicineName={label}
+          open={formatOpen}
+          panelId={formatPanelId}
+          onToggle={() => setFormatOpen((open) => !open)}
+        />
+      )}
+      {showPrintOptions && (
+        <PrescriptionRowChoice
+          itemName={label}
+          value={m.rowLayout}
+          hideLabel
+          withPreviousDisabled={
+            i === 0 || medicines[i - 1].rowLayout === "alone"
+          }
+          onChange={(rowLayout) =>
+            updateMedicine((next) => {
+              if (rowLayout) next.rowLayout = rowLayout;
+              else delete next.rowLayout;
+            })
+          }
+        />
+      )}
+      <button
+        data-action="delete"
+        type="button"
+        aria-label={(ar ? "حذف " : "Remove ") + label}
+        onClick={() => onChange(medicines.filter((_, j) => j !== i))}
+      >
+        <Trash2 size={18} />
+      </button>
+      {showPrintOptions && (
+        <PrescriptionFormatPanel
+          id={formatPanelId}
+          hidden={!formatOpen}
+          medicineName={label}
+          nameFormat={m.nameFormat}
+          doseFormat={m.doseFormat}
+          onChange={(target, format) =>
+            updateMedicine((next) => {
+              if (format) next[target] = format;
+              else delete next[target];
+            })
+          }
+        />
+      )}
+    </div>
+  );
+}
 
 export function MedicineDosePicker({
   all,
@@ -112,82 +205,16 @@ export function MedicineDosePicker({
         aria-label={ar ? "الأدوية المختارة" : "Selected medicines"}
       >
         {medicines.map((m, i) => (
-          <div
-            className="prescription-selected-row"
+          <SelectedMedicineRow
             key={`${m.medicineId || i}:${m.doseId || i}`}
-          >
-            <p tabIndex={0}>
-              <strong
-                className="prescription-medicine-name"
-                style={
-                  showPrintOptions
-                    ? prescriptionTextStyle(m.nameFormat)
-                    : undefined
-                }
-              >
-                {label(m)}
-              </strong>
-              <span className="prescription-dose-separator" aria-hidden="true">
-                |
-              </span>
-              <bdi
-                className="prescription-medicine-dose"
-                style={
-                  showPrintOptions
-                    ? prescriptionTextStyle(m.doseFormat)
-                    : undefined
-                }
-              >
-                {medicineDoseText(m, lang)}
-              </bdi>
-            </p>
-            {showPrintOptions && (
-              <PrescriptionRowChoice
-                itemName={label(m)}
-                value={m.rowLayout}
-                withPreviousDisabled={
-                  i === 0 || medicines[i - 1].rowLayout === "alone"
-                }
-                onChange={(rowLayout) =>
-                  onChange(
-                    medicines.map((medicine, index) => {
-                      if (index !== i) return medicine;
-                      const next = { ...medicine };
-                      if (rowLayout) next.rowLayout = rowLayout;
-                      else delete next.rowLayout;
-                      return next;
-                    }),
-                  )
-                }
-              />
-            )}
-            <button
-              data-action="delete"
-              type="button"
-              aria-label={(ar ? "حذف " : "Remove ") + label(m)}
-              onClick={() => onChange(medicines.filter((_, j) => j !== i))}
-            >
-              <Trash2 size={18} />
-            </button>
-            {showPrintOptions && (
-              <PrescriptionMedicineFormatting
-                medicineName={label(m)}
-                nameFormat={m.nameFormat}
-                doseFormat={m.doseFormat}
-                onChange={(target, format) =>
-                  onChange(
-                    medicines.map((medicine, index) => {
-                      if (index !== i) return medicine;
-                      const next = { ...medicine };
-                      if (format) next[target] = format;
-                      else delete next[target];
-                      return next;
-                    }),
-                  )
-                }
-              />
-            )}
-          </div>
+            medicine={m}
+            index={i}
+            medicines={medicines}
+            lang={lang}
+            ar={ar}
+            showPrintOptions={showPrintOptions}
+            onChange={onChange}
+          />
         ))}
       </div>
     </>

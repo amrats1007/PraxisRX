@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { resultContentMessage } from "./result-content";
 import { emptyValueProps } from "./empty-value";
 import { ApiError, parse } from "./api";
 import { ApplicationScope } from "./application-access";
@@ -75,16 +76,18 @@ export function ClinicalExternalResult({
         <div className="external-result-actions" ref={setActionsTarget} />
         <div className="clinical-saved-test-layout" data-saved-result="true">
           <div className="clinical-saved-test-value">
-            <div className="clinical-ordered-test-preview">
-              <strong>{ar ? "النتيجة" : "Result"}</strong>
-              <p
-                className="preserve-lines clinical-result-text"
-                dir="auto"
-                {...emptyValueProps(text, lang)}
-              >
-                {text || "—"}
-              </p>
-            </div>
+            {!!text.trim() && (
+              <div className="clinical-ordered-test-preview">
+                <strong>{ar ? "النتيجة" : "Result"}</strong>
+                <p
+                  className="preserve-lines clinical-result-text"
+                  dir="auto"
+                  {...emptyValueProps(text, lang)}
+                >
+                  {text}
+                </p>
+              </div>
+            )}
             {!readOnly && (mayCorrect || mayUpload || progress.current) && (
               <CommandForm
                 className="clinical-test-result-form"
@@ -102,6 +105,12 @@ export function ClinicalExternalResult({
                 }}
                 onSubmit={async (values) => {
                   attachments.validate();
+                  if (
+                    !values.text?.trim() &&
+                    !attachments.hasPendingFiles &&
+                    !attachments.retainedFileCount
+                  )
+                    throw new Error(resultContentMessage(ar));
                   const owner = actor?.id;
                   const checkOwner = () => {
                     if (liveActor.current !== owner)
@@ -176,6 +185,15 @@ export function ClinicalExternalResult({
                     }
                     throw failure;
                   }
+                  let attachmentIds: string[] = [];
+                  try {
+                    if (!current.attempt)
+                      attachmentIds = await attachments.stage();
+                    checkOwner();
+                  } catch (failure) {
+                    setSavePending(false);
+                    throw failure;
+                  }
                   current.attempt ??= makeReceptionAttempt(
                     "/staff/external-results/" +
                       encodeURIComponent(result.id) +
@@ -184,6 +202,7 @@ export function ClinicalExternalResult({
                     {
                       version: current.version,
                       result: { ...(value || {}), text: values.text || "" },
+                      attachmentIds,
                     },
                   );
                   try {
@@ -200,7 +219,7 @@ export function ClinicalExternalResult({
                     throw failure;
                   }
                   checkOwner();
-                  await attachments.upload(() => {}, false, current.saved.id);
+                  attachments.clear();
                   checkOwner();
                   progress.current = null;
                   setSavePending(false);
@@ -219,15 +238,17 @@ export function ClinicalExternalResult({
               </CommandForm>
             )}
           </div>
-          <section
-            className="clinical-saved-test-attachments external-result-attachments"
-            aria-label={ar ? "المرفقات" : "Attachments"}
-          >
-            <strong>{ar ? "المرفقات" : "Attachments"}</strong>
-            <div className="clinical-saved-test-attachment-content">
-              {attachments.list}
-            </div>
-          </section>
+          {(attachments.retainedFileCount > 0 || editing) && (
+            <section
+              className="clinical-saved-test-attachments external-result-attachments"
+              aria-label={ar ? "المرفقات" : "Attachments"}
+            >
+              <strong>{ar ? "المرفقات" : "Attachments"}</strong>
+              <div className="clinical-saved-test-attachment-content">
+                {attachments.list}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </ApplicationScope>

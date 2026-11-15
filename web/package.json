@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build:app-icons": "node scripts/build-app-icons.mjs",
+    "build:system-symbols": "node scripts/build-system-symbols.mjs",
     "audit:placeholders": "node scripts/audit-field-placeholders.mjs",
     "audit:tooltips": "node scripts/audit-tooltips.mjs",
     "audit:actions": "node scripts/audit-action-buttons.mjs",
@@ -33,6 +34,6 @@
     "@vitejs/plugin-react": "^4.5.0",
     "prettier": "^3.9.9",
     "typescript": "^5.9.2",
-    "vite": "^6.3.0"
+    "vite": "^6.4.6"
   }
 }

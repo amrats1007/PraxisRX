@@ -12,7 +12,12 @@ export async function serveRegistrationBuild(page: Page) {
     const asset =
       path.startsWith("/assets/") ||
       path.startsWith("/brand/") ||
-      ["/manifest.webmanifest", "/pwa-install.js", "/sw.js"].includes(path)
+      [
+        "/manifest.webmanifest",
+        "/pwa-install.js",
+        "/startup.js",
+        "/sw.js",
+      ].includes(path)
         ? path.slice(1)
         : "index.html";
     const mime: Record<string, string> = {

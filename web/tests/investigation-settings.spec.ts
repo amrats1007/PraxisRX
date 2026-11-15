@@ -313,7 +313,7 @@ for (const lang of ["ar", "en"] as const)
     await status.selectOption("disabled");
     await expect(rows).toHaveCount(1);
     await status.selectOption("all");
-    await search.fill(ar ? "معمل" : "Laboratory");
+    await search.fill(ar ? "تحليل" : "Laboratory");
     await expect(rows).toHaveCount(1);
     await rows.click();
     await expect(

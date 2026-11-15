@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
 import {
   administrationApplication,
@@ -31,7 +31,6 @@ export function AdministrationApplication({
   const index = ar ? 0 : 1;
   const Back = ar ? ArrowRight : ArrowLeft;
   const Forward = ar ? ArrowLeft : ArrowRight;
-  const Separator = ar ? ChevronLeft : ChevronRight;
   const sections = application.sections.filter(
     (item) =>
       (!item.applicationId ||
@@ -76,24 +75,6 @@ export function AdministrationApplication({
           data-application-id={id}
         >
           <div className="administration-app-header">
-            <div className="administration-app-breadcrumb">
-              <button onClick={() => navigate?.("administration")}>
-                {ar ? "الإدارة" : "Administration"}
-              </button>
-              <Separator size={14} aria-hidden="true" />
-              <button
-                onClick={() => navigate?.(id)}
-                aria-current={!selected ? "page" : undefined}
-              >
-                {application.title[index]}
-              </button>
-              {selected && (
-                <>
-                  <Separator size={14} aria-hidden="true" />
-                  <span aria-current="page">{selected.title[index]}</span>
-                </>
-              )}
-            </div>
             <PageHeadingScope banner>
               <PageHeading
                 className="administration-app-title"
@@ -103,10 +84,14 @@ export function AdministrationApplication({
                 actions={
                   <button
                     className="administration-back page-heading-home"
+                    aria-label={ar ? "العودة إلى الرئيسية" : "Back to home"}
+                    data-tooltip={ar ? "العودة إلى الرئيسية" : "Back to home"}
                     onClick={() => navigate?.("administration")}
                   >
                     <Back size={19} aria-hidden="true" />
-                    {ar ? "العودة إلى الرئيسية" : "Back to home"}
+                    <span className="page-heading-home-label">
+                      {ar ? "العودة إلى الرئيسية" : "Back to home"}
+                    </span>
                   </button>
                 }
               />

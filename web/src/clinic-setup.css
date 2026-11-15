@@ -5,7 +5,7 @@
 }
 .setup-page .setup-heading {
   display: flex;
-  margin-bottom: 28px;
+  margin-bottom: 12px;
 }
 .setup-eyebrow {
   color: var(--teal);

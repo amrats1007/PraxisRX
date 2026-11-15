@@ -1,12 +1,263 @@
-import { expect, test, type Page, type Locator } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Page,
+  type Locator,
+  type Route,
+} from "@playwright/test";
 import {
   defaultIntakeSettings,
   receptionFixture,
 } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
+function directoryFixtureReply(
+  route: Route,
+  response: Parameters<Route["fulfill"]>[0],
+) {
+  if (
+    route.request().url().includes("/staff/patient-visit-history?") &&
+    response?.json
+  ) {
+    const data = response.json.data;
+    if (Array.isArray(data))
+      response = {
+        ...response,
+        json: {
+          data: {
+            items: data.map((row) => ({ ...row, kind: "visit" })),
+            counts: { all: data.length },
+          },
+        },
+      };
+    else if (data && typeof data.count === "number")
+      response = {
+        ...response,
+        json: { data: { items: [], counts: { all: data.count } } },
+      };
+  }
+  return route.fulfill(response);
+}
+
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} patient directory combines seven arrivals and four bookings at ${width}px`, async ({
+      page,
+    }) => {
+      await directory(page, lang, width, ["patients.read"], "direct", {
+        role: width === 390 ? "doctor" : "assistant",
+        applicationScopes: {
+          [`${width === 390 ? "doctor" : "reception"}/patients`]: {
+            patients: 1,
+          },
+        },
+      });
+      const items = Array.from({ length: 11 }, (_, i) => ({
+        id: `history-${i}`,
+        kind: i < 7 ? "visit" : "appointment",
+        patientId: "directory-patient",
+        status: i < 7 ? "completed" : "scheduled",
+        createdAt: "2026-10-01T08:00:00Z",
+        startAt: "2026-11-15T08:00:00Z",
+        visitType: "exam",
+        priority: "normal",
+        registrationOrigin: "direct",
+        slotAt: "2026-10-01T08:00:00Z",
+      }));
+      await page.route("**/api/v1/staff/patient-visit-history?**", (route) => {
+        const q = new URL(route.request().url()).searchParams;
+        expect(q.get("context")).toBe("directory");
+        expect(route.request().headers()["x-praxisrx-application"]).toBe(
+          `${width === 390 ? "doctor" : "reception"}/patients`,
+        );
+        const offset = Number(q.get("offset") || 0),
+          limit = Math.min(3, Number(q.get("limit") || 100));
+        return directoryFixtureReply(route, {
+          json: {
+            data: {
+              items: items.slice(offset, offset + limit),
+              counts: { all: 11, visit: 7, appointment: 4 },
+            },
+          },
+          headers: {
+            "X-Has-More": String(offset + limit < items.length),
+            "X-Page-Limit": String(limit),
+          },
+        });
+      });
+      await page
+        .getByRole("button", { name: "Directory patient", exact: true })
+        .click();
+      const tab = page.getByRole("button", {
+        name: lang === "ar" ? "الزيارات" : "Visits",
+        exact: true,
+      });
+      await expect(tab.locator(".patient-profile-visit-count")).toHaveText(
+        "11",
+      );
+      await tab.click();
+      const list = page.locator(".patient-directory-visit-list");
+      await expect(list.locator("table")).toHaveCount(11);
+      await expect(
+        list.getByRole("table", {
+          name: /Booked visit details|بيانات الزيارة المحجوزة/,
+        }),
+      ).toHaveCount(4);
+    });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} linked guardians open from the patient directory without selecting its row at ${width}px`, async ({
+      page,
+    }) => {
+      const ar = lang === "ar";
+      const f = await directory(
+        page,
+        lang,
+        width,
+        ["patients.read"],
+        "direct",
+        {
+          role: width === 390 ? "doctor" : "assistant",
+          linkedGuardians: [
+            {
+              name: "Linked mother",
+              relationship: "Mother",
+              phone: "01012345678",
+              address: "A long guardian address ".repeat(8),
+            },
+            {
+              name: "Linked father",
+              relationship: "Father",
+              phone: "",
+              address: "",
+            },
+          ],
+        },
+      );
+      const root = page.locator(".patient-directory");
+      await expect(
+        root.getByRole("columnheader", {
+          name: ar ? "أولياء الأمور" : "Guardians",
+          exact: true,
+        }),
+      ).toBeVisible();
+      const trigger = root.getByRole("button", {
+        name: `${ar ? "عرض أولياء الأمور" : "View guardians"}: Directory patient`,
+        exact: true,
+      });
+      await expect(trigger).toBeVisible();
+      expect(
+        f.apiReads.filter((path) =>
+          path.endsWith("/patients/directory-patient"),
+        ),
+      ).toHaveLength(0);
+      await trigger.focus();
+      await trigger.press("Enter");
+      const dialog = page.getByRole("dialog", {
+        name: ar ? "أولياء الأمور" : "Guardians",
+        exact: true,
+      });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("columnheader")).toHaveText(
+        ar
+          ? ["الاسم", "صلة القرابة", "الهاتف", "العنوان"]
+          : ["Name", "Relationship", "Phone", "Address"],
+      );
+      await expect(dialog.locator("tbody tr")).toHaveCount(2);
+      await expect(dialog.locator("tbody tr").first()).toContainText(
+        "Linked mother",
+      );
+      await expect(
+        dialog.locator("tbody tr").first().locator("td").nth(2),
+      ).toHaveText("01012345678");
+      await expect(
+        dialog.locator("tbody tr").last().locator("td").nth(3),
+      ).toHaveText("—");
+      await expect(dialog).not.toContainText("Patient father");
+      await expect(page.locator(".patient-profile")).toHaveCount(0);
+      expect(
+        await dialog.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await dialog.screenshot({
+        path: test.info().outputPath("linked-guardians.png"),
+      });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      expect(
+        f.apiReads.some((path) => /\/staff\/(guardians|bindings)/.test(path)),
+      ).toBe(false);
+      expect(f.writes).toEqual([]);
+    });
+
+test("guardian details offer retry after a read failure and reflect a removed link", async ({
+  page,
+}) => {
+  await directory(page, "en", 1440, ["patients.read"], "direct", {
+    linkedGuardians: [
+      {
+        name: "Previously linked guardian",
+        relationship: "Parent",
+        phone: "01012345678",
+        address: "Address",
+      },
+    ],
+  });
+  let reads = 0;
+  await page.route("**/api/v1/staff/patients/directory-patient", (route) => {
+    reads++;
+    return reads === 1
+      ? directoryFixtureReply(route, {
+          status: 503,
+          json: { error: { message: "Guardian details unavailable" } },
+        })
+      : directoryFixtureReply(route, {
+          headers: { "X-Has-More": "true" },
+          json: {
+            data: {
+              id: "directory-patient",
+              name: "Directory patient",
+              linkedGuardians: [],
+            },
+          },
+        });
+  });
+  await page
+    .getByRole("button", {
+      name: "View guardians: Directory patient",
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Guardians", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Guardian details unavailable");
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(dialog).toContainText(
+    "No guardians are linked to this patient.",
+  );
+  await expect(dialog).not.toContainText("Previously linked guardian");
+  await expect(dialog.locator("tbody tr")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("manual patient contacts do not display a linked-guardian action", async ({
+  page,
+}) => {
+  await directory(page, "en");
+  await expect(
+    page
+      .locator(".patient-directory")
+      .getByRole("button", { name: /View guardians/ }),
+  ).toHaveCount(0);
+});
 
 const visitValue = (table: Locator, label: string) =>
   table
@@ -58,8 +309,8 @@ for (const lang of ["ar", "en"] as const)
         notes: "First line\nSecond line",
         doctorNote: "C",
       };
-      await page.route("**/api/v1/staff/visits?**", (route) =>
-        route.fulfill({
+      await page.route("**/api/v1/staff/patient-visit-history?**", (route) =>
+        directoryFixtureReply(route, {
           json: {
             data: [
               booked,
@@ -78,7 +329,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await page
         .getByRole("button", {
-          name: ar ? "الزيارات السابقة" : "Previous visits",
+          name: ar ? "الزيارات" : "Visits",
           exact: true,
         })
         .click();
@@ -175,13 +426,33 @@ for (const lang of ["ar", "en"] as const)
 for (const lang of ["ar", "en"] as const)
   for (const role of ["assistant", "doctor"] as const)
     for (const width of [390, 1440])
-      test(`${lang} ${role} previous visits show ten per page and scroll by wheel without a scrollbar at ${width}px`, async ({
+      test(`${lang} ${role} visits show all records and scroll by wheel without a scrollbar at ${width}px`, async ({
         page,
       }, testInfo) => {
         const fixture = await directory(page, lang, width, ["*"], "direct", {
           role,
-          patientCount: 2,
+          patientCount: width === 390 ? 2 : 14,
         });
+        await expect(
+          page.getByLabel(
+            lang === "ar" ? "عدد المرضى المسجلين" : "Registered patient count",
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByLabel(
+            lang === "ar" ? "عدد المرضى المسجلين" : "Registered patient count",
+            { exact: true },
+          ),
+        ).toHaveText(
+          lang === "ar"
+            ? width === 390
+              ? "2 مرضى"
+              : "14 مريض"
+            : width === 390
+              ? "2 patients"
+              : "14 patients",
+        );
         const visits = Array.from({ length: 17 }, (_, index) => ({
           id: `counted-visit-${index}`,
           patientId: "directory-patient",
@@ -197,31 +468,34 @@ for (const lang of ["ar", "en"] as const)
           ).join("\n"),
           observations: { weight: { value: 12.5, unit: "kg" } },
         }));
-        await page.route("**/api/v1/staff/visits?**", (route) => {
-          const query = new URL(route.request().url()).searchParams;
-          if (query.get("view") === "count")
-            return route.fulfill({
-              json: {
-                data: {
-                  count:
-                    query.get("patientId") === "directory-patient" ? 17 : 0,
+        await page.route(
+          "**/api/v1/staff/patient-visit-history?**",
+          (route) => {
+            const query = new URL(route.request().url()).searchParams;
+            if (query.get("view") === "count" || query.get("limit") === "1")
+              return directoryFixtureReply(route, {
+                json: {
+                  data: {
+                    count:
+                      query.get("patientId") === "directory-patient" ? 17 : 0,
+                  },
                 },
+              });
+            const offset = Number(query.get("offset") || 0);
+            const limit = Math.min(7, Number(query.get("limit") || 200));
+            return directoryFixtureReply(route, {
+              json: { data: visits.slice(offset, offset + limit) },
+              headers: {
+                "X-Has-More": String(offset + limit < visits.length),
+                "X-Page-Limit": String(limit),
               },
             });
-          const offset = Number(query.get("offset") || 0);
-          const limit = Number(query.get("limit") || 200);
-          return route.fulfill({
-            json: { data: visits.slice(offset, offset + limit) },
-            headers: {
-              "X-Has-More": String(offset + limit < visits.length),
-              "X-Page-Limit": String(limit),
-            },
-          });
-        });
+          },
+        );
         await page.route(
           "**/api/v1/staff/patients/directory-patient-1",
           (route) =>
-            route.fulfill({
+            directoryFixtureReply(route, {
               json: {
                 data: {
                   id: "directory-patient-1",
@@ -240,7 +514,7 @@ for (const lang of ["ar", "en"] as const)
           .getByRole("button", { name: "Directory patient", exact: true })
           .click();
         const tab = page.getByRole("button", {
-          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          name: lang === "ar" ? "الزيارات" : "Visits",
           exact: true,
         });
         await expect(tab.locator(".patient-profile-visit-count")).toHaveText(
@@ -257,7 +531,7 @@ for (const lang of ["ar", "en"] as const)
         );
         await tab.click();
         const list = page.locator(".patient-directory-visit-list");
-        await expect(list.locator("table")).toHaveCount(10);
+        await expect(list.locator("table")).toHaveCount(17);
         await expect(tab.locator(".patient-profile-visit-count")).toHaveText(
           "17",
         );
@@ -283,36 +557,9 @@ for (const lang of ["ar", "en"] as const)
         await profile.screenshot({
           path: testInfo.outputPath(`visit-count-${lang}-${role}-${width}.png`),
         });
-        const pagination = page.locator(
-          ".patient-directory-visits .reception-pagination",
-        );
-        const previous = pagination.getByRole("button", {
-          name: lang === "ar" ? "الصفحة السابقة" : "Previous page",
-          exact: true,
-        });
-        const next = pagination.getByRole("button", {
-          name: lang === "ar" ? "الصفحة التالية" : "Next page",
-          exact: true,
-        });
-        await expect(previous).toBeDisabled();
-        await expect(next).toBeEnabled();
-        await next.click();
-        await expect(list.locator("table")).toHaveCount(7);
-        await expect(pagination.locator(".reception-page-number")).toHaveText(
-          "2",
-        );
-        await expect(previous).toBeEnabled();
-        await expect(next).toBeDisabled();
-        await expect(tab.locator(".patient-profile-visit-count")).toHaveText(
-          "17",
-        );
-        await previous.click();
-        await expect(list.locator("table")).toHaveCount(10);
-        await expect(pagination.locator(".reception-page-number")).toHaveText(
-          "1",
-        );
-        await expect(previous).toBeDisabled();
-        await expect(next).toBeEnabled();
+        await expect(
+          page.locator(".patient-directory-visits .reception-pagination"),
+        ).toHaveCount(0);
         await page
           .getByRole("button", { name: "Directory patient 2", exact: true })
           .click();
@@ -337,8 +584,8 @@ for (const lang of ["ar", "en"] as const)
             ? `ملاحظات الزيارة في السطر ${index + 1}`
             : `Visit notes on line ${index + 1}`,
         ).join("\n");
-        await page.route("**/api/v1/staff/visits?**", (route) =>
-          route.fulfill({
+        await page.route("**/api/v1/staff/patient-visit-history?**", (route) =>
+          directoryFixtureReply(route, {
             json: {
               data: [0, 1].map((index) => ({
                 id: `multiline-visit-${index}`,
@@ -375,7 +622,7 @@ for (const lang of ["ar", "en"] as const)
           .click();
         await page
           .getByRole("button", {
-            name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+            name: lang === "ar" ? "الزيارات" : "Visits",
             exact: true,
           })
           .click();
@@ -440,7 +687,14 @@ async function directory(
     patientCount?: number;
     doctorNote?: string;
     role?: "assistant" | "doctor";
+    applicationScopes?: Record<string, Record<string, number>>;
     theme?: "light" | "dark";
+    linkedGuardians?: {
+      name: string;
+      relationship: string;
+      phone: string;
+      address: string;
+    }[];
   } = {},
 ) {
   await page.setViewportSize({ width, height: 1000 });
@@ -449,6 +703,7 @@ async function directory(
     permissions,
     path: "/staff/patients",
     role: options.role,
+    applicationScopes: options.applicationScopes,
     theme: options.theme,
   });
   let patient = {
@@ -461,6 +716,8 @@ async function directory(
     phone: "01000000001",
     address: "Alexandria",
     version: 3,
+    hasLinkedGuardians: !!options.linkedGuardians?.length,
+    linkedGuardians: options.linkedGuardians || [],
     contacts: [
       {
         name: "Patient mother",
@@ -483,6 +740,10 @@ async function directory(
   await page.route("**/api/v1/staff/patients?**", (route) => {
     const url = new URL(route.request().url());
     reads.push(url);
+    if (url.searchParams.get("view") === "count")
+      return directoryFixtureReply(route, {
+        json: { data: { count: options.patientCount || 1 } },
+      });
     const offset = Number(url.searchParams.get("offset") || 0);
     const search = (url.searchParams.get("search") || "").toLowerCase();
     const matches = [
@@ -491,7 +752,7 @@ async function directory(
       patient.phone,
       patient.address,
     ].some((value) => value.toLowerCase().includes(search));
-    return route.fulfill({
+    return directoryFixtureReply(route, {
       json: {
         data: offset
           ? [{ ...patient, id: "second", name: "Second page patient" }]
@@ -520,10 +781,10 @@ async function directory(
       writes.push(body);
       patient = { ...patient, ...body, version: patient.version + 1 };
     }
-    return route.fulfill({ json: { data: patient } });
+    return directoryFixtureReply(route, { json: { data: patient } });
   });
   await page.route("**/api/v1/staff/reception/intake-settings", (route) =>
-    route.fulfill({
+    directoryFixtureReply(route, {
       json: {
         data: {
           ...defaultIntakeSettings,
@@ -548,8 +809,8 @@ async function directory(
       },
     }),
   );
-  await page.route("**/api/v1/staff/visits?**", (route) =>
-    route.fulfill({
+  await page.route("**/api/v1/staff/patient-visit-history?**", (route) =>
+    directoryFixtureReply(route, {
       json: {
         data: [
           {
@@ -618,8 +879,8 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(root.locator("th")).toHaveText(
         lang === "ar"
-          ? ["الاسم", "رقم الملف", "النوع", "السن", "العنوان"]
-          : ["Name", "Record ID", "Gender", "Age", "Address"],
+          ? ["الاسم", "رقم الملف", "النوع", "السن", "العنوان", "أولياء الأمور"]
+          : ["Name", "Record ID", "Gender", "Age", "Address", "Guardians"],
       );
       await root
         .getByRole("button", {
@@ -852,7 +1113,7 @@ for (const lang of ["ar", "en"] as const)
       });
       await profile
         .getByRole("button", {
-          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          name: lang === "ar" ? "الزيارات" : "Visits",
           exact: true,
         })
         .click();
@@ -1087,7 +1348,7 @@ for (const lang of ["ar", "en"] as const)
       const profile = page.locator(".patient-profile");
       await profile
         .getByRole("button", {
-          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          name: lang === "ar" ? "الزيارات" : "Visits",
           exact: true,
         })
         .click();
@@ -1145,18 +1406,18 @@ test("directory add patient uses the desk patient-only registration dialog", asy
       patientNumber: "2047",
       version: 1,
     };
-    return route.fulfill({ json: { data: created } });
+    return directoryFixtureReply(route, { json: { data: created } });
   });
   await page.route(
     "**/api/v1/staff/patients/created-directory-patient",
-    (route) => route.fulfill({ json: { data: created } }),
+    (route) => directoryFixtureReply(route, { json: { data: created } }),
   );
   await page.route("**/api/v1/staff/visits", (route) => {
     writes.push({
       path: new URL(route.request().url()).pathname,
       body: route.request().postDataJSON(),
     });
-    return route.fulfill({ json: { data: {} } });
+    return directoryFixtureReply(route, { json: { data: {} } });
   });
   await page.locator(".patient-directory .toolbar > button").click();
   const dialog = page.getByRole("dialog", { name: "تسجيل مريض", exact: true });
@@ -1183,7 +1444,9 @@ test("directory add patient uses the desk patient-only registration dialog", asy
     .evaluate(fieldGeometry);
   const fields = dialog.locator("#registration-new-patient-fields");
   await fields.locator('[name="name"]').fill("New directory patient");
-  await fields.locator('[name="dob"]').fill("2023-02-15");
+  await fields
+    .getByPlaceholder("YYYY/MM/DD", { exact: true })
+    .fill("2023/02/15");
   await fields.locator('input[name="gender"][value="male"]').check();
   await fields.locator('[name="phone"]').fill("01022222222");
   await fields.locator('[name="address"]').fill("New patient address");
@@ -1247,8 +1510,8 @@ for (const lang of ["ar", "en"] as const)
     page,
   }) => {
     const f = await directory(page, lang, 390);
-    await page.route("**/api/v1/staff/visits?**", (route) =>
-      route.fulfill({
+    await page.route("**/api/v1/staff/patient-visit-history?**", (route) =>
+      directoryFixtureReply(route, {
         json: {
           data: [
             {
@@ -1297,7 +1560,7 @@ for (const lang of ["ar", "en"] as const)
     const profile = page.locator(".patient-profile");
     await profile
       .getByRole("button", {
-        name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+        name: lang === "ar" ? "الزيارات" : "Visits",
         exact: true,
       })
       .click();
@@ -1376,9 +1639,7 @@ test("registry readers can review previous visits without an edit action", async
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Previous visits", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Visits", exact: true }).click();
   await expect(page.locator(".patient-profile")).toContainText(
     "Previous complaint",
   );
@@ -1485,7 +1746,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(dialog).toHaveCount(0);
         await profile
           .getByRole("button", {
-            name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+            name: lang === "ar" ? "الزيارات" : "Visits",
             exact: true,
           })
           .click();
@@ -1572,15 +1833,15 @@ for (const lang of ["ar", "en"] as const)
           },
         ],
       };
-      await page.route("**/api/v1/staff/visits?**", (route) =>
-        route.fulfill({ json: { data: [visit] } }),
+      await page.route("**/api/v1/staff/patient-visit-history?**", (route) =>
+        directoryFixtureReply(route, { json: { data: [visit] } }),
       );
       await page
         .getByRole("button", { name: "Directory patient", exact: true })
         .click();
       await page
         .getByRole("button", {
-          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          name: lang === "ar" ? "الزيارات" : "Visits",
           exact: true,
         })
         .click();
@@ -1598,7 +1859,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await page
         .getByRole("button", {
-          name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+          name: lang === "ar" ? "الزيارات" : "Visits",
           exact: true,
         })
         .click();
@@ -1627,15 +1888,15 @@ for (const lang of ["ar", "en"] as const)
         { enteredAt: "2026-10-01T09:30:00Z", exitedAt: null as string | null },
       ],
     };
-    await page.route("**/api/v1/staff/visits?**", (route) =>
-      route.fulfill({ json: { data: [visit] } }),
+    await page.route("**/api/v1/staff/patient-visit-history?**", (route) =>
+      directoryFixtureReply(route, { json: { data: [visit] } }),
     );
     await page
       .getByRole("button", { name: "Directory patient", exact: true })
       .click();
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+        name: lang === "ar" ? "الزيارات" : "Visits",
         exact: true,
       })
       .click();
@@ -1654,7 +1915,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "الزيارات السابقة" : "Previous visits",
+        name: lang === "ar" ? "الزيارات" : "Visits",
         exact: true,
       })
       .click();

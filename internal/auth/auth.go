@@ -280,6 +280,12 @@ func (s *Service) Middleware(permission string, h http.HandlerFunc) http.Handler
 		}
 		cookie, _ := r.Cookie(cookieName(portal))
 		ctx = core.WithCommandAuthorization(ctx, s.commandAuthority(ctx, a, digest(cookie.Value), portal == "guardian" && !guardianPolicyExempt(r)))
+		if resource, sensitive := sensitiveReadResource(r); sensitive {
+			if err := s.e.AuditAccess(ctx, a, nil, nil, "data.read", resource); err != nil {
+				core.Fail(w, r, err)
+				return
+			}
+		}
 		h(w, r.WithContext(ctx))
 	})
 }

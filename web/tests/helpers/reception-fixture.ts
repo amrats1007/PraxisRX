@@ -66,6 +66,7 @@ export async function receptionFixture(
     portal = "staff",
     prepareDay,
     paginateDay = false,
+    applicationScopes,
   }: {
     permissions: string[];
     lang?: string;
@@ -75,6 +76,7 @@ export async function receptionFixture(
     portal?: string;
     prepareDay?: (day: any) => any;
     paginateDay?: boolean;
+    applicationScopes?: Record<string, Record<string, number>>;
   },
 ) {
   await page.addInitScript(
@@ -170,6 +172,13 @@ export async function receptionFixture(
       data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(permissions);
+    else if (path.endsWith("/staff/drafts/key"))
+      data = {
+        version: 1,
+        userId: "reception-1",
+        keyId: "abcdefghijklmnop",
+        key: Buffer.alloc(32, 7).toString("base64url"),
+      };
     else if (path.endsWith("/registration-sources"))
       data = { value: defaultRegistrationSources(), version: 0 };
     else if (path.endsWith("/payment-methods"))
@@ -196,6 +205,9 @@ export async function receptionFixture(
           workspaceRole: role,
           permissions,
           mustChangePassword: false,
+          ...(applicationScopes
+            ? { applicationScopesConfigured: true, applicationScopes }
+            : {}),
         },
         csrf: "fixture",
       };
@@ -287,6 +299,7 @@ export async function receptionFixture(
   });
   if (prepareDay) day = prepareDay(day);
   await page.goto(path);
+  await expect(page.locator("#startup-screen")).toHaveCount(0, { timeout: 15000 });
   await expect(page.locator("main")).toBeVisible();
   return {
     requests,

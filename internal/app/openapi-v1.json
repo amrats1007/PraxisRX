@@ -5935,9 +5935,36 @@
           }
         ],
         "parameters": [
-          {"name":"status","in":"query","required":false,"schema":{"type":"string","enum":["pending","verified","all"]}},
-          {"name":"search","in":"query","required":false,"schema":{"type":"string"}},
-          {"name":"countOnly","in":"query","required":false,"schema":{"type":"boolean","default":false}},
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "verified",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "countOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
           {
             "name": "Accept-Language",
             "in": "header",
@@ -6821,7 +6848,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "$ref": "#/components/schemas/SelectedHealthResponse"
                 }
               }
             }
@@ -10814,7 +10841,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "$ref": "#/components/schemas/SelectedReportResponse"
                 }
               }
             }
@@ -22757,6 +22784,366 @@
           }
         }
       }
+    },
+    "/api/v1/staff/drafts/key": {
+      "get": {
+        "operationId": "GET_api_v1_staff_drafts_key",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Account-bound encrypted draft recovery key",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account and current authority bound key; Cache-Control: no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftRecoveryKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, application access, CSRF or restricted account denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operational state or storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Current active unrestricted staff account with at least one supported clinical, patient, visit, appointment, result or payment permission"
+      }
+    },
+    "/api/v1/staff/health/incidents/{code}/ack": {
+      "post": {
+        "operationId": "POST_api_v1_staff_health_incidents_code_ack",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Acknowledge an active operational incident",
+        "description": "Records the current staff actor and assigns that actor if the incident has no assignee. Does not resolve the cause. Retry the same logical command with the same Idempotency-Key.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "occurrences"
+                ],
+                "properties": {
+                  "occurrences": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Observed incident generation; stale or resolved occurrences conflict before mutation and replay."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acknowledged incident",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalIncidentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, application access, CSRF or restricted account denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown incident code or incident not recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Resolved incident or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operational state or storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "settings.manage"
+      }
+    },
+    "/api/v1/staff/command-receipts/{key}": {
+      "get": {
+        "operationId": "GET_api_v1_staff_command_receipts_key",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Read current-authorized own command receipt metadata without replay",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own receipt status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CommandReceipt"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, application access, CSRF or restricted account denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Operational state or storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "Current active unrestricted staff account with at least one supported clinical, patient, visit, appointment, result or payment permission",
+        "description": "Missing and other-owner receipts are uniformly unresolved, never proof of no save. Current session, permissions, application and resource guards apply. recordedAt is command serialization time; existence proves a committed receipt, not an exact commit timestamp. No cached response or payload is disclosed."
+      }
     }
   },
   "components": {
@@ -26838,6 +27225,543 @@
                 "description": "Staff only."
               }
             }
+          }
+        }
+      },
+      "DraftRecoveryKey": {
+        "type": "object",
+        "required": [
+          "version",
+          "userId",
+          "keyId",
+          "key"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "Account- and current-authority-bound base64url key; response is no-store. Never persist or log the plaintext key."
+          }
+        },
+        "additionalProperties": true
+      },
+      "DraftRecoveryKeyResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftRecoveryKey"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ReportMetadata": {
+        "type": "object",
+        "required": [
+          "dictionaryVersion",
+          "snapshotAt",
+          "timezone",
+          "scope",
+          "snapshotBoundary",
+          "filters"
+        ],
+        "properties": {
+          "dictionaryVersion": {
+            "type": "string"
+          },
+          "snapshotAt": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "snapshotBoundary": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "sourceEventSequence": {
+            "type": "integer",
+            "description": "Outbox sequence captured in the same read transaction as this report."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ReportMetricDefinition": {
+        "type": "object",
+        "required": [
+          "id",
+          "application",
+          "source",
+          "period",
+          "unit",
+          "denominator",
+          "exclusions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "application": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "denominator": {
+            "type": "string"
+          },
+          "exclusions": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ReportMetricResult": {
+        "type": "object",
+        "required": [
+          "value",
+          "availability",
+          "denominator",
+          "sampleCount",
+          "unknownCount",
+          "excludedCount"
+        ],
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Measured numeric zero is retained; null denotes no denominator or unavailable measurement."
+          },
+          "availability": {
+            "type": "string"
+          },
+          "denominator": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sampleCount": {
+            "type": "integer"
+          },
+          "unknownCount": {
+            "type": "integer"
+          },
+          "excludedCount": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "SelectedReportData": {
+        "type": "object",
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/ReportMetadata"
+          },
+          "metricDictionary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportMetricDefinition"
+            }
+          },
+          "metricResults": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReportMetricResult"
+            },
+            "description": "Only metrics visible to the current actor are included. Table column definitions may have no scalar metricResults entry."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Additive fields on the existing report data. Existing scalar, table and projection fields remain valid and are not exhaustively typed here; new fields are optional for older response compatibility."
+      },
+      "SelectedReportResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SelectedReportData"
+          }
+        },
+        "additionalProperties": true
+      },
+      "BuildIdentity": {
+        "type": "object",
+        "required": [
+          "productVersion",
+          "executableIdentityState",
+          "goVersion",
+          "os",
+          "architecture",
+          "schemaVersion",
+          "schemaDefinitionSHA256"
+        ],
+        "properties": {
+          "productVersion": {
+            "type": "string"
+          },
+          "executableSHA256": {
+            "type": "string"
+          },
+          "executableIdentityState": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "string"
+          },
+          "goVersion": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "architecture": {
+            "type": "string"
+          },
+          "schemaDefinitionSHA256": {
+            "type": "string"
+          },
+          "sourceModified": {
+            "type": "boolean"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ReadinessCheck": {
+        "type": "object",
+        "required": [
+          "state",
+          "code"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "OperationalCopyStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "code",
+          "diskIndependence",
+          "diskLossSurvival",
+          "deviceLossSurvival",
+          "siteLossSurvival"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          },
+          "snapshotNotBefore": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": "string"
+          },
+          "snapshotAgeUpperBoundSeconds": {
+            "type": "integer"
+          },
+          "diskIndependence": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "diskLossSurvival": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "deviceLossSurvival": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "siteLossSurvival": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          }
+        },
+        "additionalProperties": true
+      },
+      "RecoveryObjectiveStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "code",
+          "scope",
+          "targetSeconds"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "evidenceAt": {
+            "type": "string"
+          },
+          "targetSeconds": {
+            "type": "integer"
+          },
+          "observedUpperBoundSeconds": {
+            "type": "integer"
+          },
+          "observedSeconds": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "OperationalStorageStatus": {
+        "type": "object",
+        "required": [
+          "runtimeCompatibility",
+          "volumeProtection",
+          "osAndTempProtection",
+          "serviceIdentity",
+          "secretACLs",
+          "recoveryMaterialCustody",
+          "environmentQualification",
+          "databaseApplicationEncrypted",
+          "requireBitLocker",
+          "privateStateSeparate"
+        ],
+        "properties": {
+          "runtimeCompatibility": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "volumeProtection": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "osAndTempProtection": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "serviceIdentity": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "secretACLs": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "recoveryMaterialCustody": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "environmentQualification": {
+            "$ref": "#/components/schemas/ReadinessCheck"
+          },
+          "databaseApplicationEncrypted": {
+            "type": "boolean"
+          },
+          "requireBitLocker": {
+            "type": "boolean"
+          },
+          "privateStateSeparate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": true
+      },
+      "OperationalReadiness": {
+        "type": "object",
+        "required": [
+          "storage",
+          "local",
+          "siteCopy",
+          "cloud",
+          "rpo",
+          "rto"
+        ],
+        "properties": {
+          "observedAt": {
+            "type": "string"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/OperationalStorageStatus"
+          },
+          "local": {
+            "$ref": "#/components/schemas/OperationalCopyStatus"
+          },
+          "siteCopy": {
+            "$ref": "#/components/schemas/OperationalCopyStatus"
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/OperationalCopyStatus"
+          },
+          "rpo": {
+            "$ref": "#/components/schemas/RecoveryObjectiveStatus"
+          },
+          "rto": {
+            "$ref": "#/components/schemas/RecoveryObjectiveStatus"
+          }
+        },
+        "additionalProperties": true,
+        "description": "Independent evidence-backed states; unknown is not success. Optional observation fields are omitted when evidence is unavailable. No overall readiness flag is implied."
+      },
+      "OperationalIncident": {
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "ownerRole",
+          "firstSeen",
+          "occurrences",
+          "escalatesAfterSeconds",
+          "runbook"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "ownerRole": {
+            "type": "string"
+          },
+          "assigneeId": {
+            "type": "string"
+          },
+          "firstSeen": {
+            "type": "string"
+          },
+          "resolvedAt": {
+            "type": "string"
+          },
+          "acknowledgedAt": {
+            "type": "string"
+          },
+          "acknowledgedBy": {
+            "type": "string"
+          },
+          "runbook": {
+            "type": "string"
+          },
+          "occurrences": {
+            "type": "integer"
+          },
+          "escalatesAfterSeconds": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "OperationalIncidentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperationalIncident"
+          }
+        },
+        "additionalProperties": true
+      },
+      "SelectedHealthData": {
+        "type": "object",
+        "properties": {
+          "buildIdentity": {
+            "$ref": "#/components/schemas/BuildIdentity"
+          },
+          "incidents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationalIncident"
+            }
+          },
+          "incidentStatus": {
+            "type": "string"
+          },
+          "operationalReadiness": {
+            "$ref": "#/components/schemas/OperationalReadiness"
+          }
+        },
+        "additionalProperties": true,
+        "description": "Additive health fields; previous database, backup, certificate, listener and resource fields remain valid. Incidents may be absent when incidentStatus is unavailable. New fields are optional for older response compatibility."
+      },
+      "SelectedHealthResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SelectedHealthData"
+          }
+        },
+        "additionalProperties": true
+      },
+      "CommandReceipt": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "committed",
+              "unresolved"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

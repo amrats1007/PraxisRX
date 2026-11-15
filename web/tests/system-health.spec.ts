@@ -566,7 +566,7 @@ test("invalid capacity cannot produce a healthy meter", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("automatic refresh is opt-in and skips hidden or offline pages", async ({
+test("automatic refresh is opt-in, skips hidden pages and verifies the origin independently of the browser hint", async ({
   page,
 }) => {
   await page.clock.install();
@@ -595,10 +595,24 @@ test("automatic refresh is opt-in and skips hidden or offline pages", async ({
   );
   await page.clock.fastForward(60_001);
   await expect.poll(f.reads).toBe(initial + 1);
-  await page.context().setOffline(true);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => false,
+    });
+    window.dispatchEvent(new Event("offline"));
+  });
   const beforeOffline = f.reads();
   await page.clock.fastForward(120_001);
-  expect(f.reads()).toBe(beforeOffline);
+  await expect.poll(f.reads).toBeGreaterThan(beforeOffline);
+  // Routed LAN responses are still reachable while navigator.onLine is false.
+  await expect(
+    health.getByRole("button", { name: "Refresh", exact: true }),
+  ).toBeEnabled();
+  await page.route("**/api/v1/staff/health", (route) =>
+    route.abort("internetdisconnected"),
+  );
+  await health.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(
     health.getByRole("button", { name: "Refresh", exact: true }),
   ).toBeDisabled();
@@ -862,6 +876,7 @@ for (const lang of ["en", "ar"] as const) {
 test("certificate renewal is unavailable without backend capability and disabled without a revision or connection", async ({
   page,
 }) => {
+  await page.clock.install();
   const value: any = renewableHealth();
   value.certificate.renewalAllowed = false;
   const f = await fixture(page, {
@@ -891,6 +906,16 @@ test("certificate renewal is unavailable without backend capability and disabled
   await expect(trigger).toBeEnabled();
   await trigger.click();
   await page.context().setOffline(true);
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm renewal", exact: true }),
+  ).toBeEnabled();
+  // Lose verified origin access; the browser hint alone must not disable LAN work.
+  await page.route("**/api/v1/setup", (route) =>
+    route.abort("internetdisconnected"),
+  );
+  await page.clock.fastForward(15_001);
   await expect(
     page
       .getByRole("dialog")

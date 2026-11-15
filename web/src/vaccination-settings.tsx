@@ -2,6 +2,7 @@ import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import {
   AdministrationEditorLayout,
   AdministrationSummary,
@@ -599,7 +600,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   onClick={() => update("enabled", !row.enabled)}
                 >
                   <span className="system-toggle-track" aria-hidden="true" />
-                  <span>{toggleStateText(ar, !!row.enabled)}</span>
+                  <ToggleState ar={ar} enabled={!!row.enabled} />
                 </button>
                 <div className="row-actions">
                   {doseEdit.closed ? null : doseEdit.locked ? (

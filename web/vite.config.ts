@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { writeServiceWorkerBuild } from "./scripts/service-worker-build.mjs";
 
 function pwaManifest(
   request: IncomingMessage,
@@ -40,8 +41,62 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: "praxisrx-first-paint",
+      transformIndexHtml: {
+        order: "post",
+        handler(html, context) {
+          const symbols = ["light", "dark"]
+            .map((theme) => {
+              const bytes = readFileSync(
+                new URL(
+                  `./src/assets/praxisrx-symbol-${theme}.png`,
+                  import.meta.url,
+                ),
+              );
+              return `<img class="startup-symbol-${theme}" src="data:image/png;base64,${bytes.toString("base64")}" alt="" width="48" height="48" decoding="sync">`;
+            })
+            .join("");
+          const bootstrap = readFileSync(
+            new URL("./public/startup.js", import.meta.url),
+            "utf8",
+          ).replace(/\r\n?/g, "\n");
+          html = html
+            .replace("<!-- startup-symbols -->", symbols)
+            .replace(
+              "<!-- startup-bootstrap -->",
+              () => `<script data-startup-bootstrap>${bootstrap}</script>`,
+            );
+          if (!context.bundle) return html;
+          // Let the document's loading screen paint while the full CSS arrives.
+          // startup.js fetches code in parallel and executes its canonical URL
+          // once CSS is ready, preserving one shared application/context graph.
+          return html
+            .replace(/<link\b[^>]*\brel="modulepreload"[^>]*>/g, (tag) =>
+              tag.replace('rel="modulepreload"', "data-startup-code"),
+            )
+            .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g, (tag) =>
+              tag.replace(
+                />$/,
+                ' media="print" data-startup-styles fetchpriority="high">',
+              ),
+            )
+            .replace(
+              /<script\b[^>]*\btype="module"[^>]*\bsrc="[^"]+"[^>]*>\s*<\/script>/g,
+              (tag) =>
+                tag.replace(
+                  'type="module"',
+                  'type="application/x-praxisrx-entry" data-startup-entry',
+                ),
+            );
+        },
+      },
+    },
+    {
       name: "praxisrx-offline-chunks",
       enforce: "post",
+      async writeBundle(options) {
+        await writeServiceWorkerBuild(options.dir || "dist");
+      },
       generateBundle: {
         order: "post",
         handler(_options, bundle) {

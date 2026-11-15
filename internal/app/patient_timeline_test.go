@@ -34,6 +34,11 @@ func TestPatientTimelineUsesAuthenticatedIndependentReadScopes(t *testing.T) {
 	fileStatus(t, fileJSON(t, a, clinical, "GET", path+"&kind=appointment", "", ""), 403)
 	fileStatus(t, fileJSON(t, a, booking, "GET", path+"&kind=visit", "", ""), 403)
 	fileStatus(t, fileJSON(t, a, registry, "GET", path, "", ""), 403)
+	directory := fileJSON(t, a, registry, "GET", path+"&context=directory", "", "")
+	fileStatus(t, directory, 200)
+	if fileData(t, directory)["counts"].(map[string]any)["all"] != float64(2) {
+		t.Fatal(directory.Body.String())
+	}
 	fileStatus(t, fileJSON(t, a, guardian, "GET", path, "", ""), 401)
 	fileStatus(t, fileJSON(t, a, fileClient{}, "GET", path, "", ""), 401)
 }

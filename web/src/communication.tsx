@@ -24,6 +24,7 @@ export function Attachments({
   guardian = false,
   readOnly = false,
   expanded = false,
+  hideWhenEmpty = false,
 }: {
   patientId?: string;
   recordId?: string;
@@ -31,6 +32,7 @@ export function Attachments({
   guardian?: boolean;
   readOnly?: boolean;
   expanded?: boolean;
+  hideWhenEmpty?: boolean;
 }) {
   const applicationWritable = useApplicationMutation("attachments");
   const { t, lang, applicationScope } = useApp();
@@ -42,7 +44,15 @@ export function Attachments({
   const r = useResource<Row[]>(
     patientId ? prefix + "/attachments?" + query.toString() : null,
   );
+  const rows = (r.data || []).filter((file) =>
+    recordId
+      ? file.recordId === recordId
+      : testOrderId
+        ? file.testOrderId === testOrderId
+        : !file.recordId && !file.testOrderId,
+  );
   if (!patientId) return null;
+  if (hideWhenEmpty && readOnly && !r.error && !rows.length) return null;
   return (
     <details open={expanded || undefined}>
       <summary>
@@ -51,13 +61,7 @@ export function Attachments({
       <State resource={r}>
         <Rows
           emptyContext="attachmentFiles"
-          rows={(r.data || []).filter((file) =>
-            recordId
-              ? file.recordId === recordId
-              : testOrderId
-                ? file.testOrderId === testOrderId
-                : !file.recordId && !file.testOrderId,
-          )}
+          rows={rows}
           columns={[
             { key: "name", title: t("name") },
             {

@@ -135,6 +135,8 @@ type reservationOptions struct {
 	// including timed bookings that acquired a daily position on restoration.
 	PreserveStartAt string
 	PreserveEndAt   string
+	// Existing trusted intake is used for policy validation only, never rewritten.
+	PolicyComplaint *string
 }
 
 func canonicalPatient(ctx context.Context, q queryer, id string) (string, error) {
@@ -239,11 +241,25 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 		}
 	}
 	if !opts.CancelledEdit {
+		policyInput := in
+		if opts.ExcludeAppointmentID != "" && in.ChiefComplaint == nil {
+			complaint, err := bookingPolicyComplaint(ctx, tx, opts.ExcludeAppointmentID)
+			if err != nil {
+				return nil, err
+			}
+			policyInput.ChiefComplaint = &complaint
+		}
+		if policyInput.ChiefComplaint == nil {
+			policyInput.ChiefComplaint = opts.PolicyComplaint
+		}
 		day := in.Day
 		if day == "" {
 			day = local.Format("2006-01-02")
 		}
-		if err := s.requirePatientBooking(ctx, tx, in.PatientID, day, opts.ExcludeAppointmentID); err != nil {
+		if err := s.requirePatientBooking(ctx, tx, in.PatientID, day, opts.ExcludeAppointmentID, opts.WalkIn); err != nil {
+			return nil, err
+		}
+		if err := s.requireReservationPolicy(ctx, tx, policyInput, day, opts.WalkIn); err != nil {
 			return nil, err
 		}
 	}

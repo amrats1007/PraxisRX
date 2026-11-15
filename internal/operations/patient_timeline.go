@@ -14,17 +14,22 @@ func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 	actor := core.ActorFrom(r.Context())
 	context := r.URL.Query().Get("context")
 	clinicalContext := context == "clinical"
+	directoryContext := context == "directory"
+	if directoryContext && !actor.Can("patients.read") {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
 	if clinicalContext && !actor.Can("clinical.read") {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
 	appointmentID := r.URL.Query().Get("appointmentId")
-	if context != "" && !clinicalContext || r.URL.Query().Has("appointmentId") && (!clinicalContext || !req(appointmentID)) {
+	if context != "" && !clinicalContext && !directoryContext || r.URL.Query().Has("appointmentId") && (!clinicalContext || !req(appointmentID)) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	visitsAllowed := core.CanAny(actor, "clinical.read|visits.read")
-	bookingsAllowed := clinicalContext || core.CanAny(actor, core.ReadPermissionEntry("appointments.manage"))
+	visitsAllowed := directoryContext || core.CanAny(actor, "clinical.read|visits.read")
+	bookingsAllowed := directoryContext || clinicalContext || core.CanAny(actor, core.ReadPermissionEntry("appointments.manage"))
 	kind := r.URL.Query().Get("kind")
 	if kind == "" {
 		kind = "all"

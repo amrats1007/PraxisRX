@@ -62,7 +62,12 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 		}
 		ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error { return authorizeGuardianCommand(r.Context(), tx, a, action, resource) })
 	}
-	result, err := s.e.Command(ctx, a, core.Key(r), action, resource, payload, fn)
+	result, err := s.e.Command(ctx, a, core.Key(r), action, resource, payload, func(tx *sql.Tx) (any, error) {
+		if err := s.requireRegistrationAction(ctx, tx, action); err != nil {
+			return nil, err
+		}
+		return fn(tx)
+	})
 	handleOperationCommandResult(w, r, action, result, err)
 }
 

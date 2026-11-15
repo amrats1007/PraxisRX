@@ -60,7 +60,7 @@ for (const lang of ["ar", "en"] as const) {
           .click();
         await dialog
           .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
-          .fill("2026-10-20");
+          .fill(f.ar ? "2026/10/20" : "20/10/2026");
       }
       await dialog.getByLabel(label, { exact: true }).fill(note);
       await dialog

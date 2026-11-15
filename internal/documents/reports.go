@@ -31,75 +31,27 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 			return "", nil, nil, err
 		}
 	}
-	var title, query string
+	var title string
 	var heads []string
-	args := []any{core.Time(start), core.Time(end)}
-	bounds := func(column string) string {
-		return "substr(" + column + ",1,19)>=substr(?,1,19) AND substr(" + column + ",1,19)<substr(?,1,19)"
-	}
-	switch kind {
-	case "appointments", "no-shows", "noShows":
-		title = "المواعيد / Appointments"
-		heads = []string{"المريض / Patient", "التاريخ أو الموعد / Date or start", "النوع / Type", "الحالة / Status", "جنيه / EGP", "دور الحجز / Booking position"}
-		filter := ""
-		if kind != "appointments" {
-			title = "التغيب / No-shows"
-			filter = " AND a.status IN ('no_show','noshow')"
-		}
-		query = "SELECT p.name,CASE WHEN bp.appointment_id IS NOT NULL THEN bp.booking_day ELSE a.start_at END,a.visit_type,a.status,printf('%.2f',a.price_minor/100.0),COALESCE(CAST(bp.booking_order AS TEXT),'') FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE ((bp.booking_day>=? AND bp.booking_day<=?) OR (bp.appointment_id IS NULL AND " + bounds("a.start_at") + "))" + filter + " ORDER BY COALESCE(bp.booking_day,a.start_at),bp.booking_order,a.id"
-		args = []any{from, to, core.Time(start), core.Time(end)}
-	case "visits":
-		title = "الزيارات / Visits"
-		heads = []string{"المريض / Patient", "الحضور / Arrival", "النوع / Type", "الحالة / Status"}
-		query = "SELECT p.name,v.arrived_at,v.visit_type,v.status FROM visits v JOIN patients p ON p.id=v.patient_id WHERE " + bounds("v.arrived_at") + " ORDER BY v.arrived_at,v.id"
-	case "payments":
-		title = "المدفوعات / Payments"
-		heads = []string{"المريض / Patient", "التاريخ / Date", "الطريقة / Method", "جنيه / EGP"}
-		query = "SELECT p.name,a.created_at,a.method,printf('%.2f',a.amount_minor/100.0) FROM payments a JOIN patients p ON p.id=a.patient_id WHERE " + bounds("a.created_at") + " ORDER BY a.created_at,a.id"
-	case "charges":
-		title = "المستحقات / Charges"
-		heads = []string{"المريض / Patient", "التاريخ / Date", "الوصف / Description", "جنيه / EGP"}
-		query = "SELECT p.name,a.created_at,a.description,printf('%.2f',a.amount_minor/100.0) FROM charges a JOIN patients p ON p.id=a.patient_id WHERE " + bounds("a.created_at") + " ORDER BY a.created_at,a.id"
-	case "refunds":
-		title = "المبالغ المستردة المنفذة / Executed refunds"
-		heads = []string{"المريض / Patient", "التنفيذ / Executed", "جنيه / EGP", "السبب / Reason", "المرجع / Reference"}
-		query = "SELECT p.name,r.executed_at,printf('%.2f',r.amount_minor/100.0),r.reason,r.reference FROM refunds r JOIN payments pay ON pay.id=r.payment_id JOIN patients p ON p.id=pay.patient_id WHERE r.status='executed' AND " + bounds("r.executed_at") + " ORDER BY r.executed_at,r.id"
-	case "outstanding":
-		title = "المتبقي الحالي لمستحقات الفترة / Current outstanding for period charges"
-		heads = []string{"المريض / Patient", "الاستحقاق / Charge date", "الوصف / Description", "جنيه متبقي / Outstanding EGP"}
-		query = "SELECT p.name,c.created_at,c.description,printf('%.2f',(c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.charge_id=c.id),0))/100.0) FROM charges c JOIN patients p ON p.id=c.patient_id WHERE c.original_id IS NULL AND " + bounds("c.created_at") + " AND c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.charge_id=c.id),0)>0 ORDER BY c.created_at,c.id"
-	case "allocations", "payment-allocations":
-		title = "تخصيصات المدفوعات / Payment allocations"
-		heads = []string{"المريض / Patient", "التاريخ / Date", "دفعة / Payment", "استحقاق / Charge", "جنيه / EGP", "السبب / Reason"}
-		query = "SELECT p.name,a.created_at,a.payment_id,a.charge_id,printf('%.2f',a.amount_minor/100.0),a.reason FROM payment_allocations a JOIN payments pay ON pay.id=a.payment_id JOIN patients p ON p.id=pay.patient_id WHERE " + bounds("a.created_at") + " ORDER BY a.created_at,a.id"
-	}
-	if query != "" {
-		rows, err := s.e.DB.QueryContext(ctx, query+" LIMIT 10001", args...)
-		if err != nil {
-			return "", nil, nil, err
-		}
-		defer rows.Close()
-		data := [][]string{}
-		for rows.Next() {
-			row := make([]string, len(heads))
-			ptr := make([]any, len(row))
-			for i := range row {
-				ptr[i] = &row[i]
-			}
-			if err = rows.Scan(ptr...); err != nil {
-				return "", nil, nil, err
-			}
-			data = append(data, row)
-		}
-		return title + " (" + from + " - " + to + ")", heads, data, rows.Err()
-	}
-	known := map[string]bool{"daily-visits": true, "diagnoses": true, "vaccinations": true, "workload": true, "doctorWorkload": true, "patient-volume": true, "patientVolume": true, "queue": true, "financial": true}
+	known := map[string]bool{"visits": true, "appointments": true, "no-shows": true, "noShows": true, "payments": true, "charges": true, "refunds": true, "outstanding": true, "allocations": true, "payment-allocations": true, "daily-visits": true, "diagnoses": true, "vaccinations": true, "workload": true, "doctorWorkload": true, "patient-volume": true, "patientVolume": true, "queue": true, "financial": true}
 	if !known[kind] {
 		return "", nil, nil, core.E("invalid_report", 400)
 	}
-	report, err := clinic.ReportData(ctx, s.e, from, to)
+	report, err := clinic.ReportExportData(ctx, s.e, from, to, kind)
 	if err != nil {
 		return "", nil, nil, err
+	}
+	metadata := " (" + from + " - " + to + "; Africa/Cairo; snapshot " + reportValue(report["asOf"]) + "; seq=" + reportValue(report["sourceEventSequence"]) + "; dictionary=2026-11-14.1)"
+	if kind == "appointments" || kind == "no-shows" || kind == "noShows" {
+		metric := report["metricResults"].(map[string]any)["noShowRate"].(map[string]any)
+		rate := reportValue(metric["value"])
+		if metric["availability"] == "no_denominator" {
+			rate = "N/A"
+		}
+		metadata += " [no-show ratio=" + rate + "; denominator=" + reportValue(metric["denominator"]) + "; sample=" + reportValue(metric["sampleCount"]) + "; unresolved=" + reportValue(metric["unknownCount"]) + "; excluded=" + reportValue(metric["excludedCount"]) + "]"
+	}
+	if table, ok := report["exportTable"].(clinic.ReportExportTable); ok {
+		return table.Title + metadata, table.Headers, table.Rows, nil
 	}
 	data := [][]string{}
 	table := func(items any, keys ...string) {
@@ -119,6 +71,22 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		}
 	}
 	metric := func(label string, value any) { data = append(data, []string{label, reportValue(value)}) }
+	canonical := func(label, key string) {
+		results := report["metricResults"].(map[string]any)
+		result := results[key].(map[string]any)
+		value := reportValue(result["value"])
+		if result["availability"] == "no_denominator" {
+			value = "N/A"
+		}
+		unit := ""
+		for _, definition := range report["metricDictionary"].([]clinic.ReportMetricDefinition) {
+			if definition.ID == key {
+				unit = definition.Unit
+				break
+			}
+		}
+		data = append(data, []string{label, value, unit, reportValue(result["denominator"]), reportValue(result["sampleCount"]), reportValue(result["unknownCount"]), reportValue(result["excludedCount"])})
+	}
 	switch kind {
 	case "daily-visits":
 		title = "حركة الزيارات اليومية / Daily visits"
@@ -148,24 +116,18 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		metric("زيارات / Visits", report["visits"])
 	case "queue":
 		title = "الانتظار / Queue"
-		heads = []string{"المقياس / Metric", "القيمة / Value"}
-		q := report["queue"].(map[string]any)
+		heads = []string{"المقياس / Metric", "القيمة / Value", "الوحدة / Unit", "المقام / Denominator", "العينة / Sample", "غير محسوم / Unresolved", "مستبعد / Excluded"}
 		for _, p := range [][2]string{{"مرات دخول الغرفة / Room entries", "enteredCount"}, {"مرات خروج الغرفة / Room exits", "completedCount"}, {"منتظرون من زيارات الفترة / Waiting from period visits", "waitingCount"}, {"عينات الانتظار الأول / First-wait samples", "waitSampleCount"}, {"دقائق الانتظار الأول / First-wait minutes", "waitMinutes"}, {"متوسط الانتظار بالدقائق / Average wait minutes", "averageWaitMinutes"}, {"انتظار 95% بالدقائق / P95 wait minutes", "p95WaitMinutes"}, {"دقائق استخدام الغرفة / Room minutes", "roomMinutes"}, {"عينات غير صالحة / Invalid wait samples", "invalidIntervals"}} {
-			value := q[p[1]]
-			if (p[1] == "averageWaitMinutes" || p[1] == "p95WaitMinutes") && q["waitSampleCount"] == 0 {
-				value = "—"
-			}
-			metric(p[0], value)
+			canonical(p[0], "queue."+p[1])
 		}
 	case "financial":
 		title = "المالية / Finance"
-		heads = []string{"المقياس / Metric", "قرش / EGP minor units"}
-		f := report["financial"].(map[string]any)
+		heads = []string{"المقياس / Metric", "القيمة / Value", "الوحدة / Unit", "المقام / Denominator", "العينة / Sample", "غير محسوم / Unresolved", "مستبعد / Excluded"}
 		for _, p := range [][2]string{{"مستحقات الفترة / Period charges", "chargesMinor"}, {"مقبوضات / Receipts", "receiptsMinor"}, {"مسترد / Executed refunds", "refundsMinor"}, {"صافي / Net receipts", "netMinor"}, {"تخصيصات الفترة / Period allocations", "allocationsMinor"}, {"متبقي حالي / Current outstanding", "outstandingMinor"}, {"رصيد مقدم حالي / Current unallocated", "unallocatedMinor"}, {"رصيد حساب حالي / Current account balance", "accountBalanceMinor"}} {
-			metric(p[0], f[p[1]])
+			canonical(p[0], "financial."+p[1])
 		}
 	}
-	return title + " (" + from + " - " + to + "; as of " + reportValue(report["asOf"]) + ")", heads, data, nil
+	return title + metadata, heads, data, nil
 }
 func reportValue(v any) string {
 	if v == nil {

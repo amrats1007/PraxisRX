@@ -58,7 +58,7 @@ for (const role of ["assistant", "doctor"] as const) {
       }),
     });
     await expect(page.locator(".reception-home-waiting tbody tr")).toHaveCount(
-      role === "doctor" ? 200 : 4,
+      10,
     );
     await expect(page.locator(".live-indicator")).toHaveCount(1);
     await page.evaluate(async () => {
@@ -140,9 +140,7 @@ for (const role of ["assistant", "doctor"] as const) {
       expect(
         initialRequests
           .filter((p) => p.includes("/reception/day"))
-          .every((p) =>
-            p.includes(role === "doctor" ? "limit=200" : "limit=4"),
-          ),
+          .every((p) => p.includes("limit=200")),
       ).toBe(true);
       expect(rendering.fonts.every((name) => name?.endsWith(".woff2"))).toBe(
         true,

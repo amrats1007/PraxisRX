@@ -14,21 +14,22 @@ import (
 )
 
 type Runtime struct {
-	Development          bool   `json:"development"`
-	DataDir              string `json:"dataDir"`
-	BackupDir            string `json:"backupDir"`
-	StateDir             string `json:"stateDir,omitempty"`
-	RequireBitLocker     bool   `json:"requireBitLocker,omitempty"`
-	Listen               string `json:"listen"`
-	LANOrigin            string `json:"lanOrigin"`
-	CertificateFile      string `json:"certificateFile"`
-	PrivateKeyFile       string `json:"privateKeyFile"`
-	RemoteStaffListen    string `json:"remoteStaffListen"`
-	RemoteGuardianListen string `json:"remoteGuardianListen"`
-	StaffOrigin          string `json:"staffOrigin"`
-	GuardianOrigin       string `json:"guardianOrigin"`
-	CloudflaredService   string `json:"cloudflaredService,omitempty"`
-	AttestationDir       string `json:"attestationDir,omitempty"`
+	Development          bool                    `json:"development"`
+	DataDir              string                  `json:"dataDir"`
+	BackupDir            string                  `json:"backupDir"`
+	StateDir             string                  `json:"stateDir,omitempty"`
+	RequireBitLocker     bool                    `json:"requireBitLocker,omitempty"`
+	Listen               string                  `json:"listen"`
+	LANOrigin            string                  `json:"lanOrigin"`
+	CertificateFile      string                  `json:"certificateFile"`
+	PrivateKeyFile       string                  `json:"privateKeyFile"`
+	RemoteStaffListen    string                  `json:"remoteStaffListen"`
+	RemoteGuardianListen string                  `json:"remoteGuardianListen"`
+	StaffOrigin          string                  `json:"staffOrigin"`
+	GuardianOrigin       string                  `json:"guardianOrigin"`
+	CloudflaredService   string                  `json:"cloudflaredService,omitempty"`
+	AttestationDir       string                  `json:"attestationDir,omitempty"`
+	CloudflareAccess     *CloudflareAccessConfig `json:"cloudflareAccess,omitempty"`
 }
 
 // EffectiveStateDir preserves the layout of configurations created before
@@ -61,6 +62,14 @@ func LoadRuntime(path string) (Runtime, error) {
 	return c, c.Validate()
 }
 func (c *Runtime) Validate() error {
+	if c.CloudflareAccess != nil {
+		if err := c.CloudflareAccess.Validate(); err != nil {
+			return err
+		}
+		if c.Development || c.RemoteStaffListen == "" || c.StaffOrigin == "" {
+			return errors.New("Cloudflare Access requires a production staff tunnel listener and origin")
+		}
+	}
 	if c.DataDir == "" || c.BackupDir == "" {
 		return errors.New("dataDir and backupDir are required")
 	}

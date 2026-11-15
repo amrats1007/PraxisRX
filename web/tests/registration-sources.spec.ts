@@ -7,13 +7,20 @@ import { openApplicationStates } from "./helpers/application-access-fixture";
 import { defaultRegistrationSources } from "../src/registration-sources-model";
 
 test.use({ serviceWorkers: "block" });
-async function settingsFixture(page: Page, lang = "ar", closed = false) {
+async function settingsFixture(
+  page: Page,
+  lang = "ar",
+  closed = false,
+  application = "registration-sources",
+) {
   await serveRegistrationBuild(page);
   await page.addInitScript(
     (lang) => localStorage.setItem("praxisrx-language", lang),
     lang,
   );
   let value = defaultRegistrationSources(),
+    policy: Record<string, any> = { blockBookingWithOpenVisit: true },
+    policyVersion = 1,
     version = 1,
     reject = false;
   let socket: WebSocketRoute | undefined;
@@ -47,15 +54,26 @@ async function settingsFixture(page: Page, lang = "ar", closed = false) {
       data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path.endsWith("/application-access"))
       data = openApplicationStates(["*"]).map((state) =>
-        state.id === "registration-sources" ? { ...state, closed } : state,
+        state.id === application ? { ...state, closed } : state,
       );
     else if (path.endsWith("/registration-sources")) data = { value, version };
     else if (path.endsWith("/staff/settings"))
       data = {
         registrationSources: value,
-        _versions: { registrationSources: version },
+        registrationPolicy: policy,
+        _versions: {
+          registrationSources: version,
+          registrationPolicy: policyVersion,
+        },
       };
-    else if (path.endsWith("/settings/registrationSources")) {
+    else if (path.endsWith("/settings/registrationPolicy")) {
+      const body = request.postDataJSON();
+      writes.push(body);
+      expect(body.version).toBe(policyVersion);
+      policy = body.value;
+      policyVersion++;
+      data = { value: policy, version: policyVersion };
+    } else if (path.endsWith("/settings/registrationSources")) {
       const body = request.postDataJSON();
       writes.push(body);
       if (reject)
@@ -75,11 +93,16 @@ async function settingsFixture(page: Page, lang = "ar", closed = false) {
     }
     return route.fulfill({ json: { data } });
   });
-  await page.goto("/staff/admin/registration-sources");
-  await expect(page.locator(".registration-sources-list")).toBeVisible();
+  await page.goto("/staff/admin/" + application);
+  await expect(
+    application === "registration-policy"
+      ? page.locator('[name="allowBookingWithUpcoming"]')
+      : page.locator(".registration-sources-list"),
+  ).toBeVisible({ timeout: 15000 });
   return {
     writes,
     value: () => value,
+    policy: () => policy,
     conflict: () => {
       reject = true;
     },
@@ -103,6 +126,9 @@ for (const lang of ["ar", "en"]) {
   }) => {
     const ar = lang === "ar",
       f = await settingsFixture(page, lang);
+    await expect(page.locator('[name="allowBookingWithUpcoming"]')).toHaveCount(
+      0,
+    );
     await page
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -168,6 +194,80 @@ for (const lang of ["ar", "en"]) {
   });
 }
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} standalone booking policy settings persist independently of source choices`, async ({
+    page,
+  }) => {
+    const f = await settingsFixture(page, lang, false, "registration-policy"),
+      ar = lang === "ar";
+    await expect(page.locator(".administration-application")).toHaveAttribute(
+      "data-application-id",
+      "registration-policy",
+    );
+    await expect(
+      page.getByRole("button", {
+        name: ar
+          ? "أيام العمل والمواعيد والإجازات"
+          : "Workdays, hours and holidays",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await page.locator('[name="allowBookingWithUpcoming"]').check();
+    await page.locator('[name="disableCancellation"]').check();
+    await page.locator('[name="maxAdvanceDays"]').fill("60");
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => f.writes.length).toBe(1);
+    expect(f.policy()).toMatchObject({
+      allowBookingWithUpcoming: true,
+      disableCancellation: true,
+      maxAdvanceDays: 60,
+    });
+    expect(f.value().sources).toEqual(defaultRegistrationSources().sources);
+    await page.reload();
+    await expect(page.locator('[name="allowBookingWithUpcoming"]')).toBeChecked(
+      { timeout: 15000 },
+    );
+    await expect(page.locator('[name="maxAdvanceDays"]')).toHaveValue("60");
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+    await page.screenshot({
+      path: test.info().outputPath(`registration-policy-${lang}.png`),
+      fullPage: true,
+    });
+  });
+
+test("closed standalone booking policy stays readable and blocks changes", async ({
+  page,
+}) => {
+  const fixture = await settingsFixture(
+    page,
+    "en",
+    true,
+    "registration-policy",
+  );
+  await expect(
+    page.locator('[name="allowBookingWithUpcoming"]'),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
+  expect(fixture.writes).toEqual([]);
+});
+
 test("source settings retain edits on a conflict and block stale overwrite", async ({
   page,
 }) => {
@@ -180,7 +280,9 @@ test("source settings retain edits on a conflict and block stale overwrite", asy
   await name.fill("تعديل محلي");
   f.conflict();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Settings changed");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Settings changed",
+  );
   await expect(name).toHaveValue("تعديل محلي");
   f.remoteChange();
   await expect(

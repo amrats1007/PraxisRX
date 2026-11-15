@@ -10,6 +10,7 @@ async function fixture(
   view = "visits",
   empty = false,
   doses = [0.5],
+  canonical = false,
 ) {
   await serveRegistrationBuild(page);
   await page.routeWebSocket("**/api/v1/staff/events", () => {});
@@ -74,6 +75,26 @@ async function fixture(
         from,
         to,
         asOf: "2026-10-28T10:00:00Z",
+        ...(canonical
+          ? {
+              metadata: {
+                timezone: "Africa/Cairo",
+                scope: "all_matching_rows",
+                snapshotAt: "2026-10-28T10:00:00Z",
+                sourceEventSequence: 81,
+              },
+              metricResults: {
+                noShowRate: {
+                  value: empty ? null : 0.5,
+                  availability: empty ? "no_denominator" : "available",
+                  denominator: empty ? 0 : 20,
+                  sampleCount: empty ? 0 : 60,
+                  unknownCount: empty ? 0 : 30,
+                  excludedCount: empty ? 0 : 10,
+                },
+              },
+            }
+          : {}),
         visits: empty ? 0 : 42,
         patientVolume: empty ? 0 : 31,
         patientsRegistered: empty ? 0 : 7,
@@ -159,6 +180,19 @@ async function fixture(
     },
   };
 }
+
+test("canonical report rate uses server denominator and explains unresolved cases", async ({
+  page,
+}) => {
+  await fixture(page, "en", "visits", false, [0.5], true);
+  const metric = page.locator('[data-metric="noShowRate"]');
+  await expect(metric.locator("strong")).toHaveText("50%");
+  await expect(metric).toContainText("Denominator: 20");
+  await expect(metric).toContainText("Unresolved: 30");
+  await expect(page.locator(".report-current-period")).toContainText(
+    "Africa/Cairo",
+  );
+});
 
 for (const lang of ["ar", "en"])
   for (const view of ["visits", "queue", "clinical"])

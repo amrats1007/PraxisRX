@@ -12,6 +12,7 @@ import { State, useApp, type useResource } from "./ui";
 import { Attachments } from "./communication";
 import { LocalizedDateTime } from "./localized-date-time";
 import { fileDate } from "./patient-file-date";
+import { resultText as savedResultText } from "./result-content";
 import { ResultHistoryCard, resultStatusLabel } from "./result-history-card";
 import { useClinicalTestAttachments } from "./clinical-test-attachments";
 import "./clinical-investigations.css";
@@ -59,7 +60,15 @@ export function ClinicalHistoryTestGroups({
   const externalCount = externalResults
     ? (externalResults.data || []).length
     : external.length;
-  const requestedTitle = ar ? "الفحوصات المطلوبة" : "Requested tests";
+  // The results view lists captured results of requested tests; the history
+  // view lists the requests themselves.
+  const requestedTitle = expandOrderResults
+    ? ar
+      ? "نتائج الفحوصات المطلوبة"
+      : "Requested test results"
+    : ar
+      ? "الفحوصات المطلوبة"
+      : "Requested tests";
   const externalTitle = ar
     ? "نتائج الفحوصات الخارجية"
     : "External test results";
@@ -201,13 +210,7 @@ function ClinicalHistoryTestResult({
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
-  const result = parse(order.result);
-  const text =
-    typeof result?.text === "string"
-      ? result.text
-      : result == null
-        ? ""
-        : JSON.stringify(result, null, 2);
+  const text = savedResultText(order.result);
   const attachments = useClinicalTestAttachments({
     patientId: order.patientId || patientId,
     testOrderId: order.id,
@@ -253,25 +256,29 @@ function ClinicalHistoryTestResult({
         }
       >
         <div className="clinical-saved-test-layout">
-          <div className="clinical-ordered-test-preview">
-            <strong>{ar ? "النتيجة" : "Result"}</strong>
-            <p
-              className="preserve-lines clinical-result-text"
-              dir="auto"
-              {...emptyValueProps(text, lang)}
-            >
-              {text || "—"}
-            </p>
-          </div>
-          <section
-            className="clinical-saved-test-attachments"
-            aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
-          >
-            <strong>{ar ? "المرفقات" : "Attachments"}</strong>
-            <div className="clinical-saved-test-attachment-content">
-              {attachments.list}
+          {!!text.trim() && (
+            <div className="clinical-ordered-test-preview">
+              <strong>{ar ? "النتيجة" : "Result"}</strong>
+              <p
+                className="preserve-lines clinical-result-text"
+                dir="auto"
+                {...emptyValueProps(text, lang)}
+              >
+                {text}
+              </p>
             </div>
-          </section>
+          )}
+          {attachments.retainedFileCount > 0 && (
+            <section
+              className="clinical-saved-test-attachments"
+              aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+            >
+              <strong>{ar ? "المرفقات" : "Attachments"}</strong>
+              <div className="clinical-saved-test-attachment-content">
+                {attachments.list}
+              </div>
+            </section>
+          )}
         </div>
       </ResultHistoryCard>
     </div>
@@ -290,13 +297,7 @@ function ClinicalHistoryTestRequest({
   const { lang } = useApp();
   const ar = lang === "ar";
   const request = order || parse(record?.body) || {};
-  const result = parse(request.result);
-  const text =
-    typeof result?.text === "string"
-      ? result.text
-      : result == null
-        ? ""
-        : JSON.stringify(result, null, 2);
+  const text = savedResultText(request.result);
   return (
     <article
       className="clinical-history-detail-record clinical-history-test-request"
@@ -329,16 +330,18 @@ function ClinicalHistoryTestRequest({
       {showResult && order && (
         <div className="clinical-history-test-saved-result clinical-ordered-test-result">
           <p className="muted">{resultStatusLabel(order.status, ar)}</p>
-          <div className="clinical-ordered-test-preview">
-            <strong>{ar ? "النتيجة" : "Result"}</strong>
-            <p
-              className="preserve-lines clinical-result-text"
-              dir="auto"
-              {...emptyValueProps(text, lang)}
-            >
-              {text || "—"}
-            </p>
-          </div>
+          {!!text.trim() && (
+            <div className="clinical-ordered-test-preview">
+              <strong>{ar ? "النتيجة" : "Result"}</strong>
+              <p
+                className="preserve-lines clinical-result-text"
+                dir="auto"
+                {...emptyValueProps(text, lang)}
+              >
+                {text}
+              </p>
+            </div>
+          )}
           {order.createdAt && (
             <p className="muted">
               {ar ? "تاريخ الطلب: " : "Requested at: "}
@@ -349,6 +352,7 @@ function ClinicalHistoryTestRequest({
             patientId={order.patientId || patientId || ""}
             testOrderId={order.id}
             readOnly
+            hideWhenEmpty
           />
         </div>
       )}

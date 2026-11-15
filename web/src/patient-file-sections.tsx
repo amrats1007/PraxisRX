@@ -155,7 +155,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
         </PatientFilePanel>
         <PatientFilePanel
           className="file-guardians-section"
-          title={ar ? "بيانات أولياء الأمور" : "Guardian details"}
+          title={ar ? "أولياء الأمور" : "Guardian details"}
           icon={UserRoundCheck}
           aside={
             <span

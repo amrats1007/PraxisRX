@@ -13,6 +13,7 @@ import {
   ReportSection,
 } from "./report-components";
 import { ReportTable } from "./report-table";
+import type { ReportContract } from "./report-contract";
 import {
   reportDiagnosisLabel,
   reportNumber,
@@ -52,7 +53,7 @@ export function Reports({ view }: { view?: ReportView }) {
         (actor.applicationLevels[`report-${item}`] || 0) >= 1),
   );
   const show = (item: ReportView) => views.includes(item);
-  const r = useResource<Row>(
+  const r = useResource<Row & ReportContract>(
     views.length ? `/staff/reports?${new URLSearchParams(period)}` : null,
   );
   const data = r.data;
@@ -142,17 +143,40 @@ export function Reports({ view }: { view?: ReportView }) {
     typeof data?.cancelledAppointments === "number"
       ? data.appointmentCount - data.cancelledAppointments
       : 0;
-  const rate =
-    eligible > 0 && typeof data?.noShows === "number"
+  const rate = data?.metricResults?.noShowRate
+    ? typeof data.metricResults.noShowRate.value === "number"
+      ? new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", {
+          style: "percent",
+          maximumFractionDigits: 1,
+        }).format(data.metricResults.noShowRate.value)
+      : text("غير متاح", "N/A")
+    : eligible > 0 && typeof data?.noShows === "number"
       ? new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", {
           style: "percent",
           maximumFractionDigits: 1,
         }).format(data.noShows / eligible)
       : "—";
+  const provenance = (id: string) => {
+    const metric = data?.metricResults?.[id];
+    return metric
+      ? text(
+          `المقام: ${metric.denominator === null ? "—" : number(metric.denominator)} · العينة: ${number(metric.sampleCount)} · غير محسوم: ${number(metric.unknownCount)} · مستبعد: ${number(metric.excludedCount)}`,
+          `Denominator: ${metric.denominator === null ? "—" : number(metric.denominator)} · Sample: ${number(metric.sampleCount)} · Unresolved: ${number(metric.unknownCount)} · Excluded: ${number(metric.excludedCount)}`,
+        )
+      : undefined;
+  };
   const waitAvailable =
     typeof queue.waitSampleCount === "number"
       ? queue.waitSampleCount > 0
       : typeof queue.averageWaitMinutes === "number";
+  const waitingMetric = (key: "averageWaitMinutes" | "p95WaitMinutes") => {
+    const metric = data?.metricResults?.[`queue.${key}`];
+    if (metric)
+      return metric.value === null
+        ? text("غير متاح", "N/A")
+        : number(metric.value, 1);
+    return waitAvailable ? number(queue[key], 1) : "—";
+  };
   const dose = (row: Row) =>
     typeof row.doseAmount === "number" && Number.isFinite(row.doseAmount)
       ? `${row.doseAmount}${row.doseUnit ? ` ${row.doseUnit}` : ""}`
@@ -270,6 +294,8 @@ export function Reports({ view }: { view?: ReportView }) {
             <small className="muted">
               {text("آخر تحديث: ", "Updated: ")}
               {fileDateTime(data.asOf, lang)}
+              {data.metadata &&
+                ` · ${data.metadata.timezone} · ${text("لقطة", "Snapshot")} ${data.metadata.sourceEventSequence}`}
             </small>
           )}
           <button
@@ -340,10 +366,19 @@ export function Reports({ view }: { view?: ReportView }) {
                     id="noShowRate"
                     label={text("نسبة عدم الحضور", "No-show rate")}
                     value={rate}
-                    help={text(
-                      "من الحجوزات غير الملغاة",
-                      "Of non-cancelled bookings",
-                    )}
+                    help={
+                      text(
+                        data?.metricResults
+                          ? "من الحجوزات ذات النتيجة المحسومة"
+                          : "من الحجوزات غير الملغاة",
+                        data?.metricResults
+                          ? "Of bookings with resolved outcomes"
+                          : "Of non-cancelled bookings",
+                      ) +
+                      (provenance("noShowRate")
+                        ? ` · ${provenance("noShowRate")}`
+                        : "")
+                    }
                   />
                   <ReportMetric
                     id="newPatients"
@@ -436,10 +471,9 @@ export function Reports({ view }: { view?: ReportView }) {
                   <ReportMetric
                     id="averageWaitMinutes"
                     label={text("متوسط الانتظار", "Average wait")}
-                    value={
-                      waitAvailable ? number(queue.averageWaitMinutes, 1) : "—"
-                    }
+                    value={waitingMetric("averageWaitMinutes")}
                     unit={text("دقيقة", "min")}
+                    help={provenance("queue.averageWaitMinutes")}
                   />
                   <ReportMetric
                     id="p95WaitMinutes"
@@ -447,14 +481,17 @@ export function Reports({ view }: { view?: ReportView }) {
                       "انتظار 95% من الحالات",
                       "95th percentile wait",
                     )}
-                    value={
-                      waitAvailable ? number(queue.p95WaitMinutes, 1) : "—"
-                    }
+                    value={waitingMetric("p95WaitMinutes")}
                     unit={text("دقيقة", "min")}
-                    help={text(
-                      "95% من العينات لا تتجاوز هذا الوقت",
-                      "95% of samples are at or below this duration",
-                    )}
+                    help={
+                      text(
+                        "95% من العينات لا تتجاوز هذا الوقت",
+                        "95% of samples are at or below this duration",
+                      ) +
+                      (provenance("queue.p95WaitMinutes")
+                        ? ` · ${provenance("queue.p95WaitMinutes")}`
+                        : "")
+                    }
                   />
                   <ReportMetric
                     id="roomMinutes"
@@ -696,6 +733,7 @@ export function Reports({ view }: { view?: ReportView }) {
               onChange={(event) => setFormat(event.target.value)}
             >
               <option value="xlsx">Excel (XLSX)</option>
+              <option value="csv">CSV (UTF-8)</option>
               <option value="pdf">PDF</option>
               <option value="docx">Word (DOCX)</option>
             </select>

@@ -1,4 +1,9 @@
 import { withDataLoading } from "./data-loading";
+import {
+  parseApiEnvelope,
+  type ApiCommandContract,
+  type CommandOutcome,
+} from "./api-contract";
 export type Row = Record<string, any>;
 export type Actor = {
   id: string;
@@ -47,6 +52,16 @@ export function setLanguage(value: string) {
 export function setCSRF(value: string) {
   csrf = value;
 }
+/** Attempts belong to this authenticated session, never a replacement account. */
+export function apiSessionIdentity() {
+  return csrf;
+}
+export function apiApplicationScope() {
+  return applicationScope;
+}
+export function apiLanguage() {
+  return language;
+}
 export class ApiError extends Error {
   constructor(
     public code: string,
@@ -54,6 +69,7 @@ export class ApiError extends Error {
     public requestId?: string,
     public httpStatus?: number,
     public details?: Row,
+    public outcome?: CommandOutcome,
   ) {
     // Keep diagnostics structured; user-facing messages contain only their text.
     super(message);
@@ -69,21 +85,35 @@ export async function api<T = any>(
     signal?: AbortSignal;
     background?: boolean;
     applicationScope?: string | null;
+    /** Internal immutable command snapshot; never stringify a retry again. */
+    serializedBody?: string;
   },
 ): Promise<T> {
   const scopeHeaders = applicationScopeHeaders(
     path,
     requestOptions?.applicationScope,
   );
+  const mutation = method !== "GET" && method !== "HEAD";
+  const domainMutation =
+    mutation && !/^\/(?:staff|guardian)\/auth(?:\/|$)/.test(path);
+  const serializedBody =
+    requestOptions?.serializedBody ??
+    (body === undefined
+      ? undefined
+      : body instanceof FormData
+        ? body
+        : JSON.stringify(body));
+  const headers = new Headers({
+    "Accept-Language": language,
+    ...scopeHeaders,
+    ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...(mutation ? { "X-CSRF-Token": csrf } : {}),
+    ...extraHeaders,
+  });
+  if (mutation && !headers.has("Idempotency-Key"))
+    headers.set("Idempotency-Key", crypto.randomUUID());
   const load = async () => {
-    if (!navigator.onLine)
-      throw new ApiError(
-        "disconnected",
-        language === "ar"
-          ? "الخادم غير متصل. لا يمكن حفظ التغييرات."
-          : "Disconnected. Changes cannot be saved.",
-      );
-    const mutation = method !== "GET";
+    // Browser link hints do not establish reachability of a local clinic.
     let response: Response;
     try {
       response = await fetch("/api/v1" + path, {
@@ -91,51 +121,69 @@ export async function api<T = any>(
         signal: requestOptions?.signal,
         credentials: "include",
         cache: "no-store",
-        headers: {
-          "Accept-Language": language,
-          ...scopeHeaders,
-          ...(body instanceof FormData
-            ? {}
-            : { "Content-Type": "application/json" }),
-          ...(mutation
-            ? { "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() }
-            : {}),
-          ...extraHeaders,
-        },
-        body:
-          body === undefined
-            ? undefined
-            : body instanceof FormData
-              ? body
-              : JSON.stringify(body),
+        headers,
+        body: serializedBody,
       });
       window.dispatchEvent(
         new CustomEvent("praxisrx-connection", { detail: true }),
       );
     } catch (error) {
-      if (
+      const interrupted =
         requestOptions?.signal?.aborted ||
-        (error instanceof DOMException && error.name === "AbortError")
+        (error instanceof DOMException && error.name === "AbortError");
+      if (
+        !mutation &&
+        (requestOptions?.signal?.aborted ||
+          (error instanceof DOMException && error.name === "AbortError"))
       )
         throw error;
-      window.dispatchEvent(
-        new CustomEvent("praxisrx-connection", { detail: false }),
-      );
+      if (
+        !requestOptions?.signal?.aborted &&
+        !(error instanceof DOMException && error.name === "AbortError")
+      )
+        window.dispatchEvent(
+          new CustomEvent("praxisrx-connection", { detail: false }),
+        );
       throw new ApiError(
-        "disconnected",
+        interrupted ? "request_unconfirmed" : "disconnected",
         language === "ar"
-          ? mutation
-            ? "انقطع الاتصال ولم يمكن تأكيد نتيجة الطلب. راجع السجل بعد عودة الاتصال قبل إعادة المحاولة. الحفظ معطل الآن."
-            : "تعذر الوصول إلى خادم العيادة. الحفظ معطل حتى عودة الاتصال."
-          : mutation
-            ? "Connection lost; the request outcome could not be confirmed. Check the current record after reconnecting before retrying. Saving is disabled now."
-            : "Cannot reach the clinic server. Saving is disabled until reconnected.",
+          ? interrupted
+            ? "توقف انتظار الرد؛ نتيجة الطلب غير مؤكدة. احتفظ بالمسودة وراجع السجل قبل إعادة المحاولة."
+            : mutation
+              ? "انقطع الاتصال ولم يمكن تأكيد نتيجة الطلب. راجع السجل بعد عودة الاتصال قبل إعادة المحاولة. الحفظ معطل الآن."
+              : "تعذر الوصول إلى خادم العيادة. الحفظ معطل حتى عودة الاتصال."
+          : interrupted
+            ? "Waiting for the reply was interrupted; the outcome is unconfirmed. Keep the draft and review the record before retrying."
+            : mutation
+              ? "Connection lost; the request outcome could not be confirmed. Check the current record after reconnecting before retrying. Saving is disabled now."
+              : "Cannot reach the clinic server. Saving is disabled until reconnected.",
+        undefined,
+        undefined,
+        undefined,
+        mutation ? "uncertain" : undefined,
       );
     }
     observeResponse?.(response);
-    const result = await response.json().catch(() => ({
-      error: { code: "invalid_response", message: `HTTP ${response.status}` },
-    }));
+    const result = parseApiEnvelope(await response.json().catch(() => null));
+    if (!result)
+      throw new ApiError(
+        "invalid_response",
+        language === "ar"
+          ? mutation
+            ? "تعذر تأكيد نتيجة الطلب من رد الخادم. احتفظ بالمدخلات وراجع السجل قبل بدء طلب جديد."
+            : "رد الخادم غير متوافق. أعد تحميل البيانات؛ لا تعتبرها فارغة."
+          : mutation
+            ? "The server reply could not confirm the outcome. Keep your inputs and review the record before starting a new command."
+            : "The server response is incompatible. Reload the data; it must not be treated as empty.",
+        response.headers.get("X-Request-ID") || undefined,
+        response.status,
+        undefined,
+        mutation
+          ? response.status >= 400 && response.status < 500
+            ? "rejected"
+            : "uncertain"
+          : undefined,
+      );
     if (!response.ok || result.error) {
       if (result.error?.code === "guardian_portal_disabled")
         window.dispatchEvent(
@@ -155,15 +203,63 @@ export async function api<T = any>(
         );
       throw new ApiError(
         result.error?.code || "request_failed",
-        result.error?.message || "Request failed",
+        (result.error?.message || "Request failed") +
+          (response.status === 409 &&
+          ![
+            "patient_booking_pending",
+            "patient_booking_same_day",
+            "registration_action_disabled",
+            "booking_disabled",
+            "direct_registration_disabled",
+            "booking_date_policy",
+            "patient_open_visit",
+            "patient_registered_same_day",
+          ].includes(result.error?.code || "")
+            ? language === "ar"
+              ? " احتفظ بمدخلاتك وقارن السجل الحالي ونسخته قبل حفظ قرارك من جديد."
+              : " Keep your inputs and compare the current record and version before explicitly submitting your decision again."
+            : domainMutation && response.status >= 500
+              ? language === "ar"
+                ? " نتيجة الطلب غير مؤكدة؛ احتفظ بالمدخلات وراجع السجل قبل بدء طلب جديد."
+                : " The command outcome is unconfirmed; keep your inputs and review the record before starting a new command."
+              : ""),
         result.error?.requestId,
         response.status,
         result.error?.details,
+        mutation
+          ? response.status >= 400 && response.status < 500
+            ? "rejected"
+            : "uncertain"
+          : undefined,
       );
     }
-    return result.data;
+    return result.data as T;
   };
   return requestOptions?.background ? load() : withDataLoading(load);
+}
+export async function contractCommand<Request, Result>(
+  contract: ApiCommandContract<Request, Result>,
+  request: NoInfer<Request>,
+): Promise<Result> {
+  const data = await api<unknown>(
+    contract.path,
+    contract.method,
+    contract.encode(request),
+  );
+  try {
+    return contract.decode(data);
+  } catch {
+    throw new ApiError(
+      "invalid_response",
+      language === "ar"
+        ? "تعذر تأكيد عقد استجابة الطلب. احتفظ بالمدخلات وراجع السجل."
+        : "The command response did not match its contract. Keep your inputs and review the record.",
+      undefined,
+      undefined,
+      undefined,
+      "uncertain",
+    );
+  }
 }
 // Background reads retain the same connection, authorization and error handling.
 export function backgroundRead<T = any>(path: string): Promise<T> {

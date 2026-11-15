@@ -26,6 +26,22 @@
   box-shadow: none;
 }
 
+/* Reserve the width of the longest state label ("غير فعّال" / "Disabled") so a
+   toggle keeps exactly the same size when it is switched on or off. The ghost
+   is generated content, so it stays out of the visible text and the accessible
+   name. */
+.system-toggle-state {
+  display: inline-grid;
+}
+.system-toggle-state::after {
+  content: attr(data-ghost);
+  grid-row: 2;
+  grid-column: 1;
+  visibility: hidden;
+  block-size: 0;
+  overflow: hidden;
+}
+
 :is(label, button).system-toggle:has(> input:checked),
 button.system-toggle[aria-checked="true"] {
   border-color: var(--teal);

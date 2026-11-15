@@ -304,11 +304,18 @@ for (const { lang, width, theme } of [
     await serveRegistrationBuild(page);
     const build =
       process.env.PRAXISRX_E2E_BUILD_DIR || resolve(process.cwd(), "dist");
-    const stylesheet = readdirSync(resolve(build, "assets")).find((name) =>
-      name.endsWith(".css"),
-    )!;
+    // Vite emits one stylesheet per lazy chunk; load all of them so the shared
+    // comparison styles are present regardless of directory iteration order.
+    const stylesheets = readdirSync(resolve(build, "assets"))
+      .filter((name) => name.endsWith(".css"))
+      .sort(
+        (a, b) =>
+          Number(b.startsWith("index-")) - Number(a.startsWith("index-")),
+      );
     await page.addStyleTag({
-      content: readFileSync(resolve(build, "assets", stylesheet), "utf8"),
+      content: stylesheets
+        .map((name) => readFileSync(resolve(build, "assets", name), "utf8"))
+        .join("\n"),
     });
     await page.addStyleTag({
       content:
@@ -367,15 +374,16 @@ for (const { lang, width, theme } of [
       "dir",
       lang === "ar" ? "rtl" : "ltr",
     );
-    await expect(tooltip.locator("time")).toHaveAttribute(
-      "datetime",
-      "2026-10-26T06:40:00Z",
+    await expect(tooltip.locator(".comparison-visit-date")).toHaveText(
+      lang === "ar" ? "2026/10/26" : "26/10/2026",
     );
-    await expect(tooltip.locator('time bdi[dir="ltr"]').first()).toHaveText(
-      "26/10/2026",
+    await expect(tooltip.locator(".comparison-visit-date")).toHaveCSS(
+      "justify-self",
+      "start",
     );
-    await expect(tooltip.locator("time")).toContainText(
-      lang === "ar" ? "09:40 ص" : "09:40",
+    await expect(tooltip.locator("time")).toHaveCount(0);
+    await expect(tooltip).not.toContainText(
+      lang === "ar" ? "الحضور:" : "Arrival:",
     );
     await expect(chart.locator("circle title")).toHaveCount(0);
     await expect(
@@ -437,7 +445,7 @@ for (const { lang, width, theme } of [
     expect(f.writes).toEqual([]);
   });
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} comparison labels use the booked visit day and keep actual attendance separate`, async ({
+  test(`${lang} comparison labels use the booked visit day rather than the attendance timestamp`, async ({
     page,
   }) => {
     const arrivedAt = "2026-11-02T00:15:00+02:00";
@@ -463,16 +471,18 @@ for (const lang of ["ar", "en"] as const)
       page.locator(
         '.measurement-comparison-grid tr[data-visit-id="booked"] th button',
       ),
-    ).toHaveText("01/11/2026");
+    ).toHaveText(lang === "ar" ? "2026/11/01" : "01/11/2026");
     const point = page.locator(".measurement-comparison-chart circle").last();
-    await expect(point).toHaveAttribute("aria-label", /01\/11\/2026/);
+    await expect(point).toHaveAttribute(
+      "aria-label",
+      lang === "ar" ? /2026\/11\/01/ : /01\/11\/2026/,
+    );
     await point.focus();
     const hint = page.getByRole("tooltip");
     await expect(hint.locator(".comparison-visit-date")).toHaveText(
-      "01/11/2026",
+      lang === "ar" ? "2026/11/01" : "01/11/2026",
     );
-    await expect(hint.locator("time")).toHaveAttribute("datetime", arrivedAt);
-    await expect(hint).toContainText(lang === "ar" ? "الحضور:" : "Arrival:");
+    await expect(hint).toBeVisible();
     expect(f.writes).toEqual([]);
   });
 
@@ -638,6 +648,61 @@ test("switching visits for the same patient keeps the drawer open on the display
     "true",
   );
 });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} chart connects saved measurements across missing visits without inventing points`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({
+      width: lang === "ar" ? 1440 : 390,
+      height: 900,
+    });
+    const f = await fixture(page, {
+      lang,
+      visits: [
+        {
+          id: "v1",
+          arrivedAt: "2026-10-01T10:00:00Z",
+          observations: { weight: { value: 0, unit: "kg" } },
+        },
+        { id: "v2", arrivedAt: "2026-10-02T10:00:00Z", observations: {} },
+        { id: "v3", arrivedAt: "2026-10-03T10:00:00Z", observations: {} },
+        {
+          id: "v4",
+          arrivedAt: "2026-10-04T10:00:00Z",
+          observations: { weight: { value: 8, unit: "kg" } },
+        },
+        {
+          id: "v5",
+          arrivedAt: "2026-10-05T10:00:00Z",
+          observations: { weight: { value: 3000, unit: "g" } },
+        },
+        {
+          id: "v6",
+          arrivedAt: "2026-10-06T10:00:00Z",
+          observations: { weight: { value: 10, unit: "kg" } },
+        },
+      ],
+    });
+    await page
+      .getByRole("button", {
+        name: lang === "ar" ? "مقارنة القياسات" : "Compare measurements",
+        exact: true,
+      })
+      .click();
+    const chart = page.locator(".measurement-comparison-chart");
+    await expect(chart.locator("circle")).toHaveCount(3);
+    const path = await chart.locator(".comparison-line").getAttribute("d");
+    expect(path?.match(/[ML]/g)).toEqual(["M", "L", "L"]);
+    await expect(page.locator('tr[data-visit-id="v2"]')).toContainText("—");
+    await page
+      .getByLabel(lang === "ar" ? "وحدة القياس" : "Measurement unit", {
+        exact: true,
+      })
+      .selectOption("g");
+    await expect(chart.locator("circle")).toHaveCount(1);
+    expect(f.writes).toEqual([]);
+  });
 
 test("unit selection isolates points and chart selection reveals the matching table page", async ({
   page,

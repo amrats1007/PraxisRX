@@ -26,6 +26,15 @@ export async function inspectBuild(directory) {
     await readFile(resolve(directory, ".vite/manifest.json"), "utf8"),
   );
   const initial = initialFiles(manifest);
+  const documentFontFiles = new Set(
+    Object.entries(manifest)
+      .filter(
+        ([source]) =>
+          source.startsWith("src/assets/document-fonts/") &&
+          source.endsWith(".woff2"),
+      )
+      .map(([, chunk]) => chunk.file),
+  );
   const assets = [];
   for (const name of await readdir(resolve(directory, "assets"))) {
     if (!/\.(?:js|css|woff2?|ttf)$/.test(name)) continue;
@@ -43,6 +52,8 @@ export async function inspectBuild(directory) {
   const js = assets.filter((a) => a.file.endsWith(".js"));
   const css = assets.filter((a) => a.file.endsWith(".css"));
   const fonts = assets.filter((a) => /\.(?:woff2?|ttf)$/.test(a.file));
+  const documentFonts = fonts.filter((a) => documentFontFiles.has(a.file));
+  const interfaceFonts = fonts.filter((a) => !documentFontFiles.has(a.file));
   const catalogue = JSON.parse(
     await readFile(resolve(directory, "shell-assets.json"), "utf8").catch(
       () => "[]",
@@ -73,6 +84,10 @@ export async function inspectBuild(directory) {
       allJavaScriptGzipBytes: sum(js, "gzipBytes"),
       fontBytes: sum(fonts, "bytes"),
       fontFiles: fonts.length,
+      interfaceFontBytes: sum(interfaceFonts, "bytes"),
+      interfaceFontFiles: interfaceFonts.length,
+      documentFontBytes: sum(documentFonts, "bytes"),
+      documentFontFiles: documentFonts.length,
     },
     assets,
     catalogueProblems,

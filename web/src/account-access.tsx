@@ -141,12 +141,14 @@ function InheritedRoleAccess({
   applications,
   roles,
   showSummary = true,
+  toolbarTarget,
 }: {
   workspace: string;
   account?: Row;
   applications: ApplicationDefinition[];
   roles: AccountRole[];
   showSummary?: boolean;
+  toolbarTarget?: HTMLDivElement | null;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -208,6 +210,7 @@ function InheritedRoleAccess({
             guardian={(role.baseRole || workspace) === "guardian"}
             showCaption={false}
             disabled
+            toolbarTarget={toolbarTarget}
           />
         </div>
       ) : levels && applications.length ? (
@@ -260,6 +263,8 @@ export function AccountAccess({
   const [selected, setSelected] = useState<Row | null>(null);
   const [temporary, setTemporary] = useState("");
   const [newActionsTarget, setNewActionsTarget] =
+    useState<HTMLDivElement | null>(null);
+  const [newPermissionToolbar, setNewPermissionToolbar] =
     useState<HTMLDivElement | null>(null);
   const [newRole, setNewRole] = useState<WorkspaceRole>(
     creationGroup === "administrators" ? "admin" : "assistant",
@@ -545,11 +550,18 @@ export function AccountAccess({
               title={
                 ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
               }
+              actions={
+                <div
+                  className="account-role-access-toolbar"
+                  ref={setNewPermissionToolbar}
+                />
+              }
             >
               <InheritedRoleAccess
                 workspace={newRoleId}
                 applications={applications.data || []}
                 roles={roles.data || []}
+                toolbarTarget={newPermissionToolbar}
               />
             </AdministrationSection>
             <div
@@ -612,6 +624,8 @@ function AccountDetails({
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
+  const [permissionToolbar, setPermissionToolbar] =
+    useState<HTMLDivElement | null>(null);
   const lock = useDataLock({
     applicationId: app,
     resourceType: "user",
@@ -762,6 +776,12 @@ function AccountDetails({
       <AdministrationSection
         className="wide administration-settings-group account-role-access"
         title={ar ? "الدور ومستويات التطبيقات" : "Role and application levels"}
+        actions={
+          <div
+            className="account-role-access-toolbar"
+            ref={setPermissionToolbar}
+          />
+        }
       >
         <InheritedRoleAccess
           workspace={workspace || accountRole(selected)}
@@ -769,6 +789,7 @@ function AccountDetails({
           applications={applications}
           roles={roles}
           showSummary={false}
+          toolbarTarget={permissionToolbar}
         />
       </AdministrationSection>
       <div className="account-access-actions" ref={setActionsTarget} />

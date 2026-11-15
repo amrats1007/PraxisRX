@@ -33,7 +33,7 @@ function Assert-PeArchitecture([string]$Path, [string]$Architecture) {
 Push-Location $projectRoot
 try {
     $env:GOTOOLCHAIN='local'; $env:CGO_ENABLED='0'; $env:GOOS='windows'
-    if ((& go version) -notmatch 'go1\.27\.1 ') { throw 'Use the pinned Go 1.27.1 toolchain' }
+    if ((& go version) -notmatch 'go1\.27\.4 ') { throw 'Use the pinned Go 1.27.4 toolchain' }
     [void][IO.Directory]::CreateDirectory($outputPath)
     & (Join-Path $projectRoot 'tools\generate-notices.ps1')
     Push-Location web

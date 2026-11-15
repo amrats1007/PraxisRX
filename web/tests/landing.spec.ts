@@ -611,7 +611,7 @@ test("dark homepage retains the framed PraxisRX mark and the clinic fallback", a
   ).toBeVisible();
   await expect(page.locator(".public-header .brand-symbol")).toHaveAttribute(
     "src",
-    "/brand/praxisrx-symbol-dark.png",
+    /^data:image\/png;base64,/,
   );
   await expect(page.locator(".landing-clinic-mark svg")).toBeVisible();
   if (testInfo.project.name === "chromium") {

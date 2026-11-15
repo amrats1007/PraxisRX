@@ -83,10 +83,12 @@ export function PageHeading({
             <button
               type="button"
               className="page-heading-home"
+              aria-label={home.label}
+              data-tooltip={home.label}
               onClick={home.onClick}
             >
               <Back size={20} aria-hidden="true" />
-              {home.label}
+              <span className="page-heading-home-label">{home.label}</span>
             </button>
           )}
         </div>
@@ -97,6 +99,10 @@ export function PageHeading({
 
 export function workspacePageDescription(page: string, lang: "ar" | "en") {
   const descriptions: Record<string, [string, string]> = {
+    administration: [
+      "أدر تطبيقات العيادة وإعداداتها وصلاحيات الفريق من مكان واحد.",
+      "Manage clinic applications, settings and team permissions in one place.",
+    ],
     notifications: [
       "أدر قنوات الإشعارات والمستلمين والاستثناءات وراجع قرارات التسليم.",
       "Manage notification channels, recipients and exceptions, and review delivery decisions.",

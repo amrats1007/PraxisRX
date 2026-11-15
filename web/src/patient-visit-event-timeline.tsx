@@ -508,6 +508,7 @@ function EventClinicalRecord({
               patientId={record.data.patientId || patientId}
               recordId={record.data.id}
               readOnly
+              hideWhenEmpty
             />
           </div>
         )}

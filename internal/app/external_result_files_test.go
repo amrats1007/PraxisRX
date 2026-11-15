@@ -40,7 +40,7 @@ func TestExternalResultDirectFilesAreSavedImmediatelyAndRetainBindingGuards(t *t
 }
 func TestExternalResultCannotLeakThroughHistoricalPaymentProof(t *testing.T) {
 	a, doctor, _ := fileFixture(t)
-	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
+	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"Report result"}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
 	upload := filePNG(t, a, doctor, "upload", map[string]string{"externalResultId": ext})
@@ -106,7 +106,7 @@ func TestExternalResultPDFHistoryAndExactBindings(t *testing.T) {
 }
 func TestExternalResultEventsAndDownloadsUseCurrentAuthority(t *testing.T) {
 	a, doctor, guardian := fileFixture(t)
-	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
+	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"Report result"}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
 	g := core.Actor{ID: "guardian", Portal: "guardian"}
@@ -119,7 +119,7 @@ func TestExternalResultEventsAndDownloadsUseCurrentAuthority(t *testing.T) {
 	if err != nil || len(events) != 1 || events[0].Action != "external.visibility.changed" || events[0].Resource != "child" {
 		t.Fatal("capture signal", events, err)
 	}
-	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":1,"result":{},"reason":"correction"}`)
+	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":1,"result":{"text":"Report result"},"reason":"correction"}`)
 	fileStatus(t, out, 200)
 	child := fileData(t, out)["id"].(string)
 	events, _, err = a.eventList(t.Context(), g, 0)
@@ -141,7 +141,7 @@ func TestExternalResultEventsAndDownloadsUseCurrentAuthority(t *testing.T) {
 
 func TestExternalResultPrintReplayAndHistoricalRestrictionInvalidation(t *testing.T) {
 	a, doctor, guardian := fileFixture(t)
-	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
+	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"Report result"}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
 	rec := fileData(t, out)["recordId"].(string)
@@ -151,7 +151,7 @@ func TestExternalResultPrintReplayAndHistoricalRestrictionInvalidation(t *testin
 	execFixture(t, a, "UPDATE records SET kind='note' WHERE id=?", rec)
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/records/"+rec+"/print", "print", `{"templateId":"external-template","version":1}`), 404)
 	execFixture(t, a, "UPDATE records SET kind='external_test_result' WHERE id=?", rec)
-	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":1,"result":{},"reason":"correction"}`)
+	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":1,"result":{"text":"Report result"},"reason":"correction"}`)
 	fileStatus(t, out, 200)
 	childRecord := fileData(t, out)["recordId"].(string)
 	seedLegacyPrivateRecord(t, a, childRecord, "private")
@@ -171,7 +171,7 @@ func TestExternalResultHistoricalFinancialProofCannotBeReused(t *testing.T) {
 	id := fileData(t, upload)["id"].(string)
 	execFixture(t, a, "UPDATE attachments SET uploaded_by='guardian' WHERE id=?", id)
 	seedHistoricalTransferProof(t, a, id)
-	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{}}`)
+	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "capture", `{"patientId":"child","name":"CBC","category":"lab","result":{"text":"Report result"}}`)
 	fileStatus(t, out, 200)
 	ext := fileData(t, out)["id"].(string)
 	// Production rejects reused proofs even if a legacy/corrupt linkage is seeded.

@@ -1,6 +1,7 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { toggleStateText } from "./toggle-state-text";
+import { ToggleState } from "./toggle-state";
 import { useApplicationOperation } from "./application-access";
 import { useState } from "react";
 import { api, type Row, list } from "./api";
@@ -439,7 +440,7 @@ export function MasterDataSettings({
                         update(index, "enabled", event.target.checked)
                       }
                     />
-                    {toggleStateText(lang === "ar", !!item.enabled)}
+                    <ToggleState ar={lang === "ar"} enabled={!!item.enabled} />
                   </label>
                   <button
                     data-action="delete"

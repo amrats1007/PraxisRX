@@ -268,7 +268,6 @@ function PersonalDetails({
         editFirst
         reset={false}
         disabled={!writable}
-        submitLabel={ar ? "حفظ التعديلات" : "Save changes"}
         onCancel={() => {
           setNameAr(baseline.nameAr);
           setNameEn(baseline.nameEn);

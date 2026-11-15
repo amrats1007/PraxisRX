@@ -717,9 +717,9 @@ test("saved test attachments can be removed only during editing and cancellation
   await saved.getByRole("button", { name: "Edit", exact: true }).click();
   await remove.click();
   await saved.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(
-    saved.locator(".clinical-saved-test-attachments"),
-  ).not.toContainText("saved-report.png");
+  await expect(saved.locator(".clinical-saved-test-attachments")).toHaveCount(
+    0,
+  );
   await expect(
     saved.getByRole("button", { name: "Edit", exact: true }),
   ).toBeVisible();
@@ -775,6 +775,37 @@ test("report-only result deletion can retry a text save without requiring new te
     result: { text: "" },
     resultVisitId: "current",
   });
+});
+
+test("a text-only requested test result hides the empty attachments field", async ({
+  page,
+}) => {
+  await fixture(page, "en");
+  const group = page.locator('[data-result-visit-id="recent"]');
+  await group.locator("summary").click();
+  const saved = group.locator('[data-order-id="saved"]');
+  await expect(saved.locator(".clinical-ordered-test-preview")).toContainText(
+    "Recorded result",
+  );
+  await expect(saved.locator(".clinical-saved-test-attachments")).toHaveCount(
+    0,
+  );
+});
+
+test("an attachment-only requested test result hides the empty result field", async ({
+  page,
+}) => {
+  await fixture(page, "en", false, false, undefined, {
+    savedAttachments: true,
+    emptySavedResult: true,
+  });
+  const group = page.locator('[data-result-visit-id="recent"]');
+  await group.locator("summary").click();
+  const saved = group.locator('[data-order-id="saved"]');
+  await expect(saved.locator(".clinical-ordered-test-preview")).toHaveCount(0);
+  await expect(saved.locator(".clinical-saved-test-attachments")).toContainText(
+    "saved-report.png",
+  );
 });
 
 test("read only clinicians can expand visit results without editing controls", async ({

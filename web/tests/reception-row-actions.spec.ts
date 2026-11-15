@@ -404,10 +404,10 @@ for (const lang of ["ar", "en"] as const) {
         for (const label of lang === "ar"
           ? [
               "الشكوى الرئيسية",
-              "الوزن · kg",
-              "الطول · cm",
-              "درجة الحرارة · °C",
-              "النبض · bpm",
+              "الوزن · كيلوجرام",
+              "الطول · سنتيمتر",
+              "درجة الحرارة · درجة مئوية",
+              "النبض · نبضة/دقيقة",
               "وضع قياس الطول",
             ]
           : [
@@ -995,7 +995,7 @@ test("focused measurements remain open while saving and after a rejected save", 
   await dialog
     .getByLabel("الشكوى الرئيسية", { exact: true })
     .fill("شكوى اختبار");
-  await dialog.getByLabel("الوزن · kg", { exact: true }).fill("18.5");
+  await dialog.getByLabel("الوزن · كيلوجرام", { exact: true }).fill("18.5");
   const save = dialog.getByRole("button", { name: "حفظ", exact: true });
   await save.click();
   await expect.poll(() => !!finish).toBe(true);
@@ -1005,9 +1005,9 @@ test("focused measurements remain open while saving and after a rejected save", 
   await expect(dialog.getByRole("alert")).toHaveText(
     "تعذر حفظ بيانات الاختبار",
   );
-  await expect(dialog.getByLabel("الوزن · kg", { exact: true })).toHaveValue(
-    "18.5",
-  );
+  await expect(
+    dialog.getByLabel("الوزن · كيلوجرام", { exact: true }),
+  ).toHaveValue("18.5");
   await expect(save).toBeEnabled();
   finish = undefined;
   await save.click();
@@ -1021,9 +1021,9 @@ test("focused measurements remain open while saving and after a rejected save", 
   await expect(
     dialog.getByLabel("الشكوى الرئيسية", { exact: true }),
   ).toHaveValue("شكوى اختبار");
-  await expect(dialog.getByLabel("الوزن · kg", { exact: true })).toHaveValue(
-    "18.5",
-  );
+  await expect(
+    dialog.getByLabel("الوزن · كيلوجرام", { exact: true }),
+  ).toHaveValue("18.5");
 });
 
 test("previous waiting patients retain row actions while expected and completed rows do not", async ({

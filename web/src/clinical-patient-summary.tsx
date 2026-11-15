@@ -33,6 +33,7 @@ export function EmptyClinicalPatientSummary() {
     title: string,
     Icon: typeof FileText,
     history = false,
+    iconSize = 18,
   ) => (
     <section className={className} aria-label={title}>
       {history ? (
@@ -44,7 +45,7 @@ export function EmptyClinicalPatientSummary() {
         </header>
       ) : (
         <strong>
-          <Icon size={18} aria-hidden="true" />
+          <Icon size={iconSize} aria-hidden="true" />
           {title}
         </strong>
       )}
@@ -80,11 +81,15 @@ export function EmptyClinicalPatientSummary() {
           "clinical-intake-summary-card clinical-encounter-summary-card clinical-diagnosis-summary",
           ar ? "التشخيص" : "Diagnosis",
           ClipboardList,
+          false,
+          16,
         )}
         {card(
           "clinical-intake-summary-card clinical-encounter-summary-card clinical-plan-summary",
           ar ? "خطة العلاج" : "Treatment plan",
           FilePenLine,
+          false,
+          16,
         )}
       </div>
       <div className="clinical-history-summary-row clinical-intake-summary-row">
@@ -92,11 +97,15 @@ export function EmptyClinicalPatientSummary() {
           "clinical-complaint clinical-intake-summary-card",
           ar ? "الشكوى الرئيسية" : "Chief complaint",
           FileText,
+          false,
+          16,
         )}
         {card(
           "clinical-measurements clinical-intake-summary-card",
           ar ? "القياسات" : "Measurements",
           Ruler,
+          false,
+          16,
         )}
       </div>
       <div className="clinical-overview-history-grid">

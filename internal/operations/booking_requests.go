@@ -10,6 +10,7 @@ import (
 
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/holidays"
+	"github.com/misktech/praxisrx/internal/workday"
 )
 
 type BookingRequest struct {
@@ -336,6 +337,16 @@ func (s *Service) createBookingRequest(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		policy, err := registrationPolicy(r.Context(), tx)
+		if err != nil {
+			return nil, err
+		}
+		if policy.DisableGuardianRequests {
+			return nil, core.E("registration_action_disabled", 409)
+		}
+		if err = s.requireReservationPolicy(r.Context(), tx, appointmentInput{PatientID: in.PatientID, Priority: in.Priority, ChiefComplaint: &in.ChiefComplaint}, start.In(workday.Location()).Format("2006-01-02"), false); err != nil {
+			return nil, err
+		}
 		id := core.ID()
 		stamp := s.now()
 		_, err = tx.ExecContext(r.Context(), `INSERT INTO booking_requests(id,patient_id,guardian_id,start_at,visit_type,priority,chief_complaint,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, in.PatientID, actor.ID, core.Time(start), in.VisitType, in.Priority, in.ChiefComplaint, in.Notes, stamp, stamp)
@@ -396,7 +407,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					start = in.StartAt
 				}
 				origin := core.Actor{ID: request.GuardianID, Portal: "guardian"}
-				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, DoctorNote: in.DoctorNote, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval})
+				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, DoctorNote: in.DoctorNote, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval, PolicyComplaint: &request.ChiefComplaint})
 				if reserveErr != nil {
 					return nil, reserveErr
 				}

@@ -1,0 +1,55 @@
+.draft-recovery-trigger {
+  position: relative;
+}
+.draft-recovery-trigger-count {
+  position: absolute;
+  inset-block-start: -0.3rem;
+  inset-inline-end: -0.3rem;
+  min-width: 1.1rem;
+  padding: 0 0.2rem;
+  border-radius: 1rem;
+  background: #f6c453;
+  color: #142f44;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  text-align: center;
+  pointer-events: none;
+}
+.draft-recovery-notice,
+.draft-conflict {
+  padding: 1rem;
+  margin: 0.75rem;
+  border: 1px solid var(--border, #a1a1aa);
+  border-inline-start: 4px solid #b7791f;
+  border-radius: 0.65rem;
+  background: var(--surface, #fff);
+  color: var(--text, #18181b);
+}
+.draft-recovery-notice p,
+.draft-conflict p {
+  margin: 0 0 0.6rem;
+}
+.draft-recovery-notice button,
+.draft-conflict button {
+  margin: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  min-height: 2.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+}
+.draft-conflict pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 16rem;
+  overflow: auto;
+}
+.draft-comparison-scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.draft-comparison-scroll td {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+  vertical-align: top;
+}

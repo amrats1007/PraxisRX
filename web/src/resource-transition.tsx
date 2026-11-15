@@ -50,16 +50,17 @@ function createResourceCache(preparing = true) {
       path: string,
       prewarmedKey = key,
       applicationScope?: string | null,
+      mergeAllPages?: (pages: unknown[]) => unknown,
     ) {
       let page = pages.get(key) || pages.get(prewarmedKey);
       if (!page) {
         page = (async (): Promise<ResourcePage> => {
-          let more = false;
-          let limit = 200;
-          let nextCursor: string | null = null;
-          try {
+          const readPage = async (url: string): Promise<ResourcePage> => {
+            let more = false;
+            let limit = 200;
+            let nextCursor: string | null = null;
             const data = await api(
-              path,
+              url,
               "GET",
               undefined,
               undefined,
@@ -68,15 +69,36 @@ function createResourceCache(preparing = true) {
                 nextCursor = response.headers.get("X-Next-Cursor");
                 limit = Number(
                   response.headers.get("X-Page-Limit") ||
-                    new URL(path, "http://clinic").searchParams.get("limit") ||
+                    new URL(url, "http://clinic").searchParams.get("limit") ||
                     200,
                 );
               },
               { applicationScope },
             );
             return { data, more, limit, nextCursor };
+          };
+          try {
+            const first = await readPage(path);
+            if (!mergeAllPages) return first;
+            const result = [first];
+            while (result[result.length - 1].more) {
+              const url = new URL(path, "http://clinic");
+              url.searchParams.set("limit", String(first.limit));
+              url.searchParams.set(
+                "offset",
+                String(
+                  Number(url.searchParams.get("offset") || 0) +
+                    result.length * first.limit,
+                ),
+              );
+              result.push(await readPage(url.pathname + url.search));
+            }
+            return {
+              ...result[result.length - 1],
+              data: mergeAllPages(result.map((item) => item.data)),
+            };
           } catch (error) {
-            return { error: (error as Error).message, more: false, limit };
+            return { error: (error as Error).message, more: false, limit: 200 };
           }
         })();
         pages.set(key, page);

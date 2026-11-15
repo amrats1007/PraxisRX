@@ -79,6 +79,17 @@ async function recoverModule(name: string) {
   return import(/* @vite-ignore */ assetURL(found[1].file).href);
 }
 
+async function retryModule(name: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await recoverModule(name);
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
+}
+
 export function lazyPage<T extends ComponentType<any>>(
   name: string,
   exportName: string,
@@ -90,7 +101,7 @@ export function lazyPage<T extends ComponentType<any>>(
     } catch {
       let page = recovered.get(name);
       if (!page) {
-        page = recoverModule(name).catch((error) => {
+        page = retryModule(name).catch((error) => {
           recovered.delete(name);
           throw error;
         });

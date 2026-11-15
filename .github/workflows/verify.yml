@@ -1,0 +1,178 @@
+name: Verify Windows build
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOMAXPROCS: "2"
+      GOTOOLCHAIN: local
+      PRAXISRX_E2E_ORIGIN: http://127.0.0.1:18080
+      PRAXISRX_E2E_BUILD_DIR: ${{ github.workspace }}/.local/ci-web
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        id: go_setup
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        id: node_setup
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Prepare evidence directory
+        run: New-Item -ItemType Directory -Force .local/ci-evidence, .local/ci-artifacts | Out-Null
+      - name: Test evidence collector and vulnerability result checks
+        id: evidence_tests
+        if: ${{ !cancelled() && steps.node_setup.outcome == 'success' }}
+        run: node --test scripts/build-evidence.test.mjs scripts/check-govulncheck.test.mjs
+      - name: Install locked frontend dependencies
+        id: npm_ci
+        if: ${{ !cancelled() && steps.node_setup.outcome == 'success' }}
+        working-directory: web
+        run: npm ci
+      - name: Build frontend and isolate browser assets
+        id: web_build
+        if: ${{ !cancelled() && steps.npm_ci.outcome == 'success' }}
+        run: |
+          Push-Location web
+          try {
+            npm run build
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+          Copy-Item -LiteralPath web/dist -Destination .local/ci-web -Recurse
+      - name: Test service worker and connection state boundaries
+        id: offline_tests
+        if: ${{ !cancelled() && steps.npm_ci.outcome == 'success' }}
+        working-directory: web
+        run: node --test tests/service-worker-*.test.mjs tests/connectivity-status.test.mjs tests/document-webfonts.test.mjs scripts/check-performance.test.mjs
+      - name: Check frontend bundle budgets
+        id: performance_budget
+        if: ${{ !cancelled() && steps.web_build.outcome == 'success' }}
+        working-directory: web
+        run: npm run check:performance
+      - name: Verify locked Go modules
+        id: modules
+        if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
+        run: |
+          go mod download
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go mod verify
+      - name: Run Windows Go unit and integration tests
+        id: go_tests
+        if: ${{ !cancelled() && steps.modules.outcome == 'success' && steps.web_build.outcome == 'success' }}
+        run: ./scripts/test-go.ps1 -p 1 ./... -count=1
+      - name: Build server artifact
+        id: server_build
+        if: ${{ !cancelled() && steps.modules.outcome == 'success' && steps.web_build.outcome == 'success' }}
+        run: go build -trimpath -o .local/ci-artifacts/clinic-server.exe ./cmd/clinic-server
+      - name: Scan locked npm dependencies
+        id: npm_audit
+        if: ${{ !cancelled() && steps.npm_ci.outcome == 'success' }}
+        working-directory: web
+        run: |
+          npm audit --audit-level=high --json > ../.local/ci-evidence/npm-audit.json
+          exit $LASTEXITCODE
+      - name: Install pinned Go vulnerability checker
+        id: govulncheck_install
+        if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+      - name: Scan Go source vulnerabilities
+        id: govulncheck
+        if: ${{ !cancelled() && steps.govulncheck_install.outcome == 'success' && steps.web_build.outcome == 'success' }}
+        run: |
+          & "$(go env GOPATH)/bin/govulncheck.exe" -json ./... > .local/ci-evidence/govulncheck.json
+          $taskScannerExit = $LASTEXITCODE
+          node scripts/check-govulncheck.mjs .local/ci-evidence/govulncheck.json --scanner-exit-code $taskScannerExit > .local/ci-evidence/govulncheck-summary.json
+          exit $LASTEXITCODE
+      - name: Install browser engines
+        id: browser_install
+        if: ${{ !cancelled() && steps.npm_ci.outcome == 'success' }}
+        working-directory: web
+        run: node node_modules/@playwright/test/cli.js install chromium webkit
+      - name: Start isolated synthetic clinic
+        id: server_start
+        if: ${{ !cancelled() && steps.server_build.outcome == 'success' && steps.browser_install.outcome == 'success' }}
+        run: |
+          $taskServer = Start-Process -FilePath .local/ci-artifacts/clinic-server.exe -ArgumentList @('--dev','--listen','127.0.0.1:18080','--data-dir','.local/ci-clinic','--backup-dir','.local/ci-backups') -PassThru -WindowStyle Hidden -RedirectStandardOutput .local/ci-evidence/server.stdout.log -RedirectStandardError .local/ci-evidence/server.stderr.log
+          $taskServer.Id | Set-Content .local/ci-evidence/server.pid
+          for ($taskAttempt=0; $taskAttempt -lt 30; $taskAttempt++) {
+            if ($taskServer.HasExited) { throw 'Synthetic clinic exited during startup' }
+            try {
+              $taskHealth = Invoke-WebRequest -Uri "$env:PRAXISRX_E2E_ORIGIN/api/v1/health" -TimeoutSec 2
+              if ($taskHealth.StatusCode -eq 200) { exit 0 }
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          throw 'Synthetic clinic did not become healthy'
+      - name: Run critical bilingual browser journeys
+        id: browser_tests
+        if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
+        working-directory: web
+        run: node node_modules/@playwright/test/cli.js test tests/clinic.spec.ts tests/administration-reports.spec.ts tests/login-accessibility.spec.ts tests/patient-profile-transition.spec.ts tests/startup-continuity.spec.ts tests/report-table-usability.spec.ts tests/api-command-resilience.spec.ts tests/draft-recovery.spec.ts tests/clinical-history-draft-review.spec.ts tests/operational-health.spec.ts tests/document-webfonts.spec.ts --project=chromium --project=webkit --reporter=line,junit
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../.local/ci-evidence/browser-results.xml
+      - name: Verify recovered prescription review
+        id: prescription_review
+        if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
+        working-directory: web
+        run: npx playwright test tests/prescription-workflow.spec.ts -g "recovered prescription requires" --project=chromium --project=webkit --reporter=line,junit
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../.local/ci-evidence/prescription-review-results.xml
+      - name: Run browser performance scenarios
+        id: performance_tests
+        if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
+        working-directory: web
+        run: npm run test:performance
+      - name: Stop owned synthetic server
+        if: always()
+        run: |
+          if (Test-Path -LiteralPath .local/ci-evidence/server.pid) {
+            $taskServerId = [int](Get-Content .local/ci-evidence/server.pid)
+            Stop-Process -Id $taskServerId -ErrorAction SilentlyContinue
+          }
+      - name: Collect truthful build evidence and inventories
+        id: evidence
+        if: ${{ always() && steps.node_setup.outcome == 'success' }}
+        env:
+          CHECK_OUTCOMES: >-
+            {"evidence-tests":"${{ steps.evidence_tests.outcome }}","npm-ci":"${{ steps.npm_ci.outcome }}","web-build":"${{ steps.web_build.outcome }}","offline-tests":"${{ steps.offline_tests.outcome }}","bundle-budgets":"${{ steps.performance_budget.outcome }}","go-modules":"${{ steps.modules.outcome }}","go-tests":"${{ steps.go_tests.outcome }}","server-build":"${{ steps.server_build.outcome }}","npm-audit":"${{ steps.npm_audit.outcome }}","govulncheck-install":"${{ steps.govulncheck_install.outcome }}","govulncheck":"${{ steps.govulncheck.outcome }}","browser-install":"${{ steps.browser_install.outcome }}","server-start":"${{ steps.server_start.outcome }}","browser-tests":"${{ steps.browser_tests.outcome }}","performance-tests":"${{ steps.performance_tests.outcome }}","prescription-review":"${{ steps.prescription_review.outcome }}"}
+        run: |
+          $taskOutcomes = $env:CHECK_OUTCOMES | ConvertFrom-Json -AsHashtable
+          $taskChecks = @($taskOutcomes.GetEnumerator() | Sort-Object Key | ForEach-Object {
+            $taskStatus = switch ($_.Value) { success { 'passed' }; failure { 'failed' }; cancelled { 'blocked' }; default { 'not_run' } }
+            @{ id=$_.Key; status=$taskStatus; observedOutcome=$_.Value }
+          })
+          ConvertTo-Json -InputObject $taskChecks -Depth 5 | Set-Content -Encoding utf8 .local/ci-evidence/checks.json
+          $taskArguments = @('scripts/build-evidence.mjs','--output','.local/ci-evidence','--checks','.local/ci-evidence/checks.json')
+          if (Test-Path -LiteralPath .local/ci-artifacts/clinic-server.exe) { $taskArguments += @('--artifact','.local/ci-artifacts/clinic-server.exe') }
+          node @taskArguments
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-verification-${{ github.sha }}
+          if-no-files-found: warn
+          path: |
+            .local/ci-evidence/
+            .local/ci-artifacts/
+            web/test-results/
+            web/playwright-report/

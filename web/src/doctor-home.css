@@ -1,12 +1,6 @@
 .app-shell[data-doctor="true"] .staff-home.doctor-home {
   gap: 24px;
 }
-.app-shell[data-doctor="true"] .doctor-home .staff-home-intro.page-heading {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
 .app-shell[data-doctor="true"] .doctor-home .staff-home-intro.page-heading h1 {
   margin: 0;
 }

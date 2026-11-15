@@ -115,7 +115,7 @@ func (l Layout) Validate() error {
 		if f.LineSpacing < 0 || f.LineSpacing > 12 {
 			return fmt.Errorf("invalid line spacing")
 		}
-		if f.Font != "Amiri" && f.Font != "NotoSans" {
+		if !core.HasPrescriptionFont(f.Font) {
 			return fmt.Errorf("unsupported font")
 		}
 		if f.Alignment != "left" && f.Alignment != "right" && f.Alignment != "center" {
@@ -138,10 +138,29 @@ func (m faceMap) ResolveFace(r rune) *font.Face {
 	}
 	return m[0]
 }
+
+// prescriptionFontFiles maps supported family names to their embedded files.
+// The Arabic-capable families are embedded with the binary so the standalone
+// server never depends on fonts installed on the host.
+var prescriptionFontFiles = map[string]string{
+	"Amiri":           "Amiri-Regular.ttf",
+	"NotoSans":        "NotoSans.ttf",
+	"NotoSansArabic":  "NotoSansArabic.ttf",
+	"Cairo":           "Cairo.ttf",
+	"Almarai":         "Almarai-Regular.ttf",
+	"Tajawal":         "Tajawal-Regular.ttf",
+	"NotoNaskhArabic": "NotoNaskhArabic.ttf",
+}
+
 func loadFaces(name string) (faceMap, error) {
 	files := []string{"Amiri-Regular.ttf", "NotoSans.ttf"}
-	if name == "NotoSans" {
-		files[0], files[1] = files[1], files[0]
+	if file, ok := prescriptionFontFiles[name]; ok {
+		files = []string{file}
+		for _, fallback := range []string{"Amiri-Regular.ttf", "NotoSans.ttf"} {
+			if fallback != file {
+				files = append(files, fallback)
+			}
+		}
 	}
 	var out faceMap
 	for _, n := range files {

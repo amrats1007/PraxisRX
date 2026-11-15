@@ -17,8 +17,35 @@ type PrescriptionTextFormat struct {
 	Highlight string  `json:"highlight,omitempty"`
 }
 
+// PrescriptionFonts lists the embedded font families available to the
+// prescription editor and the document renderer. Every family is bundled with
+// the binary so previews and printed output stay identical across machines.
+var PrescriptionFonts = []string{
+	"Amiri",
+	"NotoSans",
+	"NotoSansArabic",
+	"Cairo",
+	"Almarai",
+	"Tajawal",
+	"NotoNaskhArabic",
+}
+
+var prescriptionFonts = func() map[string]struct{} {
+	out := make(map[string]struct{}, len(PrescriptionFonts))
+	for _, name := range PrescriptionFonts {
+		out[name] = struct{}{}
+	}
+	return out
+}()
+
+// HasPrescriptionFont reports whether name is a supported embedded font family.
+func HasPrescriptionFont(name string) bool {
+	_, ok := prescriptionFonts[name]
+	return ok
+}
+
 func (f PrescriptionTextFormat) Validate() error {
-	if (f.Font != "" && f.Font != "Amiri" && f.Font != "NotoSans") || math.IsNaN(f.FontSize) || math.IsInf(f.FontSize, 0) || (f.FontSize != 0 && (f.FontSize < 6 || f.FontSize > 40)) {
+	if (f.Font != "" && !HasPrescriptionFont(f.Font)) || math.IsNaN(f.FontSize) || math.IsInf(f.FontSize, 0) || (f.FontSize != 0 && (f.FontSize < 6 || f.FontSize > 40)) {
 		return fmt.Errorf("invalid prescription font")
 	}
 	switch f.Highlight {

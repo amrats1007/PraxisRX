@@ -2,10 +2,6 @@
   width: 100%;
   min-width: 0;
 }
-.app-shell[data-account="true"]
-  .account-profile-heading.workspace-page-heading {
-  margin-bottom: 20px;
-}
 .app-shell[data-account="true"]:is(
     [data-reception="true"],
     [data-doctor="true"],
@@ -14,12 +10,6 @@
   > .workspace
   > .workspace-main {
   padding: var(--workspace-heading-gap) var(--workspace-content-gutter) 20px;
-}
-.app-shell[data-account="true"]
-  .account-profile-heading
-  .page-heading-description {
-  font-size: var(--font-size-body);
-  line-height: var(--line-body);
 }
 .account-profile-description {
   margin: 0;
@@ -343,10 +333,6 @@
   }
 }
 @media (max-width: 420px) {
-  .app-shell[data-account="true"]
-    .account-profile-heading.workspace-page-heading {
-    margin-bottom: 16px;
-  }
   .app-shell[data-account="true"]:is(
       [data-reception="true"],
       [data-doctor="true"],

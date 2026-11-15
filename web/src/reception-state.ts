@@ -3,6 +3,12 @@ import type { Actor, Row } from "./api";
 import type { ClinicalDraft } from "./ui";
 import { receptionCapabilities, patientFileAccess } from "./reception-model";
 import { hasOperation } from "./permissions";
+import {
+  sameCommandAttempt,
+  sealCommandAttempt,
+  unresolvedCommandError,
+  commandAttemptUnresolved,
+} from "./command-attempt";
 export type CommandAttempt = {
   idempotencyKey: string;
   path: string;
@@ -122,20 +128,20 @@ export function commandAttempt(
   headers?: Record<string, string>,
 ): CommandAttempt {
   const frozen = structuredClone(body);
-  return previous &&
-    previous.path === path &&
-    previous.method === method &&
-    JSON.stringify(previous.body) === JSON.stringify(frozen) &&
-    JSON.stringify(previous.headers) === JSON.stringify(headers)
-    ? previous
-    : {
-        idempotencyKey: crypto.randomUUID(),
-        path,
-        method,
-        body: frozen,
-        ...(headers ? { headers: structuredClone(headers) } : {}),
-        status: "pending",
-      };
+  if (previous && sameCommandAttempt(previous, path, method, frozen, headers))
+    return previous;
+  if (previous && commandAttemptUnresolved(previous))
+    throw unresolvedCommandError();
+  const attempt: CommandAttempt = {
+    idempotencyKey: crypto.randomUUID(),
+    path,
+    method,
+    body: frozen,
+    ...(headers ? { headers: structuredClone(headers) } : {}),
+    status: "pending",
+  };
+  sealCommandAttempt(attempt);
+  return attempt;
 }
 export function sanitizeReceptionDrafts(
   ref: MutableRefObject<Record<string, ReceptionDraft>>,

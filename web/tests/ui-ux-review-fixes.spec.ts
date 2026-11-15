@@ -138,13 +138,19 @@ test("declining section navigation retains unsaved clinic fields; accepting disc
     .locator(".administration-app-navigation")
     .getByRole("button", { name: "Address & delivery", exact: true })
     .click();
-  expect(prompts).toBe(1);
+  await page
+    .getByRole("dialog", { name: "Unsaved changes" })
+    .getByRole("button", { name: "Stay on page", exact: true })
+    .click();
+  expect(prompts).toBe(0);
   await expect(field).toHaveValue("Unsaved synthetic change");
-  page.removeAllListeners("dialog");
-  page.once("dialog", (dialog) => dialog.accept());
   await page
     .locator(".administration-app-navigation")
     .getByRole("button", { name: "Address & delivery", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Unsaved changes" })
+    .getByRole("button", { name: "Discard and leave", exact: true })
     .click();
   await expect(page).toHaveURL(/section=contact/);
 });
@@ -196,8 +202,60 @@ test("restoring the original value does not prompt on navigation", async ({
   await expect(page).toHaveURL(/section=contact/);
   expect(prompts).toBe(0);
   await expect(page.locator("main")).toBeFocused();
+  await expect(page.locator("main")).toHaveCSS("outline-style", "none");
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} unsaved settings use an application dialog and preserve edits on stay`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await fixture(page, false, false, lang);
+    await page.goto("/staff/admin/clinic?section=identity");
+    await page
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await page.locator('[name="nameEn"]').fill("My unsaved clinic");
+    let native = 0;
+    page.on("dialog", async (dialog) => {
+      native++;
+      await dialog.dismiss();
+    });
+    const destination = page
+      .locator(".administration-app-navigation")
+      .getByRole("button", {
+        name: ar ? "العنوان والتوصيل" : "Address & delivery",
+        exact: true,
+      });
+    await destination.click();
+    const dialog = page.getByRole("dialog", {
+      name: ar ? "تعديلات غير محفوظة" : "Unsaved changes",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await dialog.screenshot({
+      path: test.info().outputPath(`unsaved-settings-${lang}.png`),
+    });
+    await dialog
+      .getByRole("button", {
+        name: ar ? "البقاء في الصفحة" : "Stay on page",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator('[name="nameEn"]')).toHaveValue(
+      "My unsaved clinic",
+    );
+    await destination.click();
+    await dialog
+      .getByRole("button", {
+        name: ar ? "تجاهل التعديلات والمغادرة" : "Discard and leave",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(/section=contact/);
+    expect(native).toBe(0);
+  });
 
 test("failed clinic save keeps edits and its inline error", async ({
   page,
@@ -230,14 +288,18 @@ test("failed clinic save keeps edits and its inline error", async ({
     .locator(".administration-app-navigation")
     .getByRole("button", { name: "Address & delivery", exact: true })
     .click();
-  expect(prompts).toBe(1);
+  await page
+    .getByRole("dialog", { name: "Unsaved changes" })
+    .getByRole("button", { name: "Stay on page", exact: true })
+    .click();
+  expect(prompts).toBe(0);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .locator(".administration-app-navigation")
     .getByRole("button", { name: "Address & delivery", exact: true })
     .click();
   await expect(page).toHaveURL(/section=contact/);
-  expect(prompts).toBe(1);
+  expect(prompts).toBe(0);
 });
 
 test("browser back cancellation keeps the modified section and forward history", async ({
@@ -257,12 +319,58 @@ test("browser back cancellation keeps the modified section and forward history",
     await dialog.dismiss();
   });
   await page.evaluate(() => history.back());
-  await expect.poll(() => prompts).toBe(1);
+  await page
+    .getByRole("dialog", { name: "Unsaved changes" })
+    .getByRole("button", { name: "Stay on page", exact: true })
+    .click();
+  expect(prompts).toBe(0);
   await expect(page).toHaveURL(/section=identity/);
   await expect(page.locator('[name="nameEn"]')).toHaveValue(
     "Unsaved before back",
   );
 });
+
+for (const leave of [false, true])
+  test(`repeated browser back keeps one unsaved decision and consistent history: ${leave}`, async ({
+    page,
+  }) => {
+    await fixture(page);
+    await page.goto("/staff/admin/clinic?section=contact");
+    const navigation = page.locator(".administration-app-navigation");
+    await navigation
+      .getByRole("button", { name: "Clinic identity", exact: true })
+      .click();
+    await navigation
+      .getByRole("button", { name: "Address & delivery", exact: true })
+      .click();
+    await navigation
+      .getByRole("button", { name: "Clinic identity", exact: true })
+      .click();
+    const origin = await page.evaluate(() => history.state.praxisrxIndex);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.locator('[name="nameEn"]').fill("Repeated back draft");
+    await page.evaluate(() => history.back());
+    const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect
+      .poll(() => page.evaluate(() => history.state.praxisrxIndex))
+      .toBe(origin - 2);
+    await dialog
+      .getByRole("button", {
+        name: leave ? "Discard and leave" : "Stay on page",
+        exact: true,
+      })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => history.state.praxisrxIndex))
+      .toBe(leave ? origin - 2 : origin);
+    if (!leave)
+      await expect(page.locator('[name="nameEn"]')).toHaveValue(
+        "Repeated back draft",
+      );
+    await expect(page).toHaveURL(/section=identity/);
+  });
 
 test("cancelling back into a legacy unindexed history entry never reloads the form", async ({
   page,
@@ -282,10 +390,45 @@ test("cancelling back into a legacy unindexed history entry never reloads the fo
     await dialog.dismiss();
   });
   await page.evaluate(() => history.back());
-  await expect.poll(() => prompts).toBe(1);
+  await page
+    .getByRole("dialog", { name: "Unsaved changes" })
+    .getByRole("button", { name: "Stay on page", exact: true })
+    .click();
+  expect(prompts).toBe(0);
   await expect(page).toHaveURL(/section=identity/);
   await expect(page.locator('[name="nameEn"]')).toHaveValue(
     "Keep legacy draft",
+  );
+});
+
+test("back then forward during the unsaved dialog does not duplicate the current entry", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/staff/admin/clinic?section=contact");
+  await page
+    .locator(".administration-app-navigation")
+    .getByRole("button", { name: "Clinic identity", exact: true })
+    .click();
+  const before = await page.evaluate(() => ({
+    index: history.state.praxisrxIndex,
+    length: history.length,
+  }));
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator('[name="nameEn"]').fill("Keep after forward");
+  await page.evaluate(() => history.back());
+  const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => history.forward());
+  await expect
+    .poll(() => page.evaluate(() => history.state.praxisrxIndex))
+    .toBe(before.index);
+  await dialog
+    .getByRole("button", { name: "Stay on page", exact: true })
+    .click();
+  expect(await page.evaluate(() => history.length)).toBe(before.length);
+  await expect(page.locator('[name="nameEn"]')).toHaveValue(
+    "Keep after forward",
   );
 });
 
@@ -341,7 +484,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await expect(
         page.getByRole("heading", {
-          name: lang === "ar" ? "بيانات أولياء الأمور" : "Guardian details",
+          name: lang === "ar" ? "أولياء الأمور" : "Guardian details",
           exact: true,
         }),
       ).toBeVisible();

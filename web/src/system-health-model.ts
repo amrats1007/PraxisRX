@@ -22,6 +22,9 @@ export type HealthVolume = {
   code?: string;
 };
 export type SystemHealthSnapshot = {
+  operationalReadiness?: import("./operational-health").OperationalReadiness;
+  incidents?: import("./operational-health").OperationalIncident[];
+  incidentStatus?: string;
   version?: string;
   development?: boolean;
   checkedAt?: string;

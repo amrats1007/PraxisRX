@@ -5,15 +5,22 @@ export function hasUnsavedSettings() {
   );
 }
 
-export function confirmLeaveSettings(lang: string) {
-  return (
-    !hasUnsavedSettings() ||
-    window.confirm(
-      lang === "ar"
-        ? "توجد تعديلات غير محفوظة. هل تريد تجاهلها ومغادرة الصفحة؟"
-        : "You have unsaved changes. Discard them and leave this page?",
-    )
-  );
+let pending = false;
+export async function confirmLeaveSettings(lang: string): Promise<boolean> {
+  if (!hasUnsavedSettings()) return true;
+  if (pending) return false;
+  pending = true;
+  try {
+    return await new Promise<boolean>((resolve) => {
+      window.dispatchEvent(
+        new CustomEvent("praxisrx-confirm-leave-settings", {
+          detail: { lang, resolve },
+        }),
+      );
+    });
+  } finally {
+    pending = false;
+  }
 }
 
 export function settingsFormSnapshot(form: HTMLFormElement) {

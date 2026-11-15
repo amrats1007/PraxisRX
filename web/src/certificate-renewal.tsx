@@ -113,7 +113,6 @@ export function CertificateRenewal({
     if (
       inFlight.current ||
       disabled ||
-      !navigator.onLine ||
       !allowed ||
       !confirmation ||
       requiresReview

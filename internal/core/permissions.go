@@ -635,6 +635,26 @@ func (e *Engine) CheckPermissions(ctx context.Context, a Actor, required Permiss
 // CheckApplicationPermissions also checks scoped authority before effects that
 // must start outside the command transaction, such as writing a backup archive.
 func (e *Engine) CheckApplicationPermissions(ctx context.Context, a Actor, required PermissionRequirements, levels map[string]int) error {
+	return e.authorizeRead(ctx, a, required, levels, nil)
+}
+
+// AuditAccess rechecks request/session and stored authority and records a
+// disclosure in one transaction. It creates no domain event or command receipt.
+// Resource is an opaque identifier or fixed category, never document text.
+func (e *Engine) AuditAccess(ctx context.Context, a Actor, required PermissionRequirements, levels map[string]int, action, resource string) error {
+	if action != "data.read" && action != "data.download" && action != "data.export" && action != "data.print" {
+		return E("invalid_input", 400)
+	}
+	if len(resource) > 256 {
+		return E("invalid_input", 400)
+	}
+	return e.authorizeRead(ctx, a, required, levels, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), a.ID, action, resource, Time(e.Now()), RequestID(ctx))
+		return err
+	})
+}
+
+func (e *Engine) authorizeRead(ctx context.Context, a Actor, required PermissionRequirements, levels map[string]int, after func(*sql.Tx) error) error {
 	if err := e.mu.Lock(ctx); err != nil {
 		return err
 	}
@@ -670,6 +690,12 @@ func (e *Engine) CheckApplicationPermissions(ctx context.Context, a Actor, requi
 				return err
 			}
 		}
+	}
+	if after != nil {
+		if err := after(tx); err != nil {
+			return err
+		}
+		return tx.Commit()
 	}
 	return nil
 }

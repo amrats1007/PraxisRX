@@ -2,7 +2,7 @@ import type { GrowthMetric, GrowthPoint } from "./growth-model";
 import { growthMetrics } from "./growth-model";
 import { growthAgeText } from "./growth-overview-model";
 import { measurementUnitLabel } from "./measurement-units";
-import { date } from "./ui";
+import { fileDate } from "./patient-file-date";
 import {
   growthPercentileText,
   growthScoreReason,
@@ -72,7 +72,7 @@ export function GrowthHistory({
                 </th>
                 <th scope="col">{ar ? "القيمة" : "Value"}</th>
                 <th scope="col">{ar ? "المئين" : "Percentile"}</th>
-                <th scope="col">Z-score</th>
+                <th scope="col">{ar ? "الدرجة المعيارية" : "Z-score"}</th>
                 {metric === "height" && (
                   <th scope="col">{ar ? "الوضعية" : "Posture"}</th>
                 )}
@@ -95,7 +95,7 @@ export function GrowthHistory({
                         aria-pressed={selected}
                         onClick={() => onSelect(point)}
                       >
-                        {date(point.measuredAt, lang)}
+                        {fileDate(point.measuredAt, lang)}
                       </button>
                       {point.visitId === draftVisitId && (
                         <span className="growth-preview-label">

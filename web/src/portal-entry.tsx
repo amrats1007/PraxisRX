@@ -180,7 +180,7 @@ export function PortalEntry({
             submitAction="login"
             reset={false}
             notifySuccess={false}
-            errorMode="inline"
+            errorMode="toast"
             errorPosition="after-fields"
             errorFields={(failure) =>
               failure instanceof ApiError &&

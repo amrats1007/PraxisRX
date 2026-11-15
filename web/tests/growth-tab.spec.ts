@@ -5,6 +5,145 @@ import { cloneGrowthReference } from "../src/growth-standards-model";
 
 test.use({ serviceWorkers: "block" });
 
+test("entering 33 for an unrecorded BMI persists its recovery draft without an error", async ({
+  page,
+}) => {
+  const f = await growthFixture(page, "ar", undefined, undefined, undefined, {
+    dobEstimated: true,
+  });
+  const { bmi: _bmi, ...observations } = f.current().observations;
+  f.update({ observations });
+  await page.route("**/api/v1/staff/drafts/key", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          version: 1,
+          userId: "reception-1",
+          keyId: "abcdefghijklmnop",
+          key: Buffer.alloc(32, 7).toString("base64url"),
+        },
+      },
+    }),
+  );
+  await page.reload();
+  await page
+    .locator('.clinical-room-list [data-visit-id="growth-now"]')
+    .click();
+  await page
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "النمو", exact: true })
+    .click();
+  await page.locator('[name="growthMetric"]').selectOption("bmi");
+  await expect(page.locator('[name="growthValue"]')).toHaveValue("");
+  await page.locator('[name="growthValue"]').fill("33");
+  await expect
+    .poll(() =>
+      page.evaluate(async (rawKey) => {
+        const rows: any[] = await new Promise((resolve, reject) => {
+          const request = indexedDB.open("praxisrx-protected-drafts-v1", 1);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result,
+              tx = db.transaction("snapshots", "readonly"),
+              read = tx.objectStore("snapshots").getAll();
+            read.onsuccess = () => resolve(read.result);
+            tx.oncomplete = () => db.close();
+          };
+        });
+        const row = rows.find((row) => row.ownerId === "reception-1");
+        if (!row) return "";
+        const key = await crypto.subtle.importKey(
+          "raw",
+          Uint8Array.from(atob(rawKey), (c) => c.charCodeAt(0)),
+          "AES-GCM",
+          false,
+          ["decrypt"],
+        );
+        const plaintext = await crypto.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: row.iv,
+            additionalData: new TextEncoder().encode(
+              JSON.stringify([
+                1,
+                row.id,
+                row.ownerId,
+                row.keyId,
+                row.updatedAt,
+              ]),
+            ),
+          },
+          key,
+          row.ciphertext,
+        );
+        const snapshot = JSON.parse(new TextDecoder().decode(plaintext));
+        return (
+          Object.entries<any>(snapshot.clinical).find(([key]) =>
+            key.endsWith("|growth|bmi"),
+          )?.[1].fields.value || ""
+        );
+      }, Buffer.alloc(32, 7).toString("base64")),
+    )
+    .toBe("33");
+  await expect(page.locator('.toast[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[name="growthValue"]')).toHaveValue("33");
+  expect(f.saved).toHaveLength(0);
+});
+
+test("saving a first measurement keeps its score visible during refresh", async ({
+  page,
+}) => {
+  const f = await growthFixture(page);
+  f.update({ observations: {} });
+  const panel = page.locator(".growth-panel");
+  await expect(panel.locator('[name="growthValue"]')).toHaveValue("");
+  await panel.locator('[name="growthValue"]').fill("12");
+  await expect(panel.locator(".growth-score")).toBeVisible();
+  await panel
+    .getByRole("button", { name: "Save", exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.route("**/api/v1/staff/visits?**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.fallback();
+  });
+  await page.evaluate(() => {
+    const w = window as any;
+    w.missingScore = false;
+    w.editorPositions = [];
+    const sample = () => {
+      w.editorPositions.push(
+        document
+          .querySelector(".growth-encounter-editor")!
+          .getBoundingClientRect().top,
+      );
+      w.growthFrame = requestAnimationFrame(sample);
+    };
+    sample();
+    w.scoreObserver = new MutationObserver(() => {
+      if (!document.querySelector(".growth-score")) w.missingScore = true;
+    });
+    w.scoreObserver.observe(document.querySelector(".growth-panel"), {
+      childList: true,
+      subtree: true,
+    });
+  });
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.saved.length).toBe(1);
+  await expect(panel.locator('[name="growthValue"]')).toHaveValue("12");
+  await expect(
+    panel.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+  expect(await page.evaluate(() => (window as any).missingScore)).toBe(false);
+  const positions = await page.evaluate(() => {
+    const w = window as any;
+    cancelAnimationFrame(w.growthFrame);
+    return w.editorPositions as number[];
+  });
+  expect(Math.max(...positions) - Math.min(...positions)).toBeLessThanOrEqual(
+    2,
+  );
+});
+
 async function growthFixture(
   page: Page,
   lang = "en",
@@ -200,8 +339,33 @@ for (const lang of ["ar", "en"] as const) {
     const score = panel.locator(".growth-score");
     await expect(score).toContainText("WHO 2006");
     await expect(score.locator(".growth-score-values")).toContainText(
-      "Z-score",
+      lang === "ar" ? "الدرجة المعيارية" : "Z-score",
     );
+    await expect(score).toHaveAttribute(
+      "aria-label",
+      lang === "ar" ? "المئين والدرجة المعيارية" : "Percentile and Z-score",
+    );
+    await score.locator("summary").click();
+    const lms = score.locator(".growth-score-lms");
+    await expect(lms).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+    await expect(lms.locator("bdi")).toHaveAttribute("dir", "ltr");
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect
+        .poll(() =>
+          lms.evaluate((element, ar) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const line = range.getBoundingClientRect();
+            const container = element.getBoundingClientRect();
+            return Math.abs(
+              ar ? container.right - line.right : line.left - container.left,
+            );
+          }, lang === "ar"),
+        )
+        .toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 390, height: 1000 });
     const saved =
       (await score.locator(".growth-score-values").textContent()) || "";
     await panel.locator('[name="growthReference"]').selectOption("cdc");
@@ -225,7 +389,7 @@ for (const lang of ["ar", "en"] as const) {
     await panel.locator('[data-growth-history-visit="growth-before"]').click();
     await expect(score).toContainText("366");
     await expect(panel.locator(".growth-history thead")).toContainText(
-      "Z-score",
+      lang === "ar" ? "الدرجة المعيارية" : "Z-score",
     );
     const dimensions = await panel.evaluate((e) => ({
       width: e.getBoundingClientRect().width,
@@ -338,25 +502,25 @@ for (const lang of ["ar", "en"] as const) {
       await overview.screenshot({
         path: test.info().outputPath(`growth-overview-${lang}-${width}.png`),
       });
-      await expect(panel.locator(".growth-editor-heading bdi")).toHaveText(
-        lang === "ar" ? "12 كيلوجرام" : "12 kg",
+      await expect(panel.locator(".growth-editor-heading")).not.toContainText(
+        lang === "ar" ? "المحفوظ" : "Saved",
       );
+      await expect(
+        panel.locator('[data-growth-metric="weight"] .growth-saved-value'),
+      ).toHaveText("12");
       await expect(
         panel.locator(".growth-editor .field > span").first(),
       ).toHaveText(lang === "ar" ? "الوزن · كيلوجرام" : "Weight · kg");
 
       await panel.locator('input[name="growthValue"]').fill("12.5");
       await expect(weight.locator(".growth-saved-value")).toHaveText("12");
-      await expect(panel.locator(".growth-editor-heading")).toContainText(
-        lang === "ar" ? "معاينة غير محفوظة" : "Unsaved preview",
-      );
       await expect(
         panel.locator('[data-growth-point="growth-now"]'),
       ).toHaveAttribute("data-value", "12.5");
       await panel.locator('select[name="growthMetric"]').selectOption("bmi");
-      await expect(panel.locator(".growth-editor-heading bdi")).toHaveText(
-        lang === "ar" ? "17.4 كيلوجرام/متر مربع" : "17.4 kg/m²",
-      );
+      await expect(
+        panel.locator('[data-growth-metric="bmi"] .growth-saved-value'),
+      ).toHaveText("17.4");
       await expect(
         panel.locator(".growth-editor .field > span").first(),
       ).toHaveText(
@@ -742,7 +906,13 @@ for (const lang of ["ar", "en"])
     });
     const headers =
       lang === "ar"
-        ? ["تاريخ القياس", "العمر وقت القياس", "القيمة", "المئين", "Z-score"]
+        ? [
+            "تاريخ القياس",
+            "العمر وقت القياس",
+            "القيمة",
+            "المئين",
+            "الدرجة المعيارية",
+          ]
         : [
             "Measured at",
             "Age at measurement",
@@ -782,15 +952,36 @@ for (const lang of ["ar", "en"])
     expect(f.saved).toEqual([]);
   });
 
+for (const lang of ["ar", "en"])
+  test(`${lang} growth measurement dates show the day without a clock time`, async ({
+    page,
+  }) => {
+    await growthFixture(page, lang);
+    const panel = page.locator(".growth-panel");
+    const day = lang === "ar" ? "2025/07/01" : "01/07/2025";
+    await expect(
+      panel.locator('button[data-growth-history-visit="growth-now"]'),
+    ).toHaveText(day);
+    await expect(
+      panel.locator('[data-growth-point="growth-now"]'),
+    ).toHaveAttribute(
+      "data-tooltip",
+      `${day} · 12 ${lang === "ar" ? "كيلوجرام" : "kg"}`,
+    );
+    await panel
+      .locator('button[data-growth-history-visit="growth-now"]')
+      .click();
+    await expect(panel.locator(".growth-point-details")).toContainText(day);
+    await expect(panel.locator(".growth-score-heading")).toContainText(day);
+  });
+
 test("growth saves only the chosen measurement and retains measurement time and the complaint", async ({
   page,
 }) => {
   const f = await growthFixture(page);
   const panel = page.locator(".growth-panel");
   await panel.getByLabel("Weight · kg", { exact: true }).fill("12.25");
-  await panel
-    .getByRole("button", { name: "Save measurement", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.saved.length).toBe(1);
   expect(f.saved[0]).toMatchObject({
     version: 4,
@@ -811,9 +1002,7 @@ test("a saved correction appears in the following visit's trajectory", async ({
   const f = await growthFixture(page);
   const panel = page.locator(".growth-panel");
   await panel.locator('input[name="growthValue"]').fill("12.25");
-  await panel
-    .getByRole("button", { name: "Save measurement", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     panel.locator('[data-growth-point="growth-now"]'),
   ).toHaveAttribute("data-value", "12.25");
@@ -845,7 +1034,7 @@ test("a live higher version blocks stale drafts until the doctor cancels and rev
   });
   await expect(panel.getByText(/The visit changed/)).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "Save measurement", exact: true }),
+    panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(panel.locator('input[name="growthValue"]')).toHaveValue("12.5");
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -912,7 +1101,7 @@ test("a historical height missing posture requires an explicit choice before cor
   await expect(panel.locator(".growth-editor select")).toHaveValue("");
   await panel.locator('input[name="growthValue"]').fill("83.5");
   await expect(
-    panel.getByRole("button", { name: "Save measurement", exact: true }),
+    panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   expect(f.saved).toHaveLength(0);
 });
@@ -977,17 +1166,50 @@ test("a numeric height correction retains an explicitly recorded posture outside
   await panel.locator('select[name="growthMetric"]').selectOption("height");
   await panel.locator('input[name="growthValue"]').fill("83.5");
   await expect(
-    panel.getByRole("button", { name: "Save measurement", exact: true }),
+    panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeEnabled();
-  await panel
-    .getByRole("button", { name: "Save measurement", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.saved.length).toBe(1);
   expect(f.saved[0].observations.height).toMatchObject({
     value: 83.5,
     posture: "standing",
   });
 });
+
+for (const lang of ["ar", "en"])
+  test(`${lang} growth chart warns in a chart note when a height posture does not fit the reference`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang);
+    f.update({
+      observations: {
+        ...f.current().observations,
+        height: {
+          value: 83,
+          unit: "cm",
+          posture: "standing",
+          measuredAt: "2025-07-01T08:55:00Z",
+        },
+      },
+    });
+    const panel = page.locator(".growth-panel");
+    await panel.locator('select[name="growthMetric"]').selectOption("height");
+    const note = panel.locator(".growth-posture-note");
+    await expect(note).toHaveText(
+      lang === "ar"
+        ? "بعض قياسات الطول لا تطابق وضعية القياس المطلوبة للمنحنى؛ راجع الاستلقاء أو الوقوف في القياس المسجل."
+        : "Some length/height measurements do not match the chart posture; review the recorded lying or standing measurement.",
+    );
+    await expect(note).toBeVisible();
+    // The warning shares the chart note bar rather than plain muted text.
+    await expect(
+      panel.locator(".growth-chart .growth-posture-note"),
+    ).toHaveCount(1);
+    await expect(panel.locator(".growth-posture-note")).toHaveCSS(
+      "border-left-color",
+      /rgba?\(|#|rgb/,
+    );
+  });
 
 test("an unconfirmed network failure retains the draft and requires review before another save", async ({
   page,
@@ -998,12 +1220,10 @@ test("an unconfirmed network failure retains the draft and requires review befor
   );
   const panel = page.locator(".growth-panel");
   await panel.locator('input[name="growthValue"]').fill("12.5");
-  await panel
-    .getByRole("button", { name: "Save measurement", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel.getByText(/Saving could not be confirmed/)).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "Save measurement", exact: true }),
+    panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(panel.locator('input[name="growthValue"]')).toHaveValue("12.5");
   expect(f.current().observations.weight.value).toBe(12);
@@ -1091,7 +1311,7 @@ test("a read-only doctor can inspect growth but cannot change observations", asy
   await expect(panel.locator('[data-growth-point="growth-now"]')).toBeVisible();
   await expect(panel.locator('input[name="growthValue"]')).toBeDisabled();
   await expect(
-    panel.getByRole("button", { name: "Save measurement", exact: true }),
+    panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(
     panel.getByRole("button", { name: "Edit on chart", exact: true }),
@@ -1132,9 +1352,7 @@ test("a rejected correction retains the draft and the saved point remains unchan
   f.reject("Visit changed on another screen");
   const panel = page.locator(".growth-panel");
   await panel.locator('input[name="growthValue"]').fill("12.5");
-  await panel
-    .getByRole("button", { name: "Save measurement", exact: true })
-    .click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page
       .getByRole("alert")
@@ -1176,6 +1394,19 @@ for (const lang of ["ar", "en"] as const) {
       await expect(note).toContainText(lang === "ar" ? "واقفًا" : "standing");
       if (metric === "height") await expect(note).toContainText("0.7");
       else await expect(note).toContainText("BMI");
+      const badge = panel.locator(".growth-transition-label");
+      await badge.hover();
+      const hint = page.getByRole("tooltip");
+      await expect(hint).toBeVisible();
+      const badgeBox = (await badge.boundingBox())!;
+      const hintBox = (await hint.boundingBox())!;
+      expect(
+        Math.min(
+          Math.abs(hintBox.y - badgeBox.y - badgeBox.height),
+          Math.abs(badgeBox.y - hintBox.y - hintBox.height),
+        ),
+      ).toBeLessThanOrEqual(10);
+      await page.mouse.move(0, 0);
       const position = await marker.evaluate((line) => {
         const svg = (line as SVGLineElement).ownerSVGElement!;
         return (

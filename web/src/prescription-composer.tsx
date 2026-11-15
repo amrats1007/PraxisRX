@@ -127,6 +127,12 @@ function PrescriptionEditor({
       return 0;
     });
   const cached = drafts.current[key];
+  const [reviewedVersion, setReviewedVersion] = useState<number | null>(null);
+  const draftConflict =
+    !!current &&
+    cached?.baseVersion !== undefined &&
+    cached.baseVersion !== Number(current.version) &&
+    reviewedVersion !== Number(current.version);
   const [medicines, setMedicines] = useState<Row[]>(
       (cached?.medicines || body.medicines || []).filter(
         (m: Row) => m.medicineId || String(m.name || "").trim(),
@@ -197,6 +203,9 @@ function PrescriptionEditor({
     fields: Row = drafts.current[key]?.fields || { instructions },
   ) => {
     drafts.current[key] = {
+      baseVersion:
+        drafts.current[key]?.baseVersion ??
+        (current ? Number(current.version) : undefined),
       fields,
       medicines: next,
       selectedTestOrderIds: selectedTestsRef.current,
@@ -270,6 +279,7 @@ function PrescriptionEditor({
         <State resource={catalog}>{null}</State>
         <State resource={orders}>{null}</State>
         <CommandForm
+          submitDisabled={draftConflict}
           actionControls={current && <DataLockControl lock={lock} />}
           recordClosed={lock.state?.closed}
           onCancel={() => {
@@ -313,6 +323,12 @@ function PrescriptionEditor({
             retain(medicineRef.current, v);
           }}
           onSubmit={async (v) => {
+            if (draftConflict)
+              throw new Error(
+                ar
+                  ? "راجع الفروق مع الروشتة الحالية أولًا"
+                  : "Review the current prescription differences first",
+              );
             if (!medicineRef.current.length)
               throw new Error(
                 ar
@@ -354,6 +370,91 @@ function PrescriptionEditor({
             changed();
           }}
         >
+          {draftConflict && (
+            <section className="draft-conflict" role="alert">
+              <p>
+                {ar
+                  ? "تغيرت الروشتة منذ إنشاء المسودة؛ راجع الفروق قبل الحفظ."
+                  : "The prescription changed after this draft was created. Review the differences before saving."}
+              </p>
+              <details>
+                <summary>
+                  {ar
+                    ? "مقارنة الروشتة والمسودة"
+                    : "Compare prescription and draft"}
+                </summary>
+                <div
+                  className="draft-comparison-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={ar ? "فروق الروشتة" : "Prescription differences"}
+                >
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{ar ? "البند" : "Field"}</th>
+                        <th>
+                          {ar ? "الروشتة الحالية" : "Current prescription"}
+                        </th>
+                        <th>{ar ? "مسودتك" : "Your draft"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">{ar ? "التعليمات" : "Instructions"}</th>
+                        <td dir="auto">{body.instructions || "—"}</td>
+                        <td dir="auto">{instructions || "—"}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{ar ? "الأدوية" : "Medicines"}</th>
+                        <td dir="auto">
+                          {prescriptionDraftMedicines(body.medicines || [])}
+                        </td>
+                        <td dir="auto">
+                          {prescriptionDraftMedicines(medicines)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <th scope="row">
+                          {ar ? "الفحوص المختارة" : "Selected tests"}
+                        </th>
+                        <td dir="auto">
+                          {visitTests
+                            .filter((test) =>
+                              (body.selectedTestOrderIds || []).includes(
+                                test.id,
+                              ),
+                            )
+                            .map((test) => test.name)
+                            .join("، ") || "—"}
+                        </td>
+                        <td dir="auto">
+                          {visitTests
+                            .filter((test) =>
+                              (selectedTestOrderIds || []).includes(test.id),
+                            )
+                            .map((test) => test.name)
+                            .join("، ") || "—"}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              <button
+                type="button"
+                onClick={() => {
+                  setReviewedVersion(Number(current?.version));
+                  if (drafts.current[key])
+                    drafts.current[key].baseVersion = Number(current?.version);
+                }}
+              >
+                {ar
+                  ? "راجعت الفروق؛ السماح بالحفظ"
+                  : "I reviewed the differences; allow saving"}
+              </button>
+            </section>
+          )}
           <MedicineDosePicker
             showPrintOptions
             all={catalog.data?.value?.medications || []}
@@ -461,6 +562,7 @@ function PrescriptionEditor({
               </select>
             </div>
             <PrescriptionPreview
+              showFeedback={false}
               template={template}
               values={values}
               medicines={medicines}
@@ -511,5 +613,19 @@ function PrescriptionEditor({
         )}
       </aside>
     </div>
+  );
+}
+
+function prescriptionDraftMedicines(medicines: Row[]) {
+  return (
+    medicines
+      .map((m) =>
+        [m.name, m.amount, m.unit, m.schedule, m.duration, m.instructions]
+          .filter(
+            (value) => value !== undefined && value !== null && value !== "",
+          )
+          .join(" "),
+      )
+      .join("\n") || "—"
   );
 }

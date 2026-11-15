@@ -50,7 +50,7 @@ func TestRetiredTaskEventsAreNotPublishedEvenToTheirOriginalActor(t *testing.T) 
 func TestResultsReadDownloadsOnlyResultScopedFilesAndCannotUpload(t *testing.T) {
 	a, doctor, _ := fileFixture(t)
 	reader := fileActor(t, a, "results-reader", "staff", []string{"results.read"})
-	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "readonly-source", `{"patientId":"child","name":"Report","category":"lab","result":{}}`)
+	out := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results", "readonly-source", `{"patientId":"child","name":"Report","category":"lab","result":{"text":"Report result"}}`)
 	fileStatus(t, out, 200)
 	external := fileData(t, out)["id"].(string)
 	out = filePNG(t, a, doctor, "readonly-result-file", map[string]string{"externalResultId": external})

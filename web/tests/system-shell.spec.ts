@@ -84,10 +84,7 @@ test("icon-only header controls remain accessible and retain choices across relo
   const symbol = page.locator(".public-header .brand-symbol");
   const brand = page.locator(".public-header .brand-name");
   await expect(brand).toHaveText("PraxisRX");
-  await expect(symbol).toHaveAttribute(
-    "src",
-    "/brand/praxisrx-symbol-light.png",
-  );
+  await expect(symbol).toHaveAttribute("src", /^data:image\/png;base64,/);
   const expectLogoOnLeft = async () => {
     const symbolBox = (await symbol.boundingBox())!;
     const nameBox = (await brand.boundingBox())!;
@@ -96,10 +93,7 @@ test("icon-only header controls remain accessible and retain choices across relo
   await expectLogoOnLeft();
   await appearance.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(symbol).toHaveAttribute(
-    "src",
-    "/brand/praxisrx-symbol-dark.png",
-  );
+  await expect(symbol).toHaveAttribute("src", /^data:image\/png;base64,/);
   await language.click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(brand).toHaveText("PraxisRX");
@@ -139,7 +133,7 @@ for (const lang of ["ar", "en"] as const) {
       );
       await expect(footer.locator(".brand-symbol")).toHaveAttribute(
         "src",
-        "/brand/praxisrx-symbol-dark.png",
+        /^data:image\/png;base64,/,
       );
       const footerSymbol = (await footer
         .locator(".brand-symbol")

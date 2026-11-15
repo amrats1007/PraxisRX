@@ -3,6 +3,7 @@ import { type Row } from "./api";
 import { useApp } from "./ui";
 import { FileText, Move, Pill, Ruler } from "lucide-react";
 import { PrintTestControls } from "./print-test-controls";
+import { prescriptionFontOptions } from "./prescription-text-format";
 
 export function newPrescriptionLayout(): Row {
   return {
@@ -244,10 +245,10 @@ export function PrintFormattingControls({
           {select(
             ar ? "خط الأدوية" : "Medicine font",
             content("medicines").font,
-            [
-              ["Amiri", ar ? "أميري" : "Amiri"],
-              ["NotoSans", "Noto Sans"],
-            ],
+            prescriptionFontOptions.map((font): [string, string] => [
+              font.value,
+              ar ? font.ar : font.en,
+            ]),
             (v) => updateField("medicines", { font: v }),
           )}
           {select(

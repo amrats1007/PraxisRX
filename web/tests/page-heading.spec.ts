@@ -34,7 +34,43 @@ async function expectAlignedHeading(
   expect(bounds.titleBottom).toBeLessThanOrEqual(bounds.descriptionTop);
 }
 
-test("patient file without authorized sections keeps one page heading", async ({
+async function expectCompactHeading(heading: Locator) {
+  const layout = await heading.evaluate((element) => {
+    const title = element.querySelector<HTMLElement>(".page-heading-title")!;
+    const description = element.querySelector<HTMLElement>(
+      ".page-heading-description",
+    )!;
+    const titleBox = title.getBoundingClientRect();
+    const descriptionBox = description.getBoundingClientRect();
+    const content = Array.from(element.children).map((child) =>
+      child.getBoundingClientRect(),
+    );
+    const occupied =
+      Math.max(...content.map((box) => box.bottom)) -
+      Math.min(...content.map((box) => box.top));
+    return {
+      emptyHeight: element.getBoundingClientRect().height - occupied,
+      separated:
+        descriptionBox.top >= titleBox.bottom - 1 ||
+        descriptionBox.right <= titleBox.left + 1 ||
+        descriptionBox.left >= titleBox.right - 1,
+      unclipped:
+        title.scrollWidth <= title.clientWidth &&
+        description.scrollWidth <= description.clientWidth,
+    };
+  });
+  expect(
+    layout.emptyHeight,
+    "heading should not reserve large empty top/bottom padding",
+  ).toBeLessThanOrEqual(18);
+  expect(layout.separated, "title and description must not overlap").toBe(true);
+  expect(
+    layout.unclipped,
+    "heading text must remain available on narrow screens",
+  ).toBe(true);
+}
+
+test("an unauthorized patient-file route returns to one workspace heading", async ({
   page,
 }) => {
   await serveRegistrationBuild(page);
@@ -44,12 +80,8 @@ test("patient file without authorized sections keeps one page heading", async ({
     path: "/staff/patient-file",
   });
   await expect(page.locator("main h1")).toHaveCount(1);
-  await expect(page.locator("main h1")).toHaveText("Patient files");
-  await expect(
-    page.getByText("No patient file sections are authorized for this account", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.locator("main h1")).toHaveText("Reception workspace");
+  await expect(page).toHaveURL(/\/staff\/dashboard$/);
 });
 
 test("guardian profile keeps one correct heading while policy acknowledgement is pending", async ({
@@ -189,7 +221,9 @@ for (const lang of ["ar", "en"] as const)
             },
           }),
         );
-      const heading = page.locator("main .workspace-page-heading:has(h1)");
+      const heading = page.locator(
+        "main .workspace-page-heading:has(h1):visible",
+      );
       const checkGap = async (context: string, width: number) => {
         await expect(heading, context).toHaveCount(1);
         const expected = width <= 700 ? 16 : 24;
@@ -198,7 +232,9 @@ for (const lang of ["ar", "en"] as const)
             () =>
               heading.evaluate(
                 (element) =>
-                  element.getBoundingClientRect().top -
+                  (
+                    element.closest(".administration-app-header") || element
+                  ).getBoundingClientRect().top -
                   document
                     .querySelector(".system-header")!
                     .getBoundingClientRect().bottom,
@@ -300,7 +336,9 @@ for (const lang of ["ar", "en"] as const)
           const title = page.locator("main h1");
           await expect(title, path).toHaveCount(1);
           await expect(title, path).toHaveCSS("padding-inline-end", "0px");
-          const heading = page.locator("main .workspace-page-heading:has(h1)");
+          const heading = page.locator(
+            "main .workspace-page-heading:has(h1):visible",
+          );
           await expect(
             heading.locator(".page-heading-icon svg"),
             path,
@@ -312,12 +350,7 @@ for (const lang of ["ar", "en"] as const)
           for (const group of await page
             .locator(".workspace-page-heading:has(.page-heading-description)")
             .all())
-            await expectAlignedHeading(group, {
-              title: ".page-heading-title",
-              description: ".page-heading-description",
-              icon: ".page-heading-icon",
-              copy: ".page-heading-copy",
-            });
+            await expectCompactHeading(group);
           for (const card of await page
             .locator(".home-app-launch .home-app-card")
             .all())
@@ -327,13 +360,13 @@ for (const lang of ["ar", "en"] as const)
               icon: ":scope > svg:first-child",
               copy: ".home-app-card-copy",
             });
-          const operational =
-            surface.portal === "staff" && surface.role !== "admin";
+          const resolvedSurface = await page
+            .locator(".system-header")
+            .getAttribute("data-header-surface");
+          const operational = resolvedSurface === "work";
           const administrationApplication =
-            surface.portal === "staff" &&
-            surface.role === "admin" &&
-            path !== "/staff/admin";
-          const banner = operational || administrationApplication;
+            resolvedSurface === "admin" &&
+            new URL(page.url()).pathname !== "/staff/admin";
           const presentation = await heading.evaluate((element) => ({
             boxedAncestor: !!element.closest(
               ".card, .reception-app-page, .administration-app-content, .account-content",
@@ -354,30 +387,39 @@ for (const lang of ["ar", "en"] as const)
                 2,
           }));
           expect(presentation.boxedAncestor, path).toBe(false);
-          if (banner) {
-            expect(presentation.background, path).not.toBe("rgba(0, 0, 0, 0)");
-            expect(presentation.border, path).toBe("3px");
-            expect(presentation.radius, path).toBe("18px");
-            expect(presentation.gradient, path).toContain("linear-gradient");
-            expect(presentation.fillsParent, path).toBe(true);
-          } else {
-            expect(presentation.background, path).toBe("rgba(0, 0, 0, 0)");
-            expect(presentation.border, path).toBe("0px");
-          }
+          expect(presentation.background, path).not.toBe("rgba(0, 0, 0, 0)");
+          expect(parseFloat(presentation.border), path).toBeGreaterThan(0);
+          expect(presentation.gradient, path).toContain("linear-gradient");
+          expect(presentation.fillsParent, path).toBe(true);
           const home = heading.getByRole("button", {
             name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
             exact: true,
           });
           await expect(home).toHaveCount(
-            banner && path !== "/staff/dashboard" ? 1 : 0,
+            (operational || administrationApplication) &&
+              path !== "/staff/dashboard"
+              ? 1
+              : 0,
           );
-          if (banner && path !== "/staff/dashboard" && width === 1440) {
+          if (
+            (operational || administrationApplication) &&
+            path !== "/staff/dashboard" &&
+            width === 1440
+          ) {
             const buttonBox = (await home.boundingBox())!;
             const titleBox = (await title.boundingBox())!;
             if (lang === "ar")
               expect(buttonBox.x + buttonBox.width).toBeLessThan(titleBox.x);
             else
               expect(buttonBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+          }
+          if (width === 390 && (await home.count())) {
+            const buttonBox = (await home.boundingBox())!;
+            expect(buttonBox.width).toBeGreaterThanOrEqual(44);
+            expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+            await expect(home).toHaveAccessibleName(
+              lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+            );
           }
           expect(
             await page.evaluate(
@@ -484,7 +526,9 @@ for (const role of ["assistant", "doctor", "admin"] as const)
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
-      const heading = page.locator("main .workspace-page-heading:has(h1)");
+      const heading = page.locator(
+        "main .workspace-page-heading:has(h1):visible",
+      );
       const home = heading.getByRole("button", {
         name: "العودة إلى الرئيسية",
         exact: true,

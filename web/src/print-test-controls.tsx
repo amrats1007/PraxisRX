@@ -2,6 +2,7 @@ import { ClipboardList } from "lucide-react";
 import type { Row } from "./api";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useApp } from "./ui";
+import { prescriptionFontOptions } from "./prescription-text-format";
 
 export function defaultPrescriptionTests(): Row {
   return {
@@ -198,10 +199,10 @@ export function PrintTestControls({
           {select(
             ar ? "خط الفحوصات" : "Tests font",
             field.font,
-            [
-              ["Amiri", ar ? "أميري" : "Amiri"],
-              ["NotoSans", "Noto Sans"],
-            ],
+            prescriptionFontOptions.map((font): [string, string] => [
+              font.value,
+              ar ? font.ar : font.en,
+            ]),
             (font) => update({}, { font }),
           )}
           {number(

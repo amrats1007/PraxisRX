@@ -25,7 +25,7 @@ func (s *Service) patientsCursor(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_page", 400))
 		return
 	}
-	statement := "SELECT p.*," + patientNumberFields + " FROM patients p WHERE p.canonical_id IS NULL"
+	statement := "SELECT p.*," + patientNumberFields + "," + patientGuardianPresenceFields + " FROM patients p WHERE p.canonical_id IS NULL"
 	args := []any{}
 	if token := r.URL.Query().Get("cursor"); token != "" {
 		if len(token) > 768 {

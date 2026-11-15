@@ -8,6 +8,7 @@ import (
 
 func TestDefaultQueueScheduledTimeAndManualOverrideAreReasonedAndDayScoped(t *testing.T) {
 	h := setup(t)
+	allowOpenVisitBookings(t, h)
 	h.db.Exec(`INSERT INTO patients(id,name,dob,gender,created_at) VALUES('r','Third child','2023-01-01','unknown','2026-10-06T08:00:00Z')`)
 	bookArrive := func(patient, localTime, key string) string {
 		appointment := h.post("appointments", `{"patientId":"`+patient+`","startAt":"`+localTime+`","visitType":"consult","priority":"normal","source":"staff"}`, key+"book", 200)["data"].(map[string]any)["id"].(string)

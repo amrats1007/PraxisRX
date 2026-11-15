@@ -85,7 +85,7 @@ async function fixture(page: Page, lang: string, portal: string) {
 
 for (const lang of ["ar", "en"])
   for (const portal of ["staff", "guardian"]) {
-    test(`${lang} ${portal} rejected credentials have one focused error linked to both fields and reset on correction`, async ({
+    test(`${lang} ${portal} rejected credentials show one toast with accessible field errors that reset on correction`, async ({
       page,
     }) => {
       const f = await fixture(page, lang, portal);
@@ -95,12 +95,14 @@ for (const lang of ["ar", "en"])
       await username.fill("synthetic.user");
       await password.fill("Wrong password");
       await password.press("Enter");
-      const error = form.getByRole("alert");
+      const error = page.locator(".toast[role=alert]");
       await expect(error).toHaveText(f.failure);
-      await expect(page.getByText(f.failure, { exact: true })).toHaveCount(1);
-      await expect(page.locator(".toast")).toHaveCount(0);
-      await expect(error).toBeFocused();
-      const id = await error.getAttribute("id");
+      await expect(
+        page.getByText(f.failure, { exact: true }).filter({ visible: true }),
+      ).toHaveCount(1);
+      await expect(error).toBeVisible();
+      await expect(form.getByRole("alert")).toHaveCount(0);
+      const id = await form.getAttribute("aria-describedby");
       expect(id).toBeTruthy();
       for (const input of [username, password]) {
         await expect(input).toHaveAttribute("aria-invalid", "true");
@@ -109,6 +111,7 @@ for (const lang of ["ar", "en"])
       }
       await expect(username).toHaveValue("synthetic.user");
       await expect(password).toHaveValue("Wrong password");
+      await page.locator(".toast-close").click();
       await password.fill("Another wrong password");
       await expect(error).toHaveCount(0);
       for (const input of [username, password]) {
@@ -118,8 +121,9 @@ for (const lang of ["ar", "en"])
       await expect(password).toBeFocused();
       await password.press("Enter");
       await expect(error).toHaveText(f.failure);
-      await expect(error).toBeFocused();
-      await expect(page.locator(".toast")).toHaveCount(0);
+      await expect(form.getByRole("alert")).toHaveCount(0);
+      await expect(error).toBeVisible();
+      await page.locator(".toast-close").click();
       f.result("success");
       await password.fill("Correct synthetic password");
       await password.press("Enter");
@@ -135,7 +139,7 @@ for (const lang of ["ar", "en"])
         username: "synthetic.user",
         password: "Correct synthetic password",
       });
-      await expect(page.locator(".toast")).toHaveCount(0);
+      await expect(error).toHaveCount(0);
     });
 
     test(`${lang} ${portal} slow failed login cannot submit twice and server errors do not invalidate credentials`, async ({
@@ -155,10 +159,10 @@ for (const lang of ["ar", "en"])
       });
       await expect.poll(() => f.requests.length).toBe(1);
       f.release();
-      const error = form.getByRole("alert");
+      const error = page.locator(".toast[role=alert]");
       await expect(error).toHaveText(f.unavailable);
-      await expect(error).toBeFocused();
-      await expect(page.locator(".toast")).toHaveCount(0);
+      await expect(form.getByRole("alert")).toHaveCount(0);
+      await expect(error).toBeVisible();
       for (const name of ["username", "password"])
         await expect(form.locator(`[name="${name}"]`)).not.toHaveAttribute(
           "aria-invalid",

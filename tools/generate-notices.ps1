@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$env:GOTOOLCHAIN = 'local'
+$env:GOTOOLCHAIN = 'go1.27.4'
 $notice = [Text.StringBuilder]::new()
 [void]$notice.AppendLine('PraxisRX third-party component notices')
 [void]$notice.AppendLine('Software attribution applies to PraxisRX code. Clinic branding and records belong to their respective rights holders. Third-party components retain their own licences. This inventory includes build/test dependencies as well as shipped components; Node and Office are not required on the clinic host.')
@@ -34,5 +34,5 @@ foreach ($assetLicense in @('cmd/clinic-setup/assets/fonts/NotoSansArabic-OFL.tx
     if (-not (Test-Path -LiteralPath $assetLicense)) { $missing.Add($assetLicense); continue }
     [void]$notice.AppendLine("`n============================================================`nEmbedded installer asset: $assetLicense`n$([IO.File]::ReadAllText((Join-Path (Get-Location) $assetLicense)))")
 }
-[IO.File]::WriteAllText((Join-Path (Get-Location) 'web/public/THIRD-PARTY-NOTICES.txt'), $notice.ToString(), [Text.UTF8Encoding]::new($false))
 if($missing.Count -gt 0){throw ('Missing component licence text: ' + (($missing | Sort-Object -Unique) -join ', '))}
+[IO.File]::WriteAllText((Join-Path (Get-Location) 'web/public/THIRD-PARTY-NOTICES.txt'), $notice.ToString(), [Text.UTF8Encoding]::new($false))

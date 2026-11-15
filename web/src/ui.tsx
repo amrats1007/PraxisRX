@@ -59,6 +59,7 @@ import {
   useApplicationMinimum,
 } from "./application-access";
 export type ClinicalDraft = {
+  baseVersion?: number;
   fields: Record<string, string>;
   medicines: Row[];
   selectedTestOrderIds?: string[];
@@ -247,7 +248,7 @@ export function useResource<T = any>(
     setLoadingMore(pages > 1 && !background);
     const read = async (url: string) => {
       const prepared =
-        !background && url === path && pages === 1 && mode !== "all"
+        !background && url === path && pages === 1
           ? transitionCache?.pages.get(requestKey)
           : undefined;
       if (prepared) {
@@ -359,7 +360,7 @@ export function useResource<T = any>(
     (mode === "append" || loadedPage === pages);
   const initialLoading = loading || !!(path && !current && !error);
   const prepared =
-    transitionCache && path && !current && pages === 1 && mode !== "all"
+    transitionCache && path && !current && pages === 1
       ? transitionCache.pages.get(requestKey) ||
         (transitionCache.preparing
           ? transitionCache.read(
@@ -376,6 +377,7 @@ export function useResource<T = any>(
                 applicationScope,
               ),
               applicationScope,
+              mode === "all" ? mergePages : undefined,
             )
           : undefined)
       : undefined;
@@ -812,7 +814,7 @@ export function CommandForm({
   reset?: boolean;
   notifySuccess?: boolean;
   /** Inline mode owns its error feedback and clears stale feedback on correction. */
-  errorMode?: "both" | "inline";
+  errorMode?: "both" | "inline" | "toast";
   errorPosition?: "start" | "after-fields";
   errorFields?: (failure: unknown) => readonly string[];
   disabled?: boolean;
@@ -979,7 +981,8 @@ export function CommandForm({
       setSubmitError(operationErrorMessage(e));
       setSubmitErrorFields(errorFields?.(e) || []);
       if (errorMode !== "inline") {
-        requestAnimationFrame(() => errorRef.current?.focus());
+        if (errorMode === "both")
+          requestAnimationFrame(() => errorRef.current?.focus());
         notifyOperationError(notify, e);
       }
     } finally {
@@ -1042,7 +1045,9 @@ export function CommandForm({
   const errorFeedback = submitError && (
     <div
       className="callout error wide"
-      role="alert"
+      role={errorMode === "toast" ? undefined : "alert"}
+      hidden={errorMode === "toast"}
+      style={errorMode === "toast" ? { display: "none" } : undefined}
       id={errorId}
       tabIndex={-1}
       ref={errorRef}
@@ -1071,7 +1076,7 @@ export function CommandForm({
         }}
         data-edit-locked={saved && edit.locked ? "true" : undefined}
         onChange={(event) => {
-          if (errorMode === "inline" && submitError && !busy) {
+          if (errorMode !== "both" && submitError && !busy) {
             setSubmitError("");
             setSubmitErrorFields([]);
           }

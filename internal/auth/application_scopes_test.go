@@ -39,6 +39,31 @@ func scopedWorker(t *testing.T, f *authFixture) (authClient, authClient) {
 	return owner, worker
 }
 
+func TestDirectoryVisitHistoryUsesIndependentPatientApplicationScope(t *testing.T) {
+	f := fixture(t)
+	_, worker := scopedWorker(t, f)
+	operations.New(f.svc.e).Register(f.mux, f.svc.Middleware)
+	if _, err := f.db.Exec(`INSERT INTO patients(id,name,created_at) VALUES('directory-scope-child','Child','2030-01-01T08:00:00Z');
+ INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,status,actor_id,created_at)
+ VALUES('directory-scope-booking','directory-scope-child','2030-01-28T08:00:00Z','2030-01-28T08:20:00Z','consult','normal','staff',10000,'scheduled','owner','2030-01-01T08:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/staff/patient-visit-history?context=directory&patientId=directory-scope-child&limit=100"
+	for _, scope := range []string{"patients", "reception/patients", ""} {
+		wantStatus(t, scopedRequest(f, worker, "GET", path, scope, "", ""), 403)
+	}
+	response := scopedRequest(f, worker, "GET", path, "doctor/patients", "", "")
+	wantStatus(t, response, 200)
+	result := data(t, response)
+	if result["counts"].(map[string]any)["all"] != float64(1) {
+		t.Fatal(result)
+	}
+	item := result["items"].([]any)[0].(map[string]any)
+	if item["kind"] != "appointment" || item["priceMinor"] != nil || item["chiefComplaint"] != nil {
+		t.Fatal(item)
+	}
+}
+
 func TestSystemRoleScopeSavePreservesIndependentMatrices(t *testing.T) {
 	f := fixture(t)
 	owner, worker := scopedWorker(t, f)

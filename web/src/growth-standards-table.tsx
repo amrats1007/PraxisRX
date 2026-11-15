@@ -2,6 +2,7 @@ import { fieldPlaceholder } from "./field-placeholder";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { growthMetrics, type GrowthMetric } from "./growth-model";
+import { measurementUnitLabel } from "./measurement-units";
 import type {
   GrowthCustomRow,
   GrowthCustomTable,
@@ -74,7 +75,8 @@ export function GrowthStandardsTable({
           >
             {Object.entries(growthMetrics).map(([id, metric]) => (
               <option key={id} value={id}>
-                {metric[ar ? "ar" : "en"]} · {metric.unit}
+                {metric[ar ? "ar" : "en"]} ·{" "}
+                {measurementUnitLabel(metric.unit, lang)}
               </option>
             ))}
           </select>
@@ -117,7 +119,7 @@ export function GrowthStandardsTable({
       </div>
       <p className="muted growth-standards-table-help">
         {ar ? "القيم بوحدة " : "Values in "}
-        {growthMetrics[table.metric].unit}
+        {measurementUnitLabel(growthMetrics[table.metric].unit, lang)}
         {ar
           ? ". كل صف يحدد عمرًا وقيم المئينات الخمسة. يتم ترتيب الأعمار عند الحفظ."
           : ". Each row defines an age and the five percentile values. Ages are sorted when saved."}

@@ -25,48 +25,6 @@
   margin-top: 0.45rem;
   color: var(--text, #17333b);
 }
-.data-lock-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
-  padding-block: 0.65rem;
-}
-:is(
-    .form-actions,
-    .record-action-row,
-    .reception-dialog-footer,
-    .clinical-history-dialog-footer
-  )
-  .data-lock-state {
-  padding-block: 0;
-}
-.form-actions:has(> .data-lock-state),
-.record-action-row {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
-}
-/* Present the complete action row once the record's lock state is known. */
-.form-actions:has(> .data-lock-state[aria-busy="true"]),
-form:has(.data-lock-state[aria-busy="true"]) .form-actions {
-  min-height: var(--action-height);
-}
-.form-actions:has(> .data-lock-state[aria-busy="true"])
-  > :not(.data-lock-state[aria-busy="true"]),
-form:has(.data-lock-state[aria-busy="true"])
-  .form-actions
-  > :not(.data-lock-state[aria-busy="true"]) {
-  visibility: hidden;
-}
-.record-action-row {
-  display: flex;
-  margin-block-start: 12px;
-}
-.record-action-row > .form-actions {
-  padding: 0;
-  margin: 0;
-}
 .account-search {
   margin-block-end: 1rem;
 }

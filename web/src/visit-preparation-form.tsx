@@ -95,7 +95,7 @@ export function PreparationForm({
   version?: number;
   path: string;
   method?: string;
-  body: (values: Row) => Row;
+  body: (values: Row) => Row | Promise<Row>;
   onSaved?: (result: Row) => void;
   // Return true when the caller has presented the error instead of inline text.
   onError?: (error: unknown) => boolean;
@@ -271,7 +271,7 @@ export function PreparationForm({
             attempt,
             path,
             method,
-            body({
+            await body({
               ...draft.sections[section],
               __version: draft.versions[section],
             }),

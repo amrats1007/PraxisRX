@@ -22,7 +22,7 @@ export function investigationCategories(catalog?: Row, current = "") {
 
 export function investigationCategoryLabel(value: string, ar: boolean) {
   const labels: Record<string, [string, string]> = {
-    laboratory: ["معمل", "Laboratory"],
+    laboratory: ["تحليل", "Laboratory"],
     imaging: ["أشعة", "Imaging"],
     other: ["أخرى", "Other"],
   };

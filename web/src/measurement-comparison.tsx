@@ -12,9 +12,7 @@ import type { Row } from "./api";
 import Modal from "./modal";
 import { State, useApp, useResource } from "./ui";
 import { useTooltipHoverDelay } from "./tooltip-delay";
-import { fileDate, fileDateTime } from "./patient-file-date";
-import { LocalizedDateTime } from "./localized-date-time";
-import { clinicalVisitTime } from "./clinical-tab-history-model";
+import { fileDate } from "./patient-file-date";
 import { visitDateValue } from "./visit-date";
 import {
   comparisonCell,
@@ -518,10 +516,7 @@ function ComparisonChart({
   let path = "",
     continuing = false;
   series.forEach((point, index) => {
-    if (point.value === null) {
-      continuing = false;
-      return;
-    }
+    if (point.value === null) return;
     path += (continuing ? " L" : " M") + x(index) + " " + y(point.value);
     continuing = true;
   });
@@ -630,7 +625,7 @@ function ComparisonChart({
                   data-active={point.visit.id === activeId}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDate(visitDateValue(point.visit), lang)}, ${ar ? "الحضور" : "Arrival"}: ${fileDateTime(clinicalVisitTime(point.visit), lang)}`}
+                  aria-label={`${ar ? "الزيارة" : "Visit"} ${index + 1}, ${label}: ${point.value} ${measurementUnitLabel(unit, lang)}, ${fileDate(visitDateValue(point.visit), lang)}`}
                   aria-describedby={
                     point.visit.id === activeId ? tooltipId : undefined
                   }
@@ -676,6 +671,9 @@ function ComparisonChart({
             dir={ar ? "rtl" : "ltr"}
             style={tooltipPosition}
           >
+            <bdi className="comparison-visit-date" dir="ltr">
+              {fileDate(visitDateValue(activePoint.visit), lang)}
+            </bdi>
             <strong
               className="comparison-tooltip-value"
               dir={ar ? "rtl" : "ltr"}
@@ -683,23 +681,13 @@ function ComparisonChart({
               <bdi>{activePoint.value}</bdi>
               {unit && <bdi dir="auto">{measurementUnitLabel(unit, lang)}</bdi>}
             </strong>
-            <bdi className="comparison-visit-date" dir="ltr">
-              {fileDate(visitDateValue(activePoint.visit), lang)}
-            </bdi>
-            <span>
-              {ar ? "الحضور: " : "Arrival: "}
-              <LocalizedDateTime
-                value={clinicalVisitTime(activePoint.visit)}
-                lang={lang}
-              />
-            </span>
           </div>
         )}
       </div>
       <p className="muted">
         {ar
-          ? "الزيارات من الأقدم إلى الأحدث بفواصل متساوية. الفجوات تعني قياسًا غير مسجّل أو وحدة مختلفة؛ تُعرض القيم بوحداتها المحفوظة."
-          : "Visits run from oldest to newest with equal spacing. Gaps indicate missing measurements or a different unit; saved units are preserved."}
+          ? "الزيارات من الأقدم إلى الأحدث بفواصل متساوية. يصل الخط بين القياسات المسجلة بنفس الوحدة، ويتجاوز الزيارات التي لا تحتوي على قياس بهذه الوحدة؛ تُعرض القيم بوحداتها المحفوظة."
+          : "Visits run from oldest to newest with equal spacing. The line connects saved measurements in the same unit, skipping visits without a measurement in that unit; saved units are preserved."}
       </p>
     </figure>
   );

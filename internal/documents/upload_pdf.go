@@ -16,15 +16,9 @@ var pdfValidationSlot = make(chan struct{}, 1)
 // ValidateUploadedPDF validates actual parsed PDF structure and rejects active
 // document features. It neither executes content nor claims malware detection.
 // Stateless configuration prevents profile/config writes, downloads and PHI logs.
-func ValidateUploadedPDF(data []byte) (err error) {
+func validateUploadedPDFInProcess(data []byte) (err error) {
 	if len(data) < 8 || len(data) > 50<<20 {
 		return core.E("invalid_pdf", 400)
-	}
-	select {
-	case pdfValidationSlot <- struct{}{}:
-		defer func() { <-pdfValidationSlot }()
-	default:
-		return core.E("pdf_validation_busy", 503)
 	}
 	defer func() {
 		if recover() != nil {

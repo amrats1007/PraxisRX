@@ -105,6 +105,7 @@ func seedReceptionVisit(t *testing.T, h *harness, id, p, status, at string, orde
 }
 func TestReceptionDayKeepsRoomOutsidePaginationAndMidnight(t *testing.T) {
 	h := setup(t)
+	allowOpenVisitBookings(t, h)
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 13, 20, 59, 59, 999000000, time.UTC) }
 	seedReceptionVisit(t, h, "old", "p", "waiting", "2026-10-12T12:00:00Z", 7)
 	seedReceptionVisit(t, h, "room", "q", "in_room", "2026-10-13T12:00:00Z", 9)

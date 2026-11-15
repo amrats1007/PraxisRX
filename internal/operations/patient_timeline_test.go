@@ -84,6 +84,28 @@ func TestPatientTimelinePaginatesCombinedHistoryAfterSortingAndDeduplication(t *
 	}
 }
 
+func TestPatientDirectoryTimelineIncludesBookingsWithRegistryReadOnly(t *testing.T) {
+	h := setup(t)
+	seedPatientTimeline(t, h)
+	w, out := timelineRequest(t, h, "context=directory&patientId=p&limit=100", "patients.read")
+	if w.Code != 200 {
+		t.Fatal(w.Code, out)
+	}
+	data := out["data"].(map[string]any)
+	if data["counts"].(map[string]any)["all"] != float64(7) || len(data["items"].([]any)) != 7 {
+		t.Fatal(data)
+	}
+	for _, raw := range data["items"].([]any) {
+		row := raw.(map[string]any)
+		if row["observations"] != nil || row["chiefComplaint"] != nil || row["priceMinor"] != nil {
+			t.Fatal("private data disclosed", row)
+		}
+	}
+	if w, out := timelineRequest(t, h, "context=directory&patientId=p", "appointments.read"); w.Code != 403 {
+		t.Fatal(w.Code, out)
+	}
+}
+
 func TestPatientTimelinePreservesReadScopesAndFilters(t *testing.T) {
 	h := setup(t)
 	seedPatientTimeline(t, h)

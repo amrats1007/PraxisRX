@@ -246,9 +246,6 @@ export function PatientFileVisits({
                     <CalendarDays size={16} aria-hidden="true" />
                     <bdi dir="ltr">{fileVisitDate(visit, lang)}</bdi>
                   </strong>
-                  <span className="file-visit-option-description">
-                    <bdi dir="auto">{optionLabels[index]}</bdi>
-                  </span>
                 </span>
                 <Chevron
                   className="file-visit-option-chevron"
