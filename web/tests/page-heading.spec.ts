@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
@@ -190,6 +190,36 @@ const surfaces = [
   },
 ] as const;
 
+// Reception and doctor applications name the open page in the system header
+// instead of a page banner; their home pages keep the banner.
+const titledInHeader = (surface: (typeof surfaces)[number], path: string) =>
+  surface.portal === "staff" &&
+  (surface.role === "assistant" || surface.role === "doctor") &&
+  !path.startsWith("/staff/dashboard") &&
+  // Collections, settings and reports open on the administration surface.
+  !/^\/staff\/(collections|settings|reports)(\/|\?|$)/.test(path);
+
+async function expectHeaderTitle(page: Page, context: string) {
+  await expect(
+    page.locator("main .workspace-page-heading:visible"),
+    context,
+  ).toHaveCount(0);
+  await expect(page.locator(".page-heading-home"), context).toHaveCount(0);
+  const title = page.locator("main h1");
+  await expect(title, context).toHaveCount(1);
+  await expect(title, context).toHaveClass(/visually-hidden/);
+  await expect(
+    page.locator("header.system-header .system-header-application"),
+    context,
+  ).toHaveText((await title.textContent())!.trim());
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    context,
+  ).toBe(true);
+}
+
 for (const lang of ["ar", "en"] as const)
   for (const surface of surfaces)
     test(`${lang} ${surface.portal} ${surface.role} keeps the same system-to-page header gap`, async ({
@@ -261,7 +291,9 @@ for (const lang of ["ar", "en"] as const)
           paths.push("/staff/patients");
         for (const path of paths) {
           await page.goto(path);
-          await checkGap(`${lang} ${path} at ${width}px`, width);
+          if (titledInHeader(surface, path))
+            await expectHeaderTitle(page, `${lang} ${path} at ${width}px`);
+          else await checkGap(`${lang} ${path} at ${width}px`, width);
           if (
             lang === "ar" &&
             path === surface.paths[1] &&
@@ -333,6 +365,17 @@ for (const lang of ["ar", "en"] as const)
         await page.setViewportSize({ width, height: 1000 });
         for (const path of surface.paths) {
           await page.goto(path);
+          if (titledInHeader(surface, path)) {
+            await expectHeaderTitle(page, `${path} at ${width}px`);
+            await page
+              .locator("header.system-header .system-header-workspace-home")
+              .click();
+            await expect(page).toHaveURL(/\/staff\/dashboard$/);
+            await expect(
+              page.locator("header.system-header .system-header-application"),
+            ).toHaveCount(0);
+            continue;
+          }
           const title = page.locator("main h1");
           await expect(title, path).toHaveCount(1);
           await expect(title, path).toHaveCSS("padding-inline-end", "0px");
@@ -526,6 +569,27 @@ for (const role of ["assistant", "doctor", "admin"] as const)
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
+      if (role !== "admin") {
+        const application = page.locator(
+          "header.system-header .system-header-application",
+        );
+        await expect(application).toBeVisible();
+        const colors = await application.evaluate((element) => ({
+          surface: getComputedStyle(element.closest("header")!).backgroundColor,
+          text: getComputedStyle(element).color,
+        }));
+        expect(colors.text).not.toBe(colors.surface);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        await page
+          .locator("header.system-header .system-header-workspace-home")
+          .click();
+        await expect(page).toHaveURL(/\/staff\/dashboard$/);
+        continue;
+      }
       const heading = page.locator(
         "main .workspace-page-heading:has(h1):visible",
       );

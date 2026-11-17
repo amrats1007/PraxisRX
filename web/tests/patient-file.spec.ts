@@ -2268,10 +2268,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await expect(page.locator(".file-patient-context")).toBeVisible();
       await page
-        .getByRole("button", {
-          name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
-          exact: true,
-        })
+        .locator("header.system-header .system-header-workspace-home")
         .click();
       if (via === "history") await page.goBack();
       else
@@ -2317,10 +2314,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     await expect(page.locator(".file-patient-context")).toBeVisible();
     await page
-      .getByRole("button", {
-        name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
-        exact: true,
-      })
+      .locator("header.system-header .system-header-workspace-home")
       .click();
     await page
       .getByRole("button", {
@@ -5602,11 +5596,7 @@ for (const lang of ["ar", "en"] as const)
         fullPage: true,
       });
       await page
-        .getByRole("heading", {
-          name: lang === "ar" ? "ملفات المرضى" : "Patient files",
-          level: 1,
-          exact: true,
-        })
+        .locator("header.system-header .system-header-application")
         .click();
       await expect(field.getByRole("listbox")).toHaveCount(0);
       await expect(search).toHaveValue(f.patient.address);

@@ -889,8 +889,7 @@ test("a doctor can reselect a room patient and retain an unsaved examination aft
   await history.fill("Unsaved note retained");
   await expect(nav).toHaveCount(0);
   await page
-    .locator(".page-heading")
-    .getByRole("button", { name: "Back to home", exact: true })
+    .locator("header.system-header .system-header-workspace-home")
     .click();
   await nav
     .getByRole("button", { name: "Clinical workspace", exact: true })

@@ -531,11 +531,9 @@ for (const lang of ["ar", "en"] as const) {
       }
       await noOverflow(page);
       if (width === 1027)
-        await page
-          .locator(".reception-panels")
-          .screenshot({
-            path: test.info().outputPath(`header-column-controls-${lang}.png`),
-          });
+        await page.locator(".reception-panels").screenshot({
+          path: test.info().outputPath(`header-column-controls-${lang}.png`),
+        });
     }
     await page.setViewportSize({ width: 390, height: 1000 });
     await expect(
@@ -1690,7 +1688,9 @@ for (const width of [1440, 390])
         await expect(trigger).toBeFocused();
         await trigger.click();
         await expect(tooltip).toBeVisible();
-        await page.locator(".workspace-page-heading h1").click();
+        await page
+          .locator("header.system-header .system-header-application")
+          .click();
         await expect(tooltip).toHaveCount(0);
         expect(
           fixture.writes.filter(
