@@ -156,6 +156,21 @@ func TestHolidayAvailabilityRechecksCurrentStaffReadAuthority(t *testing.T) {
 	}
 }
 
+// Role-based accounts store no direct grants; their authority is the role's.
+func TestHolidayAvailabilityAcceptsRoleBasedAdministrator(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE users SET permissions='[]' WHERE id='s'; INSERT INTO system_roles(id,version) VALUES('admin',1) ON CONFLICT(id) DO NOTHING; INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('s','admin') ON CONFLICT(user_id) DO UPDATE SET workspace_role='admin'`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("staff", "GET", "holidays/availability?from=2026-10-07&to=2026-10-07&action=receptionBooking", "", "")
+	if code != 200 {
+		t.Fatal("role-based administrator could not read availability", code, out)
+	}
+	if _, ok := out["data"].(map[string]any)["days"].([]any)[0].(map[string]any)["bookingCount"]; !ok {
+		t.Fatal("role-based administrator lost the booking preview", out)
+	}
+}
+
 func TestHolidayAvailabilityBeforeScheduleConfiguration(t *testing.T) {
 	for _, tc := range []struct{ portal, action string }{
 		{"staff", "attendance"},

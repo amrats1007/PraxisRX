@@ -37,6 +37,11 @@ func receptionStoredActor(ctx context.Context, tx *sql.Tx, id string) (core.Acto
 	if active != 1 || current.Portal != "staff" || json.Unmarshal([]byte(raw), &current.Permissions) != nil {
 		return current, core.E("forbidden", 403)
 	}
+	// Role-based accounts store no direct grants; project the current role's
+	// application levels exactly as session authentication does.
+	if err := core.ApplyApplicationAccess(ctx, tx, &current); err != nil {
+		return current, err
+	}
 	return current, nil
 }
 
