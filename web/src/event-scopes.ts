@@ -87,6 +87,8 @@ function baseEventScopes(action: string): string[] {
       "reports",
     ];
   if (action === "registration.sources.changed") return ["settings"];
+  // A clinician-added diagnosis refreshes every open catalog and picker.
+  if (action === "diagnosis.catalog.add") return ["settings"];
   if (action === "payment.methods.changed") return ["settings"];
   if (action === "reports.collections.changed")
     return [

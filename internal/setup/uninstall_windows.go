@@ -416,10 +416,10 @@ type uninstallReader interface {
 }
 
 func authenticateUninstall(ctx context.Context, loc Locations, files uninstallReader) (Plan, map[string]string, string, error) {
-	return authenticateRetainedControl(ctx, loc, files, validatePermissionRepairPlanLocations, validateRepairPlanSchema)
+	return authenticateRetainedControl(ctx, loc, files, true, validatePermissionRepairPlanLocations, validateRepairPlanSchema)
 }
 
-func authenticateRetainedControl(ctx context.Context, loc Locations, files uninstallReader, validateLocations func(Locations, Plan) error, validatePlan func(Plan) error) (Plan, map[string]string, string, error) {
+func authenticateRetainedControl(ctx context.Context, loc Locations, files uninstallReader, allowIncomplete bool, validateLocations func(Locations, Plan) error, validatePlan func(Plan) error) (Plan, map[string]string, string, error) {
 	hashes := map[string]string{}
 	read := func(path string, limit int64) ([]byte, error) {
 		b, e := files.ReadFile(ctx, path, limit)
@@ -438,8 +438,13 @@ func authenticateRetainedControl(ctx context.Context, loc Locations, files unins
 		return Plan{}, nil, "", err
 	}
 	var j journal
-	if decodeRepairJSON(b, &j, true) != nil || j.Version != 1 || !j.Complete || !j.Copied || !j.TLS || !j.Initialized || !j.Installed {
-		return Plan{}, nil, "", errors.New("uninstall requires a complete authenticated installation")
+	if decodeRepairJSON(b, &j, true) != nil || j.Version != 1 || !j.Copied || !j.TLS || !j.Initialized || (j.Complete && !j.Installed) {
+		return Plan{}, nil, "", errors.New("uninstall requires an authenticated initialized installation")
+	}
+	// Removal may recover failed setup. Update source authentication continues
+	// to require a completed installation, including legacy-layout sources.
+	if !allowIncomplete && (!j.Complete || !j.Installed) {
+		return Plan{}, nil, "", errors.New("update requires a complete authenticated installation")
 	}
 	if err = validateHostNetworkState(j.Plan, j.Network); err != nil {
 		return Plan{}, nil, "", err

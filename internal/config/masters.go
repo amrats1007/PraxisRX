@@ -2,12 +2,46 @@ package config
 
 import "strings"
 
+// MaxMasterHierarchyDepth bounds nested catalog levels (a root is level 1).
+const MaxMasterHierarchyDepth = 20
+
+// validMasterHierarchy requires every parent to be another entry of the same
+// list and rejects cycles, so each entry belongs to exactly one tree.
+func validMasterHierarchy(list []MasterItem) bool {
+	parents := make(map[string]string, len(list))
+	for _, v := range list {
+		parents[v.ID] = v.ParentID
+	}
+	for _, v := range list {
+		if v.ParentID == "" {
+			continue
+		}
+		if v.ParentID == v.ID || len(v.ParentID) > 80 {
+			return false
+		}
+		if _, ok := parents[v.ParentID]; !ok {
+			return false
+		}
+		depth, current := 1, v.ID
+		for parents[current] != "" {
+			current = parents[current]
+			depth++
+			if depth > MaxMasterHierarchyDepth {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type MasterItem struct {
 	ID       string           `json:"id"`
 	NameAr   string           `json:"nameAr"`
 	NameEn   string           `json:"nameEn"`
 	Code     string           `json:"code,omitempty"`
 	Category string           `json:"category,omitempty"`
+	// ParentID nests a diagnosis under another diagnosis of the same catalog.
+	ParentID string           `json:"parentId,omitempty"`
 	Enabled  bool             `json:"enabled"`
 	Doses    []MedicationDose `json:"doses,omitempty"`
 }
@@ -50,6 +84,9 @@ func (m ClinicalMasters) Valid() bool {
 			if !ValidMedicationDoses(v.Doses) {
 				return false
 			}
+		}
+		if !validMasterHierarchy(list) {
+			return false
 		}
 	}
 	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && ValidExaminationFields(m.VaccinationRecommendationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid())

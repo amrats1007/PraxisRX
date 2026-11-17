@@ -4,7 +4,11 @@ import { useState, useEffect } from "react";
 import { field, list, parse, type Row } from "./api";
 import { CommandForm, Field, useApp } from "./ui";
 import { usePatientMatches, PatientIdentity } from "./patient-search";
-import { PatientBirthFields, patientBirthPayload } from "./patient-birth";
+import {
+  PatientBirthFields,
+  patientBirthInputMode,
+  patientBirthPayload,
+} from "./patient-birth";
 import { PatientNationalIdField } from "./patient-national-id";
 
 import {
@@ -59,7 +63,10 @@ export function PatientDemographics({
       : existing;
   });
   const [input, setInput] = useState<Row>(
-    draft || (registrationLayout ? { ...patient, birthInputMode: "dob" } : {}),
+    draft ||
+      (registrationLayout
+        ? { ...patient, birthInputMode: patientBirthInputMode({}, patient) }
+        : {}),
   );
   const duplicate = usePatientDuplicateReview();
   const gender = input.gender ?? draft?.gender ?? patient?.gender;
@@ -83,7 +90,7 @@ export function PatientDemographics({
             : structuredClone(storedContacts);
         const restored = {
           ...patient,
-          birthInputMode: "dob",
+          birthInputMode: patientBirthInputMode({}, patient),
           temporary: String(!!patient?.temporary),
         };
         setInput(restored);

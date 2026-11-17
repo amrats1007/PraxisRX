@@ -378,8 +378,9 @@
 #reception-registration-dialog.registration-design
   .registration-contact-details
   > summary {
-  min-height: 44px;
-  padding-block: 6px;
+  /* Center the label inside the 44px touch target; a bare min-height left
+     the text at the top and an empty band under the collapsed section. */
+  padding-block: 12px;
 }
 
 #reception-registration-dialog.registration-design .registration-contact-list {

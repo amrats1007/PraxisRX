@@ -1,6 +1,9 @@
 import { RequiredMark } from "./required-mark";
 import { hasOperation } from "./permissions";
-import { useApplicationMutation } from "./application-access";
+import {
+  useApplicationMinimum,
+  useApplicationMutation,
+} from "./application-access";
 import { useState } from "react";
 import {
   AdministrationStatus,
@@ -17,6 +20,7 @@ import {
   LayoutTemplate,
   Plus,
   Printer,
+  Trash2,
 } from "lucide-react";
 import { api, downloadCommand, field, parse, type Row } from "./api";
 import {
@@ -38,6 +42,7 @@ import {
   prescriptionFlowDraft,
   PrintFormattingControls,
 } from "./print-formatting-controls";
+import { samplePatientFieldValues } from "./print-patient-fields-controls";
 import "./prescription.css";
 import "./print-template-settings.css";
 
@@ -91,7 +96,12 @@ export function PrintLayouts() {
   const catalog = useResource<Row>(
     layout ? "/staff/clinical-master-data" : null,
   );
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deleteLevel = useApplicationMinimum(5, "print-templates");
+  const canDelete = deleteLevel && hasOperation(actor, "printing.delete");
   const values = {
+    ...(layout ? samplePatientFieldValues(layout, ar) : {}),
     medicines: prescriptionText(medicines, lang, layout?.prescriptionStyle),
     ...(instructions.trim() ? { instructions } : {}),
   };
@@ -111,6 +121,26 @@ export function PrintLayouts() {
     setLayout(prescriptionFlowDraft(parse(row.body)));
     setName(row.name);
     setReady("");
+    setConfirmDelete(false);
+  };
+  const deleteSelected = async () => {
+    if (!selected) return;
+    setDeleting(true);
+    try {
+      await api(`/staff/print-templates/${selected.id}/delete`, "POST", {
+        version: selected.version,
+      });
+      setSelected(null);
+      setLayout(null);
+      setName("");
+      setConfirmDelete(false);
+      notify(ar ? "تم حذف القالب" : "Layout deleted");
+      changed();
+    } catch (error) {
+      notify((error as Error).message, true);
+    } finally {
+      setDeleting(false);
+    }
   };
   const status = (value: string) =>
     value === "published"
@@ -299,11 +329,59 @@ export function PrintLayouts() {
                   </div>
                 </div>
               </div>
-              <div
-                className="print-template-header-actions"
-                ref={setActionsTarget}
-              />
+              <div className="print-template-header-tools">
+                <div
+                  className="print-template-header-actions"
+                  ref={setActionsTarget}
+                />
+                {selected && canDelete && (
+                  <button
+                    type="button"
+                    data-action="delete"
+                    className="print-template-delete"
+                    disabled={!online || deleting}
+                    aria-expanded={confirmDelete}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                    {ar ? "حذف القالب" : "Delete layout"}
+                  </button>
+                )}
+              </div>
             </div>
+            {selected && confirmDelete && (
+              <div className="print-template-delete-confirm" role="alertdialog" aria-label={ar ? "تأكيد حذف القالب" : "Confirm layout deletion"}>
+                <p>
+                  {selected.status === "published"
+                    ? ar
+                      ? `سيُحذف القالب "${selected.name}" ولن يظهر للطبيب في الروشتات الجديدة. تبقى الروشتات المطبوعة سابقًا كما هي.`
+                      : `"${selected.name}" will be deleted and no longer offered for new prescriptions. Prescriptions already printed are unchanged.`
+                    : ar
+                      ? `سيُحذف القالب "${selected.name}" من قائمة القوالب.`
+                      : `"${selected.name}" will be removed from the layout list.`}
+                </p>
+                <div className="print-template-delete-actions">
+                  <button
+                    type="button"
+                    data-action="delete"
+                    className="danger"
+                    disabled={!online || deleting}
+                    onClick={deleteSelected}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                    {ar ? "تأكيد الحذف" : "Delete"}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="print-template-designer">
               <div className="print-template-editor-column">
                 <CommandForm

@@ -1,7 +1,7 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CirclePlus, Stethoscope, ClipboardList, Trash2 } from "lucide-react";
 import { api, parse, type Row } from "./api";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
@@ -13,6 +13,14 @@ import { useDataLock, DataLockControl } from "./data-lock";
 import { FormActionControlsProvider } from "./form-action-controls";
 import { FormRecordStateProvider } from "./form-record-state";
 import "./examination-settings.css";
+import Modal from "./modal";
+import { ActionButton } from "./action-button";
+import { notifyOperationError } from "./operation-errors";
+import {
+  diagnosisName,
+  diagnosisOptionLabel,
+  diagnosisTree,
+} from "./diagnosis-tree";
 
 export type EncounterKind = "medical_examination" | "diagnosis";
 function freshest(listed: Row | undefined, saved: Row | null) {
@@ -177,9 +185,16 @@ function EncounterEditor({
   actionsTarget: HTMLElement | null;
   disabled: boolean;
 }) {
-  const { lang, drafts } = useApp(),
+  const { lang, drafts, actor, notify } = useApp(),
     ar = lang === "ar",
     body = parse(current?.body) || {};
+  const mayAddDiagnosis =
+    kind === "diagnosis" && hasPermission(actor, "clinical.create");
+  // Diagnoses added from this editor show at once, before the catalog reloads.
+  const [addedDiagnoses, setAddedDiagnoses] = useState<Row[]>([]);
+  const [pendingDiagnosisId, setPendingDiagnosisId] = useState("");
+  const [addingDiagnosis, setAddingDiagnosis] = useState(false);
+  const addDiagnosisButton = useRef<HTMLButtonElement>(null);
   const prior = drafts.current[draftKey]?.fields;
   const initialFindings = parse(prior?.findings) || body.findings;
   const [findings, setFindings] = useState<Row[]>(
@@ -217,7 +232,11 @@ function EncounterEditor({
   const catalogItems: Row[] = Array.isArray(catalog.data?.value?.diagnoses)
     ? catalog.data!.value.diagnoses
     : [];
-  const choices = catalogItems.filter((x) => x.enabled);
+  const enabledCatalog = catalogItems.filter((x) => x.enabled);
+  for (const added of addedDiagnoses)
+    if (!enabledCatalog.some((x) => x.id === added.id))
+      enabledCatalog.push(added);
+  const choices = [...enabledCatalog];
   if (body.diagnosisId) {
     const savedChoice = {
       id: body.diagnosisId,
@@ -227,11 +246,29 @@ function EncounterEditor({
       category:
         body.diagnosisCategory ??
         catalogItems.find((x) => x.id === body.diagnosisId)?.category,
+      parentId: catalogItems.find((x) => x.id === body.diagnosisId)?.parentId,
     };
     const index = choices.findIndex((x) => x.id === savedChoice.id);
     if (index >= 0) choices[index] = savedChoice;
     else choices.unshift(savedChoice);
   }
+  // Catalog levels: sub-diagnoses follow, indented, under their parent.
+  const choiceTree = diagnosisTree(choices);
+  // Select a newly added diagnosis once its option exists, and record it in the
+  // form draft exactly as a manual choice would be.
+  useLayoutEffect(() => {
+    if (!pendingDiagnosisId) return;
+    const select =
+      addDiagnosisButton.current?.form?.elements.namedItem("diagnosisId");
+    if (
+      !(select instanceof HTMLSelectElement) ||
+      !Array.from(select.options).some((o) => o.value === pendingDiagnosisId)
+    )
+      return;
+    select.value = pendingDiagnosisId;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    setPendingDiagnosisId("");
+  });
   return (
     <>
       {kind === "diagnosis" && <State resource={catalog}>{null}</State>}
@@ -401,17 +438,33 @@ function EncounterEditor({
               defaultValue={fields.diagnosisId}
               hidePlaceholderOption
               required
-              options={choices.map((x) => ({
-                value: x.id,
-                label: [
-                  (ar ? x.nameAr : x.nameEn) || x.nameAr || x.nameEn,
-                  x.code,
-                  String(x.category || "").trim(),
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
+              options={choiceTree.map((entry) => ({
+                value: entry.item.id,
+                label: diagnosisOptionLabel(
+                  entry,
+                  [
+                    diagnosisName(entry.item, ar),
+                    entry.item.code,
+                    String(entry.item.category || "").trim(),
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                ),
               }))}
             />
+            {mayAddDiagnosis && (
+              <div className="encounter-diagnosis-add">
+                <button
+                  ref={addDiagnosisButton}
+                  type="button"
+                  disabled={catalog.loading || !!catalog.error}
+                  onClick={() => setAddingDiagnosis(true)}
+                >
+                  <CirclePlus size={17} aria-hidden="true" />
+                  {ar ? "إضافة تشخيص جديد للدليل" : "Add new diagnosis"}
+                </button>
+              </div>
+            )}
             {!choices.length && !catalog.loading && !catalog.error && (
               <p data-empty-state="true" className="wide muted">
                 {emptyDataText(ar, "clinicalDiagnosisCatalogue")}
@@ -426,6 +479,145 @@ function EncounterEditor({
           </>
         )}
       </CommandForm>
+      {addingDiagnosis && (
+        <AddDiagnosisDialog
+          ar={ar}
+          parents={diagnosisTree(enabledCatalog)}
+          onClose={() => setAddingDiagnosis(false)}
+          onAdded={(diagnosis, created) => {
+            setAddedDiagnoses((current) => [
+              ...current.filter((x) => x.id !== diagnosis.id),
+              diagnosis,
+            ]);
+            setPendingDiagnosisId(diagnosis.id);
+            setAddingDiagnosis(false);
+            catalog.reload();
+            notify(
+              created
+                ? ar
+                  ? "تمت إضافة التشخيص إلى دليل التشخيصات واختياره"
+                  : "Diagnosis added to the catalog and selected"
+                : ar
+                  ? "التشخيص مسجل بالفعل فى الدليل وتم اختياره"
+                  : "This diagnosis is already in the catalog and is now selected",
+            );
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function AddDiagnosisDialog({
+  ar,
+  parents,
+  onClose,
+  onAdded,
+}: {
+  ar: boolean;
+  parents: ReturnType<typeof diagnosisTree>;
+  onClose: () => void;
+  onAdded: (diagnosis: Row, created: boolean) => void;
+}) {
+  const { notify, online } = useApp();
+  const [name, setName] = useState("");
+  const [parentId, setParentId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const commandKey = useRef(crypto.randomUUID());
+  const nameLabel = ar ? "اسم التشخيص" : "Diagnosis name";
+  const parentLabel = ar ? "يندرج تحت التشخيص" : "Parent diagnosis";
+  return (
+    <Modal
+      title={ar ? "إضافة تشخيص جديد" : "Add new diagnosis"}
+      closeLabel={ar ? "إغلاق" : "Close"}
+      onClose={() => !busy && onClose()}
+    >
+      <form
+        className="form-grid"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const typed = name.trim();
+          if (!typed || busy) return;
+          setBusy(true);
+          try {
+            const result = await api<Row>(
+              "/staff/clinical-master-data/diagnoses",
+              "POST",
+              {
+                [ar ? "nameAr" : "nameEn"]: typed,
+                ...(parentId ? { parentId } : {}),
+              },
+              { "Idempotency-Key": commandKey.current },
+            );
+            onAdded(result.diagnosis, !!result.created);
+          } catch (failure) {
+            // A corrected retry is a different command.
+            commandKey.current = crypto.randomUUID();
+            notifyOperationError(notify, failure);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label className="field wide">
+          <span>
+            {nameLabel}
+            <RequiredMark />
+          </span>
+          <input
+            aria-label={nameLabel}
+            placeholder={fieldPlaceholder(nameLabel, "text")}
+            dir="auto"
+            maxLength={300}
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <label className="field wide">
+          <span>{parentLabel}</span>
+          <select
+            aria-label={parentLabel}
+            value={parentId}
+            onChange={(event) => setParentId(event.target.value)}
+          >
+            <option value="">
+              {ar
+                ? "تشخيص رئيسى (المستوى الأول)"
+                : "Main diagnosis (top level)"}
+            </option>
+            {parents.map((entry) => (
+              <option key={entry.item.id} value={entry.item.id}>
+                {diagnosisOptionLabel(entry, diagnosisName(entry.item, ar))}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted wide">
+          {ar
+            ? "يُضاف التشخيص إلى دليل التشخيصات فورًا ويُختار فى حقل التشخيص. يمكن للإدارة استكمال الاسم بالإنجليزية والرمز لاحقًا."
+            : "The diagnosis is added to the catalog immediately and selected in the diagnosis field. Administration can complete its other-language name and code later."}
+        </p>
+        <div className="form-actions wide">
+          <ActionButton
+            action="save"
+            type="submit"
+            busy={busy}
+            disabled={busy || !online || !name.trim()}
+          >
+            {ar ? "إضافة واختيار" : "Add and select"}
+          </ActionButton>
+          <ActionButton
+            action="cancel"
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+          >
+            {ar ? "إلغاء" : "Cancel"}
+          </ActionButton>
+        </div>
+      </form>
+    </Modal>
   );
 }

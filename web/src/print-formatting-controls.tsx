@@ -3,7 +3,11 @@ import { type Row } from "./api";
 import { useApp } from "./ui";
 import { FileText, Move, Pill, Ruler } from "lucide-react";
 import { PrintTestControls } from "./print-test-controls";
-import { prescriptionFontOptions } from "./prescription-text-format";
+import { PrintPatientFieldsControls } from "./print-patient-fields-controls";
+import {
+  fontWeightOptions,
+  prescriptionFontOptions,
+} from "./prescription-text-format";
 
 export function newPrescriptionLayout(): Row {
   return {
@@ -216,6 +220,7 @@ export function PrintFormattingControls({
             [
               ["none", ar ? "بدون علامة" : "None"],
               ["bullet", ar ? "نقطة •" : "Bullet •"],
+              ["dash", ar ? "شرطة -" : "Dash -"],
               ["number", ar ? "ترقيم 1، 2، 3" : "Numbers 1, 2, 3"],
               ["rx", "Rx"],
             ],
@@ -252,6 +257,12 @@ export function PrintFormattingControls({
             (v) => updateField("medicines", { font: v }),
           )}
           {select(
+            ar ? "ثقل خط الأدوية" : "Medicine font weight",
+            content("medicines").fontWeight || "normal",
+            fontWeightOptions(ar),
+            (v) => updateField("medicines", { fontWeight: v }),
+          )}
+          {select(
             ar ? "محاذاة الأدوية" : "Medicine alignment",
             content("medicines").alignment,
             [
@@ -267,7 +278,7 @@ export function PrintFormattingControls({
             ? "تُستخدم الأسماء المسجلة للدواء والجرعة باللغة المختارة. تبقى المقادير والتعليمات كما تم تسجيلها."
             : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
         </p>
-        <div className="print-format-switches">
+        <div className="print-format-switches print-format-switch-row">
           <label className="check system-toggle">
             <input
               type="checkbox"
@@ -293,6 +304,7 @@ export function PrintFormattingControls({
         </div>
       </section>
       <PrintTestControls layout={layout} onChange={onChange} />
+      <PrintPatientFieldsControls layout={layout} onChange={onChange} />
       <section className="print-format-section">
         <h3>
           <FileText size={19} aria-hidden="true" />
@@ -315,6 +327,12 @@ export function PrintFormattingControls({
             6,
             40,
             (v) => updateField("instructions", { fontSize: v }),
+          )}
+          {select(
+            ar ? "ثقل خط التعليمات" : "Instruction font weight",
+            content("instructions").fontWeight || "normal",
+            fontWeightOptions(ar),
+            (v) => updateField("instructions", { fontWeight: v }),
           )}
           {number(
             ar ? "تباعد سطور التعليمات (مم)" : "Instruction line spacing (mm)",

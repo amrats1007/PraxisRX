@@ -258,3 +258,108 @@
 .investigation-category-control button {
   flex-shrink: 0;
 }
+
+/* Diagnosis catalog levels: each sub-diagnosis is indented under its parent. */
+.administration-application .administration-catalog-tree-node {
+  min-width: 0;
+  margin-inline-start: calc(var(--catalog-depth, 0) * var(--space-6, 1.5rem));
+}
+
+.administration-application
+  .administration-catalog-tree-node:not([data-depth="0"])
+  .administration-catalog-entry {
+  border-inline-start: 3px solid var(--primary);
+}
+
+.administration-application .administration-catalog-tree-toggle {
+  white-space: nowrap;
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.administration-application .administration-catalog-tree-toggle:hover {
+  text-decoration: underline;
+}
+
+.administration-application .administration-catalog-tree-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.administration-application
+  .administration-catalog-tree-toggle[aria-disabled="true"] {
+  color: var(--muted, inherit);
+  cursor: default;
+  text-decoration: none;
+}
+
+.administration-application .administration-catalog-status-filter {
+  min-inline-size: 12rem;
+}
+
+.administration-application .administration-catalog-tree-bulk {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  margin-inline-start: auto;
+}
+
+.administration-application .administration-catalog-insights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin-block-end: var(--space-4, 1rem);
+}
+
+.administration-application .administration-catalog-insights > button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1, 0.25rem);
+  border-radius: 999px;
+  padding-inline: var(--space-3, 0.75rem);
+}
+
+.administration-application
+  .administration-catalog-insights
+  > button[data-tone="warning"] {
+  border-color: var(--warning-text);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.administration-application
+  .administration-catalog-insights
+  > button[aria-pressed="true"] {
+  border-color: var(--admin-accent, var(--primary));
+  box-shadow: inset 0 0 0 1px var(--admin-accent, var(--primary));
+}
+
+.administration-application .administration-catalog-entry-notes {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  color: var(--warning-text, var(--muted, inherit));
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .administration-application .administration-catalog-status-filter {
+    min-inline-size: 0;
+    flex: 1 1 100%;
+  }
+
+  .administration-application .administration-catalog-tree-bulk {
+    margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Keep deep levels readable on phones: indentation stops growing early. */
+  .administration-application .administration-catalog-tree-node {
+    margin-inline-start: calc(
+      min(var(--catalog-depth, 0), 3) * var(--space-3, 0.75rem)
+    );
+  }
+}

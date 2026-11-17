@@ -169,6 +169,7 @@ export function Setup({
         <CommandForm
           submitAction="save"
           reset={false}
+          errorMode="toast"
           className="setup-form"
           submitLabel={ar ? "حفظ وبدء العمل" : "Save and get started"}
           onSubmit={async (v) => {

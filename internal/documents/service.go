@@ -38,7 +38,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	routes := []struct {
 		method, path, perm string
 		fn                 http.HandlerFunc
-	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage|records.print", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}}
+	}{{"GET", "staff/print-templates", "printing.manage|records.print", s.templates}, {"POST", "staff/print-templates", "printing.manage", s.createTemplate}, {"POST", "staff/print-templates/{id}/draft", "printing.manage", s.cloneTemplate}, {"POST", "staff/print-templates/{id}/preview", "printing.manage|records.print", s.preview}, {"POST", "staff/print-templates/{id}/test", "printing.manage", s.testTemplate}, {"POST", "staff/print-templates/{id}/publish", "printing.manage", s.publishTemplate}, {"POST", "staff/print-templates/{id}/delete", "printing.delete", s.deleteTemplate}, {"POST", "staff/records/{id}/print", "records.print", s.printRecord}, {"GET", "staff/print-artifacts/{id}", "records.read|clinical.read", s.artifact}, {"GET", "guardian/print-artifacts/{id}", "guardian.records.read", s.artifact}, {"GET", "staff/print-artifacts", "records.read|clinical.read", s.artifacts}, {"GET", "guardian/print-artifacts", "guardian.records.read", s.artifacts}, {"GET", "staff/records/export", "clinical.read", s.recordsExport}, {"GET", "guardian/records/export", "guardian.records.read", s.recordsExport}, {"GET", "staff/reports/export", "reports.read", s.report}}
 	for _, route := range routes {
 		entry := route.perm
 		if route.method == http.MethodGet || strings.HasSuffix(route.path, "/preview") {
@@ -101,7 +101,7 @@ func (s *Service) templates(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	filter := ""
+	filter := " WHERE status<>'deleted'"
 	if !core.CanAny(actor, "printing.manage|printing.create|printing.read") {
 		filter = " WHERE status='published'"
 	}
@@ -157,6 +157,9 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 			if err != nil {
 				return nil, err
 			}
+			if old.Status == "deleted" {
+				return nil, core.E("not_found", 404)
+			}
 			p.Body.FamilyID = old.Body.FamilyID
 			if p.Body.FamilyID == "" {
 				p.Body.FamilyID = old.ID
@@ -185,6 +188,8 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		Medicines   []PrescriptionMedicine   `json:"medicines,omitempty"`
 		Tests       []PrescriptionTest       `json:"tests,omitempty"`
 		TestContext *prescriptionTestContext `json:"testContext,omitempty"`
+		// Clinical previews resolve the patient's print fields on the server.
+		PatientContext *prescriptionPatientContext `json:"patientContext,omitempty"`
 	}
 	if err := core.Decode(r, &p); err != nil {
 		core.Fail(w, r, err)
@@ -257,6 +262,12 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	if p.PatientContext != nil {
+		if err := s.previewPatientValues(r.Context(), p.Body, *p.PatientContext, p.Values, r.Header.Get("Accept-Language")); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+	}
 	b, svg, err := renderWithTests(prescriptionDisplayLayout(p.Body, r.Header.Get("Accept-Language")), p.Values, testContent, p.Medicines)
 	if err != nil {
 		core.Fail(w, r, core.E("layout_overflow_or_invalid", 422))
@@ -324,6 +335,34 @@ func (s *Service) publishTemplate(w http.ResponseWriter, r *http.Request) {
 		t.Status = "published"
 		t.Version++
 		_, err = tx.ExecContext(r.Context(), "UPDATE print_templates SET status='published',version=? WHERE id=?", t.Version, t.ID)
+		return t, err
+	})
+}
+
+// Deleting hides a draft or published layout from the library and from new
+// prescriptions. The row is kept because issued print artifacts reference it.
+func (s *Service) deleteTemplate(w http.ResponseWriter, r *http.Request) {
+	var p struct {
+		Version int64 `json:"version"`
+	}
+	if err := core.Decode(r, &p); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	s.command(w, r, "print_template.delete", p, func(tx *sql.Tx) (any, error) {
+		t, err := scanTemplate(tx.QueryRowContext(r.Context(), "SELECT "+templateCols+" FROM print_templates WHERE id=?", r.PathValue("id")))
+		if err != nil {
+			return nil, err
+		}
+		if t.Status == "deleted" {
+			return nil, core.E("not_found", 404)
+		}
+		if t.Version != p.Version {
+			return nil, core.E("conflict", 409)
+		}
+		t.Status = "deleted"
+		t.Version++
+		_, err = tx.ExecContext(r.Context(), "UPDATE print_templates SET status='deleted',version=? WHERE id=?", t.Version, t.ID)
 		return t, err
 	})
 }
@@ -414,7 +453,7 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	digest := sha256.Sum256(pdf)
 	s.command(w, r, "record.print", p, func(tx *sql.Tx) (any, error) {
-		current, err := loadPreparedPrint(tx, r, p)
+		current, err := loadPreparedPrint(tx, r, p, s.e.Now())
 		if err != nil {
 			return nil, err
 		}

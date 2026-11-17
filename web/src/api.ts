@@ -17,6 +17,8 @@ export type Actor = {
   workspaceRole?: "doctor" | "assistant" | "admin";
   roleNameAr?: string;
   roleNameEn?: string;
+  language?: "ar" | "en";
+  theme?: "light" | "dark";
   mustChangePassword: boolean;
 };
 let csrf = "";
@@ -313,7 +315,7 @@ export async function download(
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export async function preview(path: string, body: unknown) {
+export async function previewBlob(path: string, body: unknown) {
   const scopeHeaders = applicationScopeHeaders(path);
   return withDataLoading(async () => {
     const unavailable =
@@ -367,8 +369,11 @@ export async function preview(path: string, body: unknown) {
         error?.details,
       );
     }
-    return URL.createObjectURL(await response.blob());
+    return response.blob();
   });
+}
+export async function preview(path: string, body: unknown) {
+  return URL.createObjectURL(await previewBlob(path, body));
 }
 export async function downloadCommand(
   path: string,

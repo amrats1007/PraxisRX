@@ -408,7 +408,7 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			return append(extra, changes.Requirements("clinical.create", "clinical.write", "clinical.delete")...), nil
 		}
 		return append(extra, changes.Requirements("visits.intake.create|clinical.create", "visits.intake|clinical.write", "visits.intake.delete|clinical.delete")...), nil
-	case "record.create", "test.create", "record.vaccination_history", "record.vaccination_recommendation":
+	case "record.create", "test.create", "record.vaccination_history", "record.vaccination_recommendation", "diagnosis.catalog.add":
 		return one("clinical.create")
 	case "record.vaccination_encounter":
 		required := PermissionRequirements{}
@@ -567,6 +567,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 		return one("printing.create|printing.manage")
 	case "print_template.physical_test", "print_template.publish":
 		return one("printing.manage")
+	case "print_template.delete":
+		return one("printing.delete")
 	case "record.print":
 		return one("records.print")
 	case "backup.r2.upload", "backup.snapshot":

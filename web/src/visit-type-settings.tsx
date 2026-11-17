@@ -363,13 +363,6 @@ export function VisitTypeSettings({
       >
         {current ? (
           <Card className="visit-type-details">
-            {draft?.isNew && (
-              <header className="admin-section-heading">
-                <div>
-                  <h3>{ar ? "نوع زيارة جديد" : "New visit type"}</h3>
-                </div>
-              </header>
-            )}
             <form onSubmit={save}>
               <fieldset
                 className="visit-type-fields"

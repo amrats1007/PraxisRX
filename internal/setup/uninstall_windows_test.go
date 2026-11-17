@@ -34,6 +34,43 @@ func TestUninstallAuthenticatesCompleteRetainedAuthority(t *testing.T) {
 	}
 }
 
+func TestUninstallAuthenticatesInterruptedInitializedInstallation(t *testing.T) {
+	loc, files, _ := repairFixture(t)
+	path := filepath.Join(loc.ProgramData, "PraxisRX", "config", "setup-state.json")
+	var j journal
+	if err := json.Unmarshal(files.files[path], &j); err != nil {
+		t.Fatal(err)
+	}
+	j.Complete, j.Installed = false, false
+	files.files[path], _ = json.Marshal(j)
+	p, hashes, release, err := authenticateUninstall(context.Background(), loc, files)
+	if err != nil {
+		t.Fatalf("failed initialized setup cannot be removed: %v", err)
+	}
+	if p.Executable != j.Plan.Executable || len(hashes) != 4 || release != j.ReleaseSHA256 || files.applied != 0 {
+		t.Fatal("partial setup bypassed retained release authentication or changed files")
+	}
+}
+
+func TestPartialUninstallDoesNotAuthorizeUpdate(t *testing.T) {
+	for _, installed := range []bool{false, true} {
+		loc, files, _ := repairFixture(t)
+		path := filepath.Join(loc.ProgramData, "PraxisRX", "config", "setup-state.json")
+		var j journal
+		if err := json.Unmarshal(files.files[path], &j); err != nil {
+			t.Fatal(err)
+		}
+		j.Complete, j.Installed = false, installed
+		files.files[path], _ = json.Marshal(j)
+		if _, _, _, err := authenticateUninstall(context.Background(), loc, files); err != nil {
+			t.Fatalf("partial removal rejected: %v", err)
+		}
+		if _, _, _, err := authenticateUpdateSource(context.Background(), loc, files); err == nil {
+			t.Fatal("partial removal eligibility authorized an update source")
+		}
+	}
+}
+
 func TestUninstallInventoryPreservesUnknownFiles(t *testing.T) {
 	loc, _, _ := repairFixture(t)
 	p, err := NewPlan(loc, Options{})
@@ -81,7 +118,7 @@ func TestUninstallReceiptSelectsOnlyMonotonicSameInstallationProgress(t *testing
 	}
 }
 func TestUninstallRejectsChangedOrAmbiguousControlFiles(t *testing.T) {
-	for _, kind := range []string{"unknown", "duplicate", "changed binary", "UNC storage", "drive root", "runtime mismatch", "incomplete"} {
+	for _, kind := range []string{"unknown", "duplicate", "changed binary", "UNC storage", "drive root", "runtime mismatch", "unpublished release", "TLS incomplete", "initialization incomplete", "inconsistent completion"} {
 		t.Run(kind, func(t *testing.T) {
 			loc, f, _ := repairFixture(t)
 			path := filepath.Join(loc.ProgramData, "PraxisRX", "config", "setup-state.json")
@@ -102,8 +139,17 @@ func TestUninstallRejectsChangedOrAmbiguousControlFiles(t *testing.T) {
 				f.files[path], _ = json.Marshal(j)
 			case "runtime mismatch":
 				f.files[j.Plan.ConfigFile] = []byte(`{"dataDir":"elsewhere"}`)
-			case "incomplete":
-				j.Complete = false
+			case "unpublished release":
+				j.Copied = false
+				f.files[path], _ = json.Marshal(j)
+			case "TLS incomplete":
+				j.TLS = false
+				f.files[path], _ = json.Marshal(j)
+			case "initialization incomplete":
+				j.Initialized = false
+				f.files[path], _ = json.Marshal(j)
+			case "inconsistent completion":
+				j.Installed = false
 				f.files[path], _ = json.Marshal(j)
 			}
 			_, _, _, err := authenticateUninstall(context.Background(), loc, f)

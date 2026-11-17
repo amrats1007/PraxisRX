@@ -121,7 +121,7 @@ func (s PrescriptionStyle) validate() error {
 		return fmt.Errorf("invalid medicine spacing")
 	}
 	switch s.Marker {
-	case "", "none", "bullet", "number", "rx":
+	case "", "none", "bullet", "dash", "number", "rx":
 	default:
 		return fmt.Errorf("invalid medicine marker")
 	}

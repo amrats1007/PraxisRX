@@ -7,8 +7,15 @@ import { day, useApp } from "./ui";
 import { westernDigits } from "./i18n";
 import "./patient-birth.css";
 
+/** Age is the default entry mode; an existing birth date keeps the date mode. */
+export function patientBirthInputMode(values: Row, patient?: Row) {
+  if (values.birthInputMode === "age" || values.birthInputMode === "dob")
+    return values.birthInputMode as "age" | "dob";
+  return String(values.dob ?? patient?.dob ?? "").trim() ? "dob" : "age";
+}
+
 export function patientBirthPayload(values: Row, patient?: Row): Row {
-  if (values.birthInputMode === "age") {
+  if (patientBirthInputMode(values, patient) === "age") {
     const entered = ["ageYears", "ageMonths", "ageDays"].some(
       (key) => String(values[key] ?? "").trim() !== "",
     );
@@ -61,7 +68,7 @@ export function PatientBirthFields({
   const { lang, t } = useApp();
   const ar = lang === "ar";
   const id = useId();
-  const mode = values.birthInputMode === "age" ? "age" : "dob";
+  const mode = patientBirthInputMode(values, patient);
   const ageEntered = ["ageYears", "ageMonths", "ageDays"].some(
     (key) => String(values[key] ?? "").trim() !== "",
   );
@@ -77,7 +84,7 @@ export function PatientBirthFields({
           ar ? "إدخال السن أو تاريخ الميلاد" : "Enter age or date of birth"
         }
       >
-        {(["dob", "age"] as const).map((value) => (
+        {(["age", "dob"] as const).map((value) => (
           <label key={value}>
             <input
               type="radio"

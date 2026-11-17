@@ -332,6 +332,9 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("visits")
 	case "visit.finish":
 		add("visits")
+	case "diagnosis.catalog.add":
+		// Clinicians extend the catalog from the encounter they document.
+		add("clinical")
 	case "record.create", "record.update", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "profile.create", "test.create", "test.update", "test.cancel":
 		add("clinical")
 	case "record.restrict":
@@ -382,7 +385,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "record.print":
 		add("documents")
-	case "print_template.create", "print_template.physical_test", "print_template.publish", "print_paper.upload":
+	case "print_template.create", "print_template.physical_test", "print_template.publish", "print_template.delete", "print_paper.upload":
 		add("print-templates")
 	case "backup.snapshot":
 		add("backups-local")

@@ -303,7 +303,10 @@ async function fixture(page: Page, config: any = {}) {
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html; charset=utf-8",
-          body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${config.fullStyles ? fullCSS : css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, permissions, settings })}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
+          headers: config.contentSecurityPolicy
+            ? { "Content-Security-Policy": config.contentSecurityPolicy }
+            : {},
+          body: `<html lang="${config.lang || "ar"}" dir="${config.lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><style>${config.fullStyles ? fullCSS : css}</style></head><body data-config='${JSON.stringify({ lang: "ar", ...config, permissions, settings }).replaceAll("'", "&#39;")}'><main style="padding:20px;max-width:1600px;margin:auto"><div id="root"></div></main></body></html>`,
         });
       let data: any = null;
       if (path.endsWith("/data-access")) {
@@ -1375,6 +1378,77 @@ test("closed prescription stays readable without reopen authority", async ({
   ).toHaveCount(0);
 });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} print settings render every preview sheet under the installed connection policy`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const blockedConnections: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("connect-src"))
+        blockedConnections.push(message.text());
+    });
+    const f = await fixture(page, {
+      mode: "printing",
+      lang,
+      permissions: ["printing.manage", "printing.create"],
+      includeTests: true,
+      previewPages: 2,
+      contentSecurityPolicy: "connect-src 'self'; img-src 'self' data: blob:",
+    });
+    await page
+      .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
+    await page.getByRole("button", { name: ar ? "جرعة أ" : "Dose A" }).click();
+    await page
+      .getByLabel(
+        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+      )
+      .fill("Preview instructions under the installed policy");
+    await expect
+      .poll(() => f.previews.at(-1)?.values.instructions)
+      .toBe("Preview instructions under the installed policy");
+    expect(f.previews.at(-1).medicines[0]).toMatchObject({
+      medicineId: "m1",
+      doseId: "d1",
+    });
+    expect(f.previews.at(-1).tests).toHaveLength(4);
+    await expect
+      .poll(async () => ({
+        ready: await page
+          .locator(".prescription-preview-panel")
+          .getAttribute("data-ready"),
+        blockedConnections,
+      }))
+      .toEqual({ ready: "true", blockedConnections: [] });
+    const overlays = page.locator(".prescription-overlay");
+    await expect(overlays).toHaveCount(2);
+    expect(
+      await overlays.evaluateAll((images: HTMLImageElement[]) =>
+        images.every((image) => image.complete && image.naturalWidth > 0),
+      ),
+    ).toBe(true);
+    const download = page.getByRole("button", {
+      name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy",
+      exact: true,
+    });
+    await expect(download).toBeEnabled();
+    const pendingDownload = page.waitForEvent("download");
+    await download.click();
+    expect(await (await pendingDownload).failure()).toBeNull();
+    expect(f.previews.at(-1).format).toBe("pdf");
+    expect(blockedConnections).toEqual([]);
+    expect(f.writes).toHaveLength(0);
+    expect(f.records).toHaveLength(0);
+  });
+}
+
 test("prescription failed or pending preview cannot print stale content", async ({
   page,
 }) => {
@@ -1638,9 +1712,7 @@ for (const lang of ["ar", "en"]) {
       .locator(".print-format-section")
       .filter({
         has: page.getByRole("heading", {
-          name: ar
-            ? "الفحوصات المطلوبة في الروشتة"
-            : "Requested tests on the prescription",
+          name: ar ? "تنسيق الفحوصات" : "Test formatting",
           exact: true,
         }),
       })
@@ -2186,9 +2258,7 @@ test("every flow sheet repeats its reference and waits for the last image before
       '.prescription-paper[data-page="2"] > img:not(.prescription-overlay)',
     )
     .dispatchEvent("error");
-  await expect(page.getByRole("alert")).toContainText(
-    "تعذر تحميل معاينة الروشتة",
-  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
     "data-ready",
     "false",
@@ -2229,12 +2299,18 @@ test("stale multipage responses revoke their URLs and cannot restore readiness",
       revoke(url);
     };
   });
-  const f = await fixture(page, { previewPages: 2 });
+  const f = await fixture(page, {
+    mode: "printing",
+    previewPages: 2,
+    permissions: ["printing.manage", "printing.create"],
+  });
+  await page
+    .getByRole("cell", { name: "ورق روشتة الاختبار", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "دواء اختبار أ", exact: true })
     .click();
   await page.getByRole("button", { name: "جرعة أ" }).click();
-  await page.getByLabel("قالب ورق الروشتة الجاهز").selectOption("template");
   await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
     "data-ready",
     "true",
@@ -2247,7 +2323,7 @@ test("stale multipage responses revoke their URLs and cannot restore readiness",
   f.delay();
   await page.getByRole("button", { name: "جرعة ب" }).click();
   await expect.poll(() => f.previews.length).toBeGreaterThan(count);
-  await page.getByLabel("قالب ورق الروشتة الجاهز").selectOption("");
+  await page.getByRole("button", { name: "Doctor view", exact: true }).click();
   f.release();
   await expect
     .poll(() => page.evaluate(() => (window as any).previewURLsCreated))
@@ -2269,8 +2345,10 @@ test("preview rejects more than 100 sheets without retaining URLs or enabling pr
     const create = URL.createObjectURL.bind(URL),
       revoke = URL.revokeObjectURL.bind(URL);
     (window as any).previewURLs = new Set<string>();
+    (window as any).previewURLsCreated = 0;
     URL.createObjectURL = (blob) => {
       const url = create(blob);
+      (window as any).previewURLsCreated++;
       (window as any).previewURLs.add(url);
       return url;
     };
@@ -2292,9 +2370,10 @@ test("preview rejects more than 100 sheets without retaining URLs or enabling pr
     .click();
   await page.getByRole("button", { name: "جرعة أ" }).click();
   await expect.poll(() => f.previews.at(-1)?.medicines?.length).toBe(1);
-  await expect(page.getByRole("alert")).toContainText(
-    "Invalid prescription page count",
-  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).previewURLsCreated))
+    .toBeGreaterThan(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
     "data-ready",
     "false",
@@ -2873,6 +2952,7 @@ for (const [lang, width] of [
       mode: "printing",
       lang,
       administrationDesign: true,
+      fullStyles: true,
       permissions: ["printing.manage"],
     });
     await page

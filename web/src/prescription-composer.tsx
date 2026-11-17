@@ -1,4 +1,5 @@
 import { useOperationFeedback } from "./operation-feedback";
+import { prescriptionPatientFieldKeys } from "./print-patient-fields-controls";
 import { useEffect, useId, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { api, parse, download, applicationScopeHeaders, type Row } from "./api";
@@ -580,6 +581,19 @@ function PrescriptionEditor({
                         selectedTestOrderIds,
                         testPrintOverrides,
                       }
+                  : undefined
+              }
+              patientContext={
+                (parse(template?.body)?.fields || []).some(
+                  (field: Row) =>
+                    field.visible &&
+                    (prescriptionPatientFieldKeys as readonly string[]).includes(
+                      field.key,
+                    ),
+                )
+                  ? current
+                    ? { recordId: current.id }
+                    : { patientId, visitId }
                   : undefined
               }
               previewKey={previewKey}

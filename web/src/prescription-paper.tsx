@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { preview, parse, type Row } from "./api";
+import { previewBlob, parse, type Row } from "./api";
 import { withDataLoading } from "./data-loading";
 import { useApp } from "./ui";
 import {
@@ -130,6 +130,7 @@ export function PrescriptionPreview({
   medicines,
   tests,
   testContext,
+  patientContext,
   showFeedback = true,
   previewKey,
   onReady,
@@ -139,6 +140,8 @@ export function PrescriptionPreview({
   medicines?: Row[];
   tests?: Row[];
   testContext?: Row;
+  /** Lets the server fill the template's patient fields for this patient. */
+  patientContext?: Row;
   showFeedback?: boolean;
   previewKey: string;
   onReady: (key: string) => void;
@@ -159,6 +162,7 @@ export function PrescriptionPreview({
     serializedMedicines = JSON.stringify(medicines),
     serializedTests = JSON.stringify(tests),
     serializedTestContext = JSON.stringify(testContext),
+    serializedPatientContext = JSON.stringify(patientContext),
     testsRevision = testContext
       ? `${refresh}:${epochs.tests || 0}:${epochs.records || 0}`
       : "",
@@ -173,6 +177,7 @@ export function PrescriptionPreview({
       serializedMedicines,
       serializedTests,
       serializedTestContext,
+      serializedPatientContext,
       testsRevision,
       serializedLayout,
       previewKey,
@@ -195,7 +200,7 @@ export function PrescriptionPreview({
     setResult({ key: previewKey, signature });
     if (!template) return;
     const timer = setTimeout(() => {
-      preview(
+      previewBlob(
         template.id
           ? `/staff/print-templates/${template.id}/preview`
           : "/staff/print-templates/preview",
@@ -209,21 +214,22 @@ export function PrescriptionPreview({
           testContext: serializedTestContext
             ? JSON.parse(serializedTestContext)
             : undefined,
+          patientContext: serializedPatientContext
+            ? JSON.parse(serializedPatientContext)
+            : undefined,
           format: "svg",
         },
       )
-        .then(async (image) => {
+        .then(async (blob) => {
+          const image = URL.createObjectURL(blob);
           urls.add(image);
           if (!request.active) {
             request.revoke();
             return;
           }
-          const source = await withDataLoading(async () => {
-            const response = await fetch(image);
-            if (!response.ok)
-              throw new Error("Could not load prescription preview");
-            return response.text();
-          });
+          // Read the response directly: production CSP permits blob images,
+          // but intentionally restricts fetch connections to the clinic origin.
+          const source = await withDataLoading(() => blob.text());
           if (!request.active) {
             request.revoke();
             return;
@@ -265,6 +271,7 @@ export function PrescriptionPreview({
     serializedMedicines,
     serializedTests,
     serializedTestContext,
+    serializedPatientContext,
     testsRevision,
     serializedLayout,
     previewKey,

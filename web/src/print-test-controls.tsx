@@ -2,7 +2,10 @@ import { ClipboardList } from "lucide-react";
 import type { Row } from "./api";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useApp } from "./ui";
-import { prescriptionFontOptions } from "./prescription-text-format";
+import {
+  fontWeightOptions,
+  prescriptionFontOptions,
+} from "./prescription-text-format";
 
 export function defaultPrescriptionTests(): Row {
   return {
@@ -122,9 +125,7 @@ export function PrintTestControls({
     <section className="print-format-section print-test-controls">
       <h3>
         <ClipboardList size={19} aria-hidden="true" />
-        {ar
-          ? "الفحوصات المطلوبة في الروشتة"
-          : "Requested tests on the prescription"}
+        {ar ? "تنسيق الفحوصات" : "Test formatting"}
       </h3>
       <fieldset disabled={!field.visible}>
         <div className="print-format-grid">
@@ -176,6 +177,7 @@ export function PrintTestControls({
             [
               ["none", ar ? "بدون علامة" : "None"],
               ["bullet", ar ? "نقطة •" : "Bullet •"],
+              ["dash", ar ? "شرطة -" : "Dash -"],
               ["number", ar ? "ترقيم" : "Numbers"],
             ],
             (marker) => update({ marker }),
@@ -211,6 +213,12 @@ export function PrintTestControls({
             40,
             (fontSize) => update({}, { fontSize }),
             6,
+          )}
+          {select(
+            ar ? "ثقل خط الفحوصات" : "Tests font weight",
+            field.fontWeight || "normal",
+            fontWeightOptions(ar),
+            (fontWeight) => update({}, { fontWeight }),
           )}
           {number(
             ar ? "تباعد سطور الفحوصات (مم)" : "Tests line spacing (mm)",

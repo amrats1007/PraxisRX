@@ -44,6 +44,7 @@ async function account(
     avatar: "",
   };
   const writes: { path: string; body: any; csrf?: string }[] = [];
+  const preferences: { language?: string; theme?: string } = {};
   const permissions = portal === "staff" ? ["queue.read"] : [];
   let profileFailure = fail;
   let avatarFailure = false;
@@ -58,6 +59,8 @@ async function account(
     workspaceRole: portal === "staff" ? "assistant" : undefined,
     permissions,
     mustChangePassword: forced,
+    language: preferences.language,
+    theme: preferences.theme,
   });
   const profilePath =
     portal === "staff" ? "/staff/auth/profile" : "/guardian/profile";
@@ -103,6 +106,9 @@ async function account(
         });
       profile.avatar = req.postDataJSON().avatar;
       data = { avatar: profile.avatar };
+    } else if (path === profilePath + "/preferences") {
+      Object.assign(preferences, req.postDataJSON());
+      data = preferences;
     } else if (path === profilePath) {
       if (req.method() === "GET" && profileFailure)
         return route.fulfill({
@@ -244,11 +250,14 @@ for (const lang of ["ar", "en"] as const)
           : route.fallback(),
       );
       const input = card.locator('input[type="file"]');
-      const save = card.getByRole("button", {
+      // The display-preference buttons reuse the same Save/Cancel wording, so
+      // the photo controls are addressed inside their own action row.
+      const photoActions = card.locator(".account-photo-actions");
+      const save = photoActions.getByRole("button", {
         name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
       });
-      const cancel = card.getByRole("button", {
+      const cancel = photoActions.getByRole("button", {
         name: lang === "ar" ? "إلغاء" : "Cancel",
         exact: true,
       });
@@ -469,6 +478,61 @@ test("guardian account profile preserves its existing address", async ({
   });
   expect(f.profile.address).toBe("Preserve guardian address");
 });
+
+for (const portal of ["staff", "guardian"] as const)
+  test(`${portal} display preferences save and apply on the next sign-in`, async ({
+    page,
+  }) => {
+    const f = await account(page, { portal, lang: "ar" });
+    const card = page.locator(".account-identity");
+    const language = card.locator("#account-preference-language");
+    const theme = card.locator("#account-preference-theme");
+    const save = card.getByRole("button", {
+      name: "حفظ",
+      exact: true,
+    });
+    await expect(language).toHaveValue("ar");
+    await expect(theme).toHaveValue("light");
+    await expect(save).toBeDisabled();
+    await language.selectOption("en");
+    await theme.selectOption("dark");
+    await expect(save).toBeEnabled();
+    // Cancel restores the saved choices and writes nothing to the account.
+    await card.getByRole("button", { name: "إلغاء", exact: true }).click();
+    await expect(language).toHaveValue("ar");
+    await expect(theme).toHaveValue("light");
+    expect(f.writes).toHaveLength(0);
+    await language.selectOption("en");
+    await theme.selectOption("dark");
+    if (test.info().project.name === "chromium")
+      await card.screenshot({
+        path: test.info().outputPath(`profile-preferences-ar-${portal}.png`),
+        animations: "disabled",
+      });
+    await save.click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0]).toMatchObject({
+      path: f.profilePath + "/preferences",
+      body: { language: "en", theme: "dark" },
+      csrf: "session-csrf",
+    });
+    if (test.info().project.name === "chromium")
+      await page.locator(".account-identity").screenshot({
+        path: test.info().outputPath(`profile-preferences-${portal}.png`),
+        animations: "disabled",
+      });
+    // The browser keeps its own Arabic and light defaults, so the next
+    // sign-in can only get English and dark from the saved account settings.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", {
+      timeout: 15000,
+    });
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator(".account-button")).toBeVisible();
+  });
 
 for (const portal of ["staff", "guardian"] as const)
   test(`${portal} security validates confirmation, retains failed fields and rotates session`, async ({

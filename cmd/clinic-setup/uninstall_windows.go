@@ -234,7 +234,7 @@ func runUninstall(ctx context.Context, loc setup.Locations, options setup.Uninst
 	})
 }
 func (w *wizard) startUninstall() {
-	if w.busy || w.preview || !w.hostCompleted {
+	if w.busy || w.preview || (!w.hostCompleted && !w.existing) {
 		return
 	}
 	p := uninstallPresentation{language: w.lang, dark: w.dark, owner: w.window}
@@ -254,7 +254,10 @@ func (w *wizard) updateUninstallAvailability() {
 	if h == 0 {
 		return
 	}
-	host := w.hostCompleted
+	// ExistingPlan authenticates resumable installations too. Opening removal
+	// still requires InspectUninstall to authenticate the retained release and
+	// inspect the actual services before any confirmation or mutation.
+	host := w.hostCompleted || w.existing
 	show := uintptr(0)
 	if host {
 		show = windows.SW_SHOWNA

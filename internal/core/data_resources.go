@@ -342,6 +342,9 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		add("system-health", "certificate", "server")
 	case action == "notification.policy.update":
 		add("notifications", "setting", "notifications")
+	case action == "diagnosis.catalog.add":
+		// A closed diagnosis catalog stays closed to clinician additions too.
+		add("diagnoses", "setting", "clinicalMasterData")
 	case action == "data.close" || action == "data.open" || action == "application.open" || action == "application.close":
 		return nil, nil
 	case action == "settings.update":

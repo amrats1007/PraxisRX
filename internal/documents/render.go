@@ -44,6 +44,10 @@ type Field struct {
 	RTL         bool    `json:"rtl"`
 	Visible     bool    `json:"visible"`
 	LineSpacing float64 `json:"lineSpacing,omitempty"`
+	// FontWeight applies a synthetic bold to the whole field ("" or "normal" = regular).
+	FontWeight string `json:"fontWeight,omitempty"`
+	// Label is printed before a keyed field value, for example "Weight:".
+	Label string `json:"label,omitempty"`
 	// Generated medicine markers are drawn, but do not choose clinical direction.
 	directionPrefix string
 	textFormats     []prescriptionTextRange
@@ -112,6 +116,12 @@ func (l Layout) Validate() error {
 			return fmt.Errorf("invalid field geometry")
 		}
 		seen[f.ID] = true
+		if f.FontWeight != "" && f.FontWeight != "normal" && f.FontWeight != "bold" {
+			return fmt.Errorf("invalid font weight")
+		}
+		if len(f.Label) > 200 {
+			return fmt.Errorf("invalid field label")
+		}
 		if f.LineSpacing < 0 || f.LineSpacing > 12 {
 			return fmt.Errorf("invalid line spacing")
 		}
@@ -172,6 +182,12 @@ func loadFaces(name string) (faceMap, error) {
 		if err != nil {
 			return nil, err
 		}
+		// go-text v0.3.5 drops every other GSUB feature's lookups once a
+		// FeatureVariations record matches the instance, which leaves Cairo's
+		// Arabic letters unjoined at its default weight. The documents render
+		// the default instance only, so the variation alternates are omitted.
+		f.Font.GSUB.FeatureVariations = nil
+		f.Font.GPOS.FeatureVariations = nil
 		out = append(out, f)
 	}
 	return out, nil
@@ -456,10 +472,7 @@ func renderWithTests(l Layout, values map[string]string, tests *prescriptionTest
 		if !f.Visible {
 			continue
 		}
-		text := f.Text
-		if f.Key != "" {
-			text = values[f.Key]
-		}
+		text := flowFieldText(f, values)
 		var ls []drawnLine
 		var err error
 		if f.Key == "medicines" && len(medicines) > 0 && medicines[0] != nil && (l.PrescriptionStyle != nil || hasMedicineTextFormatting(medicines[0])) {

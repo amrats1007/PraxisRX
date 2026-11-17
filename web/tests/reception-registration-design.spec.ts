@@ -455,6 +455,9 @@ for (const patientOnly of [false, true]) {
   }) => {
     await registrationDesignFixture(page, { patientOnly, lang: "en" });
     const dialog = await openCreation(page, patientOnly, false);
+    await dialog
+      .getByRole("radio", { name: "Use date of birth", exact: true })
+      .check();
     await dialog.locator('input[name="dob"]').fill("2023-05-01");
     await dialog.getByRole("radio", { name: "Enter age", exact: true }).check();
     await dialog.getByLabel("Years", { exact: true }).fill("3");
@@ -486,6 +489,13 @@ for (const lang of ["ar", "en"] as const) {
       const fields = dialog.locator("#registration-new-patient-fields");
       await page.evaluate(() => document.fonts.ready);
       const name = fields.locator('input[name="name"]');
+      // Age is the default; measure the date layout after choosing it.
+      await fields
+        .getByRole("radio", {
+          name: ar ? "استخدام تاريخ الميلاد" : "Use date of birth",
+          exact: true,
+        })
+        .check();
       const dob = fields.locator('input[name="dob"]');
       const dateNameBox = (await name.boundingBox())!;
       const dateBox = (await dob.boundingBox())!;

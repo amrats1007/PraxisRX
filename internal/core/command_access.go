@@ -117,13 +117,13 @@ func applicationPermissionLevel(id, p string) int {
 
 func defaultCommandApplicationLevel(action, id string) int {
 	switch action {
-	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
+	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "diagnosis.catalog.add", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
 		return 2
 	case "visit.arrive":
 		if id == "visits" || id == "intake" {
 			return 2
 		}
-	case "appointment.cancel", "booking_request.cancel", "visit.cancel", "binding.revoke", "patient.merge", "test.cancel", "access_role.delete":
+	case "appointment.cancel", "booking_request.cancel", "visit.cancel", "binding.revoke", "patient.merge", "test.cancel", "access_role.delete", "print_template.delete":
 		return 5
 	case "print_template.create":
 		return 2

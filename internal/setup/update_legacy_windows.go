@@ -40,7 +40,7 @@ func validateUpdatePlan(p Plan) error {
 	return validateRepairPlanSchema(clone)
 }
 func authenticateUpdateSource(ctx context.Context, loc Locations, files uninstallReader) (Plan, map[string]string, string, error) {
-	return authenticateRetainedControl(ctx, loc, files, validateUpdatePlanLocations, validateUpdatePlan)
+	return authenticateRetainedControl(ctx, loc, files, false, validateUpdatePlanLocations, validateUpdatePlan)
 }
 
 func verifyLegacyUpdateState(ctx context.Context, p Plan) error {

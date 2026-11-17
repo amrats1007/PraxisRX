@@ -249,7 +249,7 @@ func TestPrescriptionFlowSplitsGiantPairedRowWithoutDroppingArabicOrEnglish(t *t
 			t.Fatalf("token %q count=%d want=%d", token, n, want)
 		}
 	}
-	last := scene.labelled(t, "3. Last medicine")
+	last := scene.labelled(t, "Last medicine .3")
 	tail := scene.labelled(t, "Tail advice")
 	if last.page > tail.page {
 		t.Fatal("instructions preceded final medicine")
@@ -543,6 +543,6 @@ func TestPrescriptionFlowArabicMarksStayInsideGiantPairedRowAcrossSheets(t *test
 	if count := strings.Count(all.String(), "تُطبع"); count != 80 {
 		t.Fatalf("lost marked text during continuation: %d occurrences", count)
 	}
-	scene.labelled(t, "3. Last medicine")
+	scene.labelled(t, "Last medicine .3")
 	scene.labelled(t, "Tail advice")
 }

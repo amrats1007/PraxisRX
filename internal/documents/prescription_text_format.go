@@ -50,7 +50,7 @@ func normalizedPrintText(text string) string {
 }
 
 func medicineFormattingField(field Field, style PrescriptionStyle, medicine PrescriptionMedicine, index int) (Field, string, error) {
-	text := normalizedPrintText(formattedMedicineText(style, medicine, index))
+	text := normalizedPrintText(formattedMedicineText(style, medicine, index, field))
 	for _, format := range []*core.PrescriptionTextFormat{medicine.NameFormat, medicine.DoseFormat} {
 		if format != nil {
 			if err := format.Validate(); err != nil {
@@ -58,8 +58,11 @@ func medicineFormattingField(field Field, style PrescriptionStyle, medicine Pres
 			}
 		}
 	}
-	prefix := utf8.RuneCountInString(medicineMarkerPrefix(style, index))
-	nameEnd := prefix + utf8.RuneCountInString(normalizedPrintText(medicine.printName(style.MedicineLanguage)))
+	name := medicine.printName(style.MedicineLanguage)
+	firstLine, prefix, leading := placeLineMarker(style.Marker, index, name, field)
+	field.directionPrefix = leading
+	nameEnd := prefix + utf8.RuneCountInString(normalizedPrintText(name))
+	firstEnd := utf8.RuneCountInString(normalizedPrintText(firstLine))
 	if activePrescriptionTextFormat(medicine.NameFormat) {
 		field.textFormats = append(field.textFormats, prescriptionTextRange{prefix, nameEnd, *medicine.NameFormat})
 	}
@@ -68,7 +71,7 @@ func medicineFormattingField(field Field, style PrescriptionStyle, medicine Pres
 		if style.DetailsOnNewLine {
 			separator = 1
 		}
-		field.textFormats = append(field.textFormats, prescriptionTextRange{nameEnd + separator, utf8.RuneCountInString(text), *medicine.DoseFormat})
+		field.textFormats = append(field.textFormats, prescriptionTextRange{firstEnd + separator, utf8.RuneCountInString(text), *medicine.DoseFormat})
 	}
 	return field, text, nil
 }
@@ -76,10 +79,12 @@ func medicineFormattingField(field Field, style PrescriptionStyle, medicine Pres
 func (f Field) formatAt(index int) core.PrescriptionTextFormat {
 	for _, span := range f.textFormats {
 		if index >= span.start && index < span.end {
-			return span.format
+			format := span.format
+			format.Bold = format.Bold || f.FontWeight == "bold"
+			return format
 		}
 	}
-	return core.PrescriptionTextFormat{}
+	return core.PrescriptionTextFormat{Bold: f.FontWeight == "bold"}
 }
 
 // Resolve paragraph direction/script first, then split only at style/face

@@ -264,7 +264,12 @@
   padding: 0;
   border: 0;
 }
+/* Up to four settings per row; they wrap when a column gets too narrow. */
 .print-template-settings .print-format-grid {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(140px, calc((100% - 3 * 16px) / 4)), 1fr)
+  );
   gap: 18px 16px;
 }
 .print-template-settings .field {
@@ -279,9 +284,82 @@
   padding-block-start: 16px;
   border-block-start: 1px solid var(--border);
 }
+/* Related toggles share one row and wrap only when space runs out. */
+.print-format-switch-row,
 .print-test-controls .print-test-dependent-switches {
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+.print-test-controls .print-test-dependent-switches {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.print-format-switch-row > .system-toggle,
+.print-test-dependent-switches > .system-toggle {
+  width: auto;
+  margin: 0;
+}
+.print-patient-field {
+  display: grid;
   gap: 12px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--border);
+}
+.print-patient-field > fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+/* The settings grid spans the patient detail's full width. */
+.print-template-settings .print-patient-field > fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+.print-patient-field-warning {
+  margin: 0;
+  color: var(--danger, #b42318);
+  font-size: var(--font-size-small);
+}
+.print-template-header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.print-template-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.print-template-delete-confirm {
+  display: grid;
+  gap: 12px;
+  margin-block-end: 20px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--danger, #b42318) 35%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger, #b42318) 6%, var(--surface));
+}
+.print-template-delete-confirm p {
+  margin: 0;
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+.print-template-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.print-template-delete-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .print-format-section > fieldset {
   grid-template-columns: minmax(0, 1fr);

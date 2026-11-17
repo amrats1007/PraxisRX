@@ -3,6 +3,9 @@ package documents
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/go-text/typesetting/di"
 )
 
 const prescriptionColumnGap = 4.0
@@ -72,7 +75,7 @@ func prescriptionFlowPagesWithTests(l Layout, values map[string]string, testCont
 				if strings.TrimSpace(medicine.name()) == "" {
 					return nil, fmt.Errorf("medicine name required")
 				}
-				text := formattedMedicineText(style, medicine, i)
+				text := formattedMedicineText(style, medicine, i, *medicineField)
 				if err := budget.addText(text); err != nil {
 					return nil, err
 				}
@@ -362,6 +365,8 @@ func medicineMarkerPrefix(style PrescriptionStyle, index int) string {
 	switch style.Marker {
 	case "bullet":
 		prefix = "• "
+	case "dash":
+		prefix = "- "
 	case "number":
 		prefix = fmt.Sprintf("%d. ", index+1)
 	case "rx":
@@ -370,8 +375,49 @@ func medicineMarkerPrefix(style PrescriptionStyle, index int) string {
 	return prefix
 }
 
-func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicine, index int) string {
-	text := medicineMarkerPrefix(style, index) + medicine.printName(style.MedicineLanguage)
+// markerSuffix is the marker written after the name so that, in the name's
+// own direction, it is drawn on the opposite side (for example "- " before an
+// Arabic name lands on the right; " -" after it lands on the left).
+func markerSuffix(marker string, index int) string {
+	switch marker {
+	case "bullet":
+		return " •"
+	case "dash":
+		return " -"
+	case "number":
+		return fmt.Sprintf(" .%d", index+1)
+	case "rx":
+		return " / Rx"
+	}
+	return ""
+}
+
+func markerPrefix(marker string, index int) string {
+	return medicineMarkerPrefix(PrescriptionStyle{Marker: marker}, index)
+}
+
+// placeLineMarker puts the start marker on the side the field is aligned to:
+// right alignment draws it at the right edge, left and center at the left,
+// whatever the direction of the name. It returns the first-line text, the
+// rune offset of the name in it, and the marker when it leads the line.
+func placeLineMarker(marker string, index int, name string, field Field) (string, int, string) {
+	prefix := markerPrefix(marker, index)
+	if prefix == "" {
+		return name, 0, ""
+	}
+	fallback := di.DirectionLTR
+	if field.RTL {
+		fallback = di.DirectionRTL
+	}
+	rtl := prescriptionParagraphDirection([]rune(name), fallback) == di.DirectionRTL
+	if (field.Alignment == "right") == rtl {
+		return prefix + name, utf8.RuneCountInString(prefix), prefix
+	}
+	return name + markerSuffix(marker, index), 0, ""
+}
+
+func formattedMedicineText(style PrescriptionStyle, medicine PrescriptionMedicine, index int, field Field) string {
+	text, _, _ := placeLineMarker(style.Marker, index, medicine.printName(style.MedicineLanguage), field)
 	if details := medicine.printDetails(style.DoseLanguage); details != "" {
 		if style.DetailsOnNewLine {
 			text += "\n" + details

@@ -39,7 +39,7 @@ func (s *Service) prepareRecordPrint(r *http.Request, p recordPrintInput) (*prep
 		return nil, err
 	}
 	defer tx.Rollback()
-	plan, err := loadPreparedPrint(tx, r, p)
+	plan, err := loadPreparedPrint(tx, r, p, s.e.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (s *Service) prepareRecordPrint(r *http.Request, p recordPrintInput) (*prep
 	}
 	return plan, nil
 }
-func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput) (*preparedPrintPlan, error) {
+func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput, now time.Time) (*preparedPrintPlan, error) {
 	actor := core.ActorFrom(r.Context())
 	if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
 		return nil, core.E("forbidden", 403)
@@ -133,6 +133,9 @@ func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput) (*prepar
 		}
 	}
 	if err = addClinicTemplateValues(r.Context(), tx, values); err != nil {
+		return nil, err
+	}
+	if err = addPrescriptionPatientValues(r.Context(), tx, t.Body, values, patient, visit, r.Header.Get("Accept-Language"), now); err != nil {
 		return nil, err
 	}
 	return &preparedPrintPlan{

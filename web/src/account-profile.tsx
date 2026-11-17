@@ -1,6 +1,15 @@
 import { fieldPlaceholder } from "./field-placeholder";
-import { useEffect, useState } from "react";
-import { LockKeyhole, UserRound, BriefcaseBusiness } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Languages,
+  LoaderCircle,
+  LockKeyhole,
+  Moon,
+  Save,
+  Sun,
+  UserRound,
+  BriefcaseBusiness,
+} from "lucide-react";
 import { api, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
 import { PasswordChange } from "./auth";
@@ -8,6 +17,7 @@ import { useApplicationAccess } from "./application-access";
 import { staffWorkspaceRole } from "./workspace-model";
 import { PageHeading } from "./page-heading";
 import { AccountAvatar } from "./account-avatar";
+import type { Lang } from "./i18n";
 import "./account-profile.css";
 
 export function AccountProfile({
@@ -91,6 +101,7 @@ export function AccountProfile({
               <dd>{workspace}</dd>
             </div>
           </dl>
+          <AccountPreferences path={path} />
         </aside>
         <div className="account-profile-content">
           <div
@@ -190,6 +201,154 @@ export function AccountProfile({
         </div>
       </div>
     </section>
+  );
+}
+
+function AccountPreferences({ path }: { path: string }) {
+  const {
+    lang,
+    theme = "light",
+    online,
+    notify,
+    applyPreferences,
+  } = useApp();
+  const ar = lang === "ar";
+  const [language, setLanguage] = useState<Lang>(lang);
+  const [appearance, setAppearance] = useState<"light" | "dark">(theme);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    setLanguage(lang);
+  }, [lang]);
+  useEffect(() => {
+    setAppearance(theme);
+  }, [theme]);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const changed = language !== lang || appearance !== theme;
+  const save = async () => {
+    if (pending.current || !changed) return;
+    if (!online) {
+      setError(
+        ar
+          ? "تعذر حفظ التفضيلات بدون اتصال بالخادم. حاول عند عودة الاتصال."
+          : "Display preferences need the clinic server. Try again when it reconnects.",
+      );
+      return;
+    }
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await api<Row>(path + "/preferences", "PUT", {
+        language,
+        theme: appearance,
+      });
+      if (!active.current) return;
+      applyPreferences?.({
+        language: saved.language === "en" ? "en" : "ar",
+        theme: saved.theme === "dark" ? "dark" : "light",
+      });
+      notify(
+        saved.language === "ar"
+          ? "تم حفظ تفضيلات العرض لهذا الحساب."
+          : "Display preferences saved to this account.",
+      );
+    } catch (cause) {
+      if (active.current)
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : ar
+              ? "تعذر حفظ التفضيلات. حاول مجددًا."
+              : "Could not save preferences. Try again.",
+        );
+    } finally {
+      pending.current = false;
+      if (active.current) setBusy(false);
+    }
+  };
+  return (
+    <div
+      className="account-preferences"
+      role="group"
+      aria-label={ar ? "تفضيلات العرض" : "Display preferences"}
+      aria-busy={busy}
+    >
+      <div className="account-preference">
+        <label htmlFor="account-preference-language">
+          <Languages size={17} aria-hidden="true" />
+          {ar ? "لغة النظام" : "System language"}
+        </label>
+        <select
+          id="account-preference-language"
+          value={language}
+          disabled={busy}
+          onChange={(event) => setLanguage(event.target.value as Lang)}
+        >
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div className="account-preference">
+        <label htmlFor="account-preference-theme">
+          {appearance === "dark" ? (
+            <Moon size={17} aria-hidden="true" />
+          ) : (
+            <Sun size={17} aria-hidden="true" />
+          )}
+          {ar ? "مظهر النظام" : "System theme"}
+        </label>
+        <select
+          id="account-preference-theme"
+          value={appearance}
+          disabled={busy}
+          onChange={(event) =>
+            setAppearance(event.target.value === "dark" ? "dark" : "light")
+          }
+        >
+          <option value="light">{ar ? "فاتح" : "Light"}</option>
+          <option value="dark">{ar ? "داكن" : "Dark"}</option>
+        </select>
+      </div>
+      <div className="account-preferences-actions">
+        <button
+          type="button"
+          disabled={!changed || busy || !online}
+          onClick={save}
+        >
+          {busy ? (
+            <LoaderCircle size={16} aria-hidden="true" />
+          ) : (
+            <Save size={16} aria-hidden="true" />
+          )}
+          {ar ? "حفظ" : "Save"}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!changed || busy}
+          onClick={() => {
+            setLanguage(lang);
+            setAppearance(theme);
+            setError("");
+          }}
+        >
+          {ar ? "إلغاء" : "Cancel"}
+        </button>
+      </div>
+      {error && (
+        <p className="account-preferences-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

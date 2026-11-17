@@ -169,6 +169,42 @@ def sidecar(path, sha):
     assert len(fields) == 2 and fields[0].lower() == sha and fields[1] == path.name
 
 
+def current_service_worker(frontend):
+    """Reconstruct the authored worker plus its exact current build catalogue."""
+    source = (ROOT / "web/public/sw.js").read_bytes().decode("utf-8")
+    marker = "/* PRAXISRX_BUILD */ null"
+    assert source.count(marker) == 1, "Missing unique worker build marker"
+    catalogue = metadata((frontend / "shell-assets.json").read_bytes())
+    assert isinstance(catalogue, list) and len(catalogue) <= 2048
+    assert all(isinstance(path, str) and re.fullmatch(r"/assets/[^/?#]+\.(?:js|css|woff2|ttf)", path)
+               for path in catalogue), "Invalid public offline catalogue"
+    assert len(catalogue) == len(set(catalogue)), "Duplicate offline asset"
+    paths = sorted(set(catalogue) | {
+        "/index.html", "/manifest.webmanifest", "/pwa-install.js", "/startup.js",
+        "/brand/praxisrx-app-icon-192.png", "/brand/praxisrx-app-icon-512.png",
+        "/brand/praxisrx-symbol-light.png", "/brand/praxisrx-symbol-dark.png",
+        "/THIRD-PARTY-NOTICES.txt", "/shell-assets.json",
+    })
+    descriptors = []
+    for name in paths:
+        path = (frontend / name.lstrip("/")).resolve()
+        assert path.is_relative_to(frontend), "Offline asset escapes the build directory"
+        content = path.read_bytes()
+        assert len(content) <= 32 * 1024 * 1024, "Public shell file too large"
+        descriptors.append({"path": name, "bytes": len(content), "sha256": digest(content)})
+    assert sum(asset["bytes"] for asset in descriptors) <= 256 * 1024 * 1024
+    compact = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    identity = digest(compact({"schema": 1, "source": digest(source.encode("utf-8")), "assets": descriptors}))
+    manifest = metadata((frontend / "manifest.webmanifest").read_bytes())
+    assert isinstance(manifest, dict), "Invalid public manifest"
+    build = {"id": identity, "assets": [asset for asset in descriptors if asset["path"] != "/manifest.webmanifest"],
+             "manifest": manifest}
+    expected = source.replace(marker, compact(build).decode("utf-8")).encode("utf-8")
+    worker = (frontend / "sw.js").read_bytes()
+    assert worker == expected, "Frontend service worker does not match its current source and asset hashes"
+    return worker
+
+
 def current_frontend(server):
     """Check the frontend inside the packaged server, without launching it."""
     frontend = (ROOT / "web/dist").resolve()
@@ -182,12 +218,13 @@ def current_frontend(server):
         content = asset.read_bytes()
         assert content and content in server, f"Packaged server has a stale frontend asset: {reference.decode('utf-8')}"
     for name in (
-        "pwa-install.js", "manifest.webmanifest", "sw.js",
+        "pwa-install.js", "manifest.webmanifest",
         "brand/praxisrx-app-icon-192.png", "brand/praxisrx-app-icon-512.png",
     ):
         content = (frontend / name).read_bytes()
         assert content == (ROOT / "web/public" / name).read_bytes(), f"Frontend build has a stale public asset: {name}"
         assert content and content in server, f"Packaged server has a stale public asset: {name}"
+    assert current_service_worker(frontend) in server, "Packaged server has a stale service worker"
 
 
 def current_policy_defaults(server):
@@ -264,7 +301,7 @@ def main():
             key = "client" + architecture[0].upper() + architecture[1:] + "Sha256"
             assert item[key].lower() == client_metadata[architecture]["sha256"]
         report.append({"file": str(path.relative_to(ROOT)), "bytes": len(raw), "sha256": sha, "serverSha256": digest(server)})
-    print(json.dumps({"version": version, "updateProtocol": 1, "schema": 1, "frontendMatchesCurrentBuild": True, "defaultPoliciesMatchSource": True, "executablesLaunched": False, "artifacts": report}, indent=2))
+    print(json.dumps({"version": version, "updateProtocol": 1, "schema": 1, "frontendMatchesCurrentBuild": True, "serviceWorkerMatchesCurrentBuild": True, "defaultPoliciesMatchSource": True, "executablesLaunched": False, "artifacts": report}, indent=2))
 
 
 if __name__ == "__main__":

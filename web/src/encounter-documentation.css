@@ -98,3 +98,16 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* "Add new diagnosis" sits beside the diagnosis picker and aligns with it. */
+.encounter-diagnosis-add {
+  display: flex;
+  align-items: end;
+  min-width: 0;
+}
+
+.encounter-diagnosis-add > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}

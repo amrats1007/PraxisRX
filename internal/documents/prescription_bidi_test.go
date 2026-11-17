@@ -110,7 +110,7 @@ func TestPrescriptionRxMarkerDoesNotChooseArabicTextDirection(t *testing.T) {
 	}
 	explicit := field
 	explicit.Key = ""
-	want, err := shapeField(explicit, formattedMedicineText(style, medicine, 0), 210)
+	want, err := shapeField(explicit, formattedMedicineText(style, medicine, 0, field), 210)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestPrescriptionRxMarkerDoesNotChooseArabicTextDirection(t *testing.T) {
 	explicit.Y, explicit.Height = 0, 1e9
 	// Flow uses the paper's remaining width rather than the legacy field box.
 	explicit.Width = l.WidthMm - l.Margins.Right - style.Flow.StartX
-	want, err = shapeFlowField(explicit, formattedMedicineText(style, medicine, 0), 210, nil)
+	want, err = shapeFlowField(explicit, formattedMedicineText(style, medicine, 0, field), 210, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

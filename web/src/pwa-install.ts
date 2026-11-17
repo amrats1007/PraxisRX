@@ -119,8 +119,67 @@ export type PWAUpdateState = {
     | "installing"
     | "waiting-for-windows"
     | "active"
+    | "install-failed"
     | "update-failed";
 };
+
+// A newly started host/browser may reject the first registration or shell
+// fetch. Retry preparation in place; never reload a page containing drafts.
+export function registerPWAUpdates(
+  container: ServiceWorkerContainer,
+  subscriber: (state: PWAUpdateState) => void,
+): () => void {
+  const delays = [1000, 3000, 10000];
+  let active = true;
+  let attempts = 0;
+  let registration: ServiceWorkerRegistration | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopObserving = () => {};
+  const failed = () => {
+    if (!active) return;
+    stopObserving();
+    stopObserving = () => {};
+    const delay = delays[attempts - 1];
+    if (delay === undefined) {
+      subscriber({
+        phase:
+          container.controller || registration?.active
+            ? "update-failed"
+            : "install-failed",
+      });
+      return;
+    }
+    subscriber({ phase: "installing" });
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      void register();
+    }, delay);
+  };
+  const register = async () => {
+    if (!active) return;
+    attempts++;
+    let current: ServiceWorkerRegistration;
+    try {
+      current = await container.register("/sw.js");
+    } catch {
+      failed();
+      return;
+    }
+    if (!active) return;
+    registration = current;
+    stopObserving = observePWAUpdate(current, (state) => {
+      if (state.phase === "update-failed") failed();
+      else if (active) subscriber(state);
+    });
+  };
+  subscriber({ phase: "installing" });
+  void register();
+  return () => {
+    active = false;
+    clearTimeout(retryTimer);
+    stopObserving();
+  };
+}
 
 // Observation only: a waiting worker remains waiting until the browser retires
 // every old controlled page, even when another page is frozen or unresponsive.

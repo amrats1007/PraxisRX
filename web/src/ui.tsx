@@ -67,6 +67,7 @@ export type ClinicalDraft = {
 };
 type Context = {
   lang: Lang;
+  theme?: "light" | "dark";
   t: T;
   actor: Actor | null;
   activeWorkspaceRole?: "doctor" | "assistant" | "admin";
@@ -87,6 +88,10 @@ type Context = {
   receptionAccessPending: boolean;
   notify: (message: string, error?: boolean) => void;
   changed: () => void;
+  applyPreferences?: (value: {
+    language?: Lang;
+    theme?: "light" | "dark";
+  }) => void;
 };
 export const AppContext = createContext<Context>(null!);
 export const useApp = () => useContext(AppContext);

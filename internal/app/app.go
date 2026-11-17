@@ -363,7 +363,9 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 		a.pwaManifest(w, r)
 		return
 	}
-	if info, err := fs.Stat(a.assets, name); err == nil && !info.IsDir() {
+	// FileServer redirects /index.html to ./, but the version-pinned worker
+	// must fetch the canonical document with redirects disabled. Serve it below.
+	if info, err := fs.Stat(a.assets, name); err == nil && !info.IsDir() && name != "index.html" {
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
@@ -415,6 +417,7 @@ func (a *App) registerOperations() {
 	a.mux.Handle("POST /api/v1/staff/health/certificate/renew", mw("settings.manage", a.renewCertificate))
 	a.mux.Handle("POST /api/v1/staff/branding/logo", mw("settings.manage", a.logo))
 	a.mux.Handle("GET /api/v1/staff/clinical-master-data", mw("clinical.read|clinical.write|results.capture|printing.manage", a.masters))
+	a.mux.Handle("POST /api/v1/staff/clinical-master-data/diagnoses", mw("clinical.create", a.addDiagnosis))
 	a.mux.Handle("GET /api/v1/staff/backups", mw("backup.manage", a.backups))
 	a.mux.Handle("POST /api/v1/staff/backups", mw("backup.create", a.snapshot))
 	a.mux.Handle("POST /api/v1/staff/backups/recovery", mw("backup.manage", a.recovery))

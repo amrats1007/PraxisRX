@@ -73,7 +73,7 @@ func TestRequestedTestNamesUseTemplateLanguageAndPreserveFallbacks(t *testing.T)
 	if preview.Code != 200 {
 		t.Fatalf("preview: %d %s", preview.Code, preview.Body.String())
 	}
-	for _, want := range []string{"1. Blood count", "2. Manual request", "3. اسم مشترك", "Keep instructions"} {
+	for _, want := range []string{"1. Blood count", "2. Manual request", "اسم مشترك .3", "Keep instructions"} {
 		if !strings.Contains(preview.Body.String(), want) {
 			t.Errorf("preview missing %q", want)
 		}
@@ -92,7 +92,7 @@ func TestRequestedTestNamesUseTemplateLanguageAndPreserveFallbacks(t *testing.T)
 		p := h.call("staff", "POST", "print-templates/preview", map[string]any{"body": l, "tests": []map[string]string{{"name": "Recorded", "nameAr": "فحص عربي", "nameEn": "English test"}, {"name": "Manual only"}, {"name": "Recorded fallback", "nameEn": "Only translation"}}, "format": "svg"})
 		want := "1. English test"
 		if language == "ar" {
-			want = "1. فحص عربي"
+			want = "فحص عربي .1"
 		}
 		if p.Code != 200 || !strings.Contains(p.Body.String(), want) || !strings.Contains(p.Body.String(), "2. Manual only") || !strings.Contains(p.Body.String(), "3. Only translation") {
 			t.Errorf("language %q: %d %s", language, p.Code, p.Body.String())
@@ -133,10 +133,10 @@ func TestRequestedTestNameLanguageDefaultsToDisplayLanguage(t *testing.T) {
 	for _, tc := range []struct {
 		setting, display, want string
 	}{
-		{"", "ar-EG, en;q=0.8", "1. فحص عربي"},
+		{"", "ar-EG, en;q=0.8", "فحص عربي .1"},
 		{"", "en-US, ar;q=0.8", "1. English test"},
 		{"en", "ar", "1. English test"},
-		{"ar", "en", "1. فحص عربي"},
+		{"ar", "en", "فحص عربي .1"},
 	} {
 		body := map[string]any{"body": testFormattingLayout(t, 2, tc.setting), "tests": []map[string]string{{"name": "Original", "nameAr": "فحص عربي", "nameEn": "English test"}}, "format": "svg"}
 		raw, err := json.Marshal(body)

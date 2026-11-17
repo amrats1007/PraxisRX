@@ -28,7 +28,7 @@ func TestPrescriptionDisplayLanguagesAreIndependent(t *testing.T) {
 					dose = medicine.DoseNameAr
 				}
 				want := name + "\n" + dose + " — 2 — ml — Entered schedule — Entered duration — Entered instructions"
-				if got := formattedMedicineText(style, medicine, 0); got != want {
+				if got := formattedMedicineText(style, medicine, 0, Field{}); got != want {
 					t.Fatalf("language selection: got %q, want %q", got, want)
 				}
 			})
@@ -38,7 +38,7 @@ func TestPrescriptionDisplayLanguagesAreIndependent(t *testing.T) {
 
 func TestPrescriptionDisplayLanguagesPreserveLegacyAndMissingTranslations(t *testing.T) {
 	medicine := PrescriptionMedicine{Name: "Original name", NameAr: "اسم عربي", NameEn: "English name", DoseNameAr: "جرعة عربية", DoseNameEn: "English dose", Amount: 0, Unit: "ml", Instructions: "Entered instructions"}
-	if got := formattedMedicineText(PrescriptionStyle{}, medicine, 0); got != "Original name — 0 — ml — Entered instructions" {
+	if got := formattedMedicineText(PrescriptionStyle{}, medicine, 0, Field{}); got != "Original name — 0 — ml — Entered instructions" {
 		t.Fatalf("legacy changed: %q", got)
 	}
 	var style PrescriptionStyle
@@ -46,11 +46,11 @@ func TestPrescriptionDisplayLanguagesPreserveLegacyAndMissingTranslations(t *tes
 		t.Fatal(err)
 	}
 	medicine.NameAr, medicine.DoseNameEn = "", ""
-	if got := formattedMedicineText(style, medicine, 0); got != "English name — جرعة عربية — 0 — ml — Entered instructions" {
+	if got := formattedMedicineText(style, medicine, 0, Field{}); got != "English name — جرعة عربية — 0 — ml — Entered instructions" {
 		t.Fatalf("fallback lost saved data: %q", got)
 	}
 	medicine = PrescriptionMedicine{Name: "Manual historical medicine", Amount: 0, Unit: "ml"}
-	if got := formattedMedicineText(style, medicine, 0); got != "Manual historical medicine — 0 — ml" {
+	if got := formattedMedicineText(style, medicine, 0, Field{}); got != "Manual historical medicine — 0 — ml" {
 		t.Fatalf("manual record lost: %q", got)
 	}
 }
@@ -82,7 +82,7 @@ func TestPrescriptionDisplayLanguagesPersistAndReachCanonicalOutput(t *testing.T
 	request = request.WithContext(core.WithActor(request.Context(), core.Actor{ID: "staff", Portal: "staff", Permissions: []string{"records.print"}}))
 	preview := httptest.NewRecorder()
 	h.m.ServeHTTP(preview, request)
-	for _, want := range []string{`aria-label="1. دواء عربي"`, `aria-label="English dose — 2 — ml — Entered schedule"`} {
+	for _, want := range []string{`aria-label="دواء عربي .1"`, `aria-label="English dose — 2 — ml — Entered schedule"`} {
 		if preview.Code != 200 || !strings.Contains(preview.Body.String(), want) {
 			t.Fatalf("preview missing %s: %d %s", want, preview.Code, preview.Body.String())
 		}
@@ -93,7 +93,7 @@ func TestPrescriptionDisplayLanguagesPersistAndReachCanonicalOutput(t *testing.T
 	}
 	artifact := dataID(t, h.call("staff", "POST", "records/language-rx/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-	for _, want := range []string{"1. دواء عربي", "English dose — 2 — ml — Entered schedule"} {
+	for _, want := range []string{"دواء عربي .1", "English dose — 2 — ml — Entered schedule"} {
 		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(want))) {
 			t.Fatalf("issued PDF missing %q: %d", want, pdf.Code)
 		}
@@ -152,8 +152,14 @@ func TestPrescriptionDisplayLanguageDefaultMatchesPreviewAndIssuedPDF(t *testing
 					h.m.ServeHTTP(w, r)
 					return w
 				}
+				// The left-aligned template keeps the number on the left, so an
+				// Arabic name carries it at its logical end.
+				numbered := "1. " + medicineName
+				if medicineName == "دواء عربي" {
+					numbered = medicineName + " .1"
+				}
 				preview := call("print-templates/"+id+"/preview", map[string]any{"medicines": medicines, "format": "svg"})
-				for _, want := range []string{"1. " + medicineName, doseName + " — 0 — ml — Entered schedule"} {
+				for _, want := range []string{numbered, doseName + " — 0 — ml — Entered schedule"} {
 					if preview.Code != 200 || !strings.Contains(preview.Body.String(), `aria-label="`+want+`"`) {
 						t.Fatalf("localized preview missing %q: %d %s", want, preview.Code, preview.Body.String())
 					}
@@ -164,7 +170,7 @@ func TestPrescriptionDisplayLanguageDefaultMatchesPreviewAndIssuedPDF(t *testing
 				}
 				artifact := dataID(t, call("records/display-rx/print", map[string]any{"templateId": id, "version": 1}))
 				pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-				for _, want := range []string{"1. " + medicineName, doseName + " — 0 — ml — Entered schedule"} {
+				for _, want := range []string{numbered, doseName + " — 0 — ml — Entered schedule"} {
 					if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(want))) {
 						t.Fatalf("localized PDF missing %q: %d", want, pdf.Code)
 					}

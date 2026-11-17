@@ -314,6 +314,13 @@ for (const [lang, width] of [
         name: f.ar ? "حفظ" : "Save",
         exact: true,
       });
+    // Age is the default; switch to the date entry before checking its label.
+    await birth
+      .getByRole("radio", {
+        name: f.ar ? "استخدام تاريخ الميلاد" : "Use date of birth",
+        exact: true,
+      })
+      .check();
     await expect(dob).toHaveCount(1);
     await expect(dob).toBeVisible();
     await expect(dob).toHaveAttribute("type", "text");

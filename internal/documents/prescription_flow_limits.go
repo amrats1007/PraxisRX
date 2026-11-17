@@ -37,7 +37,11 @@ func (b *flowBudget) addLine(line drawnLine) error {
 
 func flowFieldText(field Field, values map[string]string) string {
 	if field.Key != "" {
-		return values[field.Key]
+		value := values[field.Key]
+		if label := strings.TrimSpace(field.Label); label != "" && strings.TrimSpace(value) != "" {
+			return label + " " + value
+		}
+		return value
 	}
 	return field.Text
 }

@@ -1906,7 +1906,9 @@ test("catalog search keeps incomplete entries reachable and retains filtered rec
   await expect(
     page.getByText("No entries match your search.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Add main diagnosis", exact: true })
+    .click();
   const arabicName = page.getByRole("textbox", {
     name: "Arabic name",
     exact: true,
@@ -1942,6 +1944,253 @@ test("catalog search keeps incomplete entries reachable and retains filtered rec
   });
   expect(saved.value.allergens).toEqual(sibling);
   expect(saved.value.retainedCatalogExtension).toEqual({ keep: true });
+});
+
+test("diagnosis catalog records nested levels and saves each entry under its parent", async ({
+  page,
+}) => {
+  const fixture = await administration(page);
+  fixture.settings.clinicalMasterData = {
+    diagnoses: [
+      {
+        id: "resp",
+        nameAr: "أمراض تنفسية",
+        nameEn: "Respiratory diseases",
+        enabled: true,
+      },
+      {
+        id: "gi",
+        nameAr: "أمراض هضمية",
+        nameEn: "Digestive diseases",
+        enabled: true,
+      },
+      {
+        id: "uri",
+        nameAr: "عدوى تنفسية علوية",
+        nameEn: "Upper respiratory infection",
+        parentId: "resp",
+        enabled: true,
+      },
+    ],
+  };
+  fixture.settings._versions.clinicalMasterData = 2;
+  await page.goto("/staff/admin/diagnoses");
+  const nodes = page.locator(".administration-catalog-tree-node");
+  const headings = nodes.locator(".admin-section-heading h3");
+  // Sub-diagnoses follow their parent with outline numbers and indentation.
+  await expect(headings).toHaveText([
+    "1. Respiratory diseases",
+    "1.1. Upper respiratory infection",
+    "2. Digestive diseases",
+  ]);
+  await expect(nodes.nth(1)).toHaveAttribute("data-depth", "1");
+  // Levels can be collapsed while the catalog is still in view mode.
+  const toggle = nodes
+    .nth(0)
+    .getByRole("button", { name: "Hide sub-diagnoses (1)", exact: true });
+  await toggle.click();
+  await expect(nodes.nth(1)).toBeHidden();
+  await nodes
+    .nth(0)
+    .getByRole("button", { name: "Show sub-diagnoses (1)", exact: true })
+    .press("Enter");
+  await expect(nodes.nth(1)).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await nodes
+    .nth(1)
+    .getByRole("button", { name: "Add sub-diagnosis", exact: true })
+    .click();
+  const created = nodes.nth(2);
+  await expect(created).toHaveAttribute("data-depth", "2");
+  await created
+    .getByRole("textbox", { name: "Arabic name", exact: true })
+    .fill("التهاب البلعوم");
+  await created
+    .getByRole("textbox", { name: "English name", exact: true })
+    .fill("Pharyngitis");
+  await expect(created.locator(".admin-section-heading h3")).toHaveText(
+    "1.1.1. Pharyngitis",
+  );
+  // A parent cannot be moved under itself or one of its own sub-diagnoses.
+  const respParent = nodes
+    .nth(0)
+    .getByRole("combobox", { name: "Parent diagnosis", exact: true });
+  await respParent.focus();
+  await expect(respParent.locator("option")).toHaveText([
+    "Main diagnosis (top level)",
+    "2. Digestive diseases",
+  ]);
+  // Move "Digestive diseases" to the second level under "Respiratory diseases".
+  const giParent = nodes
+    .nth(3)
+    .getByRole("combobox", { name: "Parent diagnosis", exact: true });
+  await giParent.focus();
+  await giParent.selectOption("resp");
+  await expect(headings).toHaveText([
+    "1. Respiratory diseases",
+    "1.1. Upper respiratory infection",
+    "1.1.1. Pharyngitis",
+    "1.2. Digestive diseases",
+  ]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        fixture.requests.filter((request) => request.method === "PUT").length,
+    )
+    .toBe(1);
+  const saved = fixture.requests.find(
+    (request) => request.method === "PUT",
+  )!.body;
+  const byId = Object.fromEntries(
+    saved.value.diagnoses.map((item: any) => [item.id, item]),
+  );
+  expect(byId.gi.parentId).toBe("resp");
+  expect(byId.uri.parentId).toBe("resp");
+  expect(byId.resp.parentId).toBeUndefined();
+  const added = saved.value.diagnoses.find(
+    (item: any) => item.nameEn === "Pharyngitis",
+  );
+  expect(added).toMatchObject({
+    nameAr: "التهاب البلعوم",
+    parentId: "uri",
+    enabled: true,
+  });
+});
+
+test("diagnosis catalog finds entries to complete, flags duplicates and collapses levels", async ({
+  page,
+}) => {
+  const fixture = await administration(page);
+  fixture.settings.clinicalMasterData = {
+    diagnoses: [
+      { id: "resp", nameAr: "أمراض تنفسية", nameEn: "Respiratory", code: "J00", enabled: true },
+      { id: "quick", nameAr: "التهاب اللوزتين", nameEn: "التهاب اللوزتين", parentId: "resp", enabled: true },
+      { id: "old", nameAr: "قديم", nameEn: "Old group", enabled: false },
+      { id: "rash", nameAr: "طفح", nameEn: "Rash", code: "j00", parentId: "old", enabled: true },
+    ],
+  };
+  fixture.settings._versions.clinicalMasterData = 5;
+  await page.goto("/staff/admin/diagnoses");
+  const nodes = page.locator(".administration-catalog-tree-node");
+  const headings = nodes.locator(".admin-section-heading h3");
+  const overview = page.getByRole("group", {
+    name: "Diagnosis catalog overview",
+  });
+  await expect(overview).toContainText("2 main · 2 sub-diagnoses");
+  await expect(
+    overview.getByRole("button", { name: "1 Need an English name" }),
+  ).toBeVisible();
+  await expect(
+    overview.getByRole("button", { name: "2 Duplicates" }),
+  ).toBeVisible();
+  await expect(nodes.nth(3)).toContainText("Name or code also used by: Respiratory");
+  await expect(nodes.nth(3)).toContainText(
+    "“Old group” is disabled, so clinicians see this entry as a main diagnosis.",
+  );
+
+  const show = page.getByRole("combobox", { name: "Show entries", exact: true });
+  await show.selectOption("incomplete");
+  // The match keeps its parent visible for context.
+  await expect(headings.locator("visible=true")).toHaveText([
+    "1. Respiratory",
+    "1.1. التهاب اللوزتين",
+  ]);
+  await expect(nodes.nth(1)).toContainText("Needs English name");
+  await overview.getByRole("button", { name: "2 Duplicates" }).click();
+  await expect(show).toHaveValue("duplicates");
+  await expect(headings.locator("visible=true")).toHaveText([
+    "1. Respiratory",
+    "2. Old group",
+    "2.1. Rash",
+  ]);
+  await show.selectOption("all");
+
+  await page.getByRole("button", { name: "Collapse all", exact: true }).click();
+  await expect(headings.locator("visible=true")).toHaveText([
+    "1. Respiratory",
+    "2. Old group",
+  ]);
+  await page.getByRole("button", { name: "Expand all", exact: true }).click();
+  await expect(headings.locator("visible=true")).toHaveCount(4);
+
+  // Completing the English name clears the flag once saved.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await nodes
+    .nth(1)
+    .getByRole("textbox", { name: "English name", exact: true })
+    .fill("Tonsillitis");
+  await expect(nodes.nth(1)).not.toContainText("Needs English name");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        fixture.requests.filter((request) => request.method === "PUT").length,
+    )
+    .toBe(1);
+  const saved = fixture.requests.find((request) => request.method === "PUT")!
+    .body;
+  expect(
+    saved.value.diagnoses.find((item: any) => item.id === "quick"),
+  ).toMatchObject({ nameEn: "Tonsillitis", parentId: "resp" });
+});
+
+test("removing a diagnosis moves its sub-diagnoses up one level", async ({
+  page,
+}) => {
+  const fixture = await administration(page);
+  fixture.settings.clinicalMasterData = {
+    diagnoses: [
+      { id: "a", nameAr: "أ", nameEn: "Level one", enabled: true },
+      {
+        id: "b",
+        nameAr: "ب",
+        nameEn: "Level two",
+        parentId: "a",
+        enabled: true,
+      },
+      {
+        id: "c",
+        nameAr: "ج",
+        nameEn: "Level three",
+        parentId: "b",
+        enabled: true,
+      },
+    ],
+  };
+  fixture.settings._versions.clinicalMasterData = 3;
+  await page.goto("/staff/admin/diagnoses");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const nodes = page.locator(".administration-catalog-tree-node");
+  await nodes
+    .nth(1)
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(nodes.locator(".admin-section-heading h3")).toHaveText([
+    "1. Level one",
+    "1.1. Level three",
+  ]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(
+      () =>
+        fixture.requests.filter((request) => request.method === "PUT").length,
+    )
+    .toBe(1);
+  const saved = fixture.requests.find(
+    (request) => request.method === "PUT",
+  )!.body;
+  expect(saved.value.diagnoses).toEqual([
+    { id: "a", nameAr: "أ", nameEn: "Level one", enabled: true },
+    {
+      id: "c",
+      nameAr: "ج",
+      nameEn: "Level three",
+      parentId: "a",
+      enabled: true,
+    },
+  ]);
 });
 
 for (const width of [320, 1440]) {

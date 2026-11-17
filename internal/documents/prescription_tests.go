@@ -81,7 +81,7 @@ func (s PrescriptionTestStyle) validate() error {
 	if len(s.Title) > 300 || !finite(s.Spacing) || s.Spacing < 0 || s.Spacing > 25 {
 		return fmt.Errorf("invalid tests heading or spacing")
 	}
-	if s.Marker != "none" && s.Marker != "bullet" && s.Marker != "number" {
+	if s.Marker != "none" && s.Marker != "bullet" && s.Marker != "dash" && s.Marker != "number" {
 		return fmt.Errorf("invalid tests marker")
 	}
 	if s.Separator != "none" && s.Separator != "solid" && s.Separator != "dashed" {
@@ -131,6 +131,8 @@ func (c prescriptionTestContent) text() string {
 	return strings.Join(lines, "\n")
 }
 
+var defaultTestsMarkerField = Field{Alignment: "right", RTL: true}
+
 func (l Layout) requestedTestContent(tests []PrescriptionTest, language string) prescriptionTestContent {
 	var content prescriptionTestContent
 	if !l.testsVisible() {
@@ -152,13 +154,14 @@ func (l Layout) requestedTestContent(tests []PrescriptionTest, language string) 
 		if name == "" {
 			continue
 		}
-		if style != nil {
-			switch style.Marker {
-			case "number":
-				name = fmt.Sprintf("%d. %s", len(content.Items)+1, name)
-			case "bullet":
-				name = "• " + name
+		if style != nil && style.Marker != "none" {
+			field := defaultTestsMarkerField
+			for _, f := range l.Fields {
+				if f.Key == "tests" {
+					field = f
+				}
 			}
+			name, _, _ = placeLineMarker(style.Marker, len(content.Items), name, field)
 		}
 		showInstructions := style == nil || style.ShowInstructions
 		if test.ShowInstructions != nil {

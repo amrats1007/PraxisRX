@@ -30,6 +30,8 @@ type Actor struct {
 	ApplicationScopesConfigured bool                      `json:"applicationScopesConfigured,omitempty"`
 	ApplicationScope            string                    `json:"-"`
 	Restricted                  bool                      `json:"mustChangePassword"`
+	Language                    string                    `json:"language,omitempty"`
+	Theme                       string                    `json:"theme,omitempty"`
 }
 
 func (a Actor) Can(p string) bool {

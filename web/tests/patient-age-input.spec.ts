@@ -119,8 +119,9 @@ test("Arabic age entry has distinct accessible choices and submits structured ag
   page,
 }) => {
   const f = await fixture(page, { lang: "ar" });
+  // Age is the default birth entry mode for new patients.
   await expect(
-    f.dialog.getByRole("radio", { name: "استخدام تاريخ الميلاد", exact: true }),
+    f.dialog.getByRole("radio", { name: "إدخال السن", exact: true }),
   ).toBeChecked();
   await fillIdentity(f.dialog);
   await chooseAge(f.dialog, "ar");

@@ -256,12 +256,28 @@ func (c Controller) Remove(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if host {
-		return errors.New("clinic host role detected; client removal refused")
-	}
 	r, err := c.Store.Load(ctx)
-	if err != nil || r == nil {
+	if err != nil {
 		return err
+	}
+	if host {
+		guard, ok := c.Effects.(interface {
+			BeginHostClientRemoval(context.Context, *Receipt) (func(), error)
+		})
+		if !ok || r == nil {
+			return errors.New("clinic host role detected; client removal refused")
+		}
+		release, err := guard.BeginHostClientRemoval(ctx, r)
+		if err != nil {
+			return err
+		}
+		if release == nil {
+			return errors.New("clinic host role detected; client removal refused")
+		}
+		defer release()
+	}
+	if r == nil {
+		return nil
 	}
 	r.Removing = true
 	if err = c.Store.Save(ctx, r); err != nil {

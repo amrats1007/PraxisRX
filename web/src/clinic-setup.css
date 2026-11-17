@@ -12,6 +12,11 @@
   font-size: var(--font-size-small);
   font-weight: 600;
 }
+.setup-page .setup-heading .page-heading-copy {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
 .setup-heading .page-heading-description {
   max-width: 760px;
 }

@@ -17,6 +17,7 @@ func TestDiagnosticLocalizesKnownNetworkAndNativeReasons(t *testing.T) {
 		{"subnet mask must be contiguous", "يجب أن يكون قناع الشبكة متصلًا دون فجوات.", "The subnet mask must be contiguous."},
 		{"Access is denied.", "رُفض الوصول. شغّل المثبّت بصلاحيات المسؤول وراجع صلاحيات المسار.", "Access was denied. Run setup as administrator and review the path permissions."},
 		{"The system cannot find the file specified.", "تعذّر العثور على الملف المحدد.", "The specified file could not be found."},
+		{"PraxisRX already has an unrelated or conflicting hosts entry; retained unchanged", "يوجد تعارض في ملف hosts", "A conflicting PraxisRX mapping exists in the Windows hosts file."},
 	} {
 		ar := Diagnostic("ar", tc.raw)
 		en := Diagnostic("en", tc.raw)

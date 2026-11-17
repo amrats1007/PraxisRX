@@ -75,3 +75,11 @@ export function prescriptionTextStyle(
       : {}),
   };
 }
+
+/** Whole-field weight for print templates (the renderer draws a synthetic bold). */
+export function fontWeightOptions(ar: boolean): string[][] {
+  return [
+    ["normal", ar ? "عادي" : "Regular"],
+    ["bold", ar ? "عريض" : "Bold"],
+  ];
+}

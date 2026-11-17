@@ -5465,6 +5465,100 @@ for (const lang of ["ar", "en"] as const)
     await expect(description).toBeDisabled();
   });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} doctor adds a typed diagnosis to the catalog and it is selected at once`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      diagnosisCatalog: [
+        {
+          id: "resp",
+          nameAr: "أمراض تنفسية",
+          nameEn: "Respiratory diseases",
+          enabled: true,
+        },
+        {
+          id: "uri",
+          nameAr: "عدوى تنفسية علوية",
+          nameEn: "Upper respiratory infection",
+          parentId: "resp",
+          enabled: true,
+        },
+      ],
+    });
+    await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+    await page
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .click();
+    const editor = page.locator("#clinical-tab-panel .encounter-card");
+    const diagnosis = editor.getByLabel(
+      ar ? "التشخيص" : "Configured diagnosis",
+      { exact: true },
+    );
+    const options = diagnosis.locator("option:not([data-field-placeholder])");
+    // Catalog levels: the sub-diagnosis follows its parent, indented.
+    await expect(options).toHaveText(
+      ar
+        ? ["أمراض تنفسية", "• عدوى تنفسية علوية"]
+        : ["Respiratory diseases", "• Upper respiratory infection"],
+    );
+    await editor
+      .getByRole("button", {
+        name: ar ? "إضافة تشخيص جديد للدليل" : "Add new diagnosis",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const typed = ar ? "التهاب البلعوم" : "Pharyngitis";
+    await dialog
+      .getByLabel(ar ? "اسم التشخيص" : "Diagnosis name", { exact: true })
+      .fill(typed);
+    await dialog
+      .getByLabel(ar ? "يندرج تحت التشخيص" : "Parent diagnosis", {
+        exact: true,
+      })
+      .selectOption("uri");
+    await dialog
+      .getByRole("button", {
+        name: ar ? "إضافة واختيار" : "Add and select",
+        exact: true,
+      })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      f.writes.find(
+        (write: any) => write.path === "/staff/clinical-master-data/diagnoses",
+      )?.body,
+    ).toEqual({ [ar ? "nameAr" : "nameEn"]: typed, parentId: "uri" });
+    // The new diagnosis is listed under its parent and already selected.
+    await expect(diagnosis).toHaveValue("added-3");
+    await expect(options).toHaveText(
+      ar
+        ? ["أمراض تنفسية", "• عدوى تنفسية علوية", "• التهاب البلعوم"]
+        : [
+            "Respiratory diseases",
+            "• Upper respiratory infection",
+            "• Pharyngitis",
+          ],
+    );
+    await editor
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(
+        () =>
+          f.writes.filter((write: any) => write.path === "/staff/records")
+            .length,
+      )
+      .toBe(1);
+    expect(
+      f.writes.find((write: any) => write.path === "/staff/records").body.body,
+    ).toMatchObject({ diagnosisType: "provisional", diagnosisId: "added-3" });
+    expect(f.runtimeErrors).toEqual([]);
+  });
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} separate examination and diagnosis preserve visit drafts and saved catalog choices`, async ({
     page,
@@ -12143,6 +12237,20 @@ async function fixture(
       );
       const body = request.postDataJSON();
       writes.push({ path, body });
+      if (path === "/staff/clinical-master-data/diagnoses") {
+        const diagnosis = {
+          id: `added-${diagnosisCatalog.length + 1}`,
+          nameAr: body.nameAr || body.nameEn,
+          nameEn: body.nameEn || body.nameAr,
+          ...(body.parentId ? { parentId: body.parentId } : {}),
+          enabled: true,
+        };
+        diagnosisCatalog = [...diagnosisCatalog, diagnosis];
+        await route.fulfill({
+          json: { data: { diagnosis, created: true, version: 2 } },
+        });
+        return;
+      }
       const intakeVisit = visits.find(
         (visit) => path === `/staff/visits/${visit.id}/observations`,
       );

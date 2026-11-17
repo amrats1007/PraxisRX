@@ -181,6 +181,57 @@
   gap: 16px;
   white-space: normal;
 }
+.account-preferences {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  text-align: start;
+}
+.account-preference {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.account-preference label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.account-preference label > svg {
+  flex-shrink: 0;
+}
+.account-preference select {
+  width: 100%;
+  min-width: 0;
+}
+.account-preferences-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-preferences-actions > button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: var(--font-size-small);
+  white-space: normal;
+}
+.account-preferences-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
 .account-identity > button svg {
   flex-shrink: 0;
 }

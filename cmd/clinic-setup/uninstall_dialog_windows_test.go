@@ -168,7 +168,7 @@ func TestUninstallActionAvailabilityRequiresLocalHost(t *testing.T) {
 	}{
 		{"fresh", false, false, false, false, false, false}, {"existing-host", true, false, false, true, true, true},
 		{"completed-host", false, true, false, true, true, true}, {"busy-host", true, false, true, true, false, true},
-		{"partial-existing", true, false, false, false, false, false},
+		{"partial-existing", true, false, false, true, true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			runtime.LockOSThread()
@@ -201,7 +201,7 @@ func TestUninstallActionRemainsAccessibleAfterInstallCompletion(t *testing.T) {
 	}
 }
 
-func TestUninstallFailedPartialExistingHostCannotAuthorizeRemoval(t *testing.T) {
+func TestUninstallFailedPartialExistingHostCanOpenAuthenticatedRemoval(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	w := errorDialogTestOwner(t, "en", false)
@@ -210,8 +210,8 @@ func TestUninstallFailedPartialExistingHostCannotAuthorizeRemoval(t *testing.T) 
 	h := w.controls[controlUninstall]
 	index := int32(-16)
 	style, _, _ := procGetWindowLong.Call(h, uintptr(index))
-	if style&windowsVisible != 0 || windowEnabled(h) {
-		t.Fatal("failed fresh installation became uninstall-eligible through its partial journal")
+	if style&windowsVisible == 0 || !windowEnabled(h) {
+		t.Fatal("authenticated partial installation cannot open removal inspection")
 	}
 }
 
@@ -237,7 +237,7 @@ func TestUninstallFailedResumeUsesAuthenticatedCompletionEvidence(t *testing.T) 
 			})
 			w.refresh()
 			want := c.complete && c.err == nil
-			if reads != 1 || w.hostCompleted != want || windowEnabled(w.controls[controlUninstall]) != want || !w.existing || w.complete {
+			if reads != 1 || w.hostCompleted != want || !windowEnabled(w.controls[controlUninstall]) || !w.existing || w.complete {
 				t.Fatal("resume presence or last failure replaced authenticated completion evidence")
 			}
 		})

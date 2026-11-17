@@ -78,7 +78,7 @@ import {
   getPWAInstallState,
   subscribePWAInstallState,
   takePWAInstallPrompt,
-  observePWAUpdate,
+  registerPWAUpdates,
   type PWAUpdateState,
 } from "./pwa-install";
 import Modal from "./modal";
@@ -352,6 +352,12 @@ function App() {
     }
     if (actor?.id === result.actor.id)
       sanitizeReceptionDrafts(receptionDrafts, result.actor);
+    // Saved display preferences belong to the account and win over the last
+    // browser default, so the workspace opens in the person's chosen setup.
+    if (result.actor.language === "ar" || result.actor.language === "en")
+      setLang(result.actor.language);
+    if (result.actor.theme === "light" || result.actor.theme === "dark")
+      setDark(result.actor.theme === "dark");
     setReceptionAccessPending(false);
     setCSRF(result.csrf);
     setActor(result.actor);
@@ -476,24 +482,14 @@ function App() {
       () => backgroundRead("/setup").catch(() => {}),
       15000,
     );
-    let disposed = false;
     let stopObserving = () => {};
     if ("serviceWorker" in navigator && import.meta.env.PROD)
-      navigator.serviceWorker
-        .register("/sw.js")
-        .then((registration) => {
-          if (!disposed)
-            stopObserving = observePWAUpdate(registration, setPWAUpdate);
-        })
-        .catch(() => {
-          if (!disposed) setPWAUpdate({ phase: "update-failed" });
-        });
+      stopObserving = registerPWAUpdates(navigator.serviceWorker, setPWAUpdate);
     return () => {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
       window.removeEventListener("praxisrx-connection", host);
       clearInterval(reconnect);
-      disposed = true;
       stopObserving();
     };
   }, []);
@@ -773,8 +769,19 @@ function App() {
       notify((e as Error).message, true);
     }
   }
+  // Saved display preferences belong to the account. The running workspace
+  // applies them once the account has stored them.
+  const applyPreferences = (value: {
+    language?: Lang;
+    theme?: "light" | "dark";
+  }) => {
+    if (value.language) setLang(value.language);
+    if (value.theme) setDark(value.theme === "dark");
+  };
   const context = {
     lang,
+    theme: dark ? ("dark" as const) : ("light" as const),
+    applyPreferences,
     t,
     actor: pageActor,
     applicationScope,
@@ -1101,6 +1108,13 @@ function App() {
           {lang === "ar"
             ? "تعذر تجهيز تحديث التطبيق. تظل النسخة الحالية متاحة؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
             : "The app update could not be prepared. The current version remains available. Check connectivity and reopen after saving your work."}
+        </aside>
+      )}
+      {pwaUpdate.phase === "install-failed" && (
+        <aside className="draft-recovery-notice" role="status">
+          {lang === "ar"
+            ? "تعذر تجهيز التطبيق للعمل دون اتصال. يمكنك متابعة العمل؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
+            : "The app could not be prepared for offline use. You can continue working; check connectivity and reopen after saving your work."}
         </aside>
       )}
       <SystemTooltips lang={lang} />
