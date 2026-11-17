@@ -535,6 +535,47 @@ for (const portal of ["staff", "guardian"] as const)
   });
 
 for (const portal of ["staff", "guardian"] as const)
+  test(`${portal} header display toggles save to the account`, async ({
+    page,
+  }) => {
+    const f = await account(page, { portal, lang: "ar" });
+    const card = page.locator(".account-identity");
+    const header = page.locator(".preference-controls");
+    await header.locator(".preference-icon[aria-pressed]").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await header.getByRole("button", { name: "اللغة", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    // The profile shows the header choices as saved account values.
+    await expect(card.locator("#account-preference-theme")).toHaveValue("dark");
+    await expect(card.locator("#account-preference-language")).toHaveValue(
+      "en",
+    );
+    await expect(
+      card.getByRole("button", { name: "Save", exact: true }),
+    ).toBeDisabled();
+    await expect.poll(() => f.writes.length).toBe(2);
+    expect(f.writes).toMatchObject([
+      {
+        path: f.profilePath + "/preferences",
+        body: { theme: "dark" },
+        csrf: "session-csrf",
+      },
+      {
+        path: f.profilePath + "/preferences",
+        body: { language: "en" },
+        csrf: "session-csrf",
+      },
+    ]);
+    // The browser resets to Arabic and light on reload, so English and dark
+    // can only come back from the account.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", {
+      timeout: 15000,
+    });
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
+
+for (const portal of ["staff", "guardian"] as const)
   test(`${portal} security validates confirmation, retains failed fields and rotates session`, async ({
     page,
   }) => {

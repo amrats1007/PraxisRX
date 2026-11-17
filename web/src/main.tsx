@@ -216,6 +216,9 @@ function App() {
   const [dark, setDark] = useState(
     () => localStorage.getItem("praxisrx-theme") === "dark",
   );
+  // Header preference saves run one after another so quick toggles reach the
+  // account in the order they were made.
+  const preferenceSaves = useRef(Promise.resolve());
   const [actor, setActor] = useState<Actor | null>(null);
   const [policiesAcknowledged, setPoliciesAcknowledged] = useState(true);
   const [clinic, setClinic] = useState<Row>({});
@@ -778,6 +781,43 @@ function App() {
     if (value.language) setLang(value.language);
     if (value.theme) setDark(value.theme === "dark");
   };
+  // The header toggles change the same account preference as the profile, so
+  // a signed-in change is saved to the account instead of only this browser.
+  const changeDisplayPreference = (value: {
+    language?: Lang;
+    theme?: "light" | "dark";
+  }) => {
+    applyPreferences(value);
+    if (!actor || actor.mustChangePassword) return;
+    const ar = (value.language ?? lang) === "ar";
+    if (!online) {
+      notify(
+        ar
+          ? "تم تغيير العرض على هذا الجهاز فقط. تعذر حفظه في الحساب بدون اتصال بالخادم."
+          : "Display changed on this device only. It could not be saved to the account without the clinic server.",
+        true,
+      );
+      return;
+    }
+    const path =
+      (actor.portal === "guardian"
+        ? "/guardian/profile"
+        : "/staff/auth/profile") + "/preferences";
+    preferenceSaves.current = preferenceSaves.current
+      .then(() => api(path, "PUT", value))
+      .then(
+        () => {},
+        (cause) =>
+          notify(
+            cause instanceof Error && cause.message
+              ? cause.message
+              : ar
+                ? "تعذر حفظ تفضيلات العرض في الحساب."
+                : "Could not save display preferences to the account.",
+            true,
+          ),
+      );
+  };
   const context = {
     lang,
     theme: dark ? ("dark" as const) : ("light" as const),
@@ -855,7 +895,9 @@ function App() {
         aria-description={
           lang === "ar" ? "Switch to English" : "التبديل إلى العربية"
         }
-        onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+        onClick={() =>
+          changeDisplayPreference({ language: lang === "ar" ? "en" : "ar" })
+        }
       >
         <Globe size={20} aria-hidden="true" />
       </button>
@@ -865,7 +907,9 @@ function App() {
         data-tooltip={t("theme")}
         aria-label={t("theme")}
         aria-pressed={dark}
-        onClick={() => setDark(!dark)}
+        onClick={() =>
+          changeDisplayPreference({ theme: dark ? "light" : "dark" })
+        }
       >
         {dark ? (
           <Sun size={20} aria-hidden="true" />
