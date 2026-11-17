@@ -28,6 +28,31 @@ function doctorHome(page: Page, lang: "ar" | "en" = "en") {
 }
 
 for (const lang of ["ar", "en"] as const)
+  test(`doctor ${lang} names the open application in the header instead of a page banner`, async ({
+    page,
+  }) => {
+    await doctor(page, { lang, permissions: ["patients.read"] });
+    const title = lang === "ar" ? "المرضى" : "Patients";
+    await page
+      .locator(".doctor-app-cards")
+      .getByRole("button", { name: title, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/staff\/patients$/);
+    const header = page.locator("header.system-header");
+    await expect(header.locator(".system-header-application")).toHaveText(
+      title,
+    );
+    await expect(doctorHome(page, lang)).toBeVisible();
+    await expect(page.locator("main .workspace-page-heading")).toHaveCount(0);
+    await expect(page.locator(".page-heading-home")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { level: 1, name: title }),
+    ).toHaveClass(/visually-hidden/);
+    await doctorHome(page, lang).click();
+    await expect(header.locator(".system-header-application")).toHaveCount(0);
+  });
+
+for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
     test(`doctor ${lang} opens the shared patients application at ${width}px`, async ({
       page,
@@ -781,7 +806,7 @@ for (const lang of ["ar", "en"] as const)
         if (new URL(page.url()).pathname === "/staff/clinical") {
           await expect(
             page.locator(".page-heading[data-banner='true']"),
-          ).toHaveCount(1);
+          ).toHaveCount(0);
           await expect(page.locator(".clinical-overview")).toBeVisible();
           await expect(page.locator(".clinical-room-list")).toBeVisible();
           await expect(

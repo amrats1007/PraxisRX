@@ -440,9 +440,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
     width: 34px;
     height: 34px;
   }
-  .administration-header .connection > span:last-child {
-    display: none;
-  }
   .administration-account-name {
     display: none;
   }
@@ -635,9 +632,6 @@ html[data-theme="dark"] .administration-brand .brand-name > span {
   }
   .topbar .breadcrumb > span {
     max-width: 150px;
-  }
-  .topbar .connection > span:last-child {
-    display: none;
   }
 }
 @media (max-width: 760px) {

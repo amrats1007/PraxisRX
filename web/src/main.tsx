@@ -409,6 +409,14 @@ function App() {
     },
     doctor,
   );
+  const liveLabel =
+    lang === "ar"
+      ? live
+        ? "التحديث المباشر متصل"
+        : "إعادة اتصال التحديث المباشر"
+      : live
+        ? "Live updates connected"
+        : "Reconnecting live updates";
   useEffect(() => {
     const unauthorized = (event: Event) => {
       if (actor && (event as CustomEvent).detail?.portal === actor.portal)
@@ -643,6 +651,14 @@ function App() {
     : policyReviewRequired
       ? ShieldCheck
       : nav.find((item) => item.id === active)?.icon;
+  // Reception and doctor applications name the open page in the header
+  // instead of a page banner; home and the account page keep their heading.
+  const applicationInHeader =
+    (reception || doctor) &&
+    !profileOpen &&
+    active !== "dashboard" &&
+    !actor?.mustChangePassword &&
+    !policyReviewRequired;
   const retainClinicalWorkspace =
     doctor &&
     !actor?.mustChangePassword &&
@@ -971,6 +987,9 @@ function App() {
           </>
         )
       }
+      application={
+        actor && applicationInHeader ? displayedPageTitle : undefined
+      }
       workspaceSwitch={
         actor && staffWorkspaceRole(actor) === "admin" ? (
           <WorkspaceSwitcher
@@ -1066,35 +1085,28 @@ function App() {
       }
     >
       {actor && (
-        <div className={"connection " + (!online ? "disconnected" : "")}>
-          {online ? <Wifi size={15} /> : <WifiOff size={15} />}
+        // Icon only: the full status lives in the hover/focus hint.
+        <div
+          className={"connection " + (!online ? "disconnected" : "")}
+          role="status"
+          tabIndex={0}
+          aria-label={connection.label}
+          aria-description={liveLabel + ". " + connection.detail}
+          data-tooltip={[
+            connection.label,
+            liveLabel,
+            connection.detail.trim(),
+          ].join("\n")}
+        >
+          {online ? (
+            <Wifi size={15} aria-hidden="true" />
+          ) : (
+            <WifiOff size={15} aria-hidden="true" />
+          )}
           <span
             className={live ? "live-indicator" : "live-reconnecting"}
-            data-tooltip={
-              lang === "ar"
-                ? live
-                  ? "التحديث المباشر متصل"
-                  : "إعادة اتصال التحديث المباشر"
-                : live
-                  ? "Live updates connected"
-                  : "Reconnecting live updates"
-            }
-            aria-description={
-              lang === "ar"
-                ? live
-                  ? "التحديث المباشر متصل"
-                  : "إعادة اتصال التحديث المباشر"
-                : live
-                  ? "Live updates connected"
-                  : "Reconnecting live updates"
-            }
+            aria-hidden="true"
           />
-          <span
-            data-tooltip={connection.detail}
-            aria-description={connection.detail}
-          >
-            {connection.label}
-          </span>
         </div>
       )}
       {installControl}
@@ -1289,6 +1301,7 @@ function App() {
                         <PageHeadingScope
                           title={displayedPageTitle}
                           banner={!actor.mustChangePassword}
+                          collapsed={applicationInHeader}
                           home={
                             (reception ||
                               doctor ||

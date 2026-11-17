@@ -24,6 +24,10 @@
   gap: 16px;
   margin-bottom: 12px;
 }
+.app-shell[data-doctor="true"]
+  .clinical-page-heading:not(:has(> .page-heading)) {
+  margin-bottom: 0;
+}
 .app-shell[data-doctor="true"] .clinical-page-heading > .page-heading {
   margin: 0;
 }

@@ -358,3 +358,15 @@ func (s Schedule) Type(id string) (VisitType, bool) {
 	}
 	return VisitType{}, false
 }
+
+// Configured reports whether id names any visit type in the schedule, enabled or
+// not. Historical visits keep their type after it is disabled, so read-side
+// filters accept it even though new bookings cannot use it.
+func (s Schedule) Configured(id string) bool {
+	for _, v := range s.VisitTypes {
+		if v.ID == id {
+			return true
+		}
+	}
+	return false
+}

@@ -274,6 +274,26 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
       ),
     ),
   );
+  // Active types come from the clinic snapshot; types on today's rows (disabled
+  // or added since the app loaded) use the names the server resolved per row.
+  const visitTypeOptions = new Map<
+    string,
+    { nameAr?: string; nameEn?: string }
+  >();
+  for (const type of list(clinic.visitTypes))
+    visitTypeOptions.set(type.id, { nameAr: type.nameAr, nameEn: type.nameEn });
+  for (const row of day.data?.rows || [])
+    if (row.visitType && !visitTypeOptions.has(row.visitType))
+      visitTypeOptions.set(row.visitType, {
+        nameAr: row.visitTypeNameAr,
+        nameEn: row.visitTypeNameEn,
+      });
+  if (
+    filters.visitType &&
+    filters.visitType !== "all" &&
+    !visitTypeOptions.has(filters.visitType)
+  )
+    visitTypeOptions.set(filters.visitType, {});
   const today = useReceptionToday(day.data);
   const queueDay = day.data?.day || today;
   const [selectedBookingDay, setSelectedBookingDay] = useState<string | null>(
@@ -886,9 +906,11 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                     onChange={(e) => setFilter("visitType", e.target.value)}
                   >
                     <option value="all">{t("all")}</option>
-                    {list(clinic.visitTypes).map((type) => (
-                      <option key={type.id} value={type.id}>
-                        {type[ar ? "nameAr" : "nameEn"] || type.id}
+                    {[...visitTypeOptions].map(([id, type]) => (
+                      <option key={id} value={id}>
+                        {(ar ? type.nameAr : type.nameEn) ||
+                          (ar ? type.nameEn : type.nameAr) ||
+                          id}
                       </option>
                     ))}
                   </select>

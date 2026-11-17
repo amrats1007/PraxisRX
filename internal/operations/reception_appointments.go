@@ -134,19 +134,19 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	bookingOrder := "CASE WHEN bp.booking_day IS NULL THEN 1 ELSE 0 END,bp.booking_day,bp.booking_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"
 	ordering := map[string]string{"": bookingOrder, "slot": bookingOrder, "name": "p.name COLLATE NOCASE,a.id", "queue": bookingOrder, "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at))," + bookingOrder}[f.Sort]
 	const familyProjection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)`
-	const detailsProjection = `SELECT a.*` + appointmentPaymentFields + `,bp.booking_day,bp.booking_order,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
+	detailsProjection := `SELECT a.*` + appointmentPaymentFields + `,bp.booking_day,bp.booking_order,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
  COALESCE((SELECT gender FROM patients WHERE id=f.root_id),'unknown') AS gender,
  COALESCE((SELECT phone FROM patients WHERE id=f.root_id),'') AS phone,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=p.id) AS TEXT) AS patient_number,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=f.root_id) AS TEXT) AS canonical_patient_number,
  v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
  CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status,
- CASE WHEN v.status='cancelled' THEN v.cancelled_at WHEN a.status='cancelled' THEN (SELECT created_at FROM audit WHERE action='appointment.cancel' AND resource=a.id ORDER BY julianday(created_at) DESC,id DESC LIMIT 1) END AS cancelled_at`
+ CASE WHEN v.status='cancelled' THEN v.cancelled_at WHEN a.status='cancelled' THEN (SELECT created_at FROM audit WHERE action='appointment.cancel' AND resource=a.id ORDER BY julianday(created_at) DESC,id DESC LIMIT 1) END AS cancelled_at,` + visitTypeNamesSQL("a.visit_type")
 	const joinProjection = ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
  LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)
  LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id`
-	const projection = familyProjection + " " + detailsProjection + joinProjection
+	projection := familyProjection + " " + detailsProjection + joinProjection
 	limit, offset, err := core.ParsePage(r)
 	if err != nil {
 		core.Fail(w, r, err)

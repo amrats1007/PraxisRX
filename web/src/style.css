@@ -777,6 +777,17 @@ tbody tr:last-child td {
   border-color: var(--teal);
   color: var(--teal);
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 details {
   border-top: 1px solid var(--border);
   padding: 17px 0;

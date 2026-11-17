@@ -152,7 +152,7 @@ func (s *Service) validateReceptionFilters(ctx context.Context, a core.Actor, f 
 		if err != nil {
 			return err
 		}
-		if _, ok := c.Type(f.VisitType); !ok {
+		if !c.Configured(f.VisitType) {
 			return invalid
 		}
 	}

@@ -7,6 +7,9 @@ export const PageHeadingTitleContext = createContext<string | undefined>(
 
 type HeadingPresentation = {
   banner?: boolean;
+  // The page title is already shown in the system header; keep only an
+  // accessible heading so landmarks and skip targets still have a name.
+  collapsed?: boolean;
   home?: { label: string; rtl: boolean; onClick: () => void };
 };
 const PageHeadingPresentationContext = createContext<HeadingPresentation>({});
@@ -16,6 +19,7 @@ export function PageHeadingScope({
   children,
   banner,
   home,
+  collapsed,
 }: {
   title?: ReactNode;
   children: ReactNode;
@@ -24,7 +28,9 @@ export function PageHeadingScope({
     <PageHeadingTitleContext.Provider
       value={typeof title === "string" ? title : undefined}
     >
-      <PageHeadingPresentationContext.Provider value={{ banner, home }}>
+      <PageHeadingPresentationContext.Provider
+        value={{ banner, home, collapsed }}
+      >
         {children}
       </PageHeadingPresentationContext.Provider>
     </PageHeadingTitleContext.Provider>
@@ -55,6 +61,12 @@ export function PageHeading({
   const banner = level === 1 && presentation.banner;
   const home = banner ? presentation.home : undefined;
   const Back = home?.rtl ? ArrowRight : ArrowLeft;
+  if (level === 1 && presentation.collapsed)
+    return (
+      <Heading id={id} className="visually-hidden">
+        {title}
+      </Heading>
+    );
   return (
     <header
       className={`page-heading workspace-page-heading ${className}`}

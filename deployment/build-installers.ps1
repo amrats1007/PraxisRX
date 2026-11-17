@@ -49,6 +49,7 @@ try {
     $payloadDirectory=Join-Path $projectRoot 'cmd\clinic-setup\payload'
     [void][IO.Directory]::CreateDirectory($payloadDirectory)
     $payloadPath=Join-Path $payloadDirectory 'payload.zip'
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     # Build both client architectures before any server/host installer. Every
     # host installer includes the same independent, public-only client payload.

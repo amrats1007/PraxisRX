@@ -331,9 +331,12 @@ export function QueuePanel({
       </ReceptionFact>
     ) : column === "visitType" ? (
       <ReceptionFact Icon={Stethoscope}>
-        {(clinic?.visitTypes || []).find(
-          (type: Row) => type.id === row.visitType,
-        )?.[lang === "ar" ? "nameAr" : "nameEn"] || row.visitType}
+        {row[lang === "ar" ? "visitTypeNameAr" : "visitTypeNameEn"] ||
+          (clinic?.visitTypes || []).find(
+            (type: Row) => type.id === row.visitType,
+          )?.[lang === "ar" ? "nameAr" : "nameEn"] ||
+          row[lang === "ar" ? "visitTypeNameEn" : "visitTypeNameAr"] ||
+          row.visitType}
       </ReceptionFact>
     ) : (
       (row as any)[column] || "—"

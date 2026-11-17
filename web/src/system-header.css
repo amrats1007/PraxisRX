@@ -196,6 +196,21 @@ html {
   overflow-wrap: anywhere;
 }
 
+.system-header .system-header-application {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-start: 12px;
+  border-inline-start: 1px dashed
+    color-mix(in srgb, currentColor 35%, transparent);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
 .system-header .system-header-marker > svg,
 .system-header button > svg {
   flex-shrink: 0;
@@ -367,10 +382,6 @@ html {
   .app-shell .sidebar {
     position: fixed;
     z-index: 50;
-  }
-
-  .system-header .connection > span:last-child {
-    display: none;
   }
 }
 

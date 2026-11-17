@@ -51,6 +51,7 @@
   .system-header .brand,
   .system-header .system-header-workspace-home,
   .system-header .system-header-marker,
+  .system-header .system-header-application,
   .system-header .connection {
     color: var(--header-text);
   }

@@ -112,6 +112,11 @@
   color: var(--teal);
   background: var(--teal-soft);
 }
+/* Layout wrapper only, not a disclosure section: drop the global details rule. */
+.reception-display-options {
+  border-top: 0;
+  padding-top: 0;
+}
 .reception-display-options > summary {
   display: none;
 }

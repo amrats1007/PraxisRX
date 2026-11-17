@@ -219,6 +219,23 @@ export function AppointmentsPanel({
       !row.receptionArrivedAt &&
       receptionAppointmentDay(row) === day,
   );
+  // Active types come from the clinic snapshot; types on loaded bookings
+  // (disabled or added since the app loaded) use the server-resolved names.
+  const visitTypeOptions = new Map<string, Row>();
+  for (const type of clinic.visitTypes || [])
+    visitTypeOptions.set(type.id, type);
+  for (const row of r.data || [])
+    if (row.visitType && !visitTypeOptions.has(row.visitType))
+      visitTypeOptions.set(row.visitType, {
+        nameAr: row.visitTypeNameAr,
+        nameEn: row.visitTypeNameEn,
+      });
+  if (
+    filters.visitType &&
+    filters.visitType !== "all" &&
+    !visitTypeOptions.has(filters.visitType)
+  )
+    visitTypeOptions.set(filters.visitType, {});
   const moveRows = (rows: Row[]) =>
     rows.map((row) => ({
       id: row.id,
@@ -486,9 +503,12 @@ export function AppointmentsPanel({
       )
     ) : column === "visitType" ? (
       <ReceptionFact Icon={Stethoscope}>
-        {(clinic.visitTypes || []).find(
-          (type: Row) => type.id === row.visitType,
-        )?.[ar ? "nameAr" : "nameEn"] || row.visitType}
+        {row[ar ? "visitTypeNameAr" : "visitTypeNameEn"] ||
+          (clinic.visitTypes || []).find(
+            (type: Row) => type.id === row.visitType,
+          )?.[ar ? "nameAr" : "nameEn"] ||
+          row[ar ? "visitTypeNameEn" : "visitTypeNameAr"] ||
+          row.visitType}
       </ReceptionFact>
     ) : column === "source" ? (
       <ReceptionFact Icon={Building2}>
@@ -688,9 +708,11 @@ export function AppointmentsPanel({
               onChange={(e) => change("visitType", e.target.value)}
             >
               <option value="all">{t("all")}</option>
-              {(clinic.visitTypes || []).map((type: Row) => (
-                <option key={type.id} value={type.id}>
-                  {type[ar ? "nameAr" : "nameEn"] || type.id}
+              {[...visitTypeOptions].map(([id, type]) => (
+                <option key={id} value={id}>
+                  {type[ar ? "nameAr" : "nameEn"] ||
+                    type[ar ? "nameEn" : "nameAr"] ||
+                    id}
                 </option>
               ))}
             </select>

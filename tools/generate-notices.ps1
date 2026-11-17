@@ -21,7 +21,14 @@ foreach ($module in $modules) {
     if ($parts[0] -eq 'github.com/misktech/praxisrx') { continue }
     if ($parts.Count -eq 3 -and $parts[2]) { Add-Notices "$($parts[0]) $($parts[1]) (Go)" $parts[2] }
 }
-$lock = Get-Content -LiteralPath 'web/package-lock.json' -Raw | ConvertFrom-Json -AsHashtable
+$lockJson = Get-Content -LiteralPath 'web/package-lock.json' -Raw -Encoding utf8
+if ($PSVersionTable.PSVersion.Major -ge 6) { $lock = $lockJson | ConvertFrom-Json -AsHashtable }
+else {
+    # Windows PowerShell 5.1 has no -AsHashtable and rejects the lockfile's empty root key.
+    Add-Type -AssemblyName System.Web.Extensions
+    $serializer = [Web.Script.Serialization.JavaScriptSerializer]::new(); $serializer.MaxJsonLength = [int]::MaxValue
+    $lock = $serializer.DeserializeObject($lockJson)
+}
 foreach ($property in $lock.packages.GetEnumerator()) {
     if (-not $property.Key) { continue }
     $directory = Join-Path (Get-Location) ('web/' + $property.Key)

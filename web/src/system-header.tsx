@@ -14,6 +14,7 @@ export function SystemHeader({
   homeLabel,
   onHome,
   marker,
+  application,
   workspaceSwitch,
   center,
   menu,
@@ -28,6 +29,7 @@ export function SystemHeader({
   homeLabel?: string;
   onHome?: () => void;
   marker?: ReactNode;
+  application?: ReactNode;
   workspaceSwitch?: ReactNode;
   center?: ReactNode;
   menu?: ReactNode;
@@ -99,6 +101,9 @@ export function SystemHeader({
               ) : (
                 <span className="system-header-marker">{marker}</span>
               ))}
+            {application && (
+              <span className="system-header-application">{application}</span>
+            )}
             {workspaceSwitch}
           </div>
         )}
