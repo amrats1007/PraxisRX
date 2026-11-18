@@ -372,6 +372,7 @@ for (const lang of ["ar", "en"] as const) {
       (match) => match[1],
     );
     expect(links).toEqual([
+      "setup-token",
       "setup-identity",
       "setup-contact",
       "setup-hours",
