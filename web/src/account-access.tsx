@@ -9,7 +9,8 @@ import {
   Layers3,
 } from "lucide-react";
 import { ActionButton } from "./action-button";
-import { api, parse, type Actor, type Row } from "./api";
+import { api, ApiError, parse, type Actor, type Row } from "./api";
+import { ToastOnlyError } from "./operation-errors";
 import { hasOperation, isRetiredPermission } from "./permissions";
 import { ApplicationScope, useApplicationMutation } from "./application-access";
 import { CredentialReissue } from "./credentials";
@@ -461,6 +462,48 @@ export function AccountAccess({
 }
 
 type NewAccountStep = 1 | 2;
+type DetailsError = { field?: string; message: string };
+/** Mirrors the server's account rules so step 1 rejects what creation would. */
+const USERNAME_PATTERN = "[A-Za-z0-9_.@+\\-]{3,100}";
+const PASSWORD_MIN_LENGTH = 12;
+const usernameRule = (ar: boolean) =>
+  ar
+    ? "اسم المستخدم يُكتب بأحرف إنجليزية أو أرقام أو الرموز _ . @ + - فقط، من 3 إلى 100 حرف."
+    : "Usernames use only English letters, digits or _ . @ + -, from 3 to 100 characters.";
+const passwordRule = (ar: boolean) =>
+  ar
+    ? `كلمة المرور يجب ألا تقل عن ${PASSWORD_MIN_LENGTH} حرفًا، أو اتركها فارغة لتوليد كلمة مؤقتة.`
+    : `The password must be at least ${PASSWORD_MIN_LENGTH} characters, or leave it empty for a temporary one.`;
+function detailsRuleMessage(field: HTMLInputElement, ar: boolean) {
+  const v = field.validity;
+  if (
+    field.name === "username" &&
+    (v.patternMismatch || v.tooShort || v.tooLong)
+  )
+    return usernameRule(ar);
+  if (field.name === "password" && (v.tooShort || v.tooLong))
+    return passwordRule(ar);
+  return "";
+}
+function detailsFailure(failure: unknown, ar: boolean): DetailsError | null {
+  if (!(failure instanceof ApiError)) return null;
+  if (failure.code === "username_unavailable")
+    return {
+      field: "username",
+      message: ar
+        ? "اسم المستخدم مستخدم بالفعل. اختر اسمًا آخر."
+        : "This username is already taken. Choose another one.",
+    };
+  if (failure.code === "password_strength")
+    return { field: "password", message: passwordRule(ar) };
+  if (failure.code === "invalid_input")
+    return {
+      message: ar
+        ? "لم تُقبل بيانات المستخدم. تأكد من اسم المستخدم والبريد الإلكتروني ثم حاول مرة أخرى."
+        : "The user data was not accepted. Check the username and email, then try again.",
+    };
+  return null;
+}
 type CreatedAccount = {
   name: string;
   username: string;
@@ -491,6 +534,7 @@ function NewAccount({
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<CreatedAccount | null>(null);
   const [copied, setCopied] = useState(false);
+  const [detailsError, setDetailsError] = useState<DetailsError | null>(null);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -508,7 +552,7 @@ function NewAccount({
         created
           ? ".account-create-result h3"
           : step === 1
-            ? 'input[name="name"]'
+            ? `input[name="${detailsError?.field || "name"}"]`
             : 'select[name="workspaceRole"]',
       )
       ?.focus();
@@ -545,6 +589,7 @@ function NewAccount({
     setDraft({});
     setCreated(null);
     setCopied(false);
+    setDetailsError(null);
     setStep(1);
   };
   const steps = [
@@ -671,6 +716,23 @@ function NewAccount({
             <form
               className="form-grid admin-form account-create-details"
               aria-label={steps[0]}
+              aria-describedby={
+                detailsError ? "account-create-details-error" : undefined
+              }
+              onInvalidCapture={(event) => {
+                const field = event.target as HTMLInputElement;
+                const message = detailsRuleMessage(field, ar);
+                if (message) field.setCustomValidity(message);
+              }}
+              onInput={(event) => {
+                const field = event.target as HTMLInputElement;
+                field.setCustomValidity("");
+                if (
+                  detailsError &&
+                  (!detailsError.field || detailsError.field === field.name)
+                )
+                  setDetailsError(null);
+              }}
               onSubmit={(event) => {
                 event.preventDefault();
                 const values: Record<string, string> = {};
@@ -678,9 +740,19 @@ function NewAccount({
                   values[key] = String(value);
                 });
                 setDraft(values);
+                setDetailsError(null);
                 go(2);
               }}
             >
+              {detailsError && (
+                <div
+                  className="callout error wide"
+                  role="alert"
+                  id="account-create-details-error"
+                >
+                  {detailsError.message}
+                </div>
+              )}
               <AdministrationSection
                 className="wide administration-settings-group"
                 title={steps[0]}
@@ -714,17 +786,30 @@ function NewAccount({
                   name="username"
                   label={t("username")}
                   defaultValue={draft.username}
+                  dir="ltr"
+                  autoComplete="off"
+                  minLength={3}
+                  maxLength={100}
+                  pattern={USERNAME_PATTERN}
                   required
+                  help={
+                    ar
+                      ? "أحرف إنجليزية أو أرقام أو الرموز _ . @ + - ، 3 أحرف على الأقل. مثال: dr.ahmed"
+                      : "English letters, digits or _ . @ + -, at least 3 characters. Example: dr.ahmed"
+                  }
                 />
                 <Field
                   name="password"
                   label={t("password")}
                   type="password"
                   defaultValue={draft.password}
+                  autoComplete="new-password"
+                  minLength={PASSWORD_MIN_LENGTH}
+                  maxLength={256}
                   help={
                     ar
-                      ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                      : "Leave empty for a temporary password valid for 24 hours"
+                      ? "12 حرفًا على الأقل، أو اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
+                      : "At least 12 characters, or leave empty for a temporary password valid for 24 hours"
                   }
                 />
               </AdministrationSection>
@@ -801,24 +886,36 @@ function NewAccount({
                   </ActionButton>
                 }
                 onSubmit={async () => {
-                  const result = await accessCommand(
-                    applications,
-                    ar,
-                    "/staff/users",
-                    "POST",
-                    {
-                      portal: "staff",
-                      workspaceRole: workspace,
-                      ...(roleId !== workspace ? { systemRoleId: roleId } : {}),
-                      username: draft.username,
-                      name: draft.name,
-                      nameEn: draft.nameEn,
-                      phone: draft.phone,
-                      email: draft.email,
-                      password: draft.password || undefined,
-                      temporary: !draft.password,
-                    },
-                  );
+                  let result: Row;
+                  try {
+                    result = await accessCommand(
+                      applications,
+                      ar,
+                      "/staff/users",
+                      "POST",
+                      {
+                        portal: "staff",
+                        workspaceRole: workspace,
+                        ...(roleId !== workspace
+                          ? { systemRoleId: roleId }
+                          : {}),
+                        username: draft.username,
+                        name: draft.name,
+                        nameEn: draft.nameEn,
+                        phone: draft.phone,
+                        email: draft.email,
+                        password: draft.password || undefined,
+                        temporary: !draft.password,
+                      },
+                    );
+                  } catch (failure) {
+                    const error = detailsFailure(failure, ar);
+                    if (!error) throw failure;
+                    // The rejected value belongs to step 1, so show it there.
+                    setDetailsError(error);
+                    go(1);
+                    throw new ToastOnlyError(error.message);
+                  }
                   onCreated();
                   moved.current = true;
                   setCreated({

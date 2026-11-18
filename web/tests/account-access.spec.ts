@@ -1045,6 +1045,86 @@ test("account creation result links to the accounts list", async ({ page }) => {
   await expect(page).toHaveURL(/\/staff\/admin\/team\?section=accounts$/);
   await expect(page.locator(".account-access-sidebar")).toBeVisible();
 });
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} new account step 1 rejects usernames and passwords the server would refuse`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const { writes } = await fixture(page, { lang });
+    await page.goto("/staff/admin/team?section=new");
+    const card = page.locator(".account-access-new");
+    const username = card.locator('input[name="username"]');
+    const password = card.locator('input[name="password"]');
+    const next = card.getByRole("button", {
+      name: ar ? "التالي" : "Next",
+      exact: true,
+    });
+    const current = card.locator('[aria-current="step"]');
+    await card.locator('input[name="name"]').fill("Arabic username");
+    await username.fill("قلق");
+    await next.click();
+    await expect(current).toContainText(ar ? "بيانات المستخدم" : "User data");
+    await expect(username).toBeFocused();
+    expect(
+      await username.evaluate((el: HTMLInputElement) => el.validationMessage),
+    ).toBe(
+      ar
+        ? "اسم المستخدم يُكتب بأحرف إنجليزية أو أرقام أو الرموز _ . @ + - فقط، من 3 إلى 100 حرف."
+        : "Usernames use only English letters, digits or _ . @ + -, from 3 to 100 characters.",
+    );
+    await username.fill("dr.qalaq");
+    await password.fill("short");
+    await next.click();
+    await expect(current).toContainText(ar ? "بيانات المستخدم" : "User data");
+    await expect(password).toBeFocused();
+    await password.fill("");
+    await next.click();
+    await expect(current).toContainText(
+      ar ? "الدور والصلاحيات" : "Role and access",
+    );
+    expect(writes).toHaveLength(0);
+  });
+
+test("a taken username returns to step 1 with the username marked", async ({
+  page,
+}) => {
+  const { writes } = await fixture(page);
+  await page.route("**/api/v1/staff/users", (route) =>
+    route.request().method() === "GET"
+      ? route.fallback()
+      : route.fulfill({
+          status: 409,
+          json: {
+            error: { code: "username_unavailable", message: "Unavailable" },
+          },
+        }),
+  );
+  await page.goto("/staff/admin/team?section=new");
+  const card = page.locator(".account-access-new");
+  await card.locator('input[name="name"]').fill("Taken person");
+  await card.locator('input[name="username"]').fill("taken.person");
+  await card.getByRole("button", { name: "Next", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await expect(card.locator('[aria-current="step"]')).toContainText(
+    "User data",
+  );
+  await expect(
+    card
+      .getByRole("alert")
+      .filter({
+        hasText: "This username is already taken. Choose another one.",
+      }),
+  ).toBeVisible();
+  const username = card.locator('input[name="username"]');
+  await expect(username).toBeFocused();
+  await expect(username).toHaveValue("taken.person");
+  await expect(card.locator('input[name="name"]')).toHaveValue("Taken person");
+  await username.fill("free.person");
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});
 test("merged team accounts keep denied administrator records and roles hidden", async ({
   page,
 }) => {
