@@ -1,6 +1,14 @@
 import { fieldPlaceholder } from "./field-placeholder";
-import { useState } from "react";
-import { Layers3 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Layers3,
+} from "lucide-react";
+import { ActionButton } from "./action-button";
 import { api, parse, type Actor, type Row } from "./api";
 import { hasOperation, isRetiredPermission } from "./permissions";
 import { ApplicationScope, useApplicationMutation } from "./application-access";
@@ -229,7 +237,7 @@ export function AccountAccess({
   accountGroup,
   view,
 }: { accountGroup?: AccountGroup; view?: "accounts" | "new" } = {}) {
-  const { t, lang, actor, notify } = useApp();
+  const { t, lang, actor } = useApp();
   const ar = lang === "ar";
   const administrative = useAdministrationDesign();
   const teamMutable = useApplicationMutation("team");
@@ -261,32 +269,6 @@ export function AccountAccess({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
-  const [temporary, setTemporary] = useState("");
-  const [newActionsTarget, setNewActionsTarget] =
-    useState<HTMLDivElement | null>(null);
-  const [newPermissionToolbar, setNewPermissionToolbar] =
-    useState<HTMLDivElement | null>(null);
-  const [newRole, setNewRole] = useState<WorkspaceRole>(
-    creationGroup === "administrators" ? "admin" : "assistant",
-  );
-  const availableRoles = (roles.data || []).filter(
-    (role) =>
-      (role.baseRole || role.id) !== "guardian" &&
-      (accountGroup === "administrators"
-        ? (role.baseRole || role.id) === "admin"
-        : accountGroup === "team"
-          ? (role.baseRole || role.id) !== "admin"
-          : true) &&
-      canCreateIn(
-        (role.baseRole || role.id) === "admin" ? "administrators" : "team",
-      ),
-  );
-  const selectedNewRole =
-    availableRoles.find((role) => role.id === newRole) || availableRoles[0];
-  const newRoleId = selectedNewRole?.id || newRole;
-  const newWorkspace = selectedNewRole?.baseRole || newRoleId;
-  const newApplication = newWorkspace === "admin" ? "administrators" : "team";
-  const canCreate = canCreateIn(newApplication);
   const accounts = (resource.data || []).filter((account) => {
     if (account.portal !== "staff") return false;
     if (
@@ -464,55 +446,255 @@ export function AccountAccess({
             {accountEditor}
           </>
         ))}
-      {view !== "accounts" && canCreate && (
-        <ApplicationScope id={newApplication}>
-          <Card className="account-access-new">
-            <CommandForm
-              reset={false}
-              actionsTarget={newActionsTarget}
-              onSubmit={async (values) => {
-                const result = await accessCommand(
-                  applications.data || [],
-                  ar,
-                  "/staff/users",
-                  "POST",
-                  {
-                    portal: "staff",
-                    workspaceRole: newWorkspace,
-                    ...(newRoleId !== newWorkspace
-                      ? { systemRoleId: newRoleId }
-                      : {}),
-                    username: values.username,
-                    name: values.name,
-                    nameEn: values.nameEn,
-                    phone: values.phone,
-                    email: values.email,
-                    password: values.password || undefined,
-                    temporary: !values.password,
-                  },
-                );
-                setTemporary(result.temporaryPassword || "");
-                resource.reload();
-                if (result.temporaryPassword)
-                  notify(
-                    ar
-                      ? "كلمة المرور المؤقتة تُعرض مرة واحدة"
-                      : "Temporary password is shown once",
-                  );
+      {view !== "accounts" && (
+        <NewAccount
+          accountGroup={accountGroup}
+          creationGroup={creationGroup}
+          canCreateIn={canCreateIn}
+          applications={applications.data || []}
+          roles={roles.data || []}
+          onCreated={resource.reload}
+        />
+      )}
+    </>
+  );
+}
+
+type NewAccountStep = 1 | 2;
+type CreatedAccount = {
+  name: string;
+  username: string;
+  role: string;
+  temporaryPassword: string;
+};
+
+function NewAccount({
+  accountGroup,
+  creationGroup,
+  canCreateIn,
+  applications,
+  roles,
+  onCreated,
+}: {
+  accountGroup?: AccountGroup;
+  creationGroup?: AccountGroup;
+  canCreateIn: (app: AccountGroup) => boolean;
+  applications: ApplicationDefinition[];
+  roles: AccountRole[];
+  onCreated: () => void;
+}) {
+  const { t, lang, navigate } = useApp();
+  const ar = lang === "ar";
+  const Forward = ar ? ArrowLeft : ArrowRight;
+  const Backward = ar ? ArrowRight : ArrowLeft;
+  const [step, setStep] = useState<NewAccountStep>(1);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [created, setCreated] = useState<CreatedAccount | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [permissionToolbar, setPermissionToolbar] =
+    useState<HTMLDivElement | null>(null);
+  const [newRole, setNewRole] = useState<WorkspaceRole>(
+    creationGroup === "administrators" ? "admin" : "assistant",
+  );
+  const container = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    container.current
+      ?.querySelector<HTMLElement>(
+        created
+          ? ".account-create-result h3"
+          : step === 1
+            ? 'input[name="name"]'
+            : 'select[name="workspaceRole"]',
+      )
+      ?.focus();
+  }, [step, created]);
+  const availableRoles = roles.filter(
+    (role) =>
+      (role.baseRole || role.id) !== "guardian" &&
+      (accountGroup === "administrators"
+        ? (role.baseRole || role.id) === "admin"
+        : accountGroup === "team"
+          ? (role.baseRole || role.id) !== "admin"
+          : true) &&
+      canCreateIn(
+        (role.baseRole || role.id) === "admin" ? "administrators" : "team",
+      ),
+  );
+  const selectedRole =
+    availableRoles.find((role) => role.id === newRole) || availableRoles[0];
+  const roleId = selectedRole?.id || newRole;
+  const workspace = selectedRole?.baseRole || roleId;
+  const application = workspace === "admin" ? "administrators" : "team";
+  if (!canCreateIn(application)) return null;
+  const roleLabel = selectedRole
+    ? ar
+      ? selectedRole.nameAr
+      : selectedRole.nameEn || selectedRole.nameAr
+    : workspaceLabel(workspace, ar);
+  const go = (next: NewAccountStep) => {
+    moved.current = true;
+    setStep(next);
+  };
+  const restart = () => {
+    moved.current = true;
+    setDraft({});
+    setCreated(null);
+    setCopied(false);
+    setStep(1);
+  };
+  const steps = [
+    ar ? "بيانات المستخدم" : "User data",
+    ar ? "الدور والصلاحيات" : "Role and access",
+  ];
+  if (created)
+    return (
+      <Card className="account-access-new account-create-done">
+        <div ref={container}>
+          <div className="account-create-result">
+            <span className="account-create-result-icon" aria-hidden="true">
+              <CheckCircle2 size={28} />
+            </span>
+            <h3 tabIndex={-1}>{ar ? "تم إنشاء الحساب" : "Account created"}</h3>
+            <dl className="account-create-summary">
+              <div>
+                <dt>{t("name")}</dt>
+                <dd>{created.name}</dd>
+              </div>
+              <div>
+                <dt>{t("username")}</dt>
+                <dd>
+                  <bdi>{created.username}</bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{ar ? "الدور" : "Role"}</dt>
+                <dd>{created.role}</dd>
+              </div>
+            </dl>
+          </div>
+          {created.temporaryPassword && (
+            <div className="callout account-create-password">
+              <strong>
+                {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
+                <bdi dir="ltr">{created.temporaryPassword}</bdi>
+              </strong>
+              <p>
+                {ar
+                  ? "تُعرض مرة واحدة فقط وصالحة لمدة 24 ساعة. انسخها وسلّمها للمستخدم الآن."
+                  : "Shown only once and valid for 24 hours. Copy it and give it to the user now."}
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      created.temporaryPassword,
+                    );
+                    setCopied(true);
+                  } catch {
+                    setCopied(false);
+                  }
+                }}
+              >
+                <Copy size={16} aria-hidden="true" />
+                {copied
+                  ? ar
+                    ? "تم النسخ"
+                    : "Copied"
+                  : ar
+                    ? "نسخ كلمة المرور"
+                    : "Copy password"}
+              </button>
+            </div>
+          )}
+          <div className="form-actions admin-form-actions account-create-actions">
+            <ActionButton
+              action="register"
+              primary
+              type="button"
+              onClick={restart}
+            >
+              {ar ? "إنشاء حساب آخر" : "Create another account"}
+            </ActionButton>
+            {navigate && (
+              <ActionButton
+                action="open"
+                type="button"
+                onClick={() => navigate("team?section=accounts")}
+              >
+                {ar ? "عرض الحسابات" : "View accounts"}
+              </ActionButton>
+            )}
+          </div>
+        </div>
+      </Card>
+    );
+  return (
+    <ApplicationScope id={application}>
+      <Card className="account-access-new">
+        <div ref={container}>
+          <ol
+            className="account-create-steps"
+            aria-label={ar ? "خطوات إنشاء الحساب" : "Account creation steps"}
+          >
+            {steps.map((label, index) => {
+              const number = (index + 1) as NewAccountStep;
+              return (
+                <li
+                  key={label}
+                  data-state={
+                    number < step
+                      ? "done"
+                      : number === step
+                        ? "current"
+                        : "upcoming"
+                  }
+                  aria-current={number === step ? "step" : undefined}
+                >
+                  <span
+                    className="account-create-step-number"
+                    aria-hidden="true"
+                  >
+                    {number < step ? <Check size={15} /> : number}
+                  </span>
+                  <span>{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {step === 1 ? (
+            <form
+              className="form-grid admin-form account-create-details"
+              aria-label={steps[0]}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const values: Record<string, string> = {};
+                new FormData(event.currentTarget).forEach((value, key) => {
+                  values[key] = String(value);
+                });
+                setDraft(values);
+                go(2);
               }}
             >
               <AdministrationSection
                 className="wide administration-settings-group"
-                title={ar ? "بيانات المستخدم" : "User data"}
+                title={steps[0]}
               >
                 <Field
                   name="name"
                   label={ar ? "الاسم بالعربية" : "Name in Arabic"}
+                  defaultValue={draft.name}
                   required
                 />
                 <Field
                   name="nameEn"
                   label={ar ? "الاسم بالانجليزية" : "Name in English"}
+                  defaultValue={draft.nameEn}
                   maxLength={1000}
                 />
                 <Field
@@ -521,68 +703,176 @@ export function AccountAccess({
                   type="email"
                   dir="ltr"
                   maxLength={254}
+                  defaultValue={draft.email}
                 />
                 <Field
                   name="phone"
                   label={ar ? "رقم الهاتف" : "Phone number"}
+                  defaultValue={draft.phone}
                 />
-                <Field name="username" label={t("username")} required />
+                <Field
+                  name="username"
+                  label={t("username")}
+                  defaultValue={draft.username}
+                  required
+                />
                 <Field
                   name="password"
                   label={t("password")}
                   type="password"
+                  defaultValue={draft.password}
                   help={
                     ar
                       ? "اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
                       : "Leave empty for a temporary password valid for 24 hours"
                   }
                 />
-                <WorkspaceField
-                  group={creationGroup}
-                  value={newRoleId}
-                  onChange={setNewRole}
-                  roles={availableRoles}
+              </AdministrationSection>
+              <div className="wide form-actions admin-form-actions account-create-actions">
+                <ActionButton
+                  action="continue"
+                  primary
+                  type="submit"
+                  icon={<Forward size={17} aria-hidden="true" />}
+                >
+                  {ar ? "التالي" : "Next"}
+                </ActionButton>
+              </div>
+            </form>
+          ) : (
+            <>
+              <AdministrationSection
+                className="wide administration-settings-group account-create-review"
+                title={ar ? "مراجعة البيانات" : "Review details"}
+                actions={
+                  <ActionButton
+                    action="edit"
+                    primary={false}
+                    type="button"
+                    onClick={() => go(1)}
+                  >
+                    {ar ? "تعديل" : "Edit"}
+                  </ActionButton>
+                }
+              >
+                <dl className="account-create-summary">
+                  {[
+                    [ar ? "الاسم بالعربية" : "Name in Arabic", draft.name],
+                    [
+                      ar ? "الاسم بالانجليزية" : "Name in English",
+                      draft.nameEn,
+                    ],
+                    [ar ? "البريد الإلكتروني" : "Email", draft.email],
+                    [ar ? "رقم الهاتف" : "Phone number", draft.phone],
+                    [t("username"), draft.username],
+                    [
+                      t("password"),
+                      draft.password
+                        ? ar
+                          ? "محددة"
+                          : "Set"
+                        : ar
+                          ? "مؤقتة لمدة 24 ساعة"
+                          : "Temporary for 24 hours",
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        <bdi>{value || "—"}</bdi>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </AdministrationSection>
+              <CommandForm
+                reset={false}
+                actionsTarget={actionsTarget}
+                submitAction="register"
+                submitLabel={ar ? "إنشاء الحساب" : "Create account"}
+                actionControls={
+                  <ActionButton
+                    action="cancel"
+                    type="button"
+                    icon={<Backward size={17} aria-hidden="true" />}
+                    onClick={() => go(1)}
+                  >
+                    {ar ? "السابق" : "Back"}
+                  </ActionButton>
+                }
+                onSubmit={async () => {
+                  const result = await accessCommand(
+                    applications,
+                    ar,
+                    "/staff/users",
+                    "POST",
+                    {
+                      portal: "staff",
+                      workspaceRole: workspace,
+                      ...(roleId !== workspace ? { systemRoleId: roleId } : {}),
+                      username: draft.username,
+                      name: draft.name,
+                      nameEn: draft.nameEn,
+                      phone: draft.phone,
+                      email: draft.email,
+                      password: draft.password || undefined,
+                      temporary: !draft.password,
+                    },
+                  );
+                  onCreated();
+                  moved.current = true;
+                  setCreated({
+                    name: draft.name || draft.nameEn || draft.username,
+                    username: draft.username,
+                    role: roleLabel,
+                    temporaryPassword: result.temporaryPassword || "",
+                  });
+                  setDraft({});
+                  setStep(1);
+                }}
+              >
+                <AdministrationSection
+                  className="wide administration-settings-group"
+                  title={ar ? "الدور" : "Role"}
+                >
+                  <WorkspaceField
+                    group={creationGroup}
+                    value={roleId}
+                    onChange={setNewRole}
+                    roles={availableRoles}
+                  />
+                </AdministrationSection>
+              </CommandForm>
+              <AdministrationSection
+                className="wide administration-settings-group account-role-access"
+                title={
+                  ar
+                    ? "الدور ومستويات التطبيقات"
+                    : "Role and application levels"
+                }
+                actions={
+                  <div
+                    className="account-role-access-toolbar"
+                    ref={setPermissionToolbar}
+                  />
+                }
+              >
+                <InheritedRoleAccess
+                  workspace={roleId}
+                  applications={applications}
+                  roles={roles}
+                  toolbarTarget={permissionToolbar}
                 />
               </AdministrationSection>
-            </CommandForm>
-            <AdministrationSection
-              className="wide administration-settings-group account-role-access"
-              title={
-                ar ? "الدور ومستويات التطبيقات" : "Role and application levels"
-              }
-              actions={
-                <div
-                  className="account-role-access-toolbar"
-                  ref={setNewPermissionToolbar}
-                />
-              }
-            >
-              <InheritedRoleAccess
-                workspace={newRoleId}
-                applications={applications.data || []}
-                roles={roles.data || []}
-                toolbarTarget={newPermissionToolbar}
+              <div
+                className="account-access-actions account-access-new-actions"
+                ref={setActionsTarget}
               />
-            </AdministrationSection>
-            <div
-              className="account-access-actions account-access-new-actions"
-              ref={setNewActionsTarget}
-            />
-            {temporary && (
-              <div className="callout">
-                <strong>
-                  {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
-                  <bdi>{temporary}</bdi>
-                </strong>
-                <button onClick={() => setTemporary("")}>
-                  {ar ? "إخفاء" : "Dismiss"}
-                </button>
-              </div>
-            )}
-          </Card>
-        </ApplicationScope>
-      )}
-    </>
+            </>
+          )}
+        </div>
+      </Card>
+    </ApplicationScope>
   );
 }
 

@@ -6,8 +6,8 @@ import (
 )
 
 // ApplicationScopeDefinition identifies one application within one workspace.
-// Its permission IDs remain the existing business resources, but their saved
-// values belong exclusively to this scope.
+// An application is granted as a whole: its single level applies equally to
+// every business resource it reads or writes, listed in Permissions.
 type ApplicationScopeDefinition struct {
 	ID          string
 	Permissions []string
@@ -29,6 +29,36 @@ func ApplicationScopeCatalog() []ApplicationScopeDefinition {
 	}
 }
 
+// ApplicationScopeLevel is the single level an application grants. Saved
+// matrices are uniform; older per-resource rows take their highest level.
+func ApplicationScopeLevel(levels map[string]int) int {
+	level := 0
+	for _, value := range levels {
+		if value > level {
+			level = value
+		}
+	}
+	return level
+}
+
+func applicationScopeDefinition(id string) (ApplicationScopeDefinition, bool) {
+	for _, scope := range ApplicationScopeCatalog() {
+		if scope.ID == id {
+			return scope, true
+		}
+	}
+	return ApplicationScopeDefinition{}, false
+}
+
+// uniformApplicationScope grants one level to every resource of a scope.
+func uniformApplicationScope(scope ApplicationScopeDefinition, level int) map[string]int {
+	out := map[string]int{}
+	for _, id := range scope.Permissions {
+		out[id] = level
+	}
+	return out
+}
+
 func operationalApplicationIDs() map[string]bool {
 	ids := map[string]bool{}
 	for _, scope := range ApplicationScopeCatalog() {
@@ -46,23 +76,25 @@ func IsOperationalApplication(id string) bool {
 func SeedApplicationScopes(levels map[string]int) map[string]map[string]int {
 	out := map[string]map[string]int{}
 	for _, scope := range ApplicationScopeCatalog() {
-		out[scope.ID] = map[string]int{}
+		level := 0
 		for _, id := range scope.Permissions {
-			out[scope.ID][id] = levels[id]
+			if levels[id] > level {
+				level = levels[id]
+			}
 		}
+		out[scope.ID] = uniformApplicationScope(scope, level)
 	}
 	return out
 }
 
+// MergeApplicationScopes replaces each updated application as a whole and
+// keeps every application uniform.
 func MergeApplicationScopes(base, updates map[string]map[string]int) map[string]map[string]int {
 	out := map[string]map[string]int{}
 	for _, source := range []map[string]map[string]int{base, updates} {
-		for scope, levels := range source {
-			if out[scope] == nil {
-				out[scope] = map[string]int{}
-			}
-			for id, level := range levels {
-				out[scope][id] = level
+		for id, levels := range source {
+			if scope, ok := applicationScopeDefinition(id); ok {
+				out[id] = uniformApplicationScope(scope, ApplicationScopeLevel(levels))
 			}
 		}
 	}
@@ -81,10 +113,13 @@ func ValidateApplicationScopes(scopes map[string]map[string]int) error {
 		if known[scope] == nil || levels == nil {
 			return E("invalid_application_level", 400)
 		}
+		single := -1
 		for id, level := range levels {
-			if !known[scope][id] || level < 0 || level > 5 {
+			// One level covers the whole application; resources cannot differ.
+			if !known[scope][id] || level < 0 || level > 5 || (single >= 0 && level != single) {
 				return WithDetails(E("invalid_application_level", 400), map[string]any{"applicationId": id, "applicationScope": scope})
 			}
+			single = level
 		}
 	}
 	return nil
@@ -116,7 +151,7 @@ func readSystemRoleApplicationScopes(ctx context.Context, q AccessQueryer, role 
 			return err
 		}
 		hasStoredScopes = true
-		if !known[scope][id] {
+		if !known[scope][id] || level < 0 || level > 5 {
 			continue // Inert historical scope rows cannot restore retired apps.
 		}
 		if stored[scope] == nil {
@@ -125,9 +160,6 @@ func readSystemRoleApplicationScopes(ctx context.Context, q AccessQueryer, role 
 		stored[scope][id] = level
 	}
 	if err := rows.Err(); err != nil {
-		return err
-	}
-	if err := ValidateApplicationScopes(stored); err != nil {
 		return err
 	}
 	role.ApplicationScopesConfigured = hasStoredScopes

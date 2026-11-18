@@ -431,30 +431,53 @@ function ClinicalWorkspace({
     (!selectedActiveVisit || roomVisit.version > selectedActiveVisit.version)
       ? roomVisit
       : selectedActiveVisit;
-  const observedVisit = useRef<{ id: string; closed: boolean } | null>(null);
+  const observedVisit = useRef<{
+    id: string;
+    closed: boolean;
+    inRoom: boolean;
+  } | null>(null);
   // Older room reads must not restore a visit whose closure was already seen.
   const closedRoomVisits = useRef(new Set<string>());
+  // Room exits are reversible, so only reads up to the exit version are stale.
+  const exitedRoomVisits = useRef(new Map<string, number>());
+  const staleRoomVisit = (visit: Row) =>
+    closedRoomVisits.current.has(visit.id) ||
+    (exitedRoomVisits.current.has(visit.id) &&
+      Number(visit.version) <= exitedRoomVisits.current.get(visit.id)!);
   useLayoutEffect(() => {
     const previous = observedVisit.current;
+    const closed = activeVisit?.lifecycle === "closed";
+    const inRoom = !closed && activeVisit?.status === "in_room";
     observedVisit.current =
-      doctor && activeVisit
-        ? { id: activeVisit.id, closed: activeVisit.lifecycle === "closed" }
-        : null;
-    // Clear an examination when its open visit closes. A closed visit opened
-    // explicitly from history has no prior open selection and remains available.
-    if (
-      !doctor ||
-      activeVisit?.lifecycle !== "closed" ||
-      (!closedRoomVisits.current.has(activeVisit.id) &&
-        (!previous || previous.id !== activeVisit.id || previous.closed))
-    )
-      return;
-    closedRoomVisits.current.add(activeVisit.id);
+      doctor && activeVisit ? { id: activeVisit.id, closed, inRoom } : null;
+    if (!doctor || !activeVisit) return;
+    const sameVisit = previous != null && previous.id === activeVisit.id;
+    // Clear an examination when its open visit closes or leaves the room
+    // (finish consultation). A visit opened explicitly from history has no
+    // prior in-room selection and remains available.
+    const closedNow =
+      closed &&
+      (closedRoomVisits.current.has(activeVisit.id) ||
+        (sameVisit && !previous.closed));
+    const exitedNow = !inRoom && sameVisit && previous.inRoom;
+    if (!closedNow && !exitedNow) return;
+    if (closed) closedRoomVisits.current.add(activeVisit.id);
+    else
+      exitedRoomVisits.current.set(
+        activeVisit.id,
+        Number(activeVisit.version) || 0,
+      );
     setPatient("");
     setVisit("");
     setTransitionHeight(undefined);
     updateWorkflowContext?.(null);
-  }, [doctor, activeVisit?.id, activeVisit?.lifecycle, updateWorkflowContext]);
+  }, [
+    doctor,
+    activeVisit?.id,
+    activeVisit?.lifecycle,
+    activeVisit?.status,
+    updateWorkflowContext,
+  ]);
   const measurementDefinitions = useResource<Row>(
     !guardian &&
       !doctor &&
@@ -474,7 +497,7 @@ function ClinicalWorkspace({
   const roomWasEmpty = useRef(false);
   const selectRoomVisit = useCallback(
     (visit: Row) => {
-      if (closedRoomVisits.current.has(visit.id)) return;
+      if (staleRoomVisit(visit)) return;
       if (
         visit.patientId === patientId &&
         visit.id === visitId &&
@@ -524,7 +547,7 @@ function ClinicalWorkspace({
       (visit) =>
         visit.status === "in_room" &&
         visit.lifecycle !== "closed" &&
-        !closedRoomVisits.current.has(visit.id) &&
+        !staleRoomVisit(visit) &&
         visit.id &&
         visit.patientId,
     );
@@ -932,7 +955,9 @@ function ClinicalWorkspace({
                 }
               >
                 {!patientId ? (
-                  <div className="clinical-empty-tab-panel" />
+                  <div className="clinical-empty-tab-panel">
+                    <Empty context="clinicalRoomPatientSelection" />
+                  </div>
                 ) : (
                   <>
                     {doctor && mayReadClinical && tab === "visitIntake" && (

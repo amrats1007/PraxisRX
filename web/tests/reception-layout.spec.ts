@@ -132,7 +132,7 @@ for (const lang of ["ar", "en"] as const) {
         });
       await expect(
         queue.getByRole("heading", {
-          name: ar ? "قائمة الإنتظار" : "Waiting list",
+          name: ar ? "قائمة الانتظار" : "Waiting list",
           exact: true,
         }),
       ).toBeVisible();

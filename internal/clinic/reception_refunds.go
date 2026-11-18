@@ -197,7 +197,8 @@ func (s *Service) executeReceptionRefund(w http.ResponseWriter, r *http.Request)
 		if in.Snapshot != options.Snapshot {
 			return nil, core.E("version_conflict", 409)
 		}
-		if in.AmountMinor > options.RefundableMinor || (in.Kind == "full" && in.AmountMinor != options.RefundableMinor) {
+		// A partial refund must leave something refundable; the whole remainder is a full refund.
+		if in.AmountMinor > options.RefundableMinor || (in.Kind == "full" && in.AmountMinor != options.RefundableMinor) || (in.Kind == "partial" && in.AmountMinor >= options.RefundableMinor) {
 			return nil, core.E("refund_exceeds_payment", 409)
 		}
 		group := core.ID()

@@ -873,6 +873,8 @@
   line-height: var(--line-body);
 }
 .clinical-empty-tab-panel {
+  display: grid;
+  place-items: center;
   min-height: 220px;
 }
 .clinical-result-dialog {

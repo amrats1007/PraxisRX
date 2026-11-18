@@ -296,7 +296,7 @@ func TestCommandRejectsScopeRevocationBeforeMutationOrCachedReplay(t *testing.T)
 				response <- scopedRequest(f, worker, "POST", "/api/v1/staff/patients/scope-race", "doctor/clinical", "scope-key", `{}`)
 			}()
 			<-paused
-			if _, err := f.db.Exec("UPDATE system_role_scope_grants SET level=1 WHERE role_id='doctor' AND scope_id='doctor/clinical' AND application_id='patients'"); err != nil {
+			if _, err := f.db.Exec("UPDATE system_role_scope_grants SET level=1 WHERE role_id='doctor' AND scope_id='doctor/clinical'"); err != nil {
 				t.Fatal(err)
 			}
 			close(resume)

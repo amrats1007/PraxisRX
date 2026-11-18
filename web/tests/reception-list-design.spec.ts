@@ -184,6 +184,7 @@ async function listFixture(
     patientDetails = false,
     fontDelay = 0,
     fontFailure = false,
+    cancelled = false,
   }: {
     lang?: "ar" | "en";
     permissions?: string[];
@@ -191,6 +192,7 @@ async function listFixture(
     patientDetails?: boolean;
     fontDelay?: number;
     fontFailure?: boolean;
+    cancelled?: boolean;
   } = {},
 ) {
   await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
@@ -236,7 +238,8 @@ async function listFixture(
         }
       : {}),
     version: i + 2,
-    status: "waiting",
+    status: cancelled && i ? "cancelled" : "waiting",
+    ...(cancelled && i ? { cancelledAt: "2026-10-13T08:55:00Z" } : {}),
     slotAt: "2026-10-13T09:00:00Z",
     arrivedAt: "2026-10-13T08:50:00Z",
     operatingDay: "2026-10-13",
@@ -266,7 +269,8 @@ async function listFixture(
     nationalId: "32305010112347",
     dob: "2022-02-15",
     version: i + 4,
-    status: "scheduled",
+    status: cancelled && i ? "cancelled" : "scheduled",
+    ...(cancelled && i ? { cancelledAt: "2026-10-13T08:55:00Z" } : {}),
     startAt: `2026-10-13T${10 + i}:00:00Z`,
     createdAt: `2026-10-12T06:${35 + i}:00Z`,
     visitType: "exam",
@@ -1659,6 +1663,73 @@ for (const lang of ["ar", "en"] as const) {
     ).toEqual([]);
   });
 }
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} compact row actions sit on the badge line without a divider`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1080 });
+    const f = await listFixture(page, {
+      lang,
+      notes: ["synthetic note"],
+      cancelled: true,
+    });
+    for (const width of [1789, 1440, 900, 390]) {
+      await page.setViewportSize({ width, height: 1080 });
+      await arrangement(page, "split", f.ar);
+      for (const panel of [
+        ".reception-queue-panel",
+        ".reception-booking-panel",
+      ]) {
+        const rows = page.locator(`${panel} tbody tr`);
+        await expect(rows).toHaveCount(2);
+        for (const index of [0, 1]) {
+          const layout = await rows.nth(index).evaluate((row) => {
+            const strip = row
+              .querySelector(".reception-badge-strip")!
+              .getBoundingClientRect();
+            const actions = row.querySelector(".reception-row-actions")!;
+            const style = getComputedStyle(actions);
+            return {
+              strip: { top: strip.top, bottom: strip.bottom },
+              controls: [
+                ...actions.querySelectorAll(
+                  ":scope > button, :scope > fieldset button, summary",
+                ),
+              ]
+                .map((item) => item.getBoundingClientRect())
+                .filter((rect) => rect.height)
+                .map((rect) => ({ top: rect.top, bottom: rect.bottom })),
+              divider:
+                style.borderInlineStartStyle !== "none" &&
+                parseFloat(style.borderInlineStartWidth) > 0,
+            };
+          });
+          if (index === 1)
+            await expect(
+              rows.nth(index).locator(".reception-visit-restore button"),
+            ).toBeVisible();
+          expect(layout.divider).toBe(false);
+          expect(layout.controls.length).toBeGreaterThan(0);
+          for (const control of layout.controls)
+            if (width > 720)
+              expect(
+                Math.abs(
+                  (control.top + control.bottom) / 2 -
+                    (layout.strip.top + layout.strip.bottom) / 2,
+                ),
+              ).toBeLessThanOrEqual(2);
+            else
+              expect(control.top).toBeGreaterThanOrEqual(layout.strip.bottom);
+        }
+      }
+      await noOverflow(page);
+      await page.screenshot({
+        path: test.info().outputPath(`compact-actions-${lang}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  });
 
 for (const width of [1440, 390])
   test.describe(`note preview at ${width}px`, () => {

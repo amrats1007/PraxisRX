@@ -138,7 +138,13 @@ async function fixture(
         target.accessVersion++;
         target.applicationAccess.version = target.accessVersion;
         data = { updated: true };
-      } else data = { id: "new-account" };
+      } else
+        data = {
+          id: "new-account",
+          ...(body.temporary
+            ? { temporaryPassword: "Temp-7Q4-synthetic" }
+            : {}),
+        };
     } else if (path.endsWith("/setup"))
       data = { required: false, development: true };
     else if (path.endsWith("/auth/me"))
@@ -328,11 +334,10 @@ async function inheritedPatients(card: Locator, ar = false) {
       name: ar ? "مساحة الطبيب" : "Doctor workspace",
       exact: true,
     })
-    .getByRole("region", {
+    .getByRole("combobox", {
       name: ar ? "الكشف على المرضى" : "Clinical workspace",
       exact: true,
-    })
-    .getByRole("combobox", { name: ar ? "المرضى" : "Patients", exact: true });
+    });
 }
 
 async function expectWorkspacePermissionCaption(card: Locator, ar: boolean) {
@@ -789,7 +794,7 @@ test("record close blocks account edits and offers only reopen for closed data",
 });
 for (const lang of ["ar", "en"] as const)
   for (const group of ["team", "administrators"])
-    test(`${lang} new ${group} account saves user data and its system role without permission overrides`, async ({
+    test(`${lang} new ${group} account is created in two steps and then shows the result`, async ({
       page,
     }) => {
       const ar = lang === "ar";
@@ -801,20 +806,18 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.locator(".account-access-details")).toHaveCount(0);
       await expect(page.locator(".account-access-sidebar")).toHaveCount(0);
       await expect(page.getByRole("searchbox")).toHaveCount(0);
-      await expect(
-        card.getByRole("heading", {
-          name: ar ? "حساب جديد" : "New account",
-          exact: true,
-        }),
-      ).toHaveCount(0);
-      await expect(
-        card.getByText(
-          ar
-            ? "اختر دور الحساب. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
-            : "Choose the account's role. Its shared permissions apply automatically.",
-          { exact: true },
-        ),
-      ).toHaveCount(0);
+      const steps = card.getByRole("list", {
+        name: ar ? "خطوات إنشاء الحساب" : "Account creation steps",
+      });
+      await expect(steps.getByRole("listitem")).toHaveText(
+        ar
+          ? ["1بيانات المستخدم", "2الدور والصلاحيات"]
+          : ["1User data", "2Role and access"],
+      );
+      const current = steps.locator('[aria-current="step"]');
+      await expect(current).toContainText(ar ? "بيانات المستخدم" : "User data");
+
+      // Step 1 holds the user data only.
       const userData = card.locator(".administration-settings-group").filter({
         has: page.getByRole("heading", {
           name: ar ? "بيانات المستخدم" : "User data",
@@ -828,20 +831,67 @@ for (const lang of ["ar", "en"] as const)
           .evaluateAll((fields) =>
             fields.map((field) => field.getAttribute("name")),
           ),
-      ).toEqual([
-        "name",
-        "nameEn",
-        "email",
-        "phone",
-        "username",
-        "password",
-        "workspaceRole",
-      ]);
+      ).toEqual(["name", "nameEn", "email", "phone", "username", "password"]);
+      await expect(card.locator(".account-role-access")).toHaveCount(0);
+      const next = card.getByRole("button", {
+        name: ar ? "التالي" : "Next",
+        exact: true,
+      });
+      // Required fields keep the user on step 1.
+      await next.click();
+      await expect(current).toContainText(ar ? "بيانات المستخدم" : "User data");
+      const nameField = card.getByRole("textbox", {
+        name: ar ? "الاسم بالعربية" : "Name in Arabic",
+        exact: true,
+      });
+      await nameField.fill("New person");
+      await card
+        .getByRole("textbox", {
+          name: ar ? "الاسم بالانجليزية" : "Name in English",
+          exact: true,
+        })
+        .fill("New Person English");
+      const email = card.getByRole("textbox", {
+        name: ar ? "البريد الإلكتروني" : "Email",
+        exact: true,
+      });
+      await expect(email).toHaveAttribute("type", "email");
+      await expect(email).not.toHaveAttribute("required");
+      await email.fill("new.person@example.test");
+      await card
+        .getByRole("textbox", {
+          name: ar ? "اسم المستخدم" : "Username",
+          exact: true,
+        })
+        .fill("new.person");
+      await card
+        .getByRole("textbox", {
+          name: ar ? "رقم الهاتف" : "Phone number",
+          exact: true,
+        })
+        .fill("01022222222");
+      const password = userData.locator('input[name="password"]');
+      await expect(password).toHaveAttribute("type", "password");
+      await expect(password).not.toHaveAttribute("required");
+      if (group === "administrators")
+        await password.fill("Synthetic-admin-password-123!");
+      await next.click();
+
+      // Step 2 reviews the data and picks the role.
+      await expect(current).toContainText(
+        ar ? "الدور والصلاحيات" : "Role and access",
+      );
+      await expect(card.locator('input[name="username"]')).toHaveCount(0);
+      const review = card.locator(".account-create-review");
+      await expect(review).toContainText("New person");
+      await expect(review).toContainText("new.person@example.test");
+      await expect(review).not.toContainText("Synthetic-admin-password-123!");
       await expect(card.locator('select[name="active"]')).toHaveCount(0);
-      const role = userData.getByRole("combobox", {
+      const role = card.getByRole("combobox", {
         name: ar ? "الدور" : "Role",
         exact: true,
       });
+      await expect(role).toBeFocused();
       await expect(role.locator("option")).toHaveText(
         ar
           ? ["طبيب", "استقبال", "مدير النظام"]
@@ -883,55 +933,26 @@ for (const lang of ["ar", "en"] as const)
         })
         .click();
       await expect(patients).not.toBeVisible();
-      await expect(expand).toBeEnabled();
+
+      // Going back keeps what was entered.
       await card
-        .getByRole("textbox", {
-          name: ar ? "الاسم بالعربية" : "Name in Arabic",
-          exact: true,
-        })
-        .fill("New person");
-      await card
-        .getByRole("textbox", {
-          name: ar ? "الاسم بالانجليزية" : "Name in English",
-          exact: true,
-        })
-        .fill("New Person English");
-      const email = card.getByRole("textbox", {
-        name: ar ? "البريد الإلكتروني" : "Email",
+        .getByRole("button", { name: ar ? "السابق" : "Back", exact: true })
+        .click();
+      await expect(nameField).toHaveValue("New person");
+      await expect(nameField).toBeFocused();
+      await next.click();
+      if (group === "administrators") await role.selectOption("admin");
+
+      const create = card.getByRole("button", {
+        name: ar ? "إنشاء الحساب" : "Create account",
         exact: true,
       });
-      await expect(email).toHaveAttribute("type", "email");
-      await expect(email).not.toHaveAttribute("required");
-      await email.fill("new.person@example.test");
-      await card
-        .getByRole("textbox", {
-          name: ar ? "اسم المستخدم" : "Username",
-          exact: true,
-        })
-        .fill("new.person");
-      await card
-        .getByRole("textbox", {
-          name: ar ? "رقم الهاتف" : "Phone number",
-          exact: true,
-        })
-        .fill("01022222222");
-      const password = userData.locator('input[name="password"]');
-      await expect(password).toHaveAttribute("type", "password");
-      await expect(password).not.toHaveAttribute("required");
-      if (group === "administrators")
-        await password.fill("Synthetic-admin-password-123!");
-      else await expect(password).toHaveValue("");
-      await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
-      const save = card.getByRole("button", {
-        name: ar ? "حفظ" : "Save",
-        exact: true,
-      });
-      await expect(save).toBeEnabled();
-      const [previewBox, saveBox] = await Promise.all([
+      await expect(create).toBeEnabled();
+      const [previewBox, createBox] = await Promise.all([
         roleAccess.boundingBox(),
-        save.boundingBox(),
+        create.boundingBox(),
       ]);
-      expect(saveBox!.y).toBeGreaterThanOrEqual(
+      expect(createBox!.y).toBeGreaterThanOrEqual(
         previewBox!.y + previewBox!.height,
       );
       if (test.info().project.name === "chromium")
@@ -954,7 +975,7 @@ for (const lang of ["ar", "en"] as const)
             .outputPath(`new-${group}-account-${lang}-390-mobile.png`),
           fullPage: true,
         });
-      await save.click();
+      await create.click();
       await expect.poll(() => writes.length).toBe(1);
       expect(writes[0].body).toMatchObject({
         workspaceRole: group === "team" ? "assistant" : "admin",
@@ -970,7 +991,60 @@ for (const lang of ["ar", "en"] as const)
       else expect(writes[0].body).not.toHaveProperty("password");
       expect(writes[0].body).not.toHaveProperty("permissions");
       expect(writes[0].body).not.toHaveProperty("applicationAccess");
+
+      // The filled form is replaced by the creation result.
+      const done = page.locator(".account-create-done");
+      await expect(
+        done.getByRole("heading", {
+          name: ar ? "تم إنشاء الحساب" : "Account created",
+          exact: true,
+        }),
+      ).toBeFocused();
+      await expect(done).toContainText("new.person");
+      await expect(page.locator('input[name="name"]')).toHaveCount(0);
+      if (group === "team")
+        await expect(done).toContainText("Temp-7Q4-synthetic");
+      else
+        await expect(done.locator(".account-create-password")).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+      if (test.info().project.name === "chromium")
+        await page.screenshot({
+          path: test
+            .info()
+            .outputPath(`new-${group}-account-${lang}-created.png`),
+          fullPage: true,
+        });
+      await done
+        .getByRole("button", {
+          name: ar ? "إنشاء حساب آخر" : "Create another account",
+          exact: true,
+        })
+        .click();
+      await expect(nameField).toHaveValue("");
+      await expect(nameField).toBeFocused();
+      await expect(current).toContainText(ar ? "بيانات المستخدم" : "User data");
     });
+test("account creation result links to the accounts list", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/staff/admin/team?section=new");
+  const card = page.locator(".account-access-new");
+  await card.locator('input[name="name"]').fill("Listed person");
+  await card.locator('input[name="username"]').fill("listed.person");
+  await card.getByRole("button", { name: "Next", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await page
+    .locator(".account-create-done")
+    .getByRole("button", { name: "View accounts", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/admin\/team\?section=accounts$/);
+  await expect(page.locator(".account-access-sidebar")).toBeVisible();
+});
 test("merged team accounts keep denied administrator records and roles hidden", async ({
   page,
 }) => {
@@ -1029,10 +1103,13 @@ test("administrator-only access opens the merged team app and creates administra
   await page.goto("/staff/admin/team?section=new");
   const card = page.locator(".account-access-new");
   const role = card.getByRole("combobox", { name: "Role", exact: true });
-  await expect(role.locator("option")).toHaveText(["System administrator"]);
   await card.locator('input[name="name"]').fill("New administrator");
   await card.locator('input[name="username"]').fill("new.admin");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(role.locator("option")).toHaveText(["System administrator"]);
+  await card
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body.workspaceRole).toBe("admin");
 });
@@ -1044,9 +1121,11 @@ test("merged team creation filters role choices by each account domain's creatio
     levels: { team: 2, administrators: 1, roles: 5, patients: 5, clinic: 0 },
   });
   await page.goto("/staff/admin/team?section=new");
-  const role = page
-    .locator(".account-access-new")
-    .getByRole("combobox", { name: "Role", exact: true });
+  const card = page.locator(".account-access-new");
+  await card.locator('input[name="name"]').fill("Filtered person");
+  await card.locator('input[name="username"]').fill("filtered.person");
+  await card.getByRole("button", { name: "Next", exact: true }).click();
+  const role = card.getByRole("combobox", { name: "Role", exact: true });
   await expect(role.locator("option")).toHaveText(["Doctor", "Reception"]);
 });
 test("Arabic mobile inherited account access remains contained and searchable", async ({
@@ -1262,30 +1341,33 @@ test("delegation rejection identifies the application and keeps the new-account 
         }),
   );
   await page.goto("/staff/admin/team?section=new");
-  const card = page.locator(".card").filter({
-    has: page.getByRole("textbox", { name: "Username", exact: true }),
-  });
+  const card = page.locator(".account-access-new");
   await card
     .getByRole("textbox", { name: "Name in Arabic", exact: true })
     .fill("Draft person");
   await card
     .getByRole("textbox", { name: "Username", exact: true })
     .fill("draft.person");
+  await card.getByRole("button", { name: "Next", exact: true }).click();
   await card
     .getByRole("combobox", { name: "Role", exact: true })
     .selectOption("doctor");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
   await expect(
     card
       .getByRole("alert")
       .filter({ hasText: "Cannot delegate this level — Patients" }),
   ).toBeVisible();
-  await expect(
-    card.getByRole("textbox", { name: "Name in Arabic", exact: true }),
-  ).toHaveValue("Draft person");
+  await expect(page.locator(".account-create-done")).toHaveCount(0);
   await expect(
     card.getByRole("combobox", { name: "Role", exact: true }),
   ).toHaveValue("doctor");
+  await card.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(
+    card.getByRole("textbox", { name: "Name in Arabic", exact: true }),
+  ).toHaveValue("Draft person");
 });
 test("create-only clinic access cannot change saved scalar settings through a sibling grant", async ({
   page,

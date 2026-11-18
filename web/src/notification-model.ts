@@ -149,6 +149,7 @@ export function notificationTitle(
       "Patient left the consultation room",
     ],
     "visit.arrive": ["تسجيل حضور مريض", "Patient attendance registered"],
+    "visit.unarrive": ["إلغاء تسجيل حضور مريض", "Patient attendance undone"],
     "visit.finish": ["انتهى الكشف", "Consultation finished"],
     "payment.cash": ["تسجيل إيصال نقدي", "Cash receipt recorded"],
     "refund.execute": ["تنفيذ استرداد", "Refund executed"],

@@ -375,7 +375,7 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			r = append(r, "visits.intake.create|clinical.create")
 		}
 		return r, nil
-	case "visit.cancel":
+	case "visit.cancel", "visit.unarrive":
 		return one("visits.delete")
 	case "visit.queue", "visit.room_entry", "visit.room_exit", "visit.registration", "visit.payment_choice", "visit.carry_forward", "visit.restore":
 		return one("queue.manage|visits.manage")

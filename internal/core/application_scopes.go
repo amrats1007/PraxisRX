@@ -290,6 +290,8 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 				add("appointments")
 			}
 		}
+	case "visit.unarrive":
+		add("visits", "appointments")
 	case "visit.cancel":
 		add("visits")
 		appointment := ""

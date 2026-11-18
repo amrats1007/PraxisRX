@@ -166,7 +166,7 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	var a core.Actor
 	var perms, csrf, expires string
 	var active, restricted int
-	err = s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,u.portal,u.permissions,u.active,u.must_change,s.csrf,s.expires_at,COALESCE(w.workspace_role,''),u.language,u.theme FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE s.token_hash=?", digest(c.Value)).Scan(&a.ID, &a.Name, &a.Portal, &perms, &active, &restricted, &csrf, &expires, &a.WorkspaceRole, &a.Language, &a.Theme)
+	err = s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,COALESCE(u.name_en,''),u.portal,u.permissions,u.active,u.must_change,s.csrf,s.expires_at,COALESCE(w.workspace_role,''),u.language,u.theme FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE s.token_hash=?", digest(c.Value)).Scan(&a.ID, &a.Name, &a.NameEn, &a.Portal, &perms, &active, &restricted, &csrf, &expires, &a.WorkspaceRole, &a.Language, &a.Theme)
 	if err != nil || active != 1 || a.Portal != portal {
 		return a, "", core.E("unauthorized", 401)
 	}
@@ -463,7 +463,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 	var hash, perms string
 	var active, temp int
 	var expires sql.NullString
-	err := s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,u.portal,u.password_hash,u.permissions,u.active,u.must_change,u.temp_expires,COALESCE(w.workspace_role,''),u.language,u.theme FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.portal=? AND u.username=?", portal, strings.ToLower(strings.TrimSpace(b.Username))).Scan(&a.ID, &a.Name, &a.Portal, &hash, &perms, &active, &temp, &expires, &a.WorkspaceRole, &a.Language, &a.Theme)
+	err := s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,COALESCE(u.name_en,''),u.portal,u.password_hash,u.permissions,u.active,u.must_change,u.temp_expires,COALESCE(w.workspace_role,''),u.language,u.theme FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.portal=? AND u.username=?", portal, strings.ToLower(strings.TrimSpace(b.Username))).Scan(&a.ID, &a.Name, &a.NameEn, &a.Portal, &hash, &perms, &active, &temp, &expires, &a.WorkspaceRole, &a.Language, &a.Theme)
 	if err != nil || active != 1 || !VerifyPassword(hash, b.Password) {
 		core.Fail(w, r, core.E("invalid_credentials", 401))
 		return

@@ -433,7 +433,7 @@ func closeWorkday(ctx context.Context, tx *sql.Tx, w savedWorkday, now time.Time
 
 func requireOpenOperationalVisit(ctx context.Context, tx *sql.Tx, action, resource string) error {
 	switch action {
-	case "visit.room_entry", "visit.room_exit", "visit.restore", "visit.carry_forward", "visit.queue", "visit.queue_reorder", "visit.cancel", "visit.registration", "visit.payment_choice", "visit.finish":
+	case "visit.room_entry", "visit.room_exit", "visit.restore", "visit.carry_forward", "visit.queue", "visit.queue_reorder", "visit.cancel", "visit.unarrive", "visit.registration", "visit.payment_choice", "visit.finish":
 	default:
 		return nil
 	}

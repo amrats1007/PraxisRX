@@ -95,6 +95,7 @@ export type ReceptionVisitAction =
   | "payment"
   | "refund"
   | "cancel"
+  | "unarrive"
   | "edit"
   | "entry"
   | "exit";
@@ -111,6 +112,7 @@ export function receptionVisitActionPermissions(actor: Actor | null) {
     payment: c.queueManage,
     refund: can("refunds.execute"),
     cancel: c.visitDelete,
+    unarrive: c.visitDelete,
     edit: c.queueManage,
     entry: c.queueManage,
     exit: c.queueManage,

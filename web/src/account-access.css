@@ -50,3 +50,145 @@
 .account-access-actions > .form-actions {
   margin-block-start: var(--space-4, 1rem);
 }
+
+/* Two-step account creation */
+.account-create-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+  margin: 0 0 var(--space-4, 1rem);
+  padding: 0 0 var(--space-3, 0.75rem);
+  list-style: none;
+  border-block-end: 1px solid var(--border);
+}
+
+.account-create-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.account-create-steps li + li::before {
+  content: "";
+  inline-size: 32px;
+  block-size: 1px;
+  margin-inline-end: var(--space-2, 0.5rem);
+  background: var(--border);
+}
+
+.account-create-steps li[data-state="current"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.account-create-step-number {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-family: var(--font-latin);
+  font-size: var(--font-size-small);
+  background: var(--surface);
+}
+
+.account-create-steps li[data-state="current"] .account-create-step-number {
+  color: var(--on-primary, #fff);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.account-create-steps li[data-state="done"] .account-create-step-number {
+  color: var(--primary);
+  background: var(--teal-soft);
+  border-color: var(--primary);
+}
+
+.account-create-actions {
+  justify-content: flex-end;
+}
+
+.account-create-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  margin: 0;
+  min-width: 0;
+}
+
+.account-create-review .account-create-summary {
+  grid-column: 1 / -1;
+}
+
+.account-create-review .account-create-summary > div {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  gap: 2px;
+  text-align: start;
+}
+
+.account-create-summary div {
+  min-width: 0;
+}
+
+.account-create-summary dt {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.account-create-summary dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account-create-result {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3, 0.75rem);
+  padding-block: var(--space-4, 1rem);
+  text-align: center;
+}
+
+.account-create-result h3 {
+  margin: 0;
+}
+
+.account-create-result h3:focus {
+  outline: none;
+}
+
+.account-create-result-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: var(--teal-soft);
+}
+
+.account-create-result .account-create-summary {
+  inline-size: min(100%, 640px);
+  text-align: start;
+}
+
+.account-create-password {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  justify-items: start;
+  margin-block: var(--space-3, 0.75rem);
+}
+
+.account-create-password p {
+  margin: 0;
+}
+
+.account-create-done .account-create-actions {
+  justify-content: center;
+}

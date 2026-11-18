@@ -3,6 +3,7 @@ import { SystemBrand } from "./system-brand";
 import { ClinicHeaderBrand } from "./clinic-header-brand";
 import type { Row } from "./api";
 import type { Lang } from "./i18n";
+import { useLineSeparators } from "./line-separators";
 
 export function SystemHeader({
   dark,
@@ -42,6 +43,7 @@ export function SystemHeader({
   ) : (
     <SystemBrand dark={dark} />
   );
+  useLineSeparators(header, lang);
   useLayoutEffect(() => {
     const element = header.current;
     if (!element) return;
@@ -94,15 +96,23 @@ export function SystemHeader({
                 <button
                   type="button"
                   className="system-header-marker system-header-workspace-home"
+                  data-line-separator=""
                   onClick={onHome}
                 >
                   {marker}
                 </button>
               ) : (
-                <span className="system-header-marker">{marker}</span>
+                <span className="system-header-marker" data-line-separator="">
+                  {marker}
+                </span>
               ))}
             {application && (
-              <span className="system-header-application">{application}</span>
+              <span
+                className="system-header-application"
+                data-line-separator=""
+              >
+                {application}
+              </span>
             )}
             {workspaceSwitch}
           </div>

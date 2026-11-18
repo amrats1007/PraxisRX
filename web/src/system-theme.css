@@ -70,7 +70,8 @@
   .system-header .system-header-actions > button,
   .system-header .workspace-switch,
   .system-header .preference-controls button,
-  .system-header .notifications > button {
+  .system-header .notifications > button,
+  .system-header .menu-button {
     color: var(--header-text);
     background: var(--header-surface);
     border-color: var(--header-border);
@@ -79,7 +80,8 @@
   .system-header .system-header-actions > button:hover,
   .system-header .workspace-switch:hover,
   .system-header .preference-controls button:hover,
-  .system-header .notifications > button:hover {
+  .system-header .notifications > button:hover,
+  .system-header .menu-button:hover {
     background: var(--header-bg);
     border-color: var(--header-accent);
   }

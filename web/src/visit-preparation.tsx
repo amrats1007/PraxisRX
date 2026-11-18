@@ -106,6 +106,7 @@ export function VisitPreparation({
     payment: ["تعديل طريقة الدفع", "Edit payment method"],
     refund: ["استرداد", "Refund"],
     cancel: ["إلغاء الزيارة", "Cancel visit"],
+    unarrive: ["إلغاء تسجيل الحضور", "Undo attendance"],
     edit: ["تعديل الزيارة", "Edit visit"],
     entry: ["دخول الغرفة", "Enter room"],
     exit: ["خروج من الغرفة", "Exit room"],

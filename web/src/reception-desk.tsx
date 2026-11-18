@@ -23,6 +23,7 @@ import { useRegistrationSources } from "./registration-sources";
 import { useApplicationMutation } from "./application-access";
 import { VisitPreparation } from "./visit-preparation";
 import { ReceptionRefundDialog } from "./reception-refund-dialog";
+import { ReceptionVisitUnarriveDialog } from "./reception-visit-unarrive";
 import { RegistrationDialog } from "./registration-dialog";
 import { api, list, type Row } from "./api";
 import "./reception-list-design.css";
@@ -792,12 +793,12 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
           <section
             className="reception-panel reception-queue-panel"
             hidden={!queueShown}
-            aria-label={ar ? "قائمة الإنتظار" : "Waiting list"}
+            aria-label={ar ? "قائمة الانتظار" : "Waiting list"}
           >
             <header>
               <h2>
                 <ClipboardList size={20} aria-hidden="true" />
-                {ar ? "قائمة الإنتظار" : "Waiting list"}
+                {ar ? "قائمة الانتظار" : "Waiting list"}
               </h2>
               <QueueCounts
                 day={day.data}
@@ -1166,7 +1167,13 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
         )}
       </div>
       {section === "results" && c.resultsRead && <Results />}
-      {preparation?.action === "refund" ? (
+      {preparation?.action === "unarrive" ? (
+        <ReceptionVisitUnarriveDialog
+          row={preparation.visit}
+          onClose={() => setPreparation(null)}
+          onSaved={() => day.reload()}
+        />
+      ) : preparation?.action === "refund" ? (
         <ReceptionRefundDialog
           row={preparation.visit}
           clinic={clinic}

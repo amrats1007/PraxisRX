@@ -67,6 +67,12 @@ const visitActions = [
   { action: "edit", ar: "تعديل الزيارة", en: "Edit visit", Icon: Pencil },
   { action: "refund", ar: "استرداد", en: "Refund", Icon: Undo2 },
   {
+    action: "unarrive",
+    ar: "إرجاع إلى قائمة الحجز",
+    en: "Return to bookings",
+    Icon: CalendarClock,
+  },
+  {
     action: "cancel",
     ar: "إلغاء الزيارة",
     en: "Cancel visit",
@@ -87,6 +93,7 @@ const labels: Record<string, [string, string]> = {
   gender: ["النوع", "Gender"],
   phone: ["رقم الهاتف", "Phone number"],
   payment: ["طريقة الدفع", "Payment method"],
+  cancellation: ["وقت إلغاء الزيارة", "Visit cancellation time"],
 };
 export function QueuePanel({
   day,
@@ -275,6 +282,10 @@ export function QueuePanel({
   );
   const showRoomExitColumn =
     presentation === "ledger" && filters.status === "post_consultation";
+  // The cancelled filter gives the cancellation time its own column instead
+  // of stacking it under the registration / arrival time.
+  const showCancellationColumn =
+    presentation === "ledger" && filters.status === "cancelled";
   const value = (row: ReceptionRow, column: string) =>
     column === "name" ? (
       <div className="reception-row-primary">{heading(row)}</div>
@@ -288,7 +299,12 @@ export function QueuePanel({
       <span className="reception-time-badges">
         {visitTimeBadge(row) || "—"}
         {!showRoomExitColumn && (
-          <ReceptionEventTimeBadge row={row} lang={lang} hideEntry />
+          <ReceptionEventTimeBadge
+            row={row}
+            lang={lang}
+            hideEntry
+            hideCancellation={showCancellationColumn}
+          />
         )}
       </span>
     ) : column === "roomEntry" ? (
@@ -299,6 +315,16 @@ export function QueuePanel({
       )
     ) : column === "roomExit" ? (
       <ReceptionEventTimeBadge row={row} lang={lang} eventType="exit" />
+    ) : column === "cancellation" ? (
+      row.status === "cancelled" ? (
+        <ReceptionEventTimeBadge
+          row={row}
+          lang={lang}
+          eventType="cancellation"
+        />
+      ) : (
+        "—"
+      )
     ) : column === "status" ? (
       ["waiting", "in_room", "post_consultation", "cancelled"].includes(
         row.status,
@@ -362,6 +388,7 @@ export function QueuePanel({
         "phone",
         "queueOrder",
         "payment",
+        "cancellation",
       ].includes(column),
   );
   const ledgerColumns =
@@ -376,6 +403,7 @@ export function QueuePanel({
           "slot",
           "roomEntry",
           ...(showRoomExitColumn ? ["roomExit"] : []),
+          ...(showCancellationColumn ? ["cancellation"] : []),
           ...["visitType", "source"].filter((column) =>
             visible.includes(column),
           ),
@@ -419,7 +447,8 @@ export function QueuePanel({
             action !== "refund") ||
           (action === "refund" && !receptionRefundPaid(row)) ||
           (row.status === "post_consultation" && action === "measurements") ||
-          (action === "cancel" && row.status !== "waiting"),
+          (action === "cancel" && row.status !== "waiting") ||
+          (action === "unarrive" && row.status !== "waiting"),
         onClick: () => onAction?.(row, action),
       };
       return action === "edit" || action === "cancel" ? (
@@ -433,8 +462,16 @@ export function QueuePanel({
         </button>
       );
     };
+    // Only booking attendance can be undone; the booking returns to its list.
     const extra = canAct
-      ? visitActions.filter(({ action }) => actionPermissions[action])
+      ? visitActions.filter(
+          ({ action }) =>
+            actionPermissions[action] &&
+            (action !== "unarrive" ||
+              (row.status === "waiting" &&
+                row.registrationOrigin === "booking" &&
+                !!row.appointmentId)),
+        )
       : [];
     return (
       <div className="reception-row-actions">
@@ -575,7 +612,7 @@ export function QueuePanel({
                       className={
                         column === "name"
                           ? "reception-patient-cell"
-                          : column === "slot"
+                          : column === "slot" || column === "cancellation"
                             ? "reception-time-cell"
                             : ["status", "payment"].includes(column)
                               ? "reception-state-cell"

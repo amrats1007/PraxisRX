@@ -256,6 +256,17 @@ export const administrationApplications: AdministrationApplication[] = [
     CreditCard,
   ),
   app(
+    "roles",
+    "team",
+    ["إدارة الأدوار", "Role management"],
+    [
+      "الأدوار وصلاحيات الحسابات المرتبطة بها",
+      "Roles and shared account permissions",
+    ],
+    KeyRound,
+    ["users.manage"],
+  ),
+  app(
     "team",
     "team",
     ["فريق العيادة", "Clinic team"],
@@ -267,17 +278,6 @@ export const administrationApplications: AdministrationApplication[] = [
     ["users.manage"],
     accounts,
     ["فريق بصلاحيات واضحة", "Access for your team"],
-  ),
-  app(
-    "roles",
-    "team",
-    ["إدارة الأدوار", "Role management"],
-    [
-      "الأدوار وصلاحيات الحسابات المرتبطة بها",
-      "Roles and shared account permissions",
-    ],
-    KeyRound,
-    ["users.manage"],
   ),
   app(
     "security",

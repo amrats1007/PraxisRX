@@ -112,7 +112,7 @@ func TestReceptionRefundPartialCapacitySharedAcrossBookingAndVisit(t *testing.T)
 	if code, _ := h.call("staff", "POST", "reception/visits/v/refunds", core.JSON(map[string]any{"kind": "full", "amountMinor": 10000, "reason": "stale", "snapshot": options["snapshot"]}), "stale"); code != 409 {
 		t.Fatal(code)
 	}
-	for i, amount := range []int{0, -1, 7001} {
+	for i, amount := range []int{0, -1, 7000, 7001} {
 		body = core.JSON(map[string]any{"kind": "partial", "amountMinor": amount, "reason": "invalid", "snapshot": got["snapshot"]})
 		code, _ := h.call("staff", "POST", "reception/visits/v/refunds", body, fmt.Sprint("invalid", i))
 		if code < 400 {

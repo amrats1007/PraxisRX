@@ -1086,7 +1086,7 @@ test("actual signed record appears to verified guardian and restricted record st
   await page.goto("/staff/queue");
   await expect(
     page.getByRole("heading", {
-      name: "قائمة الإنتظار",
+      name: "قائمة الانتظار",
       exact: true,
       level: 2,
     }),

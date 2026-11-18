@@ -40,6 +40,7 @@ export type ReceptionCommandStage =
   | "visit.queue"
   | "visit.cancel"
   | "visit.restore"
+  | "visit.unarrive"
   | "visit.room"
   | "register.manage"
   | "payment.allocate"
@@ -82,6 +83,7 @@ export function receptionCommandPermissions(
     "visit.queue": c.queueManage,
     "visit.cancel": c.visitDelete,
     "visit.restore": c.queueManage,
+    "visit.unarrive": c.visitDelete,
     "register.manage": c.recordPayment,
     "payment.allocate": c.recordPayment,
     "result.correct": c.captureResults,
@@ -178,6 +180,7 @@ export function sanitizeReceptionDrafts(
     queue: commands["visit.queue"],
     cancel: commands["visit.cancel"],
     restore: commands["visit.restore"],
+    unarrive: commands["visit.unarrive"],
     register: commands["register.manage"],
     allocation: commands["payment.allocate"],
     externalUpload: commands["external.upload"],

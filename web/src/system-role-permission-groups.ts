@@ -130,6 +130,20 @@ export const applicationScopeResources: Record<string, readonly string[]> =
     ),
   );
 
+/** An application's single level; older per-resource grants keep the highest. */
+export function applicationScopeLevel(
+  levels: Record<string, number> | undefined,
+) {
+  return Math.max(0, ...Object.values(levels || {}));
+}
+
+/** Grants one level to every resource the application uses. */
+export function uniformApplicationScope(scope: string, level: number) {
+  return Object.fromEntries(
+    (applicationScopeResources[scope] || []).map((id) => [id, level]),
+  );
+}
+
 export function seedApplicationScopes(
   levels: Record<string, number>,
   saved?: Record<string, Record<string, number>>,
@@ -138,11 +152,17 @@ export function seedApplicationScopes(
   return Object.fromEntries(
     Object.entries(applicationScopeResources).map(([scope, resources]) => [
       scope,
-      Object.fromEntries(
-        resources.map((id) => [
-          id,
-          saved?.[scope]?.[id] ?? (configured ? 0 : levels[id] || 0),
-        ]),
+      uniformApplicationScope(
+        scope,
+        saved?.[scope]
+          ? applicationScopeLevel(saved[scope])
+          : configured
+            ? 0
+            : applicationScopeLevel(
+                Object.fromEntries(
+                  resources.map((id) => [id, levels[id] || 0]),
+                ),
+              ),
       ),
     ]),
   );

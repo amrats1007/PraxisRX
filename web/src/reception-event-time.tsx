@@ -8,6 +8,7 @@ export function ReceptionEventTimeBadge({
   lang,
   eventType,
   hideEntry = false,
+  hideCancellation = false,
 }: {
   row: {
     status?: string;
@@ -17,8 +18,9 @@ export function ReceptionEventTimeBadge({
     cancelledAt?: string;
   };
   lang: Lang;
-  eventType?: "entry" | "exit";
+  eventType?: "entry" | "exit" | "cancellation";
   hideEntry?: boolean;
+  hideCancellation?: boolean;
 }) {
   const ar = lang === "ar";
   const status =
@@ -26,8 +28,11 @@ export function ReceptionEventTimeBadge({
       ? "in_room"
       : eventType === "exit"
         ? "post_consultation"
-        : row.operatingStatus || row.status;
+        : eventType === "cancellation"
+          ? "cancelled"
+          : row.operatingStatus || row.status;
   if (hideEntry && status === "in_room") return null;
+  if (hideCancellation && status === "cancelled") return null;
   const event =
     status === "in_room"
       ? {

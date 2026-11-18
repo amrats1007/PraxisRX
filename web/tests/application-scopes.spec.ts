@@ -194,16 +194,18 @@ test("transport context maps reception and the legacy collections page to valid 
   ).toBe(null);
 });
 
-test("scope seeds retain explicit zeros and Reception result capture dependencies", () => {
+test("scope seeds grant each application one level and retain explicit zeros", () => {
   const scopes = seedApplicationScopes({
     patients: 0,
     clinical: 3,
     results: 2,
   });
+  // An application is granted as a whole: every resource shares its level.
   expect(scopes["reception/reception"]).toMatchObject({
-    patients: 0,
+    patients: 3,
     clinical: 3,
-    results: 2,
+    results: 3,
+    refunds: 3,
   });
   expect(scopes["doctor/patients"].patients).toBe(0);
   expect(applicationScopeResources["reception/reception"]).toContain(

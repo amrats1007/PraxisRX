@@ -15,11 +15,17 @@ func TestAccountManagementHintUsesFullSameScopeAuthority(t *testing.T) {
 	if _, err := f.db.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('editor','assistant'),('target','doctor')"); err != nil {
 		t.Fatal(err)
 	}
+	// Each application is granted as a whole, so every resource shares its level.
+	grant := func(scopes map[string]map[string]int, scope string, level int) {
+		for id := range scopes[scope] {
+			scopes[scope][id] = level
+		}
+	}
 	targetScopes := core.SeedApplicationScopes(nil)
-	targetScopes["doctor/clinical"]["patients"] = 1
+	grant(targetScopes, "doctor/clinical", 1)
 	editorScopes := core.SeedApplicationScopes(nil)
-	editorScopes["doctor/clinical"]["patients"] = 2
-	editorScopes["doctor/patient-file"]["patients"] = 5
+	grant(editorScopes, "doctor/clinical", 2)
+	grant(editorScopes, "doctor/patient-file", 5)
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/doctor", "target-role", core.JSON(map[string]any{"version": 0, "levels": map[string]int{"patients": 1}, "applicationScopes": targetScopes})), 200)
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/assistant", "editor-role", core.JSON(map[string]any{"version": 0, "levels": map[string]int{"team": 5, "patients": 5}, "applicationScopes": editorScopes})), 200)
 

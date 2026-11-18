@@ -125,7 +125,7 @@ async function fixture(
     stdin: {
       contents: `import React,{useRef} from 'react'; import {createRoot} from 'react-dom/client'; import {QueuePanel} from './src/reception-queue'; import {AppointmentsPanel} from './src/reception-appointments'; import {AppContext} from './src/ui'; import {ApplicationAccessProvider} from './src/application-access'; import {dictionary} from './src/i18n';
 const rows=${JSON.stringify(selectedRows)},lang=${JSON.stringify(lang)},presentation=${JSON.stringify(presentation)},statusFilter=${JSON.stringify(statusFilter)},clinic={visitTypes:[{id:'exam',nameAr:'كشف جديد',nameEn:'New consultation'}]};
-function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{actor:{id:'s',portal:'staff',permissions:['*']},lang,t:k=>dictionary[lang][k]||k,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},changed:()=>{},notify:()=>{}}}><ApplicationAccessProvider><div className="reception-desk" data-layout={presentation==='compact'?'split':'stacked'}><section className="reception-queue-panel" data-event-queue><QueuePanel clinic={clinic} filters={{status:statusFilter}} day={{day:'2026-10-13',serverNow:'2026-10-13T10:00:00Z',nextDayAt:'2026-10-14T00:00:00Z',rows,counts:{waiting:1,inRoom:2,postConsultation:1,cancelled:2},hasMore:false}} presentation={presentation}/></section><section className="reception-booking-panel" data-event-bookings><AppointmentsPanel clinic={clinic} day="2026-10-13" columns={['name','status','slot']} presentation={presentation} onSelect={()=>{}}/></section></div></ApplicationAccessProvider></AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
+function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{actor:{id:'s',portal:'staff',permissions:['*']},lang,t:k=>dictionary[lang][k]||k,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},changed:()=>{},notify:()=>{}}}><ApplicationAccessProvider><div className="reception-desk" data-layout={presentation==='compact'?'split':'stacked'}><section className="reception-queue-panel" data-event-queue><QueuePanel clinic={clinic} filters={{status:statusFilter}} day={{day:'2026-10-13',serverNow:'2026-10-13T10:00:00Z',nextDayAt:'2026-10-14T00:00:00Z',rows,counts:{waiting:1,inRoom:2,postConsultation:1,cancelled:2},hasMore:false}} presentation={presentation}/></section><section className="reception-booking-panel" data-event-bookings><AppointmentsPanel clinic={clinic} day="2026-10-13" columns={['name','status','slot']} presentation={presentation} onSelect={()=>{}} {...(statusFilter==='cancelled'?{filters:{status:'cancelled'}}:{})}/></section></div></ApplicationAccessProvider></AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -202,6 +202,94 @@ for (const lang of ["ar", "en"] as const) {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       ).toBe(true);
+    }
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} cancelled ledgers show the cancellation time in its own column`, async ({
+    page,
+  }) => {
+    const heading =
+      lang === "ar" ? "وقت إلغاء الزيارة" : "Visit cancellation time";
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1100 });
+      const f = await fixture(page, lang, "ledger", "cancelled");
+      const queue = page.locator("[data-event-queue]"),
+        bookings = page.locator("[data-event-bookings]");
+      for (const [panel, timeColumn] of [
+        [queue, "slot"],
+        [bookings, "arrival"],
+      ] as const) {
+        const columns = await panel
+          .locator("thead th")
+          .evaluateAll((cells) =>
+            cells.map((cell) => cell.getAttribute("data-column")),
+          );
+        expect(columns).toContain("cancellation");
+        expect(columns).toContain(timeColumn);
+        await expect(
+          panel.locator('th[data-column="cancellation"]'),
+        ).toHaveText(heading);
+        await expect(
+          panel.locator(
+            `td[data-column="${timeColumn}"] .reception-event-time-cancellation`,
+          ),
+        ).toHaveCount(0);
+        await expect(
+          panel.locator(
+            'td[data-column="cancellation"] .reception-event-time-cancellation',
+          ),
+        ).not.toHaveCount(0);
+      }
+      const queueRows = queue.locator("tbody tr");
+      await expect(
+        queueRows
+          .nth(3)
+          .locator(
+            'td[data-column="cancellation"] .reception-event-time-cancellation time',
+          ),
+      ).toHaveAttribute("datetime", f.rows[3].cancelledAt);
+      await expect(
+        queueRows
+          .nth(3)
+          .locator('td[data-column="slot"] .reception-visit-time-badge'),
+      ).toHaveCount(1);
+      const missing = queueRows
+        .nth(4)
+        .locator(
+          'td[data-column="cancellation"] .reception-event-time-cancellation',
+        );
+      await expect(missing).toHaveText("—");
+      await expect(missing).toHaveAttribute(
+        "data-tooltip",
+        new RegExp(lang === "ar" ? "غير مسجل$" : "Not recorded$"),
+      );
+      await expect(
+        queueRows.nth(0).locator('td[data-column="cancellation"]'),
+      ).toHaveText("—");
+      const bookingRows = bookings.locator("tbody tr");
+      await expect(
+        bookingRows
+          .nth(1)
+          .locator(
+            'td[data-column="cancellation"] .reception-event-time-cancellation time',
+          ),
+      ).toHaveAttribute("datetime", "2026-10-13T09:45:00Z");
+      await expect(
+        bookingRows
+          .nth(1)
+          .locator('td[data-column="arrival"] .reception-booking-time-badge'),
+      ).toHaveCount(1);
+      await expect(
+        bookingRows.nth(0).locator('td[data-column="cancellation"]'),
+      ).toHaveText("—");
+      if (width === 1440)
+        await page.screenshot({
+          path: test.info().outputPath(`cancelled-columns-${lang}.png`),
+          fullPage: true,
+        });
+      expect(f.writes).toEqual([]);
     }
   });
 }

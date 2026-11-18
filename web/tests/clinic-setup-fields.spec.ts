@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const bundle = buildSync({
   stdin: {
     contents:
-      'export { Setup } from "./src/auth"; export { AppContext } from "./src/ui"; export { ClinicContactFields, clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-setup-fields";',
+      'export { Setup } from "./src/clinic-setup"; export { AppContext } from "./src/ui"; export { ClinicContactFields, clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-setup-fields";',
     resolveDir: process.cwd(),
     loader: "tsx",
   },

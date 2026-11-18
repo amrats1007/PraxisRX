@@ -123,6 +123,10 @@ func defaultCommandApplicationLevel(action, id string) int {
 		if id == "visits" || id == "intake" {
 			return 2
 		}
+	case "visit.unarrive":
+		if id == "visits" {
+			return 5
+		}
 	case "appointment.cancel", "booking_request.cancel", "visit.cancel", "binding.revoke", "patient.merge", "test.cancel", "access_role.delete", "print_template.delete":
 		return 5
 	case "print_template.create":

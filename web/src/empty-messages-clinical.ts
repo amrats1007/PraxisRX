@@ -155,6 +155,10 @@ export const clinicalEmptyMessages = {
     "لم يُهيأ حقل الشكوى الرئيسية.",
     "The chief complaint field has not been configured.",
   ],
+  clinicalRoomPatientSelection: [
+    "اختر مريضًا من قائمة المرضى بالغرفة لبدء الكشف.",
+    "Select a patient from the patients in the room to start the consultation.",
+  ],
   clinicalPatientsInRoom: [
     "لا يوجد مرضى في غرفة الكشف حاليًا.",
     "There are no patients in the consultation room.",

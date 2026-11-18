@@ -113,19 +113,25 @@ async function fixture(
       }),
     );
   await page.goto("https://refunds.praxisrx.invalid");
-  if (settings.visual)
-    await page.addStyleTag({
-      content: readFileSync(
-        resolve(
-          buildDir,
-          "assets",
-          readdirSync(resolve(buildDir, "assets")).find((name) =>
-            name.endsWith(".css"),
-          )!,
+  // The build splits CSS per chunk: load the entry styles the app always has,
+  // then the reception chunk that styles this dialog, as the desk page does.
+  if (settings.visual) {
+    const assets = resolve(buildDir, "assets");
+    const entry = readFileSync(resolve(buildDir, "index.html"), "utf8").match(
+      /assets\/([^"]+\.css)/,
+    )![1];
+    const dialog = readdirSync(assets).find(
+      (name) =>
+        name.endsWith(".css") &&
+        readFileSync(resolve(assets, name), "utf8").includes(
+          "#reception-refund-dialog",
         ),
-        "utf8",
-      ),
-    });
+    )!;
+    for (const name of [entry, dialog])
+      await page.addStyleTag({
+        content: readFileSync(resolve(assets, name), "utf8"),
+      });
+  }
   const script = buildSync({
     stdin: {
       contents: `
@@ -199,8 +205,21 @@ test("refund dialog keeps fee and payment read only and records partial then rem
     ),
   ).toHaveCount(0);
   await dialog.getByLabel("نوع الاسترداد").selectOption("partial");
-  await dialog.getByLabel("مبلغ الاسترداد بالجنيه").fill("30");
+  const amount = dialog.getByLabel("مبلغ الاسترداد بالجنيه");
+  await amount.fill("100");
   await dialog.getByLabel("السبب", { exact: true }).fill("استرداد جزئي");
+  await dialog
+    .getByRole("button", { name: "تسجيل الاسترداد", exact: true })
+    .click();
+  // The whole available amount is a full refund, never a partial one.
+  await expect
+    .poll(() => amount.evaluate((input: HTMLInputElement) => input.validationMessage))
+    .toContain("يجب أن يكون مبلغ الاسترداد الجزئي أقل من المتاح للاسترداد");
+  expect(calls).toHaveLength(0);
+  await amount.fill("30");
+  await expect
+    .poll(() => amount.evaluate((input: HTMLInputElement) => input.validationMessage))
+    .toBe("");
   await dialog
     .getByRole("button", { name: "تسجيل الاسترداد", exact: true })
     .click();

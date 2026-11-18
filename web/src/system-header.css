@@ -305,6 +305,12 @@ html {
   padding: 0;
 }
 
+.system-header .notifications > button {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius-control);
+}
+
 .system-header .menu-button {
   display: none;
 }

@@ -83,6 +83,7 @@ async function fixture(
     theme?: "light" | "dark";
     permissions?: string[];
     staffRole?: "doctor" | "assistant";
+    names?: { ar: string; en: string };
   } = {},
 ) {
   const state = { surface: "public" as Surface, signedIn: true };
@@ -129,7 +130,8 @@ async function fixture(
         actor: {
           id: "synthetic-" + state.surface,
           portal: state.surface === "guardian" ? "guardian" : "staff",
-          name: accountName,
+          name: options.names?.ar ?? accountName,
+          ...(options.names ? { nameEn: options.names.en } : {}),
           workspaceRole:
             state.surface === "admin" ? "admin" : options.staffRole || "doctor",
           permissions:
@@ -962,3 +964,102 @@ for (const theme of ["light", "dark"] as const) {
     expect(await palette(page.locator(".app-shell"))).toEqual(workPalette);
   });
 }
+
+for (const lang of ["ar", "en"] as const)
+  for (const english of ["Synthetic English Doctor", ""])
+    test(`${lang} header account name follows the interface language${english ? "" : " and falls back when one name is empty"}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const arabic = "طبيب اصطناعي للاختبار";
+      const { show } = await fixture(page, {
+        lang,
+        names: { ar: arabic, en: english },
+      });
+      await show("staff");
+      await expect(header(page).locator(".system-account-name")).toHaveText(
+        lang === "en" && english ? english : arabic,
+      );
+    });
+
+// Separators belong only between items on the same line: wrapped rows must not
+// start a line with a bar.
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} header and footer separators only show between items on one line`, async ({
+    page,
+  }) => {
+    const { show } = await fixture(page, { lang });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await show("staff");
+    const seen = { start: 0, inline: 0 };
+    for (const width of [1440, 1100, 900, 760, 640, 560, 480, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const previousItem = (element: Element) => {
+                let node: Element | null = element;
+                while (node && node !== document.body) {
+                  let previous = node.previousElementSibling;
+                  while (previous && previous.getClientRects().length === 0)
+                    previous = previous.previousElementSibling;
+                  if (previous) return previous;
+                  node = node.parentElement;
+                }
+                return null;
+              };
+              return [
+                ...document.querySelectorAll(
+                  "header.system-header [data-line-separator], footer.attribution [data-line-separator]",
+                ),
+              ]
+                .filter((item) => item.getClientRects().length)
+                .map((item) => {
+                  const box = item.getBoundingClientRect(),
+                    before = previousItem(item)?.getBoundingClientRect(),
+                    style = getComputedStyle(item);
+                  const sameLine =
+                    !!before &&
+                    Math.min(box.bottom, before.bottom) -
+                      Math.max(box.top, before.top) >
+                      1;
+                  const visible =
+                    style.borderInlineStartStyle !== "none" &&
+                    parseFloat(style.borderInlineStartWidth) > 0 &&
+                    !/rgba\(0, 0, 0, 0\)|transparent/.test(
+                      style.borderInlineStartColor,
+                    );
+                  return sameLine || !visible;
+                })
+                .every(Boolean);
+            }),
+          { message: `separators at ${width}px` },
+        )
+        .toBe(true);
+      const items = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            "header.system-header [data-line-separator], footer.attribution [data-line-separator]",
+          ),
+        ]
+          .filter((item) => item.getClientRects().length)
+          .map((item) => ({
+            start: item.getAttribute("data-line-start") === "true",
+            padding: parseFloat(getComputedStyle(item).paddingInlineStart),
+          })),
+      );
+      for (const { start, padding } of items) {
+        seen[start ? "start" : "inline"]++;
+        // A wrapped item's text starts at the line edge.
+        if (start) expect(padding).toBe(0);
+      }
+      if ([1440, 640, 390].includes(width))
+        await page.screenshot({
+          path: test.info().outputPath(`separators-${lang}-${width}.png`),
+          fullPage: true,
+        });
+    }
+    expect(seen.start).toBeGreaterThan(0);
+    expect(seen.inline).toBeGreaterThan(0);
+  });

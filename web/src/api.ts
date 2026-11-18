@@ -8,6 +8,7 @@ export type Row = Record<string, any>;
 export type Actor = {
   id: string;
   name: string;
+  nameEn?: string;
   portal: "staff" | "guardian";
   permissions: string[];
   applicationLevels?: Record<string, number>;

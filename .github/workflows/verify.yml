@@ -80,7 +80,9 @@ jobs:
       - name: Run Windows Go unit and integration tests
         id: go_tests
         if: ${{ !cancelled() && steps.modules.outcome == 'success' && steps.web_build.outcome == 'success' }}
-        run: ./scripts/test-go.ps1 -p 1 ./... -count=1
+        # internal/setup alone runs ~13 minutes on a 2-core Windows host, past
+        # go test's default 10-minute per-package limit.
+        run: ./scripts/test-go.ps1 -p 1 ./... -count=1 -timeout 30m
       - name: Build server artifact
         id: server_build
         if: ${{ !cancelled() && steps.modules.outcome == 'success' && steps.web_build.outcome == 'success' }}

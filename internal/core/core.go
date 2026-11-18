@@ -19,6 +19,7 @@ import (
 type Actor struct {
 	ID                          string                    `json:"id"`
 	Name                        string                    `json:"name"`
+	NameEn                      string                    `json:"nameEn,omitempty"`
 	Portal                      string                    `json:"portal"`
 	WorkspaceRole               string                    `json:"workspaceRole,omitempty"`
 	RoleNameAr                  string                    `json:"roleNameAr,omitempty"`

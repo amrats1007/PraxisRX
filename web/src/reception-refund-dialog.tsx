@@ -75,6 +75,24 @@ export function ReceptionRefundDialog({
     render((value) => value + 1);
   };
   if (!allowed) return null;
+  const amountMessage = (input: HTMLInputElement) => {
+    const { validity } = input;
+    if (validity.valueMissing || validity.badInput)
+      return ar ? "أدخل مبلغ الاسترداد." : "Enter the refund amount.";
+    if (validity.rangeUnderflow)
+      return ar
+        ? "يجب أن يكون مبلغ الاسترداد أكبر من صفر."
+        : "The refund amount must be greater than zero.";
+    if (validity.rangeOverflow)
+      return ar
+        ? `يجب أن يكون مبلغ الاسترداد الجزئي أقل من المتاح للاسترداد (${money(available, lang)}). لاسترداد المبلغ كاملًا اختر «استرداد كلي».`
+        : `A partial refund must be less than the amount available to refund (${money(available, lang)}). To refund it all, choose "Full refund".`;
+    if (validity.stepMismatch)
+      return ar
+        ? "أدخل المبلغ بحد أقصى رقمين بعد العلامة العشرية."
+        : "Enter the amount with at most two decimal places.";
+    return "";
+  };
   const type = clinic.visitTypes?.find(
     (value: Row) => value.id === current?.visitType,
   );
@@ -146,6 +164,16 @@ export function ReceptionRefundDialog({
         <fieldset
           disabled={!unresolved && !recovery && !ready}
           className="reception-refund-form"
+          onInvalidCapture={(event) => {
+            const input = event.target;
+            if (input instanceof HTMLInputElement && input.name === "amount")
+              input.setCustomValidity(amountMessage(input));
+          }}
+          onInputCapture={(event) => {
+            const input = event.target;
+            if (input instanceof HTMLInputElement && input.name === "amount")
+              input.setCustomValidity("");
+          }}
         >
           <PreparationForm
             draftKey={key}
@@ -206,7 +234,8 @@ export function ReceptionRefundDialog({
                 label={ar ? "مبلغ الاسترداد بالجنيه" : "Refund amount (EGP)"}
                 type="number"
                 min={0.01}
-                max={ready ? available / 100 : undefined}
+                // Partial must stay below the available amount; the whole remainder is a full refund.
+                max={ready ? (available - 1) / 100 : undefined}
                 step="0.01"
                 required
               />

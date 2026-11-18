@@ -298,7 +298,11 @@ export function AppointmentsPanel({
     gender: ["النوع", "Gender"],
     phone: ["رقم الهاتف", "Phone number"],
     payment: ["طريقة الدفع", "Payment method"],
+    cancellation: ["وقت إلغاء الزيارة", "Visit cancellation time"],
   };
+  // The cancelled filter gives the cancellation time its own column instead
+  // of stacking it under the booking time.
+  const showCancellationColumn = filters.status === "cancelled";
   const visible = columns.filter(
     (column) =>
       labels[column] &&
@@ -315,6 +319,14 @@ export function AppointmentsPanel({
     )
   )
     visible.push("arrival");
+  if (showCancellationColumn && !visible.includes("cancellation")) {
+    const arrival = visible.indexOf("arrival");
+    visible.splice(
+      arrival < 0 ? visible.length : arrival + 1,
+      0,
+      "cancellation",
+    );
+  }
   const ledgerColumns =
     presentation === "ledger"
       ? [
@@ -481,10 +493,21 @@ export function AppointmentsPanel({
     ) : column === "arrival" ? (
       <span className="reception-time-badges">
         {bookingTimeBadge(row)}
-        {(row.operatingStatus || row.status) === "cancelled" && (
-          <ReceptionEventTimeBadge row={row} lang={lang} />
-        )}
+        {!showCancellationColumn &&
+          (row.operatingStatus || row.status) === "cancelled" && (
+            <ReceptionEventTimeBadge row={row} lang={lang} />
+          )}
       </span>
+    ) : column === "cancellation" ? (
+      (row.operatingStatus || row.status) === "cancelled" ? (
+        <ReceptionEventTimeBadge
+          row={row}
+          lang={lang}
+          eventType="cancellation"
+        />
+      ) : (
+        "—"
+      )
     ) : column === "status" ? (
       showBookingStatus(row) && (
         <ReceptionPill
@@ -824,7 +847,9 @@ export function AppointmentsPanel({
                             className={
                               column === "name"
                                 ? "reception-patient-cell"
-                                : ["slot", "arrival"].includes(column)
+                                : ["slot", "arrival", "cancellation"].includes(
+                                      column,
+                                    )
                                   ? "reception-time-cell"
                                   : column === "status"
                                     ? "reception-state-cell"

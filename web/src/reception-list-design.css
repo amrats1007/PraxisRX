@@ -707,6 +707,12 @@
   display: none;
 }
 
+/* The restore form's action row must not push its button below the row's
+   other actions. */
+.reception-desk .reception-visit-restore .form-actions {
+  padding-block: 0;
+}
+
 .reception-desk .reception-list-table .reception-row-identity {
   display: inline;
   min-width: 0;
@@ -845,6 +851,8 @@
     .reception-appointment-attendance [role="alert"]
   )
   > .reception-row-actions {
+  grid-area: auto;
+  grid-row: 4;
   grid-column: 1 / -1;
   justify-content: flex-start;
   padding-inline-start: 0;
@@ -1009,8 +1017,14 @@
   .reception-record {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The rank and row actions share the badge line so they align with the
+     row's other fields instead of centering across the name and notes. */
+  grid-template-areas:
+    ". primary ."
+    "rank strip actions"
+    ". notes .";
   align-items: center;
-  gap: 9px;
+  gap: 0 9px;
   min-width: 0;
   min-height: 53px;
 }
@@ -1019,6 +1033,53 @@
   .reception-list-table[data-presentation="compact"]
   .reception-record:not(:has(> .reception-rank)) {
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "primary ."
+    "strip actions"
+    "notes .";
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record
+  > .reception-record-content {
+  display: contents;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record
+  > .reception-rank {
+  grid-area: rank;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record-content
+  > .reception-row-primary {
+  grid-area: primary;
+  min-width: 0;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record-content
+  > .reception-badge-strip {
+  grid-area: strip;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record-content
+  > .reception-row-notes {
+  grid-area: notes;
+}
+
+.reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record
+  > .reception-row-actions {
+  grid-area: actions;
 }
 
 .reception-desk .reception-list-table .reception-record-content {
@@ -1173,14 +1234,6 @@
     min-height: 44px;
     height: 44px;
   }
-}
-
-.reception-desk
-  .reception-list-table[data-presentation="compact"]
-  .reception-row-actions {
-  align-self: stretch;
-  padding-inline-start: 8px;
-  border-inline-start: 1px solid var(--muted);
 }
 
 .reception-desk
@@ -1612,7 +1665,7 @@
   .reception-desk
     .reception-list-table[data-presentation="compact"]
     .reception-record {
-    gap: 7px;
+    column-gap: 7px;
   }
 }
 
@@ -1648,13 +1701,23 @@
     .reception-list-table[data-presentation="compact"]
     .reception-record {
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 8px;
+    grid-template-areas:
+      ". primary"
+      "rank strip"
+      ". notes"
+      "actions actions";
+    gap: 0 8px;
   }
 
   .reception-desk
     .reception-list-table[data-presentation="compact"]
     .reception-record:not(:has(> .reception-rank)) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "primary"
+      "strip"
+      "notes"
+      "actions";
   }
 
   .reception-desk
@@ -1688,12 +1751,10 @@
   .reception-desk
     .reception-list-table[data-presentation="compact"]
     .reception-row-actions {
-    grid-column: 1 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
     padding-block-start: 7px;
     padding-inline-start: 0;
-    border-inline-start: 0;
   }
 
   .reception-desk

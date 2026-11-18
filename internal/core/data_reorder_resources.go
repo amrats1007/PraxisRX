@@ -44,6 +44,15 @@ func DataReorderResources(ctx context.Context, tx *sql.Tx, action, resource stri
 	if action == "appointment.restore" {
 		return restoredBookingResources(ctx, tx, id)
 	}
+	if action == "visit.unarrive" {
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(appointment_id,'') FROM visits WHERE id=?`, resource).Scan(&id); err != nil {
+			return nil, resourceError(err)
+		}
+		if id == "" {
+			return nil, nil
+		}
+		return restoredBookingResources(ctx, tx, id)
+	}
 	if action != "appointment.book" && action != "appointment.update" && action != "appointment.reorder" {
 		return nil, nil
 	}

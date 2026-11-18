@@ -104,6 +104,10 @@ function replayEligible(path: string, method: string) {
     /^\/staff\/visits(?:\/[^/?]+\/(?:registration|payment-choice|carry-forward|room-entry|room-exit|queue(?:\/reorder)?|cancel|restore|observations))?$/.test(
       path,
     ) ||
+    // The server replays the stored refund receipt for the same idempotency key.
+    /^\/staff\/reception\/(?:visits|appointments)\/[^/?]+\/refunds$/.test(
+      path,
+    ) ||
     /^\/guardian\/booking-requests$/.test(path) ||
     /^\/(?:staff|guardian)\/booking-requests\/[^/?]+\/(?:approve|reject|cancel)$/.test(
       path,

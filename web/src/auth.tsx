@@ -315,7 +315,6 @@ export function PasswordChange({
   );
   return embedded ? form : <Card title={t("changePassword")}>{form}</Card>;
 }
-export { Setup } from "./clinic-setup";
 function policySelection(policies: Row[], preferred: string) {
   for (const language of [
     preferred,

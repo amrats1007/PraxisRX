@@ -23,6 +23,7 @@ import React, {
 } from "react";
 import { PageModuleLoading, PageModuleBoundary } from "./page-module-boundary";
 import { Toast } from "./toast";
+import { installValidationToasts } from "./validation-toast";
 import { useLive, Notifications } from "./live";
 import { createRoot } from "react-dom/client";
 import { SystemTooltips } from "./system-tooltips";
@@ -64,7 +65,7 @@ import {
   ApplicationBoundary,
   ApplicationScope,
 } from "./application-access";
-import { Login, PasswordChange, Setup, PolicyAcknowledgement } from "./auth";
+import { Login, PasswordChange, PolicyAcknowledgement } from "./auth";
 import {
   PageHeading,
   PageHeadingScope,
@@ -128,9 +129,15 @@ import "./empty-states.css";
 import "./scrollbars.css";
 import "./system-toggle.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
+import { useLineSeparators } from "./line-separators";
 import { projectApplicationActor } from "./permissions";
 
 // Declare at module scope so navigation preserves component identities and drafts.
+// First-run setup is shown once per installation, so it stays out of the
+// initial bundle that every sign-in and page load pays for.
+const Setup = lazyPage("clinic-setup", "Setup", () =>
+  import("./clinic-setup").then((m) => ({ default: m.Setup })),
+);
 const AccountProfile = lazyPage("account-profile", "AccountProfile", () =>
   import("./account-profile").then((m) => ({ default: m.AccountProfile })),
 );
@@ -208,6 +215,13 @@ const ReceptionGuardianPortal = lazyPage(
 const GuardianHome = lazyPage("guardian-home", "GuardianHome", () =>
   import("./guardian-home").then((m) => ({ default: m.GuardianHome })),
 );
+// The header shows the account name written in the interface language and
+// falls back to the other language only when that name is empty.
+function actorDisplayName(actor: Pick<Actor, "name" | "nameEn">, lang: string) {
+  const ar = actor.name?.trim() || "",
+    en = actor.nameEn?.trim() || "";
+  return lang === "ar" ? ar || en : en || ar;
+}
 function App() {
   const [pagePending, startPageTransition] = useTransition();
   const [lang, setLang] = useState<Lang>(() =>
@@ -462,6 +476,13 @@ function App() {
     localStorage.setItem("praxisrx-theme", dark ? "dark" : "light");
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
+  useEffect(
+    () =>
+      installValidationToasts((message) =>
+        setToast({ message, error: true }),
+      ),
+    [],
+  );
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 7000);
@@ -1125,7 +1146,9 @@ function App() {
             }}
           >
             <UserRound size={20} aria-hidden="true" />
-            <span className="system-account-name">{actor.name}</span>
+            <span className="system-account-name" dir="auto">
+              {actorDisplayName(actor, lang)}
+            </span>
           </button>
           <DraftRecovery
             actor={actor}
@@ -1185,13 +1208,15 @@ function App() {
                 <main className="public-main">
                   <State resource={{ loading, error, reload: boot }}>
                     {setup ? (
-                      <Setup
-                        development={development}
-                        onDone={async (result) => {
-                          acceptAuth(result);
-                          await boot();
-                        }}
-                      />
+                      <PageModuleBoundary resetKey="setup">
+                        <Setup
+                          development={development}
+                          onDone={async (result) => {
+                            acceptAuth(result);
+                            await boot();
+                          }}
+                        />
+                      </PageModuleBoundary>
                     ) : portal === "guardian" &&
                       clinic.guardianPortalEnabled !== true ? (
                       <GuardianPortalUnavailable />
@@ -1402,7 +1427,11 @@ function App() {
                               onUpdated={(saved) =>
                                 setActor((current) =>
                                   current && current.id === saved.id
-                                    ? { ...current, name: saved.nameAr }
+                                    ? {
+                                        ...current,
+                                        name: saved.nameAr,
+                                        nameEn: saved.nameEn || "",
+                                      }
                                     : current,
                                 )
                               }
@@ -1433,7 +1462,11 @@ function App() {
                               onProfileUpdated={(saved) =>
                                 setActor((current) =>
                                   current && current.id === saved.id
-                                    ? { ...current, name: saved.nameAr }
+                                    ? {
+                                        ...current,
+                                        name: saved.nameAr,
+                                        nameEn: saved.nameEn || "",
+                                      }
                                     : current,
                                 )
                               }
@@ -1616,6 +1649,8 @@ function Attribution({
   const { lang, t, actor } = React.useContext(AppContext);
   const staffWorkspace = actor?.portal === "staff";
   const [selected, setSelected] = useState<string | null>(null);
+  const footerSystem = React.useRef<HTMLDivElement>(null);
+  useLineSeparators(footerSystem, lang);
   const policies = useResource<Row[]>(
     !staffWorkspace && selected ? "/public/policies" : null,
   );
@@ -1634,7 +1669,7 @@ function Attribution({
       data-staff={staffWorkspace || undefined}
     >
       <div className="footer-overview">
-        <div className="footer-system">
+        <div className="footer-system" ref={footerSystem}>
           <div className="brand footer-brand" dir="ltr">
             <SystemBrand dark={dark} />
           </div>
@@ -1643,12 +1678,12 @@ function Attribution({
               ? "رعاية منظّمة، وسجل آمن."
               : "Organized care, a secure record."}
           </p>
-          <div className="footer-metadata">
+          <div className="footer-metadata" data-line-separator="">
             <bdi className="footer-release" dir={lang === "ar" ? "rtl" : "ltr"}>
               {lang === "ar" ? "إصدار" : "Version"}{" "}
               <bdi dir="ltr">{systemVersion}</bdi>
             </bdi>
-            <span>
+            <span data-line-separator="">
               {lang === "ar"
                 ? "توقيت القاهرة · الجنيه المصري"
                 : "Cairo time · EGP"}

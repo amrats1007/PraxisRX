@@ -440,6 +440,11 @@ func CommandDataResources(ctx context.Context, tx *sql.Tx, actor Actor, action, 
 		if err := queryIDs("SELECT id FROM charges WHERE visit_id=?", "charges", "charge", resource); err != nil {
 			return nil, err
 		}
+	case action == "visit.unarrive":
+		visit(resource)
+		if err := queryIDs("SELECT appointment_id FROM visits WHERE id=? AND appointment_id IS NOT NULL", "appointments", "appointment", resource); err != nil {
+			return nil, err
+		}
 	case action == "visit.queue":
 		visit(resource)
 	case strings.HasPrefix(action, "visit.") && action != "visit.preferences":

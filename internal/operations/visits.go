@@ -50,6 +50,7 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "POST", "staff/visits/{id}/registration", "queue.manage|visits.manage", s.registration)
 	s.route(m, mw, "POST", "staff/visits/{id}/carry-forward", "queue.manage|visits.manage", s.carryForward)
 	s.route(m, mw, "POST", "staff/visits/{id}/restore", "queue.manage|visits.manage", s.restoreVisit)
+	s.route(m, mw, "POST", "staff/visits/{id}/unarrive", "queue.manage|visits.manage", s.unarriveVisit)
 	s.route(m, mw, "GET", "staff/reception/visits/{id}/preparation", preparationPermission, s.preparation)
 
 	s.route(m, mw, "GET", "staff/visits", "patients.read|clinical.read|visits.read", s.visitList)

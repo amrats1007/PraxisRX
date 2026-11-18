@@ -43,7 +43,7 @@ func (s *Service) command(w http.ResponseWriter, r *http.Request, action, resour
 		switch action {
 		case "visit.arrive":
 			ctx = receptionCommandAuthority(ctx, a, "visits.create")
-		case "visit.cancel":
+		case "visit.cancel", "visit.unarrive":
 			ctx = receptionCommandAuthority(ctx, a, "visits.delete")
 		case "visit.queue", "visit.carry_forward", "visit.restore":
 			ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")

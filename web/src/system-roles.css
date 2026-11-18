@@ -420,26 +420,11 @@
 .system-role-shared-permissions {
   margin: 0;
 }
-.system-role-application-list {
-  display: grid;
-  gap: var(--space-3, 0.75rem);
-  padding: var(--space-4, 1rem);
-  background: var(--bg);
-}
-.system-role-application {
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 10px);
-  overflow: hidden;
-  background: var(--surface);
-}
-.system-role-application-disclosure,
 .system-role-workspace-disclosure {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.system-role-application-disclosure > summary,
 .system-role-workspace-disclosure > summary {
   display: flex;
   align-items: center;
@@ -453,55 +438,28 @@
   cursor: pointer;
   list-style: none;
 }
-.system-role-application-disclosure > summary::-webkit-details-marker,
 .system-role-workspace-disclosure > summary::-webkit-details-marker {
   display: none;
 }
-.system-role-application-disclosure > summary::marker,
 .system-role-workspace-disclosure > summary::marker {
   content: "";
 }
-.system-role-application-disclosure > summary:focus-visible,
 .system-role-workspace-disclosure > summary:focus-visible {
   outline: 2px solid var(--admin-accent, var(--teal));
   outline-offset: -4px;
 }
-.system-role-application-disclosure > summary h5,
 .system-role-workspace-disclosure > summary h4 {
   min-width: 0;
   margin: 0;
   font-size: inherit;
   overflow-wrap: anywhere;
 }
-.system-role-application-chevron,
 .system-role-workspace-chevron {
   flex-shrink: 0;
 }
-.system-role-application-disclosure > summary h5 {
-  flex: 1;
-}
-.system-role-application-state {
-  flex-shrink: 0;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 10px);
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-weight: 400;
-  white-space: nowrap;
-}
-.system-role-application-state[data-enabled="true"] {
-  color: var(--admin-accent, var(--teal));
-  background: var(--admin-soft, var(--teal-soft));
-  border-color: transparent;
-}
-.system-role-application-disclosure[open] > summary,
 .system-role-workspace-disclosure[open] > summary {
   border-block-end: 1px solid var(--border);
 }
-.system-role-application-disclosure[open]
-  > summary
-  .system-role-application-chevron,
 .system-role-workspace-disclosure[open]
   > summary
   .system-role-workspace-chevron {
@@ -652,21 +610,6 @@
   .system-role-workspace-icon {
     width: 34px;
     height: 34px;
-  }
-  .system-role-application-list {
-    padding: var(--space-2, 0.5rem);
-  }
-  .system-role-application-disclosure > summary {
-    flex-wrap: wrap;
-    gap: var(--space-2, 0.5rem);
-    padding-inline: var(--space-3, 0.75rem);
-  }
-  .system-role-application-state {
-    margin-inline-start: 28px;
-    order: 4;
-  }
-  .system-role-application-disclosure > summary h5 {
-    flex-basis: calc(100% - 70px);
   }
 }
 @media (max-width: 480px) {
