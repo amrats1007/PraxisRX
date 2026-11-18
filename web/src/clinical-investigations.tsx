@@ -73,7 +73,18 @@ export function ClinicalInvestigations({
       (order.status !== "cancelled" || activeRequests.has(order.id)),
   );
   const previousOrders = previousVisitTestOrders(orders.data || [], visitId);
-  const visitGroups = groupTestOrdersByVisit(previousOrders, visits);
+  // Results already recorded for this visit's orders (e.g. by reception) are
+  // listed with the ordered-test results, above earlier visits.
+  const currentResults = (orders.data || []).filter(
+    (order) =>
+      visitId &&
+      field(order, "visitId") === visitId &&
+      order.status === "resulted",
+  );
+  const visitGroups = groupTestOrdersByVisit(
+    [...currentResults, ...previousOrders],
+    visits,
+  );
   return (
     <div className="clinical-investigations">
       <TestRequestForm patientId={patientId} visitId={visitId} newTitle />
@@ -129,8 +140,8 @@ export function ClinicalInvestigations({
               <h3>{ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results"}</h3>
               <p>
                 {ar
-                  ? "الفحوصات المطلوبة من زيارات سابقة ونتائجها."
-                  : "Test orders and results from previous visits."}
+                  ? "نتائج فحوصات هذه الزيارة المسجلة، والفحوصات المطلوبة من زيارات سابقة ونتائجها."
+                  : "Recorded results for this visit's tests, and test orders and results from previous visits."}
               </p>
             </div>
           </div>
@@ -156,7 +167,9 @@ export function ClinicalInvestigations({
           {visitGroups.map((group) => (
             <div key={group.visitId} data-result-visit-id={group.visitId}>
               <ResultHistoryCard
-                title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate, lang)}
+                title={
+                  (ar ? "زيارة " : "Visit ") + fileDate(group.visitDate, lang)
+                }
                 compact
                 visitSymbol={ar ? "<" : ">"}
                 headingActions={<VisitTestResultCounts orders={group.orders} />}

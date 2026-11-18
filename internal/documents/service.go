@@ -165,6 +165,19 @@ func (s *Service) saveTemplate(w http.ResponseWriter, r *http.Request, clone boo
 				p.Body.FamilyID = old.ID
 			}
 			p.Body.SourceTemplateID = old.ID
+			if old.Status == "draft" {
+				// A draft is still being prepared: save the edit in place
+				// instead of opening another draft revision.
+				p.Body.SourceTemplateID = old.Body.SourceTemplateID
+				if core.JSON(p.Body) != core.JSON(old.Body) {
+					// The physical print test no longer describes the edited layout.
+					old.TestedAt, old.TestedBy, old.TestReason = nil, nil, ""
+				}
+				old.Name, old.Body = p.Name, p.Body
+				old.Version++
+				_, err = tx.ExecContext(r.Context(), "UPDATE print_templates SET name=?,body=?,tested_at=?,tested_by=?,test_reason=?,version=? WHERE id=?", old.Name, core.JSON(old.Body), old.TestedAt, old.TestedBy, old.TestReason, old.Version, old.ID)
+				return old, err
+			}
 			if err = tx.QueryRowContext(r.Context(), `SELECT COALESCE(MAX(revision),0)+1 FROM print_templates
 WHERE COALESCE(CASE WHEN json_valid(body) THEN NULLIF(json_extract(body,'$.familyId'),'') END,id)=?`, p.Body.FamilyID).Scan(&revision); err != nil {
 				return nil, err

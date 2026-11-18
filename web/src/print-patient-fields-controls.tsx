@@ -11,6 +11,7 @@ export const prescriptionPatientFieldKeys = [
   "patientFileNumber",
   "patientName",
   "printDate",
+  "patientAge",
   "patientWeight",
 ] as const;
 type PatientFieldKey = (typeof prescriptionPatientFieldKeys)[number];
@@ -19,6 +20,7 @@ const names: Record<PatientFieldKey, [string, string]> = {
   patientFileNumber: ["رقم الملف", "File number"],
   patientName: ["الاسم", "Name"],
   printDate: ["تاريخ الطباعة", "Print date"],
+  patientAge: ["السن", "Age"],
   patientWeight: ["الوزن", "Weight"],
 };
 
@@ -69,6 +71,7 @@ export function samplePatientFieldValues(layout: Row, ar: boolean): Row {
     patientFileNumber: "1024",
     patientName: ar ? "اسم المريض التجريبي" : "Sample patient",
     printDate: date,
+    patientAge: ar ? "سنتان و3 أشهر" : "2 years 3 months",
     patientWeight: ar ? "12.5 كجم" : "12.5 kg",
   };
   return Object.fromEntries(
@@ -144,15 +147,19 @@ export function PrintPatientFieldsControls({
   );
   return (
     <section className="print-format-section print-patient-fields">
-      <h3>
-        <IdCard size={19} aria-hidden="true" />
-        {ar ? "بيانات المريض على الروشتة" : "Patient details on the prescription"}
-      </h3>
-      <p className="muted">
+      <header className="print-format-section-head">
+        <h3>
+          <IdCard size={19} aria-hidden="true" />
+          {ar
+            ? "بيانات المريض على الروشتة"
+            : "Patient details on the prescription"}
+        </h3>
+        <p className="muted">
         {ar
           ? "حدد البيانات التي تُطبع ومكان كل منها بالمليمتر من أعلى ويسار الورقة. البيانات أعلى بداية الأدوية لا يجب أن تتقاطع معها، والبيانات أسفلها تقلل المساحة المتاحة للأدوية."
           : "Choose which details print and where, in millimetres from the paper's top-left corner. Details above the medicine start must not cross it; details below it reduce the space for medicines."}
-      </p>
+        </p>
+      </header>
       {prescriptionPatientFieldKeys.map((key) => {
         const field = fieldFor(key);
         const [nameAr, nameEn] = names[key];

@@ -553,6 +553,125 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
       : canDay
         ? "queue"
         : "appointments";
+  const searchRow =
+    c.registryCreate || (c.registryRead && (c.visitCreate || c.bookingCreate));
+  const displayOptions = (
+    <details
+      className="reception-display-options"
+      open={!compactDisplayOptions || displayOptionsOpen}
+      onToggle={(event) => {
+        if (compactDisplayOptions)
+          setDisplayOptionsOpen(event.currentTarget.open);
+      }}
+    >
+      <summary>{ar ? "خيارات العرض" : "Display options"}</summary>
+      <div className="reception-layout-tools">
+        {canDay && c.booking && (
+          <div
+            className="reception-view-buttons"
+            aria-label={ar ? "عرض المكتب" : "Desk view"}
+          >
+            {(
+              [
+                ["both", "الانتظار والحجز", "Both lists", PanelsTopLeft],
+                ["queue", "الانتظار", "Queue only", ClipboardList],
+                ["appointments", "الحجز", "Bookings only", CalendarDays],
+              ] as const
+            ).map(([value, arabic, english, Icon]) => (
+              <button
+                key={value}
+                aria-pressed={
+                  value === "both"
+                    ? ["split", "stacked"].includes(layout)
+                    : layout === value
+                }
+                onClick={() =>
+                  change({
+                    layout: value === "both" ? lastBothLayout.current : value,
+                  })
+                }
+              >
+                <Icon size={16} aria-hidden="true" />
+                {ar ? arabic : english}
+              </button>
+            ))}
+          </div>
+        )}
+        {canDay && c.booking && (
+          <div
+            className="reception-view-buttons reception-arrangement-buttons"
+            role="group"
+            aria-label={ar ? "ترتيب القائمتين" : "List arrangement"}
+          >
+            {(
+              [
+                ["split", "أفقي", "Horizontal", Columns2],
+                ["stacked", "رأسي", "Vertical", Rows2],
+              ] as const
+            ).map(([value, arabic, english, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={lastBothLayout.current === value}
+                disabled={layoutSaving || receptionAccessPending}
+                onClick={() => void arrange(value)}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {ar ? arabic : english}
+              </button>
+            ))}
+          </div>
+        )}
+        {layoutSaveError && (
+          <span className="reception-arrangement-retry">
+            <button
+              type="button"
+              disabled={layoutSaving || receptionAccessPending}
+              onClick={() => void arrange(lastBothLayout.current)}
+            >
+              {ar ? "إعادة المحاولة" : "Retry"}
+            </button>
+          </span>
+        )}
+        {prefs.views.map((view) => (
+          <span className="reception-saved-view" key={view.id}>
+            <button
+              onClick={() => {
+                setMobileTab(view.panel);
+                {
+                  const safe =
+                    view.panel === "queue"
+                      ? safeQueueFilters(view.filters)
+                      : safeFilters(view.filters);
+                  (view.panel === "queue" ? setFilters : setAppointmentFilters)(
+                    {
+                      ...safe,
+                      search: "",
+                      sort: view.sort,
+                    },
+                  );
+                }
+                change({ layout: view.panel });
+              }}
+            >
+              {view.name}
+            </button>
+            <button
+              data-action="delete"
+              aria-label={(ar ? "حذف العرض " : "Delete view ") + view.name}
+              onClick={() =>
+                change({
+                  views: prefs.views.filter((item) => item.id !== view.id),
+                })
+              }
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </span>
+        ))}
+      </div>
+    </details>
+  );
   if (preferencesLoading)
     return <State resource={{ ...preferences, loading: true }}>{null}</State>;
   return (
@@ -574,8 +693,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
         } as CSSProperties
       }
     >
-      {(c.registryCreate ||
-        (c.registryRead && (c.visitCreate || c.bookingCreate))) && (
+      {searchRow && (
         <section className="reception-patient-search">
           {c.registryRead && (c.visitCreate || c.bookingCreate) && (
             <PatientSearch
@@ -606,6 +724,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
               }
             />
           )}
+          {displayOptions}
           {c.registryCreate && (
             <div className="reception-heading-actions">
               <button
@@ -626,121 +745,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
           )}
         </section>
       )}
-      <details
-        className="reception-display-options"
-        open={!compactDisplayOptions || displayOptionsOpen}
-        onToggle={(event) => {
-          if (compactDisplayOptions)
-            setDisplayOptionsOpen(event.currentTarget.open);
-        }}
-      >
-        <summary>{ar ? "خيارات العرض" : "Display options"}</summary>
-        <div className="reception-layout-tools">
-          {canDay && c.booking && (
-            <div
-              className="reception-view-buttons"
-              aria-label={ar ? "عرض المكتب" : "Desk view"}
-            >
-              {(
-                [
-                  ["both", "الانتظار والحجز", "Both lists", PanelsTopLeft],
-                  ["queue", "الانتظار فقط", "Queue only", ClipboardList],
-                  ["appointments", "الحجز فقط", "Bookings only", CalendarDays],
-                ] as const
-              ).map(([value, arabic, english, Icon]) => (
-                <button
-                  key={value}
-                  aria-pressed={
-                    value === "both"
-                      ? ["split", "stacked"].includes(layout)
-                      : layout === value
-                  }
-                  onClick={() =>
-                    change({
-                      layout: value === "both" ? lastBothLayout.current : value,
-                    })
-                  }
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  {ar ? arabic : english}
-                </button>
-              ))}
-            </div>
-          )}
-          {canDay && c.booking && (
-            <div
-              className="reception-view-buttons reception-arrangement-buttons"
-              role="group"
-              aria-label={ar ? "ترتيب القائمتين" : "List arrangement"}
-            >
-              {(
-                [
-                  ["split", "أفقي", "Horizontal", Columns2],
-                  ["stacked", "رأسي", "Vertical", Rows2],
-                ] as const
-              ).map(([value, arabic, english, Icon]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={lastBothLayout.current === value}
-                  disabled={layoutSaving || receptionAccessPending}
-                  onClick={() => void arrange(value)}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  {ar ? arabic : english}
-                </button>
-              ))}
-            </div>
-          )}
-          {layoutSaveError && (
-            <span className="reception-arrangement-retry">
-              <button
-                type="button"
-                disabled={layoutSaving || receptionAccessPending}
-                onClick={() => void arrange(lastBothLayout.current)}
-              >
-                {ar ? "إعادة المحاولة" : "Retry"}
-              </button>
-            </span>
-          )}
-          {prefs.views.map((view) => (
-            <span className="reception-saved-view" key={view.id}>
-              <button
-                onClick={() => {
-                  setMobileTab(view.panel);
-                  {
-                    const safe =
-                      view.panel === "queue"
-                        ? safeQueueFilters(view.filters)
-                        : safeFilters(view.filters);
-                    (view.panel === "queue"
-                      ? setFilters
-                      : setAppointmentFilters)({
-                      ...safe,
-                      search: "",
-                      sort: view.sort,
-                    });
-                  }
-                  change({ layout: view.panel });
-                }}
-              >
-                {view.name}
-              </button>
-              <button
-                data-action="delete"
-                aria-label={(ar ? "حذف العرض " : "Delete view ") + view.name}
-                onClick={() =>
-                  change({
-                    views: prefs.views.filter((item) => item.id !== view.id),
-                  })
-                }
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-        </div>
-      </details>
+      {!searchRow && displayOptions}
       <div
         className="reception-mobile-tabs"
         role="tablist"
@@ -800,7 +805,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 onStatusChange={(status) => setFilter("status", status)}
               />
               <div className="reception-panel-header-actions">
-                {layout === "stacked" && (
+                {layout !== "split" && (
                   <div
                     className="reception-table-navigation-slot"
                     ref={setQueueTableNavigation}
@@ -946,7 +951,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 {day.data && (
                   <QueuePanel
                     tableNavigationTarget={
-                      layout === "stacked" ? queueTableNavigation : undefined
+                      layout !== "split" ? queueTableNavigation : undefined
                     }
                     clinic={clinic}
                     day={day.data}
@@ -1087,7 +1092,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 </div>
               </div>
               <div className="reception-panel-header-actions">
-                {layout === "stacked" && (
+                {layout !== "split" && (
                   <div
                     className="reception-table-navigation-slot"
                     ref={setBookingTableNavigation}
@@ -1153,7 +1158,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 density={prefs.density}
                 presentation={layout === "split" ? "compact" : "ledger"}
                 tableNavigationTarget={
-                  layout === "stacked" ? bookingTableNavigation : undefined
+                  layout !== "split" ? bookingTableNavigation : undefined
                 }
               />
             </div>

@@ -4,7 +4,7 @@ import {
   syncNumericDates,
 } from "./numeric-date-input";
 import { settingsFormSnapshot } from "./unsaved-settings";
-import { operationErrorMessage } from "./operation-errors";
+import { operationErrorMessage, ToastOnlyError } from "./operation-errors";
 import { RequiredMark } from "./required-mark";
 import { notifyOperationError } from "./operation-errors";
 import { ActionButton, type SystemAction } from "./action-button";
@@ -983,6 +983,10 @@ export function CommandForm({
       edit.end();
       changed();
     } catch (e) {
+      if (e instanceof ToastOnlyError) {
+        notifyOperationError(notify, e);
+        return;
+      }
       setSubmitError(operationErrorMessage(e));
       setSubmitErrorFields(errorFields?.(e) || []);
       if (errorMode !== "inline") {

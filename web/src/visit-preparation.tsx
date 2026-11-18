@@ -144,7 +144,9 @@ export function VisitPreparation({
             ? "reception-visit-edit-dialog"
             : entryOnly
               ? "reception-room-entry-dialog"
-              : undefined
+              : focus === "results"
+                ? "reception-results-dialog"
+                : undefined
       }
       title={titles[focus][ar ? 0 : 1]}
       subtitle={

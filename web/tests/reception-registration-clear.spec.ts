@@ -209,7 +209,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
   await expect(clear).toBeVisible();
   await identity(dialog);
   await dialog.getByLabel("Date of birth", { exact: true }).fill("2023-05-01");
-  await dialog.getByLabel("Gender", { exact: true }).selectOption("female");
+  await dialog.locator(`input[name="gender"][value="female"]`).check();
   await dialog
     .locator(".registration-contact-details input")
     .first()
@@ -472,7 +472,7 @@ test("a resolved rejection allows Clear but a confirmed patient with a rejected 
   await f.open("combined");
   await identity(dialog, created.name);
   await dialog.getByLabel("Date of birth", { exact: true }).fill("2023-05-01");
-  await dialog.getByLabel("Gender", { exact: true }).selectOption("female");
+  await dialog.locator(`input[name="gender"][value="female"]`).check();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Synthetic rejected visit",

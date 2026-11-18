@@ -128,14 +128,29 @@ async function requestsFixture(
           portal: "staff",
           workspaceRole: "assistant",
           permissions,
-          ...(review ? {
-            applicationScopesConfigured: true,
-            applicationLevels: { patients: 1, guardians: 1, appointments: 3, visits: 0, intake: 0 },
-            applicationScopes: {
-              "reception/booking-requests": { patients: 1, appointments: 3 },
-              "reception/guardian-portal": { patients: 1, guardians: 1, appointments: 3 },
-            },
-          } : {}),
+          ...(review
+            ? {
+                applicationScopesConfigured: true,
+                applicationLevels: {
+                  patients: 1,
+                  guardians: 1,
+                  appointments: 3,
+                  visits: 0,
+                  intake: 0,
+                },
+                applicationScopes: {
+                  "reception/booking-requests": {
+                    patients: 1,
+                    appointments: 3,
+                  },
+                  "reception/guardian-portal": {
+                    patients: 1,
+                    guardians: 1,
+                    appointments: 3,
+                  },
+                },
+              }
+            : {}),
           mustChangePassword: false,
         },
         csrf: "fixture",
@@ -284,7 +299,9 @@ for (const lang of ["ar", "en"])
       "**/api/v1/staff/booking-requests/guardian-request/approve",
       (route) => {
         approvals.push(route.request().postDataJSON());
-        approvalScopes.push(route.request().headers()["x-praxisrx-application"]);
+        approvalScopes.push(
+          route.request().headers()["x-praxisrx-application"],
+        );
         approved = true;
         return route.fulfill({
           json: {
@@ -313,23 +330,37 @@ for (const lang of ["ar", "en"])
     expect(
       f.requests.some((path) => path.includes("includeGuardian=true")),
     ).toBe(false);
-    await expect(page.getByRole("combobox", { name: ar ? "المصدر" : "Source", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("combobox", {
+        name: ar ? "المصدر" : "Source",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     expect(
       f.requests.some((path) => path.includes("source=doctor_followup")),
     ).toBe(true);
     await page.goto("/staff/guardian-portal");
-    await page.getByRole("tab", { name: ar ? "طلبات الحجز" : "Booking requests", exact: true }).click();
+    await page
+      .getByRole("tab", {
+        name: ar ? "طلبات الحجز" : "Booking requests",
+        exact: true,
+      })
+      .click();
     await expect(rows).toHaveCount(1);
     await expect(rows.locator(".reception-request-source")).toHaveText(
       ar ? "بوابة ولي الأمر" : "Guardian portal",
     );
-    expect(f.requests.some((path) => path.includes("includeGuardian=true") && path.includes("source=guardian_portal"))).toBe(true);
+    expect(
+      f.requests.some(
+        (path) =>
+          path.includes("includeGuardian=true") &&
+          path.includes("source=guardian_portal"),
+      ),
+    ).toBe(true);
     await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
     for (const width of [1440, 1200, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
-      await expect(
-        rows.locator(".reception-request-source"),
-      ).toBeVisible();
+      await expect(rows.locator(".reception-request-source")).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -450,23 +481,45 @@ for (const lang of ["ar", "en"])
   });
 
 for (const lang of ["ar", "en"])
-  test(`${lang} an undated follow-up requires choosing a booking date`, async ({ page }) => {
+  test(`${lang} an undated follow-up requires choosing a booking date`, async ({
+    page,
+  }) => {
     const ar = lang === "ar";
     const f = await requestsFixture(page, lang);
     f.setRows([{ ...f.followup, requestedDate: "" }]);
-    await page.getByRole("button", { name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
+        exact: true,
+      })
+      .click();
     const row = page.locator(".reception-followup-request");
-    await expect(row.locator(".reception-request-date dd")).toHaveText(ar ? "غير محدد" : "Not specified");
-    await row.getByRole("button", { name: ar ? "استكمال الحجز" : "Complete booking", exact: true }).click();
+    await expect(row.locator(".reception-request-date dd")).toHaveText(
+      ar ? "غير محدد" : "Not specified",
+    );
+    await row
+      .getByRole("button", {
+        name: ar ? "استكمال الحجز" : "Complete booking",
+        exact: true,
+      })
+      .click();
     const dialog = page.getByRole("dialog");
     const date = dialog.getByLabel(ar ? "التاريخ" : "Date", { exact: true });
     await expect(date).toHaveValue("");
-    await expect(dialog.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })).toBeDisabled();
+    await expect(
+      dialog.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
+    ).toBeDisabled();
     await date.fill("2026-10-25");
-    await dialog.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
     await expect(dialog).toHaveCount(0);
-    expect(f.writes.find(write => write.path === "/staff/appointments")?.body).toMatchObject({
-      day: "2026-10-25", followupRecordId: f.followup.id, followupRecordVersion: f.followup.recordVersion,
+    expect(
+      f.writes.find((write) => write.path === "/staff/appointments")?.body,
+    ).toMatchObject({
+      day: "2026-10-25",
+      followupRecordId: f.followup.id,
+      followupRecordVersion: f.followup.recordVersion,
     });
   });
 
@@ -475,7 +528,9 @@ test("a failed follow-up booking keeps the patient and chosen booking fields", a
 }) => {
   const f = await requestsFixture(page);
   f.fail(true);
-  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
+  await page
+    .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "استكمال الحجز", exact: true })
     .click();
@@ -495,7 +550,9 @@ test("read-only reception can inspect requests without booking or clinical acces
   page,
 }) => {
   const f = await requestsFixture(page, "ar", false);
-  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
+  await page
+    .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
+    .click();
   await expect(page.locator(".reception-followup-request")).toContainText(
     "نور أحمد",
   );
@@ -510,7 +567,9 @@ test("saved follow-up changes refresh reception immediately without clinical rec
   page,
 }) => {
   const f = await requestsFixture(page);
-  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
+  await page
+    .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
+    .click();
   await expect(page.locator(".reception-followup-request")).toContainText(
     "نور أحمد",
   );
@@ -544,7 +603,9 @@ test("request filtering and pagination preserve the full list across pages", asy
       patientNumber: String(i + 1),
     })),
   );
-  await page.getByRole("button", { name: "طلبات حجز المتابعة", exact: true }).click();
+  await page
+    .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
+    .click();
   await expect(page.locator(".reception-followup-request")).toHaveCount(25);
   await expect(
     page.getByRole("button", { name: "الصفحة التالية", exact: true }),

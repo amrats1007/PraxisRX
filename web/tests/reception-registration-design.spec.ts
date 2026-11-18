@@ -243,10 +243,10 @@ for (const viewport of [
         await expect(female).not.toBeChecked();
       } else {
         await expect(visitType).toBeVisible();
-        await fields.locator('select[name="gender"]').selectOption("female");
-        await expect(fields.locator('select[name="gender"]')).toHaveValue(
-          "female",
-        );
+        await fields.locator(`input[name="gender"][value="female"]`).check();
+        await expect(
+          fields.locator('input[name="gender"][value="female"]'),
+        ).toBeChecked();
         await dialog.locator(".registration-intake-details > summary").click();
         const complaint = dialog.getByLabel("الشكوى الرئيسية", { exact: true });
         const text =
@@ -648,7 +648,7 @@ test("compact age booking retains patient age and family contact payloads", asyn
     .getByRole("spinbutton", { name: "Months", exact: true })
     .fill("4");
   await fields.getByRole("spinbutton", { name: "Days", exact: true }).fill("5");
-  await fields.locator('select[name="gender"]').selectOption("female");
+  await fields.locator(`input[name="gender"][value="female"]`).check();
   await fields.locator('input[name="phone"]').fill("01033333333");
   const contacts = fields.locator(".registration-contact-details");
   await expect(contacts).toHaveAttribute("open", "");

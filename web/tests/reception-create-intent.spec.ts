@@ -225,7 +225,7 @@ async function fillIdentity(dialog: Locator, name: string, phone: string) {
   await dialog.locator('[name="name"]').fill(name);
   await dialog.locator('[name="dob"]').fill("2023-02-15");
   await dialog.locator('[name="phone"]').fill(phone);
-  await dialog.locator('[name="gender"]').selectOption("female");
+  await dialog.locator(`input[name="gender"][value="female"]`).check();
 }
 
 async function newChildFromSearch(page: Page, name: string) {

@@ -554,6 +554,11 @@ test("removing an incomplete optional service allows setup to complete", async (
     .getByRole("button", { name: "إضافة خدمة", exact: true })
     .click();
   const row = section.getByRole("group");
+  const rowBox = (await row.boundingBox())!;
+  const addBox = (await section
+    .getByRole("button", { name: "إضافة خدمة", exact: true })
+    .boundingBox())!;
+  expect(addBox.y).toBeGreaterThanOrEqual(rowBox.y + rowBox.height);
   await row.locator('input[type="text"]').first().fill("فحص الطفل");
   await page.locator('button[type="submit"]').click();
   expect(calls).toHaveLength(0);

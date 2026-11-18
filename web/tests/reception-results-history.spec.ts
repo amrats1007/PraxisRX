@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} visit result capture lists only orders from earlier visits`, async ({
+  test(`${lang} visit result capture lists this visit's orders with earlier pending orders`, async ({
     page,
   }) => {
     const f = await resultsFixture(page);
@@ -32,6 +32,13 @@ for (const lang of ["ar", "en"] as const)
         status: "resulted",
         result: JSON.stringify({ text: "Current result text" }),
       },
+      {
+        ...f.orders[0],
+        id: "current-cancelled",
+        visitId: "visit-a",
+        name: "Current cancelled test",
+        status: "cancelled",
+      },
     );
     await page.evaluate((language) => {
       (window as any).preparationLanguage(language);
@@ -40,17 +47,33 @@ for (const lang of ["ar", "en"] as const)
     const doctor = page.getByRole("tab", {
       name: lang === "ar" ? /فحوصات الطبيب/ : /Doctor-ordered tests/,
     });
-    await expect(doctor.locator(".visit-results-count")).toHaveText("2");
-    await page.locator('[data-result-visit-id="older-visit"] summary').click();
-    for (const name of ["Previous CBC", "Older visit glucose"])
+    await expect(doctor.locator(".visit-results-count")).toHaveText("4");
+    const groups = page.locator("[data-result-visit-id]");
+    await expect(groups.first()).toHaveAttribute(
+      "data-result-visit-id",
+      "visit-a",
+    );
+    const open = async (visitId: string) => {
+      const details = page
+        .locator(`[data-result-visit-id="${visitId}"] .visit-result-details`)
+        .first();
+      if (
+        !(await details.evaluate((node) => (node as HTMLDetailsElement).open))
+      )
+        await details.locator("> summary").click();
+    };
+    for (const visitId of ["visit-a", "previous-visit", "older-visit"])
+      await open(visitId);
+    for (const name of [
+      "Previous CBC",
+      "Older visit glucose",
+      "Current pending test",
+      "Current saved test",
+    ])
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
-    for (const name of [
-      "Current pending test",
-      "Current saved test",
-      "Unlinked glucose",
-    ])
+    for (const name of ["Current cancelled test", "Unlinked glucose"])
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toHaveCount(0);
@@ -60,12 +83,16 @@ for (const lang of ["ar", "en"] as const)
       ...f.orders.filter((order) => order.visitId === "visit-a"),
     );
     await page.evaluate(() => (window as any).preparationRefresh());
+    await expect(doctor.locator(".visit-results-count")).toHaveText("2");
+    await expect(groups).toHaveCount(1);
+    f.orders.splice(0, f.orders.length);
+    await page.evaluate(() => (window as any).preparationRefresh());
     await expect(doctor.locator(".visit-results-count")).toHaveText("0");
     await expect(
       page.getByText(
         lang === "ar"
-          ? "لا توجد فحوصات بانتظار تسجيل النتيجة من زيارات سابقة."
-          : "No tests from previous visits are awaiting results.",
+          ? "لا توجد فحوصات مطلوبة في هذه الزيارة أو بانتظار النتيجة من زيارات سابقة."
+          : "No tests were ordered in this visit or are awaiting results from earlier visits.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -296,6 +323,20 @@ async function resultsFixture(
         key: req.headers()["idempotency-key"],
       });
       if (uploadFailures-- > 0) return route.abort("failed");
+      // Like the server, a report uploaded to an order marks it resulted
+      // without changing its result text.
+      const upload = writes.at(-1)!.body;
+      const uploadedOrder = orders.find((x) =>
+        upload.includes('name="testOrderId"' + "\r\n\r\n" + x.id + "\r\n"),
+      );
+      if (uploadedOrder && uploadedOrder.status === "ordered")
+        Object.assign(uploadedOrder, {
+          status: "resulted",
+          resultVisitId: /name="resultVisitId"\r\n\r\n([^\r]+)/.exec(
+            upload,
+          )?.[1],
+          version: uploadedOrder.version + 1,
+        });
       if (writes.at(-1)!.body.includes("new-external"))
         external.at(-1).attachmentIds.push("new-file");
       return route.fulfill({ json: { data: { id: "new-file" } } });
@@ -346,6 +387,49 @@ async function resultsFixture(
     },
   };
 }
+
+test("an empty result save is announced only as a toast", async ({ page }) => {
+  const { writes } = await resultsFixture(page);
+  const order = page.locator('[data-order-id="old-order"]');
+  await expect(order).toBeVisible();
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  const message = "Enter the test result or upload at least one attachment.";
+  await expect
+    .poll(() => page.evaluate(() => (window as any).notifications || []))
+    .toContainEqual({ message, error: true });
+  await expect(order.getByText(message, { exact: true })).toHaveCount(0);
+  await expect(order.getByRole("alert")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("an attachment-only result save locks the form as a saved result", async ({
+  page,
+}) => {
+  const { orders, writes } = await resultsFixture(page);
+  orders[0].result = "";
+  await page.evaluate(() => (window as any).preparationRefresh());
+  const order = page.locator('[data-order-id="old-order"]');
+  await order.locator('input[type="file"]').setInputFiles({
+    name: "report.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 report only"),
+  });
+  await order.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => writes.filter((x) => x.path.endsWith("/attachments")).length)
+    .toBe(1);
+  await expect(
+    order.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  await expect(
+    order.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
+  await expect(order.locator(".clinical-test-result-form")).toHaveAttribute(
+    "data-edit-locked",
+    "true",
+  );
+  expect(writes.filter((x) => x.path.endsWith("/result"))).toEqual([]);
+});
 
 test("previous visit orders retain their original identity through combined capture and upload retry", async ({
   page,

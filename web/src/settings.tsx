@@ -229,7 +229,7 @@ export function Settings({
                         : "Registration & booking sources",
                     registrationPolicy:
                       lang === "ar"
-                        ? "قواعد تسجيل الزيارات والحجز"
+                        ? "قواعد تسجيل وحجز الزيارات"
                         : "Registration & booking rules",
                     paymentMethods:
                       lang === "ar" ? "طرق الدفع" : "Payment methods",

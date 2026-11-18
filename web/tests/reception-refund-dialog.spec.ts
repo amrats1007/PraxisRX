@@ -17,6 +17,7 @@ async function fixture(
   let refundable = paid ? 10000 : 0;
   let snapshot = "review-1";
   const committed = new Set<string>();
+  const recorded: any[] = [];
   const base = {
     patientId: "p",
     canonicalPatientId: "p",
@@ -71,7 +72,7 @@ async function fixture(
         refundedMinor: 10000 - refundable,
         refundableMinor: refundable,
         snapshot,
-        refunds: [],
+        refunds: recorded,
       };
     if (req.method() === "POST") {
       const body = req.postDataJSON();
@@ -81,6 +82,12 @@ async function fixture(
         committed.add(key);
         refundable -= body.amountMinor;
         snapshot = "review-2";
+        recorded.push({
+          id: "refund-" + committed.size,
+          kind: body.kind,
+          amountMinor: body.amountMinor,
+          reason: body.reason,
+        });
       }
       if (settings.abortFirst && calls.length === 1)
         return route.abort("failed");
@@ -177,14 +184,13 @@ test("refund dialog keeps fee and payment read only and records partial then rem
   await expect(dialog.locator("dt")).toHaveText([
     "نوع الزيارة",
     "أولوية الزيارة",
-    "مصدر التسجيل/الحجز",
     "سعر الكشف",
     "طريقة الدفع",
     "المسترد سابقًا",
     "المتاح للاسترداد",
   ]);
   await expect(dialog.locator("[data-refund-priority] dd")).toHaveText("عاجلة");
-  await expect(dialog.locator("[data-refund-source] dd")).toHaveText("الهاتف");
+  await expect(dialog.locator("[data-refund-source]")).toHaveCount(0);
   await expect(dialog.locator("[data-refund-fee]")).toContainText("100");
   await expect(dialog.locator("[data-refund-payment]")).toContainText("كاش");
   await expect(
@@ -200,7 +206,7 @@ test("refund dialog keeps fee and payment read only and records partial then rem
     .click();
   await expect(
     dialog.getByRole("status").filter({ hasText: "تم تسجيل الاسترداد" }),
-  ).toBeVisible();
+  ).toBeAttached();
   expect(calls).toHaveLength(1);
   expect(calls[0].body).toEqual({
     kind: "partial",
@@ -208,6 +214,17 @@ test("refund dialog keeps fee and payment read only and records partial then rem
     reason: "استرداد جزئي",
     snapshot: "review-1",
   });
+  await expect(dialog.locator(".callout")).toHaveCount(0);
+  const history = dialog.locator(".reception-refund-history");
+  await expect(history.locator("h3")).toHaveText("الاسترداد السابق");
+  await expect(history.locator(".reception-refund-entry dt")).toHaveText([
+    "المبلغ:",
+    "نوع الاسترداد:",
+    "السبب:",
+  ]);
+  await expect(history.locator(".reception-refund-entry")).toContainText(
+    "استرداد جزئي",
+  );
   await dialog.getByRole("button", { name: "استرداد آخر" }).click();
   await dialog.getByLabel("السبب", { exact: true }).fill("استرداد المتبقي");
   await dialog
@@ -266,7 +283,7 @@ test("cancelled booking refund opens its own read-only dialog and executes direc
     .click();
   await expect(
     dialog.getByRole("status").filter({ hasText: "تم تسجيل الاسترداد" }),
-  ).toBeVisible();
+  ).toBeAttached();
   expect(calls[0].path).toBe(
     "/api/v1/staff/reception/appointments/b-cancelled/refunds",
   );
@@ -304,7 +321,7 @@ test("uncertain committed refund reopens and retries the same request even with 
     .click();
   await expect(
     dialog.getByRole("status").filter({ hasText: "تم تسجيل الاسترداد" }),
-  ).toBeVisible();
+  ).toBeAttached();
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual(calls[0]);
 });
@@ -346,9 +363,7 @@ for (const [lang, width] of [
     await expect(dialog.locator("[data-refund-priority] dd")).toHaveText(
       lang === "ar" ? "عاجلة" : "Urgent",
     );
-    await expect(dialog.locator("[data-refund-source] dd")).toHaveText(
-      lang === "ar" ? "الهاتف" : "Phone",
-    );
+    await expect(dialog.locator("[data-refund-source]")).toHaveCount(0);
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
     const reason = await dialog

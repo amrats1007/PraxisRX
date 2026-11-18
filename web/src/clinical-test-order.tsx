@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ToastOnlyError } from "./operation-errors";
 import {
   resultText as savedResultText,
   resultContentMessage,
@@ -52,6 +53,8 @@ export function ClinicalTestOrder({
   const canCorrect = can("results.capture") || can("clinical.write");
   const [incompleteSave, setIncompleteSave] = useState(false);
   const [editing, setEditing] = useState(false);
+  // Set once a save completes here, so a document-only result locks as saved.
+  const [completedHere, setCompletedHere] = useState(false);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -90,9 +93,11 @@ export function ClinicalTestOrder({
   const resultForm = capture && (
     <CommandForm
       className="clinical-test-result-form"
-      // A document-only save must not lock text already entered in this form.
+      // A document-only save must not lock text already entered in this form
+      // until the save has completed.
       editFirst={
-        (!!result || (savedResult && !startedWithPendingResult)) &&
+        (!!result ||
+          (savedResult && (!startedWithPendingResult || completedHere))) &&
         !incompleteSave
       }
       editKey={test.id + ":" + test.version}
@@ -108,7 +113,7 @@ export function ClinicalTestOrder({
           !testAttachments.hasPendingFiles &&
           !testAttachments.retainedFileCount
         )
-          throw new Error(resultContentMessage(ar));
+          throw new ToastOnlyError(resultContentMessage(ar));
         const documentOnly =
           testAttachments.hasPendingFiles && !values.text?.trim();
         if (
@@ -186,6 +191,7 @@ export function ClinicalTestOrder({
           }
           progress.current = null;
           setIncompleteSave(false);
+          setCompletedHere(true);
           onSavePendingChange?.(false);
           onSaved?.();
         } catch (failure) {

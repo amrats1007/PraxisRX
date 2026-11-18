@@ -549,6 +549,54 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       page.locator("header .reception-table-navigation"),
     ).toHaveCount(0);
+    // At desktop width the search row fits on one line; narrower screens wrap.
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    const searchRow = page.locator(".reception-patient-search");
+    const rowBottoms = await Promise.all(
+      [
+        searchRow.locator(".patient-search input").first(),
+        searchRow.locator(".reception-display-options button").first(),
+        searchRow.locator(".reception-heading-actions > button").first(),
+      ].map(async (control) => {
+        const box = (await control.boundingBox())!;
+        return box.y + box.height;
+      }),
+    );
+    for (const bottom of rowBottoms)
+      expect(Math.abs(bottom - rowBottoms[0])).toBeLessThanOrEqual(1);
+    const searchLabel = (await searchRow
+      .locator(".patient-search > label")
+      .boundingBox())!;
+    const searchInput = (await searchRow
+      .locator(".patient-search input")
+      .first()
+      .boundingBox())!;
+    expect(searchLabel.height).toBeLessThanOrEqual(searchInput.height + 2);
+    await page.setViewportSize({ width: 1027, height: 1000 });
+    for (const [collapse, shown, layout] of [
+      [
+        fixture.ar ? "طي المواعيد" : "Collapse appointments",
+        ".reception-queue-panel",
+        "queue",
+      ],
+      [
+        fixture.ar ? "طي الدور" : "Collapse queue",
+        ".reception-booking-panel",
+        "appointments",
+      ],
+    ] as const) {
+      await arrangement(page, "split", fixture.ar);
+      await page.getByRole("button", { name: collapse, exact: true }).click();
+      await expect(page.locator(".reception-desk")).toHaveAttribute(
+        "data-layout",
+        layout,
+      );
+      const panel = page.locator(shown);
+      await expect(
+        panel.locator(":scope > header .reception-table-navigation"),
+      ).toHaveCount(1);
+      await expect(panel.locator(".reception-table-navigation")).toHaveCount(1);
+    }
     expect(
       fixture.writes.filter(
         (write) => !write.path.endsWith("/reception/preferences"),

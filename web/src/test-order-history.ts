@@ -22,8 +22,18 @@ export function pendingVisitTestGroups(
   currentVisitId?: string,
   pendingSaves: ReadonlySet<string> = new Set(),
 ) {
-  return groupTestOrdersByVisit(
-    previousVisitTestOrders(orders, currentVisitId).filter(
+  // Tests requested in this visit come first and stay listed once resulted;
+  // earlier visits contribute only orders still awaiting a result here.
+  const currentOrders = currentVisitId
+    ? orders.filter(
+        (order) =>
+          field(order, "visitId") === currentVisitId &&
+          order.status !== "cancelled",
+      )
+    : [];
+  return groupTestOrdersByVisit([
+    ...currentOrders,
+    ...previousVisitTestOrders(orders, currentVisitId).filter(
       (order) =>
         order.status === "ordered" ||
         (order.status === "resulted" &&
@@ -31,7 +41,7 @@ export function pendingVisitTestGroups(
           order.resultVisitId === currentVisitId) ||
         (pendingSaves.has(order.id) && order.status !== "cancelled"),
     ),
-  );
+  ]);
 }
 
 export function groupTestOrdersByVisit(orders: Row[], visits: Row[] = []) {

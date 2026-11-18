@@ -9,7 +9,7 @@ const script = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ExternalResultCard}from'./src/external-result-form';import{AppContext,useResource}from'./src/ui';import{ApplicationAccessProvider}from'./src/application-access';import{Toast}from'./src/toast';import{dictionary}from'./src/i18n';import{setLanguage}from'./src/api';
-const lang=document.documentElement.lang;setLanguage(lang);function Results(){const results=useResource('/staff/external-results?patientId=original-patient');return <>{(results.data||[]).map(result=><ExternalResultCard key={result.id} id={result.id} clinical={document.body.dataset.clinical!=='false'}/>)}</>}function Fixture(){const[toast,setToast]=useState(null);const[refresh,setRefresh]=useState(0);const permissions=JSON.parse(document.body.dataset.permissions);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>setRefresh(v=>v+1)}}><ApplicationAccessProvider><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><Results/></div></section></main>{toast&&<Toast {...toast} onClose={()=>setToast(null)}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+const lang=document.documentElement.lang;setLanguage(lang);function Results(){const results=useResource('/staff/external-results?patientId=original-patient');return <>{(results.data||[]).map(result=><ExternalResultCard key={result.id} id={result.id} clinical={document.body.dataset.clinical!=='false'}/>)}</>}function Fixture(){const[toast,setToast]=useState(null);const[refresh,setRefresh]=useState(0);const permissions=JSON.parse(document.body.dataset.permissions);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>setRefresh(v=>v+1)}}><ApplicationAccessProvider><div className={document.body.dataset.modal==="true"?"app-modal":undefined} id={document.body.dataset.modal==="true"?"reception-preparation-dialog":undefined}><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><Results/></div></section></main></div>{toast&&<Toast {...toast} onClose={()=>setToast(null)}/>}</ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -27,6 +27,7 @@ const styles = [
   "action-button.css",
   "toast.css",
   "result-attachment.css",
+  "reception-dialogs.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),
@@ -72,6 +73,7 @@ async function fixture(
     clinical?: boolean;
     status?: string;
     text?: string | null;
+    modal?: boolean;
   } = {},
 ) {
   const reads: string[] = [],
@@ -131,7 +133,7 @@ async function fixture(
       if (!path.startsWith("/api/"))
         return route.fulfill({
           contentType: "text/html",
-          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body data-clinical="${presentation.clinical !== false}" data-permissions='${JSON.stringify(permissions)}'><div id="root"></div></body></html>`,
+          body: `<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${styles}</style></head><body data-clinical="${presentation.clinical !== false}" data-modal="${presentation.modal === true}" data-permissions='${JSON.stringify(permissions)}'><div id="root"></div></body></html>`,
         });
       if (request.method() !== "GET") writes.push(path);
       if (path.endsWith("/application-access"))
@@ -351,6 +353,61 @@ for (const lang of ["ar", "en"] as const)
         path: test.info().outputPath(`external-result-${lang}-${width}.png`),
       });
     });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} reception results dialog shows the saved result once until editing`, async ({
+    page,
+  }) => {
+    await fixture(page, lang, true, false, true, "", { modal: true });
+    const card = page.locator(".external-result-card").first();
+    await card.locator("summary").click();
+    const preview = card.locator(".clinical-ordered-test-preview");
+    const editor = card.locator('textarea[name="text"]');
+    await expect(preview).toBeVisible();
+    await expect(editor).toBeHidden();
+    await expect(card.locator('input[type="file"]')).toBeHidden();
+    await card
+      .getByRole("button", {
+        name: lang === "ar" ? "تعديل" : "Edit",
+        exact: true,
+      })
+      .click();
+    await expect(editor).toBeVisible();
+    await expect(preview).toBeHidden();
+    const label = (await card
+      .locator('.field:has(> textarea[name="text"]) > span')
+      .boundingBox())!;
+    const field = (await editor.boundingBox())!;
+    expect(label.y + label.height).toBeLessThanOrEqual(field.y + 1);
+  });
+
+test("a saved result shown alone takes half the row", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await fixture(page, "en", false);
+  const text = page.locator(".external-result-card").first();
+  await text.locator("summary").click();
+  const layout = (await text
+    .locator(".clinical-saved-test-layout")
+    .boundingBox())!;
+  const preview = (await text
+    .locator(".clinical-ordered-test-preview")
+    .boundingBox())!;
+  expect(preview.width).toBeLessThan(layout.width * 0.55);
+});
+
+test("each saved attachment is its own strip", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await fixture(page, "en", true);
+  const card = page.locator(".external-result-card").first();
+  await card.locator("summary").click();
+  const items = card.locator(".external-result-attachments li");
+  await expect(items).toHaveCount(2);
+  for (const item of await items.all())
+    await expect(item).not.toHaveCSS("border-top-width", "0px");
+  await expect(
+    card.locator(".clinical-saved-test-attachment-content"),
+  ).toHaveCSS("border-top-width", "0px");
+});
 
 test("a text-only external result has no attachment controls", async ({
   page,

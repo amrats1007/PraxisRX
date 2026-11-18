@@ -1,4 +1,5 @@
 import { useOperationFeedback } from "./operation-feedback";
+import { ToastOnlyError } from "./operation-errors";
 import { resultContentMessage, stageResultFiles } from "./result-content";
 import type { StagedResultFile } from "./result-content";
 import { ActionButton } from "./action-button";
@@ -144,7 +145,7 @@ export function ExternalResultForm({
           !files.length &&
           !result?.attachmentIds?.length
         )
-          throw new Error(resultContentMessage(ar));
+          throw new ToastOnlyError(resultContentMessage(ar));
         if (files.length && (!mayAttach || !applicationWritable("attachments")))
           throw new Error(
             ar

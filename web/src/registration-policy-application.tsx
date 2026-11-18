@@ -50,7 +50,7 @@ export function RegistrationPolicyApplication({
   return (
     <Card
       title={
-        ar ? "قواعد تسجيل الزيارات والحجز" : "Registration and booking rules"
+        ar ? "قواعد تسجيل وحجز الزيارات" : "Registration and booking rules"
       }
     >
       <AdministrationSummary>

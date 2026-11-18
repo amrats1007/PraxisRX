@@ -147,7 +147,7 @@ async function fillNewPatientIdentity(dialog: Locator, ar: boolean) {
     .fill(ar ? "طفل جديد للاختبار" : "New synthetic patient");
   await fields.locator('[name="dob"]').fill("2023-02-15");
   await fields.locator('[name="phone"]').fill("01099999999");
-  await fields.locator('[name="gender"]').selectOption("female");
+  await fields.locator(`input[name="gender"][value="female"]`).check();
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -606,7 +606,9 @@ test("Arabic after-search registration creates one new patient and its waiting v
     fields = dialog.locator("#registration-new-patient-fields");
   for (const name of ["name", "dob", "phone", "address"] as const)
     await fields.locator(`[name="${name}"]`).fill(patient[name]);
-  await fields.locator('[name="gender"]').selectOption(patient.gender);
+  await fields
+    .locator(`input[name="gender"][value="${patient.gender}"]`)
+    .check();
   await dialog.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(

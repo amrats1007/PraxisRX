@@ -119,7 +119,7 @@ export function RegistrationPolicySettings({
       <AdministrationSection
         className="wide administration-settings-group"
         title={
-          ar ? "قواعد تسجيل الزيارات والحجز" : "Registration and booking rules"
+          ar ? "قواعد تسجيل وحجز الزيارات" : "Registration and booking rules"
         }
       >
         <p className="wide">

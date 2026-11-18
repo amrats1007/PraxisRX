@@ -461,7 +461,7 @@ for (const theme of ["light", "dark"])
     });
     await page
       .locator(".reception-view-buttons")
-      .getByRole("button", { name: "الحجز فقط", exact: true })
+      .getByRole("button", { name: "الحجز", exact: true })
       .click();
     await expect(bookings).toBeVisible();
     await expect(queue).toBeHidden();

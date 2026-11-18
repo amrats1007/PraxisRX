@@ -1,4 +1,6 @@
 import { RequiredMark } from "./required-mark";
+import Modal from "./modal";
+import { ActionButton } from "./action-button";
 import { hasOperation } from "./permissions";
 import {
   useApplicationMinimum,
@@ -57,6 +59,9 @@ export function PrintLayouts() {
   const [layout, setLayout] = useState<Row | null>(null);
   const [name, setName] = useState("");
   const [uploading, setUploading] = useState(false);
+  // The chosen paper image's name stays visible after the upload finishes.
+  const [paperFileName, setPaperFileName] = useState("");
+  const [publishing, setPublishing] = useState(false);
   const [medicines, setMedicines] = useState<Row[]>([]);
   const [instructions, setInstructions] = useState("");
   const [selectedTestOrderIds, setSelectedTestOrderIds] = useState<string[]>();
@@ -64,7 +69,6 @@ export function PrintLayouts() {
     ["preview-cbc", "صورة دم كاملة (CBC)", "Complete blood count (CBC)"],
     ["preview-crp", "بروتين سي التفاعلي (CRP)", "C-reactive protein (CRP)"],
     ["preview-urine", "تحليل بول", "Urinalysis"],
-    ["preview-vitamin-d", "فيتامين د", "Vitamin D"],
   ].map(([id, nameAr, nameEn]) => ({
     id,
     name: ar ? nameAr : nameEn,
@@ -117,11 +121,13 @@ export function PrintLayouts() {
     (JSON.stringify(layout) !== JSON.stringify(parse(selected.body)) ||
       name !== selected.name);
   const choose = (row: Row) => {
+    if (row.id !== selected?.id) setPaperFileName("");
     setSelected(row);
     setLayout(prescriptionFlowDraft(parse(row.body)));
     setName(row.name);
     setReady("");
     setConfirmDelete(false);
+    setPublishing(false);
   };
   const deleteSelected = async () => {
     if (!selected) return;
@@ -182,24 +188,6 @@ export function PrintLayouts() {
       <Card
         className="print-template-library"
         title={ar ? "قوالب الطباعة" : "Print templates"}
-        aside={
-          <button
-            type="button"
-            className="primary print-template-new"
-            disabled={
-              !applicationWritable || !hasOperation(actor, "printing.create")
-            }
-            onClick={() => {
-              setSelected(null);
-              setLayout(newPrescriptionLayout());
-              setName("");
-              setReady("");
-            }}
-          >
-            <Plus size={18} aria-hidden="true" />
-            {t("new")}
-          </button>
-        }
       >
         {templates.data && templates.data.length > 0 && (
           <Summary className="print-template-library-summary">
@@ -284,6 +272,25 @@ export function PrintLayouts() {
             ]}
           />
         </State>
+        <div className="print-template-library-actions">
+          <button
+            type="button"
+            className="primary print-template-new"
+            disabled={
+              !applicationWritable || !hasOperation(actor, "printing.create")
+            }
+            onClick={() => {
+              setSelected(null);
+              setLayout(newPrescriptionLayout());
+              setName("");
+              setReady("");
+              setPaperFileName("");
+            }}
+          >
+            <Plus size={18} aria-hidden="true" />
+            {t("new")}
+          </button>
+        </div>
       </Card>
       {!layout && (templates.data?.length || 0) > 0 && (
         <div className="print-template-selection-prompt">
@@ -291,8 +298,8 @@ export function PrintLayouts() {
           <p>
             {hasOperation(actor, "printing.create")
               ? ar
-                ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته، أو أضف قالبًا جديدًا من الأعلى."
-                : "Open a layout to review its formatting and preview, or add a new layout above."
+                ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته، أو أضف قالبًا جديدًا من أسفل القائمة."
+                : "Open a layout to review its formatting and preview, or add a new layout below the list."
               : ar
                 ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته."
                 : "Open a layout to review its formatting and preview."}
@@ -334,6 +341,26 @@ export function PrintLayouts() {
                   className="print-template-header-actions"
                   ref={setActionsTarget}
                 />
+                {selected?.status === "draft" &&
+                  hasOperation(actor, "printing.manage") && (
+                    <ActionButton
+                      action="publish"
+                      type="button"
+                      className="print-template-approve"
+                      icon={<ClipboardCheck size={17} aria-hidden="true" />}
+                      disabled={!online || !applicationWritable || dirty}
+                      title={
+                        dirty
+                          ? ar
+                            ? "احفظ التعديلات قبل اعتماد القالب"
+                            : "Save the changes before publishing"
+                          : undefined
+                      }
+                      onClick={() => setPublishing(true)}
+                    >
+                      {ar ? "اعتماد" : "Publish"}
+                    </ActionButton>
+                  )}
                 {selected && canDelete && (
                   <button
                     type="button"
@@ -350,7 +377,11 @@ export function PrintLayouts() {
               </div>
             </div>
             {selected && confirmDelete && (
-              <div className="print-template-delete-confirm" role="alertdialog" aria-label={ar ? "تأكيد حذف القالب" : "Confirm layout deletion"}>
+              <div
+                className="print-template-delete-confirm"
+                role="alertdialog"
+                aria-label={ar ? "تأكيد حذف القالب" : "Confirm layout deletion"}
+              >
                 <p>
                   {selected.status === "published"
                     ? ar
@@ -463,15 +494,31 @@ export function PrintLayouts() {
                               preprinted: true,
                               referenceAssetId: result.id,
                             }));
+                            setPaperFileName(file.name);
                           } catch (error) {
+                            control.value = "";
                             notify((error as Error).message, true);
                           } finally {
                             setUploading(false);
-                            control.value = "";
                           }
                         }}
                       />
                     </label>
+                    {(paperFileName || layout.referenceAssetId) && (
+                      <p className="print-reference-file" dir="auto">
+                        <FileImage size={16} aria-hidden="true" />
+                        {paperFileName ? (
+                          <>
+                            {ar ? "الصورة المرفوعة: " : "Uploaded image: "}
+                            <bdi>{paperFileName}</bdi>
+                          </>
+                        ) : ar ? (
+                          "تم رفع صورة ورق الروشتة"
+                        ) : (
+                          "A paper image is uploaded"
+                        )}
+                      </p>
+                    )}
                     <p className="muted">
                       {ar
                         ? "الصورة مرجع لورق الروشتة ولا تُطبع. تظهر تعديلات التنسيق مباشرة في المعاينة."
@@ -601,85 +648,122 @@ export function PrintLayouts() {
                   : "This layout is available to the doctor. Changes are saved in a new revision."}
               </p>
             )}
-            {selected?.status === "draft" && !dirty && (
-              <details open className="print-template-publication">
-                <summary>
-                  <ClipboardCheck size={20} aria-hidden="true" />
-                  {ar
-                    ? "إتاحة القالب للطبيب"
-                    : "Make layout available to the doctor"}
-                </summary>
-                <p className="muted">
-                  {ar
-                    ? "اطبع نسخة الاختبار بالحجم الفعلي وراجعها على ورق الروشتة، ثم اعتمد القالب. سيظهر تلقائيًا في الروشتات الجديدة."
-                    : "Print a test at actual size and check it on the prescription paper, then publish the layout. It will be selected automatically for new prescriptions."}
-                </p>
-                <CommandForm
-                  submitAction="publish"
-                  key={`${selected.id}:${selected.version}`}
-                  submitLabel={
-                    ar
-                      ? "اعتماد القالب للطبيب"
-                      : "Publish layout for the doctor"
-                  }
-                  onSubmit={async (v) => {
-                    let tested = selected;
-                    if (!tested.testedAt) {
-                      tested = await api(
-                        `/staff/print-templates/${selected.id}/test`,
-                        "POST",
-                        {
-                          version: selected.version,
-                          printed: v.printed === "on",
-                          reason: v.reason,
-                        },
-                      );
-                      setSelected(tested);
-                    }
-                    const published = await api(
-                      `/staff/print-templates/${tested.id}/publish`,
-                      "POST",
-                      { version: tested.version },
-                    );
-                    choose(published);
-                    changed();
-                  }}
-                >
-                  {!selected.testedAt && (
-                    <>
-                      <label className="check wide">
-                        <input
-                          aria-label={
-                            ar
-                              ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
-                              : "I printed a test and checked medicine and instruction positions"
-                          }
-                          name="printed"
-                          type="checkbox"
-                          required
-                        />
-                        <span>
-                          {ar
-                            ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
-                            : "I printed a test and checked medicine and instruction positions"}
-                          <RequiredMark />
-                        </span>
-                      </label>
-                      <Field
-                        name="reason"
-                        label={
-                          ar ? "ملاحظات اختبار الطباعة" : "Print-test notes"
-                        }
-                        required
-                      />
-                    </>
-                  )}
-                </CommandForm>
-              </details>
+            {selected?.status === "draft" && publishing && (
+              <PublishTemplateDialog
+                template={selected}
+                onClose={() => setPublishing(false)}
+                onTested={setSelected}
+                onPublished={(published) => {
+                  choose(published);
+                  changed();
+                }}
+              />
             )}
           </Card>
         </div>
       )}
     </div>
+  );
+}
+
+function PublishTemplateDialog({
+  template,
+  onClose,
+  onTested,
+  onPublished,
+}: {
+  template: Row;
+  onClose: () => void;
+  onTested: (template: Row) => void;
+  onPublished: (template: Row) => void;
+}) {
+  const { lang, t } = useApp(),
+    ar = lang === "ar";
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  return (
+    <Modal
+      className="print-template-publish-dialog"
+      title={ar ? "اعتماد القالب للطبيب" : "Publish layout for the doctor"}
+      titleIcon={<ClipboardCheck size={20} aria-hidden="true" />}
+      subtitle={<bdi>{template.name}</bdi>}
+      closeLabel={t("close")}
+      onClose={onClose}
+      footer={
+        <div className="print-template-publish-footer" ref={setActionsTarget} />
+      }
+    >
+      <CommandForm
+        submitAction="publish"
+        key={`${template.id}:${template.version}`}
+        className="print-template-publish-form"
+        actionsTarget={actionsTarget}
+        showCancel
+        onCancel={onClose}
+        submitIcon={<ClipboardCheck size={17} aria-hidden="true" />}
+        submitLabel={ar ? "اعتماد القالب" : "Publish layout"}
+        onSubmit={async (v) => {
+          let tested = template;
+          if (!tested.testedAt) {
+            tested = await api(
+              `/staff/print-templates/${template.id}/test`,
+              "POST",
+              {
+                version: template.version,
+                printed: v.printed === "on",
+                reason: v.reason,
+              },
+            );
+            onTested(tested);
+          }
+          const published = await api(
+            `/staff/print-templates/${tested.id}/publish`,
+            "POST",
+            { version: tested.version },
+          );
+          onPublished(published);
+        }}
+      >
+        <p className="muted wide">
+          {ar
+            ? "اطبع نسخة الاختبار بالحجم الفعلي وراجعها على ورق الروشتة، ثم اعتمد القالب. سيظهر تلقائيًا في الروشتات الجديدة."
+            : "Print a test at actual size and check it on the prescription paper, then publish the layout. It will be selected automatically for new prescriptions."}
+        </p>
+        {template.testedAt ? (
+          <p className="print-template-publish-tested wide">
+            <CheckCircle2 size={16} aria-hidden="true" />
+            {ar ? "تم اختبار الطباعة في " : "Print tested on "}
+            <bdi>{date(field(template, "testedAt"), lang)}</bdi>
+          </p>
+        ) : (
+          <>
+            <label className="check wide">
+              <input
+                aria-label={
+                  ar
+                    ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
+                    : "I printed a test and checked medicine and instruction positions"
+                }
+                name="printed"
+                type="checkbox"
+                required
+              />
+              <span>
+                {ar
+                  ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
+                  : "I printed a test and checked medicine and instruction positions"}
+                <RequiredMark />
+              </span>
+            </label>
+            <Field
+              name="reason"
+              label={ar ? "ملاحظات اختبار الطباعة" : "Print-test notes"}
+              required
+            />
+          </>
+        )}
+      </CommandForm>
+    </Modal>
   );
 }

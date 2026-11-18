@@ -2364,7 +2364,7 @@ function RegularRegistrationDialog({
               contacts={patientContacts}
               onChange={patientEdited}
               referenceDay={queueDay.data?.day}
-              genderChoices={patientOnly}
+              genderChoices
             />
           </fieldset>
         )}

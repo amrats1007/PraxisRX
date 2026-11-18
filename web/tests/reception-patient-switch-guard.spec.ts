@@ -255,8 +255,8 @@ test("confirmed patient creation followed by rejected booking cannot change pati
   await fields.getByLabel("Date of birth", { exact: true }).fill(created.dob);
   await fields.getByLabel("Phone", { exact: true }).fill(created.phone);
   await fields
-    .getByLabel("Gender", { exact: true })
-    .selectOption(created.gender);
+    .locator(`input[name="gender"][value="${created.gender}"]`)
+    .check();
   await f.dialog
     .getByRole("button", { name: "Book visit", exact: true })
     .click();

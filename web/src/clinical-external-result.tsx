@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ToastOnlyError } from "./operation-errors";
 import { resultContentMessage } from "./result-content";
 import { emptyValueProps } from "./empty-value";
 import { ApiError, parse } from "./api";
@@ -110,7 +111,7 @@ export function ClinicalExternalResult({
                     !attachments.hasPendingFiles &&
                     !attachments.retainedFileCount
                   )
-                    throw new Error(resultContentMessage(ar));
+                    throw new ToastOnlyError(resultContentMessage(ar));
                   const owner = actor?.id;
                   const checkOwner = () => {
                     if (liveActor.current !== owner)

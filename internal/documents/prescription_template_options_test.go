@@ -125,6 +125,34 @@ func TestPrescriptionPatientFieldsUseRecordedPatientData(t *testing.T) {
 	}
 }
 
+func TestPrescriptionPatientAgeText(t *testing.T) {
+	day := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct{ dob, lang, want string }{
+		{"2024-01-01", "en", "2 years 10 months"},
+		{"2024-01-01", "ar", "سنتان و10 أشهر"},
+		{"2025-11-18", "ar", "سنة واحدة"},
+		{"2026-11-10", "en", "8 days"},
+		{"2026-11-10", "ar", "8 أيام"},
+		{"2015-05-20", "ar", "11 سنة و5 أشهر"},
+		{"2027-01-01", "en", ""},
+		{"", "en", ""},
+	} {
+		if got := patientAgeText(c.dob, day, c.lang); got != c.want {
+			t.Errorf("age(%s,%s) = %q, want %q", c.dob, c.lang, got, c.want)
+		}
+	}
+	h := fixture(t)
+	l := flowLayout(t, 1, "none")
+	l.Fields = append(l.Fields, Field{ID: "age", Key: "patientAge", X: 15, Y: 30, Width: 50, Height: 10, Font: "NotoSans", FontSize: 11, Alignment: "left", Visible: true})
+	values := map[string]string{}
+	if err := addPrescriptionPatientValues(context.Background(), h.s.e.DB, l, values, "patient", "", "en", time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if values["patientAge"] != "2 years 10 months" {
+		t.Fatalf("patient age = %q", values["patientAge"])
+	}
+}
+
 func TestLineMarkerFollowsFieldAlignment(t *testing.T) {
 	for _, c := range []struct {
 		marker, name, alignment string

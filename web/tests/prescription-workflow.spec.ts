@@ -1418,7 +1418,7 @@ for (const lang of ["ar", "en"] as const) {
       medicineId: "m1",
       doseId: "d1",
     });
-    expect(f.previews.at(-1).tests).toHaveLength(4);
+    expect(f.previews.at(-1).tests).toHaveLength(3);
     await expect
       .poll(async () => ({
         ready: await page
@@ -1642,9 +1642,9 @@ for (const lang of ["ar", "en"]) {
       name: ar ? "الفحوصات المطلوبة" : "Requested tests",
       exact: true,
     });
-    await expect(examples.getByRole("checkbox")).toHaveCount(4);
+    await expect(examples.getByRole("checkbox")).toHaveCount(3);
     await expect(examples.getByRole("checkbox", { checked: true })).toHaveCount(
-      4,
+      3,
     );
     expect(
       await examples.evaluate((element) => {
@@ -1745,7 +1745,7 @@ for (const lang of ["ar", "en"]) {
     await expect(testsPerRow).toHaveValue("2");
     await expect(nameLanguage).toHaveValue(ar ? "en" : "ar");
     await expect(examples.getByRole("checkbox", { checked: true })).toHaveCount(
-      4,
+      3,
     );
   });
 }
@@ -2176,8 +2176,8 @@ test("legacy administration preview uses flow without changing the published rev
     page.getByText("تعديلات غير محفوظة", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByLabel("طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"),
-  ).toBeVisible();
+    page.getByRole("button", { name: "اعتماد", exact: true }),
+  ).toBeEnabled();
   await page.getByRole("button", { name: "Doctor view", exact: true }).click();
   await page
     .getByRole("button", { name: "دواء اختبار أ", exact: true })
@@ -2765,6 +2765,9 @@ for (const lang of ["ar", "en"] as const) {
       page.getByRole("combobox", { name: medicineLabel, exact: true }),
     ).toBeDisabled();
     await page
+      .getByRole("button", { name: ar ? "اعتماد" : "Publish", exact: true })
+      .click();
+    await page
       .getByLabel(
         ar
           ? "طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات"
@@ -2776,7 +2779,7 @@ for (const lang of ["ar", "en"] as const) {
       .fill("Synthetic print test");
     await page
       .getByRole("button", {
-        name: ar ? "اعتماد القالب للطبيب" : "Publish layout for the doctor",
+        name: ar ? "اعتماد القالب" : "Publish layout",
         exact: true,
       })
       .click();
@@ -2898,6 +2901,7 @@ test("saved prescription formatting survives reload and drives the doctor's prev
   await expect(page.getByLabel("عدد الأدوية في الصف")).toHaveValue("2");
   await expect(page.getByLabel("الفاصل قبل التعليمات")).toHaveValue("solid");
   await expect(page.locator(".prescription-selected-row")).toHaveCount(0);
+  await page.getByRole("button", { name: "اعتماد", exact: true }).click();
   await page
     .getByLabel("طبعت نسخة اختبار وراجعت مواضع الأدوية والتعليمات")
     .check();
@@ -2905,7 +2909,7 @@ test("saved prescription formatting survives reload and drives the doctor's prev
     .getByLabel("ملاحظات اختبار الطباعة")
     .fill("Synthetic print test affirmation");
   await page
-    .getByRole("button", { name: "اعتماد القالب للطبيب", exact: true })
+    .getByRole("button", { name: "اعتماد القالب", exact: true })
     .click();
   await expect
     .poll(() => f.writes.filter((w) => w.path.endsWith("/publish")).length)

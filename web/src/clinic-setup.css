@@ -149,7 +149,14 @@
   gap: 16px;
   min-width: 0;
 }
-.setup-page .clinic-services {
+/* Outrank the public clinic page's flex `.clinic-services` rule in style.css,
+   which placed "Add service" beside the service cards instead of below them. */
+.setup-page .setup-section > .clinic-services {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  padding-bottom: 0;
+  margin-bottom: 0;
   border-bottom: 0;
 }
 .clinic-service-row {

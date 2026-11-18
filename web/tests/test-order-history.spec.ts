@@ -84,7 +84,7 @@ test("test groups keep actual attendance order when visits share their booked da
   }
 });
 
-test("visit results keep saved orders only in the visit where their results were captured", () => {
+test("visit results list this visit's orders and keep earlier saved orders only where captured", () => {
   const orders = [
     { id: "pending", visitId: "old", status: "ordered" },
     {
@@ -107,11 +107,18 @@ test("visit results keep saved orders only in the visit where their results were
       resultVisitId: "current",
     },
     { id: "current-request", visitId: "current", status: "ordered" },
+    { id: "current-saved", visitId: "current", status: "resulted" },
+    { id: "current-cancelled", visitId: "current", status: "cancelled" },
     { id: "unlinked", status: "ordered" },
   ];
   expect(
-    pendingVisitTestGroups(orders, "current")[0].orders.map((row) => row.id),
-  ).toEqual(["pending", "saved-here"]);
+    pendingVisitTestGroups(orders, "current").map((group) =>
+      group.orders.map((row) => row.id),
+    ),
+  ).toEqual([
+    ["current-request", "current-saved"],
+    ["pending", "saved-here"],
+  ]);
   expect(
     pendingVisitTestGroups(orders, "next")[0].orders.map((row) => row.id),
   ).toEqual(["pending"]);

@@ -159,10 +159,17 @@ export function PrintFormattingControls({
   return (
     <div className="wide print-formatting">
       <section className="print-format-section">
-        <h3>
-          <Pill size={19} aria-hidden="true" />
-          {ar ? "تنسيق الأدوية" : "Medicine formatting"}
-        </h3>
+        <header className="print-format-section-head">
+          <h3>
+            <Pill size={19} aria-hidden="true" />
+            {ar ? "تنسيق الأدوية" : "Medicine formatting"}
+          </h3>
+          <p className="muted">
+            {ar
+              ? "تُستخدم الأسماء المسجلة للدواء والجرعة باللغة المختارة. تبقى المقادير والتعليمات كما تم تسجيلها."
+              : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
+          </p>
+        </header>
         <div className="print-format-grid">
           {select(
             ar ? "لغة اسم الدواء" : "Medicine name language",
@@ -273,11 +280,6 @@ export function PrintFormattingControls({
             (v) => updateField("medicines", { alignment: v }),
           )}
         </div>
-        <p className="muted">
-          {ar
-            ? "تُستخدم الأسماء المسجلة للدواء والجرعة باللغة المختارة. تبقى المقادير والتعليمات كما تم تسجيلها."
-            : "Uses the saved medicine and dose names in the selected languages. Amounts and instructions remain as recorded."}
-        </p>
         <div className="print-format-switches print-format-switch-row">
           <label className="check system-toggle">
             <input
@@ -306,10 +308,17 @@ export function PrintFormattingControls({
       <PrintTestControls layout={layout} onChange={onChange} />
       <PrintPatientFieldsControls layout={layout} onChange={onChange} />
       <section className="print-format-section">
-        <h3>
-          <FileText size={19} aria-hidden="true" />
-          {ar ? "تنسيق التعليمات" : "Instruction formatting"}
-        </h3>
+        <header className="print-format-section-head">
+          <h3>
+            <FileText size={19} aria-hidden="true" />
+            {ar ? "تنسيق التعليمات" : "Instruction formatting"}
+          </h3>
+          <p className="muted">
+            {ar
+              ? "تبدأ التعليمات بعد آخر دواء مباشرة. عند امتلاء الورقة، تكمل الروشتة في ورقة جديدة بنفس الإعدادات."
+              : "Instructions follow the last medicine. When the paper fills, the prescription continues on another sheet with the same settings."}
+          </p>
+        </header>
         <div className="print-format-grid">
           {select(
             ar ? "الفاصل قبل التعليمات" : "Divider before instructions",
@@ -352,11 +361,6 @@ export function PrintFormattingControls({
             (v) => updateField("instructions", { alignment: v }),
           )}
         </div>
-        <p className="muted">
-          {ar
-            ? "تبدأ التعليمات بعد آخر دواء مباشرة. عند امتلاء الورقة، تكمل الروشتة في ورقة جديدة بنفس الإعدادات."
-            : "Instructions follow the last medicine. When the paper fills, the prescription continues on another sheet with the same settings."}
-        </p>
       </section>
       <div className="print-paper-settings">
         <details>

@@ -36,7 +36,7 @@ export function VisitResults({
       can("results.create") ||
       can("results.capture") ||
       can("clinical.read");
-  // Keep results captured in this visit alongside earlier orders still awaiting results.
+  // Show this visit's orders plus earlier orders still awaiting results.
   // Existing orders and files keep their original patient/visit anchors.
   const query = "?patientId=" + encodeURIComponent(patientId);
   const tests = useResource<Row[]>(
@@ -173,14 +173,16 @@ export function VisitResults({
             {tests.hasMore
               ? emptyDataText(ar, "clinicalLoadedHistory")
               : ar
-                ? "لا توجد فحوصات بانتظار تسجيل النتيجة من زيارات سابقة."
-                : "No tests from previous visits are awaiting results."}
+                ? "لا توجد فحوصات مطلوبة في هذه الزيارة أو بانتظار النتيجة من زيارات سابقة."
+                : "No tests were ordered in this visit or are awaiting results from earlier visits."}
           </p>
         )}
         {visitGroups.map((group) => (
           <div key={group.visitId} data-result-visit-id={group.visitId}>
             <ResultHistoryCard
-              title={(ar ? "زيارة " : "Visit ") + fileDate(group.visitDate, lang)}
+              title={
+                (ar ? "زيارة " : "Visit ") + fileDate(group.visitDate, lang)
+              }
               headingActions={<VisitTestResultCounts orders={group.orders} />}
               compact
               visitSymbol={ar ? "<" : ">"}

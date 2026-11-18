@@ -123,10 +123,48 @@ export function PrintTestControls({
   );
   return (
     <section className="print-format-section print-test-controls">
-      <h3>
-        <ClipboardList size={19} aria-hidden="true" />
-        {ar ? "تنسيق الفحوصات" : "Test formatting"}
-      </h3>
+      <header className="print-format-section-head">
+        <h3>
+          <ClipboardList size={19} aria-hidden="true" />
+          {ar ? "تنسيق الفحوصات" : "Test formatting"}
+        </h3>
+        <p className="muted">
+          {ar
+            ? "تُضاف الفحوصات المطلوبة في نفس الزيارة، باستثناء الطلبات الملغاة. لا تُطبع النتائج أو المرفقات."
+            : "Includes requested tests from the same visit, excluding cancelled requests. Results and attachments are omitted."}
+        </p>
+      </header>
+      <div className="print-format-switches">
+        {toggle(
+          ar
+            ? "إظهار الفحوصات المطلوبة في الروشتة"
+            : "Include requested tests on the prescription",
+          !!field.visible,
+          (visible) => update({}, { visible }),
+        )}
+        <fieldset
+          className="print-test-dependent-switches"
+          disabled={!field.visible}
+        >
+          {toggle(
+            ar ? "إظهار عنوان الفحوصات" : "Show tests heading",
+            style.showTitle,
+            (showTitle) => update({ showTitle }),
+          )}
+          {toggle(
+            ar ? "إظهار تعليمات الفحوصات" : "Show test instructions",
+            style.showInstructions,
+            (showInstructions) => update({ showInstructions }),
+          )}
+          {toggle(
+            ar
+              ? "اتجاه الفحوصات من اليمين إلى اليسار"
+              : "Right-to-left test text",
+            !!field.rtl,
+            (rtl) => update({}, { rtl }),
+          )}
+        </fieldset>
+      </div>
       <fieldset disabled={!field.visible}>
         <div className="print-format-grid">
           {select(
@@ -237,43 +275,7 @@ export function PrintTestControls({
             (alignment) => update({}, { alignment }),
           )}
         </div>
-        <p className="muted">
-          {ar
-            ? "تُضاف الفحوصات المطلوبة في نفس الزيارة، باستثناء الطلبات الملغاة. لا تُطبع النتائج أو المرفقات."
-            : "Includes requested tests from the same visit, excluding cancelled requests. Results and attachments are omitted."}
-        </p>
       </fieldset>
-      <div className="print-format-switches">
-        {toggle(
-          ar
-            ? "إظهار الفحوصات المطلوبة في الروشتة"
-            : "Include requested tests on the prescription",
-          !!field.visible,
-          (visible) => update({}, { visible }),
-        )}
-        <fieldset
-          className="print-test-dependent-switches"
-          disabled={!field.visible}
-        >
-          {toggle(
-            ar ? "إظهار عنوان الفحوصات" : "Show tests heading",
-            style.showTitle,
-            (showTitle) => update({ showTitle }),
-          )}
-          {toggle(
-            ar ? "إظهار تعليمات الفحوصات" : "Show test instructions",
-            style.showInstructions,
-            (showInstructions) => update({ showInstructions }),
-          )}
-          {toggle(
-            ar
-              ? "اتجاه الفحوصات من اليمين إلى اليسار"
-              : "Right-to-left test text",
-            !!field.rtl,
-            (rtl) => update({}, { rtl }),
-          )}
-        </fieldset>
-      </div>
     </section>
   );
 }

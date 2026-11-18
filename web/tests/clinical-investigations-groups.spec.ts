@@ -502,6 +502,46 @@ for (const lang of ["ar", "en"])
     expect(f.writes).toEqual([]);
   });
 
+for (const lang of ["ar", "en"])
+  test(`${lang} ordered results include this visit's results recorded at reception`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, lang);
+    f.orders.push({
+      patientId: "p",
+      id: "current-resulted",
+      visitId: "current",
+      visitDate: "2026-10-29T08:00:00Z",
+      name: "Reception recorded test",
+      category: "lab",
+      instructions: "Original notes",
+      createdAt: "2026-10-29T10:00:00Z",
+      version: 2,
+      status: "resulted",
+      resultVisitId: "current",
+      result: { text: "Reception result text" },
+    });
+    await page.evaluate(() => (window as any).reloadTestOrders());
+    const section = page.getByRole("region", {
+      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+      exact: true,
+    });
+    const groups = section.locator("[data-result-visit-id]");
+    await expect(groups).toHaveCount(4);
+    await expect(groups.first()).toHaveAttribute(
+      "data-result-visit-id",
+      "current",
+    );
+    await groups.first().locator("summary").click();
+    await expect(
+      groups.first().locator('[data-order-id="current-resulted"]'),
+    ).toContainText("Reception result text");
+    await expect(
+      section.getByRole("heading", { name: "Current request", exact: true }),
+    ).toHaveCount(0);
+    expect(f.writes).toEqual([]);
+  });
+
 test("doctor visit groups retain text and files across a partial save and keep completed results", async ({
   page,
 }) => {

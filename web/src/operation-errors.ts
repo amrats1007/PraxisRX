@@ -2,6 +2,9 @@ import { ApiError } from "./api";
 
 const announced = new WeakSet<object>();
 
+/** A validation failure that forms announce only as a toast, never inline. */
+export class ToastOnlyError extends Error {}
+
 export const operationErrorMessage = (failure: unknown) =>
   failure instanceof Error ? failure.message : String(failure);
 

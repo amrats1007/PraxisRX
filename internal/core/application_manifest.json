@@ -25,7 +25,7 @@
   },
   {
     "id": "registration-policy",
-    "nameAr": "قواعد تسجيل الزيارات والحجز",
+    "nameAr": "قواعد تسجيل وحجز الزيارات",
     "nameEn": "Registration and booking rules",
     "edit": "settings.manage",
     "delete": "settings.delete",

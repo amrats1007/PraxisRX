@@ -228,7 +228,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "registration-policy",
     "clinic",
-    ["قواعد تسجيل الزيارات والحجز", "Registration & booking rules"],
+    ["قواعد تسجيل وحجز الزيارات", "Registration & booking rules"],
     [
       "قواعد الحجز والتسجيل والتعارضات والتعديل والإلغاء",
       "Booking and registration rules, conflicts, edits and cancellation",

@@ -1,5 +1,4 @@
 import { emptyDataText } from "./i18n";
-import { RegistrationSourceName } from "./registration-sources";
 import { useState } from "react";
 import { api, type Row } from "./api";
 import { Field, State, money, useApp, useResource } from "./ui";
@@ -102,12 +101,6 @@ export function ReceptionRefundDialog({
                 <dt>{ar ? "أولوية الزيارة" : "Visit priority"}</dt>
                 <dd>{receptionLabel(current.priority, lang)}</dd>
               </div>
-              <div data-refund-source>
-                <dt>
-                  {ar ? "مصدر التسجيل/الحجز" : "Registration/booking source"}
-                </dt>
-                <dd>{<RegistrationSourceName value={current.source} />}</dd>
-              </div>
               <div data-refund-fee>
                 <dt>{ar ? "سعر الكشف" : "Visit fee"}</dt>
                 <dd>{money(current.feeMinor, lang)}</dd>
@@ -136,11 +129,15 @@ export function ReceptionRefundDialog({
       </State>
       {done && !recovery ? (
         <>
-          <p className="callout" role="status">
+          <p className="visually-hidden" role="status">
             {ar ? "تم تسجيل الاسترداد." : "Refund recorded."}
           </p>
           {ready && available > 0 && (
-            <button type="button" onClick={startAnother}>
+            <button
+              type="button"
+              className="reception-refund-another"
+              onClick={startAnother}
+            >
               {ar ? "استرداد آخر" : "Another refund"}
             </button>
           )}
@@ -232,23 +229,34 @@ export function ReceptionRefundDialog({
       )}
       {!!current?.refunds?.length && (
         <section className="reception-refund-history">
-          <h3>{ar ? "الاستردادات السابقة" : "Previous refunds"}</h3>
+          <h3>{ar ? "الاسترداد السابق" : "Previous refunds"}</h3>
           {current.refunds.map((refund: Row) => (
-            <div key={refund.id}>
-              <strong>{money(refund.amountMinor, lang)}</strong>
-              <span>
-                {receptionLabel(refund.kind, lang) === refund.kind
-                  ? refund.kind === "full"
-                    ? ar
-                      ? "كلي"
-                      : "Full"
-                    : ar
-                      ? "جزئي"
-                      : "Partial"
-                  : receptionLabel(refund.kind, lang)}
-              </span>
-              <p>{refund.reason}</p>
-            </div>
+            <dl key={refund.id} className="reception-refund-entry">
+              <div>
+                <dt>{ar ? "المبلغ:" : "Amount:"}</dt>
+                <dd>
+                  <strong>{money(refund.amountMinor, lang)}</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>{ar ? "نوع الاسترداد:" : "Refund type:"}</dt>
+                <dd>
+                  {receptionLabel(refund.kind, lang) === refund.kind
+                    ? refund.kind === "full"
+                      ? ar
+                        ? "كلي"
+                        : "Full"
+                      : ar
+                        ? "جزئي"
+                        : "Partial"
+                    : receptionLabel(refund.kind, lang)}
+                </dd>
+              </div>
+              <div>
+                <dt>{ar ? "السبب:" : "Reason:"}</dt>
+                <dd>{refund.reason}</dd>
+              </div>
+            </dl>
           ))}
         </section>
       )}

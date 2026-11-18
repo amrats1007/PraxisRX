@@ -528,7 +528,7 @@ test("new registration exposes contact addresses without an identity selector", 
 }) => {
   await fixture(page);
   await page.getByText("Register new arrival", { exact: true }).click();
-  await expect(page.locator('[name="gender"]')).toBeVisible();
+  await expect(page.locator('input[name="gender"]')).toHaveCount(2);
   await expect(page.locator('[name="temporary"]')).toHaveCount(0);
   await expect(page.locator('[name="identityReason"]')).toHaveCount(0);
   await expect(page.locator(".registration-contact-details")).toHaveAttribute(
@@ -555,7 +555,7 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
   await page.locator('[name="name"]').fill("Synthetic New Child");
   await page.locator('[name="dob"]').fill("2021-04-02");
   await page.locator('[name="phone"]').fill("01000000001");
-  await page.locator('[name="gender"]').selectOption("male");
+  await page.locator(`input[name="gender"][value="male"]`).check();
   await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
   await bookingFields(page);
   await page
@@ -1164,7 +1164,9 @@ test("existing child edits use complete current version reason and preserve oper
     .getByRole("button", { name: "Edit patient details", exact: true })
     .click();
   await expect(page.locator('[name="name"]')).toHaveValue("Maya Hassan");
-  await expect(page.locator('[name="gender"]')).toHaveValue("female");
+  await expect(
+    page.locator('input[name="gender"][value="female"]'),
+  ).toBeChecked();
   await expect(page.locator('input[value="Synthetic contact"]')).toBeVisible();
   await expect(page.locator('[name="reason"]')).toHaveAttribute("required", "");
   await page.locator('[name="address"]').fill("Updated synthetic address");
@@ -1388,7 +1390,7 @@ test("one registration saves identity intake and source without overriding the a
   await page.locator('[name="name"]').fill("Synthetic New Patient");
   await page.locator('[name="dob"]').fill("2021-04-02");
   await page.locator('[name="phone"]').fill("01000000099");
-  await page.locator('[name="gender"]').selectOption("male");
+  await page.locator(`input[name="gender"][value="male"]`).check();
   await visitFields(page);
   await page
     .getByLabel("Registration / booking source", { exact: true })

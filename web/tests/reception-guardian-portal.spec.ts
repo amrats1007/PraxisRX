@@ -783,9 +783,9 @@ for (const level of [1, 2]) {
       await expect(
         page.getByRole("button", { name: "Create a new account", exact: true }),
       ).toHaveCount(0);
-      await expect(page.locator("#reception-guardian-create-dialog")).toHaveCount(
-        0,
-      );
+      await expect(
+        page.locator("#reception-guardian-create-dialog"),
+      ).toHaveCount(0);
     }
     await expect(
       section(page, "recovery").locator("form, summary"),

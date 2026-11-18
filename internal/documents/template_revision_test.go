@@ -46,7 +46,33 @@ func TestTemplateRevisionsFollowSavedFamilyMembers(t *testing.T) {
 	if w := h.call("staff", "POST", "print-templates/"+root.ID+"/draft", map[string]any{"version": 2, "name": "Stale edit", "body": root.Body}); w.Code != 409 {
 		t.Fatalf("stale concurrency token accepted: %d %s", w.Code, w.Body.String())
 	}
-	command("print-templates/"+fourth.ID+"/draft", map[string]any{"version": fourth.Version, "name": "Prescription", "body": fourth.Body}, 5, 1)
+	// Saving a draft updates it in place: same row and revision, next version.
+	saved := command("print-templates/"+fourth.ID+"/draft", map[string]any{"version": fourth.Version, "name": "Renamed draft", "body": fourth.Body}, 4, 2)
+	if saved.ID != fourth.ID || saved.Body.FamilyID != root.ID || saved.Body.SourceTemplateID != second.ID {
+		t.Fatalf("draft save changed identity: %+v", saved)
+	}
+	if w := h.call("staff", "POST", "print-templates/"+fourth.ID+"/draft", map[string]any{"version": fourth.Version, "name": "Stale", "body": fourth.Body}); w.Code != 409 {
+		t.Fatalf("stale draft save accepted: %d %s", w.Code, w.Body.String())
+	}
+	tested := command("print-templates/"+fourth.ID+"/test", map[string]any{"version": saved.Version, "printed": true, "reason": "Synthetic print test"}, 4, 3)
+	renamed := command("print-templates/"+fourth.ID+"/draft", map[string]any{"version": tested.Version, "name": "Renamed again", "body": tested.Body}, 4, 4)
+	var testedAt *string
+	h.s.e.DB.QueryRow("SELECT tested_at FROM print_templates WHERE id=?", renamed.ID).Scan(&testedAt)
+	if testedAt == nil {
+		t.Fatal("renaming a tested draft cleared its print test")
+	}
+	moved := renamed.Body
+	moved.Fields = append([]Field(nil), moved.Fields...)
+	if moved.Fields[0].Alignment == "left" {
+		moved.Fields[0].Alignment = "right"
+	} else {
+		moved.Fields[0].Alignment = "left"
+	}
+	command("print-templates/"+fourth.ID+"/draft", map[string]any{"version": renamed.Version, "name": "Renamed again", "body": moved}, 4, 5)
+	h.s.e.DB.QueryRow("SELECT tested_at FROM print_templates WHERE id=?", renamed.ID).Scan(&testedAt)
+	if testedAt != nil {
+		t.Fatal("changing a tested draft's layout kept the stale print test")
+	}
 	independent := create()
 	if independent.Body.FamilyID == root.ID {
 		t.Fatal("templates with the same name were merged")

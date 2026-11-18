@@ -118,23 +118,13 @@
 #reception-registration-dialog.registration-design .registration-new-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 22px;
+  gap: 22px;
   align-items: start;
 }
 
 #reception-registration-dialog.registration-design .registration-name-field {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 2;
-}
-
-@media (min-width: 641px) {
-  #reception-registration-dialog.registration-design:not(
-      .registration-design--patient-only
-    )
-    .registration-new-grid
-    > .registration-name-field {
-    align-self: end;
-  }
 }
 
 #reception-registration-dialog.registration-design
@@ -142,24 +132,28 @@
   > .patient-birth-fields {
   position: relative;
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 3;
   gap: 7px;
 }
 
 #reception-registration-dialog.registration-design .registration-phone-field {
   grid-column: 1;
-  grid-row: 3;
+  grid-row: 4;
 }
 
 #reception-registration-dialog.registration-design .registration-address-field {
   grid-column: 2;
-  grid-row: 3;
+  grid-row: 4;
 }
 
 #reception-registration-dialog.registration-design .registration-gender-field {
+  display: block;
   grid-column: 1;
-  grid-row: 4;
+  grid-row: 3;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 #reception-registration-dialog.registration-design .patient-national-id-field {
@@ -172,7 +166,7 @@
   flex-wrap: nowrap;
   justify-self: start;
   gap: 2px;
-  width: 180px;
+  width: 100%;
   padding: 2px;
   border-radius: 7px;
   background: var(--bg);
@@ -264,56 +258,13 @@
   line-height: var(--line-label);
 }
 
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .registration-new-grid {
-  gap: 22px;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .registration-name-field {
-  grid-column: 1 / -1;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .registration-gender-field {
-  display: block;
-  grid-row: 3;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
+#reception-registration-dialog.registration-design
   .registration-gender-field
   > legend {
   margin-block-end: 9px;
 }
 
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .registration-new-grid
-  > .patient-birth-fields {
-  grid-row: 3;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .registration-phone-field,
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .registration-address-field {
-  grid-row: 4;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .patient-national-id-field {
-  grid-column: 1 / -1;
-  grid-row: 1;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
-  .patient-birth-choice {
-  width: 100%;
-}
-
-#reception-registration-dialog.registration-design.registration-design--patient-only
+#reception-registration-dialog.registration-design
   .patient-birth-choice
   label
   > span {
@@ -1241,12 +1192,5 @@
     label
     > span {
     min-height: 44px;
-  }
-
-  #reception-registration-dialog.registration-design:not(
-      .registration-design--patient-only
-    )
-    .patient-birth-choice {
-    width: 100%;
   }
 }

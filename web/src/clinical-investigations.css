@@ -269,6 +269,20 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
 }
+/* Each attachment is its own strip instead of one box around the list. */
+.clinical-saved-test-attachment-content:has(.clinical-test-attachment-list li) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.clinical-saved-test-attachment-content .clinical-test-attachment-list li {
+  min-height: var(--control-height);
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
 .clinical-saved-test-attachments > strong {
   align-self: center;
   font-size: var(--font-size-label);
@@ -278,7 +292,11 @@
   margin: 0;
 }
 @media (min-width: 900px) {
-  .clinical-saved-test-layout:has(> .clinical-saved-test-attachments) {
+  .clinical-saved-test-layout:has(> .clinical-saved-test-attachments),
+  /* A saved result shown alone takes half the row, like attachments alone. */
+  .clinical-saved-test-layout:not(:has(> .clinical-saved-test-attachments)):has(
+      > .clinical-saved-test-value > .clinical-ordered-test-preview
+    ):not(:has(.clinical-test-result-form:not([data-edit-locked="true"]))) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
@@ -421,10 +439,25 @@
   > fieldset {
   display: none;
 }
-.external-result-body
+/* Both classes sit on the same element: the extra class outranks the reception
+   dialogs' `.app-modal[id^="reception-"] .form-grid > fieldset` rule, which
+   otherwise showed the locked editor under the saved result. */
+.clinical-ordered-test-result.external-result-body
   .clinical-test-result-form[data-edit-locked="true"]
   > fieldset {
   display: none;
+}
+.clinical-ordered-test-result.external-result-body
+  .clinical-test-result-form
+  .field:has(> textarea[name="text"]) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.clinical-ordered-test-result.external-result-body
+  .clinical-test-result-form
+  .field:has(> textarea[name="text"])
+  > span {
+  align-self: start;
 }
 .external-result-actions > .form-actions {
   justify-content: flex-end;

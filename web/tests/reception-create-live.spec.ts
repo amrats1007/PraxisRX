@@ -338,8 +338,10 @@ for (const lang of ["ar", "en"] as const) {
         await fields.locator('[name="name"]').fill(name);
         await fields.locator('[name="dob"]').fill("2023-05-01");
         await fields
-          .locator('[name="gender"]')
-          .selectOption(index === 1 ? "female" : "male");
+          .locator(
+            `input[name="gender"][value="${index === 1 ? "female" : "male"}"]`,
+          )
+          .check();
         await fields
           .locator('[name="phone"]')
           .fill(`01000000${lang === "ar" ? "1" : "2"}0${index}`);

@@ -646,6 +646,60 @@
 .reception-patient-search .reception-heading-actions > button {
   min-height: var(--control-height);
 }
+/* The search title sits before the field on the same row. */
+.reception-patient-search
+  .patient-search[data-field-presentation="reception"]
+  > label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+.reception-patient-search
+  .patient-search[data-field-presentation="reception"]
+  > label
+  > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .reception-patient-search
+    .patient-search[data-field-presentation="reception"]
+    > label {
+    display: block;
+    white-space: normal;
+  }
+  .reception-patient-search
+    .patient-search[data-field-presentation="reception"]
+    > label
+    > input {
+    margin-top: 8px;
+  }
+}
+/* Display options sit between the patient search field and "New patient". */
+.reception-patient-search > .reception-display-options {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  /* The global details rule adds 17px bottom padding, which lifted the
+     buttons above the search field's baseline. */
+  padding: 0;
+}
+.reception-patient-search
+  > .reception-display-options
+  > .reception-layout-tools {
+  margin: 0;
+}
+.reception-patient-search > .reception-heading-actions {
+  margin-inline-start: 0;
+}
+@media (max-width: 600px) {
+  .reception-patient-search > .reception-display-options {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 .reception-patient-search [role="option"] {
   justify-content: flex-start;
   text-align: start;

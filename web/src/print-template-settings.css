@@ -17,7 +17,6 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-inline-start: auto;
 }
 .print-template-library-description {
   margin: 0 0 18px;
@@ -264,13 +263,38 @@
   padding: 0;
   border: 0;
 }
-/* Up to four settings per row; they wrap when a column gets too narrow. */
+/* Up to four settings per row. A setting keeps its label on one line and
+   moves to the next row as a whole when it no longer fits; the settings in a
+   row share its full width. */
 .print-template-settings .print-format-grid {
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(max(140px, calc((100% - 3 * 16px) / 4)), 1fr)
-  );
+  --print-format-columns: 4;
+  display: flex;
+  flex-wrap: wrap;
   gap: 18px 16px;
+}
+.print-template-settings .print-format-grid > :is(.field, div) {
+  flex: 1 1
+    calc(
+      (100% - (var(--print-format-columns) - 1) * 16px) /
+        var(--print-format-columns)
+    );
+  min-width: min-content;
+  max-width: 100%;
+}
+.print-template-settings .print-format-grid .field > span {
+  white-space: nowrap;
+}
+/* Section heading, its description and a divider before the settings. */
+.print-format-section-head {
+  display: grid;
+  gap: 6px;
+  padding-block-end: 14px;
+  border-block-end: 1px solid var(--border);
+}
+.print-format-section-head
+  + :is(.print-patient-field, .print-format-switches) {
+  padding-block-start: 0;
+  border-block-start: 0;
 }
 .print-template-settings .field {
   min-width: 0;
@@ -531,7 +555,7 @@
     width: 100%;
   }
   .print-template-settings .print-format-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --print-format-columns: 2;
     gap: 16px;
   }
   .print-template-identity,
@@ -550,7 +574,13 @@
 }
 @media (max-width: 359px) {
   .print-template-settings .print-format-grid {
-    grid-template-columns: minmax(0, 1fr);
+    --print-format-columns: 1;
+  }
+  .print-template-settings .print-format-grid > :is(.field, div) {
+    min-width: 0;
+  }
+  .print-template-settings .print-format-grid .field > span {
+    white-space: normal;
   }
 }
 
@@ -616,4 +646,62 @@
   .administration-print-templates {
     gap: var(--space-4);
   }
+}
+
+/* The add action sits under the template list. */
+.print-template-library-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-block-start: var(--space-4, 16px);
+}
+.print-reference-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+.print-reference-file > svg {
+  flex-shrink: 0;
+}
+.print-template-publish-dialog .print-template-publish-form {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.print-template-publish-dialog .print-template-publish-form .muted {
+  margin: 0;
+  line-height: var(--line-body);
+}
+.print-template-publish-tested {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--teal);
+}
+.print-template-publish-footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding: 14px 20px;
+  border-block-start: 1px solid var(--border);
+}
+.print-template-publish-footer .form-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.print-template-publish-dialog .modal-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.print-template-publish-dialog .modal-title-icon {
+  display: inline-flex;
+  color: var(--admin-accent, var(--teal));
+}
+.print-template-publish-dialog .print-template-publish-form > fieldset {
+  grid-template-columns: minmax(0, 1fr);
 }

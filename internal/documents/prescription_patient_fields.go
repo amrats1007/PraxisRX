@@ -13,7 +13,7 @@ import (
 
 // Patient identity fields a print template can place anywhere on the paper.
 // They are optional static fields: a template prints only those it shows.
-var prescriptionPatientFieldKeys = []string{"patientFileNumber", "patientName", "printDate", "patientWeight"}
+var prescriptionPatientFieldKeys = []string{"patientFileNumber", "patientName", "printDate", "patientAge", "patientWeight"}
 
 type prescriptionPatientContext struct {
 	RecordID  string `json:"recordId,omitempty"`
@@ -52,6 +52,67 @@ func printDateText(now time.Time, language string) string {
 	return now.Format("2006/01/02")
 }
 
+func cairoDay(now time.Time) time.Time {
+	if zone, err := time.LoadLocation("Africa/Cairo"); err == nil {
+		now = now.In(zone)
+	}
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// patientAgeText matches the app's age wording: whole years and months, or
+// days during the first month. An unusable birth date prints nothing.
+func patientAgeText(dob string, day time.Time, language string) string {
+	birth, err := time.Parse("2006-01-02", dob)
+	if err != nil || birth.After(day) {
+		return ""
+	}
+	total := (day.Year()-birth.Year())*12 + int(day.Month()) - int(birth.Month())
+	if day.Day() < birth.Day() {
+		total--
+	}
+	if total == 0 {
+		return ageQuantity(int(day.Sub(birth).Hours()/24), "day", language)
+	}
+	var parts []string
+	if years := total / 12; years > 0 {
+		parts = append(parts, ageQuantity(years, "year", language))
+	}
+	if months := total % 12; months > 0 {
+		parts = append(parts, ageQuantity(months, "month", language))
+	}
+	if language == "en" {
+		return strings.Join(parts, " ")
+	}
+	return strings.Join(parts, " و")
+}
+
+var ageUnits = map[string][6]string{
+	// Arabic one, two, few (3-10), other; English one, other.
+	"day":   {"يوم واحد", "يومان", "%d أيام", "%d يوم", "%d day", "%d days"},
+	"month": {"شهر واحد", "شهران", "%d أشهر", "%d شهر", "%d month", "%d months"},
+	"year":  {"سنة واحدة", "سنتان", "%d سنوات", "%d سنة", "%d year", "%d years"},
+}
+
+func ageQuantity(count int, unit, language string) string {
+	labels := ageUnits[unit]
+	var pattern string
+	switch {
+	case language == "en" && count == 1:
+		pattern = labels[4]
+	case language == "en":
+		pattern = labels[5]
+	case count == 1:
+		pattern = labels[0]
+	case count == 2:
+		pattern = labels[1]
+	case count%100 >= 3 && count%100 <= 10:
+		pattern = labels[2]
+	default:
+		pattern = labels[3]
+	}
+	return strings.ReplaceAll(pattern, "%d", strconv.Itoa(count))
+}
+
 type rowQuerier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
@@ -85,6 +146,21 @@ func addPrescriptionPatientValues(ctx context.Context, q rowQuerier, l Layout, v
 				return err
 			}
 			values[key] = number.String
+		case "patientAge":
+			if patientID == "" {
+				continue
+			}
+			var dob string
+			var estimated bool
+			if err := q.QueryRowContext(ctx, "SELECT COALESCE(dob,''),COALESCE(dob_estimated,0) FROM patients WHERE id=?", patientID).Scan(&dob, &estimated); err != nil {
+				return docError(err)
+			}
+			if age := patientAgeText(dob, cairoDay(now), language); age != "" {
+				if estimated {
+					age = "≈ " + age
+				}
+				values[key] = age
+			}
 		case "patientWeight":
 			if patientID == "" {
 				continue
