@@ -1,6 +1,6 @@
 # PraxisRX system symbol
 
-The system name is always **PraxisRX**, with both R and X uppercase, in both Arabic and English interfaces. Use this spelling in visible names, installer text, exported filenames, documentation and the `PraxisRX-Pediatrics` repository/project folder. Keep the wordmark left-to-right, with adjacent `Praxis` and `RX` spans, even inside Arabic layouts. Existing lowercase package names, asset URLs and browser storage identifiers keep their stable technical identities.
+The system name is always **PraxisRX**, with both R and X uppercase, in both Arabic and English interfaces. Use this spelling in visible names, installer text, exported filenames, documentation and the `PraxisRX` repository/project folder. Keep the wordmark left-to-right, with adjacent `Praxis` and `RX` spans, even inside Arabic layouts. Existing lowercase package names, asset URLs and browser storage identifiers keep their stable technical identities.
 
 The user selected proposal 1 on 2026-10-09: the navy P/R monogram with a teal diagonal. It represents the PraxisRX system across medical specialties and appears beside the English PraxisRX name in every display language. Clinic-uploaded identity images remain separate.
 

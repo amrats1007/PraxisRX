@@ -315,7 +315,7 @@ export async function buildEvidence({
       timestamp: generatedAt,
       component: {
         type: "application",
-        name: "PraxisRX Pediatrics",
+        name: "PraxisRX",
         version: lock.packages[""]?.version || "unspecified",
       },
       tools: {

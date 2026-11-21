@@ -275,7 +275,7 @@ test("install metadata refreshes stale branding and survives offline use", async
         "/manifest.webmanifest",
         new Response(
           JSON.stringify({
-            name: "PraxisRX Pediatrics",
+            name: "PraxisRX Legacy",
             short_name: "PraxisRX",
             icons: [{ src: "/icon.svg", type: "image/svg+xml", sizes: "any" }],
           }),
