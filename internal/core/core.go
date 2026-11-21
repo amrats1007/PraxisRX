@@ -136,13 +136,10 @@ func Time(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 func Now() string             { return Time(time.Now()) }
 
 type Engine struct {
-	DB               *sql.DB
-	Now              func() time.Time
-	mu               writerGate
-	commandTimes     sync.Map // *sql.Tx -> the command's serialization instant
-	commandResources sync.Map // *sql.Tx -> extra resource effects discovered by domain callbacks
-	applicationMu    sync.Mutex
-	applicationLocks map[string]*sync.RWMutex
+	DB           *sql.DB
+	Now          func() time.Time
+	mu           writerGate
+	commandTimes sync.Map // *sql.Tx -> the command's serialization instant
 }
 
 func New(db *sql.DB) *Engine { return &Engine{DB: db, Now: time.Now} }
@@ -188,27 +185,14 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if a.ID == "" {
 		return nil, E("unauthorized", 401)
 	}
-	// Protected identities cannot be deleted or locked, including by replaying
+	// Protected identities cannot be deleted, including by replaying
 	// historical receipts. Only the administrator's permissions remain fixed.
 	if action == "system_role.update" && IsFixedSystemRole(resource) || action == "system_role.delete" && IsProtectedSystemRole(resource) {
 		return nil, E("protected_system_role", 403)
 	}
-	if action == "data.close" || action == "data.open" {
-		body := applicationMap(DecodeJSON([]byte(JSON(payload))))
-		target := applicationMap(body["resource"])
-		roleID, _ := target["resourceId"].(string)
-		if target["applicationId"] == "roles" && target["resourceType"] == "system-role" && IsProtectedSystemRole(roleID) {
-			return nil, E("protected_system_role", 403)
-		}
-	}
 	if action == "certificate.renew" && a.Portal != "staff" {
 		return nil, E("forbidden", 403)
 	}
-	release, err := e.commandApplicationBarrier(ctx, action, resource)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
 	identity := payload
 	if supplied, ok := ctx.Value(commandPayloadIdentityKey{}).(commandPayloadIdentity); ok && supplied.action == action {
 		identity = supplied.value
@@ -221,7 +205,7 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	defer e.mu.Unlock()
 	commandInstant := e.Now()
 	// Rollover is durable even when the following domain command fails.
-	if err = e.syncWorkdayLocked(ctx, commandInstant); err != nil {
+	if err := e.syncWorkdayLocked(ctx, commandInstant); err != nil {
 		return nil, err
 	}
 	tx, err := e.DB.BeginTx(ctx, nil)
@@ -231,8 +215,6 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	defer tx.Rollback()
 	e.commandTimes.Store(tx, commandInstant)
 	defer e.commandTimes.Delete(tx)
-	e.commandResources.Store(tx, &[]DataResource{})
-	defer e.commandResources.Delete(tx)
 	if authorize, ok := ctx.Value(commandAuthorizationKey{}).(func(*sql.Tx) error); ok {
 		if err := authorize(tx); err != nil {
 			return nil, err
@@ -287,18 +269,14 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 		if scopeErr != nil {
 			return nil, scopeErr
 		}
-		if err = checkApplicationScopes(ctx, tx, scopes); err != nil {
+		if err = validateCommandApplicationScopes(scopes); err != nil {
 			return nil, err
 		}
 		var accessLevels map[string]int
-		var targets []DataResource
-		var levelsJSON, targetsJSON string
-		accessErr := tx.QueryRowContext(ctx, "SELECT levels,resources FROM command_access WHERE actor_id=? AND command_key=?", a.ID, key).Scan(&levelsJSON, &targetsJSON)
+		var levelsJSON string
+		accessErr := tx.QueryRowContext(ctx, "SELECT levels FROM command_access WHERE actor_id=? AND command_key=?", a.ID, key).Scan(&levelsJSON)
 		if accessErr == nil {
 			accessErr = json.Unmarshal([]byte(levelsJSON), &accessLevels)
-			if accessErr == nil {
-				accessErr = json.Unmarshal([]byte(targetsJSON), &targets)
-			}
 		} else if errors.Is(accessErr, sql.ErrNoRows) {
 			accessLevels, accessErr = commandApplicationLevels(ctx, tx, current, action, resource, payload, scopes, required)
 			if accessErr == nil && action == "settings.update" {
@@ -313,17 +291,11 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 					}
 				}
 			}
-			if accessErr == nil {
-				targets, accessErr = CommandDataResources(ctx, tx, current, action, resource, payload, true)
-			}
 		}
 		if accessErr != nil {
 			return nil, accessErr
 		}
 		if err = requireCommandApplicationLevels(a, current, accessLevels); err != nil {
-			return nil, err
-		}
-		if err = checkDataResources(ctx, tx, targets); err != nil {
 			return nil, err
 		}
 		var result any
@@ -352,7 +324,7 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if err != nil {
 		return nil, err
 	}
-	if err = checkApplicationScopes(ctx, tx, scopes); err != nil {
+	if err = validateCommandApplicationScopes(scopes); err != nil {
 		return nil, err
 	}
 	accessLevels, err := commandApplicationLevels(ctx, tx, current, action, resource, payload, scopes, required)
@@ -362,19 +334,9 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if err = requireCommandApplicationLevels(a, current, accessLevels); err != nil {
 		return nil, err
 	}
-	targets, err := CommandDataResources(ctx, tx, current, action, resource, payload, false)
-	if err != nil {
-		return nil, err
-	}
-	if err = checkDataResources(ctx, tx, targets); err != nil {
-		return nil, err
-	}
 	result, err := fn(tx)
 	if err != nil {
 		return nil, err
-	}
-	if extra, ok := e.commandResources.Load(tx); ok {
-		targets = append(targets, (*extra.(*[]DataResource))...)
 	}
 	if err = e.reconcileWorkday(ctx, tx, commandInstant); err != nil {
 		return nil, err
@@ -390,7 +352,7 @@ func (e *Engine) Command(ctx context.Context, a Actor, key, action, resource str
 	if _, err = tx.ExecContext(ctx, "INSERT INTO command_applications(actor_id,command_key,applications) VALUES(?,?,?)", a.ID, key, JSON(scopes)); err != nil {
 		return nil, err
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO command_access(actor_id,command_key,levels,resources) VALUES(?,?,?,?)", a.ID, key, JSON(accessLevels), JSON(targets)); err != nil {
+	if _, err = tx.ExecContext(ctx, "INSERT INTO command_access(actor_id,command_key,levels) VALUES(?,?,?)", a.ID, key, JSON(accessLevels)); err != nil {
 		return nil, err
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), a.ID, action, resource, stamp, RequestID(ctx)); err != nil {
@@ -435,11 +397,9 @@ var messages = map[string][2]string{
 	"certificate_renewal_unavailable": {"تجديد الشهادة غير متاح في وضع التشغيل الحالي؛ استخدم صيانة جهاز المضيف", "Certificate renewal is unavailable in this runtime. Use host maintenance."},
 	"certificate_authority_invalid":   {"تعذر التحقق من شهادة ثقة العيادة أو ملفات الاتصال؛ راجع ساعة المضيف وإعدادات الشهادة", "The clinic trust authority or TLS material could not be verified. Check the host clock and certificate setup."},
 	"certificate_renewal_failed":      {"تعذر إكمال تجديد الشهادة؛ حدّث حالة النظام وتحقق من صلاحيتها قبل إعادة المحاولة", "Certificate renewal could not be completed. Refresh system health and check validity before retrying."},
-	"data_closed":                     {"البيانات مغلقة للتعديل؛ يجب فتحها قبل تغييرها", "This resource is closed for editing. Reopen it before changing it."},
 	"invalid_application_level":       {"راجع التطبيق ومستوى الصلاحية المحدد", "Check the application and selected access level."},
 	"workday_definition_required":     {"تعريف يوم عمل العيادة مفعّل؛ احتفظ به عند حفظ ساعات العمل", "The clinic workday is active. Keep its definition when saving working hours."},
 	"visit_closed":                    {"الزيارة مغلقة؛ حدّث الصفحة وافتحها من سجل زيارات المريض لتعديل بيانات الكشف", "This visit is closed. Refresh and open it from the patient's visit history to edit clinical data."},
-	"application_closed":              {"التطبيق مغلق؛ الإضافة والتعديل غير متاحين حتى إعادة فتحه", "This application is closed. Reopen it before changing data."},
 	"forbidden":                       {"ليس لديك تصريح لتنفيذ هذا الإجراء", "You do not have permission for this action"}, "unauthorized": {"يرجى تسجيل الدخول", "Please sign in"}, "invalid_input": {"راجع البيانات المطلوبة والمحاولة مرة أخرى", "Check the required information and try again"}, "conflict": {"تم تغيير البيانات؛ حدّث الصفحة وحاول مجدداً", "The data changed; refresh and try again"}, "internal": {"تعذر إتمام الطلب؛ اتصل بالمسؤول", "The request could not be completed; contact the administrator"},
 	"idempotency_required": {"معرّف الطلب مطلوب", "A command identifier is required"}, "idempotency_conflict": {"معرّف الطلب مستخدم لطلب مختلف", "This command identifier was used for a different request"}, "not_found": {"العنصر غير متاح", "The item is unavailable"},
 }

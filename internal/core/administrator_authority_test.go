@@ -46,13 +46,7 @@ func TestAdministratorAlwaysHasCurrentCatalogMaximums(t *testing.T) {
 	if actor.WorkspaceRole != "admin" || core.ApplicationLevel(actor, "roles") != 5 {
 		t.Fatalf("administrator account did not receive fixed authority: %+v", actor)
 	}
-	if _, err := db.Exec(`INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('roles','system-role','admin',1,3)`); err != nil {
-		t.Fatal(err)
-	}
-	state, err := core.ReadDataLock(t.Context(), db, actor, core.DataResource{ApplicationID: "roles", Type: "system-role", ID: "admin"})
-	if err != nil || state.Closed || state.CanClose || state.CanOpen {
-		t.Fatalf("fixed administrator role exposes closure: %+v %v", state, err)
-	}
+
 }
 
 func TestAdministratorRoleCannotReplayHistoricalMutations(t *testing.T) {
@@ -61,12 +55,9 @@ func TestAdministratorRoleCannotReplayHistoricalMutations(t *testing.T) {
 		t.Fatal(err)
 	}
 	actor := core.Actor{ID: "admin", Portal: "staff", Permissions: []string{"*"}}
-	for _, action := range []string{"system_role.update", "system_role.delete", "data.close", "data.open"} {
-		payload := map[string]any{"resource": core.DataResource{ApplicationID: "roles", Type: "system-role", ID: "admin"}, "version": 0}
+	for _, action := range []string{"system_role.update", "system_role.delete"} {
+		payload := map[string]any{"version": 0}
 		resource := "admin"
-		if action == "data.close" || action == "data.open" {
-			resource = core.JSON(payload["resource"])
-		}
 		digest := sha256.Sum256([]byte(core.JSON(payload)))
 		if _, err := db.Exec(`INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) VALUES('admin',?,?,?,?,'{"saved":true}','old')`, action, action, resource, hex.EncodeToString(digest[:])); err != nil {
 			t.Fatal(err)

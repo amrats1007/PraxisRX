@@ -11,11 +11,11 @@ func TestApplicationScopesGrantOneLevelPerApplication(t *testing.T) {
 	if err := ValidateApplicationScopes(map[string]map[string]int{"reception/reception": {"patients": 3, "refunds": 3}}); err != nil {
 		t.Fatal(err)
 	}
-	merged := MergeApplicationScopes(SeedApplicationScopes(nil), map[string]map[string]int{"reception/reception": {"visits": 4}})
+	merged := MergeApplicationScopes(SeedApplicationScopes(nil), map[string]map[string]int{"reception/reception": {"visits": 5}})
 	scope, _ := applicationScopeDefinition("reception/reception")
 	for _, id := range scope.Permissions {
-		if merged["reception/reception"][id] != 4 {
-			t.Fatalf("%s = %d, want the application's level 4", id, merged["reception/reception"][id])
+		if merged["reception/reception"][id] != 5 {
+			t.Fatalf("%s = %d, want the application's level 5", id, merged["reception/reception"][id])
 		}
 	}
 	if merged["doctor/clinical"]["clinical"] != 0 {
@@ -31,8 +31,8 @@ func TestApplicationScopesGrantOneLevelPerApplication(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range scope.Permissions {
-		if got := ApplicationLevel(projected, id); got != 4 {
-			t.Fatalf("projected %s = %d, want 4", id, got)
+		if got := ApplicationLevel(projected, id); got != 5 {
+			t.Fatalf("projected %s = %d, want 5", id, got)
 		}
 	}
 }

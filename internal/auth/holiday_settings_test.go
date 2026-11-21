@@ -140,7 +140,7 @@ func TestHolidaySettingsRoundTripPreservesEveryScheduleSiblingAndPublicPrivacy(t
 	}
 }
 
-func TestHolidaySettingsManagedHoursOnlyAndIndependentDataLocks(t *testing.T) {
+func TestHolidaySettingsManagedHoursOnly(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("holiday-owner", "staff", []string{"*"})
 	seedHolidaySettings(t, f)
@@ -157,12 +157,6 @@ func TestHolidaySettingsManagedHoursOnlyAndIndependentDataLocks(t *testing.T) {
 	for _, sibling := range []string{"visitTypes", "dailyLimits", "portalLimits"} {
 		if _, present := hours[sibling]; present {
 			t.Fatalf("hours-only read leaked %s", sibling)
-		}
-	}
-	ownerActor := core.Actor{ID: "holiday-owner", Portal: "staff", Permissions: []string{"*"}}
-	for _, sibling := range []string{"visit-types", "daily-capacity", "portal-capacity"} {
-		if _, err := f.svc.e.SetDataLock(t.Context(), ownerActor, "close-holiday-sibling-"+sibling, core.DataResource{ApplicationID: sibling, Type: "setting", ID: "schedule"}, 0, true); err != nil {
-			t.Fatal(err)
 		}
 	}
 	hours["holidayCalendar"].(map[string]any)["entries"].([]any)[0].(map[string]any)["name"] = "Hours-only calendar update"
@@ -183,14 +177,5 @@ func TestHolidaySettingsManagedHoursOnlyAndIndependentDataLocks(t *testing.T) {
 	}
 	hours["visitTypes"] = []any{}
 	wantStatus(t, f.request(client, "PUT", "/api/v1/staff/settings/schedule", "holiday-forbidden-sibling", core.JSON(map[string]any{"version": 12, "value": hours})), 403)
-	delete(hours, "visitTypes")
-	if _, err := f.svc.e.SetDataLock(t.Context(), ownerActor, "close-holiday-hours", core.DataResource{ApplicationID: "hours", Type: "setting", ID: "schedule"}, 0, true); err != nil {
-		t.Fatal(err)
-	}
-	hours["holidayCalendar"].(map[string]any)["entries"].([]any)[0].(map[string]any)["name"] = "Must stay unsaved"
-	wantStatus(t, f.request(client, "PUT", "/api/v1/staff/settings/schedule", "holiday-hours-locked", core.JSON(map[string]any{"version": 12, "value": hours})), 423)
-	lockedRaw, lockedVersion := readHolidaySettings(t, f)
-	if lockedVersion != 12 || lockedRaw != raw {
-		t.Fatalf("hours lock allowed holiday mutation: version=%d value=%s", lockedVersion, lockedRaw)
-	}
+
 }

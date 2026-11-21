@@ -47,11 +47,6 @@ func TestManagedHistorySettingsPreserveRetiredAssessments(t *testing.T) {
 	if err := f.db.QueryRow(`SELECT value FROM settings WHERE key='clinicalMasterData'`).Scan(&raw); err != nil || !strings.Contains(raw, "Allergies") || !strings.Contains(raw, "Chronic conditions") || strings.Contains(raw, "Updated birth history") {
 		t.Fatal("general deletion changed retired assessments", raw, err)
 	}
-	if _, err := f.db.Exec(`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('medical-history',1,1,'owner','now')`); err != nil {
-		t.Fatal(err)
-	}
-	appendHistory := `{"version":3,"value":{"medicalHistoryFields":[{"id":"birth","nameAr":"الولادة","nameEn":"Birth history","type":"text","enabled":true}]}}`
-	wantStatus(t, f.request(clients["creator"], "PUT", "/api/v1/staff/settings/clinicalMasterData", "closed", appendHistory), 423)
 }
 
 func TestManagedInitialHistorySettingsSavePreservesImplicitSiblingDefaults(t *testing.T) {

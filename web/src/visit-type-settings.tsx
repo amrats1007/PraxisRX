@@ -14,9 +14,7 @@ import {
   useApplicationMutation,
   useApplicationOperation,
 } from "./application-access";
-import { DataLockControl, useDataLock } from "./data-lock";
 import { fieldPlaceholder } from "./field-placeholder";
-import { FormActionControls } from "./form-action-controls";
 import { useListPage } from "./list-page";
 import Modal from "./modal";
 import { useOperationFeedback } from "./operation-feedback";
@@ -68,20 +66,9 @@ export function VisitTypeSettings({
   const firstInput = useRef<HTMLInputElement>(null);
   const returnSelection = useRef<string | null>(selectedId);
   const selected = types.find((type) => type.id === selectedId);
-  const lock = useDataLock(
-    selected && !draft?.isNew
-      ? {
-          applicationId: "visit-types",
-          resourceType: "setting-item",
-          resourceId: "schedule",
-          itemKey: `visitTypes/${selected.id}`,
-        }
-      : null,
-  );
   const stale = conflict || incomingVersion > snapshot.version;
   const blocked =
     busy || !online || !writable || refreshing || !!readError || stale;
-  const itemBlocked = blocked || !lock.writable;
   const editing = !!draft;
   const mayChange = draft?.isNew ? canAdd : canEdit;
   const current = draft || (selected ? visitTypeDraft(selected) : null);
@@ -162,7 +149,7 @@ export function VisitTypeSettings({
   }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!draft || !mayChange || itemBlocked || submitting.current) return;
+    if (!draft || !mayChange || blocked || submitting.current) return;
     try {
       const type = visitTypeValue(draft, lang);
       await persist(
@@ -178,7 +165,7 @@ export function VisitTypeSettings({
     if (
       !deleteTarget ||
       !canDelete ||
-      itemBlocked ||
+      blocked ||
       editing ||
       submitting.current
     )
@@ -372,7 +359,7 @@ export function VisitTypeSettings({
             <form onSubmit={save}>
               <fieldset
                 className="visit-type-fields"
-                disabled={!editing || itemBlocked || !mayChange}
+                disabled={!editing || blocked || !mayChange}
               >
                 <div className="visit-type-field-grid">
                   {field(
@@ -448,7 +435,7 @@ export function VisitTypeSettings({
                       key="save"
                       action="save"
                       type="submit"
-                      disabled={itemBlocked || !mayChange}
+                      disabled={blocked || !mayChange}
                       busy={busy}
                     >
                       {ar ? "حفظ" : "Save"}
@@ -469,9 +456,9 @@ export function VisitTypeSettings({
                       key="edit"
                       action="edit"
                       type="button"
-                      disabled={!canEdit || itemBlocked}
+                      disabled={!canEdit || blocked}
                       onClick={() => {
-                        if (!selected || !canEdit || itemBlocked) return;
+                        if (!selected || !canEdit || blocked) return;
                         returnSelection.current = selectedId;
                         setDraft(visitTypeDraft(selected));
                         setError("");
@@ -483,17 +470,11 @@ export function VisitTypeSettings({
                       <ActionButton
                         action="delete"
                         type="button"
-                        disabled={itemBlocked}
+                        disabled={blocked}
                         onClick={() => setDeleteTarget(selected || null)}
                       >
                         {ar ? "حذف" : "Delete"}
                       </ActionButton>
-                    )}
-                    {lock.state?.closed && (
-                      <DataLockControl
-                        lock={lock}
-                        scopeLabel={selected ? name(selected) : undefined}
-                      />
                     )}
                   </>
                 )}
@@ -512,7 +493,6 @@ export function VisitTypeSettings({
         </Card>
       </AdministrationEditorLayout>
       <div className="visit-type-setting-controls">
-        <FormActionControls editing={editing} saved={snapshot.version > 0} />
       </div>
       {deleteTarget && (
         <Modal
@@ -534,7 +514,7 @@ export function VisitTypeSettings({
               <ActionButton
                 action="delete"
                 type="button"
-                disabled={!canDelete || itemBlocked}
+                disabled={!canDelete || blocked}
                 busy={busy}
                 onClick={remove}
               >

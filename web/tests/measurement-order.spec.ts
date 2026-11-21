@@ -161,20 +161,20 @@ for (const lang of ["ar", "en"] as const) {
         contents: `
         import React from 'react'; import {createRoot} from 'react-dom/client';
         import {AppContext} from './src/ui'; import {dictionary} from './src/i18n';
-        import {ApplicationAccessProvider} from './src/application-access';
+
         import {VitalsSettings} from './src/vitals-settings'; import {VisitIntake} from './src/visit-intake';
         import {HistoricalMeasurements} from './src/clinical-tab-history'; import {PatientDirectoryVisits} from './src/patient-directory-visits';
         import {ClinicalPatientSummary} from './src/clinical-patient-summary';
         const fields=${JSON.stringify(definitions)}, visit=${JSON.stringify(saved)}, lang=${JSON.stringify(lang)};
         const context={actor:{id:'reader',portal:'staff',workspaceRole:'doctor',permissions:['*']},lang,t:key=>dictionary[lang][key]||key,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};
-        createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}><ApplicationAccessProvider>
+        createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}>
           <section id="administration"><VitalsSettings value={{fields}} version={1} onSave={async()=>{}}/></section>
           <section id="reception"><VisitIntake visitId="saved" draftKey="reception" measurementsOnly/></section>
           <section id="doctor"><VisitIntake visitId="saved" draftKey="doctor" clinical/></section>
           <section id="history"><HistoricalMeasurements visit={visit} fields={fields} tab="measurements"/></section>
           <section id="directory"><PatientDirectoryVisits patientId="patient" clinic={{}}/></section>
           <section id="patient-summary"><ClinicalPatientSummary patientId="patient" visit={visit} visitHistory={{data:[visit]}} tests={{data:[]}}/></section>
-        </ApplicationAccessProvider></AppContext.Provider>);
+        </AppContext.Provider>);
       `,
       },
       bundle: true,

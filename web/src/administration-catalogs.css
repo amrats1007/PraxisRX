@@ -44,20 +44,12 @@
   justify-self: start;
 }
 
-.administration-application
-  .admin-editor-layout
-  :is(.examination-field-list, .growth-standards-reference-list) {
+.administration-application .admin-editor-layout .examination-field-list {
   gap: var(--space-3);
   grid-template-columns: minmax(0, 1fr);
 }
 
-.administration-application
-  .admin-editor-layout
-  :is(
-    .examination-field-card,
-    .growth-standards-reference-list > button:not(.primary),
-    .vitals-settings-list li
-  ) {
+.administration-application .admin-editor-layout .examination-field-card {
   position: relative;
   border-radius: var(--radius-control);
   background: var(--surface);
@@ -66,11 +58,7 @@
 
 .administration-application
   .admin-editor-layout
-  :is(
-    .examination-field-card.active,
-    .growth-standards-reference-list > button[aria-pressed="true"],
-    .vitals-settings-list li[data-selected="true"]
-  ) {
+  .examination-field-card.active {
   border-color: var(--admin-accent);
   background: var(--admin-soft);
   box-shadow: inset 3px 0 0 var(--admin-accent);
@@ -79,27 +67,8 @@
 [dir="rtl"]
   .administration-application
   .admin-editor-layout
-  :is(
-    .examination-field-card.active,
-    .growth-standards-reference-list > button[aria-pressed="true"],
-    .vitals-settings-list li[data-selected="true"]
-  ) {
+  .examination-field-card.active {
   box-shadow: inset -3px 0 0 var(--admin-accent);
-}
-
-.administration-application
-  .vitals-settings-list
-  li[data-selected="true"]::before {
-  content: none;
-}
-
-.administration-application .vitals-settings-list {
-  padding-inline-end: 0;
-  border-inline-end: 0;
-}
-
-.administration-application .vitals-settings-details {
-  padding-inline-start: 0;
 }
 
 .administration-application .administration-vitals-complaint {
@@ -177,13 +146,7 @@
 }
 
 @media (max-width: 850px) {
-  .administration-application
-    .admin-editor-layout
-    :is(
-      .examination-field-list,
-      .growth-standards-reference-list,
-      .vitals-settings-list > ul
-    ) {
+  .administration-application .admin-editor-layout .examination-field-list {
     max-block-size: 360px;
     overflow-y: auto;
     padding: var(--space-1);
@@ -204,10 +167,6 @@
       .vitals-settings-choice
     ) {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .administration-application .vitals-settings-option {
-    flex-wrap: wrap;
   }
 
   .administration-application .vitals-settings-linked-card > header {

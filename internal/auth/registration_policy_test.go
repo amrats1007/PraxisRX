@@ -6,12 +6,11 @@ import (
 	"testing"
 )
 
-func TestRegistrationPolicySettingAndClosureAreIndependentOfSources(t *testing.T) {
+func TestRegistrationPolicySettingIsIndependentOfSources(t *testing.T) {
 	f := fixture(t)
-	admin := f.actor("policy-admin", "staff", []string{"settings.read", "settings.create", "settings.manage", "settings.delete", "applications.registration-policy.open", "applications.registration-sources.open"})
+	admin := f.actor("policy-admin", "staff", []string{"settings.read", "settings.create", "settings.manage", "settings.delete"})
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "sources", `{"version":0,"value":`+sourceSettings+`}`), 200)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationPolicy", "policy", `{"version":0,"value":{"disableBooking":true}}`), 200)
-	seedLegacyApplicationClosure(t, f, "registration-sources")
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationPolicy", "policy-edit", `{"version":1,"value":{"disableBooking":false}}`), 200)
 	var raw string
 	var version int
@@ -25,13 +24,7 @@ func TestRegistrationPolicySettingAndClosureAreIndependentOfSources(t *testing.T
 	if _, ok := scopedSetting(reader, "registrationSources", core.DecodeJSON([]byte(sourceSettings))); ok {
 		t.Fatal("policy reader received sources")
 	}
-	if _, err := f.db.Exec(`UPDATE application_access SET closed=0 WHERE application_id='registration-sources'`); err != nil {
-		t.Fatal(err)
-	}
 	editor := f.actor("policy-only-editor", "staff", []string{"settings.read", "settings.create", "settings.manage"})
-	if _, err := f.db.Exec(`INSERT INTO account_application_access(user_id,version) VALUES('policy-only-editor',1)`); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := f.db.Exec(`INSERT INTO account_application_overrides VALUES('policy-only-editor','registration-policy',3)`); err != nil {
 		t.Fatal(err)
 	}
@@ -46,10 +39,9 @@ func TestRegistrationPolicySettingAndClosureAreIndependentOfSources(t *testing.T
 	if _, ok := settings["registrationSources"]; ok {
 		t.Fatal("denied sources exposed", settings)
 	}
-	seedLegacyApplicationClosure(t, f, "registration-policy")
 	next := core.DecodeJSON([]byte(sourceSettings)).(map[string]any)
 	next["defaultBooking"] = "referral"
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "edit-source-policy-closed", core.JSON(map[string]any{"version": 1, "value": next})), 200)
+	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "edit-source", core.JSON(map[string]any{"version": 1, "value": next})), 200)
 }
 
 func TestRegistrationPolicyValidatesItsOwnContract(t *testing.T) {

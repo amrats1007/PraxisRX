@@ -713,24 +713,6 @@ for (const portal of ["staff", "guardian"] as const)
     await expect(page.locator(".account-profile")).toBeVisible();
   });
 
-test("closed team keeps self-profile read-only while security remains usable", async ({
-  page,
-}) => {
-  const f = await account(page, { closed: true });
-  await expect(
-    page
-      .locator(".account-personal-form")
-      .getByRole("button", { name: "Edit", exact: true }),
-  ).toBeDisabled();
-  await page
-    .getByRole("tab", { name: "Security and Password", exact: true })
-    .click();
-  await expect(
-    page.locator('.account-password-form [type="submit"]'),
-  ).toBeEnabled();
-  expect(f.writes).toHaveLength(0);
-});
-
 test("temporary-password gate cannot expose personal details", async ({
   page,
 }) => {

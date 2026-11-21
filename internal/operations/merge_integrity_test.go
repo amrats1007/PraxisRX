@@ -192,27 +192,3 @@ func TestMergeConcurrentOppositeDirectionsCannotCreateCycle(t *testing.T) {
 		}
 	}
 }
-
-func TestMergeReviewedRevocationRespectsGuardianApplicationClosure(t *testing.T) {
-	for _, reviewed := range []bool{false, true} {
-		t.Run(map[bool]string{false: "legacy", true: "reviewed"}[reviewed], func(t *testing.T) {
-			h := setup(t)
-			token := ""
-			if reviewed {
-				token = mergePreview(t, h)["reviewToken"].(string)
-			}
-			if _, err := h.db.Exec(`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('guardians',1,1,'s','2026-10-06T09:00:00Z')`); err != nil {
-				t.Fatal(err)
-			}
-			body := strings.Replace(mergePToQ, "retain-source", "revoke", 1)
-			w := mergeRequest(h, "POST", "patients/p/merge", body, "closed-guardian-merge", token, []string{"patients.read", "patients.merge"})
-			if w.Code != 423 || !strings.Contains(w.Body.String(), "application_closed") {
-				t.Fatalf("closed guardian application allowed revocation: %d %s", w.Code, w.Body.String())
-			}
-			var changes int
-			if err := h.db.QueryRow(`SELECT (SELECT COUNT(*) FROM merges)+(SELECT COUNT(*) FROM bindings WHERE revoked_at IS NOT NULL)+(SELECT COUNT(*) FROM patients WHERE canonical_id IS NOT NULL)`).Scan(&changes); err != nil || changes != 0 {
-				t.Fatal("rejected merge mutated identity or access", changes, err)
-			}
-		})
-	}
-}

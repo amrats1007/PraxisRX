@@ -17,7 +17,6 @@ import {
   AdministrationRecordPrompt,
   useAdministrationCatalogSearch,
 } from "./administration-record-list";
-import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationOperation,
@@ -27,7 +26,6 @@ import { ArrowDown, ArrowUp, Plus, Trash2, Pill } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
-import { DataLockControl, useDataLock } from "./data-lock";
 import "./examination-settings.css";
 import "./prescription.css";
 import "./medication-settings.css";
@@ -110,23 +108,12 @@ function MedicationSettingsEditor({
   const saving = useRef(false),
     version = snapshot.version;
   const savedMedicine = original.find((m) => m.id === selected);
-  const dataLock = useDataLock(
-    savedMedicine
-      ? {
-          applicationId: "medications",
-          resourceType: "setting-item",
-          resourceId: "clinicalMasterData",
-          itemKey: `medications/${savedMedicine.id}`,
-        }
-      : null,
-  );
   const edit = useFormEditMode(
     canEdit && (version > 0 || original.length > 0),
     JSON.stringify([
       actor?.id,
       accessRevision,
       version,
-      !!dataLock.state?.closed,
     ]),
   );
   const individualEdit = useFormEditMode(
@@ -136,7 +123,6 @@ function MedicationSettingsEditor({
       accessRevision,
       version,
       selected,
-      !!dataLock.state?.closed,
     ]),
     undefined,
     false,
@@ -146,8 +132,7 @@ function MedicationSettingsEditor({
       busy ||
       (edit.locked && !individualEditing) ||
       !online ||
-      !applicationWritable ||
-      !dataLock.writable,
+      !applicationWritable,
     medicine = individualEditing
       ? individualDraft
       : medicines.find((m) => m.id === selected);
@@ -346,7 +331,6 @@ function MedicationSettingsEditor({
                     !online ||
                     !canAdd ||
                     !applicationWritable ||
-                    edit.closed ||
                     individualEditing ||
                     medicines.length >= 2000
                   }
@@ -420,7 +404,7 @@ function MedicationSettingsEditor({
               }
             >
               <fieldset
-                disabled={disabled || !dataLock.writable}
+                disabled={disabled}
                 className="medication-definition-fields"
               >
                 <div className="examination-definition-grid">
@@ -473,8 +457,6 @@ function MedicationSettingsEditor({
                   {savedMedicine &&
                     canEdit &&
                     edit.locked &&
-                    !edit.closed &&
-                    !dataLock.state?.closed &&
                     (individualEditing ? (
                       <>
                         <ActionButton
@@ -511,8 +493,7 @@ function MedicationSettingsEditor({
                         disabled={
                           busy ||
                           !online ||
-                          !applicationWritable ||
-                          !dataLock.writable
+                          !applicationWritable
                         }
                         onClick={() => {
                           setIndividualDraft(structuredClone(savedMedicine));
@@ -523,16 +504,6 @@ function MedicationSettingsEditor({
                         {ar ? "تعديل" : "Edit"}
                       </ActionButton>
                     ))}
-                  {savedMedicine && dataLock.state?.closed && (
-                    <DataLockControl
-                      lock={dataLock}
-                      editing={!edit.locked || individualEditing}
-                      scopeLabel={label(
-                        medicine,
-                        ar ? "الدواء المحدد" : "Selected Medicine",
-                      )}
-                    />
-                  )}
                   <button
                     data-action="delete"
                     type="button"
@@ -553,7 +524,7 @@ function MedicationSettingsEditor({
                 </div>
               </div>
               <fieldset
-                disabled={disabled || !dataLock.writable}
+                disabled={disabled}
                 className="medication-definition-fields"
               >
                 <AdministrationSection
@@ -725,7 +696,7 @@ function MedicationSettingsEditor({
         {!individualEditing && (
           <div className="form-actions admin-form-actions medication-form-actions">
             <div className="medication-edit-actions">
-              {edit.closed || dataLock.state?.closed ? null : edit.locked ? (
+              {edit.locked ? (
                 <FormEditButton
                   lang={lang}
                   disabled={busy || !online}
@@ -765,7 +736,6 @@ function MedicationSettingsEditor({
                 </>
               )}
             </div>
-            <FormActionControls editing={!edit.locked} saved={edit.saved} />
           </div>
         )}
       </form>

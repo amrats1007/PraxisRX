@@ -326,7 +326,7 @@ for (const lang of ["ar", "en"] as const) {
     await doctorClinical.selectOption("1");
     await expect(doctorRegistry).toHaveValue("3");
     await doctorFile.selectOption("2");
-    await receptionFile.selectOption("4");
+    await receptionFile.selectOption("5");
     await expect(doctorFile).toHaveValue("2");
     await page.screenshot({
       path: test.info().outputPath(`independent-scope-permissions-${lang}.png`),
@@ -341,7 +341,7 @@ for (const lang of ["ar", "en"] as const) {
       "doctor/clinical": { patients: 1, clinical: 1, documents: 1 },
       "doctor/patients": { patients: 3, guardians: 3, visits: 3 },
       "doctor/patient-file": { patients: 2, refunds: 2 },
-      "reception/patient-file": { patients: 4, payments: 4 },
+      "reception/patient-file": { patients: 5, payments: 5 },
       "reception/patients": { patients: 3 },
     });
     await page.reload();
@@ -350,7 +350,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(doctorClinical).toHaveValue("1");
     await expect(doctorRegistry).toHaveValue("3");
     await expect(doctorFile).toHaveValue("2");
-    await expect(receptionFile).toHaveValue("4");
+    await expect(receptionFile).toHaveValue("5");
   });
 }
 
@@ -360,15 +360,15 @@ test("delegation choices use the editor's same workspace and application ceiling
   await roleFixture(page, "en", false, {
     actorScopes: {
       "doctor/clinical": { patients: 2 },
-      "doctor/patients": { patients: 4 },
+      "doctor/patients": { patients: 5 },
       "reception/patients": { patients: 1 },
     },
   });
-  await expandPermissionApplications(page);
   await page
     .locator(".system-role-details")
     .getByRole("button", { name: "Edit", exact: true })
     .click();
+  await expandPermissionApplications(page);
   const doctor = page.getByRole("region", {
     name: "Doctor Workspace",
     exact: true,
@@ -393,7 +393,7 @@ test("delegation choices use the editor's same workspace and application ceiling
     "disabled",
     true,
   );
-  await expect(registry.locator('option[value="4"]')).toHaveJSProperty(
+  await expect(registry.locator('option[value="5"]')).toHaveJSProperty(
     "disabled",
     false,
   );
@@ -520,13 +520,13 @@ for (const lang of ["ar", "en"] as const) {
     await details
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
-    await registry.selectOption("4");
+    await registry.selectOption("5");
     await enabled.uncheck();
     await expect(registry).toBeDisabled();
     await enabled.focus();
     await enabled.press("Space");
     await expect(enabled).toBeChecked();
-    await expect(registry).toHaveValue("4");
+    await expect(registry).toHaveValue("5");
     await enabled.uncheck();
     const administration = details.getByRole("region", {
       name: ar ? "مساحة الإدارة" : "Administration Workspace",
@@ -1382,7 +1382,7 @@ for (const lang of ["ar", "en"] as const) {
         levels: {
           patients: 3,
           appointments: 3,
-          clinical: 4,
+          clinical: 5,
           clinic: 0,
           "report-clinical": 1,
         },
@@ -1454,10 +1454,10 @@ for (const lang of ["ar", "en"] as const) {
     });
     await expect(patients.locator("option")).toHaveText(
       ar
-        ? ["الاطلاع فقط", "إدخال", "تعديل", "فتح", "حذف"]
-        : ["Read Only", "Create", "Edit", "Reopen", "Delete"],
+        ? ["الاطلاع فقط", "إدخال", "تعديل", "حذف"]
+        : ["Read Only", "Create", "Edit", "Delete"],
     );
-    await expect(patients.locator('option[value="4"]')).toBeDisabled();
+    await expect(patients.locator('option[value="4"]')).toHaveCount(0);
     await expect(patients.locator('option[value="5"]')).toBeDisabled();
     const report = details
       .getByRole("combobox", {
@@ -1466,7 +1466,7 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .first();
-    await expect(report.locator("option")).toHaveCount(5);
+    await expect(report.locator("option")).toHaveCount(4);
     await expect(report.locator('option[value="2"]')).toBeDisabled();
     await details
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
@@ -1480,7 +1480,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     // Older per-resource grants take the application's highest level.
-    await expect(desk).toHaveValue("4");
+    await expect(desk).toHaveValue("5");
     await desk.selectOption("2");
     const patientFields = details.getByRole("combobox", {
       includeHidden: true,
@@ -1497,7 +1497,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(writes[0].body.levels).toEqual({
       patients: 3,
       appointments: 3,
-      clinical: 4,
+      clinical: 5,
       clinic: 0,
       "report-clinical": 1,
     });
@@ -1506,7 +1506,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toMatchObject({ patients: 2, appointments: 2, clinical: 2, refunds: 2 });
     expect(
       writes[0].body.applicationScopes["doctor/patient-file"],
-    ).toMatchObject({ patients: 4, clinical: 4, refunds: 4 });
+    ).toMatchObject({ patients: 5, clinical: 5, refunds: 5 });
     await details
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -1571,6 +1571,56 @@ test("an unset application stays disabled until it is selected", async ({
 });
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} role type text stays inside its badge`, async ({ page }) => {
+    const { roles } = await roleFixture(page, lang);
+    roles.push({
+      ...roles[0],
+      id: "custom-role",
+      nameAr: "مساعد طبيب",
+      nameEn: "Clinical assistant",
+      assignedAccounts: [],
+    });
+    await page.reload();
+    const table = page.locator(".system-role-navigation .admin-table");
+    const badges = table.locator(".admin-status");
+    await expect(badges).toHaveCount(5);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await table.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      const overflowing = await badges.evaluateAll((badges) =>
+        badges
+          .filter((badge) => {
+            const bounds = badge.getBoundingClientRect();
+            const style = getComputedStyle(badge);
+            const left =
+              bounds.left +
+              parseFloat(style.borderLeftWidth) +
+              parseFloat(style.paddingLeft);
+            const right =
+              bounds.right -
+              parseFloat(style.borderRightWidth) -
+              parseFloat(style.paddingRight);
+            const text = document.createRange();
+            text.selectNodeContents(badge);
+            return Array.from(text.getClientRects()).some(
+              (rect) => rect.left < left - 1 || rect.right > right + 1,
+            );
+          })
+          .map((badge) => badge.textContent),
+      );
+      expect(overflowing, `Badges with overflowing text at ${width}px`).toEqual(
+        [],
+      );
+    }
+  });
+
   test(`${lang} staff roles can be renamed created and deleted while administrator and guardian stay protected`, async ({
     page,
   }) => {

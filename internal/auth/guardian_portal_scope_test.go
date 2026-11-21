@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/misktech/praxisrx/internal/core"
@@ -98,33 +97,5 @@ func TestGuardianPortalAccountActionsCannotBorrowOtherContexts(t *testing.T) {
 	for i, scope := range []string{"", "administration/guardians"} {
 		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardian-accounts", scope, "global-create-"+core.JSON(i), portalGuardianInput), 200)
 		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/temporary-password", scope, "global-recover-"+core.JSON(i), `{"reason":"Verified identity"}`), 200)
-	}
-}
-
-func TestGuardianPortalAccountActionsHonorApplicationAndDataClosure(t *testing.T) {
-	f := fixture(t)
-	worker := guardianPortalWorker(t, f, 3)
-	f.actor("portal-parent", "guardian", []string{})
-	if _, err := f.db.Exec(`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('guardians',1,1,'test','now')`); err != nil {
-		t.Fatal(err)
-	}
-	for i, path := range []string{"/api/v1/staff/guardian-accounts", "/api/v1/staff/guardians/portal-parent/temporary-password"} {
-		body := portalGuardianInput
-		if strings.Contains(path, "temporary-password") {
-			body = `{"reason":"Verified identity"}`
-		}
-		out := scopedRequest(f, worker, "POST", path, "reception/guardian-portal", "portal-closed-"+core.JSON(i), body)
-		wantStatus(t, out, 423)
-		if !strings.Contains(out.Body.String(), "application_closed") {
-			t.Fatal("guardian application closure was bypassed")
-		}
-	}
-	if _, err := f.db.Exec(`UPDATE application_access SET closed=0 WHERE application_id='guardians'; INSERT INTO data_locks(application_id,resource_type,resource_id,item_key,closed,version,closed_by,closed_at) VALUES('guardians','user','portal-parent','',1,1,'test','now')`); err != nil {
-		t.Fatal(err)
-	}
-	out := scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/temporary-password", "reception/guardian-portal", "portal-account-closed", `{"reason":"Verified identity"}`)
-	wantStatus(t, out, 423)
-	if !strings.Contains(out.Body.String(), "data_closed") {
-		t.Fatal("guardian account closure was bypassed")
 	}
 }

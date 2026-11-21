@@ -26,23 +26,3 @@ func TestMedicalHistoryDefinitionApplicationsSplitByType(t *testing.T) {
 		})
 	}
 }
-
-func TestHistoryDefinitionItemLocksHaveIndependentOwners(t *testing.T) {
-	db := applicationScopeFixture(t)
-	_, err := db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('clinicalMasterData','{"medicalHistoryFields":[{"id":"allergy","type":"allergies"},{"id":"birth","type":"text"}]}',1,'now')`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		app, id string
-		allowed bool
-	}{
-		{"allergy-conditions", "allergy", true}, {"medical-history", "birth", true},
-		{"medical-history", "allergy", false}, {"allergy-conditions", "birth", false},
-	} {
-		err := core.ValidateDataResource(t.Context(), db, core.DataResource{ApplicationID: tc.app, Type: "setting-item", ID: "clinicalMasterData", Key: "medicalHistoryFields/" + tc.id})
-		if (err == nil) != tc.allowed {
-			t.Fatalf("%s/%s allowed=%v err=%v", tc.app, tc.id, tc.allowed, err)
-		}
-	}
-}

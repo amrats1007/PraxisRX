@@ -797,35 +797,6 @@ test("separate delete-only authority can confirm removal without create or edit 
   ).toBe(false);
 });
 
-test("a closed investigation item blocks its edit and delete while allowing other records", async ({
-  page,
-}) => {
-  const f = await fixture(page, { closedItem: true });
-  await expect
-    .poll(() => f.accessRequests.includes("investigations/cbc%2Flegacy"))
-    .toBe(true);
-  await unavailable(action(page, "Edit"));
-  await unavailable(action(page, "Delete"));
-  await expect(englishName(page)).toBeDisabled();
-  await editor(page)
-    .getByRole("button", { name: "Chest X-ray", exact: true })
-    .click();
-  await expect(action(page, "Edit")).toBeEnabled();
-  expect(f.writes).toEqual([]);
-});
-
-test("a closed investigation application keeps the catalog visible and blocks all writes", async ({
-  page,
-}) => {
-  const f = await fixture(page, { closedApplication: true });
-  await expect(editor(page).locator(".investigation-select")).toHaveCount(4);
-  await unavailable(action(page, "Edit"));
-  await unavailable(action(page, "Delete"));
-  await unavailable(action(page, "Add Investigation"));
-  await expect(englishName(page)).toBeDisabled();
-  expect(f.writes).toEqual([]);
-});
-
 test("offline state blocks saving while retaining the investigation draft", async ({
   page,
 }) => {

@@ -1,13 +1,15 @@
 package auth
 
+import "github.com/misktech/praxisrx/internal/core"
+
 // Only these formerly supported grants are inert legacy metadata. Unknown
 // permissions still participate in dominance and remain invalid assignments.
 func retiredPermission(permission string) bool {
 	switch permission {
-	case "chat.use", "chat.create", "chat.delete", "applications.chat.open", "growth.read", "growth.manage", "growth.create", "growth.delete", "clinical.sign", "clinical.restrict":
+	case "chat.use", "chat.create", "chat.delete", "growth.read", "growth.manage", "growth.create", "growth.delete", "clinical.sign", "clinical.restrict":
 		return true
 	}
-	return false
+	return core.RetiredOpenPermission(permission)
 }
 
 func currentPermissions(permissions []string) []string {

@@ -73,7 +73,6 @@ func TestPreparedPrintRejectsChangedPlanAndAuthority(t *testing.T) {
 		{"test-identity", `UPDATE test_orders SET id='different-test' WHERE id='prepared-test'`, 409, true},
 		{"revoked-read", `UPDATE users SET permissions='["records.print"]' WHERE id='staff'`, 403, false},
 		{"revoked-print", `UPDATE users SET permissions='["clinical.read"]' WHERE id='staff'`, 403, false},
-		{"application-closed", `INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('documents',1,1,'staff','2026-11-14T12:00:00Z')`, 423, false},
 		{"record-status", `UPDATE records SET status='cancelled' WHERE id='prepared-record'`, 409, false},
 	}
 	for _, test := range cases {
@@ -155,12 +154,6 @@ func TestPreparedPrintCachedReceiptDoesNotRenderOrRequireOldPlan(t *testing.T) {
 	}
 	if _, err := h.s.e.DB.Exec(`UPDATE users SET permissions='["*"]' WHERE id='staff'`); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := h.s.e.DB.Exec(`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('documents',1,1,'staff','2026-11-14T12:00:00Z')`); err != nil {
-		t.Fatal(err)
-	}
-	if out := preparedPrintCall(h, "same-print", template); out.Code != 423 {
-		t.Fatalf("cached receipt bypassed closed application: %d %s", out.Code, out.Body.String())
 	}
 	if renders.Load() != 1 {
 		t.Fatal("rejected receipt re-rendered")

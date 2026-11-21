@@ -29,7 +29,6 @@ import {
   accessCommand,
 } from "./application-levels";
 import { staffWorkspaceRole } from "./workspace-model";
-import { DataLockControl, useDataLock } from "./data-lock";
 import { SystemRolePermissions } from "./system-role-permissions";
 import type { SystemRole } from "./access-roles";
 import { seedApplicationScopes } from "./system-role-permission-groups";
@@ -368,20 +367,6 @@ export function AccountAccess({
                               : "Inactive"}
                         </AdministrationStatus>
                       ),
-                    },
-                    {
-                      key: "lock",
-                      title: ar ? "حالة البيانات" : "Data State",
-                      render: (row) =>
-                        !row.lock
-                          ? "—"
-                          : row.lock.closed
-                            ? ar
-                              ? "مغلقة للتعديل"
-                              : "Closed for Editing"
-                            : ar
-                              ? "مفتوحة للتعديل"
-                              : "Open for Editing",
                     },
                   ]
             }
@@ -998,11 +983,6 @@ function AccountDetails({
   );
   const [permissionToolbar, setPermissionToolbar] =
     useState<HTMLDivElement | null>(null);
-  const lock = useDataLock({
-    applicationId: app,
-    resourceType: "user",
-    resourceId: selected.id,
-  });
   const level = actor?.applicationLevels?.[app];
   const grantable =
     typeof selected.canManage === "boolean"
@@ -1063,10 +1043,8 @@ function AccountDetails({
       <CommandForm
         key={`${selected.id}-${formKey}`}
         editFirst
-        recordClosed={lock.state?.closed}
-        actionControls={<DataLockControl lock={lock} />}
         reset={false}
-        disabled={!canEdit || !lock.writable}
+        disabled={!canEdit}
         actionsTarget={actionsTarget}
         onCancel={reset}
         onSubmit={async (values) => {
@@ -1167,7 +1145,6 @@ function AccountDetails({
       {canDelete && selected.active && (
         <CommandForm
           submitAction="deactivate"
-          disabled={!lock.writable}
           submitLabel={ar ? "إيقاف الحساب" : "Deactivate Account"}
           onSubmit={async () => {
             await accessCommand(
@@ -1186,7 +1163,7 @@ function AccountDetails({
           {null}
         </CommandForm>
       )}
-      {canEdit && lock.writable && (
+      {canEdit && (
         <CredentialReissue key={selected.id} user={selected} />
       )}
     </Card>

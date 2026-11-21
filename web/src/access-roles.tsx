@@ -14,7 +14,6 @@ import {
   accessCommand,
   type ApplicationDefinition,
 } from "./application-levels";
-import { DataLockControl, useDataLock } from "./data-lock";
 import {
   AdministrationEditorLayout,
   AdministrationStatus,
@@ -246,15 +245,6 @@ function RoleDetails({
     (actor?.applicationLevels
       ? (actor.applicationLevels.roles || 0) >= 3
       : hasOperation(actor, "users.manage"));
-  const lock = useDataLock(
-    fixedRole || role.id === "guardian"
-      ? null
-      : {
-          applicationId: "roles",
-          resourceType: "system-role",
-          resourceId: role.id,
-        },
-  );
   const guardian = role.id === "guardian";
   const RoleIcon =
     roleIcons[(role.baseRole || role.id) as keyof typeof roleIcons] || Users;
@@ -312,7 +302,7 @@ function RoleDetails({
   const permissions = (
     <fieldset
       key={`permissions-${formKey}`}
-      disabled={fixedRole || !editing || !online || !canEdit || !lock.writable}
+      disabled={fixedRole || !editing || !online || !canEdit}
     >
       <div className="wide admin-section">
         {/* Shared role permissions are explained where they are managed. */}
@@ -474,12 +464,8 @@ function RoleDetails({
           editFirst
           reset={false}
           minimumLevel={3}
-          recordClosed={lock.state?.closed}
-          actionControls={
-            guardian ? undefined : <DataLockControl lock={lock} />
-          }
           actionsTarget={actionsTarget}
-          disabled={!canEdit || !lock.writable}
+          disabled={!canEdit}
           onEditingChange={setEditing}
           onCancel={() => {
             setLevels(role.levels);
@@ -519,7 +505,7 @@ function RoleDetails({
           submitAction="delete"
           actionsTarget={actionsTarget}
           minimumLevel={5}
-          disabled={!lock.writable || inUse}
+          disabled={inUse}
           submitLabel={ar ? "حذف" : "Delete"}
           onSubmit={async () => {
             await accessCommand(

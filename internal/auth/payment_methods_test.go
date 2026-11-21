@@ -13,7 +13,7 @@ const paymentMethodsSettings = `{"methods":[{"id":"card","nameAr":"بطاقة","
 func TestPaymentMethodsDefaultsAndVersionedRoundTrip(t *testing.T) {
 	f := fixture(t)
 	reader := f.actor("methods-reader", "staff", []string{"appointments.read"})
-	admin := f.actor("methods-admin", "staff", []string{"settings.read", "settings.create", "settings.manage", "settings.delete", "applications.payment-methods.open"})
+	admin := f.actor("methods-admin", "staff", []string{"settings.read", "settings.create", "settings.manage", "settings.delete"})
 	initial := data(t, f.request(reader, "GET", "/api/v1/staff/payment-methods", "", ""))
 	if len(initial["value"].(map[string]any)["methods"].([]any)) != 2 || initial["version"] != float64(0) {
 		t.Fatal(initial)
@@ -35,7 +35,6 @@ func TestPaymentMethodsDefaultsAndVersionedRoundTrip(t *testing.T) {
 	if core.JSON(all["paymentMethods"]) != core.JSON(saved["value"]) {
 		t.Fatal(all)
 	}
-	seedLegacyApplicationClosure(t, f, "payment-methods")
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentMethods", "no-op", `{"version":1,"value":`+paymentMethodsSettings+`}`), 200)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentMethods", "closed-change", `{"version":1,"value":{"methods":[]}}`), 423)
 	wantStatus(t, f.request(reader, "GET", "/api/v1/staff/payment-methods", "", ""), 200)
@@ -88,25 +87,7 @@ func TestPaymentMethodsSettingsValidationAndContextualReads(t *testing.T) {
 	}
 }
 
-func TestPaymentMethodsChildDataLockBlocksEditsAndDeletion(t *testing.T) {
-	f := fixture(t)
-	f.actor("methods-owner", "staff", []string{"*"})
-	editor := f.actor("methods-editor", "staff", []string{"settings.manage", "settings.delete"})
-	if _, err := f.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('paymentMethods',?,1,'now')`, paymentMethodsSettings); err != nil {
-		t.Fatal(err)
-	}
-	owner := core.Actor{ID: "methods-owner", Portal: "staff", Permissions: []string{"*"}}
-	_, err := f.svc.e.SetDataLock(t.Context(), owner, "lock-child", core.DataResource{ApplicationID: "payment-methods", Type: "setting-item", ID: "paymentMethods", Key: "methods/card/children/visa"}, 0, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	renamed := core.DecodeJSON([]byte(paymentMethodsSettings)).(map[string]any)
-	renamed["methods"].([]any)[0].(map[string]any)["children"].([]any)[0].(map[string]any)["nameEn"] = "Renamed"
-	wantStatus(t, f.request(editor, "PUT", "/api/v1/staff/settings/paymentMethods", "locked-edit", core.JSON(map[string]any{"version": 1, "value": renamed})), 423)
-	wantStatus(t, f.request(editor, "PUT", "/api/v1/staff/settings/paymentMethods", "locked-delete", `{"version":1,"value":{"methods":[]}}`), 423)
-}
-
-func TestPaymentMethodsManagedCreatorAndCanonicalClosedNoOp(t *testing.T) {
+func TestPaymentMethodsManagedCreatorAndCanonicalNoOp(t *testing.T) {
 	f := fixture(t)
 	creator := f.actor("managed-method-creator", "staff", []string{})
 	if _, err := f.db.Exec(`INSERT INTO account_application_access(user_id,role_id,version) VALUES('managed-method-creator',NULL,1);
@@ -120,7 +101,6 @@ INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('
 	if children, ok := value["methods"].([]any)[0].(map[string]any)["children"].([]any); !ok || len(children) != 0 {
 		t.Fatal("empty children not canonical", value)
 	}
-	seedLegacyApplicationClosure(t, f, "payment-methods")
 	result := data(t, f.request(creator, "PUT", "/api/v1/staff/settings/paymentMethods", "canonical-no-op", core.JSON(map[string]any{"version": 1, "value": value})))
 	if result["version"] != float64(1) {
 		t.Fatal("no-op changed version", result)

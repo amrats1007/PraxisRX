@@ -134,22 +134,13 @@ func (s *Service) retainInitializedAdministrator(ctx context.Context, tx *sql.Tx
 	if !isAccessAdministrator(core.Actor{ApplicationLevels: role.Levels}) {
 		return core.E("last_administrator_required", 409)
 	}
-	legacyFullPermissions := []string{}
-	for _, permission := range activePermissions() {
-		// These entry grants postdate the original full administrator preset.
-		// Its complete operation grants already authorize role administration
-		// and system health; their newer navigation keys must not block adoption.
-		if permission != "applications.roles.open" && permission != "applications.system-health.open" {
-			legacyFullPermissions = append(legacyFullPermissions, permission)
-		}
-	}
 	for _, candidate := range previous {
 		// An account that already administered access may keep that authority
 		// through the administrator role only within its previous grant ceiling.
 		// Full legacy authority includes every real operation, even where an
 		// application's cumulative matrix contains a level with no old command
 		// (for example creation/deletion in system health).
-		fullLegacyAuthority := candidate.ApplicationLevels == nil && dominates(candidate, core.Actor{Permissions: legacyFullPermissions})
+		fullLegacyAuthority := candidate.ApplicationLevels == nil && dominates(candidate, core.Actor{Permissions: activePermissions()})
 		if !fullLegacyAuthority && canDelegate(candidate, role.Levels) != nil {
 			continue
 		}

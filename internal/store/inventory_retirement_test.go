@@ -41,7 +41,7 @@ func inventoryUpgradeFixture(t *testing.T) (string, *sql.DB) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, statement := range []string{
-		`DELETE FROM data_migrations WHERE key='inventory-feature-retired-v1'`,
+		`DELETE FROM data_migrations WHERE key IN ('inventory-feature-retired-v1','manual-close-retired-v1')`,
 		`DROP TABLE IF EXISTS stock_discrepancies; DROP TABLE IF EXISTS stock_movements; DROP TABLE IF EXISTS stock_containers; DROP TABLE IF EXISTS stock_lots; DROP TABLE IF EXISTS stock_products;` + historicalInventorySchema,
 		`INSERT INTO patients(id,name,created_at) VALUES('p','Patient','old')`,
 		`INSERT INTO stock_products(id,name,unit,units_per_container,created_at) VALUES('product','لقاح قديم','dose',10,'old')`,
@@ -50,12 +50,11 @@ func inventoryUpgradeFixture(t *testing.T) (string, *sql.DB) {
 		`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('staff','staff','staff','Staff','hash','["patients.read","stock.manage","vaccinations.administer","applications.products.open","applications.stock.open"]','old')`,
 		`INSERT INTO sessions(token_hash,user_id,csrf,expires_at,created_at) VALUES('session','staff','csrf','later','old')`,
 		`INSERT INTO settings(key,value,version,updated_at) VALUES('stock','{"nearExpiryDays":30}',2,'old')`,
-		`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('products',1,1,'staff','old')`,
 		`INSERT INTO settings(key,value,version,updated_at) VALUES('notifications','{"rules":[{"scope":"category","target":"stock"},{"scope":"category","target":"inventory"},{"scope":"event","target":"vaccine.administer"},{"scope":"category","target":"clinical"}]}',1,'old')`,
 		`INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) VALUES('staff','clinical','record.update','r','hash','{"retained":true}','old')`,
 		`INSERT INTO command_applications(actor_id,command_key,applications) VALUES('staff','clinical','["clinical","stock-movements"]')`,
 		`INSERT INTO command_permissions(actor_id,command_key,requirements) VALUES('staff','clinical','["clinical.create|vaccinations.administer","stock.manage"]')`,
-		`INSERT INTO command_access(actor_id,command_key,levels,resources) VALUES('staff','clinical','{"clinical":2,"products":3}','[{"applicationId":"clinical","resourceId":"r"},{"applicationId":"products","resourceId":"product"}]')`,
+		`INSERT INTO command_access(actor_id,command_key,levels) VALUES('staff','clinical','{"clinical":2,"products":3}')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(statement, err)
@@ -97,11 +96,9 @@ func TestInventoryUpgradePreservesClinicalDetailsAndRemovesStorage(t *testing.T)
 			{`SELECT applications FROM command_applications WHERE command_key='clinical'`, `["clinical"]`},
 			{`SELECT requirements FROM command_permissions WHERE command_key='clinical'`, `["clinical.create"]`},
 			{`SELECT levels FROM command_access WHERE command_key='clinical'`, `{"clinical":2}`},
-			{`SELECT resources FROM command_access WHERE command_key='clinical'`, `[{"applicationId":"clinical","resourceId":"r"}]`},
 			{`SELECT response FROM commands WHERE command_key='clinical'`, `{"retained":true}`},
 			{`SELECT value FROM settings WHERE key='notifications'`, `{"rules":[{"scope":"category","target":"clinical"}]}`},
 			{`SELECT CAST(COUNT(*) AS TEXT) FROM settings WHERE key='stock'`, "0"},
-			{`SELECT CAST(COUNT(*) AS TEXT) FROM application_access WHERE application_id='products'`, "0"},
 			{`SELECT CAST(COUNT(*) AS TEXT) FROM sessions WHERE user_id='staff'`, "0"},
 			{`PRAGMA integrity_check`, "ok"},
 		} {

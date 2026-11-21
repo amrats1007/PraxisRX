@@ -143,6 +143,106 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} additional measurements use a searchable paginated list and retain the selected measurement after saving`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 950 });
+    const { writes, settings } = await fixture(
+      page,
+      ["settings.manage", "settings.create", "settings.delete"],
+      lang,
+      true,
+    );
+    const editor = page.locator(".vitals-settings");
+    const layout = editor.locator(".administration-vitals-measurements");
+    const prompt = layout.getByRole("heading", {
+      name: ar ? "اختر قياسًا من القائمة" : "Select a Measurement",
+      exact: true,
+    });
+    const add = layout.getByRole("button", {
+      name: ar ? "إضافة قياس" : "Add Measurement",
+      exact: true,
+    });
+    settings.vitals.fields = settings.vitals.fields.filter(
+      (field: any) => field.protected || field.key === "chiefComplaint",
+    );
+    await page.reload();
+    await expect(prompt).toBeVisible({ timeout: 5000 });
+    await expect(layout.getByRole("table")).toHaveCount(0);
+    await expect(add).toBeEnabled();
+    await expect(editor.locator(".vitals-system-card")).toHaveCount(4);
+    await expect(
+      editor.locator('[name="allowRoomEntryWithoutMeasurements"]'),
+    ).toBeVisible();
+
+    settings.vitals.fields.push(
+      ...Array.from({ length: 13 }, (_, index) => ({
+        key: `custom_${index + 1}`,
+        nameAr: `قياس إضافي ${index + 1}`,
+        nameEn: `Extra measurement ${index + 1}`,
+        type: "number",
+        required: (index + 1) % 2 === 0,
+      })),
+    );
+    await page.reload();
+    await expect(prompt).toBeVisible();
+    const rows = layout.getByRole("table").locator("tbody tr");
+    const pagination = layout.locator(".reception-pagination");
+    await expect(rows).toHaveCount(10);
+    await pagination.getByRole("button").last().click();
+    await expect(rows).toHaveCount(3);
+    await expect(pagination.getByRole("button").last()).toBeDisabled();
+    const selected = rows.getByRole("button", {
+      name: ar ? "قياس إضافي 12" : "Extra measurement 12",
+      exact: true,
+    });
+    await selected.press("Enter");
+    await expect(selected).toHaveAttribute("aria-pressed", "true");
+    await expect(layout.locator('[name="nameEn"]')).toHaveValue(
+      "Extra measurement 12",
+    );
+    await expect(layout.locator('[name="nameEn"]')).toBeDisabled();
+
+    const search = layout.getByRole("searchbox");
+    await search.fill(ar ? "Extra measurement 12" : "قياس إضافي 12");
+    await expect(rows).toHaveCount(1);
+    const requirement = layout.getByRole("combobox", {
+      name: ar ? "الإلزام" : "Requirement",
+      exact: true,
+    });
+    await requirement.selectOption("false");
+    await expect(rows).toHaveCount(0);
+    await expect(layout.locator('[name="nameEn"]')).toHaveValue(
+      "Extra measurement 12",
+    );
+
+    await add.click();
+    await expect(search).toHaveValue("");
+    await expect(requirement).toHaveValue("");
+    await layout.locator('[name="nameAr"]').fill("قياس قابل للحفظ");
+    await layout.locator('[name="nameEn"]').fill("Saved extra measurement");
+    const added = rows.getByRole("button", {
+      name: ar ? "قياس قابل للحفظ" : "Saved extra measurement",
+      exact: true,
+    });
+    await expect(added).toHaveAttribute("aria-pressed", "true");
+    await editor
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => writes.length).toBe(1);
+    await expect(layout.locator('[name="key"]')).toHaveValue(
+      "measurement_generated_18",
+    );
+    await expect(layout.locator('[name="nameEn"]')).toBeDisabled();
+    await expect(added).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+
   test(`${lang} unit dropdowns share localized fixed units, save codes, and preserve legacy units`, async ({
     page,
   }) => {
@@ -162,7 +262,7 @@ for (const lang of ["ar", "en"] as const) {
       ["weight", ar ? "كيلوجرام (kg)" : "Kilogram (kg)"],
       [
         "bmi",
-        ar ? "كيلوجرام/متر مربع (kg/m²)" : "Kilogram per square meter (kg/m²)",
+        ar ? "كيلوجرام/متر مربع (kg/m²)" : "Kilogram per Square Meter (kg/m²)",
       ],
       ["headCircumference", ar ? "سنتيمتر (cm)" : "Centimeter (cm)"],
     ]) {
@@ -223,7 +323,7 @@ for (const lang of ["ar", "en"] as const) {
     settings.vitals.fields.at(-1).unit = "Retained custom unit";
     await page.reload();
     await editor
-      .locator("aside .vitals-settings-option")
+      .locator(".vitals-settings-option")
       .filter({ hasText: "Unit measurement" })
       .click();
     await expect(unit).toHaveValue("Retained custom unit");
@@ -240,7 +340,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1].value.fields.at(-1).unit).toBe("Retained custom unit");
     await editor
-      .locator("aside .vitals-settings-option")
+      .locator(".vitals-settings-option")
       .filter({ hasText: "Retained unit measurement" })
       .click();
     await expect(unit).toHaveValue("Retained custom unit");
@@ -417,9 +517,9 @@ for (const lang of ["ar", "en"] as const) {
       lang,
     );
     const editor = page.locator(".vitals-settings");
-    await expect(editor.locator("aside h2")).toHaveCount(0);
-    await expect(editor.locator("aside li")).toHaveCount(3);
-    await expect(editor.locator("aside li button")).toHaveCount(3);
+    await expect(editor.getByRole("table").locator("tbody tr")).toHaveCount(3);
+    await expect(editor.locator(".vitals-settings-option")).toHaveCount(3);
+    await editor.locator(".vitals-settings-option").first().click();
     await editor
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -428,7 +528,7 @@ for (const lang of ["ar", "en"] as const) {
       "",
     );
     await editor
-      .locator("aside .vitals-settings-option")
+      .locator(".vitals-settings-option")
       .filter({ hasText: ar ? "الطول" : "Height" })
       .click();
     await expect(editor.locator('[name="type"]')).toBeDisabled();
@@ -577,7 +677,7 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     await editor
-      .locator("aside .vitals-settings-option")
+      .locator(".vitals-settings-option")
       .filter({ hasText: "Custom follow-up" })
       .click();
     await expect(editor.locator('[name="key"]')).toHaveValue(
@@ -594,14 +694,14 @@ test("create-only authority can add a measurement and linked/select fields while
   await expect(
     editor.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
-  await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
   await expect(
     editor.getByRole("button", { name: "Delete", exact: true }),
   ).toHaveCount(0);
   await editor
-    .locator("aside .vitals-settings-option")
+    .locator(".vitals-settings-option")
     .filter({ hasText: "Measurement method" })
     .click();
+  await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
   await expect(editor.locator('[name="optionEn-0"]')).toBeDisabled();
   await editor.getByRole("button", { name: "Add Option", exact: true }).click();
   await editor.locator('[name="optionAr-2"]').fill("أخرى");
@@ -646,17 +746,17 @@ test("delete-only authority can remove existing measurements and options without
   await expect(
     editor.getByRole("button", { name: "Add Measurement", exact: true }),
   ).toHaveCount(0);
-  await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
   await editor
-    .locator("aside .vitals-settings-option")
+    .locator(".vitals-settings-option")
     .filter({ hasText: "Measurement method" })
     .click();
+  await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
   await editor
     .getByRole("button", { name: "Delete Option", exact: true })
     .nth(1)
     .click();
   await editor
-    .locator("aside .vitals-settings-option")
+    .locator(".vitals-settings-option")
     .filter({ hasText: "Weight" })
     .click();
   await editor.getByRole("button", { name: "Delete", exact: true }).click();
@@ -677,6 +777,7 @@ test("edit-only authority changes retained definitions without exposing add or d
 }) => {
   const { writes } = await fixture(page, ["settings.manage"]);
   const editor = page.locator(".vitals-settings");
+  await editor.locator(".vitals-settings-option").first().click();
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
     editor.getByRole("button", { name: "Add Measurement", exact: true }),
@@ -722,7 +823,8 @@ for (const lang of ["ar", "en"]) {
       ar ? "يُحسب تلقائيًا" : "Calculated automatically",
     );
     const editor = page.locator(".vitals-settings");
-    await expect(editor.locator("aside li")).toHaveCount(1);
+    await expect(editor.locator(".vitals-settings-option")).toHaveCount(1);
+    await editor.locator(".vitals-settings-option").click();
     await expect(editor.locator('[name="key"]')).toHaveValue("method");
     await editor
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })

@@ -204,27 +204,3 @@ func TestLegacyIdentityVersionDoesNotConvertOrExpandAccess(t *testing.T) {
 		t.Fatalf("explicit conversion failed %+v %v", state, err)
 	}
 }
-
-func TestManagedOpenLevelCanReleaseLegacyApplicationClosure(t *testing.T) {
-	e, db := engine(t)
-	ctx := context.Background()
-	if _, err := db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('u','staff','u','User','hash','[]','now');INSERT INTO account_application_access(user_id,role_id,version) VALUES('u',NULL,1);INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('u','patients',4);INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('patients',1,1,'u','now')`); err != nil {
-		t.Fatal(err)
-	}
-	a := core.Actor{ID: "u", Portal: "staff"}
-	if err := core.ApplyApplicationAccess(ctx, db, &a); err != nil {
-		t.Fatal(err)
-	}
-	states, err := e.ApplicationStates(ctx, a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, state := range states {
-		if state.ID == "patients" && !state.CanOpen {
-			t.Fatal("open level cannot see transitional reopen")
-		}
-	}
-	if _, err := e.SetApplicationClosed(ctx, a, "release-legacy", "patients", 1, false); err != nil {
-		t.Fatal("open level cannot reopen legacy closure", err)
-	}
-}

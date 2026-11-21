@@ -221,22 +221,6 @@ test("create permission can add children without altering saved definitions or d
   expect(f.value().methods[0].children[0].nameEn).toBe("Foreign cash");
 });
 
-test("closed application retains readable methods and blocks mutations", async ({
-  page,
-}) => {
-  const f = await fixture(page, "en", 5, true);
-  await expect(
-    page.locator(".payment-method-entry input").first(),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Add Method", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  expect(f.writes).toEqual([]);
-});
-
 test("delete permission can remove saved definitions while unpaid remains fixed", async ({
   page,
 }) => {

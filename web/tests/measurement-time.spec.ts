@@ -144,7 +144,7 @@ for (const lang of ["ar", "en"] as const) {
           import {createRoot} from 'react-dom/client';
           import {VisitIntake} from './src/visit-intake';
           import {AppContext} from './src/ui';
-          import {ApplicationAccessProvider} from './src/application-access';
+
           import {dictionary} from './src/i18n';
           const drafts={current:{}};
           function Fixture(){const [saved,setSaved]=useState(false);return <AppContext.Provider value={{
@@ -152,10 +152,10 @@ for (const lang of ["ar", "en"] as const) {
             lang:${JSON.stringify(lang)},t:k=>dictionary[${JSON.stringify(lang)}][k]||k,
             online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,
             receptionDrafts:drafts,drafts:{current:{}},changed:()=>{},notify:()=>{}
-          }}><ApplicationAccessProvider><VisitIntake visitId="visit" draftKey="measurements"
+          }}><VisitIntake visitId="visit" draftKey="measurements"
             measurementsOnly={${!clinical}} clinical={${clinical}} clinicalSection="measurements"
             onSaved={()=>setSaved(true)}/>{saved&&<p role="status">Saved</p>}
-          </ApplicationAccessProvider></AppContext.Provider>}
+          </AppContext.Provider>}
           createRoot(document.getElementById('root')).render(<Fixture/>);`,
           loader: "tsx",
           resolveDir: process.cwd(),

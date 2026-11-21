@@ -20,7 +20,7 @@ type CommandReceipt struct {
 }
 
 // ReadCommandReceipt rechecks the authenticated request, both actor snapshots,
-// original permission/application requirements and current resource locks in
+// original permission/application requirements in
 // one serialized transaction. It never reads the cached response or payload.
 func (e *Engine) ReadCommandReceipt(ctx context.Context, actor Actor, key string) (*CommandReceipt, error) {
 	if strings.TrimSpace(key) == "" || len(key) > 128 {
@@ -35,13 +35,13 @@ func (e *Engine) ReadCommandReceipt(ctx context.Context, actor Actor, key string
 	result := &CommandReceipt{Status: "unresolved"}
 	err := e.authorizeRead(ctx, actor, nil, nil, func(tx *sql.Tx) error {
 		var action, resource, recordedAt string
-		var permissionsJSON, applicationsJSON, levelsJSON, resourcesJSON sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT c.action,c.resource,c.created_at,p.requirements,a.applications,x.levels,x.resources
+		var permissionsJSON, applicationsJSON, levelsJSON sql.NullString
+		err := tx.QueryRowContext(ctx, `SELECT c.action,c.resource,c.created_at,p.requirements,a.applications,x.levels
 FROM commands c
 LEFT JOIN command_permissions p ON p.actor_id=c.actor_id AND p.command_key=c.command_key
 LEFT JOIN command_applications a ON a.actor_id=c.actor_id AND a.command_key=c.command_key
 LEFT JOIN command_access x ON x.actor_id=c.actor_id AND x.command_key=c.command_key
-WHERE c.actor_id=? AND c.command_key=?`, actor.ID, key).Scan(&action, &resource, &recordedAt, &permissionsJSON, &applicationsJSON, &levelsJSON, &resourcesJSON)
+WHERE c.actor_id=? AND c.command_key=?`, actor.ID, key).Scan(&action, &resource, &recordedAt, &permissionsJSON, &applicationsJSON, &levelsJSON)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -50,7 +50,7 @@ WHERE c.actor_id=? AND c.command_key=?`, actor.ID, key).Scan(&action, &resource,
 		}
 		// A legacy receipt cannot reconstruct original authority without the
 		// original request payload. Refuse disclosure instead of guessing.
-		for _, raw := range []sql.NullString{permissionsJSON, applicationsJSON, levelsJSON, resourcesJSON} {
+		for _, raw := range []sql.NullString{permissionsJSON, applicationsJSON, levelsJSON} {
 			if !raw.Valid || len(raw.String) > 1<<20 {
 				return E("forbidden", 403)
 			}
@@ -70,12 +70,11 @@ WHERE c.actor_id=? AND c.command_key=?`, actor.ID, key).Scan(&action, &resource,
 		var required PermissionRequirements
 		var applications []string
 		var levels map[string]int
-		var resources []DataResource
-		if json.Unmarshal([]byte(permissionsJSON.String), &required) != nil || json.Unmarshal([]byte(applicationsJSON.String), &applications) != nil || json.Unmarshal([]byte(levelsJSON.String), &levels) != nil || json.Unmarshal([]byte(resourcesJSON.String), &resources) != nil || levels == nil || len(required) > 256 || len(applications) > 256 || len(levels) > 256 || len(resources) > 4096 {
+		if json.Unmarshal([]byte(permissionsJSON.String), &required) != nil || json.Unmarshal([]byte(applicationsJSON.String), &applications) != nil || json.Unmarshal([]byte(levelsJSON.String), &levels) != nil || levels == nil || len(required) > 256 || len(applications) > 256 || len(levels) > 256 {
 			return E("forbidden", 403)
 		}
 		for id, minimum := range levels {
-			if _, known := catalogApplication(id); !known || minimum < 1 || minimum > 5 {
+			if _, known := catalogApplication(id); !known || minimum == 0 || !validApplicationLevel(minimum) {
 				return E("forbidden", 403)
 			}
 		}
@@ -92,13 +91,10 @@ WHERE c.actor_id=? AND c.command_key=?`, actor.ID, key).Scan(&action, &resource,
 		if err = requireOpenOperationalVisit(ctx, tx, action, resource); err != nil {
 			return err
 		}
-		if err = checkApplicationScopes(ctx, tx, applications); err != nil {
+		if err = validateCommandApplicationScopes(applications); err != nil {
 			return err
 		}
 		if err = requireCommandApplicationLevels(actor, current, levels); err != nil {
-			return err
-		}
-		if err = checkDataResources(ctx, tx, resources); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), actor.ID, "data.read", "command-receipt", Time(e.Now()), RequestID(ctx)); err != nil {

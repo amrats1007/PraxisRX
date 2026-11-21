@@ -22,19 +22,18 @@ const code = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `
-import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
-import {AppContext,CommandForm,Action} from './src/ui';import {DataLockControl} from './src/data-lock';
+import React from 'react';import {createRoot} from 'react-dom/client';
+import {AppContext,CommandForm,Action} from './src/ui';
 import {Trash2} from 'lucide-react';
 import Modal from './src/modal';import {dictionary} from './src/i18n';
 import {ActionButton} from './src/action-button';import {AdministrationDesignScope} from './src/administration-design';
 function Fixture(){
- const lang=document.documentElement.lang,[closed,setClosed]=useState(false);
- const lock={state:{closed,canClose:true,canOpen:true,version:1},busy:false,pending:false,error:'',setClosed:async v=>setClosed(v)};
+ const lang=document.documentElement.lang;
  const wrappers=['baseline','administration-design admin-panel','app-shell','patient-file','registration-design'];
  return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'editor',portal:'staff',permissions:['settings.create','settings.manage']},online:true,accessRevision:0,epochs:{},changed:()=>{},notify:()=>{}}}>
  {wrappers.map((cls,i)=>{const Scope=i===1?AdministrationDesignScope:React.Fragment;return <section key={cls} className={cls} data-doctor="true" id={i===4?'reception-registration-dialog':undefined} data-testid={'surface-'+i}>
  <div className="clinical-workspace"><div className="clinical-note-form file-record-actions registration-footer-actions">
- <Scope><CommandForm reset={false} editFirst editKey={cls} actionControls={<DataLockControl lock={lock}/>} onSubmit={async()=>{}}><label>Name<input name="name" defaultValue="value"/></label></CommandForm></Scope>
+ <Scope><CommandForm reset={false} editFirst editKey={cls} onSubmit={async()=>{}}><label>Name<input name="name" defaultValue="value"/></label></CommandForm></Scope>
  </div></div>
  <div className="system-roles"><div className="system-role-actions"><ActionButton action="delete" primary aria-label="Role delete">Delete</ActionButton></div></div>
  <ActionButton action="delete" primary aria-label="Primary delete">Delete</ActionButton>
@@ -203,11 +202,6 @@ for (const touch of [false, true])
               .nth(0)
               .getByRole("button", { name: labels.edit, exact: true }),
           );
-          const closeStyle = await presentation(
-            surfaces
-              .nth(0)
-              .getByRole("button", { name: labels.close, exact: true }),
-          );
           expect(editStyle).toMatchObject({
             minHeight: "44px",
             borderRadius: "10px",
@@ -215,6 +209,12 @@ for (const touch of [false, true])
             iconWidth: 17,
             iconHeight: 17,
           });
+          const baseline = surfaces.nth(0);
+          await baseline.getByRole("button", { name: labels.edit, exact: true }).click();
+          const closeStyle = await presentation(
+            baseline.getByRole("button", { name: labels.cancel, exact: true }),
+          );
+          await baseline.getByRole("button", { name: labels.cancel, exact: true }).click();
           expect(closeStyle).toMatchObject({
             minHeight: "44px",
             borderRadius: "10px",
@@ -279,14 +279,6 @@ for (const touch of [false, true])
                 surface.getByRole("button", { name: labels.edit, exact: true }),
               ),
             ).toEqual(editStyle);
-            expect(
-              await presentation(
-                surface.getByRole("button", {
-                  name: labels.close,
-                  exact: true,
-                }),
-              ),
-            ).toEqual(closeStyle);
             await surface
               .getByRole("button", { name: labels.edit, exact: true })
               .click();
@@ -307,17 +299,6 @@ for (const touch of [false, true])
               .getByRole("button", { name: labels.cancel, exact: true })
               .click();
           }
-          await surfaces
-            .nth(0)
-            .getByRole("button", { name: labels.close, exact: true })
-            .click();
-          expect(
-            await presentation(
-              surfaces
-                .nth(0)
-                .getByRole("button", { name: labels.open, exact: true }),
-            ),
-          ).toEqual(closeStyle);
           for (const [cls, id] of [
             ["", ""],
             ["clinical-history-summary-dialog", ""],

@@ -27,8 +27,8 @@ const code = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext,CommandForm}from'./src/ui';import{DataLockControl}from'./src/data-lock';import{ActionButton}from'./src/action-button';import{dictionary}from'./src/i18n';
-const actions=${JSON.stringify(Object.keys(actions))};function Fixture(){const lang=document.documentElement.lang,[closed,setClosed]=useState(false);const lock={state:{closed,canClose:true,canOpen:true,version:1},busy:false,pending:false,error:'',setClosed:async value=>setClosed(value)};return <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'editor',portal:'staff',permissions:['settings.manage']},online:true,epochs:{},accessRevision:0,changed:()=>{},notify:()=>{}}}>{actions.map(action=><CommandForm key={action} ariaLabel={'Submit '+action} submitAction={action} submitLabel={'Submit '+action} onSubmit={async()=>{}}><input name="value" defaultValue="Draft"/></CommandForm>)}<div aria-label="Data lock"><DataLockControl lock={lock}/></div><ActionButton action="open">Open visit</ActionButton><ActionButton action="close">Dismiss preview</ActionButton></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React from'react';import{createRoot}from'react-dom/client';import{AppContext,CommandForm}from'./src/ui';import{ActionButton}from'./src/action-button';import{dictionary}from'./src/i18n';
+const actions=${JSON.stringify(Object.keys(actions))};function Fixture(){const lang=document.documentElement.lang;return <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'editor',portal:'staff',permissions:['settings.manage']},online:true,epochs:{},accessRevision:0,changed:()=>{},notify:()=>{}}}>{actions.map(action=><CommandForm key={action} ariaLabel={'Submit '+action} submitAction={action} submitLabel={'Submit '+action} onSubmit={async()=>{}}><input name="value" defaultValue="Draft"/></CommandForm>)}<ActionButton action="open">Open visit</ActionButton><ActionButton action="close">Dismiss preview</ActionButton></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -70,14 +70,6 @@ for (const lang of ["ar", "en"])
       page
         .getByRole("button", { name: "Dismiss Preview", exact: true })
         .locator("svg.lucide-x"),
-    ).toHaveCount(1);
-    const lock = page.locator('[aria-label="Data lock"]');
-    await expect(
-      lock.getByRole("button").locator("svg.lucide-lock-keyhole"),
-    ).toHaveCount(1);
-    await lock.getByRole("button").click();
-    await expect(
-      lock.getByRole("button").locator("svg.lucide-lock-keyhole-open"),
     ).toHaveCount(1);
     await page
       .getByRole("form", { name: "Submit login", exact: true })

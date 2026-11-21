@@ -22,9 +22,6 @@ func receiptFixture(t *testing.T) (*core.Engine, *sql.DB, core.Actor, context.Co
 		if _, err := tx.Exec(`INSERT INTO patients(id,name,created_at) VALUES('receipt-patient','SYNTHETIC PRIVATE PATIENT',?)`, core.Now()); err != nil {
 			return nil, err
 		}
-		if err := e.GuardDataMutation(ctx, tx, core.DataResource{ApplicationID: "patients", Type: "patient", ID: "receipt-patient"}); err != nil {
-			return nil, err
-		}
 		return map[string]string{"name": "SYNTHETIC PRIVATE PATIENT", "secret": "NEVER RETURN THIS CACHED RESPONSE"}, nil
 	})
 	if err != nil {
@@ -117,16 +114,12 @@ func TestCommandReceiptRechecksSessionAndBothActorAuthorities(t *testing.T) {
 	}
 }
 
-func TestCommandReceiptRechecksSavedClosuresAndRefusesMissingAuthorityMetadata(t *testing.T) {
-	for _, change := range []string{"application closed", "data closed", "legacy permission", "legacy scope", "legacy access", "corrupt metadata"} {
+func TestCommandReceiptRefusesMissingOrInvalidAuthorityMetadata(t *testing.T) {
+	for _, change := range []string{"legacy permission", "legacy scope", "legacy access", "corrupt metadata"} {
 		t.Run(change, func(t *testing.T) {
 			e, db, actor, ctx := receiptFixture(t)
 			var query string
 			switch change {
-			case "application closed":
-				query = `INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('patients',1,1,'actor','now')`
-			case "data closed":
-				query = `INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('patients','patient','receipt-patient',1,1)`
 			case "legacy permission":
 				query = `DELETE FROM command_permissions`
 			case "legacy scope":

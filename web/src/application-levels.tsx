@@ -24,17 +24,7 @@ export async function accessCommand<T = any>(
     const app = applications.find(
       (app) => app.id === error.details?.applicationId,
     );
-    const accounts = error.details?.lockedAccounts;
-    const context = [
-      app ? (ar ? app.nameAr : app.nameEn) : error.details?.applicationId,
-      Array.isArray(accounts)
-        ? accounts
-            .map((account) => `${account.name} (${account.username})`)
-            .join(", ")
-        : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const context = app ? (ar ? app.nameAr : app.nameEn) : error.details?.applicationId;
     if (context) error.message += ` — ${context}`;
     throw error;
   }
@@ -70,8 +60,8 @@ export function useAccessCatalog() {
 }
 export const accessLevelLabel = (level: number, ar: boolean) =>
   (ar
-    ? ["غير مسموح", "اطلاع فقط", "إدخال", "تعديل", "فتح", "حذف"]
-    : ["Not Allowed", "Read Only", "Create", "Edit", "Reopen", "Delete"])[
+    ? ["غير مسموح", "الاطلاع فقط", "إدخال", "تعديل", undefined, "حذف"]
+    : ["Not Allowed", "Read Only", "Create", "Edit", undefined, "Delete"])[
     level
   ];
 
@@ -185,7 +175,7 @@ export function ApplicationLevelMatrix({
                         {accessLevelLabel(inherited[app.id] || 0, ar)}
                       </option>
                     )}
-                    {[0, 1, ...(app.readOnly ? [] : [2, 3, 4, 5])].map(
+                    {[0, 1, ...(app.readOnly ? [] : [2, 3, 5])].map(
                       (level) => (
                         <option
                           key={level}
@@ -200,11 +190,6 @@ export function ApplicationLevelMatrix({
                 </label>
                 <small className="application-level-capabilities">
                   {accessLevelLabel(effective[app.id] || 0, ar)}
-                  {(effective[app.id] || 0) >= 3 && !app.readOnly
-                    ? ar
-                      ? " · إغلاق البيانات"
-                      : " · Close Data"
-                    : ""}
                 </small>
               </div>
             );

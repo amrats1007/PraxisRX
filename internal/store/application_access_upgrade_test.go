@@ -40,7 +40,7 @@ func TestApplicationAccessMigrationPreservesAndDoesNotRestoreRevokedRights(t *te
 	for _, p := range grants {
 		seen[p] = true
 	}
-	for _, p := range []string{"settings.manage", "settings.delete", "settings.read", "applications.vitals.open"} {
+	for _, p := range []string{"settings.manage", "settings.delete", "settings.read"} {
 		if !seen[p] {
 			t.Fatalf("missing %s", p)
 		}

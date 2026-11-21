@@ -21,14 +21,35 @@
   border-color: var(--teal);
   background: var(--teal-soft);
 }
-.clinical-tab-card-title {
-  display: inline-flex;
-  align-items: center;
+.clinical-tabs-list {
+  --admin-list-status-width: 78px;
+  --clinical-tab-order-width: 90px;
+}
+.clinical-tabs-list .admin-table :is(th, td):nth-child(2) {
+  width: var(--clinical-tab-order-width);
+  text-align: center;
+}
+.clinical-tabs-list th {
+  white-space: normal;
+}
+.clinical-tab-add {
+  inline-size: 100%;
+  justify-content: center;
+}
+.clinical-tab-row-name {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   gap: 6px;
 }
-.examination-field-card.clinical-tab-hidden .clinical-tab-card-title {
-  opacity: 0.6;
-  text-decoration: line-through;
+.clinical-tab-row-name svg {
+  margin-block-start: 2px;
+}
+.clinical-tab-details > .card-title h2 {
+  overflow-wrap: anywhere;
+}
+.clinical-tab-description {
+  margin-block: 0 var(--space-4);
 }
 .clinical-tab-hint {
   margin-block: 8px 0;
@@ -86,5 +107,14 @@
 @media (max-width: 700px) {
   .clinical-tab-field .examination-definition-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .clinical-tabs-list {
+    --clinical-tab-order-width: 65px;
+  }
+  .clinical-tabs-list .admin-record-order {
+    flex-direction: column;
+    align-items: center;
   }
 }

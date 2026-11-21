@@ -190,7 +190,7 @@ export function projectApplicationActor(
 export const isRetiredPermission = (permission: string) =>
   permission.startsWith("stock.") ||
   permission.startsWith("chat.") ||
-  permission === "applications.chat.open" ||
+  (permission.startsWith("applications.") && permission.endsWith(".open")) ||
   permission === "payments.verify" ||
   permission === "vaccinations.administer" ||
   [

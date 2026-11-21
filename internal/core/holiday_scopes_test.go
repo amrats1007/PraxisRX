@@ -36,18 +36,15 @@ func TestHolidaySettingsApplicationsBelongOnlyToHours(t *testing.T) {
 func TestHolidaySettingsScopedCommandRequiresItsActualHoursOperation(t *testing.T) {
 	for _, tc := range []struct {
 		name, before, after, permission string
-		minimum                         int
+		previous, minimum               int
 	}{
-		{"create", `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":false},"entries":[]}}`, `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":false},"entries":[{"id":"new","name":"New holiday"}]}}`, "settings.create", 2},
-		{"edit", `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":false},"entries":[]}}`, `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":true},"entries":[]}}`, "settings.manage", 3},
-		{"delete", `{"visitTypes":[],"holidayCalendar":{"entries":[{"id":"old","name":"Removed holiday"}]}}`, `{"visitTypes":[],"holidayCalendar":{"entries":[]}}`, "settings.delete", 5},
+		{"create", `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":false},"entries":[]}}`, `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":false},"entries":[{"id":"new","name":"New holiday"}]}}`, "settings.create", 1, 2},
+		{"edit", `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":false},"entries":[]}}`, `{"visitTypes":[],"holidayCalendar":{"defaults":{"attendance":true},"entries":[]}}`, "settings.manage", 2, 3},
+		{"delete", `{"visitTypes":[],"holidayCalendar":{"entries":[{"id":"old","name":"Removed holiday"}]}}`, `{"visitTypes":[],"holidayCalendar":{"entries":[]}}`, "settings.delete", 3, 5},
 	} {
-		for _, level := range []int{tc.minimum - 1, tc.minimum} {
+		for _, level := range []int{tc.previous, tc.minimum} {
 			t.Run(fmt.Sprintf("%s/level%d", tc.name, level), func(t *testing.T) {
 				e, db := engine(t)
-				if _, err := db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('holiday-editor','staff','holiday-editor','Holiday editor','hash','[]','now'); INSERT INTO account_application_access(user_id,role_id,version) VALUES('holiday-editor',NULL,1)`); err != nil {
-					t.Fatal(err)
-				}
 				if _, err := db.Exec(`INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('holiday-editor','hours',?)`, level); err != nil {
 					t.Fatal(err)
 				}
@@ -56,9 +53,6 @@ func TestHolidaySettingsScopedCommandRequiresItsActualHoursOperation(t *testing.
 				}
 				for _, sibling := range []string{"visit-types", "daily-capacity", "portal-capacity"} {
 					if _, err := db.Exec(`INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('holiday-editor',?,5)`, sibling); err != nil {
-						t.Fatal(err)
-					}
-					if _, err := db.Exec(`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES(?,1,1,'legacy','now')`, sibling); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -85,7 +79,7 @@ func TestHolidaySettingsScopedCommandRequiresItsActualHoursOperation(t *testing.
 						t.Fatalf("insufficient hours operation admitted: err=%v called=%v version=%d raw=%s", err, called, version, raw)
 					}
 				} else if err != nil || !called || version != 12 || raw != tc.after {
-					t.Fatalf("hours operation coupled to closed/denied siblings: err=%v called=%v version=%d raw=%s", err, called, version, raw)
+					t.Fatalf("hours operation coupled to siblings: err=%v called=%v version=%d raw=%s", err, called, version, raw)
 				}
 			})
 		}

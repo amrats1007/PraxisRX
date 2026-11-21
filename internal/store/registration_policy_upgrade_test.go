@@ -19,16 +19,10 @@ func TestRegistrationPolicySplitPreservesValuesAndIndependentUpdates(t *testing.
 	if _, err = db.Exec(`DELETE FROM data_migrations WHERE key='registration-policy-split-v1'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec(`INSERT INTO application_access VALUES('registration-sources',1,3,'admin','before')`); err != nil {
-		t.Fatal(err)
-	}
 	if _, err = db.Exec(`INSERT INTO access_roles(id,name_ar,name_en,version) VALUES('source-role','المصادر','Sources',1)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = db.Exec(`INSERT INTO access_role_grants VALUES('source-role','registration-sources',3)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = db.Exec(`INSERT INTO data_locks VALUES('registration-sources','setting-item','registrationSources','policy/disableBooking',1,2,'admin','before')`); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -53,15 +47,9 @@ func TestRegistrationPolicySplitPreservesValuesAndIndependentUpdates(t *testing.
 	if _, ok := source["policy"]; ok || version != 8 || source["defaultBooking"] != "staff" {
 		t.Fatal(source, version)
 	}
-	var closed, level int
-	if err = db.QueryRow(`SELECT closed FROM application_access WHERE application_id='registration-policy'`).Scan(&closed); err != nil || closed != 1 {
-		t.Fatal("closure not preserved", closed, err)
-	}
+	var level int
 	if err = db.QueryRow(`SELECT level FROM access_role_grants WHERE role_id='source-role' AND application_id='registration-policy'`).Scan(&level); err != nil || level != 3 {
 		t.Fatal("role not preserved", level, err)
-	}
-	if err = db.QueryRow(`SELECT closed FROM data_locks WHERE application_id='registration-policy' AND resource_id='registrationPolicy' AND item_key='disableBooking'`).Scan(&closed); err != nil || closed != 1 {
-		t.Fatal("policy field closure lost", closed, err)
 	}
 	if _, err = db.Exec(`UPDATE settings SET value='{"maxAdvanceDays":90}',version=2 WHERE key='registrationPolicy'`); err != nil {
 		t.Fatal(err)

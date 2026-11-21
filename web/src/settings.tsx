@@ -3,13 +3,8 @@ import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { ToggleState } from "./toggle-state";
 import { hasOperation, resourceAccess } from "./permissions";
-import {
-  useApplicationOperation,
-  ApplicationMutationBoundary,
-} from "./application-access";
+import { useApplicationOperation } from "./application-access";
 import { useEffect, useState, type ReactNode } from "react";
-import { DataLockControl, useDataLock } from "./data-lock";
-import { FormActionControlsProvider } from "./form-action-controls";
 import { FormRecordStateProvider } from "./form-record-state";
 import { hasSavedSetting } from "./saved-setting";
 import { AccountAccess } from "./account-access";
@@ -452,10 +447,12 @@ export function Settings({
             {r.data && (
               <SettingEditor
                 key={
-                  selectedTab +
-                  (applicationId || "") +
-                  (applicationId === "vitals" ? "" : applicationSection || "") +
-                  JSON.stringify(r.data._versions)
+                  selectedTab === "vitals"
+                    ? `vitals:${actor?.id}`
+                    : selectedTab +
+                      (applicationId || "") +
+                      (applicationSection || "") +
+                      JSON.stringify(r.data._versions)
                 }
                 settingKey={selectedTab}
                 values={r.data}
@@ -482,7 +479,6 @@ function SavedSettingBoundary({
   settingKey: string;
   children: ReactNode;
 }) {
-  const { lang } = useApp();
   const saved = hasSavedSetting(
     values,
     settingKey,
@@ -497,55 +493,22 @@ function SavedSettingBoundary({
     "notifications",
     "policies",
   ].includes(settingKey);
-  const storedDocument =
-    !!applicationId &&
-    !standalone &&
-    (values?._versions?.[settingKey] || 0) > 0;
-  const lock = useDataLock(
-    storedDocument
-      ? {
-          applicationId: applicationId!,
-          resourceType: "setting",
-          resourceId: settingKey,
-        }
-      : null,
-  );
   if (standalone) return <>{children}</>;
   return (
     <div className="saved-setting-boundary">
       <FormRecordStateProvider
         value={{
           saved,
-          closed: !!lock.state?.closed,
           cancel: () => setResetKey((value) => value + 1),
         }}
       >
-        <FormActionControlsProvider
-          value={
-            (saved || lock.state?.closed) && (
-              <DataLockControl
-                lock={lock}
-                scopeLabel={
-                  applicationId === "medications"
-                    ? lang === "ar"
-                      ? "كل إعدادات الأدوية"
-                      : "all medicine settings"
-                    : undefined
-                }
-              />
-            )
-          }
+        <fieldset
+          className="saved-setting-fields"
+          // Vitals sections edit one shared versioned document and draft.
+          key={`${applicationId}:${applicationId === "vitals" ? "" : applicationSection}:${resetKey}`}
         >
-          <ApplicationMutationBoundary writable={lock.writable}>
-            <fieldset
-              className="saved-setting-fields"
-              // Vitals sections edit one shared versioned document and draft.
-              key={`${applicationId}:${applicationId === "vitals" ? "" : applicationSection}:${resetKey}`}
-            >
-              {children}
-            </fieldset>
-          </ApplicationMutationBoundary>
-        </FormActionControlsProvider>
+          {children}
+        </fieldset>
       </FormRecordStateProvider>
     </div>
   );

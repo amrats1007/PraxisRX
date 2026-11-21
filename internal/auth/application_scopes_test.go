@@ -144,40 +144,6 @@ func TestLegacyRoleOperationalRequestsKeepNoHeaderCompatibility(t *testing.T) {
 	wantStatus(t, scopedRequest(f, worker, "GET", "/api/v1/staff/patients/child", "doctor/patients", "", ""), 200)
 }
 
-func TestOperationalMetadataMutationsRequireScope(t *testing.T) {
-	f := fixture(t)
-	owner, worker := scopedWorker(t, f)
-	f.mux.Handle("POST /api/v1/staff/data-access", f.svc.Middleware("", func(w http.ResponseWriter, r *http.Request) {
-		var input struct {
-			core.DataResource
-			Version int64 `json:"version"`
-			Closed  bool  `json:"closed"`
-		}
-		if err := core.Decode(r, &input); err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		state, err := f.svc.e.SetDataLock(r.Context(), core.ActorFrom(r.Context()), core.Key(r), input.DataResource, input.Version, input.Closed)
-		core.Handle(w, r, state, err)
-	}))
-	if _, err := f.db.Exec("INSERT INTO patients(id,name,created_at) VALUES('child','Child','now')"); err != nil {
-		t.Fatal(err)
-	}
-	body := `{"applicationId":"patients","resourceType":"patient","resourceId":"child","version":0,"closed":true}`
-	wantStatus(t, f.request(worker, "POST", "/api/v1/staff/data-access", "missing-lock-scope", body), 403)
-	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/data-access", "doctor/patient-file", "denied-lock-scope", body), 403)
-	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/data-access", "doctor/clinical", "selected-lock-scope", body), 200)
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/doctor", "open-scope-level", `{"version":1,"levels":{"patients":3,"roles":3},"applicationScopes":{"doctor/clinical":{"patients":4}}}`), 200)
-	if _, err := f.db.Exec("INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('patients',1,1,'owner','now')"); err != nil {
-		t.Fatal(err)
-	}
-	wantStatus(t, f.request(worker, "POST", "/api/v1/staff/application-access/patients/open", "missing-open-scope", `{"version":1}`), 403)
-	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/application-access/patients/open", "doctor/patient-file", "denied-open-scope", `{"version":1}`), 403)
-	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/application-access/patients/open", "doctor/clinical", "selected-open-scope", `{"version":1}`), 200)
-	adminLock := `{"applicationId":"roles","resourceType":"system-role","resourceId":"doctor","version":0,"closed":true}`
-	wantStatus(t, f.request(worker, "POST", "/api/v1/staff/data-access", "global-role-lock", adminLock), 200)
-}
-
 func TestScopedRoleKeepsGlobalGuardianCredentialAdministration(t *testing.T) {
 	f := fixture(t)
 	owner, worker := scopedWorker(t, f)
@@ -264,7 +230,6 @@ func TestIndependentScopeRealReadsWritesAndReplay(t *testing.T) {
 		t.Fatal("scoped writes mutated unexpected patient count", count, err)
 	}
 	wantStatus(t, f.request(worker, "GET", "/api/v1/staff/auth/me", "", ""), 200)
-	wantStatus(t, f.request(worker, "GET", "/api/v1/staff/application-access", "", ""), 200)
 }
 
 func TestCommandRejectsScopeRevocationBeforeMutationOrCachedReplay(t *testing.T) {

@@ -180,8 +180,8 @@ func TestLegacyGrantorCannotTurnNoncumulativeGrantsIntoCumulativeLevel(t *testin
 		grants []string
 	}{
 		{"deleteonly", []string{"users.create", "settings.delete"}},
-		{"nocreate", []string{"users.create", "settings.manage", "settings.delete", "applications.clinic.open"}},
-		{"noedit", []string{"users.create", "settings.create", "settings.delete", "applications.clinic.open"}},
+		{"nocreate", []string{"users.create", "settings.manage", "settings.delete"}},
+		{"noedit", []string{"users.create", "settings.create", "settings.delete"}},
 		{"noopen", []string{"users.create", "settings.create", "settings.manage", "settings.delete"}},
 	}
 	for _, tc := range cases {
@@ -228,7 +228,7 @@ func TestRoleUpdateLiveEffectsRevokesSessionsAndHonorsOverrides(t *testing.T) {
 	login := f.request(authClient{}, "POST", "/api/v1/staff/auth/login", "", `{"username":"member","password":"OriginalPassword123!"}`)
 	wantStatus(t, login, 200)
 	member := responseClient(t, login)
-	updated := f.request(admin, "PUT", "/api/v1/staff/access-roles/"+id, "role-update", `{"version":1,"nameAr":"فريق","levels":{"patients":3,"visits":4}}`)
+	updated := f.request(admin, "PUT", "/api/v1/staff/access-roles/"+id, "role-update", `{"version":1,"nameAr":"فريق","levels":{"patients":3,"visits":3}}`)
 	wantStatus(t, updated, 200)
 	wantStatus(t, f.request(member, "GET", "/api/v1/staff/auth/me", "", ""), 401)
 	var userID string
@@ -236,34 +236,5 @@ func TestRoleUpdateLiveEffectsRevokesSessionsAndHonorsOverrides(t *testing.T) {
 	state, err := core.ReadAccountApplicationAccess(t.Context(), f.db, userID)
 	if err != nil || state.Levels["patients"] != 3 || state.Levels["visits"] != 0 || state.Version != 2 {
 		t.Fatalf("bad live effect %+v %v", state, err)
-	}
-}
-
-func TestRoleUpdateLockedAccountRollsBackAllEffects(t *testing.T) {
-	f := fixture(t)
-	admin := f.actor("owner", "staff", []string{"*"})
-	role := f.request(admin, "POST", "/api/v1/staff/access-roles", "role", `{"nameAr":"فريق","levels":{"patients":2}}`)
-	wantStatus(t, role, 200)
-	id := data(t, role)["id"].(string)
-	created := f.request(admin, "POST", "/api/v1/staff/users", "member", `{"portal":"staff","username":"member","name":"Member","password":"OriginalPassword123!","applicationAccess":{"version":0,"roleId":"`+id+`","overrides":{}}}`)
-	wantStatus(t, created, 200)
-	userID := data(t, created)["user"].(map[string]any)["id"].(string)
-	actor := core.Actor{ID: "owner", Portal: "staff", Permissions: []string{"*"}}
-	if _, err := f.svc.e.SetDataLock(t.Context(), actor, "lock", core.DataResource{ApplicationID: "team", Type: "user", ID: userID}, 0, true); err != nil {
-		t.Fatal(err)
-	}
-	rejected := f.request(admin, "PUT", "/api/v1/staff/access-roles/"+id, "role-update", `{"version":1,"nameAr":"Changed","levels":{"patients":3}}`)
-	if rejected.Code < 400 {
-		t.Fatalf("locked assigned account changed: %s", rejected.Body.String())
-	}
-	var name string
-	var version int
-	f.db.QueryRow("SELECT name_ar,version FROM access_roles WHERE id=?", id).Scan(&name, &version)
-	if name != "فريق" || version != 1 {
-		t.Fatalf("partial role save %s %d", name, version)
-	}
-	state, err := core.ReadAccountApplicationAccess(t.Context(), f.db, userID)
-	if err != nil || state.Levels["patients"] != 2 || state.Version != 1 {
-		t.Fatalf("partial account effect %+v %v", state, err)
 	}
 }

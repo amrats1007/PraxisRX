@@ -329,27 +329,6 @@ for (const lang of ["ar", "en"] as const)
     });
   });
 
-test("closed standalone booking policy stays readable and blocks changes", async ({
-  page,
-}) => {
-  const fixture = await settingsFixture(
-    page,
-    "en",
-    true,
-    "registration-policy",
-  );
-  await expect(
-    page.locator('[name="allowBookingWithUpcoming"]'),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Save", exact: true }),
-  ).toHaveCount(0);
-  expect(fixture.writes).toEqual([]);
-});
-
 test("source settings retain edits on a conflict and block stale overwrite", async ({
   page,
 }) => {
@@ -374,22 +353,6 @@ test("source settings retain edits on a conflict and block stale overwrite", asy
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(name).toHaveValue("تعديل محلي");
-});
-
-test("closed source settings remain readable and block changes", async ({
-  page,
-}) => {
-  const fixture = await settingsFixture(page, "en", true);
-  const name = page.locator(".registration-source-row input").first();
-  await expect(name).toBeVisible();
-  await expect(name).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Add Source", exact: true }),
-  ).toBeDisabled();
-  expect(fixture.writes).toEqual([]);
 });
 
 test("registration uses configured choices defaults and disabled-source history", async ({

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestPaymentMethodsCatalogOwnershipCRUDAndChildResources(t *testing.T) {
+func TestPaymentMethodsCatalogOwnershipAndChildCRUD(t *testing.T) {
 	if app, ok := ApplicationByID("payment-methods"); !ok || app.Edit != "settings.manage" || app.Delete != "settings.delete" {
 		t.Fatal("payment methods missing administration permissions", app, ok)
 	}
@@ -36,19 +36,6 @@ func TestPaymentMethodsCatalogOwnershipCRUDAndChildResources(t *testing.T) {
 			if got := SettingsApplications("paymentMethods", before, next); !reflect.DeepEqual(got, []string{"payment-methods"}) {
 				t.Fatal(got)
 			}
-			resources := changedSettingItems("paymentMethods", before, next)
-			if !containsPaymentResource(resources, "methods/card") || !containsPaymentResource(resources, "methods/card/children/visa") && tc.name != "add child" {
-				t.Fatal("stable child lock omitted", resources)
-			}
 		})
 	}
-}
-
-func containsPaymentResource(resources []DataResource, key string) bool {
-	for _, resource := range resources {
-		if resource.ApplicationID == "payment-methods" && resource.Type == "setting-item" && resource.ID == "paymentMethods" && resource.Key == key {
-			return true
-		}
-	}
-	return false
 }

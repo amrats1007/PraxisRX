@@ -19,29 +19,10 @@ func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, 
 		return levels, nil
 	}
 	// Editing one's own contact details is a personal account operation.
-	// Administration scopes still identify its data lock, not its authority.
 	if action == "account.profile.update" {
 		return levels, nil
 	}
 	p := applicationMap(DecodeJSON([]byte(JSON(payload))))
-	if action == "data.close" || action == "data.open" {
-		target := applicationMap(p["resource"])
-		id, _ := target["applicationId"].(string)
-		level := 3
-		if action == "data.open" {
-			level = 4
-		}
-		levels[id] = level
-		return levels, nil
-	}
-	if strings.HasPrefix(action, "application.") {
-		minimum := 3
-		if action == "application.open" {
-			minimum = 4
-		}
-		levels[resource] = minimum
-		return levels, nil
-	}
 	for _, id := range scopes {
 		level := defaultCommandApplicationLevel(action, id)
 		found := false
@@ -108,9 +89,6 @@ func applicationPermissionLevel(id, p string) int {
 				return group.level
 			}
 		}
-	}
-	if p == "applications."+id+".open" {
-		return 4
 	}
 	return 0
 }

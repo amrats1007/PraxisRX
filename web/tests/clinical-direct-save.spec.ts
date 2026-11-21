@@ -11,13 +11,13 @@ const bundle = buildSync({
     contents: `
 import React,{useEffect,useRef,useState} from 'react';import {createRoot} from 'react-dom/client';
 import {ClinicalTestOrder} from './src/clinical-test-order';import {FinishConsultation} from './src/finish-consultation';
-import {ApplicationAccessProvider,ApplicationScope} from './src/application-access';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {api} from './src/api';
+import {ApplicationScope} from './src/application-access';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {api} from './src/api';
 function Fixture(){const lang=document.body.dataset.lang;const mode=document.body.dataset.mode;
 const [row,setRow]=useState(JSON.parse(document.body.dataset.row));const [refresh,setRefresh]=useState(0);const drafts=useRef({});const receptionDrafts=useRef({});
 const path=mode==='finish'?'/staff/visits/visit-a':'/staff/test-orders/order-a';
 const reload=async()=>setRow(await api(path));useEffect(()=>{if(refresh)void reload()},[refresh]);
 const app={actor:{id:'doctor',portal:'staff',permissions:JSON.parse(document.body.dataset.permissions)},lang,t:k=>dictionary[lang][k]||k,online:true,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts,receptionAccessPending:false,notify:()=>{},changed:()=>setRefresh(n=>n+1)};
-return <AppContext.Provider value={app}><ApplicationAccessProvider><ApplicationScope id="clinical">{mode==='finish'?<FinishConsultation visit={row} hasUnsaved={()=>document.body.dataset.unsaved==='true'}/>:<ClinicalTestOrder test={row} patientId="child-a" onSaved={reload}/>}</ApplicationScope></ApplicationAccessProvider></AppContext.Provider>}
+return <AppContext.Provider value={app}><ApplicationScope id="clinical">{mode==='finish'?<FinishConsultation visit={row} hasUnsaved={()=>document.body.dataset.unsaved==='true'}/>:<ClinicalTestOrder test={row} patientId="child-a" onSaved={reload}/>}</ApplicationScope></AppContext.Provider>}
 createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
@@ -181,14 +181,13 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.row().version).toBe(7);
     expect(f.row().result).toEqual({ text: "Saved Result" });
   });
-  test(`${lang} finish uses only visits authority while clinical is closed and leaves records unchanged`, async ({
+  test(`${lang} finish uses only visits authority and leaves records unchanged`, async ({
     page,
   }) => {
     const f = await fixture(page, {
       lang,
       mode: "finish",
       permissions: ["visits.finish"],
-      closed: ["clinical"],
     });
     await page
       .getByRole("button", {
@@ -212,20 +211,3 @@ for (const lang of ["ar", "en"] as const) {
     ]);
   });
 }
-
-test("closed visits blocks finish independently of an open clinical application", async ({
-  page,
-}) => {
-  const f = await fixture(page, {
-    mode: "finish",
-    permissions: ["visits.finish"],
-    closed: ["visits"],
-  });
-  await expect(
-    page.getByRole("button", {
-      name: "Finish Consultation: Child A",
-      exact: true,
-    }),
-  ).toBeDisabled();
-  expect(f.writes).toEqual([]);
-});

@@ -425,8 +425,8 @@ for (const failure of [503, 409]) {
   });
 }
 
-for (const options of [{ level: 1 }, { level: 2 }, { closed: true }]) {
-  test(`read-only access and closed settings block edits ${JSON.stringify(options)}`, async ({
+for (const options of [{ level: 1 }, { level: 2 }]) {
+  test(`permissions below Edit block changes to existing capacity ${JSON.stringify(options)}`, async ({
     page,
   }) => {
     const f = await fixture(page, options);

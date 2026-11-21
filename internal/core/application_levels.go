@@ -87,10 +87,15 @@ func catalogApplication(id string) (ApplicationCatalogEntry, bool) {
 	return ApplicationCatalogEntry{}, false
 }
 
+// Level 5 remains the stored and API value for Delete.
+func validApplicationLevel(level int) bool {
+	return level >= 0 && level <= 3 || level == 5
+}
+
 func ValidateApplicationLevels(levels map[string]int) error {
 	for id, level := range levels {
 		app, ok := catalogApplication(id)
-		if !ok || level < 0 || level > 5 || app.ReadOnly && level > 1 {
+		if !ok || !validApplicationLevel(level) || app.ReadOnly && level > 1 {
 			return WithDetails(E("invalid_application_level", 400), map[string]any{"applicationId": id})
 		}
 	}
@@ -99,7 +104,7 @@ func ValidateApplicationLevels(levels map[string]int) error {
 
 func RequireApplicationLevel(a Actor, id string, minimum int) error {
 	app, ok := catalogApplication(id)
-	if !ok || minimum < 1 || minimum > 5 || app.ReadOnly && minimum > 1 || a.Restricted {
+	if !ok || minimum == 0 || !validApplicationLevel(minimum) || app.ReadOnly && minimum > 1 || a.Restricted {
 		return E("forbidden", 403)
 	}
 	if a.ApplicationLevels != nil {
@@ -126,11 +131,6 @@ func RequireApplicationLevel(a Actor, id string, minimum int) error {
 		expression = grants.create
 	case 3:
 		expression = grants.edit
-	case 4:
-		if a.Can("applications."+id+".open") && CanAny(a, grants.remove) {
-			return nil
-		}
-		return E("forbidden", 403)
 	case 5:
 		expression = grants.remove
 	}
@@ -152,7 +152,7 @@ func ApplicationLevel(a Actor, id string) int {
 	if a.ApplicationLevels != nil {
 		return a.ApplicationLevels[id]
 	}
-	for level := 5; level >= 1; level-- {
+	for _, level := range [...]int{5, 3, 2, 1} {
 		if RequireApplicationLevel(a, id, level) == nil {
 			return level
 		}
@@ -387,9 +387,6 @@ func ProjectApplicationPermissions(levels map[string]int) []string {
 		}
 		if level >= 3 {
 			add(spec.edit)
-		}
-		if level >= 4 {
-			add("applications." + id + ".open")
 		}
 		if level >= 5 {
 			add(spec.remove)

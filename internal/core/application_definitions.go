@@ -41,9 +41,17 @@ func IsCurrentApplication(id string) bool {
 }
 
 func RetiredBusinessPermission(permission string) bool {
-	return strings.HasPrefix(permission, "chat.") || permission == "applications.chat.open" || strings.HasPrefix(permission, "stock.") || permission == "payments.verify" || permission == "vaccinations.administer"
+	return strings.HasPrefix(permission, "chat.") || RetiredOpenPermission(permission) || strings.HasPrefix(permission, "stock.") || permission == "payments.verify" || permission == "vaccinations.administer"
+}
+
+func RetiredOpenPermission(permission string) bool {
+	return strings.HasPrefix(permission, "applications.") && strings.HasSuffix(permission, ".open")
 }
 
 func RetiredBusinessCommand(action string) bool {
+	switch action {
+	case "application.close", "application.open", "data.close", "data.open":
+		return true
+	}
 	return strings.HasPrefix(action, "chat.") || strings.HasPrefix(action, "stock.") || strings.HasPrefix(action, "transfer.") || action == "vaccine.administer"
 }

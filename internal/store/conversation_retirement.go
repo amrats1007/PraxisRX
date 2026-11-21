@@ -63,14 +63,12 @@ AND NOT EXISTS(SELECT 1 FROM print_paper_assets p WHERE p.blob_key=r.blob_key)`)
 	}
 	for _, statement := range []string{
 		`DROP TABLE IF EXISTS chat_reads`, `DROP TABLE IF EXISTS messages`, `DROP TABLE IF EXISTS chat_members`, `DROP TABLE IF EXISTS chat_threads`, `DROP TABLE IF EXISTS chat_sequence`,
-		`DELETE FROM application_access WHERE application_id IN ('chat','guardian-chat')`,
 		`DELETE FROM access_role_grants WHERE application_id IN ('chat','guardian-chat')`,
 		`DELETE FROM account_application_overrides WHERE application_id IN ('chat','guardian-chat')`,
 		`DELETE FROM system_role_grants WHERE application_id IN ('chat','guardian-chat')`,
 		`DELETE FROM system_role_scope_grants WHERE application_id IN ('chat','guardian-chat') OR scope_id IN ('doctor/chat','reception/chat','administration/chat')`,
 		`DELETE FROM custom_system_role_grants WHERE application_id IN ('chat','guardian-chat')`,
 		`DELETE FROM custom_system_role_scope_grants WHERE application_id IN ('chat','guardian-chat') OR scope_id IN ('doctor/chat','reception/chat','administration/chat')`,
-		`DELETE FROM data_locks WHERE application_id IN ('chat','guardian-chat')`,
 		`DELETE FROM data_migrations WHERE key IN ('unified-chat-v1','notification-unread-chat-projection-v1')`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
@@ -129,7 +127,6 @@ DELETE FROM outbox WHERE id IN (SELECT id FROM retired_conversation_events);`); 
 		{"command_applications", "applications", withoutConversationApplications},
 		{"command_permissions", "requirements", withoutConversationPermissions},
 		{"command_access", "levels", withoutConversationLevels},
-		{"command_access", "resources", withoutConversationResources},
 	} {
 		if err := retireTaskCommandMetadata(ctx, tx, item.table, item.column, item.filter); err != nil {
 			return err
@@ -164,28 +161,6 @@ func withoutConversationLevels(raw string) (string, bool, error) {
 	}
 	delete(previous, "chat")
 	encoded, err := json.Marshal(previous)
-	return string(encoded), true, err
-}
-
-func withoutConversationResources(raw string) (string, bool, error) {
-	var previous []map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &previous); err != nil {
-		return "", false, err
-	}
-	next := []map[string]json.RawMessage{}
-	for _, resource := range previous {
-		var application string
-		if err := json.Unmarshal(resource["applicationId"], &application); err != nil {
-			return "", false, err
-		}
-		if application != "chat" {
-			next = append(next, resource)
-		}
-	}
-	if len(next) == len(previous) {
-		return raw, false, nil
-	}
-	encoded, err := json.Marshal(next)
 	return string(encoded), true, err
 }
 

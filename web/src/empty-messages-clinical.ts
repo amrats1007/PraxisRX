@@ -151,10 +151,6 @@ export const clinicalEmptyMessages = {
     "لا توجد قياسات إضافية في الإعدادات.",
     "No additional measurements have been added to the settings.",
   ],
-  clinicalMeasurementSelection: [
-    "اختر قياسًا لعرض إعداداته.",
-    "Select a measurement to view its settings.",
-  ],
   clinicalComplaintSettings: [
     "لم يُهيأ حقل الشكوى الرئيسية.",
     "The chief complaint field has not been configured.",

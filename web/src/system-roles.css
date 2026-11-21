@@ -1,3 +1,11 @@
+.system-role-navigation {
+  --admin-list-status-width: 8em;
+}
+.system-roles .system-role-navigation .admin-table .admin-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .system-role-heading-icon,
 .system-role-workspace-icon {
   display: inline-flex;

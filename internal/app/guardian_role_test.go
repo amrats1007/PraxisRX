@@ -13,24 +13,15 @@ func TestGuardianRoleIdentityIsProtectedThroughHTTP(t *testing.T) {
 	execFixture(t, a, "INSERT INTO system_roles(id,version) VALUES('guardian',7)")
 	execFixture(t, a, "INSERT INTO system_role_grants(role_id,application_id,level) VALUES('guardian','guardian-records',0),('guardian','patients',5)")
 	execFixture(t, a, "INSERT INTO system_role_scope_grants(role_id,scope_id,application_id,level) VALUES('guardian','doctor/patients','patients',5)")
-	execFixture(t, a, "INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('roles','system-role','guardian',1,4)")
 	for _, attempt := range []struct{ method, path, key, body string }{
 		{"PUT", "/api/v1/staff/system-roles/guardian", "rename-guardian", `{"version":7,"nameEn":"Changed","levels":{}}`},
 		{"DELETE", "/api/v1/staff/system-roles/guardian", "delete-guardian", `{"version":7}`},
-		{"POST", "/api/v1/staff/data-access", "close-guardian", `{"applicationId":"roles","resourceType":"system-role","resourceId":"guardian","version":4,"closed":true}`},
-		{"POST", "/api/v1/staff/data-access", "reopen-guardian", `{"applicationId":"roles","resourceType":"system-role","resourceId":"guardian","version":4,"closed":false}`},
 	} {
 		out := fileJSON(t, a, administrator, attempt.method, attempt.path, attempt.key, attempt.body)
 		fileStatus(t, out, 403)
 		if !strings.Contains(out.Body.String(), "protected_system_role") {
 			t.Fatalf("%s failed for another reason: %s", attempt.key, out.Body.String())
 		}
-	}
-	lock := fileJSON(t, a, administrator, "GET", "/api/v1/staff/data-access?applicationId=roles&resourceType=system-role&resourceId=guardian", "", "")
-	fileStatus(t, lock, 200)
-	state := fileData(t, lock)
-	if state["closed"] != false || state["canClose"] != false || state["canOpen"] != false {
-		t.Fatalf("guardian still exposes mutable or closed state: %s", lock.Body.String())
 	}
 	catalog := fileJSON(t, a, administrator, "GET", "/api/v1/staff/system-roles", "", "")
 	fileStatus(t, catalog, 200)
@@ -71,15 +62,12 @@ func TestGuardianRoleIdentityIsProtectedThroughHTTP(t *testing.T) {
 		}
 	}
 	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/staff/system-roles", "", ""), 401)
-	var version, storedLevel, closed int
+	var version, storedLevel int
 	if err := a.Engine.DB.QueryRow("SELECT version FROM system_roles WHERE id='guardian'").Scan(&version); err != nil || version != 7 {
 		t.Fatal("rejected operations changed role version", version, err)
 	}
 	if err := a.Engine.DB.QueryRow("SELECT level FROM system_role_grants WHERE role_id='guardian' AND application_id='guardian-records'").Scan(&storedLevel); err != nil || storedLevel != 0 {
 		t.Fatal("rejected operations changed historical grants", storedLevel, err)
-	}
-	if err := a.Engine.DB.QueryRow("SELECT closed FROM data_locks WHERE resource_type='system-role' AND resource_id='guardian'").Scan(&closed); err != nil || closed != 1 {
-		t.Fatal("rejected operations rewrote historical lock", closed, err)
 	}
 }
 

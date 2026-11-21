@@ -1,9 +1,6 @@
 package auth
 
 import (
-	"bytes"
-	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -16,15 +13,6 @@ func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) 
 	scope := r.Header.Get("X-PraxisRX-Application")
 	guardianAccount := guardianPortalAccountRequest(r)
 	operational := operationalRequest(r) || guardianAccount
-	globalMetadata := false
-	if a.ApplicationScopesConfigured {
-		metadataOperational, metadataGlobal, err := metadataRequestAuthority(r)
-		if err != nil {
-			return a, err
-		}
-		operational = operational || metadataOperational
-		globalMetadata = metadataGlobal
-	}
 	if scope == "" {
 		if a.ApplicationScopesConfigured && operational {
 			return a, core.E("forbidden", http.StatusForbidden)
@@ -36,14 +24,14 @@ func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) 
 		return a, err
 	}
 	administrative := strings.HasPrefix(scope, "administration/")
-	if (!administrative && (globalMetadata || accountAdministrationRequest(r) && !guardianAccount)) || (administrative && operational && !strings.HasPrefix(r.URL.Path, "/api/v1/staff/print-templates/")) {
+	if (!administrative && accountAdministrationRequest(r) && !guardianAccount) || (administrative && operational && !strings.HasPrefix(r.URL.Path, "/api/v1/staff/print-templates/")) {
 		return a, core.E("forbidden", http.StatusForbidden)
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")
 	if (operational || contextualMetadataRequest(path)) && (r.Method != http.MethodGet && r.Method != http.MethodHead) && strings.HasSuffix(scope, "/dashboard") {
 		return a, core.E("forbidden", http.StatusForbidden)
 	}
-	if !globalMetadata && (operational || contextualMetadataRequest(path)) {
+	if operational || contextualMetadataRequest(path) {
 		return projected, nil
 	}
 	return a, nil
@@ -61,42 +49,6 @@ func guardianPortalAccountRequest(r *http.Request) bool {
 	}
 	parts := strings.Split(path, "/")
 	return len(parts) == 3 && parts[0] == "guardians" && parts[1] != "" && parts[2] == "temporary-password"
-}
-
-func metadataRequestAuthority(r *http.Request) (operational, global bool, err error) {
-	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")
-	if strings.HasPrefix(path, "application-access/") {
-		parts := strings.Split(path, "/")
-		if len(parts) > 1 && parts[1] == "guardians" {
-			return false, true, nil
-		}
-		return len(parts) > 1 && core.IsOperationalApplication(parts[1]), false, nil
-	}
-	if path != "data-access" {
-		return false, false, nil
-	}
-	var input core.DataResource
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		input.ApplicationID = r.URL.Query().Get("applicationId")
-		input.Type = r.URL.Query().Get("resourceType")
-		return core.IsOperationalApplication(input.ApplicationID) && input.Type != "user", input.Type == "user", nil
-	}
-	if r.Body == nil {
-		return false, false, nil
-	}
-	// This metadata endpoint identifies its resource in the body. Preserve the
-	// bytes for its normal strict decoder after deciding whether context is due.
-	const limit = 1 << 20
-	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
-	if err != nil || len(body) > limit {
-		return false, false, core.E("invalid_input", http.StatusBadRequest)
-	}
-	r.Body.Close()
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	if err := json.Unmarshal(body, &input); err != nil {
-		return false, false, core.E("invalid_input", http.StatusBadRequest)
-	}
-	return core.IsOperationalApplication(input.ApplicationID) && input.Type != "user", input.Type == "user", nil
 }
 
 func accountAdministrationRequest(r *http.Request) bool {
@@ -129,7 +81,7 @@ func operationalRequest(r *http.Request) bool {
 func contextualMetadataRequest(path string) bool {
 	first, _, _ := strings.Cut(path, "/")
 	switch first {
-	case "application-access", "data-access", "clinic-settings", "clinical-master-data", "workflow-settings", "registration-sources", "payment-methods", "growth-standards", "print-templates", "print-paper-assets", "holidays":
+	case "clinic-settings", "clinical-master-data", "workflow-settings", "registration-sources", "payment-methods", "growth-standards", "print-templates", "print-paper-assets", "holidays":
 		return true
 	}
 	return false

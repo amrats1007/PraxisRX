@@ -9,6 +9,15 @@
   white-space: nowrap;
 }
 
+.medication-add {
+  inline-size: 100%;
+  justify-content: center;
+}
+
+.medication-catalog-list .admin-table th:nth-child(2) {
+  text-align: center;
+}
+
 .medication-order-controls {
   display: flex;
   justify-content: center;
@@ -47,9 +56,7 @@
   padding-block-start: 18px;
   border-block-start: 1px solid var(--border);
 }
-.medication-edit-actions:empty,
-.medication-item-actions .data-lock-state:empty,
-.medication-settings .data-lock-label {
+.medication-edit-actions:empty {
   display: none;
 }
 .medication-dose-header h4 {

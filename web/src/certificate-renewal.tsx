@@ -76,8 +76,6 @@ export function CertificateRenewal({
           "لم يعد لديك إذن التجديد. أغلق النافذة وأعد فتح حالة النظام بعد مراجعة صلاحياتك.",
           "Your renewal access has changed. Close this dialog and reopen System health after checking your permissions.",
         ]);
-      case "application_closed":
-      case "data_closed":
         return text([
           "حالة النظام مقفلة للتعديل. اطلب من المسؤول فتحها قبل إعادة المحاولة.",
           "System health is locked for changes. Ask an administrator to reopen it before retrying.",

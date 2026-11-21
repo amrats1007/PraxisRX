@@ -193,19 +193,6 @@ func growthList(value any) []any {
 	return list
 }
 
-func TestGrowthStandardsClosureFreezesConfigurationWritesButAllowsRead(t *testing.T) {
-	f := fixture(t)
-	a := f.actor("admin", "staff", []string{"settings.create", "settings.manage", "settings.delete", "applications.growth-standards.open"})
-	body := `{"version":0,"value":` + growthDefaults + `}`
-	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "saved", body), 200)
-	seedLegacyApplicationClosure(t, f, "growth-standards")
-	wantStatus(t, f.request(a, "GET", "/api/v1/staff/growth-standards", "", ""), 200)
-	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "saved", body), 423)
-	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "closed-edit", `{"version":1,"value":`+strings.Replace(growthDefaults, "weight", "height", 1)+`}`), 423)
-	wantStatus(t, f.request(a, "POST", "/api/v1/staff/application-access/growth-standards/open", "opened", `{"version":1}`), 200)
-	wantStatus(t, f.request(a, "PUT", "/api/v1/staff/settings/growthStandards", "open-edit", `{"version":1,"value":`+strings.Replace(growthDefaults, "weight", "height", 1)+`}`), 200)
-}
-
 func TestGrowthStandardsSaveCanonicalizesOptionalMetadataForSettingsReaders(t *testing.T) {
 	f := fixture(t)
 	a := f.actor("creator", "staff", []string{"settings.create"})
@@ -272,13 +259,12 @@ func TestGrowthStandardsRefusesOverwritingMalformedStoredConfiguration(t *testin
 	}
 }
 
-func TestGrowthStandardsSparseHistoricalNoOpStaysReadOnlyWhenClosed(t *testing.T) {
+func TestGrowthStandardsSparseHistoricalNoOpPreservesStoredValue(t *testing.T) {
 	f := fixture(t)
 	if _, err := f.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('growthStandards',?,1,'now')`, sparseGrowthCustom()); err != nil {
 		t.Fatal(err)
 	}
 	editor := f.actor("editor", "staff", []string{"settings.manage"})
-	seedLegacyApplicationClosure(t, f, "growth-standards")
 	read := f.request(editor, "GET", "/api/v1/staff/settings", "", "")
 	wantStatus(t, read, 200)
 	value := data(t, read)["growthStandards"].(map[string]any)
@@ -291,7 +277,7 @@ func TestGrowthStandardsSparseHistoricalNoOpStaysReadOnlyWhenClosed(t *testing.T
 	var raw string
 	var version int
 	if err := f.db.QueryRow(`SELECT value,version FROM settings WHERE key='growthStandards'`).Scan(&raw, &version); err != nil || raw != sparseGrowthCustom() || version != 1 {
-		t.Fatalf("read/no-op rewrote a closed setting: %s version=%d error=%v", raw, version, err)
+		t.Fatalf("read/no-op rewrote a stored setting: %s version=%d error=%v", raw, version, err)
 	}
 }
 

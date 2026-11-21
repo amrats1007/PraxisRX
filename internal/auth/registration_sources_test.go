@@ -11,7 +11,7 @@ const sourceSettings = `{"sources":[{"id":"phone","nameAr":"اتصال هاتف�
 func TestRegistrationSourcesDefaultsAndRoundTrip(t *testing.T) {
 	f := fixture(t)
 	reader := f.actor("sources-reader", "staff", []string{"patients.read"})
-	admin := f.actor("sources-admin", "staff", []string{"settings.read", "settings.create", "settings.manage", "settings.delete", "applications.registration-sources.open"})
+	admin := f.actor("sources-admin", "staff", []string{"settings.read", "settings.create", "settings.manage", "settings.delete"})
 	initial := data(t, f.request(reader, "GET", "/api/v1/staff/registration-sources", "", ""))
 	defaults := initial["value"].(map[string]any)
 	if len(defaults["sources"].([]any)) != 5 || defaults["defaultRegistration"] != "walk-in" || defaults["defaultBooking"] != "staff" {
@@ -35,12 +35,8 @@ func TestRegistrationSourcesDefaultsAndRoundTrip(t *testing.T) {
 	if core.JSON(all["registrationSources"]) != core.JSON(saved["value"]) {
 		t.Fatal(all)
 	}
-	seedLegacyApplicationClosure(t, f, "registration-sources")
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "closed", `{"version":1,"value":`+sourceSettings+`}`), 200) // true no-op
-	next := core.DecodeJSON([]byte(sourceSettings)).(map[string]any)
-	next["defaultBooking"] = "referral"
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "closed-change", core.JSON(map[string]any{"version": 1, "value": next})), 423)
-	wantStatus(t, f.request(reader, "GET", "/api/v1/staff/registration-sources", "", ""), 200)
+	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/registrationSources", "unchanged", `{"version":1,"value":`+sourceSettings+`}`), 200) // true no-op
+
 }
 
 func TestRegistrationSourcesRejectMalformedConfiguration(t *testing.T) {

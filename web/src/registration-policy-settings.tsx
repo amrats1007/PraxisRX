@@ -259,8 +259,8 @@ export function RegistrationPolicySettings({
           <h2>{ar ? "قواعد إلزامية" : "Mandatory Rules"}</h2>
           <p>
             {ar
-              ? "يُسجّل الحضور مرة واحدة لكل حجز، وتبقى هوية المريض والسجلات والمدفوعات محمية. لا يمكن إنشاء زيارة انتظار أو فحص ثانية للمريض أثناء وجوده بالفعل. تسري صلاحيات الحساب وإغلاق البيانات والسعة اليومية ومتطلبات نوع الزيارة."
-              : "Attendance is recorded once per booking, with patient identity, record and payment safeguards. A patient can have only one waiting or in-room visit. Account permissions, data access, daily capacity and visit-type requirements still apply."}
+              ? "يُسجّل الحضور مرة واحدة لكل حجز، وتبقى هوية المريض والسجلات والمدفوعات محمية. لا يمكن إنشاء زيارة انتظار أو فحص ثانية للمريض أثناء وجوده بالفعل. تسري صلاحيات الحساب والسعة اليومية ومتطلبات نوع الزيارة."
+              : "Attendance is recorded once per booking, with patient identity, record and payment safeguards. A patient can have only one waiting or in-room visit. Account permissions, daily capacity and visit-type requirements still apply."}
           </p>
         </div>
       </aside>

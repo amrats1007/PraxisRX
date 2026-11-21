@@ -54,15 +54,6 @@ func (a *App) certificateStatus(r *http.Request) map[string]any {
 	if actor.Portal != "staff" || a.Engine.CheckApplicationPermissions(r.Context(), actor, core.PermissionRequirements{"settings.manage"}, map[string]int{"system-health": 3}) != nil {
 		return status
 	}
-	var closed bool
-	err := a.Engine.DB.QueryRowContext(r.Context(), "SELECT closed FROM application_access WHERE application_id='system-health'").Scan(&closed)
-	if (err != nil && !errors.Is(err, sql.ErrNoRows)) || closed {
-		return status
-	}
-	lock, err := core.ReadDataLock(r.Context(), a.Engine.DB, actor, core.DataResource{ApplicationID: "system-health", Type: "certificate", ID: "server"})
-	if err != nil || lock.Closed {
-		return status
-	}
 	if _, ok := status["revision"].(string); !ok {
 		return status
 	}

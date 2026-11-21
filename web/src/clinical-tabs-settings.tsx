@@ -13,7 +13,6 @@ import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { toggleStateText } from "./toggle-state-text";
-import { FormActionControls } from "./form-action-controls";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { useOperationFeedback } from "./operation-feedback";
 import {
@@ -26,6 +25,12 @@ import {
   AdministrationStatus,
   AdministrationSummary,
 } from "./administration-design";
+import {
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+  useAdministrationCatalogSearch,
+} from "./administration-record-list";
 import {
   ExaminationInput,
   examinationLabel,
@@ -118,7 +123,7 @@ function compactTabs(tabs: ClinicalTabSetting[]): ClinicalTabSetting[] {
 }
 
 export function ClinicalTabsSettings({ values }: { values: Row }) {
-  const { lang, actor, accessRevision, online, notify, changed } = useApp(),
+  const { lang, t, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationMutation();
   const canAdd = useApplicationOperation("settings.create"),
@@ -130,7 +135,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
   const originalIds = new Set(original.map((tab) => tab.id));
   const [tabs, setTabs] = useState<ClinicalTabSetting[]>(original),
     [defaultTab, setDefaultTab] = useState(saved?.defaultTab || ""),
-    [selected, setSelected] = useState(original[0]?.id),
+    [selected, setSelected] = useState<string>(),
     [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false),
@@ -145,6 +150,19 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
   const mayEditTab = canEdit || isNew(selected);
   const label = (item: ClinicalTabSetting) =>
     clinicalTabName(item, ar) || (ar ? "تابة جديدة" : "New Tab");
+  const list = useAdministrationCatalogSearch(
+    tabs.map((item, index) => ({
+      id: item.id,
+      enabled: item.enabled,
+      nameAr: clinicalTabName(item, true) || "تابة جديدة",
+      nameEn: clinicalTabName(item, false) || "New Tab",
+      item,
+      index,
+    })),
+  );
+  const visibleLabel = ar ? "ظاهرة" : "Visible";
+  const hiddenLabel = ar ? "مخفية" : "Hidden";
+  const canReorder = !disabled && canEdit && !list.filtering;
   const update = (key: keyof ClinicalTabSetting, value: any) =>
     setTabs((previous) =>
       previous.map((item) =>
@@ -152,7 +170,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
       ),
     );
   const move = (id: string, offset: number) => {
-    if (disabled || !canEdit) return;
+    if (!canReorder) return;
     setTabs((previous) => {
       const index = previous.findIndex((item) => item.id === id);
       if (index < 0 || index + offset < 0 || index + offset >= previous.length)
@@ -184,7 +202,8 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
         },
       ],
     };
-    setTabs([...tabs, item]);
+    setTabs((all) => [...all, item]);
+    list.reset();
     setSelected(item.id);
   };
   const removeTab = () => {
@@ -192,7 +211,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
     const next = tabs.filter((item) => item.id !== tab.id);
     setTabs(next);
     if (defaultTab === tab.id) setDefaultTab("");
-    setSelected(next[0]?.id);
+    setSelected(undefined);
   };
   const enabledCount = tabs.filter((item) => item.enabled).length;
   const submit = async (event: FormEvent) => {
@@ -225,6 +244,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
           )),
     );
     if (incomplete) {
+      list.reset();
       setSelected(incomplete.id);
       setError(
         ar
@@ -239,6 +259,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
         examinationConditionProblem(fields, field, ar),
       );
       if (linked) {
+        list.reset();
         setSelected(item.id);
         setError(examinationConditionProblem(fields, linked, ar));
         return;
@@ -332,53 +353,90 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
       </div>
       <form className="admin-form" onSubmit={submit}>
         <AdministrationEditorLayout
+          compact
           className="examination-builder"
           navigation={
-            <aside
-              className="examination-field-list"
-              aria-label={ar ? "التابات" : "Tabs"}
-            >
-              {tabs.map((item, index) => {
-                const Icon = clinicalTabIcon(item);
-                return (
-                  <div
-                    className={
-                      "examination-field-card" +
-                      (selected === item.id ? " active" : "") +
-                      (item.enabled ? "" : " clinical-tab-hidden")
-                    }
-                    key={item.id}
-                  >
-                    <button
-                      type="button"
-                      className="examination-field-select"
-                      aria-pressed={selected === item.id}
-                      onClick={() => setSelected(item.id)}
+            <AdministrationRecordList
+              tableClassName="clinical-tabs-list"
+              scrollLabel={ar ? "التابات" : "Examination Tabs"}
+              rows={list.rows}
+              listKey={list.listKey}
+              selectedId={selected}
+              rowLabel={({ item }) => label(item)}
+              onSelect={({ id }) => setSelected(id)}
+              selectionDisabled={busy}
+              emptyContext="administrationRecordSearch"
+              filters={
+                <>
+                  <AdministrationListSearch
+                    label={ar ? "البحث في التابات" : "Search Tabs"}
+                    value={list.search}
+                    onChange={list.setSearch}
+                  />
+                  <label className="field">
+                    <span>{t("status")}</span>
+                    <select
+                      value={list.status}
+                      onChange={(event) => list.setStatus(event.target.value)}
                     >
-                      <span className="clinical-tab-card-title">
-                        <Icon size={17} aria-hidden="true" />
-                        {index + 1}. {label(item)}
+                      <option value="">{ar ? "الكل" : "All"}</option>
+                      <option value="true">{visibleLabel}</option>
+                      <option value="false">{hiddenLabel}</option>
+                    </select>
+                  </label>
+                </>
+              }
+              actions={
+                <button
+                  type="button"
+                  className="primary clinical-tab-add"
+                  disabled={busy || !online || !canAdd || !applicationWritable}
+                  onClick={addTab}
+                >
+                  <Plus size={17} aria-hidden="true" />
+                  {ar ? "إضافة تابة" : "Add Tab"}
+                </button>
+              }
+              columns={[
+                {
+                  key: "name",
+                  title: t("name"),
+                  render: ({ item, index }) => {
+                    const Icon = clinicalTabIcon(item);
+                    return (
+                      <span className="admin-record-name">
+                        <strong className="clinical-tab-row-name">
+                          <Icon size={16} aria-hidden="true" />
+                          <span>
+                            <bdi>{index + 1}.</bdi> <bdi>{label(item)}</bdi>
+                          </span>
+                        </strong>
+                        <small>
+                          {item.custom
+                            ? ar
+                              ? "تابة مضافة"
+                              : "Added Tab"
+                            : ar
+                              ? "تابة أساسية"
+                              : "Built-in Tab"}
+                          {defaultTab === item.id
+                            ? ar
+                              ? " · افتراضية"
+                              : " · Default"
+                            : ""}
+                        </small>
                       </span>
-                      <small>
-                        {item.custom
-                          ? ar
-                            ? "تابة مضافة"
-                            : "Added Tab"
-                          : ar
-                            ? "تابة أساسية"
-                            : "Built-in Tab"}
-                        {!item.enabled ? (ar ? " · مخفية" : " · Hidden") : ""}
-                        {defaultTab === item.id
-                          ? ar
-                            ? " · افتراضية"
-                            : " · Default"
-                          : ""}
-                      </small>
-                    </button>
-                    <div className="examination-field-order">
+                    );
+                  },
+                },
+                {
+                  key: "order",
+                  title: ar ? "الترتيب" : "Order",
+                  render: ({ item, index }) => (
+                    <div className="admin-record-order">
                       <button
                         type="button"
-                        disabled={disabled || !canEdit || index === 0}
+                        disabled={!canReorder || index === 0}
                         aria-label={
                           (ar ? "لأعلى: " : "Move Up: ") + label(item)
                         }
@@ -389,9 +447,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
                       </button>
                       <button
                         type="button"
-                        disabled={
-                          disabled || !canEdit || index === tabs.length - 1
-                        }
+                        disabled={!canReorder || index === tabs.length - 1}
                         aria-label={
                           (ar ? "لأسفل: " : "Move Down: ") + label(item)
                         }
@@ -401,49 +457,44 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
                         <ArrowDown size={17} aria-hidden="true" />
                       </button>
                     </div>
-                  </div>
-                );
-              })}
-              <button
-                type="button"
-                disabled={busy || !online || !canAdd || !applicationWritable}
-                onClick={addTab}
-              >
-                <Plus size={17} aria-hidden="true" />
-                {ar ? "إضافة تابة" : "Add Tab"}
-              </button>
-            </aside>
+                  ),
+                },
+                {
+                  key: "enabled",
+                  title: t("status"),
+                  render: ({ enabled }) => (
+                    <AdministrationStatus
+                      tone={enabled ? "success" : "neutral"}
+                    >
+                      {enabled ? visibleLabel : hiddenLabel}
+                    </AdministrationStatus>
+                  ),
+                },
+              ]}
+            />
           }
         >
           {tab ? (
-            <div className="examination-field-editor">
-              <AdministrationSection
-                className="administration-catalog-selected-heading"
-                title={<span dir="auto">{label(tab)}</span>}
-                actions={
-                  <AdministrationStatus
-                    tone={tab.enabled ? "success" : "neutral"}
-                  >
-                    {tab.enabled
-                      ? ar
-                        ? "ظاهرة"
-                        : "Visible"
-                      : ar
-                        ? "مخفية"
-                        : "Hidden"}
-                  </AdministrationStatus>
-                }
-              >
-                <span className="muted">
-                  {builtin
-                    ? ar
-                      ? builtin.descriptionAr
-                      : builtin.descriptionEn
-                    : ar
-                      ? "تابة مضافة يملأ الطبيب بنودها وتُحفظ مع الزيارة."
-                      : "Added tab whose fields the physician completes and saves with the visit."}
-                </span>
-              </AdministrationSection>
+            <Card
+              className="examination-field-editor clinical-tab-details"
+              title={<span dir="auto">{label(tab)}</span>}
+              aside={
+                <AdministrationStatus
+                  tone={tab.enabled ? "success" : "neutral"}
+                >
+                  {tab.enabled ? visibleLabel : hiddenLabel}
+                </AdministrationStatus>
+              }
+            >
+              <p className="muted clinical-tab-description">
+                {builtin
+                  ? ar
+                    ? builtin.descriptionAr
+                    : builtin.descriptionEn
+                  : ar
+                    ? "تابة مضافة يملأ الطبيب بنودها وتُحفظ مع الزيارة."
+                    : "Added tab whose fields the physician completes and saves with the visit."}
+              </p>
               <fieldset disabled={disabled} className="examination-definition">
                 <div className="examination-definition-grid">
                   {(
@@ -611,12 +662,21 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
                   </div>
                 </AdministrationSection>
               )}
-            </div>
-          ) : null}
+            </Card>
+          ) : (
+            <AdministrationRecordPrompt
+              heading={ar ? "تفاصيل التابة" : "Tab Details"}
+              title={ar ? "اختر تابة من القائمة" : "Select a Tab"}
+              icon={LayoutPanelTop}
+            >
+              {ar
+                ? "تظهر تفاصيل التابة هنا."
+                : "The tab details will appear here."}
+            </AdministrationRecordPrompt>
+          )}
         </AdministrationEditorLayout>
         <div className="form-actions admin-form-actions">
-          <FormActionControls editing={!edit.locked} saved={edit.saved} />
-          {edit.closed ? null : edit.locked ? (
+          {edit.locked ? (
             <FormEditButton
               lang={lang}
               onClick={edit.begin}
@@ -640,7 +700,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
                   onClick={() => {
                     setTabs(original);
                     setDefaultTab(saved?.defaultTab || "");
-                    setSelected(original[0]?.id);
+                    if (isNew(selected)) setSelected(undefined);
                     setError("");
                     edit.end();
                   }}

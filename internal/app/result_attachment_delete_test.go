@@ -30,19 +30,6 @@ func TestResultAttachmentRemovalBindsSourceAndReplays(t *testing.T) {
 			fileStatus(t, fileJSON(t, a, editor, "POST", path, "denied", core.JSON(body)), 403)
 			wrong := map[string]any{"patientId": "other", "testOrderId": "order"}
 			fileStatus(t, fileJSON(t, a, doctor, "POST", path, "wrong", core.JSON(wrong)), 404)
-			lockResource := map[string]any{"applicationId": "clinical", "resourceType": "test-order", "resourceId": "order", "version": 0, "closed": true}
-			if external {
-				lockResource = map[string]any{"applicationId": "results", "resourceType": "external-result", "resourceId": body["externalResultId"], "version": 0, "closed": true}
-			}
-			fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/data-access", "close-source", core.JSON(lockResource)), 200)
-			fileStatus(t, fileJSON(t, a, doctor, "POST", path, "source-closed", core.JSON(body)), 423)
-			lockResource["version"], lockResource["closed"] = 1, false
-			fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/data-access", "open-source", core.JSON(lockResource)), 200)
-			fileLock := map[string]any{"applicationId": "attachments", "resourceType": "attachment", "resourceId": id, "version": 0, "closed": true}
-			fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/data-access", "close-file", core.JSON(fileLock)), 200)
-			fileStatus(t, fileJSON(t, a, doctor, "POST", path, "file-closed", core.JSON(body)), 423)
-			fileLock["version"], fileLock["closed"] = 1, false
-			fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/data-access", "open-file", core.JSON(fileLock)), 200)
 			fileStatus(t, fileJSON(t, a, doctor, "POST", path, "remove", core.JSON(body)), 200)
 			fileStatus(t, fileJSON(t, a, doctor, "POST", path, "remove", core.JSON(body)), 200)
 			fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/attachments/"+id, "", ""), 404)

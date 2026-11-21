@@ -8,9 +8,14 @@ import {
   AdministrationSummary,
   AdministrationStatus,
 } from "./administration-design";
+import {
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+} from "./administration-record-list";
 import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Calculator,
   ClipboardList,
@@ -32,7 +37,6 @@ import "./vitals-settings.css";
 import { fixedMeasurementOrder } from "./measurement-order";
 import { MeasurementUnitOptions } from "./measurement-unit-options";
 import { measurementUnitOptionLabel } from "./measurement-units";
-import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationMinimum,
@@ -65,16 +69,7 @@ const numericKeys = new Set([
 const fieldType = (field: Row) =>
   field.key === "chiefComplaint" ? "textarea" : field.type || "number";
 
-export function VitalsSettings({
-  section: routedSection,
-  onSectionChange,
-  value,
-  version,
-  onSave,
-  canAdd = true,
-  canEdit = true,
-  canDelete = true,
-}: {
+type VitalsSettingsProps = {
   section?: "measurements" | "complaint";
   onSectionChange?: (section: "measurements" | "complaint") => void;
   value: Row;
@@ -83,8 +78,36 @@ export function VitalsSettings({
   canAdd?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
+};
+
+export function VitalsSettings(props: VitalsSettingsProps) {
+  const [measurementKey, setMeasurementKey] = useState<string>();
+  return (
+    <VitalsSettingsEditor
+      key={props.version}
+      {...props}
+      measurementKey={measurementKey}
+      onMeasurementSelection={setMeasurementKey}
+    />
+  );
+}
+
+function VitalsSettingsEditor({
+  section: routedSection,
+  onSectionChange,
+  value,
+  version,
+  onSave,
+  canAdd = true,
+  canEdit = true,
+  canDelete = true,
+  measurementKey,
+  onMeasurementSelection,
+}: VitalsSettingsProps & {
+  measurementKey?: string;
+  onMeasurementSelection: (key?: string) => void;
 }) {
-  const { actor, accessRevision, lang, online, notify, changed } = useApp();
+  const { actor, accessRevision, lang, t, online, notify, changed } = useApp();
   const ar = lang === "ar";
   const [original, setOriginal] = useState(() => entries(value));
   const [rows, setRows] = useState(original);
@@ -108,11 +131,13 @@ export function VitalsSettings({
     if (routedSection) onSectionChange?.(next);
     else setLocalSection(next);
   };
-  const [selectedId, setSelected] = useState(
-    original.find(
-      (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
-    )?.id,
+  const [selectedId, setSelected] = useState(() =>
+    measurementKey
+      ? original.find((entry) => entry.field.key === measurementKey)?.id
+      : undefined,
   );
+  const [search, setSearch] = useState("");
+  const [requirement, setRequirement] = useState("");
   const [fixedDetailKey, setFixedDetailKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError, reportError, inlineError] = useOperationFeedback();
@@ -131,6 +156,17 @@ export function VitalsSettings({
   const unavailable = busy || !online || !applicationWritable;
   const measurements = rows.filter(
     (entry) => entry.field.key !== "chiefComplaint" && !entry.field.protected,
+  );
+  const query = search.trim().toLocaleLowerCase();
+  const visibleMeasurements = measurements.filter(
+    ({ field }) =>
+      (!requirement || String(!!field.required) === requirement) &&
+      (!query ||
+        [field.nameAr, field.nameEn].some((name) =>
+          String(name ?? "")
+            .toLocaleLowerCase()
+            .includes(query),
+        )),
   );
   const fixedMeasurements = rows
     .filter((entry) => entry.field.protected)
@@ -161,6 +197,32 @@ export function VitalsSettings({
     field[ar ? "nameAr" : "nameEn"] ||
     field[ar ? "nameEn" : "nameAr"] ||
     (ar ? "قياس جديد" : "New Measurement");
+  const requirementName = (required: boolean) =>
+    required ? (ar ? "مطلوب" : "Required") : ar ? "اختياري" : "Optional";
+  const selectMeasurement = (entry?: Entry) => {
+    setSelected(entry?.id);
+    onMeasurementSelection(entry?.field.key || undefined);
+  };
+  const clearFilters = () => {
+    setSearch("");
+    setRequirement("");
+  };
+  const add = () => {
+    if (unavailable || !canAdd) return;
+    const entry = {
+      id: crypto.randomUUID(),
+      field: {
+        key: "",
+        nameAr: "",
+        nameEn: "",
+        type: "number",
+        required: false,
+      },
+    };
+    setRows([...rows, entry]);
+    clearFilters();
+    selectMeasurement(entry);
+  };
   const update = (patch: Row) => {
     if (!selected) return;
     setRows((current) =>
@@ -196,9 +258,10 @@ export function VitalsSettings({
         (row) => row.field.key !== "chiefComplaint" && !row.field.protected,
       );
       const index = measurements.findIndex((row) => row.id === id);
-      setSelected(
-        remainingMeasurements[Math.min(index, remainingMeasurements.length - 1)]
-          ?.id,
+      selectMeasurement(
+        remainingMeasurements[
+          Math.min(index, remainingMeasurements.length - 1)
+        ],
       );
     }
   };
@@ -206,17 +269,13 @@ export function VitalsSettings({
     setRows(original);
     setAllowRoomEntryWithoutMeasurements(originalRoomEntryPolicy);
     setAllowRoomEntryWithoutComplaint(originalComplaintPolicy);
-    setSelected(
+    selectMeasurement(
       original.find(
         (entry) =>
           entry.id === selectedId &&
           entry.field.key !== "chiefComplaint" &&
           !entry.field.protected,
-      )?.id ||
-        original.find(
-          (entry) =>
-            entry.field.key !== "chiefComplaint" && !entry.field.protected,
-        )?.id,
+      ),
     );
     setError("");
     edit.end();
@@ -237,12 +296,13 @@ export function VitalsSettings({
       [entry.field, ...list(entry.field.linkedFields)].some(incompleteField),
     );
     if (incomplete) {
-      setSection(
-        incomplete.field.key === "chiefComplaint"
-          ? "complaint"
-          : "measurements",
-      );
-      setSelected(incomplete.id);
+      if (incomplete.field.key === "chiefComplaint") {
+        setSection("complaint");
+      } else {
+        clearFilters();
+        selectMeasurement(incomplete);
+        setSection("measurements");
+      }
       setError(
         ar
           ? "أكمل الاسم بالعربية والإنجليزية لكل حقل وخيار."
@@ -286,6 +346,7 @@ export function VitalsSettings({
       }));
       setRows(saved);
       setOriginal(saved);
+      selectMeasurement(saved.find((entry) => entry.id === selectedId));
       const savedPolicy = savedValue
         ? savedValue.allowRoomEntryWithoutMeasurements === true
         : allowRoomEntryWithoutMeasurements;
@@ -629,6 +690,52 @@ export function VitalsSettings({
         )}
       </div>
     );
+  const detailsHeading = ar ? "تفاصيل القياس" : "Measurement Details";
+  const renderDetails = (contents: ReactNode) => {
+    if (section === "complaint")
+      return (
+        <section
+          className="vitals-settings-details"
+          aria-label={detailsHeading}
+        >
+          {contents}
+        </section>
+      );
+    if (!selected)
+      return (
+        <AdministrationRecordPrompt
+          heading={detailsHeading}
+          title={ar ? "اختر قياسًا من القائمة" : "Select a Measurement"}
+          icon={HeartPulse}
+        >
+          {ar
+            ? "تظهر إعدادات القياس والحقول المرتبطة به هنا."
+            : "The measurement settings and linked fields appear here."}
+        </AdministrationRecordPrompt>
+      );
+    return (
+      <Card
+        className="vitals-settings-details"
+        title={<span dir="auto">{name(selected.field)}</span>}
+        aside={
+          (isNew ? canAdd : canDelete) && (
+            <button
+              data-action="delete"
+              type="button"
+              className="vitals-settings-delete"
+              disabled={unavailable}
+              onClick={() => remove(selected.id)}
+            >
+              <Trash2 size={18} aria-hidden="true" />
+              {ar ? "حذف" : "Delete"}
+            </button>
+          )
+        }
+      >
+        {contents}
+      </Card>
+    );
+  };
   return (
     <Card className="vitals-settings">
       {!routedSection && (
@@ -822,97 +929,92 @@ export function VitalsSettings({
           )}
         </AdministrationSection>
         <AdministrationEditorLayout
+          compact={section === "measurements"}
           className={`vitals-settings-layout administration-vitals-${section}`}
           navigation={
             section === "measurements" && (
-              <aside
-                className="vitals-settings-list"
-                aria-label={ar ? "القياسات" : "Measurements"}
-              >
-                <ul>
-                  {measurements.map((entry) => (
-                    <li key={entry.id} data-selected={entry.id === selectedId}>
-                      <button
-                        type="button"
-                        className="vitals-settings-option"
-                        aria-pressed={entry.id === selectedId}
-                        aria-controls="vitals-settings-details"
-                        disabled={busy}
-                        onClick={() => setSelected(entry.id)}
+              <AdministrationRecordList
+                scrollLabel={
+                  ar ? "القياسات الإضافية" : "Additional Measurements"
+                }
+                rows={visibleMeasurements}
+                listKey={JSON.stringify([query, requirement])}
+                selectedId={selectedId}
+                selectionDisabled={busy}
+                onSelect={({ id, field }) => selectMeasurement({ id, field })}
+                rowLabel={(entry) => name(entry.field)}
+                rowSelectClassName="vitals-settings-option"
+                emptyContext={
+                  query || requirement
+                    ? "administrationRecordSearch"
+                    : "clinicalMeasurementSettings"
+                }
+                filters={
+                  <>
+                    <AdministrationListSearch
+                      label={ar ? "بحث القياسات" : "Search Measurements"}
+                      value={search}
+                      onChange={setSearch}
+                    />
+                    <label className="field">
+                      <span>{ar ? "الإلزام" : "Requirement"}</span>
+                      <select
+                        value={requirement}
+                        onChange={(event) => setRequirement(event.target.value)}
                       >
-                        <span className="vitals-settings-option-copy">
-                          <strong dir="auto">{name(entry.field)}</strong>
+                        <option value="">{ar ? "الكل" : "All"}</option>
+                        <option value="true">{requirementName(true)}</option>
+                        <option value="false">{requirementName(false)}</option>
+                      </select>
+                    </label>
+                  </>
+                }
+                actions={
+                  canAdd && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={unavailable}
+                      onClick={add}
+                    >
+                      <Plus size={18} aria-hidden="true" />
+                      {ar ? "إضافة قياس" : "Add Measurement"}
+                    </button>
+                  )
+                }
+                columns={[
+                  {
+                    key: "name",
+                    title: t("name"),
+                    render: ({ field }) => (
+                      <span className="admin-record-name">
+                        <strong dir="auto">{name(field)}</strong>
+                        {field[ar ? "nameEn" : "nameAr"] && (
                           <small dir={ar ? "ltr" : "rtl"}>
-                            {entry.field[ar ? "nameEn" : "nameAr"] || "—"}
+                            {field[ar ? "nameEn" : "nameAr"]}
                           </small>
-                        </span>
-                        <span
-                          className="vitals-settings-requirement"
-                          data-required={!!entry.field.required}
-                        >
-                          {entry.field.required
-                            ? ar
-                              ? "مطلوب"
-                              : "Required"
-                            : ar
-                              ? "اختياري"
-                              : "Optional"}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {canAdd && (
-                  <button
-                    type="button"
-                    className="vitals-settings-add"
-                    disabled={unavailable}
-                    onClick={() => {
-                      const entry = {
-                        id: crypto.randomUUID(),
-                        field: {
-                          key: "",
-                          nameAr: "",
-                          nameEn: "",
-                          type: "number",
-                          required: false,
-                        },
-                      };
-                      setRows([...rows, entry]);
-                      setSelected(entry.id);
-                    }}
-                  >
-                    <Plus size={20} aria-hidden="true" />{" "}
-                    {ar ? "إضافة قياس" : "Add Measurement"}
-                  </button>
-                )}
-              </aside>
+                        )}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "required",
+                    title: ar ? "الإلزام" : "Requirement",
+                    render: ({ field }) => (
+                      <AdministrationStatus
+                        tone={field.required ? "success" : "neutral"}
+                      >
+                        {requirementName(!!field.required)}
+                      </AdministrationStatus>
+                    ),
+                  },
+                ]}
+              />
             )
           }
         >
-          <section
-            className="vitals-settings-details"
-            id="vitals-settings-details"
-            aria-label={ar ? "تفاصيل القياس" : "Measurement Details"}
-          >
-            {section !== "complaint" && (
-              <header>
-                <h2>{ar ? "تفاصيل القياس" : "Measurement Details"}</h2>
-                {selected && (isNew ? canAdd : canDelete) && (
-                  <button
-                    data-action="delete"
-                    type="button"
-                    className="vitals-settings-delete"
-                    disabled={unavailable}
-                    onClick={() => remove(selected.id)}
-                  >
-                    <Trash2 size={18} aria-hidden="true" />{" "}
-                    {ar ? "حذف" : "Delete"}
-                  </button>
-                )}
-              </header>
-            )}
-            {selected ? (
+          {renderDetails(
+            selected ? (
               <>
                 <fieldset disabled={!editable}>
                   {[
@@ -1242,19 +1344,12 @@ export function VitalsSettings({
                   </section>
                 )}
               </>
-            ) : (
+            ) : section === "complaint" ? (
               <p data-empty-state="true" className="vitals-settings-empty">
-                {emptyDataText(
-                  ar,
-                  section === "complaint"
-                    ? "clinicalComplaintSettings"
-                    : measurements.length
-                      ? "clinicalMeasurementSelection"
-                      : "clinicalMeasurementSettings",
-                )}
+                {emptyDataText(ar, "clinicalComplaintSettings")}
               </p>
-            )}
-          </section>
+            ) : null,
+          )}
         </AdministrationEditorLayout>
         {inlineError && (
           <p className="vitals-settings-error" role="alert">
@@ -1262,11 +1357,7 @@ export function VitalsSettings({
           </p>
         )}
         <footer className="form-actions admin-form-actions vitals-settings-actions">
-          <FormActionControls
-            editing={!edit.locked || dirty}
-            saved={edit.saved}
-          />
-          {edit.closed ? null : edit.locked && !dirty && canEdit ? (
+          {edit.locked && !dirty && canEdit ? (
             <FormEditButton
               lang={lang}
               disabled={unavailable}

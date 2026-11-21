@@ -13,7 +13,6 @@ import {
 import { api, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
 import { PasswordChange } from "./auth";
-import { useApplicationAccess } from "./application-access";
 import { staffWorkspaceRole } from "./workspace-model";
 import { PageHeading } from "./page-heading";
 import { AccountAvatar } from "./account-avatar";
@@ -44,13 +43,6 @@ export function AccountProfile({
     }[role];
   const path = guardian ? "/guardian/profile" : "/staff/auth/profile";
   const profile = useResource<Row>(path, "page");
-  const access = useApplicationAccess(
-    guardian ? "guardians" : role === "admin" ? "administrators" : "team",
-  );
-  // Editing one's own details needs no account-management grant. Application
-  // closure and pending/failed access checks still apply to the personal form.
-  const writable =
-    !!access.state && !access.state.closed && !access.pending && !access.error;
   const name = String(
     (!ar && profile.data?.nameEn) ||
       profile.data?.nameAr ||
@@ -85,7 +77,7 @@ export function AccountProfile({
             avatar={profile.data?.avatar || ""}
             initial={initial}
             path={path}
-            writable={writable && !!profile.data}
+            writable={!!profile.data && !profile.error}
             onSaved={profile.reload}
           />
           <h2>
@@ -175,7 +167,7 @@ export function AccountProfile({
                 profile={profile.data}
                 path={path}
                 role={roleName}
-                writable={writable}
+                writable={!profile.error}
                 guardian={guardian}
                 onSaved={(saved) => {
                   onUpdated({ ...saved, id: actor!.id });

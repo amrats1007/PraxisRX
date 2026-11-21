@@ -120,18 +120,6 @@ func TestStaffAccountProfileRejectsUnauthorizedRestrictedAndTamperedWrites(t *te
 	wantStatus(t, f.request(client, "PUT", path, "allowed", body), 401)
 }
 
-func TestStaffAccountProfileRespectsClosedAccountApplication(t *testing.T) {
-	f := fixture(t)
-	f.actor("profile-admin", "staff", []string{"*"})
-	client := f.actor("profile-worker", "staff", []string{"queue.read"})
-	if _, err := f.svc.e.SetApplicationClosed(t.Context(), core.Actor{ID: "profile-admin", Portal: "staff", Permissions: []string{"*"}}, "close-team-profile", "team", 0, true); err != nil {
-		t.Fatal(err)
-	}
-	path := "/api/v1/staff/auth/profile"
-	wantStatus(t, f.request(client, "GET", path, "", ""), 200)
-	wantStatus(t, f.request(client, "PUT", path, "closed", `{"name":"Own account","phone":"01012345678"}`), 423)
-}
-
 func TestGuardianProfilePartialUpdatePreservesUnshownAddress(t *testing.T) {
 	f := fixture(t)
 	client := f.actor("own-guardian", "guardian", []string{})

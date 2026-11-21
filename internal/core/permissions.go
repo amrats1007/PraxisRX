@@ -276,40 +276,6 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 	if RetiredBusinessCommand(action) {
 		return nil, E("not_found", 404)
 	}
-	if action == "data.close" || action == "data.open" {
-		if a.Portal != "staff" {
-			return nil, E("forbidden", 403)
-		}
-		var target DataResource
-		p := applicationMap(DecodeJSON([]byte(JSON(payload))))
-		if err := json.Unmarshal([]byte(JSON(p["resource"])), &target); err != nil {
-			return nil, E("invalid_input", 400)
-		}
-		minimum := 3
-		if action == "data.open" {
-			minimum = 4
-		}
-		if err := RequireApplicationLevel(a, target.ApplicationID, minimum); err != nil {
-			return nil, err
-		}
-		if a.ApplicationLevels == nil {
-			return ApplicationRequirements(target.ApplicationID, action == "data.open")
-		}
-		return nil, nil
-	}
-	if action == "application.close" || action == "application.open" {
-		if a.Portal != "staff" {
-			return nil, E("forbidden", 403)
-		}
-		if a.ApplicationLevels != nil {
-			minimum := 3
-			if action == "application.open" {
-				minimum = 4
-			}
-			return nil, RequireApplicationLevel(a, resource, minimum)
-		}
-		return ApplicationRequirements(resource, action == "application.open")
-	}
 	if a.Portal != "staff" {
 		return nil, nil
 	}

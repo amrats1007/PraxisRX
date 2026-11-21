@@ -57,21 +57,6 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, {
       lang,
       savedEncounters: true,
-      beforeOpen: async () => {
-        await page.route("**/api/v1/staff/data-access?**", async (route) => {
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          await route.fulfill({
-            json: {
-              data: {
-                closed: false,
-                version: 1,
-                canClose: true,
-                canOpen: false,
-              },
-            },
-          });
-        });
-      },
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page.evaluate(() => document.fonts.ready);
@@ -90,10 +75,6 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       }),
     ).toBeEnabled();
-    await expect(actions.locator(".data-lock-state")).toHaveCSS(
-      "display",
-      "flex",
-    );
     await page.evaluate(
       () =>
         new Promise<void>((resolve) =>
@@ -106,7 +87,7 @@ for (const lang of ["ar", "en"] as const) {
       return probe.frames as { labels: string[]; editX: number }[];
     });
     expect(frames.length).toBeGreaterThan(0);
-    const expected = lang === "ar" ? ["إغلاق", "تعديل"] : ["Close", "Edit"];
+    const expected = [lang === "ar" ? "تعديل" : "Edit"];
     expect(
       frames.every((frame) => frame.labels.join(",") === expected.join(",")),
     ).toBe(true);
@@ -117,6 +98,7 @@ for (const lang of ["ar", "en"] as const) {
         /\/assets\/(?:settings|account-access)-/.test(url),
       ),
     ).toBe(false);
+    expect(requests.some((url) => /\/api\/v1\/staff\/(?:data-access|application-access)/.test(url))).toBe(false);
     expect(f.writes).toHaveLength(0);
   });
 }
@@ -4159,7 +4141,7 @@ test("rapid room selections keep the newest patient and preserve the outgoing pa
   expect(f.runtimeErrors).toEqual([]);
 });
 
-test("doctor measurement Edit and Close remain stable while returning to the browser and preserve an active draft", async ({
+test("doctor measurement Edit remains stable while returning to the browser and preserve an active draft", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -4176,33 +4158,14 @@ test("doctor measurement Edit and Close remain stable while returning to the bro
       "visits.finish",
     ],
   });
-  let gate = Promise.resolve();
-  let resume!: () => void;
-  let reads = 0;
-  await page.route("**/api/v1/staff/data-access?**", async (route) => {
-    reads++;
-    await gate;
-    await route.fulfill({
-      json: {
-        data: { closed: false, version: 0, canClose: true, canOpen: false },
-      },
-    });
-  });
   await page.locator('.clinical-room-option[data-visit-id="v1"]').click();
   const form = page.locator(".measurement-comparison-form");
   const edit = form.getByRole("button", { name: "تعديل", exact: true });
-  const close = form.getByRole("button", { name: "إغلاق", exact: true });
-  await expect(edit).toBeEnabled();
-  await expect(close).toBeEnabled();
-  const before = reads;
-  gate = new Promise<void>((resolve) => (resume = resolve));
   await page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect.poll(() => reads).toBeGreaterThan(before);
   await expect(edit).toBeEnabled();
-  await expect(close).toBeEnabled();
   await edit.click();
   const weight = form.locator('[name="weight"]');
   await weight.fill("19");
@@ -4210,8 +4173,6 @@ test("doctor measurement Edit and Close remain stable while returning to the bro
   await expect(weight).toBeEnabled();
   await expect(weight).toHaveValue("19");
   await expect(weight).toBeFocused();
-  resume();
-  gate = Promise.resolve();
   await expect(page.locator(".global-data-loading")).toHaveCount(0);
   await expect(weight).toBeEnabled();
   await expect(weight).toHaveValue("19");

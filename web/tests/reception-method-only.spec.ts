@@ -13,14 +13,14 @@ import {AppContext} from './src/ui';
 import {dictionary} from './src/i18n';
 import {QueuePanel} from './src/reception-queue';
 import {VisitPreparation} from './src/visit-preparation';
-import {ApplicationAccessProvider} from './src/application-access';
+
 const row={id:'visit-a',kind:'visit',visitId:'visit-a',appointmentId:'booking-a',patientId:'child-a',canonicalPatientId:'child-a',patientName:'Synthetic child',dob:'2022-01-01',version:1,status:document.body.dataset.status,operatingDay:'2030-01-15',queueOrder:1,visitType:'exam',priority:'normal',source:'staff',notes:'',slotAt:'2030-01-15T09:00:00Z',paymentMode:'later',readiness:{paymentStatus:'unpaid',preparationStatus:'complete'}};
 const drafts={current:{}};
 function Fixture(){
  const [focus,setFocus]=useState(null),[closed,setClosed]=useState(0);
  const actor={id:'staff-a',portal:'staff',permissions:['queue.read','queue.manage']};
  const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionDrafts:drafts,receptionAccessPending:false,drafts:{current:{}},changed:()=>{},notify:()=>{}};
- return <AppContext.Provider value={context}><ApplicationAccessProvider><QueuePanel day={{day:'2030-01-15',rows:[row],room:null,counts:{waiting:1}}} onAction={(row,action)=>setFocus(action)}/><output aria-label="Saved">{closed}</output>{focus&&<VisitPreparation clinic={{}} visit={row} focus={focus} onClose={()=>{setClosed(x=>x+1);setFocus(null)}}/>}</ApplicationAccessProvider></AppContext.Provider>
+ return <AppContext.Provider value={context}><QueuePanel day={{day:'2030-01-15',rows:[row],room:null,counts:{waiting:1}}} onAction={(row,action)=>setFocus(action)}/><output aria-label="Saved">{closed}</output>{focus&&<VisitPreparation clinic={{}} visit={row} focus={focus} onClose={()=>{setClosed(x=>x+1);setFocus(null)}}/>}</AppContext.Provider>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
 `,

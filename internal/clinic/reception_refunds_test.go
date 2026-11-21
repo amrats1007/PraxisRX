@@ -270,31 +270,3 @@ func TestReceptionRefundRegistrationReturnCannotBeRefundedAgainAfterLedgerAlloca
 		t.Fatal(code, out)
 	}
 }
-
-func TestReceptionRefundApplicationClosuresCoverActualEffects(t *testing.T) {
-	for _, tc := range []struct {
-		ledger bool
-		closed string
-		want   int
-	}{{false, "refunds", 423}, {false, "payments", 200}, {true, "payments", 423}} {
-		t.Run(fmt.Sprintf("ledger=%t/closed=%s", tc.ledger, tc.closed), func(t *testing.T) {
-			h := receptionRefundFixture(t, "waiting", "transfer")
-			if tc.ledger {
-				for _, q := range []string{`INSERT INTO charges(id,patient_id,visit_id,description,amount_minor,actor_id,created_at) VALUES('fee','p','v','consultation',10000,'s','now')`, `INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('receipt','p','transfer',10000,'s','now')`, `INSERT INTO payment_allocations(id,payment_id,charge_id,amount_minor,reason,actor_id,created_at) VALUES('allocation','receipt','fee',10000,'paid','s','now')`} {
-					if _, err := h.db.Exec(q); err != nil {
-						t.Fatal(err)
-					}
-				}
-			}
-			_, err := h.db.Exec(`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES(?,1,1,'s','now')`, tc.closed)
-			if err != nil {
-				t.Fatal(err)
-			}
-			options := refundRead(t, h, "visits", "v")
-			code, out := h.call("staff", "POST", "reception/visits/v/refunds", core.JSON(map[string]any{"kind": "full", "amountMinor": 10000, "reason": "Closure check", "snapshot": options["snapshot"]}), "closure")
-			if code != tc.want {
-				t.Fatal(code, out)
-			}
-		})
-	}
-}

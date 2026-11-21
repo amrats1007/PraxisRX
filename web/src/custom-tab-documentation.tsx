@@ -5,8 +5,6 @@ import { Card, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { EncounterRecordBody } from "./encounter-record-body";
 import { ConfiguredExamination } from "./configured-examination";
-import { useDataLock, DataLockControl } from "./data-lock";
-import { FormActionControlsProvider } from "./form-action-controls";
 import { FormRecordStateProvider } from "./form-record-state";
 import { customTabRecordTitle } from "./clinical-tabs-model";
 import "./encounter-documentation.css";
@@ -68,15 +66,6 @@ export function CustomTabDocumentation({
     title ||
     (current && customTabRecordTitle(current, ar)) ||
     (ar ? "بيانات التابة" : "Tab Details");
-  const lock = useDataLock(
-    current
-      ? {
-          applicationId: "clinical",
-          resourceType: "record",
-          resourceId: current.id,
-        }
-      : null,
-  );
   const key = `${patientId}|${visitId || "history"}|${kind}|${source?.id || "encounter"}`;
   // Amending keeps the saved definitions; a new record uses the live layout.
   const savedFields = Array.isArray(parse(current?.body)?.fields);
@@ -90,44 +79,36 @@ export function CustomTabDocumentation({
       <FormRecordStateProvider
         value={{
           saved: !!current,
-          closed: !!lock.state?.closed,
           cancel: () => {
             delete drafts.current[key];
             setEditorEpoch((value) => value + 1);
           },
         }}
       >
-        <FormActionControlsProvider
-          value={current && <DataLockControl lock={lock} />}
-        >
-          <State resource={records}>
-            <fieldset className="data-lock-fields" disabled={!lock.writable}>
-              {editable && (savedFields || fields?.length) ? (
-                <ConfiguredExamination
-                  actionsTarget={actionsTarget}
-                  disabled={!lock.writable}
-                  key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
-                  patientId={patientId}
-                  visitId={visitId}
-                  current={current}
-                  draftKey={key}
-                  kind={kind}
-                  configuredFields={fields || []}
-                  onSaved={setSaved}
-                />
-              ) : current ? (
-                <EncounterRecordBody record={current} />
-              ) : (
-                <p data-empty-state="true" className="empty">
-                  {ar
-                    ? "لا توجد بيانات مسجلة فى هذه التابة لهذه الزيارة."
-                    : "Nothing is recorded in this tab for this visit."}
-                </p>
-              )}
-            </fieldset>
-            <div className="record-action-row" ref={setActionsTarget} />
-          </State>
-        </FormActionControlsProvider>
+        <State resource={records}>
+            {editable && (savedFields || fields?.length) ? (
+              <ConfiguredExamination
+                actionsTarget={actionsTarget}
+                key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
+                patientId={patientId}
+                visitId={visitId}
+                current={current}
+                draftKey={key}
+                kind={kind}
+                configuredFields={fields || []}
+                onSaved={setSaved}
+              />
+            ) : current ? (
+              <EncounterRecordBody record={current} />
+            ) : (
+              <p data-empty-state="true" className="empty">
+                {ar
+                  ? "لا توجد بيانات مسجلة فى هذه التابة لهذه الزيارة."
+                  : "Nothing is recorded in this tab for this visit."}
+              </p>
+            )}
+          <div className="record-action-row" ref={setActionsTarget} />
+        </State>
       </FormRecordStateProvider>
     </Card>
   );

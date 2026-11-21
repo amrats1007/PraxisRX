@@ -12,7 +12,6 @@ import {
   useApplicationOperation,
 } from "./application-access";
 import { weekdayLabel, workingDays } from "./clinic-setup-fields";
-import { FormActionControls } from "./form-action-controls";
 import { useListPage } from "./list-page";
 import { useOperationFeedback } from "./operation-feedback";
 import { ReceptionPagination } from "./reception-pagination";
@@ -516,7 +515,6 @@ export function DailyCapacitySettings({
                       {ar ? "تعديل" : "Edit"}
                     </ActionButton>
                   )}
-                  <FormActionControls editing={editing} />
                 </div>
               </form>
             </>

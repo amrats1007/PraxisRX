@@ -44,9 +44,6 @@ func (s *Service) compactWaitingPositions(ctx context.Context, tx *sql.Tx, list 
 		}
 		rank++
 		if visit["queueOrder"].(int64) != rank {
-			if err := s.e.GuardDataMutation(ctx, tx, core.DataResource{ApplicationID: "visits", Type: "visit", ID: visit["id"].(string)}); err != nil {
-				return err
-			}
 			if _, err := tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", rank, visit["id"]); err != nil {
 				return err
 			}
@@ -96,9 +93,6 @@ func (s *Service) autoOrderWaiting(ctx context.Context, tx *sql.Tx) error {
 	for i, visit := range list {
 		rank := int64(i + 1)
 		if visit["queueOrder"].(int64) != rank {
-			if err := s.e.GuardDataMutation(ctx, tx, core.DataResource{ApplicationID: "visits", Type: "visit", ID: visit["id"].(string)}); err != nil {
-				return err
-			}
 			if _, err = tx.ExecContext(ctx, "UPDATE visits SET queue_order=?,version=version+1 WHERE id=?", rank, visit["id"]); err != nil {
 				return err
 			}

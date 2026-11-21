@@ -15,7 +15,7 @@ func notificationFeedItems(t *testing.T, w *httptest.ResponseRecorder) []any {
 	fileStatus(t, w, 200)
 	return fileData(t, w)["items"].([]any)
 }
-func TestNotificationAdministrationAccessLocksAndValidation(t *testing.T) {
+func TestNotificationAdministrationAccessAndValidation(t *testing.T) {
 	a := testApp(t)
 	admin := fileActor(t, a, "notice-admin", "staff", []string{"*"})
 	reader := fileActor(t, a, "notice-reader", "staff", []string{})
@@ -31,13 +31,6 @@ func TestNotificationAdministrationAccessLocksAndValidation(t *testing.T) {
 	preview := core.JSON(map[string]any{"policy": p, "action": "record.update", "recipientId": "notice-reader"})
 	fileStatus(t, fileJSON(t, a, reader, "POST", "/api/v1/staff/notification-settings/preview", "", preview), 200)
 	fileStatus(t, fileJSON(t, a, reader, "GET", "/api/v1/staff/notification-settings/history?limit=1", "", ""), 200)
-	fileStatus(t, fileJSON(t, a, admin, "POST", "/api/v1/staff/data-access", "close-notices", `{"applicationId":"notifications","resourceType":"setting","resourceId":"notifications","version":0,"closed":true}`), 200)
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "locked", body), 423)
-	execFixture(t, a, `UPDATE data_locks SET closed=0 WHERE application_id='notifications'`)
-	execFixture(t, a, `INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('notifications',1,1,'notice-admin','now')`)
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "app-closed", body), 423)
-	fileStatus(t, fileJSON(t, a, reader, "GET", "/api/v1/staff/notification-settings", "", ""), 200)
-	execFixture(t, a, `UPDATE application_access SET closed=0 WHERE application_id='notifications'`)
 	for _, recipient := range []string{"account", "accessRole"} {
 		p.Rules = []notifications.Rule{{ID: "bad", Scope: "all", Recipient: recipient, RecipientID: "missing"}}
 		fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", recipient, core.JSON(map[string]any{"version": 1, "policy": p})), 400)

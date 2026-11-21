@@ -48,7 +48,7 @@ func TestGuardianRolePermissionsCanBeEditedAndRestored(t *testing.T) {
 	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/records", "", ""), 200)
 }
 
-func TestGuardianRoleEditingRetainsValidationAndAccountLocks(t *testing.T) {
+func TestGuardianRoleEditingRetainsValidation(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("guardian-role-manager", "staff", []string{"*"})
 	f.actor("role-parent", "guardian", nil)
@@ -80,10 +80,6 @@ func TestGuardianRoleEditingRetainsValidationAndAccountLocks(t *testing.T) {
 		wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "rename-"+name, core.JSON(map[string]any{"version": 1, "levels": map[string]int{}, name: "Changed"})), 403)
 	}
 	wantStatus(t, f.request(owner, "DELETE", "/api/v1/staff/system-roles/guardian", "delete-guardian", `{"version":1}`), 403)
-	if _, err := f.db.Exec("INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('guardians','user','role-parent',1,1)"); err != nil {
-		t.Fatal(err)
-	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "locked-parent", `{"version":1,"levels":{}}`), 423)
 	role, err := core.ReadSystemRole(t.Context(), f.db, "guardian")
 	if err != nil || role.Version != 1 || role.Levels["guardian-records"] != 1 {
 		t.Fatalf("rejected edit changed the guardian role: %+v %v", role, err)

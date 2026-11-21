@@ -166,11 +166,6 @@ func hmacSHA(key []byte, text string) []byte {
 // UploadR2 uploads all objects and the encrypted snapshot manifest before its recovery envelope.
 // Successful objects are addressed by ciphertext hash; a failed call can safely be retried later.
 func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
-	ctx, release, err := b.e.BeginApplicationWork(ctx, "backups-cloud")
-	if err != nil {
-		return err
-	}
-	defer release()
 	if !r.Enabled() {
 		b.cloudEnabled.Store(false)
 		return ErrCloudDisabled

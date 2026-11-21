@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"encoding/base64"
+	"github.com/misktech/praxisrx/internal/core"
 	"image"
 	"image/color"
 	"image/png"
@@ -10,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/store"
 )
 
@@ -93,20 +93,11 @@ func TestAccountAvatarPersistsReplacesAndDeletesOnlyOwnPhoto(t *testing.T) {
 	}
 }
 
-func TestAccountAvatarRespectsAccountClosureAndRestrictedSessions(t *testing.T) {
+func TestAccountAvatarRespectsRestrictedAndDisabledSessions(t *testing.T) {
 	f := fixture(t)
-	f.actor("photo-admin", "staff", []string{"*"})
 	client := f.actor("photo-worker", "staff", []string{"queue.read"})
 	path := "/api/v1/staff/auth/profile/avatar"
 	body := `{"avatar":""}`
-	actor := core.Actor{ID: "photo-admin", Portal: "staff", Permissions: []string{"*"}}
-	if _, err := f.svc.e.SetApplicationClosed(t.Context(), actor, "close-team", "team", 0, true); err != nil {
-		t.Fatal(err)
-	}
-	wantStatus(t, f.request(client, "PUT", path, "closed-photo", body), 423)
-	if _, err := f.svc.e.SetApplicationClosed(t.Context(), actor, "open-team", "team", 1, false); err != nil {
-		t.Fatal(err)
-	}
 	wantStatus(t, f.request(client, "PUT", path, "own-photo", body), 200)
 	if _, err := f.db.Exec("UPDATE users SET must_change=1 WHERE id='photo-worker'"); err != nil {
 		t.Fatal(err)

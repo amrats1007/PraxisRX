@@ -15,7 +15,6 @@ import {
   AdministrationRecordPrompt,
   useAdministrationCatalogSearch,
 } from "./administration-record-list";
-import { FormActionControls } from "./form-action-controls";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Plus, Syringe, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
@@ -102,7 +101,6 @@ export function VaccinationSettings({
       <FormRecordStateProvider
         value={{
           saved,
-          closed: parentRecord?.closed || false,
           cancel: parentRecord?.cancel || (() => {}),
         }}
       >
@@ -169,7 +167,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
   const doseDisabled =
     disabled || doseEdit.locked || (existing ? !canEdit : !canAdd);
   const deleteDisabled =
-    disabled || doseEdit.closed || (existing ? !canDelete : !canAdd);
+    disabled || (existing ? !canDelete : !canAdd);
   const dirty =
     JSON.stringify(rows) !== JSON.stringify(editableSchedule(original).rows);
   const incomingVersion = values._versions?.clinicalMasterData || 0;
@@ -409,7 +407,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   type="button"
                   className="primary"
                   onClick={add}
-                  disabled={!canAdd || disabled || doseEdit.closed}
+                  disabled={!canAdd || disabled}
                 >
                   <Plus size={18} aria-hidden="true" />
                   {ar ? "إضافة جرعة" : "Add Dose"}
@@ -620,7 +618,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   <ToggleState ar={ar} enabled={!!row.enabled} />
                 </button>
                 <div className="row-actions">
-                  {doseEdit.closed ? null : doseEdit.locked ? (
+                  {doseEdit.locked ? (
                     <FormEditButton
                       lang={lang}
                       onClick={doseEdit.begin}
@@ -671,10 +669,6 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           )}
         </AdministrationEditorLayout>
         <div className="form-actions admin-form-actions">
-          <FormActionControls
-            editing={!!row && !doseEdit.locked}
-            saved={scheduleSaved}
-          />
         </div>
       </div>
     </div>

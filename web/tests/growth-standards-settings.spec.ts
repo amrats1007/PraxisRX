@@ -45,11 +45,13 @@ async function fixture(
     ],
     closed = false,
     initialVersion = 7,
+    extraReferences = 0,
   }: {
     lang?: string;
     permissions?: string[];
     closed?: boolean;
     initialVersion?: number;
+    extraReferences?: number;
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -60,7 +62,17 @@ async function fixture(
   let value = {
     defaultReference: "who",
     defaultMetric: "weight",
-    references: initialVersion ? [structuredClone(customReference)] : [],
+    references: initialVersion
+      ? [
+          structuredClone(customReference),
+          ...Array.from({ length: extraReferences }, (_, index) => ({
+            ...structuredClone(customReference),
+            id: `custom-extra-${index + 1}`,
+            nameAr: `مرجع إضافي ${index + 1}`,
+            nameEn: `Extra reference ${index + 1}`,
+          })),
+        ]
+      : [],
   };
   let version = initialVersion;
   let reject = false;
@@ -155,7 +167,7 @@ async function fixture(
   });
   await page.goto("/staff/admin/growth-standards");
   const panel = page.locator(".growth-standards-settings");
-  await expect(panel).toBeVisible();
+  await expect(panel).toBeVisible({ timeout: 15_000 });
   return {
     panel,
     writes,
@@ -193,12 +205,100 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"]) {
+  test(`${lang} the growth reference list searches, filters, paginates and opens details on selection`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 1440 : 320, height: 950 });
+    const { panel, writes } = await fixture(page, {
+      lang,
+      extraReferences: 11,
+    });
+    const list = panel.locator(".growth-standards-reference-list");
+    const rows = list.getByRole("table").locator("tbody tr");
+    const details = panel.locator(".growth-standards-details");
+    const pagination = panel.locator(".reception-pagination");
+    const search = panel.getByRole("searchbox");
+    const type = panel.getByRole("combobox", {
+      name: ar ? "نوع المرجع" : "Reference Type",
+      exact: true,
+    });
+    await expect(
+      panel.getByRole("heading", {
+        name: ar ? "اختر مرجعًا من القائمة" : "Select a Reference",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(details).toHaveCount(0);
+    await expect(rows).toHaveCount(10);
+    await pagination.getByRole("button").last().click();
+    await expect(rows).toHaveCount(4);
+    await expect(pagination.getByRole("button").last()).toBeDisabled();
+    await rows.last().getByRole("cell").last().click();
+    await expect(
+      details.getByLabel(
+        ar ? "اسم المرجع بالإنجليزية" : "English Reference Name",
+      ),
+    ).toHaveValue("Extra reference 11");
+    await expect(rows.last().getByRole("button")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await search.fill(ar ? "Extra reference 11" : "مرجع إضافي 11");
+    await search.press("Enter");
+    await expect(rows).toHaveCount(1);
+    await type.selectOption("official");
+    await expect(rows).toHaveCount(0);
+    await expect(details).toBeVisible();
+    await search.clear();
+    await expect(rows).toHaveCount(2);
+    await rows.getByRole("button", { name: "CDC", exact: true }).press("Enter");
+    await expect(
+      details.getByRole("heading", { name: "CDC", exact: true }),
+    ).toBeVisible();
+    await expect(
+      details.locator(".growth-standards-rows input").first(),
+    ).toBeDisabled();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const table = list.locator(".admin-table");
+    expect(
+      await table.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth + 1,
+      ),
+    ).toBe(true);
+
+    await panel
+      .getByRole("button", {
+        name: ar ? "إضافة مرجع" : "Add Reference",
+        exact: true,
+      })
+      .click();
+    await expect(type).toHaveValue("");
+    await expect(
+      rows.getByRole("button", {
+        name: ar ? "مرجع جديد" : "New Reference",
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      details.getByLabel(
+        ar ? "اسم المرجع بالإنجليزية" : "English Reference Name",
+      ),
+    ).toBeEditable();
+    expect(writes).toHaveLength(0);
+  });
+
   test(`${lang} official reference is read-only and copying saves an independent custom reference`, async ({
     page,
   }) => {
     const ar = lang === "ar",
       f = await fixture(page, { lang });
-    await expect(f.panel.locator('[data-reference-id="who"]')).toBeVisible();
+    await f.panel.getByRole("button", { name: "WHO", exact: true }).click();
     const row = f.panel.locator(".growth-standards-rows tbody tr").first();
     await expect(row.locator("input").nth(3)).toBeDisabled();
     await f.panel
@@ -233,7 +333,7 @@ for (const lang of ["ar", "en"]) {
     expect(saved.tables[0].rows[0].p50).toBe(50.5);
     expect(saved.tables.length).toBeGreaterThan(1);
     expect(f.value().references[0]).toEqual(customReference);
-    await f.panel.locator('[data-reference-id="who"]').click();
+    await f.panel.locator('[data-row-id="who"]').click();
     await expect(
       f.panel
         .locator(".growth-standards-rows tbody tr")
@@ -251,7 +351,7 @@ test("custom table edits and display defaults survive reload without changing ob
   page,
 }) => {
   const f = await fixture(page);
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   await f.panel
     .locator(".growth-standards-rows tbody tr")
@@ -279,7 +379,7 @@ test("custom table edits and display defaults survive reload without changing ob
   await expect(
     f.panel.getByRole("combobox", { name: "Default Reference", exact: true }),
   ).toHaveValue("custom-clinic");
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await expect(
     f.panel
       .locator(".growth-standards-rows tbody tr")
@@ -344,7 +444,7 @@ test("crossing centiles cannot be saved and cancel restores the stored table", a
   page,
 }) => {
   const f = await fixture(page);
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   const cell = f.panel
     .locator(".growth-standards-rows tbody tr")
@@ -380,7 +480,7 @@ test("delete-only access removes a custom reference while preserving defaults", 
   page,
 }) => {
   const f = await fixture(page, { permissions: ["settings.delete"] });
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(f.panel.getByLabel("English Reference Name")).toBeDisabled();
   await f.panel
@@ -399,7 +499,7 @@ test("a concurrent saved configuration retains the draft until an explicit curre
   page,
 }) => {
   const f = await fixture(page);
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   const cell = f.panel
     .locator(".growth-standards-rows tbody tr")
@@ -425,7 +525,7 @@ test("an unconfirmed save retains the entered table and requires review before r
   page,
 }) => {
   const f = await fixture(page);
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   const cell = f.panel
     .locator(".growth-standards-rows tbody tr")
@@ -454,7 +554,7 @@ test("create-only users insert an intermediate age without rewriting existing ro
   page,
 }) => {
   const f = await fixture(page, { permissions: ["settings.create"] });
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   // Adding is its own operation and opens the draft even for a create-only account.
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   await f.panel.getByRole("button", { name: "Add Row", exact: true }).click();
@@ -478,7 +578,7 @@ test("an unsuccessful background read retains unsaved table values and recovers 
   page,
 }) => {
   const f = await fixture(page);
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   const cell = f.panel
     .locator(".growth-standards-rows tbody tr")
@@ -502,15 +602,14 @@ test("an unsuccessful background read retains unsaved table values and recovers 
   expect(f.writes[0].value.references[0].tables[0].rows[1].p50).toBe(12.6);
 });
 
-test("read-only settings and a closed application keep custom tables inspectable without writes", async ({
+test("read-only settings keep custom tables inspectable without writes", async ({
   page,
 }) => {
   for (const options of [
     { permissions: ["settings.read"] },
-    { closed: true },
   ]) {
     const f = await fixture(page, options);
-    await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+    await f.panel.locator('[data-row-id="custom-clinic"]').click();
     await expect(
       f.panel
         .locator(".growth-standards-rows tbody tr")
@@ -537,7 +636,7 @@ test("edit-only settings can correct a row without gaining reference or row crea
   page,
 }) => {
   const f = await fixture(page, { permissions: ["settings.manage"] });
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
     f.panel.getByRole("button", { name: "Add Reference", exact: true }),
@@ -566,7 +665,7 @@ test("a version rejection retains edited values and blocks blind resubmission", 
   page,
 }) => {
   const f = await fixture(page);
-  await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+  await f.panel.locator('[data-row-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   const cell = f.panel
     .locator(".growth-standards-rows tbody tr")
@@ -591,7 +690,7 @@ for (const width of [390, 768, 1440])
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     const f = await fixture(page, { lang: "ar" });
-    await f.panel.locator('[data-reference-id="custom-clinic"]').click();
+    await f.panel.locator('[data-row-id="custom-clinic"]').click();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

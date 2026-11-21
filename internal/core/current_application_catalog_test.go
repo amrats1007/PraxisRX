@@ -28,9 +28,6 @@ func TestRetiredApplicationsCannotGrantAccessOrAcceptNewLevels(t *testing.T) {
 			if core.ApplicationLevel(core.Actor{ID: "admin", Portal: "staff", Permissions: []string{"*"}}, id) != 0 {
 				t.Fatal("retired application still grants authority")
 			}
-			if _, err := core.ApplicationRequirements(id, false); err == nil {
-				t.Fatal("retired application can still be closed or opened")
-			}
 		})
 	}
 }

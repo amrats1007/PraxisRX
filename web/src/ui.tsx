@@ -9,8 +9,7 @@ import { RequiredMark } from "./required-mark";
 import { notifyOperationError } from "./operation-errors";
 import { ActionButton, type SystemAction } from "./action-button";
 import { emptyDataText, type EmptyMessageContext } from "./i18n";
-import { useFormActionControls } from "./form-action-controls";
-import { FormEditingContext, useFormRecordState } from "./form-record-state";
+import { useFormRecordState } from "./form-record-state";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName, PatientNameIcon } from "./patient-name";
 import { createPortal } from "react-dom";
@@ -56,7 +55,7 @@ import type { PrescriptionTestPrintOverrides } from "./prescription-print-option
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import {
   mutationApplication,
-  useApplicationAccess,
+  useApplicationID,
   useApplicationMutation,
   useApplicationMinimum,
 } from "./application-access";
@@ -855,7 +854,6 @@ export function CommandForm({
   editActionsTarget,
   minimumLevel,
   actionControls,
-  recordClosed = false,
   autoComplete,
   ariaLabel,
 }: {
@@ -888,23 +886,18 @@ export function CommandForm({
   editActionsTarget?: HTMLElement | null;
   minimumLevel?: number;
   actionControls?: ReactNode;
-  recordClosed?: boolean;
   autoComplete?: "on" | "off";
   ariaLabel?: string;
 }) {
   const administrative = useAdministrationDesign();
   const record = useFormRecordState();
   const saved = (reset === false ? record?.saved : undefined) ?? editFirst;
-  const application = useApplicationAccess();
-  const closed =
-    recordClosed || !!record?.closed || !!application.state?.closed;
-  const inheritedActionControls = useFormActionControls();
   const generatedFormId = useId();
   formId ??=
     actionsTarget !== undefined || editActionsTarget !== undefined
       ? generatedFormId
       : undefined;
-  const hasActionControls = !!inheritedActionControls || !!actionControls;
+  const hasActionControls = !!actionControls;
   const { online, notify, t, changed, lang, actor, accessRevision } = useApp();
   const applicationWritable = useApplicationMinimum(
     minimumLevel ?? (saved ? 3 : 2),
@@ -912,7 +905,7 @@ export function CommandForm({
   disabled = disabled || !applicationWritable;
   const edit = useFormEditMode(
     saved,
-    JSON.stringify([actor?.id, accessRevision, editKey, closed]),
+    JSON.stringify([actor?.id, accessRevision, editKey]),
     undefined,
     false,
   );
@@ -942,9 +935,9 @@ export function CommandForm({
       settingsBaseline.current = settingsFormSnapshot(form);
   }
   useEffect(() => {
-    onEditingChange?.(!edit.locked && !closed && !disabled && !busy);
+    onEditingChange?.(!edit.locked && !disabled && !busy);
     return () => onEditingChange?.(false);
-  }, [edit.locked, closed, disabled, busy, onEditingChange]);
+  }, [edit.locked, disabled, busy, onEditingChange]);
   const baseline = useRef<
     {
       control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -972,7 +965,7 @@ export function CommandForm({
     edit.begin();
   }
   function cancel() {
-    if (busy || closed || cancelDisabled) return;
+    if (busy || cancelDisabled) return;
     clearUnsaved();
     setSubmitError("");
     for (const { control, value, checked } of baseline.current) {
@@ -1013,7 +1006,6 @@ export function CommandForm({
       !online ||
       disabled ||
       submitDisabled ||
-      closed ||
       edit.locked
     )
       return;
@@ -1049,11 +1041,9 @@ export function CommandForm({
   const externalActionsTarget =
     saved && edit.locked ? (editActionsTarget ?? actionsTarget) : actionsTarget;
   const actions = (
-    <FormEditingContext.Provider value={!saved || !edit.locked}>
       <div
         className={`form-actions${administrative ? " admin-form-actions" : ""}`}
       >
-        {inheritedActionControls}
         {actionControls}
         {submitHint && (
           <div className="form-submit-hint">
@@ -1065,7 +1055,7 @@ export function CommandForm({
             </fieldset>
           </div>
         )}
-        {closed ? null : saved && edit.locked ? (
+        {saved && edit.locked ? (
           <FormEditButton
             lang={lang}
             minimumLevel={minimumLevel}
@@ -1085,7 +1075,7 @@ export function CommandForm({
             {submitLabel || t("save")}
           </ActionButton>
         )}
-        {(saved || showCancel) && !closed && !edit.locked && (
+        {(saved || showCancel) && !edit.locked && (
           <ActionButton
             action="cancel"
             type="button"
@@ -1096,7 +1086,6 @@ export function CommandForm({
           </ActionButton>
         )}
       </div>
-    </FormEditingContext.Provider>
   );
   const errorFeedback = submitError && (
     <div
@@ -1149,7 +1138,7 @@ export function CommandForm({
       >
         {errorPosition === "start" && errorFeedback}
         <fieldset
-          disabled={busy || !online || disabled || closed || edit.locked}
+          disabled={busy || !online || disabled || edit.locked}
         >
           <FormErrorContext.Provider
             value={
@@ -1191,7 +1180,7 @@ export function Action({
   disabled?: boolean;
 }) {
   const { online, notify, changed, t } = useApp();
-  const currentApplication = useApplicationAccess().id;
+  const currentApplication = useApplicationID();
   const minimum =
     method === "DELETE" ||
     /\/(?:cancel|void|reverse|revoke|remove|delete|deactivate)$/.test(path)
@@ -1413,11 +1402,14 @@ export function Rows({
               key={r.id || i}
               data-row-id={r.id}
               onClick={(event) => {
+                const target = event.target as Element;
+                const control = target.closest(
+                  "button, input, textarea, select, summary, a, form",
+                );
                 if (
                   selectionDisabled ||
-                  (event.target as HTMLElement).closest(
-                    "button, input, textarea, select, summary, a, form",
-                  )
+                  !event.currentTarget.contains(target) ||
+                  (control && event.currentTarget.contains(control))
                 )
                   return;
                 onSelect?.(r);

@@ -5,7 +5,6 @@ import {
   orderedMeasurementEntries,
 } from "./measurement-order";
 import { useState, type ReactNode } from "react";
-import { useDataLock, DataLockControl } from "./data-lock";
 import { MessageSquareText, Ruler } from "lucide-react";
 import { list, parse, type Row } from "./api";
 import { clinicDateTimeInputValue } from "./date-time";
@@ -120,23 +119,6 @@ export function VisitIntake({
   );
   const r = preparation || ownPreparation;
   const draft = usePreparationDraft(draftKey);
-  const canLock = actor?.applicationLevels
-    ? (actor.applicationLevels.intake || 0) >= 1
-    : [
-        "visits.intake.read",
-        "visits.intake",
-        "visits.intake.create",
-        "visits.intake.delete",
-      ].some(can);
-  const lock = useDataLock(
-    permitted && r.data?.intake && canLock
-      ? {
-          applicationId: "intake",
-          resourceType: "intake",
-          resourceId: visitId,
-        }
-      : null,
-  );
   if (!permitted) return null;
   const intake = r.data?.intake;
   if (!intake)
@@ -437,11 +419,8 @@ export function VisitIntake({
         <>
           <PreparationForm
             submitAction="save"
-            actionControls={canLock && <DataLockControl lock={lock} />}
-            disabled={!lock.writable}
             newAttemptDisabled={nothingToSave}
             newAttemptDisabledReason={nothingToSaveReason}
-            recordClosed={lock.state?.closed}
             onCancel={() => renderValues((value) => value + 1)}
             editFirst={
               !!intake.chiefComplaint || Object.keys(observations).length > 0

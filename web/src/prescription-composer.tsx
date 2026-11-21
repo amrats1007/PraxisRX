@@ -12,7 +12,6 @@ import { PrescriptionTestPicker } from "./prescription-test-picker";
 import type { PrescriptionTestPrintOverrides } from "./prescription-print-options";
 import "./prescription.css";
 import { withDataLoading } from "./data-loading";
-import { useDataLock, DataLockControl } from "./data-lock";
 import { ActionButton } from "./action-button";
 
 export function PrescriptionComposer({
@@ -91,15 +90,6 @@ function PrescriptionEditor({
   const { actor, lang, online, drafts, changed, notify } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationGate();
-  const lock = useDataLock(
-    current
-      ? {
-          applicationId: "clinical",
-          resourceType: "record",
-          resourceId: current.id,
-        }
-      : null,
-  );
   const formId = `prescription-form-${useId()}`;
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
@@ -330,8 +320,6 @@ function PrescriptionEditor({
         <CommandForm
           errorMode="toast"
           submitDisabled={draftConflict}
-          actionControls={current && <DataLockControl lock={lock} />}
-          recordClosed={lock.state?.closed}
           onCancel={() => {
             delete drafts.current[key];
             const savedMedicines = (body.medicines || []).filter(
@@ -357,7 +345,6 @@ function PrescriptionEditor({
           reset={false}
           draft={{ instructions, ...(cached?.fields || {}) }}
           disabled={
-            !lock.writable ||
             !hasPermission(
               actor,
               current ? "clinical.write" : "clinical.create",

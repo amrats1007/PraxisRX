@@ -754,7 +754,7 @@ test("missing notification application access neither mounts editor nor fetches 
   expect(f.settingsReads).toHaveLength(0);
 });
 
-for (const options of [{ level: 1 }, { closed: true }, { dataClosed: true }])
+for (const options of [{ level: 1 }])
   test(`notification policy respects access ${JSON.stringify(options)}`, async ({
     page,
   }) => {

@@ -115,16 +115,10 @@ func (s *Service) systemRoles(w http.ResponseWriter, r *http.Request) {
 				visible = append(visible, account)
 			}
 		}
-		lock, e := core.ReadDataLock(r.Context(), tx, a, core.DataResource{ApplicationID: "roles", Type: "system-role", ID: id})
-		if e != nil {
-			core.Fail(w, r, e)
-			return
-		}
 		var value map[string]any
 		_ = json.Unmarshal([]byte(core.JSON(role)), &value)
 		value["assignedAccounts"] = visible
 		value["inUse"] = len(assigned) > 0
-		value["lock"] = lock
 		out = append(out, value)
 	}
 	core.Reply(w, 200, out)
@@ -227,9 +221,6 @@ func (s *Service) saveSystemRole(w http.ResponseWriter, r *http.Request) {
 			}
 			app := accountApplication(target.Portal, target.WorkspaceRole)
 			if err = core.RequireApplicationLevel(a, app, 3); err != nil {
-				return nil, err
-			}
-			if err = s.e.GuardDataMutation(r.Context(), tx, core.DataResource{ApplicationID: app, Type: "user", ID: account.ID}); err != nil {
 				return nil, err
 			}
 			// Pin inferred membership before shared access supersedes old matrices.

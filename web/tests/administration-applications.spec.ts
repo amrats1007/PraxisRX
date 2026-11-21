@@ -545,6 +545,7 @@ for (const lang of ["ar", "en"] as const) {
     const original = structuredClone(f.settings.vitals);
     const navigation = page.locator(".administration-app-navigation");
     const editor = page.locator(".vitals-settings");
+    await editor.locator(".vitals-settings-option").first().click();
     await editor
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -682,90 +683,90 @@ function protectedRequests(requests: Request[]) {
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} medication actions separate catalog and medicine locks without a visible scope caption`, async ({
+  test(`${lang} clicking the medicine status cell opens its details without saving`, async ({
     page,
   }) => {
     const ar = lang === "ar";
-    await page.setViewportSize({ width: 1440, height: 1000 });
-    const f = await administration(page, {
+    await page.setViewportSize({ width: ar ? 1440 : 390, height: 950 });
+    const fixture = await administration(page, {
       lang,
-      path: "/staff/admin/medications",
       medicationCatalog: true,
-      lockControls: true,
-      closedMedicine: true,
     });
-    const card = page.locator(".medication-settings");
-    await card.locator(".medication-select").first().click();
-    const actions = card.locator(".medication-form-actions");
-    const itemActions = card.locator(".medication-item-actions");
-    const edit = actions.getByRole("button", {
-      name: ar ? "تعديل" : "Edit",
+    fixture.settings.clinicalMasterData.medications.push({
+      id: "medicine-b",
+      nameAr: "الدواء الثاني",
+      nameEn: "Second medicine",
+      enabled: false,
+      doses: [
+        {
+          id: "dose-b",
+          nameAr: "جرعة الاختبار",
+          nameEn: "Test dose",
+          enabled: true,
+        },
+      ],
+    });
+    await page.goto("/staff/admin/medications");
+    const catalog = page.locator(".medication-catalog-list");
+    const details = page.locator(".medication-definition");
+    const englishName = details.getByRole("textbox", {
+      name: ar ? "الاسم بالإنجليزية" : "English Name",
       exact: true,
     });
-    const closeAll = actions.getByRole("button", {
-      name: ar ? "إغلاق كل إعدادات الأدوية" : "Close all medicine settings",
+    const add = page.getByRole("button", {
+      name: ar ? "إضافة دواء" : "Add Medicine",
       exact: true,
     });
-    const reopenItem = itemActions.getByRole("button", {
-      name: ar ? "فتح دواء الاختبار" : "Reopen Test medicine",
+    await expect(add).toBeVisible();
+    const toolbar = await page
+      .locator(".medication-builder .admin-toolbar")
+      .boundingBox();
+    const addBounds = await add.boundingBox();
+    expect(addBounds!.x).toBeCloseTo(toolbar!.x, 0);
+    expect(addBounds!.width).toBeCloseTo(toolbar!.width, 0);
+    const order = catalog.getByRole("columnheader", {
+      name: ar ? "الترتيب" : "Order",
       exact: true,
     });
-    await expect(closeAll).toBeEnabled();
-    await expect(reopenItem).toBeEnabled();
+    await expect(order).toHaveCSS("text-align", "center");
+    await catalog.locator("tbody tr").nth(1).getByRole("cell").last().click();
     await expect(
-      card.getByRole("textbox", {
-        name: ar ? "الاسم بالعربية" : "Arabic Name",
+      details.getByRole("heading", {
+        name: ar ? "الدواء الثاني" : "Second medicine",
         exact: true,
       }),
-    ).toBeDisabled();
+    ).toBeVisible({ timeout: 5000 });
+    await expect(englishName).toHaveValue("Second medicine");
     await expect(
-      card.getByText(ar ? "كل إعدادات الأدوية" : "all medicine settings", {
+      details.getByLabel(ar ? "الاسم بالإنجليزية 1" : "English Name 1", {
         exact: true,
       }),
-    ).not.toBeVisible();
-    await reopenItem.click();
-    await expect(edit).toBeEnabled();
-    expect(
-      f.requests
-        .filter((r) => r.path.endsWith("/data-access") && r.method === "POST")
-        .at(-1)?.body,
-    ).toMatchObject({
-      resourceType: "setting-item",
-      itemKey: "medications/medicine-a",
-      version: 1,
-      closed: false,
+    ).toHaveValue("Test dose");
+
+    const first = catalog.getByRole("button", {
+      name: ar ? "دواء الاختبار" : "Test medicine",
+      exact: true,
     });
-    const editBox = (await edit.boundingBox())!;
-    const closeBox = (await closeAll.boundingBox())!;
-    expect(Math.abs(editBox.y - closeBox.y)).toBeLessThan(2);
-    expect(ar ? editBox.x > closeBox.x : editBox.x < closeBox.x).toBe(true);
-    await closeAll.click();
-    const catalogWrite = f.requests
-      .filter((r) => r.path.endsWith("/data-access") && r.method === "POST")
-      .at(-1)?.body;
-    expect(catalogWrite).toMatchObject({
-      resourceType: "setting",
-      resourceId: "clinicalMasterData",
-      closed: true,
-    });
-    expect(catalogWrite.itemKey).toBeUndefined();
-    await actions
-      .getByRole("button", {
-        name: ar ? "فتح كل إعدادات الأدوية" : "Reopen all medicine settings",
-        exact: true,
-      })
+    await first.press("Enter");
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(englishName).toHaveValue("Test medicine");
+    await page
+      .locator(".medication-form-actions")
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
-    await expect(edit).toBeEnabled();
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
-      ),
-    ).toBe(true);
-    await card.screenshot({
-      path: test.info().outputPath(`medication-actions-${lang}.png`),
-    });
+    await catalog
+      .locator("tbody tr")
+      .nth(1)
+      .locator(".medication-order-controls button")
+      .first()
+      .click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(englishName).toHaveValue("Test medicine");
+    expect(fixture.requests.filter(({ method }) => method === "PUT")).toEqual(
+      [],
+    );
   });
+
 }
 
 for (const scenario of [
@@ -2347,6 +2348,16 @@ for (const scenario of [
             actionBounds.width
           : actionBounds.x - formBounds.x;
       expect(gap, section).toBeLessThanOrEqual(16);
+      if (section === "measurements") {
+        const table = form.locator(
+          ".administration-vitals-measurements .admin-table",
+        );
+        expect(
+          await table.evaluate(
+            (element) => element.scrollWidth <= element.clientWidth + 1,
+          ),
+        ).toBe(true);
+      }
       await page.screenshot({
         path: test.info().outputPath(`vitals--${section}.png`),
         fullPage: true,

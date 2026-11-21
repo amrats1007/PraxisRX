@@ -914,31 +914,6 @@ test("failed versioned identity save keeps draft and cancel restores saved value
     card.getByRole("textbox", { name: "Phone Number", exact: true }),
   ).toHaveValue("01033333333");
 });
-test("record close blocks account edits and offers only reopen for closed data", async ({
-  page,
-}) => {
-  const { writes } = await fixture(page);
-  await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".account-access-details");
-  await card.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(
-    card.getByRole("button", { name: "Close", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    card.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await card.getByRole("button", { name: "Reopen", exact: true }).click();
-  expect(writes[0].body).toMatchObject({
-    applicationId: "team",
-    resourceType: "user",
-    resourceId: "target",
-    version: 0,
-    closed: true,
-  });
-  await expect(
-    card.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeEnabled();
-});
 for (const lang of ["ar", "en"] as const)
   for (const group of ["team", "administrators"])
     test(`${lang} new ${group} account is created in two steps and then shows the result`, async ({
@@ -1464,67 +1439,6 @@ test("shared projected settings grant cannot enable saved-item edits in a create
     card.getByRole("textbox", { name: "Arabic Name", exact: true }),
   ).toBeDisabled();
 });
-test("a saved closed catalog item stays read only while its neighbor remains editable", async ({
-  page,
-}) => {
-  const { writes } = await fixture(page, {
-    closedMedicine: true,
-    levels: {
-      team: 5,
-      administrators: 5,
-      roles: 5,
-      patients: 5,
-      clinic: 5,
-      medications: 5,
-    } as any,
-  });
-  await page.goto("/staff/admin/medications");
-  const card = page.locator(".medication-settings");
-  await card.locator(".medication-select").first().click();
-  await expect(
-    card.getByRole("button", { name: "Reopen Medicine", exact: true }),
-  ).toBeVisible();
-  await expect(
-    card.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    card.getByRole("button", { name: "Edit Medicine", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    card.getByRole("textbox", { name: "Arabic Name", exact: true }),
-  ).toBeDisabled();
-  await card.getByRole("button", { name: "Neighbor", exact: true }).click();
-  await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(
-    card.getByRole("textbox", { name: "Arabic Name", exact: true }),
-  ).toBeEnabled();
-  await card
-    .getByRole("textbox", { name: "English Name", exact: true })
-    .fill("Neighbor renamed");
-  await card.getByRole("button", { name: "Medicine", exact: true }).click();
-  await expect(
-    card.getByRole("textbox", { name: "Arabic Name", exact: true }),
-  ).toBeDisabled();
-  expect(writes).toHaveLength(0);
-  await card
-    .getByRole("button", { name: "Reopen Medicine", exact: true })
-    .click();
-  await expect(
-    card.getByRole("button", { name: "Edit Medicine", exact: true }),
-  ).toBeEnabled();
-  await expect(
-    card.getByRole("textbox", { name: "Arabic Name", exact: true }),
-  ).toBeDisabled();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body).toMatchObject({
-    applicationId: "medications",
-    resourceType: "setting-item",
-    resourceId: "clinicalMasterData",
-    itemKey: "medications/medicine",
-    version: 1,
-    closed: false,
-  });
-});
 test("account identity edits never resubmit a raw stored wildcard grant", async ({
   page,
 }) => {
@@ -1560,64 +1474,6 @@ test("account manager preserves raw retired grants while using shared effective 
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(target.permissions).toEqual(["patients.read", "growth.manage"]);
-});
-test("edit-level account manager can close saved data without reopening it", async ({
-  page,
-}) => {
-  await fixture(page, {
-    levels: { team: 3, administrators: 0, roles: 0, patients: 3, clinic: 0 },
-  });
-  await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".account-access-details");
-  await card.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(card.locator(".data-lock-state")).toHaveAttribute(
-    "data-closed",
-    "true",
-  );
-  await expect(
-    card.getByText("Closed for Editing", { exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    card.getByRole("button", { name: "Reopen", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    card.getByRole("button", { name: "Deactivate Account", exact: true }),
-  ).toHaveCount(0);
-});
-test("failed close leaves the account readable and editable with the error visible", async ({
-  page,
-}) => {
-  await fixture(page, { fail: true });
-  await page.getByRole("button", { name: "Nour", exact: true }).click();
-  const card = page.locator(".account-access-details");
-  await card.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(
-    page.getByText("Changed elsewhere; refresh before saving."),
-  ).toBeVisible();
-  await expect(
-    card.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeEnabled();
-});
-test("saved settings section closes independently and reopens before editing", async ({
-  page,
-}) => {
-  const { writes } = await fixture(page);
-  await page.goto("/staff/admin/clinic?section=identity");
-  const boundary = page.locator(".saved-setting-boundary");
-  await boundary.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(
-    boundary.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await boundary.getByRole("button", { name: "Reopen", exact: true }).click();
-  await expect(
-    boundary.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeEnabled();
-  expect(writes[0].body).toMatchObject({
-    applicationId: "clinic",
-    resourceType: "setting",
-    resourceId: "clinic",
-    closed: true,
-  });
 });
 test("delegation rejection identifies the application and keeps the new-account draft", async ({
   page,
@@ -1675,35 +1531,6 @@ test("create-only clinic access cannot change saved scalar settings through a si
   await page.goto("/staff/admin/clinic?section=identity");
   await expect(page.locator('input[name="nameAr"]')).toBeDisabled();
   await expect(page.locator('input[name="nameEn"]')).toBeDisabled();
-});
-test("closing a catalog section keeps record selection readable while blocking edits", async ({
-  page,
-}) => {
-  await fixture(page, {
-    levels: {
-      team: 5,
-      administrators: 5,
-      roles: 5,
-      patients: 5,
-      clinic: 5,
-      medications: 5,
-    } as any,
-  });
-  await page.goto("/staff/admin/medications");
-  await page
-    .getByRole("button", { name: "Close all medicine settings", exact: true })
-    .click();
-  const card = page.locator(".medication-settings");
-  await expect(
-    card.getByRole("button", { name: "Neighbor", exact: true }),
-  ).toBeEnabled();
-  await card.getByRole("button", { name: "Neighbor", exact: true }).click();
-  await expect(
-    card.getByRole("textbox", { name: "English Name", exact: true }),
-  ).toHaveValue("Neighbor");
-  await expect(
-    card.getByRole("textbox", { name: "English Name", exact: true }),
-  ).toBeDisabled();
 });
 test("dedicated backup-export read access downloads without local backup mutation access", async ({
   page,

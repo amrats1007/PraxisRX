@@ -115,22 +115,7 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyApplicationAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}
-	if err = applyGrowthStandardsAccessUpgrade(ctx, tx); err != nil {
-		return fail(err)
-	}
-	if err = applyRegistrationSourcesAccessUpgrade(ctx, tx); err != nil {
-		return fail(err)
-	}
 	if err = applyRegistrationPolicySplit(ctx, tx); err != nil {
-		return fail(err)
-	}
-	if err = applySettingsApplicationAccessUpgrade(ctx, tx, "payment-methods-open-permission-v1", "applications.payment-methods.open"); err != nil {
-		return fail(err)
-	}
-	if err = applySettingsApplicationAccessUpgrade(ctx, tx, "notifications-open-permission-v1", "applications.notifications.open"); err != nil {
-		return fail(err)
-	}
-	if err = applyVaccinationSettingsAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if err = applyHistorySettingsAccessUpgrade(ctx, tx); err != nil {
@@ -161,6 +146,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return fail(err)
 	}
 	if err = applyInventoryRetirement(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyManualCloseRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if err = applyJSONWriteGuards(ctx, tx); err != nil {

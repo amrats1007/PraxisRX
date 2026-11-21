@@ -18,7 +18,6 @@ import {
   AdministrationRecordPrompt,
   useAdministrationCatalogSearch,
 } from "./administration-record-list";
-import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationOperation,
@@ -334,8 +333,7 @@ function ExaminationSettingsEditor({
                     busy ||
                     !online ||
                     !applicationWritable ||
-                    !canAdd ||
-                    edit.closed
+                    !canAdd
                   }
                   onClick={add}
                 >
@@ -703,8 +701,7 @@ function ExaminationSettingsEditor({
           )}
         </AdministrationEditorLayout>
         <div className="form-actions admin-form-actions">
-          <FormActionControls editing={!edit.locked} saved={edit.saved} />
-          {edit.closed ? null : edit.locked ? (
+          {edit.locked ? (
             <FormEditButton
               lang={lang}
               onClick={edit.begin}

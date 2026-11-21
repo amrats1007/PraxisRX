@@ -207,10 +207,6 @@ export async function api<T = any>(
         window.dispatchEvent(
           new CustomEvent("praxisrx-guardian-portal-disabled"),
         );
-      if (result.error?.code === "application_closed")
-        window.dispatchEvent(new CustomEvent("praxisrx-application-closed"));
-      if (result.error?.code === "data_closed")
-        window.dispatchEvent(new CustomEvent("praxisrx-data-closed"));
       if (result.error?.code === "policy_acknowledgement_required")
         window.dispatchEvent(new CustomEvent("praxisrx-policies-required"));
       if (result.error?.code === "unauthorized")
@@ -366,8 +362,6 @@ export async function previewBlob(path: string, body: unknown) {
     if (!response.ok) {
       const data = await response.json().catch(() => null);
       const error = data?.error;
-      if (error?.code === "application_closed")
-        window.dispatchEvent(new CustomEvent("praxisrx-application-closed"));
       if (error?.code === "policy_acknowledgement_required")
         window.dispatchEvent(new CustomEvent("praxisrx-policies-required"));
       if (error?.code === "unauthorized")

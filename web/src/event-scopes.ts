@@ -2,7 +2,6 @@ export function resourceScope(path: string | null) {
   if (!path) return "";
   if (path.includes("/notification-settings")) return "notification-settings";
   if (path.includes("/holidays/availability")) return "holiday-availability";
-  if (path.includes("/data-access")) return "data-access";
   if (/\/(?:visits|appointments)\/[^/?]+\/timeline(?:\?|$)/.test(path))
     return "visit-timeline";
   if (
@@ -14,7 +13,6 @@ export function resourceScope(path: string | null) {
     return "settings";
   if (/\/reception\/(?:visits|appointments)\/[^/]+\/refund/.test(path))
     return "finance";
-  if (path.includes("/application-access")) return "application-access";
   if (path.includes("/clinical-master-data")) return "settings";
   if (path.includes("/growth-standards")) return "settings";
   if (path.includes("/registration-sources")) return "settings";
@@ -58,24 +56,13 @@ function baseEventScopes(action: string): string[] {
     return [
       "settings",
       "identity",
-      "data-access",
-      "application-access",
       "attachments",
     ];
   if (action === "notification.policy.update")
     return ["notification-settings", "notifications"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];
-  if (action.startsWith("data."))
-    return [
-      "data-access",
-      "settings",
-      "records",
-      "visits",
-      "reception",
-      "finance",
-    ];
   if (action.startsWith("access.") || action.startsWith("access_role."))
-    return ["settings", "identity", "data-access"];
+    return ["settings", "identity"];
   if (action === "workday_rollover")
     return [
       "holiday-availability",
@@ -101,7 +88,6 @@ function baseEventScopes(action: string): string[] {
   if (action === "profile.create") return ["records"];
   if (action === "refund.reception.execute")
     return ["reception", "appointments", "finance", "dashboard", "reports"];
-  if (action.startsWith("application.")) return ["application-access"];
   if (action === "visit.finish")
     return ["reports", "followups", "reception", "dashboard", "visits"];
   if (action === "patient.merge" || action === "patient.family.changed")

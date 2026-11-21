@@ -326,23 +326,6 @@ test("preview shows all effective rules and permitted booking details without ch
   expect(f.writes).toHaveLength(0);
 });
 
-test("hours lock prevents holiday changes while preview remains readable", async ({
-  page,
-}) => {
-  const f = await fixture(page, { closed: true });
-  await expect(
-    page
-      .locator(".clinic-holiday-settings")
-      .getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page
-      .locator(".clinic-holiday-preview")
-      .getByLabel("Preview Date", { exact: true }),
-  ).toBeEnabled();
-  expect(f.writes).toHaveLength(0);
-});
-
 test("settings-only preview omits affected patients and explains the workday fallback", async ({
   page,
 }) => {

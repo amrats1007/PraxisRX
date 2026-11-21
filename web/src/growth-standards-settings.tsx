@@ -3,20 +3,24 @@ import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
   AdministrationEditorLayout,
+  AdministrationSelectionPrompt,
   AdministrationSummary,
   AdministrationStatus,
   AdministrationSection,
   AdministrationToolbar,
 } from "./administration-design";
+import {
+  AdministrationListSearch,
+  AdministrationRecordList,
+} from "./administration-record-list";
 import "./administration-catalogs.css";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ChartLine, Copy, Plus, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
 import { useApplicationMutation } from "./application-access";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
-import { useFormActionControls } from "./form-action-controls";
 import {
   growthMetrics,
   growthTables,
@@ -71,7 +75,6 @@ export function GrowthStandardsSettings({
   reload: () => void;
 }) {
   const { actor, lang, online, accessRevision, changed, notify } = useApp();
-  const formActionControls = useFormActionControls();
   const ar = lang === "ar";
   const writable = useApplicationMutation();
   const canAdd = useApplicationOperation("settings.create");
@@ -87,8 +90,10 @@ export function GrowthStandardsSettings({
   const [draft, setDraft] = useState<GrowthStandards>(() =>
     structuredClone(incoming),
   );
-  const [selectedId, setSelectedId] = useState("who");
+  const [selectedId, setSelectedId] = useState<string>();
   const [selectedTableId, setSelectedTableId] = useState("");
+  const [search, setSearch] = useState("");
+  const [referenceType, setReferenceType] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError, reportError, inlineError] = useOperationFeedback();
   const [stale, setStale] = useState(false);
@@ -129,21 +134,58 @@ export function GrowthStandardsSettings({
   const originalReference = snapshot.value.references.find(
     (reference) => reference.id === selectedId,
   );
-  const official = selectedId === "who" || selectedId === "cdc";
-  const tables = official ? officialTables(selectedId) : custom?.tables || [];
+  const officialId =
+    selectedId === "who" || selectedId === "cdc" ? selectedId : undefined;
+  const builtInTables = useMemo(
+    () => (officialId ? officialTables(officialId) : []),
+    [officialId],
+  );
+  const tables = custom?.tables ?? builtInTables;
   const table = tables.find((item) => item.id === selectedTableId) || tables[0];
   const originalTable = originalReference?.tables.find(
     (item) => item.id === table?.id,
   );
   const references = [
-    { id: "who", nameAr: "WHO", nameEn: "WHO" },
-    { id: "cdc", nameAr: "CDC", nameEn: "CDC" },
-    ...draft.references,
+    {
+      id: "who",
+      nameAr: "WHO",
+      nameEn: "WHO",
+      type: "official",
+      enabled: true,
+    },
+    {
+      id: "cdc",
+      nameAr: "CDC",
+      nameEn: "CDC",
+      type: "official",
+      enabled: true,
+    },
+    ...draft.references.map(({ id, nameAr, nameEn, enabled }) => ({
+      id,
+      nameAr,
+      nameEn,
+      enabled,
+      type: "custom",
+    })),
   ];
+  const selectedReference = references.find((r) => r.id === selectedId);
+  const query = search.trim().toLocaleLowerCase();
   const label = (reference: Pick<GrowthCustomReference, "nameAr" | "nameEn">) =>
     reference[ar ? "nameAr" : "nameEn"] ||
     reference[ar ? "nameEn" : "nameAr"] ||
     (ar ? "مرجع جديد" : "New Reference");
+  const visibleReferences = references.filter(
+    (reference) =>
+      (!referenceType || reference.type === referenceType) &&
+      (!query ||
+        [reference.nameAr, reference.nameEn, label(reference)].some((name) =>
+          name?.toLocaleLowerCase().includes(query),
+        )),
+  );
+  const selectReference = (id?: string) => {
+    setSelectedId(id);
+    setSelectedTableId("");
+  };
   const updateReference = (value: GrowthCustomReference) => {
     setDraft((current) => ({
       ...current,
@@ -187,8 +229,9 @@ export function GrowthStandardsSettings({
       ...current,
       references: [...current.references, created],
     }));
-    setSelectedId(created.id);
-    setSelectedTableId(created.tables[0]?.id || "");
+    setSearch("");
+    setReferenceType("");
+    selectReference(created.id);
     setError("");
     edit.begin();
   };
@@ -196,11 +239,7 @@ export function GrowthStandardsSettings({
     setDraft(structuredClone(snapshot.value));
     setError("");
     edit.end();
-    if (
-      !official &&
-      !snapshot.value.references.some((r) => r.id === selectedId)
-    )
-      setSelectedId("who");
+    if (custom && !originalReference) selectReference();
   };
   const reloadCurrent = () => {
     cancel();
@@ -282,8 +321,8 @@ export function GrowthStandardsSettings({
       lang,
     );
   const previewTables =
-    official && table
-      ? growthTables(selectedId, table.metric, table.sex).filter(
+    officialId && table
+      ? growthTables(officialId, table.metric, table.sex).filter(
           (t) =>
             t.posture === table.posture &&
             t.min === table.rows[0].age &&
@@ -292,7 +331,7 @@ export function GrowthStandardsSettings({
       : previewValid
         ? customGrowthTables(previewReference!, table!.metric, table!.sex)
         : [];
-  const officialDefinition = official ? previewTables[0] : undefined;
+  const officialDefinition = officialId ? previewTables[0] : undefined;
   const displayError =
     inlineError ||
     readError ||
@@ -362,112 +401,159 @@ export function GrowthStandardsSettings({
           </div>
         </AdministrationSection>
         <AdministrationEditorLayout
+          compact
           className="growth-standards-layout"
           navigation={
-            <aside
-              className="growth-standards-reference-list"
-              aria-label={ar ? "مراجع النمو" : "Growth References"}
-            >
-              {canAdd && writable && (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={blocked}
-                  onClick={() => addReference()}
-                >
-                  <Plus size={17} />
-                  {ar ? "إضافة مرجع" : "Add Reference"}
-                </button>
-              )}
-              {references.map((reference) => (
-                <button
-                  type="button"
-                  key={reference.id}
-                  data-reference-id={reference.id}
-                  aria-pressed={selectedId === reference.id}
-                  onClick={() => {
-                    setSelectedId(reference.id);
-                    setSelectedTableId("");
-                  }}
-                >
-                  <strong>{label(reference)}</strong>
-                  <small>
-                    {reference.id === "who" || reference.id === "cdc"
-                      ? ar
-                        ? "مرجع رسمي"
-                        : "Official Reference"
-                      : (reference as GrowthCustomReference).enabled
+            <AdministrationRecordList
+              tableClassName="growth-standards-reference-list"
+              scrollLabel={ar ? "مراجع النمو" : "Growth References"}
+              emptyContext="administrationRecordSearch"
+              rows={visibleReferences}
+              listKey={JSON.stringify([query, referenceType])}
+              selectedId={selectedReference?.id}
+              selectionDisabled={busy}
+              onSelect={({ id }) => selectReference(id)}
+              rowLabel={({ nameAr, nameEn }) => label({ nameAr, nameEn })}
+              filters={
+                <>
+                  <AdministrationListSearch
+                    label={ar ? "البحث في المراجع" : "Search References"}
+                    value={search}
+                    onChange={setSearch}
+                  />
+                  <label className="field">
+                    <span>{ar ? "نوع المرجع" : "Reference Type"}</span>
+                    <select
+                      value={referenceType}
+                      onChange={(event) => setReferenceType(event.target.value)}
+                    >
+                      <option value="">{ar ? "الكل" : "All"}</option>
+                      <option value="official">
+                        {ar ? "رسمي" : "Official"}
+                      </option>
+                      <option value="custom">{ar ? "خاص" : "Custom"}</option>
+                    </select>
+                  </label>
+                </>
+              }
+              actions={
+                canAdd &&
+                writable && (
+                  <button
+                    type="button"
+                    className="primary growth-standards-add-reference"
+                    disabled={blocked}
+                    onClick={() => addReference()}
+                  >
+                    <Plus size={17} />
+                    {ar ? "إضافة مرجع" : "Add Reference"}
+                  </button>
+                )
+              }
+              columns={[
+                {
+                  key: "name",
+                  title: ar ? "الاسم" : "Name",
+                  render: ({ nameAr, nameEn, enabled }) => (
+                    <span className="admin-record-name">
+                      <strong dir="auto">{label({ nameAr, nameEn })}</strong>
+                      {!enabled && (
+                        <small>{ar ? "غير فعّال" : "Disabled"}</small>
+                      )}
+                    </span>
+                  ),
+                },
+                {
+                  key: "type",
+                  title: ar ? "نوع المرجع" : "Reference Type",
+                  render: ({ type }) => (
+                    <AdministrationStatus tone="neutral">
+                      {type === "official"
                         ? ar
-                          ? "مرجع خاص"
-                          : "Custom Reference"
+                          ? "رسمي"
+                          : "Official"
                         : ar
-                          ? "غير فعّال"
-                          : "Disabled"}
-                  </small>
-                </button>
-              ))}
-            </aside>
+                          ? "خاص"
+                          : "Custom"}
+                    </AdministrationStatus>
+                  ),
+                },
+              ]}
+            />
           }
         >
-          <section
-            className="growth-standards-details"
-            aria-label={ar ? "تفاصيل المرجع" : "Reference Details"}
-          >
-            <div className="growth-standards-reference-heading">
-              <h3>
-                {label(
-                  references.find((r) => r.id === selectedId) || references[0],
-                )}
-              </h3>
-              {official && canAdd && writable && (
+          <Card
+            className={
+              selectedReference ? "growth-standards-details" : undefined
+            }
+            title={
+              selectedReference ? (
+                <span dir="auto">{label(selectedReference)}</span>
+              ) : ar ? (
+                "تفاصيل المرجع"
+              ) : (
+                "Reference Details"
+              )
+            }
+            aside={
+              officialId && canAdd && writable ? (
                 <button
                   type="button"
                   disabled={blocked}
-                  onClick={() => addReference(cloneGrowthReference(selectedId))}
+                  onClick={() => addReference(cloneGrowthReference(officialId))}
                 >
                   <Copy size={16} />
                   {ar ? "نسخ كمرجع خاص" : "Copy as Custom Reference"}
                 </button>
-              )}
-              {custom &&
+              ) : custom &&
                 (originalReference ? canDelete : canAdd) &&
-                writable && (
-                  <button
-                    data-action="delete"
-                    type="button"
-                    disabled={!canChange}
-                    onClick={() => {
-                      if (draft.defaultReference === custom.id) {
-                        setError(
-                          ar
-                            ? "اختر مرجعًا افتراضيًا آخر قبل حذف هذا المرجع."
-                            : "Choose another default reference before deleting this reference.",
-                        );
-                        return;
-                      }
-                      setDraft({
-                        ...draft,
-                        references: draft.references.filter(
-                          (r) => r.id !== custom.id,
-                        ),
-                      });
-                      setSelectedId("who");
-                      setSelectedTableId("");
-                    }}
-                  >
-                    <Trash2 size={16} />
-                    {ar ? "حذف المرجع" : "Delete Reference"}
-                  </button>
-                )}
-            </div>
-            {official && (
+                writable ? (
+                <button
+                  data-action="delete"
+                  type="button"
+                  disabled={!canChange}
+                  onClick={() => {
+                    if (draft.defaultReference === custom.id) {
+                      setError(
+                        ar
+                          ? "اختر مرجعًا افتراضيًا آخر قبل حذف هذا المرجع."
+                          : "Choose another default reference before deleting this reference.",
+                      );
+                      return;
+                    }
+                    setDraft({
+                      ...draft,
+                      references: draft.references.filter(
+                        (r) => r.id !== custom.id,
+                      ),
+                    });
+                    selectReference();
+                  }}
+                >
+                  <Trash2 size={16} />
+                  {ar ? "حذف المرجع" : "Delete Reference"}
+                </button>
+              ) : undefined
+            }
+          >
+            {!selectedReference && (
+              <AdministrationSelectionPrompt
+                icon={ChartLine}
+                title={ar ? "اختر مرجعًا من القائمة" : "Select a Reference"}
+              >
+                {ar
+                  ? "تظهر تفاصيل المرجع وجداوله هنا."
+                  : "Its details and growth tables will appear here."}
+              </AdministrationSelectionPrompt>
+            )}
+            {officialId && (
               <p className="muted">
                 {ar
                   ? "المصدر الرسمي محفوظ للعرض. أنشئ نسخة خاصة لتعديل القيم."
                   : "The official source is preserved for viewing. Make a custom copy to edit its values."}{" "}
                 <a
                   href={
-                    selectedId === "who"
+                    officialId === "who"
                       ? "https://www.who.int/tools/child-growth-standards"
                       : "https://www.cdc.gov/growthcharts/cdc-data-files.htm"
                   }
@@ -563,66 +649,68 @@ export function GrowthStandardsSettings({
                 </label>
               </>
             )}
-            <AdministrationToolbar className="growth-standards-table-select">
-              <label className="field">
-                <span>{ar ? "الجدول" : "Table"}</span>
-                <select
-                  value={table?.id || ""}
-                  onChange={(e) => setSelectedTableId(e.target.value)}
-                >
-                  {tables.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {tableName(item)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {custom && canAdd && writable && (
-                <button
-                  type="button"
-                  disabled={!canChange}
-                  onClick={() => {
-                    const added: GrowthCustomTable = {
-                      id: crypto.randomUUID(),
-                      metric: "weight",
-                      sex: "male",
-                      posture: "",
-                      rows: [emptyGrowthRow(), emptyGrowthRow()],
-                    };
-                    updateReference({
-                      ...custom,
-                      tables: [...custom.tables, added],
-                    });
-                    setSelectedTableId(added.id);
-                  }}
-                >
-                  <Plus size={16} />
-                  {ar ? "إضافة جدول" : "Add Table"}
-                </button>
-              )}
-              {custom &&
-                table &&
-                (originalTable ? canDelete : canAdd) &&
-                writable && (
+            {selectedReference && (
+              <AdministrationToolbar className="growth-standards-table-select">
+                <label className="field">
+                  <span>{ar ? "الجدول" : "Table"}</span>
+                  <select
+                    value={table?.id || ""}
+                    onChange={(e) => setSelectedTableId(e.target.value)}
+                  >
+                    {tables.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {tableName(item)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {custom && canAdd && writable && (
                   <button
-                    data-action="delete"
                     type="button"
                     disabled={!canChange}
                     onClick={() => {
+                      const added: GrowthCustomTable = {
+                        id: crypto.randomUUID(),
+                        metric: "weight",
+                        sex: "male",
+                        posture: "",
+                        rows: [emptyGrowthRow(), emptyGrowthRow()],
+                      };
                       updateReference({
                         ...custom,
-                        tables: custom.tables.filter(
-                          (item) => item.id !== table.id,
-                        ),
+                        tables: [...custom.tables, added],
                       });
-                      setSelectedTableId("");
+                      setSelectedTableId(added.id);
                     }}
                   >
-                    <Trash2 size={16} />
-                    {ar ? "حذف الجدول" : "Delete Table"}
+                    <Plus size={16} />
+                    {ar ? "إضافة جدول" : "Add Table"}
                   </button>
                 )}
-            </AdministrationToolbar>
+                {custom &&
+                  table &&
+                  (originalTable ? canDelete : canAdd) &&
+                  writable && (
+                    <button
+                      data-action="delete"
+                      type="button"
+                      disabled={!canChange}
+                      onClick={() => {
+                        updateReference({
+                          ...custom,
+                          tables: custom.tables.filter(
+                            (item) => item.id !== table.id,
+                          ),
+                        });
+                        setSelectedTableId("");
+                      }}
+                    >
+                      <Trash2 size={16} />
+                      {ar ? "حذف الجدول" : "Delete Table"}
+                    </button>
+                  )}
+              </AdministrationToolbar>
+            )}
             {table && (
               <>
                 {officialDefinition && (
@@ -681,7 +769,7 @@ export function GrowthStandardsSettings({
                 />
               </details>
             )}
-          </section>
+          </Card>
         </AdministrationEditorLayout>
         {(displayError || uncertain) && (
           <div
@@ -701,15 +789,14 @@ export function GrowthStandardsSettings({
           </div>
         )}
         <div className="form-actions admin-form-actions growth-standards-actions">
-          {edit.saved && edit.locked && formActionControls}
-          {maySave && !edit.closed && edit.locked && (
+          {maySave && edit.locked && (
             <FormEditButton
               lang={lang}
               disabled={blocked || !(canEdit || canAdd || canDelete)}
               onClick={edit.begin}
             />
           )}
-          {maySave && !edit.closed && editing && (
+          {maySave && editing && (
             <>
               <ActionButton
                 action="save"

@@ -201,6 +201,60 @@ test("doctor sees the administrator's tab order, names and custom tab", async ({
 });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} tab list opens details from a filtered row`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 1440 : 320, height: 950 });
+    const { writes } = await examinationSettingsFixture(
+      page,
+      lang,
+      "/staff/admin/clinical-tabs",
+      { clinicalTabs: layout },
+    );
+    const card = page.locator(".clinical-tabs-settings");
+    const nameInput = card.getByLabel(
+      ar ? "اسم التابة بالإنجليزية" : "English Tab Name",
+    );
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await expect(nameInput).toHaveCount(0);
+    const table = card.locator(".clinical-tabs-list").getByRole("table");
+    const rows = table.locator("tbody tr");
+    const search = card.getByRole("searchbox");
+    const status = card.getByRole("combobox", {
+      name: ar ? "الحالة" : "Status",
+    });
+    await expect(rows).toHaveCount(10);
+    await search.fill(ar ? "Final diagnosis" : "التشخيص");
+    await search.press("Enter");
+    await expect(rows).toHaveCount(1);
+    await rows.first().getByRole("cell").last().click();
+    await expect(nameInput).toHaveValue("Final diagnosis");
+    await expect(nameInput).toBeDisabled();
+    await expect(rows.first().getByRole("button").first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await search.clear();
+    await status.selectOption("false");
+    await expect(rows).toHaveCount(1);
+    await rows
+      .getByRole("button", { name: ar ? "النمو" : "Growth", exact: true })
+      .press("Enter");
+    await expect(
+      card.getByRole("heading", { name: ar ? "النمو" : "Growth", exact: true }),
+    ).toBeVisible();
+    const scroll = card.locator(".clinical-tabs-list .admin-table");
+    expect(
+      await scroll.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(writes).toHaveLength(0);
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} administrator hides, renames and adds examination tabs`, async ({
     page,
   }) => {
@@ -216,12 +270,10 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       card.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
     ).toHaveCount(0);
-    const list = card.locator(".examination-field-list");
+    const list = card.locator(".clinical-tabs-list");
     // Hide Growth.
     await list
-      .locator(".examination-field-card")
-      .filter({ hasText: ar ? "النمو" : "Growth" })
-      .locator(".examination-field-select")
+      .getByRole("button", { name: ar ? "النمو" : "Growth", exact: true })
       .click();
     await card
       .getByRole("checkbox", {
@@ -230,9 +282,7 @@ for (const lang of ["ar", "en"] as const)
       .uncheck();
     // Rename Diagnosis and change its icon.
     await list
-      .locator(".examination-field-card")
-      .filter({ hasText: ar ? "التشخيص" : "Diagnosis" })
-      .locator(".examination-field-select")
+      .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
       .click();
     await card
       .getByLabel(ar ? "اسم التابة بالعربية" : "Arabic Tab Name")
@@ -241,9 +291,15 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("radio", { name: ar ? "المخ" : "Brain", exact: true })
       .click();
     // Add a custom tab, make it default and move it first.
+    const status = card.getByRole("combobox", {
+      name: ar ? "الحالة" : "Status",
+    });
+    await status.selectOption("false");
     await card
       .getByRole("button", { name: ar ? "إضافة تابة" : "Add Tab", exact: true })
       .click();
+    await expect(status).toHaveValue("");
+    await expect(list.locator("tbody tr")).toHaveCount(1);
     await card
       .getByLabel(ar ? "اسم التابة بالعربية" : "Arabic Tab Name")
       .fill("الجلدية");
@@ -263,12 +319,14 @@ for (const lang of ["ar", "en"] as const)
           : "Default tab when a patient opens",
       })
       .check();
-    for (let i = 0; i < 10; i++)
-      await list
-        .locator(".examination-field-card")
-        .filter({ hasText: ar ? "الجلدية" : "Skin" })
-        .getByRole("button", { name: /لأعلى|Move Up/ })
-        .click();
+    const moveUp = list.getByRole("button", {
+      name: ar ? "لأعلى: الجلدية" : "Move Up: Skin",
+      exact: true,
+    });
+    await moveUp.click();
+    // Moving a selected tab across the page boundary keeps its row in view.
+    await expect(list.locator("tbody tr")).toHaveCount(10);
+    for (let i = 0; i < 9; i++) await moveUp.click();
     await expect(card.locator(".clinical-tabs-preview > span")).toHaveCount(10);
     await card
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -307,7 +365,9 @@ for (const width of [390, 1440])
     await examinationSettingsFixture(page, "ar", "/staff/admin/clinical-tabs", {
       clinicalTabs: layout,
     });
-    await expect(page.locator(".clinical-tabs-settings")).toBeVisible();
+    const card = page.locator(".clinical-tabs-settings");
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.getByRole("button", { name: "الجلدية", exact: true }).click();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

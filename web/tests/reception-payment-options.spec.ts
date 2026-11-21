@@ -12,7 +12,7 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {RegistrationDialog} from './src/registration-dialog';
 import {AppContext} from './src/ui';
-import {ApplicationAccessProvider} from './src/application-access';
+
 import {PaymentMethodsProvider} from './src/payment-methods';
 import {dictionary} from './src/i18n';
 const drafts={current:{}};
@@ -25,13 +25,13 @@ function Fixture(){
   const context={lang,t:k=>dictionary[lang][k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:()=>{}};
   window.seedUnknownGender=()=>{drafts.current['registration:patient-only:create']={key:'registration:patient-only:create',context:{},completedStages:[],versions:{},attempts:{},sections:{patient:{name:'Synthetic new child',dob:'2023-02-15',phone:'01000000002',gender:'unknown'}}}};
   window.seedLateReason=()=>{drafts.current['registration:patient:child-a']={key:'registration:patient:child-a',context:{patientId:patient.id,patientName:patient.name},completedStages:[],versions:{},attempts:{},sections:{arrival:{lateArrivalReason:'Stale reason from the former form'}}}};
-  return <AppContext.Provider value={context}><ApplicationAccessProvider><PaymentMethodsProvider>
+  return <AppContext.Provider value={context}><PaymentMethodsProvider>
     <button onClick={()=>{setNewPatient(false);setMode('arrival');setOpen(true)}}>Open arrival</button>
     <button onClick={()=>{setNewPatient(false);setMode('booking');setOpen(true)}}>Open booking</button>
     <button onClick={()=>{setNewPatient(true);setMode('arrival');setOpen(true)}}>Open patient registration</button>
     <output aria-label="Saved context">{saved?JSON.stringify(saved):''}</output>
     {open&&<RegistrationDialog clinic={clinic} patient={newPatient?undefined:patient} newPatient={newPatient} patientOnly={newPatient} initialMode={mode} onClose={()=>setOpen(false)} onSaved={value=>{setSaved(value);setOpen(false)}}/>}
-  </PaymentMethodsProvider></ApplicationAccessProvider></AppContext.Provider>
+  </PaymentMethodsProvider></AppContext.Provider>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),

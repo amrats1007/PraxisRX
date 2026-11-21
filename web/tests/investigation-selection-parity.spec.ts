@@ -11,13 +11,13 @@ const script = buildSync({
       import {createRoot} from 'react-dom/client';
       import {TestRequestForm} from './src/clinical-investigations';
       import {AppContext} from './src/ui';
-      import {ApplicationAccessProvider,ApplicationScope} from './src/application-access';
+      import {ApplicationScope} from './src/application-access';
       import {dictionary} from './src/i18n';
       const lang=document.documentElement.lang;
       const actor={id:'doctor',portal:'staff',permissions:['clinical.create']};
       createRoot(document.getElementById('root')).render(
         <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:()=>{},changed:()=>{}}}>
-          <ApplicationAccessProvider><ApplicationScope id="clinical"><TestRequestForm patientId="patient" visitId="visit"/></ApplicationScope></ApplicationAccessProvider>
+          <ApplicationScope id="clinical"><TestRequestForm patientId="patient" visitId="visit"/></ApplicationScope>
         </AppContext.Provider>
       );
     `,

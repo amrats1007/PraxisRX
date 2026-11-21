@@ -41,16 +41,8 @@ func (s *Service) registerManagedAccess(m *http.ServeMux) {
 	m.Handle("DELETE /api/v1/staff/access-roles/{id}", s.Middleware("users.manage", s.deleteAccessRole))
 }
 func validateLevels(levels map[string]int) error {
-	known := map[string]bool{}
-	readOnly := map[string]bool{}
-	for _, app := range core.ApplicationCatalog() {
-		known[app.ID] = true
-		readOnly[app.ID] = app.ReadOnly
-	}
-	for id, level := range levels {
-		if !known[id] || level < 0 || level > 5 || readOnly[id] && level > 1 {
-			return core.E("invalid_input", 400)
-		}
+	if err := core.ValidateApplicationLevels(levels); err != nil {
+		return core.E("invalid_input", 400)
 	}
 	return nil
 }
@@ -61,7 +53,10 @@ func canDelegate(a core.Actor, levels map[string]int) error {
 			if a.ApplicationLevels == nil {
 				first = 1
 			}
-			for capability := first; capability <= level; capability++ {
+			for _, capability := range [...]int{1, 2, 3, 5} {
+				if capability < first || capability > level {
+					continue
+				}
 				if err := core.RequireApplicationLevel(a, id, capability); err != nil {
 					return core.WithDetails(core.E("delegation_forbidden", 403), map[string]any{"applicationId": id, "requestedLevel": level, "missingLevel": capability})
 				}
@@ -131,7 +126,7 @@ func accessDominates(a, target core.Actor) bool {
 		// one selected application projects the same route permission.
 		if a.ApplicationLevels != nil {
 			for _, app := range core.ApplicationCatalog() {
-				for level := 1; level <= 5; level++ {
+				for _, level := range [...]int{1, 2, 3, 5} {
 					if core.RequireApplicationLevel(target, app.ID, level) == nil && core.RequireApplicationLevel(a, app.ID, level) != nil {
 						return false
 					}
@@ -238,15 +233,7 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		// their mutations. The current page's projected actor cannot describe
 		// authority over the target's other independently configured scopes.
 		row["canManage"] = accessDominates(a, target)
-		app := accountApplication(row["portal"].(string), row["workspaceRole"].(string))
-		if core.RequireApplicationLevel(a, app, 1) == nil {
-			lock, e := core.ReadDataLock(r.Context(), tx, a, core.DataResource{ApplicationID: app, Type: "user", ID: row["id"].(string)})
-			if e != nil {
-				core.Fail(w, r, e)
-				return
-			}
-			row["lock"] = lock
-		}
+
 	}
 	visible := []map[string]any{}
 	for _, row := range result {

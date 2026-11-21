@@ -123,14 +123,8 @@ func (s *Service) accessRoles(w http.ResponseWriter, r *http.Request) {
 				visible = append(visible, account)
 			}
 		}
-		lock, e := core.ReadDataLock(r.Context(), s.e.DB, a, core.DataResource{ApplicationID: "roles", Type: "role", ID: id})
-		if e != nil {
-			core.Fail(w, r, e)
-			return
-		}
 		role["levels"] = levels
 		role["assignedAccounts"] = visible
-		role["lock"] = lock
 	}
 	core.Reply(w, 200, out)
 }
@@ -250,13 +244,6 @@ func (s *Service) saveAccessRole(w http.ResponseWriter, r *http.Request) {
 			}
 			if !accessDominates(a, core.Actor{ApplicationLevels: old.Levels}) {
 				return nil, core.E("forbidden", 403)
-			}
-			lock, err := core.ReadDataLock(r.Context(), tx, a, core.DataResource{ApplicationID: accountApplication(target.Portal, target.WorkspaceRole), Type: "user", ID: account.ID})
-			if err != nil {
-				return nil, err
-			}
-			if lock.Closed {
-				return nil, core.WithDetails(core.E("data_closed", 423), map[string]any{"lockedAccounts": []roleAccount{account}})
 			}
 			if _, err = tx.Exec("UPDATE account_application_access SET version=version+1 WHERE user_id=?", account.ID); err != nil {
 				return nil, err

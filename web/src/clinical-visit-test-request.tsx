@@ -7,7 +7,6 @@ import {
   ApplicationScope,
   useApplicationOperation,
 } from "./application-access";
-import { useFormRecordState } from "./form-record-state";
 import { investigationCategoryLabel } from "./investigation-categories";
 import { InvestigationPicker } from "./investigation-picker";
 import { Card, CommandForm, Field, useApp } from "./ui";
@@ -27,8 +26,7 @@ export function ClinicalVisitTestRequest({
   const ar = lang === "ar";
   const editAllowed = useApplicationOperation("clinical.write", "clinical");
   const deleteAllowed = useApplicationOperation("clinical.delete", "clinical");
-  const record = useFormRecordState();
-  const mutable = order.status === "ordered" && !record?.closed;
+  const mutable = order.status === "ordered";
   const [action, setAction] = useState<{
     kind: "edit";
     source: Row;

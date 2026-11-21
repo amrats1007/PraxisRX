@@ -11,7 +11,6 @@
   display: grid;
   gap: 1.1rem;
 }
-.growth-standards-reference-heading,
 .growth-standards-table-select,
 .growth-standards-actions,
 .growth-standards-table-footer,
@@ -27,43 +26,24 @@
 }
 
 .growth-standards-reference-list {
-  display: grid;
-  gap: 0.45rem;
+  --admin-list-status-width: 112px;
 }
-.growth-standards-reference-list button {
-  display: grid;
-  gap: 0.25rem;
-  text-align: start;
-  justify-content: stretch;
-  width: 100%;
-  min-width: 0;
-  padding: 0.7rem 0.8rem;
-  overflow-wrap: anywhere;
+.growth-standards-reference-list th {
+  white-space: normal;
 }
-.growth-standards-reference-list button.primary {
-  display: flex;
+.growth-standards-add-reference {
+  inline-size: 100%;
   justify-content: center;
-  align-items: center;
-}
-.growth-standards-reference-list button[aria-pressed="true"] {
-  border-color: var(--teal);
-  background: var(--bg);
-}
-.growth-standards-reference-list small {
-  color: var(--muted);
-  font-weight: 400;
 }
 .growth-standards-details {
   display: grid;
   gap: 1rem;
   min-width: 0;
 }
-.growth-standards-reference-heading h3 {
-  margin: 0;
-  flex: 1;
+.growth-standards-details > .card-title h2 {
   overflow-wrap: anywhere;
 }
-.growth-standards-reference-heading + p {
+.growth-standards-details > .card-title + p {
   margin: 0;
 }
 .growth-standards-enabled {
@@ -146,13 +126,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .growth-standards-reference-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .growth-standards-reference-list > .primary {
-    grid-column: 1 / -1;
-  }
   .growth-standards-table-select .field {
-    min-width: 100%;
+    flex-basis: 100%;
+    min-width: 0;
   }
 }

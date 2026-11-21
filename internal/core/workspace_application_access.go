@@ -116,7 +116,7 @@ func ValidateApplicationScopes(scopes map[string]map[string]int) error {
 		single := -1
 		for id, level := range levels {
 			// One level covers the whole application; resources cannot differ.
-			if !known[scope][id] || level < 0 || level > 5 || (single >= 0 && level != single) {
+			if !known[scope][id] || !validApplicationLevel(level) || (single >= 0 && level != single) {
 				return WithDetails(E("invalid_application_level", 400), map[string]any{"applicationId": id, "applicationScope": scope})
 			}
 			single = level
@@ -151,7 +151,7 @@ func readSystemRoleApplicationScopes(ctx context.Context, q AccessQueryer, role 
 			return err
 		}
 		hasStoredScopes = true
-		if !known[scope][id] || level < 0 || level > 5 {
+		if !known[scope][id] || !validApplicationLevel(level) {
 			continue // Inert historical scope rows cannot restore retired apps.
 		}
 		if stored[scope] == nil {

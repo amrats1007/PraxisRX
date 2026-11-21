@@ -11,18 +11,18 @@ const script = build({
 import{RecordComposer}from'./src/clinical';import{ProfileForm}from'./src/clinical-history';
 import{RegistrationDialog}from'./src/registration-dialog';
 import{DraftRecovery}from'./src/draft-recovery';import{AppContext}from'./src/ui';
-import{ApplicationAccessProvider}from'./src/application-access';import{dictionary}from'./src/i18n';
+import{dictionary}from'./src/i18n';
 import{setCSRF,setLanguage}from'./src/api';import{storedDrafts}from'./src/draft-recovery-store';
 const clinical={current:{}},reception={current:{}};const actor={id:'owner',portal:'staff',permissions:['*']};
 const context={actor,lang:'en',t:k=>dictionary.en[k]||k,activeWorkspaceRole:'doctor',online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:clinical,receptionDrafts:reception,notify:()=>{},changed:()=>{}};
 setCSRF('test');setLanguage('en');Object.assign(window,{clinical,reception,storedDrafts});
 const kind=document.body.dataset.kind;
-createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}><ApplicationAccessProvider>
+createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}>
 <DraftRecovery actor={actor} lang="en" clinical={clinical} reception={reception} notify={()=>{}}/>
 {kind==='profile'?<ProfileForm patientId="patient" profile={{allergyAssessment:'unknown',conditionAssessment:'unknown'}} definitions={[]} settingsVersion={1} onReloadSettings={()=>{}}/>
 :kind==='arrival'?<RegistrationDialog clinic={{visitTypes:[{id:'exam',nameEn:'Examination',enabled:true,priceMinor:2500}],vitalFields:[]}} appointment={{id:'appointment',patientId:'patient',patientName:'Synthetic child',patientNumber:1,version:3,visitType:'exam',priority:'normal',status:'booked',startAt:'2030-01-14T10:00:00Z',source:'staff',paymentMode:'cash',doctorNote:'Already saved note'}} initialMode="arrival" onClose={()=>{}} onSaved={()=>{}}/>
 :<RecordComposer patientId="patient" visitId="visit" kind="followup" followupVisitTypes={[{id:'followup',nameEn:'Follow-up',enabled:true,doctorFollowup:true}]} source={{id:'followup-record',version:2,body:{type:'followup',timeframe:'Next week',notes:'Already saved'}}}/>}
-</ApplicationAccessProvider></AppContext.Provider>);`,
+</AppContext.Provider>);`,
   },
   plugins: [
     {

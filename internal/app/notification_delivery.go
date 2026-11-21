@@ -45,7 +45,7 @@ func (a *App) scopedUnreadCount(ctx context.Context, user core.Actor) (int, erro
 	if user.Portal != "staff" || user.ApplicationLevels == nil {
 		return 0, nil
 	}
-	query := `SELECT application_scopes,COUNT(*) FROM notification_unread WHERE user_id=? AND NOT (` + notifications.UnscopedUnreadPredicate + `) GROUP BY application_scopes`
+	query := `SELECT application_scopes,COUNT(*) FROM notification_unread WHERE user_id=? AND event_action NOT IN ('data.close','data.open','application.close','application.open') AND NOT (` + notifications.UnscopedUnreadPredicate + `) GROUP BY application_scopes`
 	rows, err := a.Engine.DB.QueryContext(ctx, query, user.ID)
 	if err != nil {
 		return 0, err

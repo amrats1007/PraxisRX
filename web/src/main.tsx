@@ -65,11 +65,7 @@ import {
 } from "./api";
 import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useApp, useResource } from "./ui";
-import {
-  ApplicationAccessProvider,
-  ApplicationBoundary,
-  ApplicationScope,
-} from "./application-access";
+import { ApplicationBoundary, ApplicationScope } from "./application-access";
 import { Login, PasswordChange, PolicyAcknowledgement } from "./auth";
 import {
   PageHeading,
@@ -1233,7 +1229,7 @@ function App() {
       {bootstrapped && <DataLoadingIndicator />}
       <RegistrationSourcesProvider>
         <PaymentMethodsProvider>
-          <ApplicationAccessProvider>
+          <>
             {!bootstrapped ? null : !actor ? (
               <>
                 {header}
@@ -1539,7 +1535,7 @@ function App() {
                 onClose={() => setToast(null)}
               />
             )}
-          </ApplicationAccessProvider>
+          </>
         </PaymentMethodsProvider>
       </RegistrationSourcesProvider>
     </AppContext.Provider>

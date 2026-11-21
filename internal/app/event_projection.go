@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -33,14 +32,6 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 	if event.Action == "holiday.calendar.changed" {
 		event.Resource = "availability"
 		return event, user.Portal == "guardian" || (user.Portal == "staff" && core.CanAny(user, core.ReadPermissionEntry(core.HolidayAvailabilityPermissions))), nil
-	}
-	if event.Action == "data.close" || event.Action == "data.open" {
-		var target core.DataResource
-		if json.Unmarshal([]byte(event.Resource), &target) != nil || user.Portal != "staff" || core.RequireApplicationLevel(user, target.ApplicationID, 1) != nil {
-			return event, false, nil
-		}
-		event.Resource = "data:" + target.ApplicationID
-		return event, true, nil
 	}
 	if event.Action == "workday_rollover" {
 		event.Resource = "workday"

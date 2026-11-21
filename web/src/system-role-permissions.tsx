@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import type { Actor } from "./api";
-import type { ApplicationDefinition } from "./application-levels";
+import { accessLevelLabel, type ApplicationDefinition } from "./application-levels";
 import {
   applicationScopeLevel,
   systemRolePermissionGroups,
@@ -244,9 +244,6 @@ function PermissionRows({
   const { actor, lang } = useApp();
   const previousLevels = useRef<Record<string, number>>({});
   const ar = lang === "ar";
-  const labels = ar
-    ? ["الاطلاع فقط", "إدخال", "تعديل", "فتح", "حذف"]
-    : ["Read Only", "Create", "Edit", "Reopen", "Delete"];
   return (
     <div className="system-role-permission-rows">
       {applications.map((app) => {
@@ -297,13 +294,13 @@ function PermissionRows({
                     {ar ? "اختر الصلاحية" : "Choose Permission"}
                   </option>
                 )}
-                {labels.map((label, index) => (
+                {[1, 2, 3, 5].map((level) => (
                   <option
-                    key={index + 1}
-                    value={index + 1}
-                    disabled={index + 1 > limit}
+                    key={level}
+                    value={level}
+                    disabled={level > limit}
                   >
-                    {label}
+                    {accessLevelLabel(level, ar)}
                   </option>
                 ))}
               </select>

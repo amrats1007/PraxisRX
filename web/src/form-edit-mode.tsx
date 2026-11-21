@@ -3,7 +3,6 @@ import { ActionButton } from "./action-button";
 import {
   useApplicationMutation,
   useApplicationMinimum,
-  useApplicationAccess,
 } from "./application-access";
 import { useFormRecordState } from "./form-record-state";
 
@@ -15,26 +14,22 @@ export function useFormEditMode(
   recordScope = true,
 ) {
   const applicationWritable = useApplicationMutation(applicationId);
-  const application = useApplicationAccess(applicationId);
   const record = useFormRecordState();
   if (recordScope) required = record?.saved ?? required;
-  const closed = !!record?.closed || !!application.state?.closed;
   const [state, setState] = useState({ scope, editing: false });
   if (
     state.scope !== scope ||
-    (state.editing && (!applicationWritable || closed))
+    (state.editing && !applicationWritable)
   )
     setState({ scope, editing: false });
   return {
     saved: required,
-    closed,
     locked:
-      closed ||
       !applicationWritable ||
       (required && (state.scope !== scope || !state.editing)),
     editing: required && state.scope === scope && state.editing,
     begin: () => {
-      if (applicationWritable && !closed) setState({ scope, editing: true });
+      if (applicationWritable) setState({ scope, editing: true });
     },
     end: () => setState({ scope, editing: false }),
   };
@@ -54,9 +49,6 @@ export function FormEditButton({
   minimumLevel?: number;
 }) {
   const applicationWritable = useApplicationMinimum(minimumLevel);
-  const application = useApplicationAccess();
-  const record = useFormRecordState();
-  if (record?.closed || application.state?.closed) return null;
   return (
     <ActionButton
       action="edit"

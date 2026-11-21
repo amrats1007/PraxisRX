@@ -18,9 +18,7 @@ import {
   useApplicationMutation,
   useApplicationOperation,
 } from "./application-access";
-import { DataLockControl, useDataLock } from "./data-lock";
 import { fieldPlaceholder } from "./field-placeholder";
-import { FormActionControls } from "./form-action-controls";
 import {
   investigationCategories,
   investigationCategoryLabel,
@@ -132,20 +130,9 @@ export function InvestigationSettings({
     filters.status !== "all"
   );
   const selectionDisabled = busy || !!draft || !!deleteTarget;
-  const lock = useDataLock(
-    selected && !draft?.isNew
-      ? {
-          applicationId: "investigations",
-          resourceType: "setting-item",
-          resourceId: "clinicalMasterData",
-          itemKey: `investigations/${encodeURIComponent(selected.id)}`,
-        }
-      : null,
-  );
   const stale = conflict || incomingVersion > snapshot.version;
   const blocked =
     busy || !online || !writable || refreshing || !!readError || stale;
-  const itemBlocked = blocked || !lock.writable;
   const mayChange = draft?.isNew ? canAdd : canEdit;
   const categories = investigationCategories(
     {
@@ -285,7 +272,7 @@ export function InvestigationSettings({
     if (
       !draft ||
       !mayChange ||
-      itemBlocked ||
+      blocked ||
       submitting.current ||
       (draft.newCategories.length && !canAdd)
     )
@@ -305,7 +292,7 @@ export function InvestigationSettings({
     if (
       !deleteTarget ||
       !canDelete ||
-      itemBlocked ||
+      blocked ||
       draft ||
       submitting.current
     )
@@ -317,7 +304,7 @@ export function InvestigationSettings({
   }
   function addCategory(event: FormEvent) {
     event.preventDefault();
-    if (!draft || !canAdd || itemBlocked || !mayChange) return;
+    if (!draft || !canAdd || blocked || !mayChange) return;
     const value = categoryName.trim();
     if (!value || new TextEncoder().encode(value).length > 200) {
       setCategoryError(
@@ -584,7 +571,7 @@ export function InvestigationSettings({
             >
               <fieldset
                 className="investigation-fields"
-                disabled={!draft || itemBlocked || !mayChange}
+                disabled={!draft || blocked || !mayChange}
               >
                 <div className="investigation-field-grid">
                   {nameField(
@@ -688,7 +675,7 @@ export function InvestigationSettings({
                       action="save"
                       type="submit"
                       disabled={
-                        itemBlocked ||
+                        blocked ||
                         !mayChange ||
                         (!!draft.newCategories.length && !canAdd)
                       }
@@ -712,9 +699,9 @@ export function InvestigationSettings({
                       key="edit"
                       action="edit"
                       type="button"
-                      disabled={!canEdit || itemBlocked}
+                      disabled={!canEdit || blocked}
                       onClick={() => {
-                        if (selected && canEdit && !itemBlocked) {
+                        if (selected && canEdit && !blocked) {
                           returnSelection.current = selectedId;
                           setDraft(investigationDraft(selected));
                           setError("");
@@ -727,17 +714,11 @@ export function InvestigationSettings({
                       <ActionButton
                         action="delete"
                         type="button"
-                        disabled={itemBlocked}
+                        disabled={blocked}
                         onClick={() => setDeleteTarget(selected || null)}
                       >
                         {ar ? "حذف" : "Delete"}
                       </ActionButton>
-                    )}
-                    {lock.state?.closed && (
-                      <DataLockControl
-                        lock={lock}
-                        scopeLabel={selected ? name(selected) : undefined}
-                      />
                     )}
                   </>
                 )}
@@ -757,7 +738,6 @@ export function InvestigationSettings({
         )}
       </AdministrationEditorLayout>
       <div className="investigation-setting-controls">
-        <FormActionControls editing={!!draft} saved={snapshot.version > 0} />
       </div>
       {categoryOpen && (
         <Modal
@@ -801,7 +781,7 @@ export function InvestigationSettings({
               <ActionButton
                 action="confirm"
                 type="submit"
-                disabled={!canAdd || itemBlocked}
+                disabled={!canAdd || blocked}
               >
                 {ar ? "إضافة" : "Add"}
               </ActionButton>
@@ -841,7 +821,7 @@ export function InvestigationSettings({
             <ActionButton
               action="delete"
               type="button"
-              disabled={itemBlocked || !canDelete}
+              disabled={blocked || !canDelete}
               busy={busy}
               onClick={remove}
             >

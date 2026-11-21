@@ -13,7 +13,6 @@ import {
   administrationApplicationAllowed,
 } from "./administration-model";
 import { useApplicationOperation } from "./application-access";
-import { DataLockControl, useDataLock } from "./data-lock";
 import { emptyDataText, loadingDataText } from "./i18n";
 import { previewNotificationSound } from "./notification-presentation";
 import {
@@ -202,18 +201,9 @@ function NotificationSettingsEditor({
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot.policy);
   const mayEdit = useApplicationOperation("settings.manage", "notifications");
-  const lock = useDataLock(
-    snapshot.version > 0
-      ? {
-          applicationId: "notifications",
-          resourceType: "setting",
-          resourceId: "notifications",
-        }
-      : null,
-  );
   const stale = conflict || incoming.version > snapshot.version;
   const blocked =
-    !mayEdit || !lock.writable || refreshing || !!readError || stale;
+    !mayEdit || refreshing || !!readError || stale;
   useEffect(() => {
     if (incoming.version <= snapshot.version) return;
     if (!dirty && !conflict) {
@@ -340,13 +330,6 @@ function NotificationSettingsEditor({
           </button>
         </div>
       )}
-      {lock.state?.closed && (
-        <p className="callout" role="status">
-          {ar
-            ? "بيانات الإشعارات مغلقة للكتابة."
-            : "Notification settings are closed for editing."}
-        </p>
-      )}
       <nav
         className="notification-settings-tabs"
         role="tablist"
@@ -401,12 +384,8 @@ function NotificationSettingsEditor({
       >
         <CommandForm
           editFirst={snapshot.version > 0}
-          recordClosed={lock.state?.closed}
           reset={false}
           editKey={`notifications:${snapshot.version}:${accessRevision}:${editEpoch}`}
-          actionControls={
-            snapshot.version > 0 && <DataLockControl lock={lock} />
-          }
           disabled={blocked}
           onCancel={() => {
             setDraft(structuredClone(snapshot.policy));

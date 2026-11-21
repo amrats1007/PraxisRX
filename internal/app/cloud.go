@@ -90,13 +90,6 @@ func (a *App) uploadCloud(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("idempotency_required", 400))
 		return
 	}
-	ctx, release, err := a.Engine.BeginApplicationWork(r.Context(), "backups-cloud")
-	if err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	defer release()
-	r = r.WithContext(ctx)
 	client, err := a.cloud(r.Context())
 	if err != nil {
 		core.Fail(w, r, err)

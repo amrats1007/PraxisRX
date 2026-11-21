@@ -17,7 +17,6 @@ func init() {
 		{[]string{"role_in_use"}, "غيّر أدوار الحسابات المرتبطة أو افصلها عن الدور قبل حذفه", "Reassign or detach the linked accounts before deleting this role"},
 		{[]string{"protected_system_role"}, "لا يمكن تنفيذ هذا الإجراء على دور النظام المحمي", "This action is not allowed for a protected system role"},
 		{[]string{"role_name_exists"}, "يوجد دور آخر بهذا الاسم؛ اختر اسمًا مختلفًا", "Another role already has this name. Choose a different name"},
-		{[]string{"application_close_retired"}, "استخدم إغلاق السجل أو البند المطلوب من داخل التطبيق", "Close the selected saved record or item inside the application"},
 		{[]string{"invalid_data_resource"}, "حدد سجلًا أو بندًا محفوظًا داخل التطبيق المسموح", "Select a saved record or item in an authorized application"},
 		{[]string{"paper_image_invalid", "paper_image_size"}, "اختر صورة PNG أو JPEG صالحة حتى 8 ميجابايت و16 مليون بكسل", "Use a valid PNG or JPEG image up to 8 MB and 16 million pixels"},
 		{[]string{"diagnosis_unavailable"}, "اختر تشخيصاً مفعلاً من قائمة التشخيصات في إعدادات النظام", "Select an enabled diagnosis from the system settings catalog"},

@@ -14,7 +14,6 @@ import { createPortal } from "react-dom";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
-import { FormEditingContext } from "./form-record-state";
 import Modal from "./modal";
 import {
   ApplicationScope,
@@ -84,7 +83,6 @@ export function PreparationForm({
   retryAction,
   beforeSubmit,
   actionControls,
-  recordClosed = false,
   onCancel,
   cancelCreate = false,
 }: {
@@ -124,7 +122,6 @@ export function PreparationForm({
   retryAction?: { label: ReactNode; className?: string };
   beforeSubmit?: () => Promise<unknown>;
   actionControls?: ReactNode;
-  recordClosed?: boolean;
   onCancel?: () => void;
   cancelCreate?: boolean;
 }) {
@@ -141,7 +138,6 @@ export function PreparationForm({
       draftKey,
       section,
       version,
-      recordClosed,
     ]),
     applicationId,
   );
@@ -205,7 +201,7 @@ export function PreparationForm({
   const form = useRef<HTMLFormElement>(null);
   const [cancelEpoch, setCancelEpoch] = useState(0);
   const cancelEdit = () => {
-    if (busy || unresolved || recordClosed) return;
+    if (busy || unresolved) return;
     draft.sections[section] = { ...initial };
     delete draft.versions["dirty:" + section];
     setError("");
@@ -216,8 +212,7 @@ export function PreparationForm({
   };
   const cancelAction = (editFirst || cancelCreate) &&
     !edit.locked &&
-    !unresolved &&
-    !recordClosed && (
+    !unresolved && (
       <ActionButton
         action="cancel"
         type="button"
@@ -417,11 +412,9 @@ export function PreparationForm({
               </fieldset>
               {submitTarget && formId ? (
                 createPortal(
-                  <FormEditingContext.Provider
-                    value={!editFirst || !edit.locked}
-                  >
+                  <>
                     {actionControls}
-                    {recordClosed ? null : edit.locked ? (
+                    {edit.locked ? (
                       <FormEditButton
                         lang={lang}
                         className={submitClassName}
@@ -463,16 +456,13 @@ export function PreparationForm({
                       </PreparationSubmitButton>
                     )}
                     {cancelAction}
-                  </FormEditingContext.Provider>,
+                  </>,
                   submitTarget,
                 )
               ) : (
                 <div className="form-actions">
-                  <FormEditingContext.Provider
-                    value={!editFirst || !edit.locked}
-                  >
                     {actionControls}
-                    {recordClosed ? null : edit.locked ? (
+                    {edit.locked ? (
                       <FormEditButton
                         lang={lang}
                         className={submitClassName}
@@ -513,7 +503,7 @@ export function PreparationForm({
                       </PreparationSubmitButton>
                     )}
                     {cancelAction}
-                  </FormEditingContext.Provider>
+
                 </div>
               )}
             </form>

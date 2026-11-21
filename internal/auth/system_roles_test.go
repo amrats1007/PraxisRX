@@ -18,9 +18,6 @@ func TestSystemRoleCatalogAndSharedAuthority(t *testing.T) {
 	if _, err := f.db.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('worker','assistant')"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Exec("INSERT INTO account_application_access(user_id,version) VALUES('worker',1); INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('worker','patients',5)"); err != nil {
-		t.Fatal(err)
-	}
 	before := f.request(worker, "GET", "/api/v1/staff/auth/me", "", "")
 	wantStatus(t, before, 200)
 	if data(t, before)["actor"].(map[string]any)["applicationLevels"].(map[string]any)["patients"] != float64(5) {
@@ -48,13 +45,6 @@ func TestSystemRoleCatalogAndSharedAuthority(t *testing.T) {
 		t.Fatalf("actor %v", actor)
 	}
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/assistant", "same-save-retry", `{"version":1,"levels":{"patients":1}}`), 200)
-	if _, err := f.db.Exec("INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('team','user','worker',1,1)"); err != nil {
-		t.Fatal(err)
-	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/assistant", "same-save-retry", `{"version":1,"levels":{"patients":1}}`), 423)
-	if _, err := f.db.Exec("DELETE FROM data_locks WHERE resource_type='user' AND resource_id='worker'"); err != nil {
-		t.Fatal(err)
-	}
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/assistant", "stale-assistant", `{"version":0,"levels":{}}`), 409)
 	wantStatus(t, f.request(owner, "POST", "/api/v1/staff/users/worker/access", "bypass", `{"accessVersion":0,"applicationAccess":{"version":0,"overrides":{"patients":5}}}`), 403)
 	wantStatus(t, f.request(owner, "POST", "/api/v1/staff/users/worker/access", "stale-profile", `{"accessVersion":1,"name":"Stale"}`), 409)
@@ -114,7 +104,7 @@ func TestUneditedGuardianSystemRolePreservesExistingSessionAuthority(t *testing.
 	assertAuthority()
 }
 
-func TestSystemRoleAtomicLocksAndLastAdministrator(t *testing.T) {
+func TestRejectedAdministratorRoleEditLeavesRolesUnchanged(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("owner", "staff", []string{"*"})
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/admin", "last-admin", `{"version":0,"levels":{"patients":1}}`), 403)
@@ -122,10 +112,6 @@ func TestSystemRoleAtomicLocksAndLastAdministrator(t *testing.T) {
 	if err := f.db.QueryRow("SELECT COUNT(*) FROM system_roles").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("failed save persisted %d: %v", count, err)
 	}
-	if _, err := f.db.Exec("INSERT INTO data_locks(application_id,resource_type,resource_id,closed,version) VALUES('roles','system-role','assistant',1,1)"); err != nil {
-		t.Fatal(err)
-	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/assistant", "locked-role", `{"version":0,"levels":{"patients":1}}`), 423)
 }
 
 func TestGuardianAccountDeactivationBlocksInflightCachedCommand(t *testing.T) {
@@ -167,9 +153,6 @@ func TestSystemRoleAssignmentCannotUseUnchangedLegacyGrantsToElevate(t *testing.
 	f.actor("owner", "staff", []string{"*"})
 	editor := f.actor("editor", "staff", nil)
 	f.actor("target", "staff", nil)
-	if _, err := f.db.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('editor','assistant'),('target','assistant'); INSERT INTO account_application_access(user_id,version) VALUES('editor',1); INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('editor','team',3),('editor','administrators',3),('editor','roles',3)"); err != nil {
-		t.Fatal(err)
-	}
 	wantStatus(t, f.request(editor, "POST", "/api/v1/staff/users/target/access", "payload-bypass", `{"workspaceRole":"admin","permissions":[],"accessVersion":0}`), 403)
 	var role string
 	if err := f.db.QueryRow("SELECT workspace_role FROM staff_workspace_roles WHERE user_id='target'").Scan(&role); err != nil || role != "assistant" {
@@ -219,9 +202,6 @@ func TestRoleAccountMetadataUsesInferredAdministratorScope(t *testing.T) {
 	f := fixture(t)
 	reader := f.actor("reader", "staff", nil)
 	f.actor("legacy-admin", "staff", nil)
-	if _, err := f.db.Exec("INSERT INTO access_roles(id,name_ar,version) VALUES('legacy-role','Legacy',1); INSERT INTO access_role_grants(role_id,application_id,level) VALUES('legacy-role','administrators',3),('legacy-role','roles',3); INSERT INTO account_application_access(user_id,role_id,version) VALUES('legacy-admin','legacy-role',1),('reader',NULL,1); INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('reader','roles',1),('reader','team',1)"); err != nil {
-		t.Fatal(err)
-	}
 	wantStatus(t, f.request(reader, "GET", "/api/v1/staff/users/legacy-admin/application-access", "", ""), 403)
 	for _, path := range []string{"/api/v1/staff/access-roles", "/api/v1/staff/system-roles"} {
 		out := f.request(reader, "GET", path, "", "")

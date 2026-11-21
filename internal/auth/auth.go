@@ -355,7 +355,6 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("PUT /api/v1/guardian/profile/preferences", s.Middleware("", s.saveAccountPreferences))
 	m.Handle("GET /api/v1/guardian/policies", s.Middleware("", s.guardianPolicies))
 	m.Handle("POST /api/v1/guardian/policies/acknowledge", s.Middleware("", s.acknowledgePolicies))
-	s.registerApplicationAccess(m)
 	s.registerManagedAccess(m)
 }
 func (s *Service) setupStatus(w http.ResponseWriter, r *http.Request) {

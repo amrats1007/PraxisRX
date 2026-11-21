@@ -43,7 +43,7 @@ func applyNotificationUnread(ctx context.Context, tx *sql.Tx) error {
 	if err := applyNotificationUnreadScopes(ctx, tx); err != nil {
 		return err
 	}
-	const projectionMarker = "notification-unread-fallback-v2"
+	const projectionMarker = "notification-unread-fallback-v3"
 	var projectionApplied bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM data_migrations WHERE key=?)`, projectionMarker).Scan(&projectionApplied); err != nil {
 		return err

@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"errors"
 	"github.com/misktech/praxisrx/internal/core"
 	"testing"
 )
@@ -28,18 +27,9 @@ func TestAdministratorExistingSessionGetsMaximumAccess(t *testing.T) {
 	wantStatus(t, f.request(client, "GET", "/api/v1/staff/system-roles", "", ""), 200)
 }
 
-func TestAdministratorRoleCannotBeEditedOrClosed(t *testing.T) {
+func TestAdministratorRoleCannotBeEdited(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("owner", "staff", []string{"*"})
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/admin", "edit-administrator", `{"version":0,"levels":{"patients":5,"roles":5,"administrators":5}}`), 403)
-	_, err := f.svc.e.SetDataLock(t.Context(), core.Actor{ID: "owner", Portal: "staff", Permissions: []string{"*"}}, "close-administrator", core.DataResource{ApplicationID: "roles", Type: "system-role", ID: "admin"}, 0, true)
-	var domain *core.Error
-	if !errors.As(err, &domain) || domain.Code != "protected_system_role" {
-		t.Fatalf("administrator closure was accepted: %v", err)
-	}
-	wantStatus(t, f.request(owner, "GET", "/api/v1/staff/system-roles", "", ""), 200)
-	var changed int
-	if err := f.db.QueryRow(`SELECT (SELECT COUNT(*) FROM system_roles WHERE id='admin')+(SELECT COUNT(*) FROM data_locks WHERE resource_type='system-role' AND resource_id='admin')`).Scan(&changed); err != nil || changed != 0 {
-		t.Fatal("protected operations persisted administrator changes", changed, err)
-	}
+
 }

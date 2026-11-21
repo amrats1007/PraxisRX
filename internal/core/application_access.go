@@ -3,14 +3,8 @@ package core
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
-	"errors"
-	"sort"
-	"strings"
-	"sync"
 )
 
-// Application state freezes business writes, not reads or use of saved catalogs.
 // Permission names remain exact grants; entering an application is not editing it.
 type Application struct {
 	ID     string `json:"id"`
@@ -40,11 +34,8 @@ func ApplicationByID(id string) (Application, bool) {
 }
 
 func ApplicationPermissions() []string {
-	out := []string{"patients.delete", "results.delete", "payments.delete", "refunds.delete", "printing.delete", "backup.delete", "attachments.delete", "documents.delete"}
-	for _, app := range Applications() {
-		out = append(out, "applications."+app.ID+".open")
-	}
-	return out
+	return []string{"patients.delete", "results.delete", "payments.delete", "refunds.delete", "printing.delete", "backup.delete", "attachments.delete", "documents.delete"}
+
 }
 
 // This expansion is migration/preset-only. Runtime checks never expand grants.
@@ -72,102 +63,7 @@ func UpgradeApplicationPermissions(previous []string) []string {
 			add(pair[1])
 		}
 	}
-	a := Actor{Permissions: out}
-	for _, app := range Applications() {
-		if CanAny(a, app.Delete) {
-			add("applications." + app.ID + ".open")
-		}
-	}
 	return out
-}
-
-type ApplicationState struct {
-	ID       string `json:"id"`
-	NameAr   string `json:"nameAr"`
-	NameEn   string `json:"nameEn"`
-	Closed   bool   `json:"closed"`
-	Version  int64  `json:"version"`
-	CanClose bool   `json:"canClose"`
-	CanOpen  bool   `json:"canOpen"`
-}
-
-func ApplicationRequirements(id string, opening bool) (PermissionRequirements, error) {
-	app, ok := ApplicationByID(id)
-	if !ok {
-		return nil, E("not_found", 404)
-	}
-	if opening {
-		return PermissionRequirements{"applications." + id + ".open", app.Delete}, nil
-	}
-	return PermissionRequirements{app.Edit}, nil
-}
-
-func (e *Engine) ApplicationStates(ctx context.Context, a Actor) ([]ApplicationState, error) {
-	rows, err := e.DB.QueryContext(ctx, "SELECT application_id,closed,version FROM application_access")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	stored := map[string]ApplicationState{}
-	for rows.Next() {
-		var v ApplicationState
-		if err = rows.Scan(&v.ID, &v.Closed, &v.Version); err != nil {
-			return nil, err
-		}
-		stored[v.ID] = v
-	}
-	if err = rows.Err(); err != nil {
-		return nil, err
-	}
-	out := []ApplicationState{}
-	for _, app := range Applications() {
-		v := stored[app.ID]
-		v.ID = app.ID
-		v.NameAr = app.NameAr
-		v.NameEn = app.NameEn
-		v.CanClose = a.Portal == "staff" && CanAny(a, app.Edit)
-		v.CanOpen = a.Portal == "staff" && a.Can("applications."+app.ID+".open") && CanAny(a, app.Delete)
-		if a.ApplicationLevels != nil {
-			v.CanClose = a.Portal == "staff" && RequireApplicationLevel(a, app.ID, 3) == nil
-			v.CanOpen = a.Portal == "staff" && RequireApplicationLevel(a, app.ID, 4) == nil
-		}
-		out = append(out, v)
-	}
-	return out, nil
-}
-
-func (e *Engine) SetApplicationClosed(ctx context.Context, a Actor, key, id string, version int64, closed bool) (ApplicationState, error) {
-	app, ok := ApplicationByID(id)
-	if !ok {
-		return ApplicationState{}, E("not_found", 404)
-	}
-	action := "application.open"
-	if closed {
-		action = "application.close"
-	}
-	result, err := e.Command(ctx, a, key, action, id, map[string]any{"version": version}, func(tx *sql.Tx) (any, error) {
-		var oldVersion int64
-		err := tx.QueryRowContext(ctx, "SELECT version FROM application_access WHERE application_id=?", id).Scan(&oldVersion)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
-		if version != oldVersion {
-			return nil, E("conflict", 409)
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(application_id) DO UPDATE SET closed=excluded.closed,version=excluded.version,updated_by=excluded.updated_by,updated_at=excluded.updated_at`, id, closed, version+1, a.ID, Time(e.Now()))
-		state := ApplicationState{ID: id, NameAr: app.NameAr, NameEn: app.NameEn, Closed: closed, Version: version + 1, CanClose: CanAny(a, app.Edit), CanOpen: a.Can("applications."+id+".open") && CanAny(a, app.Delete)}
-		if a.ApplicationLevels != nil {
-			state.CanClose = RequireApplicationLevel(a, id, 3) == nil
-			state.CanOpen = RequireApplicationLevel(a, id, 4) == nil
-		}
-		return state, err
-	})
-	if err != nil {
-		return ApplicationState{}, err
-	}
-	var state ApplicationState
-	err = json.Unmarshal([]byte(JSON(result)), &state)
-	return state, err
 }
 
 type applicationScopesKey struct{}
@@ -196,104 +92,11 @@ func legacyApplicationScopes(ctx context.Context, a Actor, action, resource stri
 	return CommandApplications(ctx, nil, a, action, resource, payload)
 }
 
-func checkApplicationScopes(ctx context.Context, tx *sql.Tx, ids []string) error {
+func validateCommandApplicationScopes(ids []string) error {
 	for _, id := range ids {
 		if _, ok := catalogApplication(id); !ok {
 			return E("invalid_application", 400)
 		}
-		var closed bool
-		err := tx.QueryRowContext(ctx, "SELECT closed FROM application_access WHERE application_id=?", id).Scan(&closed)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if closed {
-			return WithDetails(E("application_closed", 423), map[string]string{"applicationId": id})
-		}
 	}
 	return nil
-}
-
-type applicationLeaseKey struct{}
-type applicationLease struct {
-	engine *Engine
-	ids    map[string]bool
-}
-
-// BeginApplicationWork prevents closure racing with file/network effects that
-// precede their command receipt. Nested backup work reuses its existing lease.
-func (e *Engine) BeginApplicationWork(ctx context.Context, ids ...string) (context.Context, func(), error) {
-	if lease, ok := ctx.Value(applicationLeaseKey{}).(*applicationLease); ok && lease.engine == e {
-		covered := true
-		for _, id := range ids {
-			covered = covered && lease.ids[id]
-		}
-		if covered {
-			return ctx, func() {}, nil
-		}
-		return ctx, nil, E("application_lease_conflict", 409)
-	}
-	ids = append([]string{}, ids...)
-	sort.Strings(ids)
-	locks := []*sync.RWMutex{}
-	seen := map[string]bool{}
-	for _, id := range ids {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		lock := e.applicationLock(id)
-		lock.RLock()
-		locks = append(locks, lock)
-	}
-	release := func() {
-		for i := len(locks) - 1; i >= 0; i-- {
-			locks[i].RUnlock()
-		}
-	}
-	tx, err := e.DB.BeginTx(ctx, nil)
-	if err != nil {
-		release()
-		return ctx, nil, err
-	}
-	err = checkApplicationScopes(ctx, tx, ids)
-	tx.Rollback()
-	if err != nil {
-		release()
-		return ctx, nil, err
-	}
-	lease := &applicationLease{e, map[string]bool{}}
-	for _, id := range ids {
-		lease.ids[id] = true
-	}
-	return context.WithValue(ctx, applicationLeaseKey{}, lease), release, nil
-}
-
-func (e *Engine) applicationLock(id string) *sync.RWMutex {
-	e.applicationMu.Lock()
-	defer e.applicationMu.Unlock()
-	if e.applicationLocks == nil {
-		e.applicationLocks = map[string]*sync.RWMutex{}
-	}
-	if e.applicationLocks[id] == nil {
-		e.applicationLocks[id] = &sync.RWMutex{}
-	}
-	return e.applicationLocks[id]
-}
-
-func (e *Engine) commandApplicationBarrier(ctx context.Context, action, resource string) (func(), error) {
-	lease, leased := ctx.Value(applicationLeaseKey{}).(*applicationLease)
-	if strings.HasPrefix(action, "application.") {
-		if leased && lease.engine == e {
-			return nil, E("application_lease_conflict", 409)
-		}
-		lock := e.applicationLock(resource)
-		lock.Lock()
-		return lock.Unlock, nil
-	}
-	if leased && lease.engine == e {
-		return func() {}, nil
-	}
-	// Ordinary business commands and closure serialize through Engine.mu. Only
-	// external effects need a read lease spanning work outside that transaction.
-	return func() {}, nil
 }

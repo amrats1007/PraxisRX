@@ -196,11 +196,6 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	if exporting && core.ActorFrom(ctx).ApplicationLevels != nil {
 		commandAction = "backup.export.snapshot"
 	}
-	ctx, release, err := b.e.BeginApplicationWork(ctx, "backups-local")
-	if err != nil {
-		return "", err
-	}
-	defer release()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	actor := core.ActorFrom(ctx)
@@ -220,7 +215,7 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 				return "", core.E("idempotency_conflict", 409)
 			}
 			// Use the command engine for cached authorization as well. A receipt
-			// never revives revoked permissions or bypasses application closure.
+			// never revives revoked permissions.
 			cached, replayErr := b.e.Command(ctx, actor, commandKey, action, resource, map[string]any{}, func(*sql.Tx) (any, error) { return nil, core.E("conflict", 409) })
 			if replayErr != nil {
 				return "", replayErr

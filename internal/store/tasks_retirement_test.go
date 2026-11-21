@@ -59,7 +59,6 @@ func taskRetirementFixture(t *testing.T) (string, *sql.DB) {
 		`INSERT INTO task_appointments(id,task_id,appointment_id) VALUES('link','historic-task','task-origin')`,
 		`INSERT INTO task_booking_history(id,task_id,appointment_id,source_snapshot) VALUES('history','historic-task','task-origin','{"recordId":"r"}')`,
 		`INSERT INTO settings(key,value,version,updated_at) VALUES('taskRules','[{"recordKind":"note","taskKind":"check","title":"Old rule","enabled":true}]',4,'old'),('schedule','{"visitTypes":[]}',7,'old')`,
-		`INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('tasks',1,3,'staff','old'),('task-rules',1,4,'staff','old'),('appointments',0,2,'staff','old')`,
 		`INSERT INTO charges(id,patient_id,appointment_id,description,amount_minor,actor_id,created_at) VALUES('charge','p','task-origin','consultation',1000,'staff','old')`,
 		`INSERT INTO payments(id,patient_id,method,amount_minor,actor_id,created_at) VALUES('payment','p','cash',1000,'staff','old')`,
 		`INSERT INTO appointment_advances(id,appointment_id,payment_id,amount_minor,state,actor_id,created_at,updated_at,reason) VALUES('advance','task-origin','payment',1000,'held','staff','old','old','retained')`,
@@ -154,7 +153,6 @@ func TestTaskRetirementPreservesClinicalAppointmentsFinanceAndReplay(t *testing.
 		for _, query := range []string{
 			`SELECT COUNT(*) FROM sqlite_master WHERE name IN ('tasks','task_appointments','task_booking_history','task_patient','task_visit','task_recent')`,
 			`SELECT COUNT(*) FROM settings WHERE key='taskRules'`,
-			`SELECT COUNT(*) FROM application_access WHERE application_id IN ('tasks','task-rules')`,
 			`SELECT COUNT(*) FROM sessions WHERE user_id IN ('staff','guardian')`,
 		} {
 			var count int
@@ -214,7 +212,7 @@ func TestTaskRetirementPreservesClinicalAppointmentsFinanceAndReplay(t *testing.
 
 func TestTaskRetirementFailureRollsBackAllChanges(t *testing.T) {
 	path, db := taskRetirementFixture(t)
-	if _, err := db.Exec(`CREATE TRIGGER stop_retirement BEFORE DELETE ON application_access WHEN OLD.application_id='tasks' BEGIN SELECT RAISE(ABORT,'retirement failure'); END`); err != nil {
+	if _, err := db.Exec(`CREATE TRIGGER stop_retirement BEFORE DELETE ON settings WHEN OLD.key='taskRules' BEGIN SELECT RAISE(ABORT,'retirement failure'); END`); err != nil {
 		t.Fatal(err)
 	}
 	var originalGrants string

@@ -106,7 +106,6 @@ INSERT INTO payment_reports(id,patient_id,amount_minor,channel_id,channel_snapsh
 INSERT INTO print_templates(id,name,body,created_at) VALUES('template','Retained','{}','old');
 INSERT INTO print_artifacts(id,patient_id,record_id,template_id,template_version,record_version,hash,blob_key,created_by,created_at) VALUES('printed','p','r','template',1,1,'hash','shared-print-blob','staff','old');
 INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES('chat-audit','staff','chat.message','thread','old','request');
-INSERT INTO application_access(application_id,closed,version,updated_by,updated_at) VALUES('chat',1,2,'staff','old'),('clinical',0,1,'staff','old');
 INSERT INTO access_roles(id,name_ar,version) VALUES('role','role',1);
 INSERT INTO access_role_grants(role_id,application_id,level) VALUES('role','chat',3),('role','clinical',2);
 INSERT INTO account_application_access(user_id,role_id,version) VALUES('staff','role',1);
@@ -123,7 +122,7 @@ INSERT INTO notification_policy_versions(version,from_seq,policy,created_at) SEL
 INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) VALUES('staff','chat','chat.message','thread','hash','{"body":"Private body"}','old'),('staff','file','attachment.upload','chat-file','hash','{"attachmentId":"chat-file"}','old'),('staff','ordinary','record.create','r','hash','{"retained":true}','old');
 INSERT INTO command_applications(actor_id,command_key,applications) VALUES('staff','chat','["chat"]'),('staff','file','["attachments","chat"]'),('staff','ordinary','["clinical","chat"]');
 INSERT INTO command_permissions(actor_id,command_key,requirements) VALUES('staff','chat','["chat.use"]'),('staff','ordinary','["clinical.read|chat.use","applications.chat.open"]');
-INSERT INTO command_access(actor_id,command_key,levels,resources) VALUES('staff','chat','{"chat":3}','[{"applicationId":"chat","resourceId":"thread"}]'),('staff','ordinary','{"clinical":2,"chat":3}','[]');
+INSERT INTO command_access(actor_id,command_key,levels) VALUES('staff','chat','{"chat":3}'),('staff','ordinary','{"clinical":2,"chat":3}');
 INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('chat-event','staff','chat.message','thread','old'),('file-event','staff','attachment.upload','chat-file','old'),('clinical-event','staff','record.create','r','old');
 INSERT INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popup,sound,decision,reason_ar,reason_en) SELECT 'staff',id,seq,1,1,0,0,'delivered','','' FROM outbox;
 INSERT INTO notification_reads(user_id,event_id,read_at) VALUES('staff','chat-event','old');
@@ -237,7 +236,6 @@ func TestConversationRetirementPreservesClinicalResultsFinanceAndForeignKeys(t *
 					`SELECT COUNT(*) FROM notification_unread WHERE event_id IN ('chat-event','file-event')`,
 					`SELECT COUNT(*) FROM notification_decisions WHERE event_id='orphan-chat-event'`,
 					`SELECT COUNT(*) FROM notification_unread WHERE event_id='orphan-chat-event'`,
-					`SELECT COUNT(*) FROM application_access WHERE application_id='chat'`,
 					`SELECT COUNT(*) FROM access_role_grants WHERE application_id='chat'`,
 					`SELECT COUNT(*) FROM account_application_overrides WHERE application_id='chat'`,
 					`SELECT COUNT(*) FROM system_role_grants WHERE application_id IN ('chat','guardian-chat')`,
@@ -285,7 +283,7 @@ func TestNotificationFallbackIndexUpgradesWithoutRetiredSources(t *testing.T) {
 	}
 	_, err = db.Exec(`DROP INDEX notification_unread_fallback;
 CREATE INDEX notification_unread_fallback ON notification_unread(user_id,seq DESC) WHERE event_action IN ('notification.policy.update','holiday.calendar.changed','data.close','data.open','workday_rollover','attachment.upload') OR event_action LIKE 'chat.%' OR CASE WHEN json_valid(application_scopes) THEN COALESCE(json_array_length(application_scopes),0)=0 ELSE 1 END;
-DELETE FROM data_migrations WHERE key='notification-unread-fallback-v2';
+DELETE FROM data_migrations WHERE key='notification-unread-fallback-v3';
 INSERT INTO users(id,portal,username,name,password_hash,created_at) VALUES('u','staff','u','Synthetic','unused','now');
 INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('file','writer','attachment.upload','','now'),('clinical','writer','record.create','patient','now');
 INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) SELECT actor_id,id,action,resource,'hash','{}',created_at FROM outbox;
@@ -341,7 +339,7 @@ func TestConversationRetirementPairsEqualTimestampUploadEvents(t *testing.T) {
 			if _, err := db.Exec(`UPDATE outbox SET resource='p' WHERE id='file-event';
 INSERT INTO command_applications(actor_id,command_key,applications) VALUES('staff','sibling-upload','["attachments"]');
 INSERT INTO command_permissions(actor_id,command_key,requirements) VALUES('staff','file','["attachments.upload"]'),('staff','sibling-upload','["attachments.upload"]');
-INSERT INTO command_access(actor_id,command_key,levels,resources) VALUES('staff','file','{"attachments":2}','[]'),('staff','sibling-upload','{"attachments":2}','[]');
+INSERT INTO command_access(actor_id,command_key,levels) VALUES('staff','file','{"attachments":2}'),('staff','sibling-upload','{"attachments":2}');
 INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('sibling-upload-event','staff','attachment.upload','p','old');
 INSERT INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popup,sound,decision,reason_ar,reason_en) SELECT 'staff',id,seq,1,1,0,0,'delivered','','' FROM outbox WHERE id='sibling-upload-event';
 INSERT INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popup,sound,decision,reason_ar,reason_en) SELECT 'other',id,seq,1,1,0,0,'delivered','','' FROM outbox WHERE id IN ('file-event','sibling-upload-event');`); err != nil {

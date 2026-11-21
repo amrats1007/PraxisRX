@@ -23,7 +23,6 @@ func applyTaskRetirement(ctx context.Context, tx *sql.Tx) error {
 		`DROP TABLE IF EXISTS task_appointments`,
 		`DROP TABLE IF EXISTS tasks`,
 		`DELETE FROM settings WHERE key='taskRules'`,
-		`DELETE FROM application_access WHERE application_id IN ('tasks','task-rules')`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("retire tasks: %w", err)

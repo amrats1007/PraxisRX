@@ -42,13 +42,10 @@ func TestVaccinationSettingsRejectMalformedDefinitionsAndSchedule(t *testing.T) 
 	}
 }
 
-func TestVaccinationSettingsClosureAndIndependentCrud(t *testing.T) {
+func TestVaccinationSettingsIndependentCRUD(t *testing.T) {
 	f := fixture(t)
-	admin := f.actor("admin-vaccinations", "staff", []string{"settings.create", "settings.manage", "settings.delete", "applications.vaccinations.open"})
+	admin := f.actor("admin-vaccinations", "staff", []string{"settings.create", "settings.manage", "settings.delete"})
 	body := `{"version":0,"value":` + vaccinationSettingsFixture + `}`
-	seedLegacyApplicationClosure(t, f, "vaccinations")
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", "closed-save", body), 423)
-	wantStatus(t, f.request(admin, "POST", "/api/v1/staff/application-access/vaccinations/open", "open", `{"version":1}`), 200)
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", "save", body), 200)
 	for _, grant := range []string{"settings.create", "settings.manage"} {
 		actor := f.actor(grant, "staff", []string{grant})
