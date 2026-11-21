@@ -1,18 +1,23 @@
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
-import { toggleStateText } from "./toggle-state-text";
 import { ToggleState } from "./toggle-state";
 import {
   AdministrationEditorLayout,
   AdministrationSummary,
-  AdministrationStatus,
 } from "./administration-design";
 import "./administration-catalogs.css";
-import { emptyDataText } from "./i18n";
+import {
+  AdministrationEnabledFilter,
+  AdministrationEnabledStatus,
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+  useAdministrationCatalogSearch,
+} from "./administration-record-list";
 import { FormActionControls } from "./form-action-controls";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Syringe, Trash2 } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
@@ -108,7 +113,7 @@ export function VaccinationSettings({
 }
 
 function VaccinationScheduleSettings({ values }: { values: Row }) {
-  const { lang, actor, accessRevision, online, notify, changed } = useApp(),
+  const { lang, t, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
   const writable = useApplicationMutation();
   const canAdd = useApplicationOperation("settings.create"),
@@ -129,13 +134,30 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
   const [schedule, setSchedule] = useState<Row>(() =>
       editableSchedule(original),
     ),
-    [selected, setSelected] = useState(
-      sortVaccinationDoses(original.rows)[0]?.id,
-    ),
+    [selected, setSelected] = useState<string>(),
     [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const rows: Row[] = schedule.rows || [],
     row = rows.find((r) => r.id === selected);
+  const list = useAdministrationCatalogSearch(sortVaccinationDoses(rows), [
+    "nameAr",
+    "nameEn",
+    "doseAr",
+    "doseEn",
+  ]);
+  const doseName = (item: Row) =>
+    (ar ? item.nameAr || item.nameEn : item.nameEn || item.nameAr) ||
+    (ar ? "تطعيم جديد" : "New Vaccine");
+  const doseFacts = (item: Row) => {
+    const stage =
+      (ar ? item.doseAr || item.doseEn : item.doseEn || item.doseAr) || "—";
+    const age = vaccinationAgeLabel(item, ar, true);
+    const amount =
+      item.doseAmount !== "" && item.doseAmount != null && item.doseUnit?.trim()
+        ? `${item.doseAmount} ${vaccinationDoseUnitLabel(item.doseUnit, ar)}`
+        : "";
+    return [stage, age, amount].filter(Boolean).join(" · ");
+  };
   const existing = !!original.rows?.some((r: Row) => r.id === selected);
   const doseEdit = useFormEditMode(
     existing,
@@ -158,10 +180,10 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
     const next = values.clinicalMasterData || {};
     setStored({ value: next, version: incomingVersion });
     setSchedule(editableSchedule(next.vaccinationSchedule || { rows: [] }));
-    setSelected((id: string) =>
+    setSelected((id) =>
       next.vaccinationSchedule?.rows?.some((r: Row) => r.id === id)
         ? id
-        : sortVaccinationDoses(next.vaccinationSchedule?.rows || [])[0]?.id,
+        : undefined,
     );
   }, [incomingVersion, values.clinicalMasterData, stored.version, busy, dirty]);
   const update = (key: string, value: any) =>
@@ -186,6 +208,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
       enabled: true,
     };
     setSchedule((s) => ({ ...s, rows: [...s.rows, next] }));
+    list.reset();
     setSelected(next.id);
   };
   const validDose = (r: Row) =>
@@ -338,7 +361,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
     );
   };
   return (
-    <Card className="vaccination-schedule-settings">
+    <div className="vaccination-schedule-settings">
       <AdministrationSummary>
         <span>
           <strong>{rows.length}</strong>{" "}
@@ -351,61 +374,63 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
       </AdministrationSummary>
       <div className="admin-form">
         <AdministrationEditorLayout
-          className="examination-builder"
+          compact
           navigation={
-            <>
-              <button
-                type="button"
-                className="primary vaccination-add-dose"
-                onClick={add}
-                disabled={!canAdd || busy || !online}
-              >
-                <Plus size={18} aria-hidden="true" />
-                {ar ? "إضافة جرعة" : "Add Dose"}
-              </button>
-              <aside
-                className="examination-field-list"
-                aria-label={ar ? "جرعات الجدول" : "Schedule Doses"}
-                tabIndex={0}
-              >
-                {sortVaccinationDoses(rows).map((r) => {
-                  const name =
-                    r[ar ? "nameAr" : "nameEn"] ||
-                    (ar ? "تطعيم جديد" : "New Vaccine");
-                  const stage = r[ar ? "doseAr" : "doseEn"] || "—";
-                  const age = vaccinationAgeLabel(r, ar, true);
-                  const amount =
-                    r.doseAmount !== "" &&
-                    r.doseAmount != null &&
-                    r.doseUnit?.trim()
-                      ? `${r.doseAmount} ${vaccinationDoseUnitLabel(r.doseUnit, ar)}`
-                      : "";
-                  const savedDose = original.rows.find(
-                    (item: Row) => item.id === r.id,
-                  );
-                  const unsaved =
-                    !savedDose ||
-                    JSON.stringify(storedDose(r)) !==
-                      JSON.stringify(storedDose(savedDose));
-                  return (
-                    <div
-                      key={r.id}
-                      className={
-                        "vaccination-dose-card" +
-                        (selected === r.id ? " active" : "")
-                      }
-                      data-dose-id={r.id}
-                    >
-                      <button
-                        type="button"
-                        className="vaccination-dose-choice"
-                        data-tooltip={`${name}\n${[stage, age, amount].filter(Boolean).join(" · ")}`}
-                        aria-pressed={selected === r.id}
-                        disabled={busy}
-                        onClick={() => setSelected(r.id)}
-                      >
+            <AdministrationRecordList
+              tableClassName="vaccination-dose-list"
+              scrollLabel={ar ? "جرعات الجدول" : "Schedule Doses"}
+              rows={list.rows}
+              listKey={list.listKey}
+              selectedId={selected}
+              onSelect={(item) => setSelected(item.id)}
+              selectionDisabled={busy}
+              rowLabel={(item) => `${doseName(item)} · ${doseFacts(item)}`}
+              rowSelectClassName="vaccination-dose-choice"
+              emptyContext={
+                list.filtering
+                  ? "administrationRecordSearch"
+                  : "clinicalVaccinationSchedule"
+              }
+              filters={
+                <>
+                  <AdministrationListSearch
+                    label={ar ? "بحث التطعيمات" : "Search Vaccines"}
+                    value={list.search}
+                    onChange={list.setSearch}
+                  />
+                  <AdministrationEnabledFilter
+                    value={list.status}
+                    onChange={list.setStatus}
+                  />
+                </>
+              }
+              actions={
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={add}
+                  disabled={!canAdd || disabled || doseEdit.closed}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                  {ar ? "إضافة جرعة" : "Add Dose"}
+                </button>
+              }
+              columns={[
+                {
+                  key: "name",
+                  title: ar ? "التطعيم والجرعة" : "Vaccine and Dose",
+                  render: (item) => {
+                    const savedDose = original.rows.find(
+                      (saved: Row) => saved.id === item.id,
+                    );
+                    const unsaved =
+                      !savedDose ||
+                      JSON.stringify(storedDose(item)) !==
+                        JSON.stringify(storedDose(savedDose));
+                    return (
+                      <span className="admin-record-name" dir="auto">
                         <span className="vaccination-dose-card-title">
-                          <strong>{name}</strong>
+                          <strong>{doseName(item)}</strong>
                           {unsaved && (
                             <span
                               className="vaccination-dose-unsaved"
@@ -417,39 +442,31 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                             />
                           )}
                         </span>
-                        <span className="vaccination-dose-card-facts">
-                          <span>
-                            {stage} · {age}
-                          </span>
-                          {amount && (
-                            <>
-                              {" "}
-                              · <bdi dir="auto">{amount}</bdi>
-                            </>
-                          )}
-                        </span>
-                      </button>
-                      <div className="vaccination-dose-card-footer">
-                        <AdministrationStatus
-                          tone={r.enabled ? "success" : "neutral"}
-                        >
-                          {toggleStateText(ar, !!r.enabled)}
-                        </AdministrationStatus>
-                      </div>
-                    </div>
-                  );
-                })}
-              </aside>
-            </>
+                        <small>{doseFacts(item)}</small>
+                      </span>
+                    );
+                  },
+                },
+                {
+                  key: "enabled",
+                  title: t("status"),
+                  render: (item) => (
+                    <AdministrationEnabledStatus enabled={!!item.enabled} />
+                  ),
+                },
+              ]}
+            />
           }
         >
-          <form
-            className="examination-definition"
-            onSubmit={saveDose}
-            aria-label={ar ? "بيانات التطعيم" : "Vaccine Details"}
-          >
-            {row ? (
-              <>
+          {row ? (
+            <Card
+              title={<span dir="auto">{doseName(row)}</span>}
+              aside={<AdministrationEnabledStatus enabled={!!row.enabled} />}
+            >
+              <form
+                onSubmit={saveDose}
+                aria-label={ar ? "بيانات التطعيم" : "Vaccine Details"}
+              >
                 <div className="examination-definition-grid">
                   {text(
                     "nameAr",
@@ -639,18 +656,19 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     {ar ? "حذف" : "Delete"}
                   </button>
                 </div>
-              </>
-            ) : (
-              <p data-empty-state="true" className="empty">
-                {emptyDataText(
-                  ar,
-                  rows.length
-                    ? "clinicalVaccinationDoseSelection"
-                    : "clinicalVaccinationSchedule",
-                )}
-              </p>
-            )}
-          </form>
+              </form>
+            </Card>
+          ) : (
+            <AdministrationRecordPrompt
+              heading={ar ? "بيانات التطعيم" : "Vaccine Details"}
+              title={ar ? "اختر جرعة من القائمة" : "Select a Dose"}
+              icon={Syringe}
+            >
+              {ar
+                ? "تظهر بيانات التطعيم والجرعة والعمر المستهدف هنا."
+                : "The vaccine, dose and target age appear here."}
+            </AdministrationRecordPrompt>
+          )}
         </AdministrationEditorLayout>
         <div className="form-actions admin-form-actions">
           <FormActionControls
@@ -659,6 +677,6 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           />
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

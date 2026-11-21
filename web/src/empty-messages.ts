@@ -17,6 +17,10 @@ export const emptyMessages = {
     "لا توجد حسابات تطابق البحث والتصفية.",
     "No accounts match the search and filters.",
   ],
+  administrationRecordSearch: [
+    "لا توجد نتائج تطابق البحث والتصفية.",
+    "No results match the search and filters.",
+  ],
   visitTypes: [
     "أضف أول نوع زيارة لتحديد مدته وأسعاره.",
     "Add your first visit type to set its duration and fees.",

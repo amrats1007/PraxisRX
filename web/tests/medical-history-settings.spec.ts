@@ -113,7 +113,14 @@ for (const lang of ["ar", "en"]) {
       card = page.locator(".medical-history-settings"),
       editor = card.locator(".examination-definition");
     await expect(card.locator(":scope > .card-title")).toHaveCount(0);
-    await expect(card.locator(".examination-field-card")).toHaveCount(1);
+    const rows = card.locator(".admin-table tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(
+      card.getByRole("heading", {
+        name: ar ? "اختر بندًا من القائمة" : "Select a Field",
+      }),
+    ).toBeVisible();
+    await rows.first().locator(".row-select").click();
     await expect(
       editor
         .getByLabel(ar ? "نوع الإدخال" : "Input Type")
@@ -157,7 +164,7 @@ for (const lang of ["ar", "en"]) {
         .getByLabel((ar ? "الاختيار بالإنجليزية " : "English Choice ") + i)
         .fill("Choice " + i);
     }
-    const originalCard = card.locator(".examination-field-card").filter({
+    const originalCard = card.locator(".admin-table tbody tr").filter({
       hasText: ar ? "الحالة العامة" : "General condition",
     });
     await originalCard.getByRole("button", { name: /لأسفل|Move Down/ }).click();
@@ -166,7 +173,7 @@ for (const lang of ["ar", "en"]) {
     ).toHaveValue("تاريخ الولادة");
     await originalCard.getByRole("button", { name: /لأعلى|Move Up/ }).click();
     await card
-      .locator(".examination-field-card")
+      .locator(".admin-table tbody tr")
       .filter({ hasText: ar ? "تاريخ الولادة" : "Birth History" })
       .getByRole("button", { name: /لأعلى|Move Up/ })
       .click();
@@ -209,6 +216,7 @@ for (const lang of ["ar", "en"]) {
       ],
     });
     await page.reload();
+    await rows.first().locator(".row-select").click();
     await expect(
       editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toHaveValue("radio");

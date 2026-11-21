@@ -249,7 +249,8 @@ export function Settings({
                       lang === "ar"
                         ? "سير العمل والأمان"
                         : "Workflow & Security",
-                    printing: lang === "ar" ? "قوالب الطباعة" : "Print Templates",
+                    printing:
+                      lang === "ar" ? "قوالب الطباعة" : "Print Templates",
                     backup: lang === "ar" ? "النسخ الاحتياطية" : "Backups",
                   } as Row
                 )[k]
@@ -301,9 +302,7 @@ export function Settings({
             {r.data &&
               (applicationId === "medications" ? (
                 <MedicationSettings
-                  key={
-                    "medications:" + (r.data._versions?.clinicalMasterData ?? 0)
-                  }
+                  key={`medications:${actor?.id}`}
                   values={r.data}
                 />
               ) : applicationId === "vaccinations" ? (
@@ -323,11 +322,7 @@ export function Settings({
                   applicationId || "",
                 ) ? (
                 <ExaminationSettings
-                  key={
-                    (applicationId || "examination") +
-                    ":" +
-                    (r.data._versions?.clinicalMasterData ?? 0)
-                  }
+                  key={`${applicationId}:${actor?.id}`}
                   values={r.data}
                   medicalHistory={applicationId === "medical-history"}
                 />

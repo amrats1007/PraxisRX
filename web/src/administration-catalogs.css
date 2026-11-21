@@ -44,25 +44,9 @@
   justify-self: start;
 }
 
-.administration-application .administration-catalog-navigation-toolbar {
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  border: 0;
-}
-
-.administration-application .administration-catalog-navigation-toolbar > label {
-  flex: 1 1 100%;
-}
-
 .administration-application
   .admin-editor-layout
-  :is(
-    .medication-catalog-nav,
-    .medication-catalog-list,
-    .examination-field-list,
-    .growth-standards-reference-list
-  ) {
+  :is(.examination-field-list, .growth-standards-reference-list) {
   gap: var(--space-3);
   grid-template-columns: minmax(0, 1fr);
 }
@@ -70,9 +54,7 @@
 .administration-application
   .admin-editor-layout
   :is(
-    .medication-catalog-item,
     .examination-field-card,
-    .vaccination-dose-choice,
     .growth-standards-reference-list > button:not(.primary),
     .vitals-settings-list li
   ) {
@@ -85,7 +67,6 @@
 .administration-application
   .admin-editor-layout
   :is(
-    .medication-catalog-item.active,
     .examination-field-card.active,
     .growth-standards-reference-list > button[aria-pressed="true"],
     .vitals-settings-list li[data-selected="true"]
@@ -99,7 +80,6 @@
   .administration-application
   .admin-editor-layout
   :is(
-    .medication-catalog-item.active,
     .examination-field-card.active,
     .growth-standards-reference-list > button[aria-pressed="true"],
     .vitals-settings-list li[data-selected="true"]
@@ -168,9 +148,6 @@
 }
 
 .administration-application
-  .medication-definition
-  .administration-catalog-selected-heading,
-.administration-application
   .examination-definition
   .administration-catalog-selected-heading {
   padding: 0 0 var(--space-4);
@@ -203,7 +180,6 @@
   .administration-application
     .admin-editor-layout
     :is(
-      .medication-catalog-list,
       .examination-field-list,
       .growth-standards-reference-list,
       .vitals-settings-list > ul

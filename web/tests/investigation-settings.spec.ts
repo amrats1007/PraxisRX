@@ -22,6 +22,7 @@ async function fixture(
     nullWrite?: boolean;
     closedItem?: boolean;
     closedApplication?: boolean;
+    startUnselected?: boolean;
   } = {},
 ) {
   const permissions = options.permissions || ["*"];
@@ -229,6 +230,9 @@ async function fixture(
   await expect(page.locator(".investigation-settings")).toBeVisible({
     timeout: 20000,
   });
+  if (!options.absent && !options.empty && !options.startUnselected) {
+    await page.locator(".investigation-select").first().click();
+  }
   return {
     settings,
     writes,
@@ -275,7 +279,7 @@ for (const lang of ["ar", "en"] as const)
   }) => {
     const ar = lang === "ar";
     await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
-    const f = await fixture(page, { lang });
+    const f = await fixture(page, { lang, startUnselected: true });
     const initial = structuredClone(f.settings.clinicalMasterData);
     const rows = editor(page).locator(
       ".investigation-list .investigation-select",
@@ -290,6 +294,11 @@ for (const lang of ["ar", "en"] as const)
     const status = page.getByLabel(ar ? "تصفية بالحالة" : "Filter by Status", {
       exact: true,
     });
+    await expect(
+      editor(page).getByRole("heading", {
+        name: ar ? "اختر فحصًا من القائمة" : "Select an Investigation",
+      }),
+    ).toBeVisible();
     await expect(rows).toHaveCount(4);
     await search.fill(ar ? "Chest" : "الأشعة");
     await expect(rows).toHaveCount(1);

@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import {
-  ChevronRight,
   LockKeyhole,
   Plus,
   ShieldCheck,
@@ -16,7 +15,15 @@ import {
   type ApplicationDefinition,
 } from "./application-levels";
 import { DataLockControl, useDataLock } from "./data-lock";
-import { AdministrationEditorLayout } from "./administration-design";
+import {
+  AdministrationEditorLayout,
+  AdministrationStatus,
+} from "./administration-design";
+import {
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+} from "./administration-record-list";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import { SystemRolePermissions } from "./system-role-permissions";
 import { seedApplicationScopes } from "./system-role-permission-groups";
@@ -48,31 +55,25 @@ const roleIcons = {
   admin: ShieldCheck,
   guardian: UserRound,
 };
-const roleDescriptions = {
-  doctor: [
-    "الكشف والسجلات الطبية ومتابعة المرضى",
-    "Consultations, medical records and patient follow-up",
-  ],
-  assistant: [
-    "الحجز والاستقبال وخدمة المرضى",
-    "Booking, reception and patient services",
-  ],
-  admin: [
-    "إدارة النظام والحسابات والإعدادات",
-    "System, account and settings administration",
-  ],
-  guardian: [
-    "بوابة ولي الأمر والأطفال المرتبطون بالحساب",
-    "Guardian portal and children linked to the account",
-  ],
+function roleKind(id: string) {
+  if (id === "admin") return "fixed";
+  return roleOrder.includes(id) ? "built-in" : "custom";
+}
+
+const roleKindLabels = {
+  fixed: ["دور ثابت", "Fixed Role"],
+  "built-in": ["دور أساسي", "Built-in Role"],
+  custom: ["دور مخصص", "Custom Role"],
 };
 
 export function AccessRoles() {
-  const { actor, lang } = useApp();
+  const { actor, lang, t } = useApp();
   const ar = lang === "ar";
   const resource = useResource<SystemRole[]>("/staff/system-roles");
-  const [selectedId, setSelectedId] = useState<SystemRole["id"]>("admin");
+  const [selectedId, setSelectedId] = useState<string>();
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("");
   const mutable = useApplicationMutation("roles");
   const canCreate =
     mutable &&
@@ -83,70 +84,89 @@ export function AccessRoles() {
     roleOrder.includes(role.id) ? roleOrder.indexOf(role.id) : roleOrder.length;
   const roles = [...(resource.data || [])].sort((a, b) => rank(a) - rank(b));
   const selected = roles.find((role) => role.id === selectedId);
-  const saved = async (id?: string) => {
-    if (id) setSelectedId(id);
+  const label = (role: Row) =>
+    (ar ? role.nameAr || role.nameEn : role.nameEn || role.nameAr) || role.id;
+  const query = search.trim().toLocaleLowerCase();
+  const saved = async () => {
     setCreating(false);
     resource.reload();
   };
   return (
     <State resource={resource}>
       <AdministrationEditorLayout
+        compact
         className="system-roles"
         navigation={
-          <Card className="system-role-sidebar">
-            {canCreate && (
-              <button
-                className="system-role-create"
-                type="button"
-                onClick={() => setCreating(true)}
-              >
-                <Plus size={18} aria-hidden="true" />
-                {ar ? "دور جديد" : "New Role"}
-              </button>
+          <AdministrationRecordList
+            tableClassName="system-role-navigation"
+            scrollLabel={ar ? "أدوار النظام" : "System Roles"}
+            emptyContext={query || kind ? "accessRoleSearch" : "accessRoles"}
+            rows={roles.filter(
+              (role) =>
+                (!kind || roleKind(role.id) === kind) &&
+                [role.nameAr, role.nameEn].some((name) =>
+                  (name || "").toLocaleLowerCase().includes(query),
+                ),
             )}
-            <div
-              className="system-role-navigation"
-              role="group"
-              aria-label={ar ? "أدوار النظام" : "System Roles"}
-            >
-              {roles.map((role) => {
-                const kind = (role.baseRole ||
-                  role.id) as keyof typeof roleIcons;
-                const Icon = roleIcons[kind] || Users;
-                const name = ar ? role.nameAr : role.nameEn;
-                return (
-                  <button
-                    type="button"
-                    key={role.id}
-                    aria-label={name}
-                    aria-pressed={!creating && selected?.id === role.id}
-                    onClick={() => {
-                      setSelectedId(role.id);
-                      setCreating(false);
-                    }}
+            listKey={JSON.stringify([query, kind])}
+            selectedId={creating ? undefined : selectedId}
+            rowLabel={label}
+            onSelect={(role) => {
+              setSelectedId(role.id);
+              setCreating(false);
+            }}
+            filters={
+              <>
+                <AdministrationListSearch
+                  label={ar ? "بحث الأدوار" : "Search Roles"}
+                  value={search}
+                  onChange={setSearch}
+                />
+                <label className="field">
+                  <span>{ar ? "نوع الدور" : "Role Type"}</span>
+                  <select
+                    value={kind}
+                    onChange={(event) => setKind(event.target.value)}
                   >
-                    <span className="system-role-navigation-icon">
-                      <Icon size={22} aria-hidden="true" />
-                    </span>
-                    <span className="system-role-navigation-copy">
-                      <strong>{name}</strong>
-                      <small>
-                        {
-                          (roleDescriptions[kind] ||
-                            roleDescriptions.assistant)[ar ? 0 : 1]
-                        }
-                      </small>
-                    </span>
-                    <ChevronRight
-                      className="system-role-navigation-chevron"
-                      size={17}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
+                    <option value="">{ar ? "الكل" : "All"}</option>
+                    {Object.entries(roleKindLabels).map(([key, labels]) => (
+                      <option key={key} value={key}>
+                        {labels[ar ? 0 : 1]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            }
+            actions={
+              canCreate && (
+                <button
+                  className="primary"
+                  type="button"
+                  onClick={() => setCreating(true)}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                  {ar ? "دور جديد" : "New Role"}
+                </button>
+              )
+            }
+            columns={[
+              {
+                key: "name",
+                title: t("name"),
+                render: (role) => <strong dir="auto">{label(role)}</strong>,
+              },
+              {
+                key: "kind",
+                title: ar ? "نوع الدور" : "Role Type",
+                render: (role) => (
+                  <AdministrationStatus showDot={false}>
+                    {roleKindLabels[roleKind(role.id)][ar ? 0 : 1]}
+                  </AdministrationStatus>
+                ),
+              },
+            ]}
+          />
         }
       >
         {creating ? (
@@ -154,7 +174,12 @@ export function AccessRoles() {
             applications={
               roles.find((role) => role.id !== "guardian")?.applications || []
             }
-            onSaved={saved}
+            onSaved={(id) => {
+              setSelectedId(id);
+              setSearch("");
+              setKind("");
+              return saved();
+            }}
             onCancel={() => setCreating(false)}
           />
         ) : selected ? (
@@ -162,22 +187,21 @@ export function AccessRoles() {
             key={`${selected.id}:${selected.version}`}
             role={selected}
             onSaved={saved}
-            onDeleted={() => saved("admin")}
+            onDeleted={() => {
+              setSelectedId(undefined);
+              return saved();
+            }}
           />
         ) : (
-          <Card className="system-role-empty">
-            <ShieldCheck size={36} aria-hidden="true" />
-            <h2>
-              {ar
-                ? "اختر دورًا لعرض صلاحياته"
-                : "Select a Role to View Its Permissions"}
-            </h2>
-            <p className="muted">
-              {ar
-                ? "اختر أحد الأدوار من القائمة لعرض التطبيقات المتاحة له ومستويات الوصول."
-                : "Choose a role from the list to view its available applications and access levels."}
-            </p>
-          </Card>
+          <AdministrationRecordPrompt
+            heading={ar ? "صلاحيات الدور" : "Role Permissions"}
+            title={ar ? "اختر دورًا من القائمة" : "Select a Role"}
+            icon={ShieldCheck}
+          >
+            {ar
+              ? "تظهر التطبيقات المتاحة للدور ومستويات الوصول هنا."
+              : "The role's applications and access levels appear here."}
+          </AdministrationRecordPrompt>
         )}
       </AdministrationEditorLayout>
     </State>
@@ -352,17 +376,7 @@ function RoleDetails({
           ) : (
             <ShieldCheck size={15} aria-hidden="true" />
           )}
-          {fixedRole
-            ? ar
-              ? "دور ثابت"
-              : "Fixed Role"
-            : roleOrder.includes(role.id)
-              ? ar
-                ? "دور أساسي"
-                : "Built-in Role"
-              : ar
-                ? "دور مخصص"
-                : "Custom Role"}
+          {roleKindLabels[roleKind(role.id)][ar ? 0 : 1]}
         </span>
         <p>
           {guardian

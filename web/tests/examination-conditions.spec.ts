@@ -120,7 +120,7 @@ for (const lang of ["ar", "en"] as const)
     ).toContainText(
       ar ? "يظهر عند اختيار «نعم» فى «كحة»" : "Shown when “Cough” is “Yes”",
     );
-    await expect(card.locator(".examination-field-card").nth(1)).toContainText(
+    await expect(card.locator(".admin-table tbody tr").nth(1)).toContainText(
       ar ? "مرتبط" : "Linked",
     );
     await page.screenshot({
@@ -130,7 +130,7 @@ for (const lang of ["ar", "en"] as const)
 
     // Moving the linked field above its trigger is explained, not saved.
     await card
-      .locator(".examination-field-card")
+      .locator(".admin-table tbody tr")
       .nth(1)
       .getByRole("button", { name: /لأعلى|Move Up/ })
       .click();
@@ -142,7 +142,7 @@ for (const lang of ["ar", "en"] as const)
     );
     expect(f.writes).toHaveLength(0);
     await card
-      .locator(".examination-field-card")
+      .locator(".admin-table tbody tr")
       .nth(0)
       .getByRole("button", { name: /لأسفل|Move Down/ })
       .click();

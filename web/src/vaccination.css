@@ -5,106 +5,12 @@
 .vaccination-settings .vaccination-enabled-toggle {
   margin-block-start: var(--space-4);
 }
-.vaccination-settings .examination-field-list {
-  grid-auto-rows: max-content;
-  align-content: start;
-  max-block-size: min(40rem, 60dvh);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-.vaccination-settings .vaccination-add-dose {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: var(--action-height);
-  padding: 10px 14px;
-  font-weight: 600;
-}
-.vaccination-dose-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 10px);
-  background: var(--surface);
-}
-.vaccination-dose-choice {
-  display: grid;
-  grid-template-rows: 24px 28px;
-  align-items: center;
-  justify-content: stretch;
-  gap: 2px;
-  min-width: 0;
-  text-align: start;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.administration-application
-  .vaccination-settings
-  .admin-editor-layout
-  .vaccination-dose-choice[aria-pressed] {
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
-}
-.vaccination-dose-choice:focus-visible {
-  outline-offset: -2px;
-}
 .vaccination-dose-card-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: var(--space-2);
 }
-.vaccination-dose-choice .vaccination-dose-card-title {
-  color: var(--text);
-}
-.vaccination-dose-card-title strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.9rem;
-  line-height: 24px;
-}
-.vaccination-dose-choice span {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.vaccination-dose-card.active {
-  background: var(--teal-soft, #e6f4f2);
-  border-color: var(--teal, #087e82);
-}
-.vaccination-dose-card-facts {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 28px;
-}
-.vaccination-dose-card-footer {
-  display: flex;
-  align-self: start;
-  align-items: center;
-  min-height: 24px;
-}
-.vaccination-dose-card-footer > .admin-status {
-  gap: 4px;
-  padding: 0 6px;
-  font-size: 0.7rem;
-  line-height: 20px;
-  white-space: nowrap;
-}
+
 .vaccination-dose-unsaved {
   flex: 0 0 7px;
   width: 7px;

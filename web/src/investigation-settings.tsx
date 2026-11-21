@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, Search } from "lucide-react";
+import { FlaskConical, Plus } from "lucide-react";
 import { api, ApiError, list, type Row } from "./api";
 import { ActionButton } from "./action-button";
-import { toggleStateText } from "./toggle-state-text";
 import { ToggleState } from "./toggle-state";
 import {
   AdministrationEditorLayout,
   AdministrationStatus,
   AdministrationSummary,
 } from "./administration-design";
+import {
+  AdministrationEnabledStatus,
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+} from "./administration-record-list";
 import {
   useApplicationMutation,
   useApplicationOperation,
@@ -92,7 +97,7 @@ export function InvestigationSettings({
   readError?: string;
   reload?: () => void;
 }) {
-  const { lang, online, notify, changed } = useApp();
+  const { lang, t, online, notify, changed } = useApp();
   const ar = lang === "ar";
   const writable = useApplicationMutation();
   const canAdd = useApplicationOperation("settings.create");
@@ -105,9 +110,7 @@ export function InvestigationSettings({
     version: incomingVersion,
   });
   const items = list(snapshot.value.investigations);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    items[0]?.id || null,
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<InvestigationDraft | null>(null);
   const [filters, setFilters] = useState(allFilters);
   const [busy, setBusy] = useState(false);
@@ -123,6 +126,12 @@ export function InvestigationSettings({
   const selected = items.find((item) => item.id === selectedId);
   const current = draft || (selected ? investigationDraft(selected) : null);
   const visible = filteredInvestigations(snapshot.value, filters);
+  const filtering = !!(
+    filters.search.trim() ||
+    filters.category !== "all" ||
+    filters.status !== "all"
+  );
+  const selectionDisabled = busy || !!draft || !!deleteTarget;
   const lock = useDataLock(
     selected && !draft?.isNew
       ? {
@@ -171,19 +180,10 @@ export function InvestigationSettings({
       setSelectedId((id) =>
         list(incoming.investigations).some((item) => item.id === id)
           ? id
-          : incoming.investigations?.[0]?.id || null,
+          : null,
       );
     }
   }, [incoming, incomingVersion, snapshot.version, draft, busy, deleteTarget]);
-  useEffect(() => {
-    if (
-      !draft &&
-      !deleteTarget &&
-      !busy &&
-      !visible.some((item) => item.id === selectedId)
-    )
-      setSelectedId(visible[0]?.id || null);
-  }, [visible, selectedId, draft, deleteTarget, busy]);
   useEffect(() => {
     if (draft) firstInput.current?.focus();
   }, [!!draft]);
@@ -208,7 +208,7 @@ export function InvestigationSettings({
           (item) => item.id === (selectedId || returnSelection.current),
         )
           ? selectedId || returnSelection.current
-          : value.investigations?.[0]?.id || null,
+          : null,
       );
       setDraft(null);
       setDeleteTarget(null);
@@ -310,13 +310,9 @@ export function InvestigationSettings({
       submitting.current
     )
       return;
-    const index = items.findIndex((item) => item.id === deleteTarget.id);
-    const value = catalogWithoutInvestigation(snapshot.value, deleteTarget.id);
     await persist(
-      value,
-      value.investigations[index]?.id ||
-        value.investigations[index - 1]?.id ||
-        null,
+      catalogWithoutInvestigation(snapshot.value, deleteTarget.id),
+      null,
     );
   }
   function addCategory(event: FormEvent) {
@@ -384,7 +380,7 @@ export function InvestigationSettings({
   }
 
   return (
-    <Card className="investigation-settings">
+    <div className="investigation-settings">
       <AdministrationSummary className="investigation-summary">
         <span>
           {ar ? "إجمالي الفحوص" : "Investigations"}:{" "}
@@ -425,162 +421,139 @@ export function InvestigationSettings({
         </p>
       )}
       <AdministrationEditorLayout
+        compact
         className="investigation-builder"
         navigation={
-          <div className="investigation-sidebar">
-            <label className="field">
-              <span>{ar ? "البحث في الفحوصات" : "Search Investigations"}</span>
-              <div className="investigation-search">
-                <Search size={18} aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label={
-                    ar ? "البحث في الفحوصات" : "Search Investigations"
-                  }
-                  placeholder={
-                    ar
-                      ? "الاسم بالعربية أو الإنجليزية أو الفئة"
-                      : "Arabic or English name, or category"
-                  }
-                  value={filters.search}
-                  disabled={!!draft || busy || !!deleteTarget}
-                  onChange={(event) =>
-                    setFilters({ ...filters, search: event.target.value })
-                  }
-                />
-              </div>
-            </label>
-            <div className="investigation-filters">
-              <label className="field">
-                <span>{ar ? "تصفية بالفئة" : "Filter by Category"}</span>
-                <select
-                  aria-label={ar ? "تصفية بالفئة" : "Filter by Category"}
-                  value={filters.category}
-                  disabled={!!draft || busy || !!deleteTarget}
-                  onChange={(event) =>
-                    setFilters({ ...filters, category: event.target.value })
-                  }
-                >
-                  <option value="all">
-                    {ar ? "كل الفئات" : "All Categories"}
-                  </option>
-                  <option value="uncategorized">
-                    {ar ? "بدون فئة" : "Uncategorized"}
-                  </option>
-                  {categories.map((value) => (
-                    <option key={value} value={`category:${value}`}>
-                      {categoryLabel(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>{ar ? "تصفية بالحالة" : "Filter by Status"}</span>
-                <select
-                  aria-label={ar ? "تصفية بالحالة" : "Filter by Status"}
-                  value={filters.status}
-                  disabled={!!draft || busy || !!deleteTarget}
-                  onChange={(event) =>
-                    setFilters({
-                      ...filters,
-                      status: event.target
-                        .value as InvestigationFilters["status"],
-                    })
-                  }
-                >
-                  <option value="all">
-                    {ar ? "كل الحالات" : "All Statuses"}
-                  </option>
-                  <option value="enabled">{ar ? "الفعّالة" : "Enabled"}</option>
-                  <option value="disabled">
-                    {ar ? "غير الفعّالة" : "Disabled"}
-                  </option>
-                </select>
-              </label>
-            </div>
-            <button
-              className="investigation-add"
-              type="button"
-              disabled={
-                !canAdd ||
-                blocked ||
-                !!draft ||
-                !!deleteTarget ||
-                items.length >= 2000
-              }
-              onClick={() => {
-                returnSelection.current = selectedId;
-                setDraft(investigationDraft());
-                setSelectedId(null);
-                setFilters(allFilters);
-                setError("");
-              }}
-            >
-              <Plus size={18} aria-hidden="true" />
-              {ar ? "إضافة فحص" : "Add Investigation"}
-            </button>
-            <p className="investigation-count muted" role="status">
-              {ar ? "المعروض" : "Shown"}: {visible.length} / {items.length}
-            </p>
-            <nav
-              className="investigation-list"
-              aria-label={ar ? "قائمة الفحوصات" : "Investigation Catalog"}
-            >
-              {visible.map((item) => (
-                <button
-                  className="investigation-select"
-                  key={item.id}
-                  type="button"
-                  aria-label={name(item)}
-                  aria-pressed={selectedId === item.id}
-                  disabled={busy || !!draft || !!deleteTarget}
-                  onClick={() => {
-                    setSelectedId(item.id);
-                    setError("");
-                  }}
-                >
-                  <span className="investigation-list-heading">
-                    <strong dir="auto">{name(item)}</strong>
-                    <AdministrationStatus
-                      tone={item.enabled ? "success" : "neutral"}
-                    >
-                      {toggleStateText(ar, !!item.enabled)}
-                    </AdministrationStatus>
-                  </span>
-                  <span
-                    className="investigation-alternate-name"
-                    dir={ar ? "ltr" : "rtl"}
-                  >
-                    {item[ar ? "nameEn" : "nameAr"] || ""}
-                  </span>
-                  <span className="investigation-category-label" dir="auto">
-                    {categoryLabel(item.category)}
-                  </span>
-                </button>
-              ))}
-              {!visible.length && (
-                <div className="empty" data-empty-state="true">
-                  <p>
-                    {items.length
-                      ? ar
-                        ? "لا توجد فحوص مطابقة للبحث والتصفية."
-                        : "No investigations match your search and filters."
-                      : ar
-                        ? "أضف أول فحص لبدء إعداد القائمة."
-                        : "Add your first investigation to start the catalog."}
-                  </p>
-                  {items.length > 0 && (
-                    <button
-                      type="button"
-                      disabled={busy || !!draft}
-                      onClick={() => setFilters(allFilters)}
-                    >
-                      {ar ? "مسح البحث والتصفية" : "Clear Search and Filters"}
-                    </button>
-                  )}
+          <AdministrationRecordList
+            tableClassName="investigation-list"
+            scrollLabel={ar ? "قائمة الفحوصات" : "Investigation Catalog"}
+            rows={visible}
+            listKey={JSON.stringify(filters)}
+            selectedId={selectedId ?? undefined}
+            rowLabel={name}
+            rowSelectClassName="investigation-select"
+            selectionDisabled={selectionDisabled}
+            onSelect={(item) => {
+              setSelectedId(item.id);
+              setError("");
+            }}
+            emptyContext={
+              filtering
+                ? "administrationRecordSearch"
+                : "clinicalInvestigationSettings"
+            }
+            filters={
+              <>
+                <div className="admin-list-search-wide">
+                  <AdministrationListSearch
+                    label={ar ? "البحث في الفحوصات" : "Search Investigations"}
+                    value={filters.search}
+                    disabled={selectionDisabled}
+                    onChange={(search) => setFilters({ ...filters, search })}
+                  />
                 </div>
-              )}
-            </nav>
+                <label className="field">
+                  <span>{ar ? "تصفية بالفئة" : "Filter by Category"}</span>
+                  <select
+                    aria-label={ar ? "تصفية بالفئة" : "Filter by Category"}
+                    value={filters.category}
+                    disabled={selectionDisabled}
+                    onChange={(event) =>
+                      setFilters({ ...filters, category: event.target.value })
+                    }
+                  >
+                    <option value="all">
+                      {ar ? "كل الفئات" : "All Categories"}
+                    </option>
+                    <option value="uncategorized">
+                      {ar ? "بدون فئة" : "Uncategorized"}
+                    </option>
+                    {categories.map((value) => (
+                      <option key={value} value={`category:${value}`}>
+                        {categoryLabel(value)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{ar ? "تصفية بالحالة" : "Filter by Status"}</span>
+                  <select
+                    aria-label={ar ? "تصفية بالحالة" : "Filter by Status"}
+                    value={filters.status}
+                    disabled={selectionDisabled}
+                    onChange={(event) =>
+                      setFilters({
+                        ...filters,
+                        status: event.target
+                          .value as InvestigationFilters["status"],
+                      })
+                    }
+                  >
+                    <option value="all">
+                      {ar ? "كل الحالات" : "All Statuses"}
+                    </option>
+                    <option value="enabled">
+                      {ar ? "الفعّالة" : "Enabled"}
+                    </option>
+                    <option value="disabled">
+                      {ar ? "غير الفعّالة" : "Disabled"}
+                    </option>
+                  </select>
+                </label>
+              </>
+            }
+            actions={
+              <button
+                className="primary"
+                type="button"
+                disabled={
+                  !canAdd ||
+                  blocked ||
+                  !!draft ||
+                  !!deleteTarget ||
+                  items.length >= 2000
+                }
+                onClick={() => {
+                  returnSelection.current = selectedId;
+                  setDraft(investigationDraft());
+                  setSelectedId(null);
+                  setFilters(allFilters);
+                  setError("");
+                }}
+              >
+                <Plus size={18} aria-hidden="true" />
+                {ar ? "إضافة فحص" : "Add Investigation"}
+              </button>
+            }
+            columns={[
+              {
+                key: "name",
+                title: t("name"),
+                render: (item) => (
+                  <span className="admin-record-name" dir="auto">
+                    <strong>{name(item)}</strong>
+                    <small>{categoryLabel(item.category)}</small>
+                  </span>
+                ),
+              },
+              {
+                key: "enabled",
+                title: t("status"),
+                render: (item) => (
+                  <AdministrationEnabledStatus enabled={!!item.enabled} />
+                ),
+              },
+            ]}
+          >
+            {!visible.length && filtering && (
+              <button
+                type="button"
+                disabled={selectionDisabled}
+                onClick={() => setFilters(allFilters)}
+              >
+                {ar ? "مسح البحث والتصفية" : "Clear Search and Filters"}
+              </button>
+            )}
             {draft && (
               <p className="muted">
                 {ar
@@ -588,31 +561,23 @@ export function InvestigationSettings({
                   : "Save or cancel to select another investigation."}
               </p>
             )}
-          </div>
+          </AdministrationRecordList>
         }
       >
         {current ? (
-          <Card className="investigation-details">
-            <header className="investigation-detail-heading">
-              <h3 dir="auto">
-                {draft?.isNew
-                  ? ar
-                    ? "فحص جديد"
-                    : "New Investigation"
-                  : selected
-                    ? name(selected)
-                    : ""}
-              </h3>
-              <AdministrationStatus tone={draft ? "warning" : "neutral"}>
-                {draft
-                  ? ar
-                    ? "تغييرات غير محفوظة"
-                    : "Unsaved Changes"
-                  : ar
-                    ? "بيانات محفوظة"
-                    : "Saved Details"}
-              </AdministrationStatus>
-            </header>
+          <Card
+            className="investigation-details"
+            title={<span dir="auto">{name(current)}</span>}
+            aside={
+              draft ? (
+                <AdministrationStatus tone="warning">
+                  {ar ? "تغييرات غير محفوظة" : "Unsaved Changes"}
+                </AdministrationStatus>
+              ) : (
+                <AdministrationEnabledStatus enabled={!!current.enabled} />
+              )
+            }
+          >
             <form
               aria-label={ar ? "بيانات الفحص" : "Investigation Details"}
               onSubmit={save}
@@ -780,14 +745,15 @@ export function InvestigationSettings({
             </form>
           </Card>
         ) : (
-          <div
-            className="empty investigation-no-selection"
-            data-empty-state="true"
+          <AdministrationRecordPrompt
+            heading={ar ? "بيانات الفحص" : "Investigation Details"}
+            title={ar ? "اختر فحصًا من القائمة" : "Select an Investigation"}
+            icon={FlaskConical}
           >
             {ar
-              ? "اختر فحصًا لعرض بياناته أو أضف فحصًا جديدًا."
-              : "Select an investigation to view its details, or add a new one."}
-          </div>
+              ? "تظهر بيانات الفحص والفئة وحالة التفعيل هنا."
+              : "The investigation details, category and status appear here."}
+          </AdministrationRecordPrompt>
         )}
       </AdministrationEditorLayout>
       <div className="investigation-setting-controls">
@@ -892,6 +858,6 @@ export function InvestigationSettings({
           </div>
         </Modal>
       )}
-    </Card>
+    </div>
   );
 }

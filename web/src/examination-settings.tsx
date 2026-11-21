@@ -10,14 +10,29 @@ import {
   AdministrationSection,
 } from "./administration-design";
 import "./administration-catalogs.css";
-import { emptyDataText } from "./i18n";
+import {
+  AdministrationEnabledFilter,
+  AdministrationEnabledStatus,
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+  useAdministrationCatalogSearch,
+} from "./administration-record-list";
 import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationOperation,
 } from "./application-access";
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, Stethoscope } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  FileText,
+  Plus,
+  Syringe,
+  Trash2,
+  Stethoscope,
+} from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
@@ -57,16 +72,35 @@ function mergeHistoryFieldDefinitions(
   return [...merged, ...remaining];
 }
 
-export function ExaminationSettings({
-  values,
-  medicalHistory = false,
-  vaccinationMode,
-}: {
+type ExaminationSettingsProps = {
   values: Row;
   medicalHistory?: boolean;
   vaccinationMode?: VaccinationMode;
+};
+
+export function ExaminationSettings(props: ExaminationSettingsProps) {
+  const [selected, setSelected] = useState<string>();
+  return (
+    <ExaminationSettingsEditor
+      key={props.values._versions?.clinicalMasterData ?? 0}
+      {...props}
+      selected={selected}
+      setSelected={setSelected}
+    />
+  );
+}
+
+function ExaminationSettingsEditor({
+  values,
+  medicalHistory = false,
+  vaccinationMode,
+  selected,
+  setSelected,
+}: ExaminationSettingsProps & {
+  selected: string | undefined;
+  setSelected: React.Dispatch<React.SetStateAction<string | undefined>>;
 }) {
-  const { lang, actor, accessRevision, online, notify, changed } = useApp(),
+  const { lang, t, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
   const catalogKey = vaccinationMode
     ? vaccinationFieldKey(vaccinationMode)
@@ -114,7 +148,6 @@ export function ExaminationSettings({
       )
     : examinationTypes;
   const [fields, setFields] = useState<Row[]>(original),
-    [selected, setSelected] = useState(original[0]?.id),
     [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false),
@@ -124,6 +157,16 @@ export function ExaminationSettings({
     JSON.stringify([actor?.id, accessRevision, version]),
   );
   const disabled = busy || edit.locked || !online || !applicationWritable;
+  const list = useAdministrationCatalogSearch(fields);
+  const fieldName = (field: Row) =>
+    examinationLabel(field, ar) || (ar ? "بند جديد" : "New Field");
+  const emptyContext = vaccinationMode
+    ? vaccinationMode === "recommendation"
+      ? "clinicalVaccinationRecommendationSettings"
+      : "clinicalVaccinationAdministrationSettings"
+    : medicalHistory
+      ? "clinicalHistorySettings"
+      : "clinicalExaminationSettings";
   const field = fields.find((f) => f.id === selected);
   const mayEditField = canEdit || !original.some((f) => f.id === selected);
   const update = (key: string, value: any) =>
@@ -131,7 +174,7 @@ export function ExaminationSettings({
       previous.map((f) => (f.id === selected ? { ...f, [key]: value } : f)),
     );
   const move = (id: string, offset: number) => {
-    if (disabled || !canEdit) return;
+    if (disabled || !canEdit || list.filtering) return;
     setFields((previous) => {
       const index = previous.findIndex((f) => f.id === id);
       if (index < 0 || index + offset < 0 || index + offset >= previous.length)
@@ -153,6 +196,7 @@ export function ExaminationSettings({
       enabled: true,
       options: [],
     };
+    list.reset();
     setFields([...fields, item]);
     setSelected(item.id);
   };
@@ -170,6 +214,7 @@ export function ExaminationSettings({
             ))),
     );
     if (incomplete) {
+      list.reset();
       setSelected(incomplete.id);
       setError(
         ar
@@ -182,6 +227,7 @@ export function ExaminationSettings({
       examinationConditionProblem(fields, f, ar),
     );
     if (unlinked) {
+      list.reset();
       setSelected(unlinked.id);
       setError(examinationConditionProblem(fields, unlinked, ar));
       return;
@@ -226,27 +272,13 @@ export function ExaminationSettings({
     }
   };
   return (
-    <Card
-      title={
-        medicalHistory || vaccinationMode ? undefined : (
-          <>
-            <Stethoscope size={22} />
-            {ar ? "الفحص الطبى" : "Medical Examination"}
-          </>
-        )
-      }
+    <div
       className={
-        "examination-settings" +
-        (medicalHistory ? " medical-history-settings" : "")
+        medicalHistory
+          ? "examination-settings medical-history-settings"
+          : "examination-settings"
       }
     >
-      {!medicalHistory && !vaccinationMode && (
-        <p className="muted">
-          {ar
-            ? "حدّد البنود التي يجيب عنها الطبيب أثناء الكشف. تظهر البنود الفعّالة بالترتيب التالي، وتحتفظ الزيارات المحفوظة ببنودها الأصلية."
-            : "Configure the fields physicians complete during examination. Enabled fields appear in this order; saved visits retain their original definitions."}
-        </p>
-      )}
       {inlineError && (
         <div className="callout" role="alert">
           {inlineError}
@@ -267,84 +299,121 @@ export function ExaminationSettings({
       </AdministrationSummary>
       <form className="admin-form" onSubmit={submit}>
         <AdministrationEditorLayout
+          compact
           className="examination-builder"
           navigation={
-            <aside
-              className="examination-field-list"
-              aria-label={fieldListTitle}
-            >
-              {fields.map((f, index) => (
-                <div
-                  className={
-                    "examination-field-card" +
-                    (selected === f.id ? " active" : "")
+            <AdministrationRecordList
+              scrollLabel={fieldListTitle}
+              rows={list.rows}
+              listKey={list.listKey}
+              selectedId={selected}
+              onSelect={(item) => setSelected(item.id)}
+              selectionDisabled={busy}
+              rowLabel={fieldName}
+              emptyContext={
+                list.filtering ? "administrationRecordSearch" : emptyContext
+              }
+              filters={
+                <>
+                  <AdministrationListSearch
+                    label={ar ? "بحث البنود" : "Search Fields"}
+                    value={list.search}
+                    onChange={list.setSearch}
+                  />
+                  <AdministrationEnabledFilter
+                    value={list.status}
+                    onChange={list.setStatus}
+                  />
+                </>
+              }
+              actions={
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={
+                    busy ||
+                    !online ||
+                    !applicationWritable ||
+                    !canAdd ||
+                    edit.closed
                   }
-                  key={f.id}
+                  onClick={add}
                 >
-                  <button
-                    type="button"
-                    className="examination-field-select"
-                    aria-pressed={selected === f.id}
-                    onClick={() => setSelected(f.id)}
-                  >
-                    <span>
-                      {index + 1}.{" "}
-                      {examinationLabel(f, ar) ||
-                        (ar ? "بند جديد" : "New Field")}
+                  <Plus size={17} aria-hidden="true" />
+                  {ar ? "إضافة بند" : "Add Field"}
+                </button>
+              }
+              columns={[
+                {
+                  key: "name",
+                  title: t("name"),
+                  render: (item) => (
+                    <span className="admin-record-name" dir="auto">
+                      <strong>{fieldName(item)}</strong>
+                      <small>
+                        {types[item.type]?.[ar ? 0 : 1]}
+                        {item.showWhen && (ar ? " · مرتبط" : " · Linked")}
+                      </small>
                     </span>
-                    <small>
-                      {types[f.type]?.[ar ? 0 : 1]}
-                      {!f.enabled ? (ar ? " · غير فعّال" : " · Disabled") : ""}
-                      {f.showWhen ? (ar ? " · مرتبط" : " · Linked") : ""}
-                    </small>
-                  </button>
-                  <div className="examination-field-order">
-                    <button
-                      type="button"
-                      disabled={disabled || !canEdit || index === 0}
-                      aria-label={
-                        (ar ? "لأعلى: " : "Move Up: ") +
-                        (examinationLabel(f, ar) ||
-                          (ar ? "بند جديد" : "New Field"))
-                      }
-                      data-tooltip={ar ? "لأعلى" : "Move Up"}
-                      aria-description={ar ? "لأعلى" : "Move Up"}
-                      onClick={() => move(f.id, -1)}
-                    >
-                      <ArrowUp size={17} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        disabled || !canEdit || index === fields.length - 1
-                      }
-                      aria-label={
-                        (ar ? "لأسفل: " : "Move Down: ") +
-                        (examinationLabel(f, ar) ||
-                          (ar ? "بند جديد" : "New Field"))
-                      }
-                      data-tooltip={ar ? "لأسفل" : "Move Down"}
-                      aria-description={ar ? "لأسفل" : "Move Down"}
-                      onClick={() => move(f.id, 1)}
-                    >
-                      <ArrowDown size={17} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-              <button
-                type="button"
-                disabled={busy || !online || !canAdd}
-                onClick={add}
-              >
-                <Plus size={17} />
-                {ar ? "إضافة بند" : "Add Field"}
-              </button>
-            </aside>
+                  ),
+                },
+                ...(canEdit && !list.filtering
+                  ? [
+                      {
+                        key: "order",
+                        title: ar ? "الترتيب" : "Order",
+                        render: (item: Row) => {
+                          const index = fields.indexOf(item);
+                          return (
+                            <div className="admin-record-order">
+                              {[-1, 1].map((offset) => {
+                                const direction =
+                                  offset < 0
+                                    ? ar
+                                      ? "لأعلى"
+                                      : "Move Up"
+                                    : ar
+                                      ? "لأسفل"
+                                      : "Move Down";
+                                const label = `${direction}: ${fieldName(item)}`;
+                                const Icon = offset < 0 ? ArrowUp : ArrowDown;
+                                const target = index + offset;
+                                return (
+                                  <button
+                                    key={offset}
+                                    type="button"
+                                    disabled={
+                                      disabled ||
+                                      target < 0 ||
+                                      target >= fields.length
+                                    }
+                                    aria-label={label}
+                                    data-tooltip={label}
+                                    onClick={() => move(item.id, offset)}
+                                  >
+                                    <Icon size={16} aria-hidden="true" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  key: "enabled",
+                  title: t("status"),
+                  render: (item) => (
+                    <AdministrationEnabledStatus enabled={!!item.enabled} />
+                  ),
+                },
+              ]}
+            />
           }
         >
           {field ? (
-            <div className="examination-field-editor">
+            <Card className="examination-field-editor">
               <AdministrationSection
                 className="administration-catalog-selected-heading"
                 title={
@@ -579,7 +648,7 @@ export function ExaminationSettings({
                     onClick={() => {
                       const next = fields.filter((f) => f.id !== selected);
                       setFields(next);
-                      setSelected(next[0]?.id);
+                      setSelected(undefined);
                     }}
                   >
                     <Trash2 size={17} />
@@ -614,22 +683,23 @@ export function ExaminationSettings({
                   </>
                 )}
               </AdministrationSection>
-            </div>
+            </Card>
           ) : (
-            <p data-empty-state="true" className="empty">
-              {emptyDataText(
-                ar,
-                fields.length
-                  ? "clinicalSettingsFieldSelection"
+            <AdministrationRecordPrompt
+              heading={ar ? "بيانات البند" : "Field Details"}
+              title={ar ? "اختر بندًا من القائمة" : "Select a Field"}
+              icon={
+                medicalHistory
+                  ? FileText
                   : vaccinationMode
-                    ? vaccinationMode === "recommendation"
-                      ? "clinicalVaccinationRecommendationSettings"
-                      : "clinicalVaccinationAdministrationSettings"
-                    : medicalHistory
-                      ? "clinicalHistorySettings"
-                      : "clinicalExaminationSettings",
-              )}
-            </p>
+                    ? Syringe
+                    : Stethoscope
+              }
+            >
+              {ar
+                ? "تظهر إعدادات البند ومعاينته هنا."
+                : "The field settings and preview appear here."}
+            </AdministrationRecordPrompt>
           )}
         </AdministrationEditorLayout>
         <div className="form-actions admin-form-actions">
@@ -657,7 +727,9 @@ export function ExaminationSettings({
                   disabled={busy}
                   onClick={() => {
                     setFields(original);
-                    setSelected(original[0]?.id);
+                    setSelected((id) =>
+                      original.some((item) => item.id === id) ? id : undefined,
+                    );
                     setError("");
                     edit.end();
                   }}
@@ -669,6 +741,6 @@ export function ExaminationSettings({
           )}
         </div>
       </form>
-    </Card>
+    </div>
   );
 }

@@ -3264,6 +3264,7 @@ test("medicine settings save dose labels without removed fields and retain exist
 }) => {
   const f = await fixture(page, { mode: "medications" }),
     card = page.locator(".medication-settings");
+  await card.locator(".medication-select").first().click();
   await card.getByRole("button", { name: "تعديل", exact: true }).click();
   await card.getByRole("button", { name: "إضافة جرعة", exact: true }).click();
   for (const [label, value] of [

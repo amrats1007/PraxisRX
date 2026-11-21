@@ -10,6 +10,13 @@ for (const lang of ["ar", "en"]) {
       f = await examinationSettingsFixture(page, lang),
       card = page.locator(".examination-settings"),
       editor = card.locator(".examination-definition");
+    const rows = card.getByRole("table").getByRole("row");
+    await expect(
+      card.getByRole("heading", {
+        name: ar ? "اختر بندًا من القائمة" : "Select a Field",
+      }),
+    ).toBeVisible({ timeout: 5000 });
+    await rows.nth(1).getByRole("button").first().click();
     await expect(
       editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic Field Label"),
     ).toBeDisabled();
@@ -49,7 +56,7 @@ for (const lang of ["ar", "en"]) {
         .fill("Choice " + i);
     }
     await card
-      .locator(".examination-field-card")
+      .locator(".admin-table tbody tr")
       .filter({ hasText: ar ? "فحص الصدر" : "Chest examination" })
       .getByRole("button", { name: /لأعلى|Move Up/ })
       .click();
@@ -75,6 +82,7 @@ for (const lang of ["ar", "en"]) {
       ],
     });
     await page.reload();
+    await rows.nth(1).getByRole("button").first().click();
     await expect(
       editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toHaveValue("radio");

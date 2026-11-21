@@ -6,18 +6,24 @@ import {
   AdministrationEditorLayout,
   AdministrationSummary,
   AdministrationStatus,
-  AdministrationToolbar,
   AdministrationSection,
 } from "./administration-design";
 import "./administration-catalogs.css";
-import { emptyDataText } from "./i18n";
+import {
+  AdministrationEnabledFilter,
+  AdministrationEnabledStatus,
+  AdministrationListSearch,
+  AdministrationRecordList,
+  AdministrationRecordPrompt,
+  useAdministrationCatalogSearch,
+} from "./administration-record-list";
 import { FormActionControls } from "./form-action-controls";
 import {
   useApplicationMutation,
   useApplicationOperation,
 } from "./application-access";
 import { useState, useRef, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, Search, Pill } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2, Pill } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
@@ -65,7 +71,27 @@ function MedicationOrderControls({
 }
 
 export function MedicationSettings({ values }: { values: Row }) {
-  const { lang, actor, accessRevision, online, notify, changed } = useApp(),
+  const [selected, setSelected] = useState<string>();
+  return (
+    <MedicationSettingsEditor
+      key={values._versions?.clinicalMasterData ?? 0}
+      values={values}
+      selected={selected}
+      setSelected={setSelected}
+    />
+  );
+}
+
+function MedicationSettingsEditor({
+  values,
+  selected,
+  setSelected,
+}: {
+  values: Row;
+  selected: string | undefined;
+  setSelected: React.Dispatch<React.SetStateAction<string | undefined>>;
+}) {
+  const { lang, t, actor, accessRevision, online, notify, changed } = useApp(),
     ar = lang === "ar";
   const applicationWritable = useApplicationMutation();
   const canAdd = useApplicationOperation("settings.create"),
@@ -77,8 +103,6 @@ export function MedicationSettings({ values }: { values: Row }) {
   });
   const original: Row[] = snapshot.value.medications || [];
   const [medicines, setMedicines] = useState<Row[]>(original),
-    [selected, setSelected] = useState(original[0]?.id),
-    [search, setSearch] = useState(""),
     [announcement, setAnnouncement] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback();
@@ -132,14 +156,9 @@ export function MedicationSettings({ values }: { values: Row }) {
     item[ar ? "nameAr" : "nameEn"] ||
     item[ar ? "nameEn" : "nameAr"] ||
     fallback;
-  const query = search.trim().toLocaleLowerCase();
-  const visibleMedicines = medicines.filter((m) =>
-    [m.nameAr, m.nameEn].some((name) =>
-      String(name || "")
-        .toLocaleLowerCase()
-        .includes(query),
-    ),
-  );
+  const list = useAdministrationCatalogSearch(medicines);
+  const medicineName = (item: Row) =>
+    label(item, ar ? "دواء جديد" : "New Medicine");
   const totalDoses = medicines.reduce(
     (total, m) => total + (m.doses?.length || 0),
     0,
@@ -149,7 +168,7 @@ export function MedicationSettings({ values }: { values: Row }) {
     (individualEditing &&
       JSON.stringify(individualDraft) !== JSON.stringify(savedMedicine));
   const moveMedicine = (id: string, offset: number) => {
-    if (disabled || individualEditing || !canEdit || query) return;
+    if (disabled || individualEditing || !canEdit || list.filtering) return;
     setMedicines((all) => {
       const index = all.findIndex((m) => m.id === id),
         target = index + offset;
@@ -209,7 +228,7 @@ export function MedicationSettings({ values }: { values: Row }) {
     );
     if (invalid) {
       setSelected(invalid.id);
-      setSearch("");
+      list.reset();
       setError(
         ar
           ? "أكمل أسماء الأدوية والجرعات بالعربية والإنجليزية."
@@ -256,7 +275,7 @@ export function MedicationSettings({ values }: { values: Row }) {
     nameEn: ["الاسم بالإنجليزية", "English Name"],
   };
   return (
-    <Card className="medication-settings">
+    <div className="medication-settings">
       <AdministrationSummary className="medication-catalog-summary">
         <span>
           <Pill size={18} aria-hidden="true" />
@@ -287,141 +306,119 @@ export function MedicationSettings({ values }: { values: Row }) {
       )}
       <form className="admin-form" onSubmit={submit}>
         <AdministrationEditorLayout
+          compact
           className="medication-builder"
           navigation={
-            <nav
-              className="medication-catalog-nav"
-              aria-label={ar ? "الأدوية" : "Medicines"}
-            >
-              <AdministrationToolbar className="administration-catalog-navigation-toolbar">
-                <label className="medication-search">
-                  <Search size={18} aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label={ar ? "البحث في الأدوية" : "Search Medicines"}
-                    placeholder={
-                      ar ? "ابحث باسم الدواء…" : "Search medicine names…"
-                    }
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+            <AdministrationRecordList
+              tableClassName="medication-catalog-list"
+              scrollLabel={ar ? "الأدوية" : "Medicines"}
+              rows={list.rows}
+              listKey={list.listKey}
+              selectedId={selected}
+              rowLabel={medicineName}
+              rowSelectClassName="medication-select"
+              onSelect={(item) => setSelected(item.id)}
+              selectionDisabled={busy || individualEditing}
+              emptyContext={
+                list.filtering
+                  ? "administrationRecordSearch"
+                  : "clinicalMedicationSettings"
+              }
+              filters={
+                <>
+                  <AdministrationListSearch
+                    label={ar ? "البحث في الأدوية" : "Search Medicines"}
+                    value={list.search}
+                    onChange={list.setSearch}
                   />
-                </label>
-              </AdministrationToolbar>
-              {query && (
-                <p className="muted medication-order-hint">
-                  {ar
-                    ? "امسح البحث لتغيير ترتيب الأدوية في القائمة الكاملة."
-                    : "Clear search to reorder the complete medicine list."}
-                </p>
-              )}
-              <button
-                type="button"
-                className="medication-add"
-                disabled={
-                  busy ||
-                  !online ||
-                  !canAdd ||
-                  !applicationWritable ||
-                  edit.closed ||
-                  individualEditing ||
-                  medicines.length >= 2000
-                }
-                onClick={() => {
-                  edit.begin();
-                  setSearch("");
-                  const m = {
-                    id: crypto.randomUUID(),
-                    nameAr: "",
-                    nameEn: "",
-                    enabled: true,
-                    doses: [],
-                  };
-                  setMedicines((all) => [...all, m]);
-                  setSelected(m.id);
-                }}
-              >
-                <Plus size={17} />
-                {ar ? "إضافة دواء" : "Add Medicine"}
-              </button>
-              <div className="medication-catalog-list">
-                {visibleMedicines.map((m) => {
-                  const index = medicines.indexOf(m),
-                    name = label(m, ar ? "دواء جديد" : "New Medicine");
-                  return (
-                    <div
-                      key={m.id}
-                      className={`medication-catalog-item${m.id === selected ? " active" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className="medication-select"
-                        aria-label={name}
-                        aria-pressed={m.id === selected}
-                        disabled={
-                          busy || (individualEditing && m.id !== selected)
-                        }
-                        onClick={() => setSelected(m.id)}
-                      >
-                        <span className="medication-item-title">
-                          <span className="medication-position">
-                            {index + 1}
-                          </span>
-                          <strong dir="auto">{name}</strong>
-                        </span>
-                        <span className="medication-item-meta">
-                          <AdministrationStatus
-                            tone={m.enabled ? "success" : "neutral"}
-                          >
-                            {m.enabled
-                              ? ar
-                                ? "فعّال"
-                                : "Enabled"
-                              : ar
-                                ? "غير فعّال"
-                                : "Disabled"}
-                          </AdministrationStatus>
-                          <span>
-                            {ar ? "الجرعات: " : "Doses: "}
-                            {m.doses?.length || 0}
-                          </span>
-                        </span>
-                      </button>
-                      <MedicationOrderControls
-                        ar={ar}
-                        name={name}
-                        index={index}
-                        count={medicines.length}
-                        disabled={
-                          disabled || individualEditing || !canEdit || !!query
-                        }
-                        onMove={(offset) => moveMedicine(m.id, offset)}
-                      />
-                    </div>
-                  );
-                })}
-                {!visibleMedicines.length && (
-                  <p
-                    className="empty medication-catalog-empty"
-                    data-empty-state="true"
-                  >
-                    {query
-                      ? ar
-                        ? "لا توجد أدوية مطابقة للبحث."
-                        : "No medicines match your search."
-                      : emptyDataText(ar, "clinicalMedicationSettings")}
-                  </p>
-                )}
-              </div>
-            </nav>
+                  <AdministrationEnabledFilter
+                    value={list.status}
+                    onChange={list.setStatus}
+                  />
+                </>
+              }
+              actions={
+                <button
+                  type="button"
+                  className="primary medication-add"
+                  disabled={
+                    busy ||
+                    !online ||
+                    !canAdd ||
+                    !applicationWritable ||
+                    edit.closed ||
+                    individualEditing ||
+                    medicines.length >= 2000
+                  }
+                  onClick={() => {
+                    edit.begin();
+                    list.reset();
+                    const m = {
+                      id: crypto.randomUUID(),
+                      nameAr: "",
+                      nameEn: "",
+                      enabled: true,
+                      doses: [],
+                    };
+                    setMedicines((all) => [...all, m]);
+                    setSelected(m.id);
+                  }}
+                >
+                  <Plus size={17} aria-hidden="true" />
+                  {ar ? "إضافة دواء" : "Add Medicine"}
+                </button>
+              }
+              columns={[
+                {
+                  key: "name",
+                  title: t("name"),
+                  render: (item) => (
+                    <span className="admin-record-name" dir="auto">
+                      <strong>{medicineName(item)}</strong>
+                      <small>
+                        {ar ? "الجرعات" : "Doses"} · {item.doses?.length || 0}
+                      </small>
+                    </span>
+                  ),
+                },
+                {
+                  key: "order",
+                  title: ar ? "الترتيب" : "Order",
+                  render: (item) => (
+                    <MedicationOrderControls
+                      ar={ar}
+                      name={medicineName(item)}
+                      index={medicines.indexOf(item)}
+                      count={medicines.length}
+                      disabled={
+                        disabled ||
+                        individualEditing ||
+                        !canEdit ||
+                        list.filtering
+                      }
+                      onMove={(offset) => moveMedicine(item.id, offset)}
+                    />
+                  ),
+                },
+                {
+                  key: "enabled",
+                  title: t("status"),
+                  render: (item) => (
+                    <AdministrationEnabledStatus enabled={!!item.enabled} />
+                  ),
+                },
+              ]}
+            />
           }
         >
           {medicine ? (
-            <section className="examination-definition medication-definition">
-              <header className="admin-section-heading medication-definition-header">
-                <div>
-                  <h3>{ar ? "بيانات الدواء" : "Medicine Details"}</h3>
-                </div>
-              </header>
+            <Card
+              className="medication-definition"
+              title={<span dir="auto">{medicineName(medicine)}</span>}
+              aside={
+                <AdministrationEnabledStatus enabled={!!medicine.enabled} />
+              }
+            >
               <fieldset
                 disabled={disabled || !dataLock.writable}
                 className="medication-definition-fields"
@@ -547,7 +544,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                     onClick={() => {
                       const all = medicines.filter((m) => m.id !== selected);
                       setMedicines(all);
-                      setSelected(all[0]?.id);
+                      setSelected(undefined);
                     }}
                   >
                     <Trash2 size={17} />
@@ -712,16 +709,17 @@ export function MedicationSettings({ values }: { values: Row }) {
                   </button>
                 </div>
               </fieldset>
-            </section>
+            </Card>
           ) : (
-            <p data-empty-state="true" className="empty">
-              {emptyDataText(
-                ar,
-                medicines.length
-                  ? "clinicalMedicationSelection"
-                  : "clinicalMedicationSettings",
-              )}
-            </p>
+            <AdministrationRecordPrompt
+              heading={ar ? "بيانات الدواء" : "Medicine Details"}
+              title={ar ? "اختر دواءً من القائمة" : "Select a Medicine"}
+              icon={Pill}
+            >
+              {ar
+                ? "تظهر بيانات الدواء والجرعات المحددة له هنا."
+                : "The medicine details and its dose presets appear here."}
+            </AdministrationRecordPrompt>
           )}
         </AdministrationEditorLayout>
         {!individualEditing && (
@@ -750,8 +748,12 @@ export function MedicationSettings({ values }: { values: Row }) {
                       disabled={busy}
                       onClick={() => {
                         setMedicines(original);
-                        setSelected(original[0]?.id);
-                        setSearch("");
+                        setSelected((id) =>
+                          original.some((item) => item.id === id)
+                            ? id
+                            : undefined,
+                        );
+                        list.reset();
                         setAnnouncement("");
                         setError("");
                         edit.end();
@@ -767,6 +769,6 @@ export function MedicationSettings({ values }: { values: Row }) {
           </div>
         )}
       </form>
-    </Card>
+    </div>
   );
 }

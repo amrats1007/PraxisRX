@@ -695,6 +695,7 @@ for (const lang of ["ar", "en"] as const) {
       closedMedicine: true,
     });
     const card = page.locator(".medication-settings");
+    await card.locator(".medication-select").first().click();
     const actions = card.locator(".medication-form-actions");
     const itemActions = card.locator(".medication-item-actions");
     const edit = actions.getByRole("button", {
@@ -1676,6 +1677,7 @@ for (const lang of ["ar", "en"] as const)
       f.settings.clinicalMasterData.diagnoses,
     );
     await page.goto("/staff/admin/investigations");
+    await page.locator(".investigation-select").first().click();
     await page
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -1745,6 +1747,7 @@ for (const lang of ["ar", "en"] as const)
     });
     expect(saved.diagnoses).toEqual(retainedDiagnoses);
     await page.reload();
+    await page.locator(".investigation-select").first().click();
     await expect(category).toHaveValue("وظائف القلب");
     await expect(category.locator("option").last()).toHaveAttribute(
       "value",
@@ -1803,6 +1806,7 @@ for (const lang of ["ar", "en"] as const)
     f.settings._versions.clinicalMasterData = 2;
     const retained = structuredClone(f.settings.clinicalMasterData);
     await page.goto("/staff/admin/investigations");
+    await page.locator(".investigation-select").first().click();
     const entry = page.locator(".investigation-details");
     const category = entry.getByLabel(ar ? "الفئة" : "Category", {
       exact: true,
@@ -1878,6 +1882,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(category).toHaveValue(custom);
     await expect(name).toHaveCount(0);
     await page.reload();
+    await page.locator(".investigation-select").first().click();
     await expect(category).toHaveValue(custom);
     await expect(category.locator("option").last()).toHaveAttribute(
       "value",

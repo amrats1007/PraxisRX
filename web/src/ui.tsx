@@ -1411,6 +1411,7 @@ export function Rows({
           {rows.map((r, i) => (
             <tr
               key={r.id || i}
+              data-row-id={r.id}
               onClick={(event) => {
                 if (
                   selectionDisabled ||
@@ -1427,6 +1428,7 @@ export function Rows({
                 <td key={c.key}>
                   {onSelect && index === 0 ? (
                     <button
+                      type="button"
                       className={
                         rowSelectClassName
                           ? `row-select ${rowSelectClassName}`

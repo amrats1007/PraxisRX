@@ -1456,6 +1456,7 @@ test("shared projected settings grant cannot enable saved-item edits in a create
   });
   await page.goto("/staff/admin/medications");
   const card = page.locator(".medication-settings");
+  await card.locator(".medication-select").first().click();
   await expect(
     card.getByRole("button", { name: "Add Medicine", exact: true }),
   ).toBeEnabled();
@@ -1479,6 +1480,7 @@ test("a saved closed catalog item stays read only while its neighbor remains edi
   });
   await page.goto("/staff/admin/medications");
   const card = page.locator(".medication-settings");
+  await card.locator(".medication-select").first().click();
   await expect(
     card.getByRole("button", { name: "Reopen Medicine", exact: true }),
   ).toBeVisible();

@@ -251,10 +251,20 @@ async function roleFixture(
   await catalogLoaded;
   await expect(page.locator(".system-role-navigation button")).toHaveCount(4);
   await expect(
+    page.getByRole("heading", {
+      name: lang === "ar" ? "اختر دورًا من القائمة" : "Select a Role",
+    }),
+  ).toBeVisible();
+  await expect(
     page.locator('.system-role-navigation button[aria-pressed="true"]'),
-  ).toHaveAccessibleName(
-    lang === "ar" ? "مدير النظام" : "System Administrator",
-  );
+  ).toHaveCount(0);
+  await page
+    .locator(".system-role-navigation")
+    .getByRole("button", {
+      name: lang === "ar" ? "مدير النظام" : "System Administrator",
+      exact: true,
+    })
+    .click();
   await expect(
     page.locator(".system-role-details").getByRole("heading", {
       name:

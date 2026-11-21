@@ -13,10 +13,11 @@ const code = buildSync({
 import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';
 import {MedicationSettings} from './src/medication-settings';import {PrescriptionComposer} from './src/prescription-composer';
 import {AppContext,useResource,State} from './src/ui';import {ApplicationAccessProvider} from './src/application-access';
+import {AdministrationDesignScope} from './src/administration-design';
 import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
 import {Toast} from './src/toast';
 const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);
-function Surface(){const [doctor,setDoctor]=useState(false);const r=useResource('/staff/settings');return <><button onClick={()=>setDoctor(!doctor)}>Switch workspace</button>{doctor?<PrescriptionComposer patientId="p1" visitId="v1"/>:<State resource={r}>{r.data&&<MedicationSettings key={r.data._versions.clinicalMasterData} values={r.data}/>}</State>}</>}
+function Surface(){const [doctor,setDoctor]=useState(false);const r=useResource('/staff/settings');return <><button onClick={()=>setDoctor(!doctor)}>Switch workspace</button>{doctor?<PrescriptionComposer patientId="p1" visitId="v1"/>:<State resource={r}>{r.data&&<div className="administration-design"><AdministrationDesignScope><MedicationSettings values={r.data}/></AdministrationDesignScope></div>}</State>}</>}
 function Fixture(){const [refresh,setRefresh]=useState(0),[notice,setNotice]=useState(null);const drafts=useRef({});const app={lang:config.lang,t:k=>dictionary[config.lang][k]||k,actor:{id:'admin',portal:'staff',permissions:config.permissions},online:config.online!==false,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:(message,error=false)=>setNotice({message,error}),changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}><ApplicationAccessProvider>{notice&&<Toast {...notice} onClose={()=>setNotice(null)}/>}<Surface/></ApplicationAccessProvider></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
@@ -165,6 +166,15 @@ async function fixture(page: Page, config: any = {}) {
   await page.goto("https://medication-order.praxisrx.invalid");
   await page.addScriptTag({ content: code });
   await expect(page.locator(".medication-settings")).toBeVisible();
+  if (!config.empty) {
+    await expect(
+      page.getByRole("heading", {
+        name:
+          config.lang === "ar" ? "اختر دواءً من القائمة" : "Select a Medicine",
+      }),
+    ).toBeVisible();
+    await page.locator(".medication-select").first().click();
+  }
   return { settings, writes };
 }
 
@@ -198,7 +208,7 @@ for (const lang of ["ar", "en"]) {
     await expect(page.locator(".medication-select").nth(1)).toBeDisabled();
     await expect(
       page
-        .locator(".medication-catalog-item .medication-order-controls button")
+        .locator(".medication-catalog-list .medication-order-controls button")
         .nth(1),
     ).toBeDisabled();
     await expect(page.locator(".medication-add")).toBeDisabled();
@@ -361,6 +371,7 @@ for (const lang of ["ar", "en"]) {
     );
     await page.reload();
     await page.addScriptTag({ content: code });
+    await page.locator(".medication-select").first().click();
     await expect(englishName).toHaveValue("Broncopro 500m.g");
     await expect(englishDose).toHaveValue("50 times per day for 3 months");
     await expect(englishDose).toHaveCSS("direction", "ltr");
@@ -457,6 +468,8 @@ for (const lang of ["ar", "en"]) {
       name: ar ? "البحث في الأدوية" : "Search Medicines",
     });
     await search.fill("  bEtA  ");
+    await search.press("Enter");
+    expect(f.writes).toHaveLength(0);
     await expect(page.locator(".medication-select")).toHaveCount(1);
     await expect(
       page.getByRole("button", { name: move(beta, true), exact: true }),
@@ -464,7 +477,9 @@ for (const lang of ["ar", "en"]) {
     await search.fill("ألف");
     await expect(page.locator(".medication-select")).toHaveCount(1);
     await search.fill("no match");
-    await expect(page.locator(".medication-catalog-empty")).toBeVisible();
+    await expect(
+      page.locator(".medication-catalog-list [data-empty-state]"),
+    ).toBeVisible();
     await search.clear();
     await page
       .getByRole("button", { name: move(alpha, false), exact: true })
