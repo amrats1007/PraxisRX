@@ -171,7 +171,18 @@ func TestUpdateCaptionsConfirmationAndSafeResultStates(t *testing.T) {
 	s.Action = setup.UpdateAvailable
 	s.Target.Version = s.Installed.Version
 	if canApplyUpdateSummary(s) {
-		t.Fatal("same-version different-byte update allowed")
+		t.Fatal("same-version update without a newer build allowed")
+	}
+	s.Installed.BuiltAt, s.Target.BuiltAt = "2026-11-17T14:39:13Z", "2026-11-21T09:00:00Z"
+	if s.Installed.SHA256 == s.Target.SHA256 {
+		s.Target.SHA256 = strings.Repeat("e", 64)
+	}
+	if !canApplyUpdateSummary(s) {
+		t.Fatal("newer build of the installed version could not be applied")
+	}
+	s.Installed.BuiltAt, s.Target.BuiltAt = s.Target.BuiltAt, s.Installed.BuiltAt
+	if canApplyUpdateSummary(s) {
+		t.Fatal("older build of the installed version allowed")
 	}
 }
 

@@ -45,7 +45,7 @@ func TestUpdateReadinessRequiresLoopbackTokenAndNoSecrets(t *testing.T) {
 	if _, err := a.Backup.InitializeRecovery("synthetic test recovery phrase"); err != nil {
 		t.Fatal(err)
 	}
-	b := &platform.UpdateBarrier{Version: 1, ID: "transaction", TargetVersion: "PraxisRX 1.0.0", TargetSHA256: strings.Repeat("a", 64), Phase: "target-started", Token: strings.Repeat("b", 43)}
+	b := &platform.UpdateBarrier{Version: 1, ID: "transaction", TargetVersion: "PraxisRX 1.0.0", TargetSHA256: platform.CurrentBuildIdentity().ExecutableSHA256, Phase: "target-started", Token: strings.Repeat("b", 43)}
 	a.updateRead = func() (*platform.UpdateBarrier, error) { return b, nil }
 	for _, tc := range []struct {
 		peer, token string
@@ -79,6 +79,20 @@ func TestUpdateReadinessRequiresLoopbackTokenAndNoSecrets(t *testing.T) {
 			}
 		}
 	}
+	// Rebuilds keep the version: a previous executable with the same version
+	// must not report the update ready.
+	previous := *b
+	previous.TargetSHA256 = strings.Repeat("a", 64)
+	a.updateRead = func() (*platform.UpdateBarrier, error) { return &previous, nil }
+	stale := httptest.NewRequest("GET", "/api/v1/public/update-readiness", nil)
+	stale.RemoteAddr = "127.0.0.1:1234"
+	stale.Header.Set("X-PraxisRX-Update-Token", previous.Token)
+	staleResponse := httptest.NewRecorder()
+	a.Handler("development").ServeHTTP(staleResponse, stale)
+	if staleResponse.Code != 503 || !strings.Contains(staleResponse.Body.String(), "update_readiness_unavailable") {
+		t.Fatalf("previous executable reported readiness: %d %s", staleResponse.Code, staleResponse.Body.String())
+	}
+	a.updateRead = func() (*platform.UpdateBarrier, error) { return b, nil }
 	// The writer wrapper must suppress real clinical writes until released.
 	writer := a.updateWriter(func(ctx context.Context) error {
 		_, err := a.Engine.DB.ExecContext(ctx, "INSERT INTO settings(key,value,version,updated_at) VALUES('update-writer','x',1,'now')")

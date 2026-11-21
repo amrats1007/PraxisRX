@@ -343,7 +343,9 @@
 }
 .medical-history-narrative textarea {
   width: 100%;
-  min-height: 100px;
+  /* Same value as `.examination-input textarea` (examination-settings.css,
+     another lazy chunk), so the height never depends on stylesheet order. */
+  min-height: 110px;
   line-height: var(--line-control);
 }
 .medical-history-form .form-actions {

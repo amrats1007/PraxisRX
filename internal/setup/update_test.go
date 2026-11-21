@@ -69,6 +69,52 @@ func TestUpdateEligibilityRejectsUnsafeSubstitutions(t *testing.T) {
 	}
 }
 
+func TestUpdateEligibilityAcceptsOnlyNewerBuildOfSameVersion(t *testing.T) {
+	source, target := updateTestReleases()
+	source.BuiltAt = "2026-11-17T14:39:13.6444365Z"
+	target.Version = source.Version
+	for _, c := range []struct {
+		name, built string
+		want        bool
+	}{
+		{"newer build", "2026-11-21T09:00:00.0000000Z", true},
+		{"one tick newer", "2026-11-17T14:39:13.6444366Z", true},
+		{"same build time", source.BuiltAt, false},
+		{"older build", "2026-11-10T08:00:00Z", false},
+		{"undated build", "", false},
+		{"unreadable build time", "21/11/2026", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			candidate := target
+			candidate.BuiltAt = c.built
+			action, err := updateEligibility(source, candidate, true)
+			if got := err == nil && action == UpdateAvailable; got != c.want {
+				t.Fatalf("eligibility = %s %v, want update %v", action, err, c.want)
+			}
+			if UpdateTargetIsNewer(source, candidate) != c.want {
+				t.Fatal("installer screen disagrees with eligibility")
+			}
+		})
+	}
+	undatedSource := source
+	undatedSource.BuiltAt = ""
+	newer := target
+	newer.BuiltAt = "2026-11-21T09:00:00Z"
+	if _, err := updateEligibility(undatedSource, newer, true); err == nil {
+		t.Fatal("an installed release without a build time cannot be proven older")
+	}
+	identical := source
+	if action, err := updateEligibility(source, identical, true); err != nil || action != UpdateOpen {
+		t.Fatalf("identical installed build: %s %v", action, err)
+	}
+	// Other safety checks still apply to a newer same-version build.
+	wrongArchitecture := newer
+	wrongArchitecture.Architecture = "386"
+	if _, err := updateEligibility(source, wrongArchitecture, true); err == nil {
+		t.Fatal("architecture change accepted")
+	}
+}
+
 type updateTestEffects struct {
 	disk     updateManifest
 	calls    []string

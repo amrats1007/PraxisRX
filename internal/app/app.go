@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -218,24 +219,25 @@ func (a *App) Handler(mode string) http.Handler {
 	accessVerifier, accessErr := platform.NewCloudflareAccessVerifier(a.Config.CloudflareAccess)
 	// The bootstrap is included in the document to avoid a blank first paint.
 	// Authorize only its exact bundled bytes, without permitting arbitrary inline JS.
-	scriptSources := "'self'"
+	scriptHashes := ""
 	if a.assets != nil {
 		if script, err := fs.ReadFile(a.assets, "startup.js"); err == nil {
 			// HTML normalizes line endings before CSP hashes inline script text.
 			canonical := strings.ReplaceAll(strings.ReplaceAll(string(script), "\r\n", "\n"), "\r", "\n")
 			digest := sha256.Sum256([]byte(canonical))
-			scriptSources += " 'sha256-" + base64.StdEncoding.EncodeToString(digest[:]) + "'"
+			scriptHashes += " 'sha256-" + base64.StdEncoding.EncodeToString(digest[:]) + "'"
 		}
 	}
+	policy := contentSecurityPolicy(scriptHashes)
+	staticHeaders := staticSecurityHeaders()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := core.ID()
 		r = r.WithContext(core.WithRequest(r.Context(), id))
 		w.Header().Set("X-Request-ID", id)
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "same-origin")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src "+scriptSources+"; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+		for _, header := range staticHeaders {
+			w.Header().Set(header.name, header.value)
+		}
+		w.Header().Set("Content-Security-Policy", policy)
 		if !a.Config.Development {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
@@ -245,6 +247,19 @@ func (a *App) Handler(mode string) http.Handler {
 				core.Fail(w, r, core.E("internal", 500))
 			}
 		}()
+		// The LAN certificate also names this computer and its IP addresses, but
+		// sessions, CSRF origins and the installed app belong to one clinic
+		// address. Another name would load pages yet fail every save, so send
+		// browsers to the clinic address instead.
+		if mode == "lan" && a.Config.LANOrigin != "" && r.Host != "" && !strings.EqualFold(r.Host, lanOriginHost(a.Config.LANOrigin)) {
+			w.Header().Set("Cache-Control", "no-store")
+			if strings.HasPrefix(r.URL.Path, "/api/") || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+				core.Fail(w, r, core.E("use_clinic_address", http.StatusMisdirectedRequest))
+				return
+			}
+			http.Redirect(w, r, strings.TrimRight(a.Config.LANOrigin, "/")+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+			return
+		}
 		// Access is checked before maintenance endpoints and initialization work.
 		if mode == "remote-staff" && a.Config.CloudflareAccess != nil {
 			host, _, remoteErr := net.SplitHostPort(r.RemoteAddr)
@@ -338,6 +353,12 @@ func (a *App) Handler(mode string) http.Handler {
 		}
 		a.mux.ServeHTTP(w, r)
 	})
+}
+func lanOriginHost(origin string) string {
+	if u, err := url.Parse(origin); err == nil {
+		return u.Host
+	}
+	return ""
 }
 func setupCommand(path string) bool {
 	return path == "/api/v1/setup" || strings.HasPrefix(path, "/api/v1/setup/") || strings.Contains(path, "/auth/") || strings.HasPrefix(path, "/api/v1/staff/backups") || strings.HasPrefix(path, "/api/v1/staff/settings/") || strings.HasPrefix(path, "/api/v1/staff/policies")

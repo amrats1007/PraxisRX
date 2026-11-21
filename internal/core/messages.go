@@ -29,6 +29,16 @@ func init() {
 		{[]string{"storage_busy"}, "التخزين مشغول مؤقتاً؛ انتظر لحظات وأعد الطلب بنفس معرّف العملية", "Storage is temporarily busy; wait a moment and retry the same request"},
 		{[]string{"storage_unavailable"}, "تعذر استخدام تخزين العيادة؛ اطلب من مسؤول الجهاز مراجعة التخزين والاسترداد", "Clinic storage could not be used; ask the host administrator to check storage and recovery"},
 		{[]string{"pdf_validation_busy"}, "يجري التحقق من ملف آخر؛ انتظر لحظات ثم أعد المحاولة", "Another PDF is being validated; wait briefly and retry"},
+		// The following codes occur only on the installed host (native service,
+		// offline update, Cloudflare Access, operational monitoring), so a missing
+		// message is never noticed in development; without one, users would see the
+		// unrelated generic "check the required information" text.
+		{[]string{"pdf_validation_timeout"}, "استغرق التحقق من ملف PDF وقتاً طويلاً؛ استخدم نسخة أبسط أو أصغر من الملف", "Checking the PDF took too long; use a simpler or smaller copy of the file"},
+		{[]string{"pdf_validation_unavailable"}, "تعذر التحقق من ملف PDF حالياً؛ أعد المحاولة، وإن تكرر ذلك اطلب من مسؤول الجهاز مراجعة خدمة النظام", "The PDF could not be checked right now; try again, and if it continues ask the host administrator to check the system service"},
+		{[]string{"update_maintenance"}, "النظام قيد التحديث أو الصيانة؛ انتظر حتى يكتمل التحديث ثم أعد تحميل الصفحة", "The system is being updated or maintained; wait for the update to finish, then reload the page"},
+		{[]string{"cloudflare_access_required"}, "يجب تسجيل الدخول عبر بوابة الوصول الآمن للعيادة قبل فتح النظام عن بُعد", "Sign in through the clinic's secure access gateway before opening the system remotely"},
+		{[]string{"use_clinic_address"}, "افتح النظام من عنوان العيادة المعتمد (وليس برقم IP أو اسم الجهاز) ثم أعد المحاولة", "Open the system from the clinic's approved address (not an IP address or computer name), then try again"},
+		{[]string{"operational_state_invalid"}, "تعذر قراءة حالة تشغيل النظام؛ اطلب من مسؤول الجهاز مراجعة سجل الخدمة", "System health status could not be read; ask the host administrator to check the service log"},
 		{[]string{"invalid_pdf", "invalid_or_unsupported_pdf", "pdf_resource_limit", "pdf_stream_limit", "pdf_image_limit", "pdf_active_content"}, "اختر ملف PDF صالحاً وغير مشفّر وخالياً من المحتوى التفاعلي والمرفقات المضمّنة؛ استخدم نسخة ثابتة أقل تعقيداً", "Use a valid, unencrypted PDF without active content or embedded attachments; export a simpler static copy"},
 		{[]string{"offline_recovery_unauthorized", "administrator_required"}, "يتطلب الاسترداد المحلي مسؤول جهاز مخوّلاً وحزمة استرداد هذه العيادة وحساباً بصلاحيات الإدارة", "Offline recovery requires an elevated host administrator, this clinic's recovery package and an existing administrator account"},
 		{[]string{"account_disabled", "activation_reason_required"}, "الحساب معطّل؛ يتطلب تفعيله قراراً صريحاً وسبباً منفصلاً مسجّلاً", "Reactivation of a disabled account requires an explicit decision and a separate recorded reason"},

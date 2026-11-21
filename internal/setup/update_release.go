@@ -9,6 +9,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type updateVersion struct {
@@ -141,6 +142,37 @@ func CompareUpdateVersions(a, b string) (int, error) {
 
 func validUpdateHash(s string) bool { b, err := hex.DecodeString(s); return err == nil && len(b) == 32 }
 
+// UpdateBuildTime parses the release.json build timestamp (UTC, RFC 3339).
+func UpdateBuildTime(value string) (time.Time, bool) {
+	if value == "" || len(value) > 64 {
+		return time.Time{}, false
+	}
+	built, err := time.Parse(time.RFC3339Nano, value)
+	return built, err == nil
+}
+
+// UpdateTargetIsNewer reports whether target may replace installed: a higher
+// product version, or a strictly newer build of the same version.
+func UpdateTargetIsNewer(installed, target UpdateRelease) bool {
+	compared, err := CompareUpdateVersions(target.Version, installed.Version)
+	if err != nil {
+		return false
+	}
+	if compared != 0 {
+		return compared > 0
+	}
+	return !strings.EqualFold(installed.SHA256, target.SHA256) && newerUpdateBuild(installed.BuiltAt, target.BuiltAt)
+}
+
+func newerUpdateBuild(installed, candidate string) bool {
+	source, ok := UpdateBuildTime(installed)
+	if !ok {
+		return false
+	}
+	target, ok := UpdateBuildTime(candidate)
+	return ok && target.After(source)
+}
+
 func validUpdateJournalID(s string) bool {
 	id, err := uuid.Parse(s)
 	return err == nil && id.String() == s && id != uuid.Nil
@@ -232,7 +264,12 @@ func updateEligibility(source, target UpdateRelease, complete bool) (UpdateActio
 		if strings.EqualFold(source.SHA256, target.SHA256) {
 			return UpdateOpen, nil
 		}
-		return UpdateBlocked, errors.New("same clinic release version has different executable bytes; a new release requires explicit version approval")
+		// Ordinary rebuilds keep the product version. A strictly newer build of
+		// the same version updates through the same checkpointed transaction;
+		// an older or undated build never replaces the installed one.
+		if !newerUpdateBuild(source.BuiltAt, target.BuiltAt) {
+			return UpdateBlocked, errors.New("same clinic release version is not a newer build than the installed release")
+		}
 	}
 	if target.UpdateProtocol != 1 {
 		return UpdateBlocked, errors.New("clinic update protocol is unsupported")

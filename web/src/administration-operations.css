@@ -8,8 +8,12 @@
 .administration-reports > * {
   min-inline-size: 0;
 }
+/* Report tables inside the daily details stay flush (reports.css). Excluding
+   them here, instead of out-ranking this rule, keeps the result independent of
+   stylesheet load order, which differs between Vite and the production build.
+   :where() keeps this rule's specificity unchanged. */
 .administration-finance > .admin-section,
-.administration-reports .admin-section {
+.administration-reports .admin-section:not(:where(.report-daily-details > *)) {
   margin: 0;
   padding: var(--admin-padding, var(--space-6));
   border: 1px solid var(--border);

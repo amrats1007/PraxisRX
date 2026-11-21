@@ -241,7 +241,7 @@ func TestDefaultPoliciesWaitForUpdateAuthorityAndSeedBeforeFirstReleasedRequest(
 	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "update_maintenance") {
 		t.Fatalf("authority error did not block route: %d %s", w.Code, w.Body.String())
 	}
-	barrier := &platform.UpdateBarrier{Version: 1, ID: "86af8e90-76ca-4a08-b5a3-652b88c5bf2d", TargetVersion: "PraxisRX 1.0.0", TargetSHA256: strings.Repeat("a", 64), Phase: "target-started", Token: strings.Repeat("b", 43)}
+	barrier := &platform.UpdateBarrier{Version: 1, ID: "86af8e90-76ca-4a08-b5a3-652b88c5bf2d", TargetVersion: "PraxisRX 1.0.0", TargetSHA256: platform.CurrentBuildIdentity().ExecutableSHA256, Phase: "target-started", Token: strings.Repeat("b", 43)}
 	a.updateRead = func() (*platform.UpdateBarrier, error) { return barrier, nil }
 	w = defaultPolicyGet(a, "/api/v1/public/policies")
 	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "update_maintenance") {

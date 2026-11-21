@@ -48,7 +48,13 @@
   background: var(--teal);
 }
 
-.medical-examination-card .examination-fields-grid {
+/* The configured-form selectors out-rank examination-settings.css, which is
+   bundled into a different lazy chunk, so the card layout never depends on
+   which stylesheet the browser loaded last. */
+.medical-examination-card .examination-fields-grid,
+.medical-examination-card
+  .configured-examination-form
+  .examination-fields-grid {
   gap: var(--space-3);
   align-items: stretch;
 }
@@ -71,7 +77,11 @@
   border-color: var(--teal);
 }
 
-.medical-examination-card .examination-input textarea {
+.medical-examination-card .examination-input textarea,
+.medical-examination-card
+  .configured-examination-form
+  .examination-input
+  textarea {
   min-block-size: 112px;
 }
 

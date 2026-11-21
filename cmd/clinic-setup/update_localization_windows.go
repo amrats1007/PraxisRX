@@ -10,8 +10,23 @@ import (
 	"strings"
 )
 
+// Rebuilds keep the product version, so equal versions are told apart by
+// their build time (shown in this computer's local time).
+func localizedUpdateRelease(language string, release, other setup.UpdateRelease) string {
+	if release.Version != other.Version {
+		return release.Version
+	}
+	built, ok := setup.UpdateBuildTime(release.BuiltAt)
+	if !ok {
+		return release.Version + " · " + uiText(language, "updateBuildUnknown")
+	}
+	return release.Version + " · " + fmt.Sprintf(uiText(language, "updateBuildTime"), built.Local().Format("2006-01-02 15:04"))
+}
+func localizedUpdateVersionPair(language string, s setup.UpdateSummary) string {
+	return fmt.Sprintf(uiText(language, "updateVersionPair"), localizedUpdateRelease(language, s.Installed, s.Target), localizedUpdateRelease(language, s.Target, s.Installed))
+}
 func localizedUpdateConfirmation(language string, s setup.UpdateSummary) string {
-	return uiText(language, "updateDowntime") + "\r\n\r\n" + fmt.Sprintf(uiText(language, "updateVersionPair"), s.Installed.Version, s.Target.Version) + "\r\n\r\n" + uiText(language, "updateDataLabel") + "\r\n" + localizedUpdatePath(language, s.DataDir) + "\r\n\r\n" + uiText(language, "updateBackupLabel") + "\r\n" + localizedUpdatePath(language, s.BackupArchive) + "\r\n\r\n" + uiText(language, "updateRetainNotice")
+	return uiText(language, "updateDowntime") + "\r\n\r\n" + localizedUpdateVersionPair(language, s) + "\r\n\r\n" + uiText(language, "updateDataLabel") + "\r\n" + localizedUpdatePath(language, s.DataDir) + "\r\n\r\n" + uiText(language, "updateBackupLabel") + "\r\n" + localizedUpdatePath(language, s.BackupArchive) + "\r\n\r\n" + uiText(language, "updateRetainNotice")
 }
 func localizedUpdatePath(language, path string) string {
 	if language == "ar" {
@@ -36,7 +51,7 @@ func localizedUpdateReason(language, reason string) string {
 	return uiText(language, key)
 }
 func localizedUpdateSummary(language string, s setup.UpdateSummary) string {
-	text := fmt.Sprintf(uiText(language, "updateVersionPair"), s.Installed.Version, s.Target.Version)
+	text := localizedUpdateVersionPair(language, s)
 	switch s.Action {
 	case setup.UpdateAvailable:
 		text += "\r\n" + uiText(language, "updateAvailableNotice")

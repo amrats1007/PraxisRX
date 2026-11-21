@@ -30,6 +30,8 @@ type UpdateRelease struct {
 	MinSchemaVersion int    `json:"minSchemaVersion,omitempty"`
 	MaxSchemaVersion int    `json:"maxSchemaVersion,omitempty"`
 	UpdateProtocol   int    `json:"updateProtocol,omitempty"`
+	// BuiltAt orders rebuilds that keep the product version (release.json).
+	BuiltAt string `json:"builtAt,omitempty"`
 }
 
 type UpdateSummary struct {

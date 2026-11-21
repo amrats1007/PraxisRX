@@ -8,6 +8,7 @@ import (
 	"github.com/misktech/praxisrx/internal/store"
 	"net"
 	"net/http"
+	"strings"
 )
 
 func (a *App) updateState() (*platform.UpdateBarrier, error) {
@@ -50,10 +51,14 @@ func (a *App) updateRequest(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	descriptor := platform.CurrentReleaseDescriptor(Version)
+	// Rebuilds keep the product version, so the version alone cannot show that
+	// the updated executable (not the previous one) is the process answering.
+	identity := platform.CurrentBuildIdentity()
+	targetRunning := identity.ExecutableIdentityState == "measured" && strings.EqualFold(identity.ExecutableSHA256, b.TargetSHA256)
 	var schema int
 	database := a.Engine.DB.QueryRowContext(r.Context(), "SELECT MAX(version) FROM schema_version").Scan(&schema) == nil && schema == store.SchemaVersion
 	keys, recovery, backup := a.Backup.UpdateReadiness()
-	if b.TargetVersion != descriptor.Version || !database || !keys || !recovery || !backup {
+	if b.TargetVersion != descriptor.Version || !targetRunning || !database || !keys || !recovery || !backup {
 		core.Fail(w, r, core.E("update_readiness_unavailable", 503))
 		return true
 	}

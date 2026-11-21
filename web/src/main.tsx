@@ -1,3 +1,7 @@
+// First import: all stylesheets load at startup in one fixed order, so styling
+// is identical in development and after installation, whatever pages a user
+// opened before. Components still import their own stylesheet for clarity.
+import "virtual:praxisrx-stylesheets";
 import { lazyPage } from "./page-module-retry";
 import { useStartupHandoff } from "./startup-handoff";
 import { confirmLeaveSettings, hasUnsavedSettings } from "./unsaved-settings";

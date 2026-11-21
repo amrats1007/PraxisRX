@@ -1,4 +1,5 @@
 import type { Row } from "./api";
+import { clinicDateTimeInputValue, clinicDateTimeInstant } from "./date-time";
 import { entriesInDefinitionOrder } from "./measurement-order";
 import { measurementUnitLabel } from "./measurement-units";
 
@@ -248,12 +249,7 @@ export function registrationMeasurements(
           values.posture ??
           (old ? old.posture || "" : field.defaultPosture || "standing");
         const oldLocal = old?.measuredAt
-          ? new Date(
-              Date.parse(old.measuredAt) -
-                new Date(old.measuredAt).getTimezoneOffset() * 60000,
-            )
-              .toISOString()
-              .slice(0, 16)
+          ? clinicDateTimeInputValue(old.measuredAt)
           : "";
         const sameLinked =
           JSON.stringify(Object.entries(linkedValues).sort()) ===
@@ -289,9 +285,7 @@ export function registrationMeasurements(
             ...(options.automaticMetadata === false &&
             values[field.key + "Time"]
               ? {
-                  measuredAt: new Date(
-                    values[field.key + "Time"],
-                  ).toISOString(),
+                  measuredAt: clinicDateTimeInstant(values[field.key + "Time"]),
                 }
               : {}),
             ...(field.key === "height" && posture ? { posture } : {}),

@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { useDataLock, DataLockControl } from "./data-lock";
 import { MessageSquareText, Ruler } from "lucide-react";
 import { list, parse, type Row } from "./api";
+import { clinicDateTimeInputValue } from "./date-time";
 import { Field, useApp, useResource } from "./ui";
 import { receptionPatientReference } from "./reception-model";
 import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
@@ -200,13 +201,7 @@ export function VisitIntake({
         [
           f.key + "Time",
           observations[f.key]?.measuredAt
-            ? new Date(
-                Date.parse(observations[f.key].measuredAt) -
-                  new Date(observations[f.key].measuredAt).getTimezoneOffset() *
-                    60000,
-              )
-                .toISOString()
-                .slice(0, 16)
+            ? clinicDateTimeInputValue(observations[f.key].measuredAt)
             : "",
         ],
       ]),

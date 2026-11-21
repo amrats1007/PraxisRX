@@ -1,8 +1,105 @@
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { defineConfig } from "vite";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { writeServiceWorkerBuild } from "./scripts/service-worker-build.mjs";
+import {
+  importSignature,
+  stylesheetOrder,
+} from "./scripts/stylesheet-order.mjs";
+
+const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
+const stylesheetModule = "virtual:praxisrx-stylesheets";
+const resolvedStylesheetModule = "\0" + stylesheetModule;
+const stylesheetImports = () =>
+  stylesheetOrder(sourceDirectory)
+    .map((file) => `import ${JSON.stringify("/src/" + file)};`)
+    .join("\n");
+
+// One startup stylesheet set in one order (scripts/stylesheet-order.mjs), in
+// development and in the build, so the cascade never depends on load history.
+const stylesheetOrderPlugin: Plugin = {
+  name: "praxisrx-stylesheet-order",
+  resolveId(id) {
+    if (id === stylesheetModule) return resolvedStylesheetModule;
+  },
+  load(id) {
+    if (id === resolvedStylesheetModule) return stylesheetImports();
+  },
+  configureServer(server) {
+    let current = stylesheetImports();
+    // Recomputing reads every source file, so only do it when a file appears or
+    // disappears, or when a module's import lines change (not on ordinary edits).
+    const signatures = new Map<string, string>();
+    const signature = (file: string) => {
+      try {
+        return importSignature(readFileSync(file, "utf8"));
+      } catch {
+        return "";
+      }
+    };
+    const refresh = (event: string, file: string) => {
+      if (!/[\\/]src[\\/][^\\/]+\.(?:css|tsx?)$/.test(file)) return;
+      if (event === "change") {
+        if (file.endsWith(".css")) return;
+        const previous = signatures.get(file);
+        const next = signature(file);
+        signatures.set(file, next);
+        if (previous === next || previous === undefined) return;
+      }
+      const next = stylesheetImports();
+      if (next === current) return;
+      current = next;
+      const module = server.moduleGraph.getModuleById(resolvedStylesheetModule);
+      if (module) server.moduleGraph.invalidateModule(module);
+      server.ws.send({ type: "full-reload" });
+    };
+    for (const file of readdirSync(sourceDirectory))
+      if (/\.tsx?$/.test(file))
+        signatures.set(
+          resolve(sourceDirectory, file),
+          signature(resolve(sourceDirectory, file)),
+        );
+    for (const event of ["add", "unlink", "change"])
+      server.watcher.on(event, (file: string) => refresh(event, resolve(file)));
+  },
+};
+
+// The installed server sends these headers (internal/app/security-headers.json).
+// Development applies the same policy so violations appear before installation.
+const security = JSON.parse(
+  readFileSync(
+    new URL("../internal/app/security-headers.json", import.meta.url),
+    "utf8",
+  ),
+) as { contentSecurityPolicy: string; headers: Record<string, string> };
+const developmentHeaders = {
+  ...security.headers,
+  // A <meta> policy cannot carry frame-ancestors; send that part as a header.
+  "Content-Security-Policy": "frame-ancestors 'none'",
+};
+
+function developmentPolicyMeta(html: string) {
+  const hashes = [
+    ...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g),
+  ]
+    .filter((match) => match[1].trim())
+    .map(
+      (match) =>
+        ` 'sha256-${createHash("sha256").update(match[1].replace(/\r\n?/g, "\n")).digest("base64")}'`,
+    )
+    .join("");
+  const policy = security.contentSecurityPolicy
+    .replace("{scriptHashes}", hashes)
+    .split(";")
+    .map((directive) => directive.trim())
+    .filter((directive) => !directive.startsWith("frame-ancestors"))
+    .join("; ");
+  return `<meta http-equiv="Content-Security-Policy" content="${policy}" />`;
+}
 
 function pwaManifest(
   request: IncomingMessage,
@@ -39,6 +136,7 @@ function pwaManifest(
 
 export default defineConfig({
   plugins: [
+    stylesheetOrderPlugin,
     react(),
     {
       name: "praxisrx-first-paint",
@@ -66,7 +164,11 @@ export default defineConfig({
               "<!-- startup-bootstrap -->",
               () => `<script data-startup-bootstrap>${bootstrap}</script>`,
             );
-          if (!context.bundle) return html;
+          if (!context.bundle)
+            return html.replace(
+              /(<meta charset="UTF-8" \/>)/,
+              (charset) => `${charset}\n    ${developmentPolicyMeta(html)}`,
+            );
           // Let the document's loading screen paint while the full CSS arrives.
           // startup.js fetches code in parallel and executes its canonical URL
           // once CSS is ready, preserving one shared application/context graph.
@@ -123,7 +225,11 @@ export default defineConfig({
       },
     },
   ],
-  server: { proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } } },
+  server: {
+    headers: developmentHeaders,
+    proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } },
+  },
+  preview: { headers: developmentHeaders },
   build: {
     assetsDir: "assets",
     manifest: true,

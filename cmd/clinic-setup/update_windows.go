@@ -64,8 +64,7 @@ func canApplyUpdateSummary(s setup.UpdateSummary) bool {
 	if s.Action != setup.UpdateAvailable && s.Action != setup.UpdateResume {
 		return false
 	}
-	compared, err := setup.CompareUpdateVersions(s.Target.Version, s.Installed.Version)
-	return err == nil && compared > 0
+	return setup.UpdateTargetIsNewer(s.Installed, s.Target)
 }
 func updateResultCanOpen(r setup.UpdateResult) bool {
 	return (r.Updated || r.RolledBack) && !r.Pending && r.Running && r.Origin != ""
