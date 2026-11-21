@@ -38,7 +38,7 @@ export function defaultPaymentMethods(): PaymentMethods {
           {
             id: "wallet",
             nameAr: "محفظة الكترونية",
-            nameEn: "Electronic wallet",
+            nameEn: "Electronic Wallet",
             enabled: true,
           },
         ],
@@ -69,7 +69,7 @@ export function visitPaymentLabel(value: VisitPaymentValue, lang: string) {
   if (value.paymentMode === "cash") return ar ? "كاش" : "Cash";
   if (value.paymentMode === "transfer") {
     if (value.transferType === "wallet")
-      return ar ? "محفظة الكترونية" : "Electronic wallet";
+      return ar ? "محفظة الكترونية" : "Electronic Wallet";
     if (value.transferType === "instapay") return ar ? "انستاباى" : "InstaPay";
     if (!value.transferType) return ar ? "تحويل" : "Transfer";
   }

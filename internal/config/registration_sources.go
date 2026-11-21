@@ -28,7 +28,7 @@ func DefaultRegistrationSources() RegistrationSources {
 		{"phone", "الهاتف", "Phone", true},
 		{"guardian", "ولي الأمر", "Guardian", true},
 		{"staff", "الاستقبال", "Reception", true},
-		{"doctor-followup", "إعادة الطبيب", "Doctor follow-up", true},
+		{"doctor-followup", "إعادة الطبيب", "Doctor Follow-Up", true},
 	}, DefaultRegistration: "walk-in", DefaultBooking: "staff"}
 }
 func ParseRegistrationSources(raw json.RawMessage) (RegistrationSources, error) {

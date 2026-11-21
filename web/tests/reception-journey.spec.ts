@@ -595,14 +595,14 @@ test("reception journey covers request approval arrival preparation room and fol
     .getByRole("button", { name: patient.name, exact: true })
     .first()
     .click();
-  const dialog = desk.getByRole("dialog", { name: "Visit preparation" });
+  const dialog = desk.getByRole("dialog", { name: "Visit Preparation" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Temperature · °C", { exact: true }).fill("37");
   await dialog
-    .getByLabel("Correction reason", { exact: true })
+    .getByLabel("Correction Reason", { exact: true })
     .fill("Completed remaining required measurement");
   await dialog
-    .getByRole("button", { name: "Save intake", exact: true })
+    .getByRole("button", { name: "Save Intake", exact: true })
     .click();
   await expect
     .poll(
@@ -611,7 +611,7 @@ test("reception journey covers request approval arrival preparation room and fol
           .preparationStatus,
     )
     .toBe("complete");
-  await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
+  await dialog.getByRole("button", { name: "Enter Room", exact: true }).click();
   await expect
     .poll(
       async () => (await get(request, "/staff/reception/day")).room?.visitId,
@@ -653,25 +653,25 @@ test("reception journey covers request approval arrival preparation room and fol
     arrival.id,
   );
   await expect(
-    dialog.getByRole("button", { name: "Exit room", exact: true }),
+    dialog.getByRole("button", { name: "Exit Room", exact: true }),
   ).toBeVisible();
   const exitResponse = desk.waitForResponse(
     (response: any) =>
       response.url().endsWith(`/visits/${arrival.id}/room-exit`) &&
       response.request().method() === "POST",
   );
-  await dialog.getByRole("button", { name: "Exit room", exact: true }).click();
+  await dialog.getByRole("button", { name: "Exit Room", exact: true }).click();
   const exited = await exitResponse;
   if (exited.status() === 409) {
     expect((await exited.json()).error.code).toBe("conflict");
     await dialog
       .getByRole("button", {
-        name: "Use reviewed current version",
+        name: "Use Reviewed Current Version",
         exact: true,
       })
       .click();
     await dialog
-      .getByRole("button", { name: "Exit room", exact: true })
+      .getByRole("button", { name: "Exit Room", exact: true })
       .click();
   } else expect(exited.ok(), await exited.text()).toBeTruthy();
   await expect

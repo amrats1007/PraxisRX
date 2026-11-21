@@ -111,7 +111,7 @@ export function PatientDemographics({
       key={`${patient?.id}:${cancelEpoch}`}
       reset={false}
       submitLabel={
-        submitLabel || (lang === "ar" ? "حفظ المريض" : "Save patient")
+        submitLabel || (lang === "ar" ? "حفظ المريض" : "Save Patient")
       }
       draft={
         restoredDraft?.scope === recordScope
@@ -153,7 +153,7 @@ export function PatientDemographics({
       {registrationLayout ? (
         <fieldset
           className="registration-new-fields"
-          aria-label={lang === "ar" ? "بيانات المريض" : "Patient details"}
+          aria-label={lang === "ar" ? "بيانات المريض" : "Patient Details"}
         >
           <PatientRegistrationFields
             values={input}
@@ -235,20 +235,20 @@ export function PatientDemographics({
           {!hideIdentityStatus && (
             <Field
               name="temporary"
-              label={lang === "ar" ? "هوية المريض" : "Identity status"}
+              label={lang === "ar" ? "هوية المريض" : "Identity Status"}
               defaultValue={String(Boolean(patient?.temporary))}
               onValue={(value) => setTemporary(value === "true")}
               options={[
                 {
                   value: "false",
-                  label: lang === "ar" ? "بيانات مكتملة" : "Complete identity",
+                  label: lang === "ar" ? "بيانات مكتملة" : "Complete Identity",
                 },
                 {
                   value: "true",
                   label:
                     lang === "ar"
                       ? "مؤقت للطوارئ"
-                      : "Temporary emergency identity",
+                      : "Temporary Emergency Identity",
                 },
               ]}
             />
@@ -259,14 +259,14 @@ export function PatientDemographics({
               label={
                 lang === "ar"
                   ? "سبب الهوية المؤقتة"
-                  : "Temporary identity reason"
+                  : "Temporary Identity Reason"
               }
               defaultValue={field(patient || {}, "identityReason")}
               required={temporary}
             />
           )}
           <div className="wide">
-            <p>{lang === "ar" ? "جهات الاتصال" : "Contact persons"}</p>
+            <p>{lang === "ar" ? "جهات الاتصال" : "Contact Persons"}</p>
             {contacts.map((contact, index) => (
               <div className="clinical-history-row" key={index}>
                 {["name", "phone", "relationship", "address"].map((key) => (
@@ -316,7 +316,7 @@ export function PatientDemographics({
                 ])
               }
             >
-              {lang === "ar" ? "إضافة جهة اتصال" : "Add contact person"}
+              {lang === "ar" ? "إضافة جهة اتصال" : "Add Contact Person"}
             </button>
           </div>
         </>

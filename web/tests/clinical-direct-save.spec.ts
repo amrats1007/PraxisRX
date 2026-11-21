@@ -59,7 +59,7 @@ async function fixture(
           version: 7,
           restricted: !!options.restricted,
           result:
-            options.status === "resulted" ? { text: "Saved result" } : null,
+            options.status === "resulted" ? { text: "Saved Result" } : null,
         };
   const writes: { path: string; body: any }[] = [];
   await page.route("https://direct-save.praxisrx.invalid/**", async (route) => {
@@ -179,7 +179,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes).toEqual([]);
     expect(f.row().restricted).toBe(true);
     expect(f.row().version).toBe(7);
-    expect(f.row().result).toEqual({ text: "Saved result" });
+    expect(f.row().result).toEqual({ text: "Saved Result" });
   });
   test(`${lang} finish uses only visits authority while clinical is closed and leaves records unchanged`, async ({
     page,
@@ -195,14 +195,14 @@ for (const lang of ["ar", "en"] as const) {
         name:
           lang === "ar"
             ? "إنهاء الكشف: Child A"
-            : "Finish consultation: Child A",
+            : "Finish Consultation: Child A",
         exact: true,
       })
       .click();
     await page
       .getByRole("dialog")
       .getByRole("button", {
-        name: lang === "ar" ? "إنهاء الكشف" : "Finish consultation",
+        name: lang === "ar" ? "إنهاء الكشف" : "Finish Consultation",
         exact: true,
       })
       .click();
@@ -223,7 +223,7 @@ test("closed visits blocks finish independently of an open clinical application"
   });
   await expect(
     page.getByRole("button", {
-      name: "Finish consultation: Child A",
+      name: "Finish Consultation: Child A",
       exact: true,
     }),
   ).toBeDisabled();

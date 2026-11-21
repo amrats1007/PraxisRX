@@ -10,7 +10,7 @@ export function ClinicalHistoryTimeline({ children }: { children: ReactNode }) {
     <ol
       className="clinical-history-visits clinical-history-timeline"
       role="list"
-      aria-label={lang === "ar" ? "التسلسل الزمني للزيارات" : "Visit timeline"}
+      aria-label={lang === "ar" ? "التسلسل الزمني للزيارات" : "Visit Timeline"}
     >
       {children}
     </ol>

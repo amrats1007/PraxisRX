@@ -490,7 +490,7 @@ func (n networkScriptController) request(ctx context.Context, req networkScriptR
 	if req.Action == "restore" {
 		// DHCP lease acquisition and NLA reidentification can outlast normal
 		// commands. Cover the bounded restore wait plus category verification.
-		timeout = 2 * time.Minute
+		timeout = 4 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

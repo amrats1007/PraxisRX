@@ -28,7 +28,7 @@ async function fixture(
   const ar = lang === "ar",
     matchingQuery = ar ? "نور" : "Nour",
     noMatchQuery = ar ? "لا يوجد تطابق" : "No matching patient",
-    newLabel = ar ? "تسجيل مريض جديد" : "Register new patient",
+    newLabel = ar ? "تسجيل مريض جديد" : "Register New Patient",
     patient = {
       id: "existing-search-patient",
       name: ar ? "نور موجود للاختبار" : "Nour Existing Match",
@@ -44,7 +44,7 @@ async function fixture(
   });
   const searchArea = page.locator(".reception-patient-search"),
     search = searchArea.getByRole("combobox", {
-      name: ar ? "ابحث عن المريض أولًا" : "Find the patient first",
+      name: ar ? "ابحث عن المريض أولًا" : "Find the Patient First",
       exact: true,
     }),
     results = searchArea.getByRole("listbox"),
@@ -96,38 +96,38 @@ async function expectEmptyPatientFields(dialog: Locator) {
 
 async function expectCombinedRegistration(page: Page, ar: boolean) {
   const dialog = page.getByRole("dialog", {
-    name: ar ? "حجز وتسجيل" : "Booking and registration",
+    name: ar ? "حجز وتسجيل" : "Booking and Registration",
     exact: true,
   });
   await expect(dialog).toBeVisible();
   await expectEmptyPatientFields(dialog);
   await expect(
     dialog.getByRole("combobox", {
-      name: ar ? "البحث عن المريض" : "Search patient",
+      name: ar ? "البحث عن المريض" : "Search Patient",
       exact: true,
     }),
   ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "مريض جديد" : "New patient",
+      name: ar ? "مريض جديد" : "New Patient",
       exact: true,
     }),
   ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "تسجيل زيارة" : "Register visit",
+      name: ar ? "تسجيل زيارة" : "Register Visit",
       exact: true,
     }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     dialog.getByRole("button", {
-      name: ar ? "حجز زيارة" : "Book visit",
+      name: ar ? "حجز زيارة" : "Book Visit",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     dialog.getByRole("combobox", {
-      name: ar ? "نوع الزيارة" : "Visit type",
+      name: ar ? "نوع الزيارة" : "Visit Type",
       exact: true,
     }),
   ).toBeVisible();
@@ -320,10 +320,11 @@ for (const lang of ["ar", "en"] as const) {
     });
     await save.scrollIntoViewIfNeeded();
     await save.click();
+    // Errors in this dialog are announced only by the toast.
     const feedback = dialog.getByRole("alert");
+    await expect(feedback).toHaveClass(/\btoast\b/);
     await expect(feedback).toContainText(clinicClosedMessage);
     await expect(feedback).toBeInViewport();
-    await expect(feedback).toBeFocused();
     await expect(
       dialog.getByRole("heading", { name: patient.name, exact: true }),
     ).toBeAttached();
@@ -446,12 +447,12 @@ for (const lang of ["ar", "en"] as const) {
       before = f.requests.length;
     await f.searchArea
       .getByRole("button", {
-        name: f.ar ? "مريض جديد" : "New patient",
+        name: f.ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: f.ar ? "تسجيل مريض" : "Register patient",
+      name: f.ar ? "تسجيل مريض" : "Register Patient",
       exact: true,
     });
     await expect(dialog).toBeVisible();
@@ -516,7 +517,7 @@ test("staff booking accepts a selected day and explicit position without reading
   await f.action.click();
   const dialog = await expectCombinedRegistration(page, false);
   await fillNewPatientIdentity(dialog, false);
-  await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Book Visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2020-01-02");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);

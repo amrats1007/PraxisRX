@@ -176,7 +176,7 @@ for (const lang of ["ar", "en"])
       });
       const f = await fixture(page, { lang, surface });
       const section = page.getByRole("region", {
-        name: lang === "ar" ? "الفحوصات المطلوبة" : "Requested tests",
+        name: lang === "ar" ? "الفحوصات المطلوبة" : "Requested Tests",
         exact: true,
       });
       await expect(section).toBeVisible();
@@ -241,7 +241,7 @@ test("legacy prescriptions without a saved selection show eligible visit tests",
 }) => {
   await fixture(page, { selection: null });
   const section = page.getByRole("region", {
-    name: "Requested tests",
+    name: "Requested Tests",
     exact: true,
   });
   await expect(section.getByRole("listitem")).toHaveCount(3);
@@ -253,7 +253,7 @@ test("an explicitly empty selection shows an empty section without reading visit
 }) => {
   const f = await fixture(page, { selection: [] });
   const section = page.getByRole("region", {
-    name: "Requested tests",
+    name: "Requested Tests",
     exact: true,
   });
   await expect(section).toContainText(
@@ -267,7 +267,7 @@ test("unlinked prescriptions do not read tests from other patient visits", async
 }) => {
   const f = await fixture(page, { surface: "legacy", linked: false });
   await expect(
-    page.getByRole("region", { name: "Requested tests", exact: true }),
+    page.getByRole("region", { name: "Requested Tests", exact: true }),
   ).toContainText("No requested tests are available for this prescription.");
   expect(f.reads).toEqual([]);
 });
@@ -282,11 +282,11 @@ test("guardian prescription details read requested tests through the guardian en
   });
   await expect(
     page
-      .getByRole("region", { name: "Requested tests", exact: true })
+      .getByRole("region", { name: "Requested Tests", exact: true })
       .getByRole("listitem"),
   ).toHaveCount(1);
   await expect(
-    page.getByRole("region", { name: "Requested tests", exact: true }),
+    page.getByRole("region", { name: "Requested Tests", exact: true }),
   ).toContainText("Urinalysis");
   expect(
     f.reads.every((url) => url.pathname === "/api/v1/guardian/test-orders"),
@@ -303,7 +303,7 @@ test("guardian pending test selections are reported as unavailable rather than u
     selection: ["selected"],
   });
   const section = page.getByRole("region", {
-    name: "Requested tests",
+    name: "Requested Tests",
     exact: true,
   });
   await expect(section).toContainText(
@@ -319,7 +319,7 @@ test("a failed requested-tests read is shown as an error rather than an empty pr
 }) => {
   await fixture(page, { fail: true });
   const section = page.getByRole("region", {
-    name: "Requested tests",
+    name: "Requested Tests",
     exact: true,
   });
   await expect(section).toContainText("Unable to load requested tests");
@@ -336,7 +336,7 @@ test("readers without test access do not request test data or show a false empty
     permissions: ["records.read"],
   });
   const section = page.getByRole("region", {
-    name: "Requested tests",
+    name: "Requested Tests",
     exact: true,
   });
   await expect(section).toContainText(

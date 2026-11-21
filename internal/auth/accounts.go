@@ -64,6 +64,10 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
+	// Staff need a name in either language; the primary name is never left blank.
+	if b.Name == "" && b.Portal == "staff" {
+		b.Name = b.NameEn
+	}
 	temporary := b.Portal == "guardian"
 	if b.Temporary != nil {
 		temporary = *b.Temporary
@@ -171,7 +175,7 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		password := b.Password
 		var expires any
 		if temporary {
-			delivered = randomToken()
+			delivered = temporaryPassword()
 			password = delivered
 			expires = core.Time(s.e.Now().Add(24 * time.Hour))
 		}
@@ -339,7 +343,7 @@ func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guar
 		if (guardianOnly && target.Portal != "guardian") || !accessDominates(a, target) {
 			return nil, core.E("forbidden", 403)
 		}
-		delivered = randomToken()
+		delivered = temporaryPassword()
 		hash, err := HashPassword(delivered)
 		if err != nil {
 			return nil, err

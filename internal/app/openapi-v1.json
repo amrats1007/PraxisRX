@@ -27120,6 +27120,30 @@
                 "nameEn"
               ]
             }
+          },
+          "showWhen": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fieldId",
+              "values"
+            ],
+            "properties": {
+              "fieldId": {
+                "type": "string",
+                "description": "An earlier select, radio, multiselect or checkbox field in the same list."
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "string"
+                },
+                "description": "Option IDs of the controlling choice field, or exactly one of checked/unchecked for a checkbox."
+              }
+            },
+            "description": "Shows the field only while the controlling field is shown and has one of these answers. Hidden fields are not required and their answers are not stored."
           }
         },
         "required": [
@@ -27129,7 +27153,7 @@
           "type",
           "enabled"
         ],
-        "description": "Ordered clinic-configured medical history definition. At most one allergies and one chronic_conditions section. Structured sections keep canonical allergy/chronic patient-summary data. Select/radio/multiselect fields require stable bilingual options."
+        "description": "Ordered clinic-configured medical history definition. At most one allergies and one chronic_conditions section. Structured sections keep canonical allergy/chronic patient-summary data. Select/radio/multiselect fields require stable bilingual options. Any field may depend on an earlier field through showWhen."
       },
       "clinic.recordUpdate": {
         "type": "object",

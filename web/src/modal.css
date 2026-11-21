@@ -24,10 +24,15 @@
   margin: 0;
   padding: 0 20px 20px;
 }
-#reception-restore-confirmation-dialog > .reception-dialog-footer {
+#reception-restore-confirmation-dialog > .reception-dialog-footer,
+#reception-unarrive-dialog > .reception-dialog-footer {
   flex-shrink: 0;
   margin: 0;
   padding: 14px 20px;
+}
+/* The confirmation has no fields; its submit button lives in the footer. */
+#reception-unarrive-dialog form.form-grid {
+  display: none;
 }
 .app-modal::backdrop {
   background: #091e32a6;

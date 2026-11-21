@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "./api";
+import { api, type ApiError } from "./api";
 
 export function resourceRequestKey(
   path: string | null,
@@ -38,6 +38,7 @@ export type ResourcePage = {
   limit: number;
   nextCursor?: string | null;
   error?: string;
+  errorCode?: string;
 };
 
 function createResourceCache(preparing = true) {
@@ -98,7 +99,12 @@ function createResourceCache(preparing = true) {
               data: mergeAllPages(result.map((item) => item.data)),
             };
           } catch (error) {
-            return { error: (error as Error).message, more: false, limit: 200 };
+            return {
+              error: (error as Error).message,
+              errorCode: (error as ApiError).code || undefined,
+              more: false,
+              limit: 200,
+            };
           }
         })();
         pages.set(key, page);

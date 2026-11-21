@@ -361,17 +361,17 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                 disabled={!canAdd || busy || !online}
               >
                 <Plus size={18} aria-hidden="true" />
-                {ar ? "إضافة جرعة" : "Add dose"}
+                {ar ? "إضافة جرعة" : "Add Dose"}
               </button>
               <aside
                 className="examination-field-list"
-                aria-label={ar ? "جرعات الجدول" : "Schedule doses"}
+                aria-label={ar ? "جرعات الجدول" : "Schedule Doses"}
                 tabIndex={0}
               >
                 {sortVaccinationDoses(rows).map((r) => {
                   const name =
                     r[ar ? "nameAr" : "nameEn"] ||
-                    (ar ? "تطعيم جديد" : "New vaccine");
+                    (ar ? "تطعيم جديد" : "New Vaccine");
                   const stage = r[ar ? "doseAr" : "doseEn"] || "—";
                   const age = vaccinationAgeLabel(r, ar, true);
                   const amount =
@@ -412,7 +412,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                               role="img"
                               aria-label={ar ? "غير محفوظ" : "Unsaved"}
                               data-tooltip={
-                                ar ? "تغييرات غير محفوظة" : "Unsaved changes"
+                                ar ? "تغييرات غير محفوظة" : "Unsaved Changes"
                               }
                             />
                           )}
@@ -446,7 +446,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
           <form
             className="examination-definition"
             onSubmit={saveDose}
-            aria-label={ar ? "بيانات التطعيم" : "Vaccine details"}
+            aria-label={ar ? "بيانات التطعيم" : "Vaccine Details"}
           >
             {row ? (
               <>
@@ -454,25 +454,25 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   {text(
                     "nameAr",
                     "اسم التطعيم بالعربية",
-                    "Arabic vaccine name",
+                    "Arabic Vaccine Name",
                     true,
                   )}
                   {text(
                     "nameEn",
                     "اسم التطعيم بالإنجليزية",
-                    "English vaccine name",
+                    "English Vaccine Name",
                     true,
                   )}
                   {text(
                     "doseAr",
                     "الجرعة / المرحلة بالعربية",
-                    "Arabic dose / stage",
+                    "Arabic Dose / Stage",
                     true,
                   )}
                   {text(
                     "doseEn",
                     "الجرعة / المرحلة بالإنجليزية",
-                    "English dose / stage",
+                    "English Dose / Stage",
                     true,
                   )}
                   <fieldset
@@ -480,7 +480,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     disabled={doseDisabled}
                   >
                     <legend>
-                      {ar ? "العمر المستهدف" : "Target age"}
+                      {ar ? "العمر المستهدف" : "Target Age"}
                       <b className="required"> *</b>
                     </legend>
                     {(
@@ -518,13 +518,13 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     ))}
                   </fieldset>
                   <label className="field">
-                    <span>{ar ? "مقدار الجرعة" : "Dose amount"}</span>
+                    <span>{ar ? "مقدار الجرعة" : "Dose Amount"}</span>
                     <input
                       placeholder={fieldPlaceholder(
                         ar ? "مقدار الجرعة" : "Dose amount",
                         "number",
                       )}
-                      aria-label={ar ? "مقدار الجرعة" : "Dose amount"}
+                      aria-label={ar ? "مقدار الجرعة" : "Dose Amount"}
                       type="number"
                       min="0.0001"
                       step="any"
@@ -535,7 +535,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   </label>
                   <label className="field">
                     <span>
-                      {ar ? "وحدة الجرعة" : "Dose unit"}
+                      {ar ? "وحدة الجرعة" : "Dose Unit"}
                       <RequiredMark
                         required={
                           row.doseAmount !== "" && row.doseAmount != null
@@ -543,7 +543,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                       />
                     </span>
                     <select
-                      aria-label={ar ? "وحدة الجرعة" : "Dose unit"}
+                      aria-label={ar ? "وحدة الجرعة" : "Dose Unit"}
                       value={row.doseUnit || ""}
                       disabled={doseDisabled}
                       required={row.doseAmount !== "" && row.doseAmount != null}
@@ -575,15 +575,15 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                     </select>
                   </label>
                 </div>
-                {text("site", "مكان الجرعة", "Dose site")}
+                {text("site", "مكان الجرعة", "Dose Site")}
                 <label className="field">
-                  <span>{ar ? "ملاحظات الجرعة" : "Dose notes"}</span>
+                  <span>{ar ? "ملاحظات الجرعة" : "Dose Notes"}</span>
                   <textarea
                     placeholder={fieldPlaceholder(
                       ar ? "ملاحظات الجرعة" : "Dose notes",
                       "textarea",
                     )}
-                    aria-label={ar ? "ملاحظات الجرعة" : "Dose notes"}
+                    aria-label={ar ? "ملاحظات الجرعة" : "Dose Notes"}
                     value={row.notes || ""}
                     maxLength={20000}
                     disabled={doseDisabled}
@@ -594,7 +594,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
                   type="button"
                   role="switch"
                   className="system-toggle vaccination-enabled-toggle"
-                  aria-label={ar ? "تفعيل التطعيم" : "Enable vaccine"}
+                  aria-label={ar ? "تفعيل التطعيم" : "Enable Vaccine"}
                   aria-checked={!!row.enabled}
                   disabled={doseDisabled}
                   onClick={() => update("enabled", !row.enabled)}

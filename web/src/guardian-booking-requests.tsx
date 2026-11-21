@@ -117,10 +117,10 @@ function GuardianBookingCancellation({
         request
           ? ar
             ? "إلغاء طلب الحجز"
-            : "Cancel booking request"
+            : "Cancel Booking Request"
           : ar
             ? "إلغاء الموعد"
-            : "Cancel appointment"
+            : "Cancel Appointment"
       }
       onClose={onClose}
       closeLabel={t("close")}
@@ -152,7 +152,7 @@ function GuardianBookingCancellation({
         <p className="callout" role="status">
           {ar
             ? "نتيجة الإلغاء غير مؤكدة؛ أعد نفس الطلب"
-            : "Cancellation outcome is uncertain; replay the same request"}
+            : "Cancellation outcome is uncertain; retry the same request"}
         </p>
       )}
       <ActionButton
@@ -164,10 +164,10 @@ function GuardianBookingCancellation({
         {uncertain
           ? ar
             ? "إعادة نفس الطلب"
-            : "Replay same request"
+            : "Retry Same Request"
           : ar
             ? "تأكيد الإلغاء"
-            : "Confirm cancellation"}
+            : "Confirm Cancellation"}
       </ActionButton>
     </Modal>
   );
@@ -357,12 +357,12 @@ export function GuardianBookingRequests({
             </span>
           </header>
           <p>
-            {ar ? "الوقت المطلوب: " : "Requested time: "}
+            {ar ? "الوقت المطلوب: " : "Requested Time: "}
             {date(row.startAt, lang)}
           </p>
           {row.appointmentId && (
             <p className="current-booking-state">
-              {ar ? "الموعد الحالي: " : "Current appointment: "}
+              {ar ? "الموعد الحالي: " : "Current Appointment: "}
               {receptionLabel(row.appointmentStatus || "", lang)} ·{" "}
               <LinkedAppointmentSchedule appointment={row} lang={lang} />
             </p>
@@ -373,7 +373,7 @@ export function GuardianBookingRequests({
               action="cancel"
               onClick={() => setCancel({ row, request: true })}
             >
-              {ar ? "إلغاء طلب الحجز" : "Cancel booking request"}
+              {ar ? "إلغاء طلب الحجز" : "Cancel Booking Request"}
             </ActionButton>
           )}
         </article>
@@ -394,15 +394,15 @@ export function GuardianBookingRequests({
           <p>
             {ar
               ? "نتيجة إرسال الطلب غير مؤكدة؛ أعد نفس الطلب قبل أي تعديل"
-              : "The request submission outcome is uncertain; replay the same request before editing"}
+              : "The request submission outcome is uncertain; retry the same request before editing"}
           </p>
           <button disabled={busy || !online} onClick={() => void submit(true)}>
-            {ar ? "إعادة نفس الطلب" : "Replay same request"}
+            {ar ? "إعادة نفس الطلب" : "Retry Same Request"}
           </button>
         </div>
       )}
       <div className="two-columns">
-        <Card title={ar ? "طلب موعد للمريض" : "Request an appointment"}>
+        <Card title={ar ? "طلب موعد للمريض" : "Request an Appointment"}>
           <form
             className="form-grid"
             onSubmit={(e) => {
@@ -417,7 +417,7 @@ export function GuardianBookingRequests({
                   hasMore:
                     linked.hasMore && linked.data?.patientsHasMore !== false,
                 }}
-                moreLabel={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
+                moreLabel={ar ? "تحميل مرضى إضافيين" : "Load More Patients"}
               >
                 <SelectPatient
                   patients={verified}
@@ -501,7 +501,7 @@ export function GuardianBookingRequests({
               </label>
               <fieldset className="wide booking-slot-field">
                 <legend>
-                  {ar ? "وقت الحجز" : "Booking time"}
+                  {ar ? "وقت الحجز" : "Booking Time"}
                   <RequiredMark />
                 </legend>
                 {!visitType ? (
@@ -549,24 +549,24 @@ export function GuardianBookingRequests({
                 {selectedSlot && (
                   <p className="guardian-booking-summary" role="status">
                     <strong>
-                      {ar ? "الوقت المختار: " : "Selected time: "}
+                      {ar ? "الوقت المختار: " : "Selected Time: "}
                       {date(selectedSlot.startAt, lang)}
                     </strong>
                     <span>
-                      {ar ? "السعر الإرشادي: " : "Indicative price: "}
+                      {ar ? "السعر الإرشادي: " : "Indicative Price: "}
                       {money(selectedSlot.priceMinor || 0, lang)}
                     </span>
                   </p>
                 )}
               </fieldset>
               <label className="field wide">
-                <span>{ar ? "الشكوى الرئيسية" : "Chief complaint"}</span>
+                <span>{ar ? "الشكوى الرئيسية" : "Chief Complaint"}</span>
                 <textarea
                   placeholder={fieldPlaceholder(
                     ar ? "الشكوى الرئيسية" : "Chief complaint",
                     "textarea",
                   )}
-                  aria-label={ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                  aria-label={ar ? "الشكوى الرئيسية" : "Chief Complaint"}
                   value={complaint}
                   onChange={(e) => setComplaint(e.target.value)}
                 />
@@ -591,14 +591,14 @@ export function GuardianBookingRequests({
                   !verified.some((p) => p.id === patientId)
                 }
               >
-                {ar ? "إرسال طلب الحجز" : "Send booking request"}
+                {ar ? "إرسال طلب الحجز" : "Send Booking Request"}
               </button>
             </fieldset>
           </form>
         </Card>
-        <Card title={ar ? "طلبات المواعيد" : "Appointment requests"}>
+        <Card title={ar ? "طلبات المواعيد" : "Appointment Requests"}>
           <State resource={requests}>
-            <h3>{ar ? "بانتظار مراجعة العيادة" : "Awaiting clinic review"}</h3>
+            <h3>{ar ? "بانتظار مراجعة العيادة" : "Awaiting Clinic Review"}</h3>
             {requests.data?.some((row) => row.effectiveStatus === "pending") ? (
               requestRows(
                 requests.data.filter(
@@ -618,7 +618,7 @@ export function GuardianBookingRequests({
             )}
             <details className="guardian-booking-history">
               <summary>
-                {ar ? "سجل طلبات المواعيد" : "Appointment request history"}
+                {ar ? "سجل طلبات المواعيد" : "Appointment Request History"}
               </summary>
               {requests.data?.some(
                 (row) => row.effectiveStatus !== "pending",
@@ -644,7 +644,7 @@ export function GuardianBookingRequests({
           title={
             ar
               ? "المواعيد المؤكدة في اليوم المختار"
-              : "Confirmed appointments on the selected day"
+              : "Confirmed Appointments on the Selected Day"
           }
         >
           <p>
@@ -673,7 +673,7 @@ export function GuardianBookingRequests({
                         action="cancel"
                         onClick={() => setCancel({ row, request: false })}
                       >
-                        {ar ? "إلغاء الموعد" : "Cancel appointment"}
+                        {ar ? "إلغاء الموعد" : "Cancel Appointment"}
                       </ActionButton>
                     )}
                   </article>

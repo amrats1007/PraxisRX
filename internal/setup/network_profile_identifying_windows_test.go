@@ -204,7 +204,7 @@ if(!(SameState (Snapshot $adapter) $before)){throw 'original static configuratio
 }
 
 func shortenedNetworkProfileWaits(script string) string {
-	return strings.NewReplacer(".AddSeconds(12)", ".AddMilliseconds(600)", ".AddSeconds(90)", ".AddMilliseconds(600)").Replace(script)
+	return strings.NewReplacer(".AddSeconds(12)", ".AddMilliseconds(600)", ".AddSeconds(180)", ".AddMilliseconds(600)").Replace(script)
 }
 
 func TestNetworkNativeIdentifyingSlowSnapshotCannotAcceptStateAfterDeadline(t *testing.T) {

@@ -7,7 +7,7 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 const titles = {
-  terms: { ar: "شروط الاستخدام", en: "Terms of use" },
+  terms: { ar: "شروط الاستخدام", en: "Terms of Use" },
   privacy: { ar: "الخصوصية", en: "Privacy policy" },
   refund: { ar: "الاسترداد", en: "Refund policy" },
 };
@@ -68,7 +68,7 @@ async function clinicPolicies(
       if (publicPage) {
         await route.fulfill({
           status: 401,
-          json: { error: { code: "unauthorized", message: "Sign in" } },
+          json: { error: { code: "unauthorized", message: "Sign In" } },
         });
         return;
       }
@@ -194,7 +194,7 @@ for (const lang of ["ar", "en"] as const) {
         expect(await text.textContent()).toBe(row.content);
         await dialog
           .getByRole("button", {
-            name: lang === "ar" ? "إغلاق السياسة" : "Close policy",
+            name: lang === "ar" ? "إغلاق السياسة" : "Close Policy",
             exact: true,
           })
           .click();
@@ -306,7 +306,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator("footer.attribution")
       .getByRole("button", {
-        name: lang === "ar" ? "شروط الاستخدام" : "Terms of use",
+        name: lang === "ar" ? "شروط الاستخدام" : "Terms of Use",
         exact: true,
       })
       .click();

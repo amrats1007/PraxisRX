@@ -182,9 +182,59 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.reception-home-duration-column {
+.reception-home-duration-column,
+.reception-home-phone-column {
   width: 20%;
   color: var(--muted);
+}
+.reception-home-phone-column bdi {
+  font-variant-numeric: tabular-nums;
+}
+/* Doctor home booking day: title, centred date control, then the list icon.
+   Title and icon keep their reception size and place. */
+.reception-home-panel > header:has(> .numeric-date-control) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.reception-home-panel > header:has(> .numeric-date-control) > h2 {
+  justify-self: start;
+  /* Never let the narrower grid column wrap the title on phones. */
+  white-space: nowrap;
+}
+.reception-home-panel > header:has(> .numeric-date-control) > svg {
+  justify-self: end;
+}
+.reception-home-panel > header > .numeric-date-control {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+}
+.reception-home-panel
+  > header
+  > .numeric-date-control
+  > input.reception-home-booking-date {
+  width: auto;
+  /* The count badge height, so the header keeps reception's geometry. */
+  height: 28px;
+  min-height: 28px;
+  padding: 3px 6px;
+  padding-inline-end: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-control);
+  line-height: var(--line-control);
+  font-variant-numeric: tabular-nums;
+  field-sizing: content;
+}
+@supports not (field-sizing: content) {
+  .reception-home-panel
+    > header
+    > .numeric-date-control
+    > input.reception-home-booking-date {
+    width: 138px;
+  }
 }
 .reception-home-queue-order {
   display: inline-flex;
@@ -347,7 +397,8 @@
     width: 16%;
   }
   .reception-home-age-column,
-  .reception-home-duration-column {
+  .reception-home-duration-column,
+  .reception-home-phone-column {
     width: 17%;
   }
   .reception-home-room-patient {

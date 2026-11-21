@@ -559,6 +559,33 @@ func TestArrivalCanonicalFamilyDedup(t *testing.T) {
 		})
 	}
 }
+
+// A direct registration for a patient already waiting or in the room is not an
+// appointment edit, so it must not reuse the appointment-change wording.
+func TestDirectRegistrationActiveVisitMessage(t *testing.T) {
+	h := setup(t)
+	seedReceptionVisit(t, h, "other", "p", "in_room", "2026-10-06T08:00:00Z", 1)
+	for lang, want := range map[string]string{
+		"ar": "للمريض زيارة أخرى مفتوحة في الانتظار أو داخل غرفة الفحص؛ راجعها في قائمة الانتظار أولاً",
+		"en": "This patient already has another open visit waiting or in the exam room; review it in the waiting list first",
+	} {
+		r := httptest.NewRequest("POST", "/api/v1/staff/visits", strings.NewReader(`{"patientId":"p","visitType":"consult","priority":"normal"}`))
+		r = r.WithContext(core.WithActor(r.Context(), core.Actor{ID: "s", Portal: "staff", Permissions: []string{"*"}}))
+		r.Header.Set("Idempotency-Key", "active-visit-"+lang)
+		r.Header.Set("Accept-Language", lang)
+		w := httptest.NewRecorder()
+		h.mux.ServeHTTP(w, r)
+		var out struct {
+			Error struct{ Code, Message string }
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if w.Code != 409 || out.Error.Code != "patient_already_arrived" || out.Error.Message != want {
+			t.Fatal(lang, w.Code, w.Body.String())
+		}
+	}
+}
 func TestArrivalLateAndNoShowRespectWorkdayWithoutReason(t *testing.T) {
 	for _, tc := range []struct {
 		name, at, operatingDay string

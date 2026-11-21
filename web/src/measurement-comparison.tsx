@@ -87,7 +87,7 @@ export function MeasurementComparison({
   );
   const title = ar
     ? "مقارنة القياسات والعلامات الحيوية"
-    : "Measurement and vital sign comparison";
+    : "Measurement and Vital Sign Comparison";
   const panel = open ? (
     <ComparisonContent
       key={scope}
@@ -116,7 +116,7 @@ export function MeasurementComparison({
             }}
           >
             <Table2 size={18} aria-hidden="true" />
-            {ar ? "مقارنة القياسات" : "Compare measurements"}
+            {ar ? "مقارنة القياسات" : "Compare Measurements"}
             {ar ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
           </button>
         </div>
@@ -136,7 +136,7 @@ export function MeasurementComparison({
             id={id}
             className="measurement-comparison-panel measurement-comparison-modal"
             title={title}
-            closeLabel={ar ? "إغلاق المقارنة" : "Close comparison"}
+            closeLabel={ar ? "إغلاق المقارنة" : "Close Comparison"}
             onClose={close}
           >
             {panel}
@@ -237,7 +237,7 @@ function ComparisonContent({
               : "History refresh is incomplete; displayed data is not the complete updated history."}
           </p>
           <button type="button" onClick={history.retry}>
-            {ar ? "إعادة محاولة السجل" : "Retry history"}
+            {ar ? "إعادة محاولة السجل" : "Retry History"}
           </button>
         </div>
       )}
@@ -249,7 +249,7 @@ function ComparisonContent({
               : "Measurement definitions could not be loaded; saved keys and values are shown."}
           </p>
           <button type="button" onClick={fields.reload}>
-            {ar ? "إعادة محاولة التعريفات" : "Retry definitions"}
+            {ar ? "إعادة محاولة التعريفات" : "Retry Definitions"}
           </button>
         </div>
       )}
@@ -264,7 +264,7 @@ function ComparisonContent({
               className="measurement-comparison-grid"
               tabIndex={0}
               aria-label={
-                ar ? "جدول مقارنة القياسات" : "Measurement comparison table"
+                ar ? "جدول مقارنة القياسات" : "Measurement Comparison Table"
               }
             >
               <table>
@@ -327,7 +327,7 @@ function ComparisonContent({
             {pageCount > 1 && (
               <nav
                 className="measurement-comparison-pagination"
-                aria-label={ar ? "صفحات المقارنة" : "Comparison pages"}
+                aria-label={ar ? "صفحات المقارنة" : "Comparison Pages"}
               >
                 <button
                   type="button"
@@ -351,10 +351,10 @@ function ComparisonContent({
             <div className="measurement-comparison-chart-controls">
               {numeric.length > 0 && (
                 <label>
-                  {ar ? "القياس المعروض" : "Measurement to display"}
+                  {ar ? "القياس المعروض" : "Measurement to Display"}
                   <select
                     aria-label={
-                      ar ? "القياس المعروض" : "Measurement to display"
+                      ar ? "القياس المعروض" : "Measurement to Display"
                     }
                     value={key}
                     onChange={(event) => {
@@ -373,9 +373,9 @@ function ComparisonContent({
               )}
               {units.length > 1 && (
                 <label>
-                  {ar ? "وحدة القياس" : "Measurement unit"}
+                  {ar ? "وحدة القياس" : "Measurement Unit"}
                   <select
-                    aria-label={ar ? "وحدة القياس" : "Measurement unit"}
+                    aria-label={ar ? "وحدة القياس" : "Measurement Unit"}
                     value={unit}
                     onChange={(event) => setUnit(event.target.value)}
                   >
@@ -385,7 +385,7 @@ function ComparisonContent({
                           ? measurementUnitOptionLabel(value, lang)
                           : ar
                             ? "دون وحدة مسجلة"
-                            : "No saved unit"}
+                            : "No Saved Unit"}
                       </option>
                     ))}
                   </select>
@@ -538,7 +538,7 @@ function ComparisonChart({
           aria-label={
             ar
               ? "رسم القيم المحفوظة حسب ترتيب الزيارات"
-              : "Saved values by visit order"
+              : "Saved Values by Visit Order"
           }
           style={{ direction: "ltr" }}
           onKeyDown={(event) => {
@@ -659,7 +659,7 @@ function ComparisonChart({
               </text>
             ))}
           <text x={(width + 28) / 2} y="260" textAnchor="middle">
-            {ar ? "ترتيب الزيارات" : "Visit order"}
+            {ar ? "ترتيب الزيارات" : "Visit Order"}
           </text>
         </svg>
         {activePoint && (

@@ -68,7 +68,7 @@ async function fixture(
           })
         : route.fulfill({
             status: 401,
-            json: { error: { code: "unauthorized", message: "Sign in" } },
+            json: { error: { code: "unauthorized", message: "Sign In" } },
           });
     return route.fulfill({ json: { data: [] } });
   });
@@ -200,7 +200,7 @@ test("unavailable header fonts and logo still reveal usable header controls", as
   await expect(page.locator("#startup-screen")).toHaveCount(0);
   await expect(page.locator(".clinic-header-mark svg")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "My profile", exact: true }),
+    page.getByRole("button", { name: "My Profile", exact: true }),
   ).toBeVisible();
 });
 
@@ -223,7 +223,7 @@ test("a stalled clinic logo cannot keep the application behind the startup scree
       timeout: 6500,
     });
     await expect(
-      page.getByRole("button", { name: "My profile", exact: true }),
+      page.getByRole("button", { name: "My Profile", exact: true }),
     ).toBeVisible();
   } finally {
     release();
@@ -267,10 +267,10 @@ for (const failedAsset of ["styles", "code", "vendor"]) {
     );
     await expect(splash).toHaveCount(0);
     // Recovery must retain the same React context graph when deferred pages load.
-    await page.getByRole("button", { name: "My profile", exact: true }).click();
+    await page.getByRole("button", { name: "My Profile", exact: true }).click();
     await expect(page.locator(".account-profile")).toBeVisible();
     await expect(page.locator(".account-profile-heading h1")).toHaveText(
-      "My profile",
+      "My Profile",
     );
   });
 }

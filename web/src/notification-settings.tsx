@@ -52,35 +52,35 @@ const tabs = [
   {
     id: "general",
     ar: "الإعدادات العامة",
-    en: "General settings",
+    en: "General Settings",
     Icon: Settings2,
   },
-  { id: "events", ar: "أنواع الإشعارات", en: "Event rules", Icon: Bell },
+  { id: "events", ar: "أنواع الإشعارات", en: "Event Rules", Icon: Bell },
   {
     id: "recipients",
     ar: "المستلمون والاستثناءات",
-    en: "Recipients & exceptions",
+    en: "Recipients & Exceptions",
     Icon: Users,
   },
   {
     id: "preview",
     ar: "المعاينة والاختبار",
-    en: "Preview & testing",
+    en: "Preview & Testing",
     Icon: Eye,
   },
   {
     id: "history",
     ar: "سجل الإشعارات",
-    en: "Notification history",
+    en: "Notification History",
     Icon: History,
   },
 ] as const;
 const fieldLabels: Record<NotificationOverrideField, [string, string]> = {
-  enabled: ["تفعيل النوع", "Event enabled"],
-  bell: ["مركز الإشعارات", "Notification centre"],
-  popup: ["تنبيه على الشاشة", "On-screen alert"],
+  enabled: ["تفعيل النوع", "Event Enabled"],
+  bell: ["مركز الإشعارات", "Notification Center"],
+  popup: ["تنبيه على الشاشة", "On-Screen Alert"],
   sound: ["الصوت", "Sound"],
-  includeOwn: ["عمليات المستلم نفسه", "Recipient's own actions"],
+  includeOwn: ["عمليات المستلم نفسه", "Recipient's Own Actions"],
 };
 const workspaceRoles = [
   { id: "admin", ar: "الإدارة", en: "Administration" },
@@ -283,23 +283,23 @@ function NotificationSettingsEditor({
             {draft.enabled
               ? ar
                 ? "الإشعارات التلقائية فعّالة"
-                : "Automatic notifications enabled"
+                : "Automatic Notifications Enabled"
               : ar
                 ? "الإشعارات التلقائية متوقفة"
-                : "Automatic notifications disabled"}
+                : "Automatic Notifications Disabled"}
           </AdministrationStatus>
           <span>
-            {ar ? "الإصدار المحفوظ" : "Saved version"}{" "}
+            {ar ? "الإصدار المحفوظ" : "Saved Version"}{" "}
             <strong>{snapshot.version}</strong>
           </span>
           <AdministrationStatus tone={dirty ? "warning" : "success"}>
             {dirty
               ? ar
                 ? "تغييرات غير محفوظة"
-                : "Unsaved changes"
+                : "Unsaved Changes"
               : ar
                 ? "الإعدادات محفوظة"
-                : "Settings saved"}
+                : "Settings Saved"}
           </AdministrationStatus>
           <small className="muted">
             {ar
@@ -336,7 +336,7 @@ function NotificationSettingsEditor({
             onClick={() => void loadLatest()}
             disabled={!online || refreshing}
           >
-            {ar ? "تحميل أحدث نسخة" : "Load latest version"}
+            {ar ? "تحميل أحدث نسخة" : "Load Latest Version"}
           </button>
         </div>
       )}
@@ -350,7 +350,7 @@ function NotificationSettingsEditor({
       <nav
         className="notification-settings-tabs"
         role="tablist"
-        aria-label={ar ? "أقسام الإشعارات" : "Notification sections"}
+        aria-label={ar ? "أقسام الإشعارات" : "Notification Sections"}
       >
         {tabs.map(({ id, Icon, ...item }, index) => (
           <button
@@ -479,7 +479,7 @@ function NotificationSettingsEditor({
               <Volume2 size={17} aria-hidden="true" />
               {ar
                 ? "معاينة الصوت على هذا الجهاز"
-                : "Preview sound on this device"}
+                : "Preview Sound on This Device"}
             </button>
           </div>
         )}
@@ -499,7 +499,7 @@ function NotificationSettingsEditor({
         <aside role="status" className="notification-settings-local-preview">
           <strong>
             <Bell size={20} aria-hidden="true" />
-            {ar ? "معاينة محلية للإشعار" : "Local notification preview"}
+            {ar ? "معاينة محلية للإشعار" : "Local Notification Preview"}
           </strong>
           <p>
             {ar
@@ -511,7 +511,7 @@ function NotificationSettingsEditor({
             type="button"
             onClick={() => setLocalPreview(false)}
           >
-            {ar ? "إغلاق المعاينة" : "Dismiss preview"}
+            {ar ? "إغلاق المعاينة" : "Dismiss Preview"}
           </ActionButton>
         </aside>
       )}
@@ -537,22 +537,22 @@ function GeneralSettings({
   return (
     <>
       <div className="notification-settings-block">
-        <h3>{ar ? "تشغيل الإشعارات" : "Notification delivery"}</h3>
+        <h3>{ar ? "تشغيل الإشعارات" : "Notification Delivery"}</h3>
         <div className="notification-settings-toggles">
           <Toggle
-            label={ar ? "الإشعارات التلقائية" : "Automatic notifications"}
+            label={ar ? "الإشعارات التلقائية" : "Automatic Notifications"}
             checked={draft.enabled}
             onChange={(enabled) => setDraft({ ...draft, enabled })}
           />
           <Toggle
-            label={ar ? "بوابة فريق العيادة" : "Staff portal"}
+            label={ar ? "بوابة فريق العيادة" : "Staff Portal"}
             checked={draft.portals.staff}
             onChange={(staff) =>
               setDraft({ ...draft, portals: { ...draft.portals, staff } })
             }
           />
           <Toggle
-            label={ar ? "بوابة ولي الأمر" : "Guardian portal"}
+            label={ar ? "بوابة ولي الأمر" : "Guardian Portal"}
             checked={draft.portals.guardian}
             onChange={(guardian) =>
               setDraft({ ...draft, portals: { ...draft.portals, guardian } })
@@ -567,7 +567,7 @@ function GeneralSettings({
       </div>
       <div className="notification-settings-grid">
         <section className="notification-settings-block">
-          <h3>{ar ? "القنوات الافتراضية" : "Default channels"}</h3>
+          <h3>{ar ? "القنوات الافتراضية" : "Default Channels"}</h3>
           <div className="notification-settings-toggles">
             {(["bell", "popup", "sound", "includeOwn"] as const).map((key) => (
               <Toggle
@@ -586,10 +586,10 @@ function GeneralSettings({
         </section>
         <section className="notification-settings-block">
           <h3>
-            {ar ? "فترة الهدوء — توقيت القاهرة" : "Quiet hours — Cairo time"}
+            {ar ? "فترة الهدوء — توقيت القاهرة" : "Quiet Hours — Cairo Time"}
           </h3>
           <Toggle
-            label={ar ? "تفعيل فترة الهدوء" : "Enable quiet hours"}
+            label={ar ? "تفعيل فترة الهدوء" : "Enable Quiet Hours"}
             checked={draft.quiet.enabled}
             onChange={(enabled) =>
               setDraft({ ...draft, quiet: { ...draft.quiet, enabled } })
@@ -597,11 +597,11 @@ function GeneralSettings({
           />
           <div className="notification-settings-fields">
             <Control
-              label={ar ? "بداية الهدوء" : "Quiet hours start"}
+              label={ar ? "بداية الهدوء" : "Quiet Hours Start"}
               required={draft.quiet.enabled}
             >
               <input
-                aria-label={ar ? "بداية الهدوء" : "Quiet hours start"}
+                aria-label={ar ? "بداية الهدوء" : "Quiet Hours Start"}
                 type="time"
                 lang="en"
                 value={draft.quiet.start}
@@ -616,11 +616,11 @@ function GeneralSettings({
               />
             </Control>
             <Control
-              label={ar ? "نهاية الهدوء" : "Quiet hours end"}
+              label={ar ? "نهاية الهدوء" : "Quiet Hours End"}
               required={draft.quiet.enabled}
             >
               <input
-                aria-label={ar ? "نهاية الهدوء" : "Quiet hours end"}
+                aria-label={ar ? "نهاية الهدوء" : "Quiet Hours End"}
                 type="time"
                 lang="en"
                 value={draft.quiet.end}
@@ -638,18 +638,18 @@ function GeneralSettings({
           <p className="muted">
             {ar
               ? "توقف التنبيه على الشاشة والصوت، وتُبقي مركز الإشعارات. يمكن أن تمتد الفترة إلى اليوم التالي."
-              : "Suppresses on-screen alerts and sound, retaining notification centre entries. The interval may cross midnight."}
+              : "Suppresses on-screen alerts and sound, retaining notification center entries. The interval may cross midnight."}
           </p>
         </section>
         <section className="notification-settings-block">
           <h3>
             {ar
               ? "الكتم المؤقت — توقيت القاهرة"
-              : "Temporary mute — Cairo time"}
+              : "Temporary Mute — Cairo Time"}
           </h3>
-          <Control label={ar ? "الكتم حتى" : "Mute until"}>
+          <Control label={ar ? "الكتم حتى" : "Mute Until"}>
             <NumericDateTimeInput
-              aria-label={ar ? "الكتم حتى" : "Mute until"}
+              aria-label={ar ? "الكتم حتى" : "Mute Until"}
               value={cairoNotificationInput(draft.mute.until)}
               onValue={(value) =>
                 setDraft({
@@ -667,7 +667,7 @@ function GeneralSettings({
               label={
                 ar
                   ? "كتم جميع القنوات بما فيها مركز الإشعارات"
-                  : "Mute all channels including notification centre"
+                  : "Mute All Channels Including Notification Center"
               }
               checked={draft.mute.allChannels}
               onChange={(allChannels) =>
@@ -680,7 +680,7 @@ function GeneralSettings({
                 setDraft({ ...draft, mute: { ...draft.mute, until: "" } })
               }
             >
-              {ar ? "إلغاء الكتم" : "Clear mute"}
+              {ar ? "إلغاء الكتم" : "Clear Mute"}
             </button>
           </div>
           <p className="muted">
@@ -689,14 +689,14 @@ function GeneralSettings({
               : "Otherwise only on-screen alerts and sound are muted. Expiry resumes future events without replaying past alerts."}
           </p>
           <small>
-            {ar ? "وقت الخادم بالقاهرة: " : "Server time in Cairo: "}
+            {ar ? "وقت الخادم بالقاهرة: " : "Server Time in Cairo: "}
             {date(serverNow, ar ? "ar" : "en")}
           </small>
         </section>
         <section className="notification-settings-block">
-          <h3>{ar ? "طريقة العرض والصوت" : "Presentation & sound"}</h3>
+          <h3>{ar ? "طريقة العرض والصوت" : "Presentation & Sound"}</h3>
           <Control
-            label={ar ? "مدة التنبيه بالثواني" : "Alert duration in seconds"}
+            label={ar ? "مدة التنبيه بالثواني" : "Alert Duration in Seconds"}
             required
           >
             <input
@@ -705,7 +705,7 @@ function GeneralSettings({
                 "number",
               )}
               aria-label={
-                ar ? "مدة التنبيه بالثواني" : "Alert duration in seconds"
+                ar ? "مدة التنبيه بالثواني" : "Alert Duration in Seconds"
               }
               type="number"
               lang="en"
@@ -762,9 +762,9 @@ function GeneralSettings({
         <div className="notification-settings-presets">
           {(
             [
-              { id: "current", ar: "السلوك الحالي", en: "Current behaviour" },
-              { id: "bell", ar: "مركز الإشعارات فقط", en: "Bell only" },
-              { id: "off", ar: "إيقاف الكل", en: "All off" },
+              { id: "current", ar: "السلوك الحالي", en: "Current Behavior" },
+              { id: "bell", ar: "مركز الإشعارات فقط", en: "Bell Only" },
+              { id: "off", ar: "إيقاف الكل", en: "All Off" },
             ] as const
           ).map((item) => (
             <button
@@ -893,7 +893,7 @@ function RuleEditor({
               })
             }
           >
-            {ar ? "إزالة التخصيص" : "Remove override"}
+            {ar ? "إزالة التخصيص" : "Remove Override"}
           </button>
         )}
       </div>
@@ -938,20 +938,20 @@ function EventRules({
           ? "هذه الأنواع من كتالوج الخادم الفعلي. قواعد الجميع: الكل ثم المجموعة ثم النوع. استثناءات المستلمين لا تمنح صلاحية مشاهدة الحدث."
           : "These are actual server catalog events. Everyone rules apply from all events to category to exact event. Recipient exceptions never grant access to an event."}
       </p>
-      <Control label={ar ? "البحث في أنواع الإشعارات" : "Search event types"}>
+      <Control label={ar ? "البحث في أنواع الإشعارات" : "Search Event Types"}>
         <input
           placeholder={fieldPlaceholder(
             ar ? "البحث في أنواع الإشعارات" : "Search event types",
             "search",
           )}
           type="search"
-          aria-label={ar ? "البحث في أنواع الإشعارات" : "Search event types"}
+          aria-label={ar ? "البحث في أنواع الإشعارات" : "Search Event Types"}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       </Control>
       <RuleEditor
-        label={ar ? "جميع أنواع الإشعارات" : "All event types"}
+        label={ar ? "جميع أنواع الإشعارات" : "All Event Types"}
         selector={{ scope: "all", recipient: "everyone" }}
         draft={draft}
         setDraft={setDraft}
@@ -960,7 +960,7 @@ function EventRules({
       />
       <section className="notification-settings-bulk">
         <strong>
-          {ar ? "تعديل جماعي للأنواع المحددة" : "Bulk edit selected events"} (
+          {ar ? "تعديل جماعي للأنواع المحددة" : "Bulk Edit Selected Events"} (
           {selected.length})
         </strong>
         <div className="notification-settings-presets">
@@ -972,16 +972,16 @@ function EventRules({
               ])
             }
           >
-            {ar ? "تحديد نتائج البحث" : "Select search results"}
+            {ar ? "تحديد نتائج البحث" : "Select Search Results"}
           </button>
           <button type="button" onClick={() => setSelected([])}>
-            {ar ? "إلغاء التحديد" : "Clear selection"}
+            {ar ? "إلغاء التحديد" : "Clear Selection"}
           </button>
         </div>
         <div className="notification-settings-fields">
-          <Control label={ar ? "الحقل الجماعي" : "Bulk field"}>
+          <Control label={ar ? "الحقل الجماعي" : "Bulk Field"}>
             <select
-              aria-label={ar ? "الحقل الجماعي" : "Bulk field"}
+              aria-label={ar ? "الحقل الجماعي" : "Bulk Field"}
               value={bulkField}
               onChange={(event) =>
                 setBulkField(event.target.value as NotificationOverrideField)
@@ -994,9 +994,9 @@ function EventRules({
               ))}
             </select>
           </Control>
-          <Control label={ar ? "القيمة الجماعية" : "Bulk value"}>
+          <Control label={ar ? "القيمة الجماعية" : "Bulk Value"}>
             <select
-              aria-label={ar ? "القيمة الجماعية" : "Bulk value"}
+              aria-label={ar ? "القيمة الجماعية" : "Bulk Value"}
               value={bulkValue}
               onChange={(event) => setBulkValue(event.target.value)}
             >
@@ -1022,7 +1022,7 @@ function EventRules({
               setDraft(next);
             }}
           >
-            {ar ? "تطبيق على المحدد" : "Apply to selected"}
+            {ar ? "تطبيق على المحدد" : "Apply to Selected"}
           </button>
         </div>
       </section>
@@ -1046,7 +1046,7 @@ function EventRules({
               {categoryLabel} ({events.length})
             </summary>
             <RuleEditor
-              label={`${ar ? "قاعدة المجموعة" : "Category rule"}: ${categoryLabel}`}
+              label={`${ar ? "قاعدة المجموعة" : "Category Rule"}: ${categoryLabel}`}
               category
               selector={{
                 scope: "category",
@@ -1124,14 +1124,14 @@ function AccountPicker({
   return (
     <div className="notification-settings-account">
       <div className="notification-settings-fields">
-        <Control label={ar ? "البحث عن حساب" : "Search accounts"}>
+        <Control label={ar ? "البحث عن حساب" : "Search Accounts"}>
           <input
             placeholder={fieldPlaceholder(
               ar ? "البحث عن حساب" : "Search accounts",
               "search",
             )}
             type="search"
-            aria-label={ar ? "البحث عن حساب" : "Search accounts"}
+            aria-label={ar ? "البحث عن حساب" : "Search Accounts"}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -1139,16 +1139,16 @@ function AccountPicker({
             }}
           />
         </Control>
-        <Control label={ar ? "اختيار الحساب" : "Select account"}>
+        <Control label={ar ? "اختيار الحساب" : "Select Account"}>
           <select
-            aria-label={ar ? "اختيار الحساب" : "Select account"}
+            aria-label={ar ? "اختيار الحساب" : "Select Account"}
             value={value?.id || ""}
             onChange={(event) =>
               onChange(choices.find((item) => item.id === event.target.value))
             }
           >
             <option value="" data-field-placeholder="true">
-              {ar ? "اختر حسابًا" : "Choose an account"}
+              {ar ? "اختر حسابًا" : "Choose an Account"}
             </option>
             {choices.map((item) => (
               <option key={item.id} value={item.id}>
@@ -1206,24 +1206,24 @@ function ScopeFields({
 }) {
   return (
     <div className="notification-settings-fields">
-      <Control label={ar ? "نطاق الاستثناء" : "Exception scope"}>
+      <Control label={ar ? "نطاق الاستثناء" : "Exception Scope"}>
         <select
-          aria-label={ar ? "نطاق الاستثناء" : "Exception scope"}
+          aria-label={ar ? "نطاق الاستثناء" : "Exception Scope"}
           value={scope}
           onChange={(event) => {
             onScope(event.target.value as NotificationRule["scope"]);
             onTarget("");
           }}
         >
-          <option value="all">{ar ? "جميع الأنواع" : "All events"}</option>
+          <option value="all">{ar ? "جميع الأنواع" : "All Events"}</option>
           <option value="category">{ar ? "مجموعة" : "Category"}</option>
-          <option value="event">{ar ? "نوع محدد" : "Exact event"}</option>
+          <option value="event">{ar ? "نوع محدد" : "Exact Event"}</option>
         </select>
       </Control>
       {scope !== "all" && (
-        <Control label={ar ? "النوع أو المجموعة" : "Event or category"}>
+        <Control label={ar ? "النوع أو المجموعة" : "Event or Category"}>
           <select
-            aria-label={ar ? "النوع أو المجموعة" : "Event or category"}
+            aria-label={ar ? "النوع أو المجموعة" : "Event or Category"}
             value={target}
             onChange={(event) => onTarget(event.target.value)}
           >
@@ -1349,7 +1349,7 @@ function RecipientRules({
           ? "—"
           : ar
             ? "حساب غير متاح"
-            : "Unavailable account";
+            : "Unavailable Account";
     }
     if (rule.recipient === "accessRole") {
       const item = data.roles.find((item) => item.id === rule.recipientId);
@@ -1359,7 +1359,7 @@ function RecipientRules({
           : item.nameEn || item.nameAr
         : ar
           ? "دور غير متاح"
-          : "Unavailable role";
+          : "Unavailable Role";
     }
     const item = workspaceRoles.find((item) => item.id === rule.recipientId);
     return item ? item[ar ? "ar" : "en"] : ar ? "غير متاح" : "Unavailable";
@@ -1368,7 +1368,7 @@ function RecipientRules({
     rule.scope === "all"
       ? ar
         ? "جميع الأنواع"
-        : "All events"
+        : "All Events"
       : (() => {
           const item = (
             rule.scope === "event" ? data.catalog : data.categories
@@ -1379,7 +1379,7 @@ function RecipientRules({
               : item.titleEn
             : ar
               ? "نوع غير متاح"
-              : "Unavailable event";
+              : "Unavailable Event";
         })();
   const selector: NotificationRuleSelector = {
     scope,
@@ -1396,10 +1396,10 @@ function RecipientRules({
           : "Event privacy and account access always apply. Recipient layers take precedence: everyone, workspace role, assigned access role, then account. Within each layer: all events, category, then exact event."}
       </p>
       <section className="notification-settings-block">
-        <h3>{ar ? "تخصيص المستلمين" : "Customize recipients"}</h3>
-        <Control label={ar ? "نوع المستلم" : "Recipient type"}>
+        <h3>{ar ? "تخصيص المستلمين" : "Customize Recipients"}</h3>
+        <Control label={ar ? "نوع المستلم" : "Recipient Type"}>
           <select
-            aria-label={ar ? "نوع المستلم" : "Recipient type"}
+            aria-label={ar ? "نوع المستلم" : "Recipient Type"}
             value={kind}
             onChange={(event) => {
               const next = event.target.value as typeof kind;
@@ -1410,13 +1410,13 @@ function RecipientRules({
             }}
           >
             <option value="workspaceRole">
-              {ar ? "دور مساحة العمل" : "Workspace role"}
+              {ar ? "دور مساحة العمل" : "Workspace Role"}
             </option>
             <option value="accessRole">
-              {ar ? "دور الصلاحيات" : "Access role"}
+              {ar ? "دور الصلاحيات" : "Access Role"}
             </option>
             <option value="account">
-              {ar ? "حساب محدد" : "Individual account"}
+              {ar ? "حساب محدد" : "Individual Account"}
             </option>
           </select>
         </Control>
@@ -1438,7 +1438,7 @@ function RecipientRules({
               ) : (
                 <>
                   <option value="" data-field-placeholder="true">
-                    {ar ? "اختر الدور" : "Choose a role"}
+                    {ar ? "اختر الدور" : "Choose a Role"}
                   </option>
                   {data.roles.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -1478,7 +1478,7 @@ function RecipientRules({
         )}
       </section>
       <h3>
-        {ar ? "الاستثناءات الحالية في المسودة" : "Current draft exceptions"}
+        {ar ? "الاستثناءات الحالية في المسودة" : "Current Draft Exceptions"}
       </h3>
       {(!currentLookup || lookup.loading) && accountIds.length > 0 && (
         <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
@@ -1495,7 +1495,7 @@ function RecipientRules({
           valid && sameNotificationSelector(rule, selector) ? (
             <p key={rule.id} className="notification-settings-rule">
               {labelFor(rule)} · {targetFor(rule)} ·{" "}
-              {ar ? "التخصيص مفتوح أعلاه" : "Editing above"}
+              {ar ? "التخصيص مفتوح أعلاه" : "Editing Above"}
             </p>
           ) : (
             <RuleEditor
@@ -1546,15 +1546,15 @@ function PolicyPreview({
   const key = JSON.stringify([draft, action, recipient?.id]);
   return (
     <section className="notification-settings-block">
-      <h3>{ar ? "معاينة المسودة" : "Draft preview"}</h3>
+      <h3>{ar ? "معاينة المسودة" : "Draft Preview"}</h3>
       <p className="callout">
         {ar
           ? "إذا كان هذا الحساب مخوّلًا بمشاهدة الحدث، توضح المعاينة قنوات السياسة فقط. لا تثبت أهلية حدث حقيقي، ولا تعرض محتوى سجلات أو ترسل إشعارات."
           : "If this account is entitled to see the event, this preview shows policy channels only. It does not establish eligibility for a real event, reveal record contents or send notifications."}
       </p>
-      <Control label={ar ? "نوع الحدث للمعاينة" : "Preview event"}>
+      <Control label={ar ? "نوع الحدث للمعاينة" : "Preview Event"}>
         <select
-          aria-label={ar ? "نوع الحدث للمعاينة" : "Preview event"}
+          aria-label={ar ? "نوع الحدث للمعاينة" : "Preview Event"}
           value={action}
           onChange={(event) => setAction(event.target.value)}
         >
@@ -1588,7 +1588,7 @@ function PolicyPreview({
           }
         }}
       >
-        {ar ? "تقييم المسودة" : "Evaluate draft"}
+        {ar ? "تقييم المسودة" : "Evaluate Draft"}
       </button>
       {busy && <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>}
       {inlineError && <p role="alert">{inlineError}</p>}
@@ -1597,14 +1597,14 @@ function PolicyPreview({
           <ChannelSummary channels={result.delivery} ar={ar} />
           <p>{ar ? result.reasonAr : result.reasonEn}</p>
           <small>
-            {ar ? "وقت التقييم بالقاهرة: " : "Evaluation time in Cairo: "}
+            {ar ? "وقت التقييم بالقاهرة: " : "Evaluation Time in Cairo: "}
             {date(result.serverNow, ar ? "ar" : "en")}
           </small>
         </div>
       )}
       <div className="notification-settings-presets">
         <button type="button" onClick={showLocalPreview}>
-          {ar ? "معاينة على هذه الشاشة" : "Preview on this screen"}
+          {ar ? "معاينة على هذه الشاشة" : "Preview on This Screen"}
         </button>
         <button
           type="button"
@@ -1612,7 +1612,7 @@ function PolicyPreview({
           disabled={soundBusy}
         >
           <Volume2 size={17} aria-hidden="true" />
-          {ar ? "معاينة الصوت على هذا الجهاز" : "Preview sound on this device"}
+          {ar ? "معاينة الصوت على هذا الجهاز" : "Preview Sound on This Device"}
         </button>
       </div>
     </section>
@@ -1676,16 +1676,16 @@ function DecisionHistory({
     <section className="notification-settings-history">
       <div className="notification-settings-block">
         <div className="notification-settings-fields">
-          <Control label={ar ? "نوع الحدث في السجل" : "History event"}>
+          <Control label={ar ? "نوع الحدث في السجل" : "History Event"}>
             <select
-              aria-label={ar ? "نوع الحدث في السجل" : "History event"}
+              aria-label={ar ? "نوع الحدث في السجل" : "History Event"}
               value={action}
               onChange={(event) => {
                 setAction(event.target.value);
                 resetPage();
               }}
             >
-              <option value="">{ar ? "جميع الأنواع" : "All events"}</option>
+              <option value="">{ar ? "جميع الأنواع" : "All Events"}</option>
               {data.catalog.map((item) => (
                 <option key={item.id} value={item.id}>
                   {ar ? item.titleAr : item.titleEn}
@@ -1702,7 +1702,7 @@ function DecisionHistory({
                 resetPage();
               }}
             >
-              <option value="">{ar ? "جميع القرارات" : "All decisions"}</option>
+              <option value="">{ar ? "جميع القرارات" : "All Decisions"}</option>
               <option value="delivered">
                 {ar ? "تم التسليم" : "Delivered"}
               </option>
@@ -1711,9 +1711,9 @@ function DecisionHistory({
               </option>
             </select>
           </Control>
-          <Control label={ar ? "من تاريخ — القاهرة" : "From date — Cairo"}>
+          <Control label={ar ? "من تاريخ — القاهرة" : "From Date — Cairo"}>
             <NumericDateInput
-              aria-label={ar ? "من تاريخ — القاهرة" : "From date — Cairo"}
+              aria-label={ar ? "من تاريخ — القاهرة" : "From Date — Cairo"}
               value={from}
               onValue={(value) => {
                 setFrom(value);
@@ -1721,23 +1721,23 @@ function DecisionHistory({
               }}
             />
           </Control>
-          <Control label={ar ? "حالة القراءة" : "Read status"}>
+          <Control label={ar ? "حالة القراءة" : "Read Status"}>
             <select
-              aria-label={ar ? "حالة القراءة" : "Read status"}
+              aria-label={ar ? "حالة القراءة" : "Read Status"}
               value={read}
               onChange={(event) => {
                 setRead(event.target.value);
                 resetPage();
               }}
             >
-              <option value="">{ar ? "جميع الحالات" : "All statuses"}</option>
+              <option value="">{ar ? "جميع الحالات" : "All Statuses"}</option>
               <option value="read">{ar ? "مقروء" : "Read"}</option>
               <option value="unread">{ar ? "غير مقروء" : "Unread"}</option>
             </select>
           </Control>
-          <Control label={ar ? "حالة العرض" : "Presentation status"}>
+          <Control label={ar ? "حالة العرض" : "Presentation Status"}>
             <select
-              aria-label={ar ? "حالة العرض" : "Presentation status"}
+              aria-label={ar ? "حالة العرض" : "Presentation Status"}
               value={presentation}
               onChange={(event) => {
                 setPresentation(event.target.value);
@@ -1745,19 +1745,19 @@ function DecisionHistory({
               }}
             >
               <option value="">
-                {ar ? "كل الحالات" : "All presentation statuses"}
+                {ar ? "كل الحالات" : "All Presentation Statuses"}
               </option>
               <option value="quiet">
-                {ar ? "فترة الهدوء" : "Quiet hours"}
+                {ar ? "فترة الهدوء" : "Quiet Hours"}
               </option>
               <option value="muted">
-                {ar ? "كتم مؤقت" : "Temporary mute"}
+                {ar ? "كتم مؤقت" : "Temporary Mute"}
               </option>
             </select>
           </Control>
-          <Control label={ar ? "إلى تاريخ — القاهرة" : "To date — Cairo"}>
+          <Control label={ar ? "إلى تاريخ — القاهرة" : "To Date — Cairo"}>
             <NumericDateInput
-              aria-label={ar ? "إلى تاريخ — القاهرة" : "To date — Cairo"}
+              aria-label={ar ? "إلى تاريخ — القاهرة" : "To Date — Cairo"}
               value={to}
               onValue={(value) => {
                 setTo(value);
@@ -1779,12 +1779,12 @@ function DecisionHistory({
           onClick={resource.reload}
           disabled={resource.fetching}
         >
-          {ar ? "تحديث السجل" : "Refresh history"}
+          {ar ? "تحديث السجل" : "Refresh History"}
         </button>
         <p className="muted">
           {ar
             ? "يُعرض سبب الهدوء أو الكتم وحالة القراءة لكل قرار. تُدار قراءة الإشعارات من مركز إشعارات صاحب الحساب، وفق صلاحية مشاهدة الحدث."
-            : "Each decision shows quiet/mute explanations and read status. Acknowledgements belong to the account's own notification centre and require current event access."}
+            : "Each decision shows quiet/mute explanations and read status. Acknowledgments belong to the account's own notification center and require current event access."}
         </p>
       </div>
       {resource.error && (
@@ -1833,15 +1833,15 @@ function DecisionHistory({
               {item.presentationStatus === "quiet"
                 ? ar
                   ? "فترة الهدوء"
-                  : "Quiet hours"
+                  : "Quiet Hours"
                 : ar
                   ? "كتم مؤقت"
-                  : "Temporary mute"}
+                  : "Temporary Mute"}
             </p>
           )}
           <small>
             {date(item.createdAt, ar ? "ar" : "en")} ·{" "}
-            {ar ? "إصدار السياسة" : "Policy version"} {item.policyVersion} ·{" "}
+            {ar ? "إصدار السياسة" : "Policy Version"} {item.policyVersion} ·{" "}
             {item.read ? (ar ? "مقروء" : "Read") : ar ? "غير مقروء" : "Unread"}
           </small>
         </article>

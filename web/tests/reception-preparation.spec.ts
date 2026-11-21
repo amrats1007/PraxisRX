@@ -15,7 +15,7 @@ function patientRow(page: Page, name = row.patientName) {
 
 async function openAction(
   page: Page,
-  action = "Complaint and measurements",
+  action = "Complaint and Measurements",
   lang = "en",
 ) {
   await patientRow(page)
@@ -23,7 +23,7 @@ async function openAction(
     .click();
   await page
     .getByRole("group", {
-      name: lang === "ar" ? "مزيد من الإجراءات" : "More actions",
+      name: lang === "ar" ? "مزيد من الإجراءات" : "More Actions",
       exact: true,
     })
     .getByRole("button", { name: action, exact: true })
@@ -90,7 +90,7 @@ test("preparation identifies the selected patient without requiring registry acc
   const dialog = await openAction(page);
   await expect(dialog.locator(".modal-subtitle")).toHaveText("Maya Synthetic");
   await expect(
-    dialog.getByLabel("Chief complaint", { exact: true }),
+    dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toBeVisible();
   expect(calls.some((call) => call.path.includes("/staff/patients"))).toBe(
     false,
@@ -98,12 +98,47 @@ test("preparation identifies the selected patient without requiring registry acc
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
 
+test("an empty complaint and measurements form cannot be saved", async ({
+  page,
+}) => {
+  const calls = await preparationFixture(page);
+  const dialog = await openAction(page);
+  const save = dialog
+    .locator(".reception-preparation-footer")
+    .getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAttribute(
+    "aria-description",
+    "Enter the complaint or at least one measurement before saving",
+  );
+  // Whitespace is not data.
+  const complaint = dialog.getByLabel("Chief Complaint", { exact: true });
+  await complaint.fill("   ");
+  await expect(save).toBeDisabled();
+  await complaint.press("Enter");
+  await dialog.getByLabel("Weight · kg", { exact: true }).press("Enter");
+  expect(calls.filter((call) => call.path.endsWith("/observations"))).toEqual(
+    [],
+  );
+  await complaint.fill("Synthetic cough");
+  await expect(save).toBeEnabled();
+  await complaint.fill("");
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel("Weight · kg", { exact: true }).fill("17.5");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(
+    calls.filter((call) => call.path.endsWith("/observations")),
+  ).toHaveLength(1);
+});
+
 test("row measurements allow a partial save then completion before room entry", async ({
   page,
 }) => {
   const calls = await preparationFixture(page);
   await expect(
-    patientRow(page).getByRole("button", { name: "Enter room", exact: true }),
+    patientRow(page).getByRole("button", { name: "Enter Room", exact: true }),
   ).toBeDisabled();
   let dialog = await openAction(page);
   const save = dialog
@@ -114,7 +149,7 @@ test("row measurements allow a partial save then completion before room entry", 
   await save.click();
   await expect(dialog).toHaveCount(0);
   await expect(
-    patientRow(page).getByRole("button", { name: "Enter room", exact: true }),
+    patientRow(page).getByRole("button", { name: "Enter Room", exact: true }),
   ).toBeDisabled();
   dialog = await openAction(page);
   await expect(dialog.getByLabel("Weight · kg", { exact: true })).toHaveValue(
@@ -122,7 +157,7 @@ test("row measurements allow a partial save then completion before room entry", 
   );
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Synthetic cough");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -140,10 +175,10 @@ test("row measurements allow a partial save then completion before room entry", 
   });
   expect(writes[1].key).not.toBe(writes[0].key);
   await patientRow(page)
-    .getByRole("button", { name: "Enter room", exact: true })
+    .getByRole("button", { name: "Enter Room", exact: true })
     .click();
-  dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
-  await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Enter Room", exact: true });
+  await dialog.getByRole("button", { name: "Enter Room", exact: true }).click();
   await expect(
     dialog.getByText("Visit payment is incomplete", { exact: true }),
   ).toBeVisible();
@@ -168,7 +203,7 @@ test("preparation footer preserves pending-command and revoked-access guards", a
   });
   let dialog = await openAction(page);
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Owned partial intake");
   const save = dialog
     .locator(".reception-preparation-footer")
@@ -189,7 +224,7 @@ test("preparation footer preserves pending-command and revoked-access guards", a
     ]),
   );
   dialog = page.getByRole("dialog", {
-    name: "Complaint and measurements",
+    name: "Complaint and Measurements",
     exact: true,
   });
   if (!(await dialog.count())) dialog = await openAction(page);
@@ -251,10 +286,10 @@ test("unverified transfer never bypasses the server room-entry payment guard", a
     patientRow(page).getByLabel("InstaPay", { exact: true }),
   ).toBeVisible();
   await patientRow(page)
-    .getByRole("button", { name: "Enter room", exact: true })
+    .getByRole("button", { name: "Enter Room", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
-  await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Enter Room", exact: true });
+  await dialog.getByRole("button", { name: "Enter Room", exact: true }).click();
   await expect(
     dialog.getByText("Visit payment is incomplete", { exact: true }),
   ).toBeVisible();
@@ -272,13 +307,13 @@ test("live intake keeps its edited version and a separate visit-edit draft", asy
   page,
 }) => {
   const calls = await preparationFixture(page);
-  let dialog = await openAction(page, "Edit visit");
+  let dialog = await openAction(page, "Edit Visit");
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog.getByLabel("Notes", { exact: true }).fill("Keep visit draft");
   await page.keyboard.press("Escape");
   dialog = await openAction(page);
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Local draft");
   await preparationResponse(page, () => ({
     visit: { ...row, version: 9 },
@@ -297,7 +332,7 @@ test("live intake keeps its edited version and a separate visit-edit draft", asy
     dialog.getByRole("alert").filter({ hasText: "Record changed." }),
   ).toBeVisible();
   await expect(
-    dialog.getByLabel("Chief complaint", { exact: true }),
+    dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Local draft");
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -305,7 +340,7 @@ test("live intake keeps its edited version and a separate visit-edit draft", asy
   expect(
     calls.find((call) => call.path.endsWith("/observations"))?.body,
   ).toMatchObject({ version: 3, chiefComplaint: "Local draft" });
-  dialog = await openAction(page, "Edit visit");
+  dialog = await openAction(page, "Edit Visit");
   await expect(dialog.getByLabel("Notes", { exact: true })).toHaveValue(
     "Keep visit draft",
   );
@@ -336,10 +371,10 @@ test("optional external results never block server room entry after preparation"
     });
   });
   await patientRow(page)
-    .getByRole("button", { name: "Enter room", exact: true })
+    .getByRole("button", { name: "Enter Room", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
-  await dialog.getByRole("button", { name: "Enter room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Enter Room", exact: true });
+  await dialog.getByRole("button", { name: "Enter Room", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(
     calls.filter((call) => call.path.endsWith("/room-entry")),
@@ -391,7 +426,7 @@ test("queue urgency and display filters never submit queue mutations", async ({
   await expect(page.locator("tbody tr").last()).toContainText("Later arrival");
   await openReceptionFilters(page, "queue");
   await page
-    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .getByRole("combobox", { name: "Visit Priority", exact: true })
     .selectOption("urgent");
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 });
@@ -413,7 +448,7 @@ for (const lang of ["ar", "en"] as const)
             {
               key: "chiefComplaint",
               nameAr: "الشكوى الرئيسية",
-              nameEn: "Chief complaint",
+              nameEn: "Chief Complaint",
               required: true,
             },
             ...Array.from({ length: 10 }, (_, index) => ({
@@ -451,7 +486,7 @@ for (const lang of ["ar", "en"] as const)
         );
         const dialog = await openAction(
           page,
-          lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+          lang === "ar" ? "الشكوى والقياسات" : "Complaint and Measurements",
           lang,
         );
         const footer = dialog.locator(".reception-preparation-footer");
@@ -574,7 +609,7 @@ test("mobile measurements retain internal scrolling focus and Escape in both lan
       }, theme);
       const dialog = await openAction(
         page,
-        lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+        lang === "ar" ? "الشكوى والقياسات" : "Complaint and Measurements",
         lang,
       );
       await expect
@@ -646,7 +681,7 @@ test("measurement definitions and saved provenance remain pinned during live upd
   const dialog = await openAction(page);
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Complaint only correction");
   version = 9;
   unit = "g/L";
@@ -740,7 +775,7 @@ test("registration priority refresh preserves dirty intake and never auto-reorde
   });
   let dialog = await openAction(page);
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Keep original intake");
   await page.keyboard.press("Escape");
   await page.evaluate(() => {
@@ -757,16 +792,16 @@ test("registration priority refresh preserves dirty intake and never auto-reorde
     };
     draft.versions["dirty:registration"] = 1;
   });
-  dialog = await openAction(page, "Edit visit");
+  dialog = await openAction(page, "Edit Visit");
   const source = dialog.getByRole("combobox", { name: "Source", exact: true });
   await expect(source).toHaveValue("Legacy clinic source");
   await expect(source.locator('option[value="staff"]')).toHaveText("Reception");
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog.getByLabel("Priority", { exact: true }).selectOption("urgent");
   await expect(
-    dialog.getByLabel("Note to doctor", { exact: true }),
+    dialog.getByLabel("Note to Doctor", { exact: true }),
   ).toHaveValue("Original doctor note");
-  await dialog.getByLabel("Note to doctor", { exact: true }).fill("");
+  await dialog.getByLabel("Note to Doctor", { exact: true }).fill("");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(patientRow(page)).toContainText("Urgent");
@@ -781,7 +816,7 @@ test("registration priority refresh preserves dirty intake and never auto-reorde
   });
   dialog = await openAction(page);
   await expect(
-    dialog.getByLabel("Chief complaint", { exact: true }),
+    dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Keep original intake");
   expect(
     await page.evaluate(
@@ -834,25 +869,25 @@ test("known room-exit version rejection requires a reviewed retry with a new com
     });
   });
   await patientRow(page)
-    .getByRole("button", { name: "Exit room", exact: true })
+    .getByRole("button", { name: "Exit Room", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Exit room", exact: true });
-  await dialog.getByRole("button", { name: "Exit room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Exit Room", exact: true });
+  await dialog.getByRole("button", { name: "Exit Room", exact: true }).click();
   await expect(
     dialog.getByText("Record version changed", { exact: true }),
   ).toBeVisible();
   await page.evaluate(() => (window as any).preparationRefresh());
   const review = dialog.getByRole("button", {
-    name: "Use reviewed current version",
+    name: "Use Reviewed Current Version",
     exact: true,
   });
   await expect(review).toBeVisible();
   expect(exits).toHaveLength(1);
   await review.click();
   await dialog
-    .getByLabel("Visit status after exit", { exact: true })
+    .getByLabel("Visit Status After Exit", { exact: true })
     .selectOption("waiting");
-  await dialog.getByRole("button", { name: "Exit room", exact: true }).click();
+  await dialog.getByRole("button", { name: "Exit Room", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(exits).toHaveLength(2);
   expect(exits[0].body).toEqual({ version: 4, status: "post_consultation" });
@@ -905,7 +940,7 @@ test("confirmed intake reloads saved measurements after an asynchronous current-
   });
   let dialog = await openAction(page);
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Reviewed synthetic cough");
   await dialog.getByLabel("Weight · kg", { exact: true }).fill("17.5");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -915,6 +950,6 @@ test("confirmed intake reloads saved measurements after an asynchronous current-
     "17.5",
   );
   await expect(
-    dialog.getByLabel("Chief complaint", { exact: true }),
+    dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Reviewed synthetic cough");
 });

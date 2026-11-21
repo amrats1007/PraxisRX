@@ -47,13 +47,13 @@ export function ClinicalRoomList({
   return (
     <section
       className="clinical-room-list"
-      aria-label={ar ? "المرضى بالغرفة" : "Patients in the room"}
+      aria-label={ar ? "المرضى بالغرفة" : "Patients in the Room"}
     >
       <header>
         <div className="clinical-room-title">
           <h2>
             <Users size={18} />
-            {ar ? "المرضى بالغرفة" : "Patients in the room"}
+            {ar ? "المرضى بالغرفة" : "Patients in the Room"}
           </h2>
           <span className="clinical-room-count">
             {visits.length}
@@ -65,14 +65,14 @@ export function ClinicalRoomList({
             className="clinical-room-duration"
             data-tooltip={
               selectedVisit
-                ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
+                ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in Room"}`
                 : ar
                   ? "اختر مريضًا لعرض وقته بالغرفة"
                   : "Select a patient to view their time in the room"
             }
             aria-description={
               selectedVisit
-                ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in room"}`
+                ? `${field(selectedVisit, "patientName")} · ${ar ? "الوقت بالغرفة" : "Time in Room"}`
                 : ar
                   ? "اختر مريضًا لعرض وقته بالغرفة"
                   : "Select a patient to view their time in the room"
@@ -81,7 +81,7 @@ export function ClinicalRoomList({
             <Timer size={15} aria-hidden="true" />
             <span
               role="timer"
-              aria-label={ar ? "الوقت بالغرفة" : "Time in room"}
+              aria-label={ar ? "الوقت بالغرفة" : "Time in Room"}
               dir="ltr"
             >
               {selectedVisit ? roomDuration(selectedVisit, now) : "—"}
@@ -94,7 +94,7 @@ export function ClinicalRoomList({
           className="clinical-room-scroll"
           tabIndex={0}
           role="region"
-          aria-label={ar ? "قائمة المرضى بالغرفة" : "Room patient list"}
+          aria-label={ar ? "قائمة المرضى بالغرفة" : "Room Patient List"}
         >
           <State resource={{ ...resource, hasMore: false }}>
             <div className="clinical-room-items">
@@ -109,7 +109,7 @@ export function ClinicalRoomList({
                   (visit.visitType
                     ? ar
                       ? "نوع زيارة غير متاح"
-                      : "Visit type unavailable"
+                      : "Visit Type Unavailable"
                     : "—");
                 return (
                   <div
@@ -151,7 +151,7 @@ export function ClinicalRoomList({
                       <ReceptionPill
                         className="room-patient-visit-type"
                         Icon={Stethoscope}
-                        title={ar ? "نوع الزيارة" : "Visit type"}
+                        title={ar ? "نوع الزيارة" : "Visit Type"}
                       >
                         <bdi dir="auto">{visitTypeName}</bdi>
                       </ReceptionPill>
@@ -171,7 +171,7 @@ export function ClinicalRoomList({
             )}
             <More
               resource={resource}
-              label={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
+              label={ar ? "تحميل مرضى إضافيين" : "Load More Patients"}
             />
           </State>
         </div>

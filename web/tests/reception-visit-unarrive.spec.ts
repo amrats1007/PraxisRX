@@ -31,7 +31,7 @@ async function showRows(page: Page, rows: any[]) {
 }
 
 function menu(page: Page) {
-  return page.getByRole("group", { name: "More actions", exact: true });
+  return page.getByRole("group", { name: "More Actions", exact: true });
 }
 
 async function openMenu(page: Page) {
@@ -43,7 +43,7 @@ async function openMenu(page: Page) {
     .click();
 }
 
-test("waiting booking visit can return to the booking list", async ({
+test("waiting booking visit can undo attendance", async ({
   page,
 }) => {
   await preparationFixture(page, permissions);
@@ -63,18 +63,27 @@ test("waiting booking visit can return to the booking list", async ({
   });
   await openMenu(page);
   await menu(page)
-    .getByRole("button", { name: "Return to bookings", exact: true })
+    .getByRole("button", { name: "Undo Attendance", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Undo attendance" });
+  const dialog = page.getByRole("dialog", { name: "Undo Attendance" });
   await expect(dialog).toBeVisible();
+  const footer = dialog.locator(".reception-dialog-footer");
+  const [dialogBox, footerBox] = [
+    await dialog.boundingBox(),
+    await footer.boundingBox(),
+  ];
+  expect(footerBox!.x).toBeGreaterThanOrEqual(dialogBox!.x);
+  expect(footerBox!.x + footerBox!.width).toBeLessThanOrEqual(
+    dialogBox!.x + dialogBox!.width + 0.5,
+  );
   await dialog
-    .getByRole("button", { name: "Return to bookings", exact: true })
+    .getByRole("button", { name: "Confirm Undo", exact: true })
     .click();
   await expect(dialog).toBeHidden();
   expect(calls).toEqual([{ version: row.version }]);
 });
 
-test("direct registrations do not offer returning to bookings", async ({
+test("direct registrations do not offer undoing attendance", async ({
   page,
 }) => {
   await preparationFixture(page, permissions);
@@ -82,6 +91,6 @@ test("direct registrations do not offer returning to bookings", async ({
   await openMenu(page);
   await expect(menu(page)).toBeVisible();
   await expect(
-    menu(page).getByRole("button", { name: "Return to bookings" }),
+    menu(page).getByRole("button", { name: "Undo Attendance" }),
   ).toHaveCount(0);
 });

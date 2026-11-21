@@ -354,7 +354,7 @@ for (const scenario of [
     await expect(save).toBeEnabled();
 
     const recovery = page.getByRole("button", {
-      name: ar ? "تنزيل حزمة الاسترداد" : "Download recovery package",
+      name: ar ? "تنزيل حزمة الاسترداد" : "Download Recovery Package",
       exact: true,
     });
     for (const ownLevel of [1, 2, 3]) {
@@ -371,7 +371,7 @@ for (const scenario of [
     await page.goto("/staff/admin/backups-local");
     await expect(
       page.getByRole("button", {
-        name: ar ? "إنشاء نسخة الآن" : "Create backup now",
+        name: ar ? "إنشاء نسخة الآن" : "Create Backup Now",
         exact: true,
       }),
     ).toBeEnabled();
@@ -403,7 +403,7 @@ for (const scenario of [
       page.getByRole("button", {
         name: ar
           ? "رفع نسخة مشفرة فعلية الآن"
-          : "Upload an actual encrypted backup now",
+          : "Upload an encrypted backup now",
         exact: true,
       }),
     ).toBeEnabled();

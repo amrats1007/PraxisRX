@@ -19,6 +19,7 @@ import {
   administrationApplicationAllowed,
 } from "./administration-model";
 import { Card, Empty, useApp, useResource } from "./ui";
+import { formatDateTime } from "./date-time";
 import { displayLocale } from "./i18n";
 import { CertificateRenewal } from "./certificate-renewal";
 import { OperationalHealth } from "./operational-health";
@@ -175,11 +176,7 @@ function HealthSnapshot() {
   ) => (value === true ? yes : value === false ? no : unknown);
   const time = (value?: string) =>
     value && Number.isFinite(Date.parse(value))
-      ? new Intl.DateTimeFormat(displayLocale(lang), {
-          dateStyle: "medium",
-          timeStyle: "short",
-          timeZone: "Africa/Cairo",
-        }).format(new Date(value))
+      ? formatDateTime(new Date(value), displayLocale(lang))
       : unknown;
   const uptime = (seconds?: number) => {
     if (!validMetric(seconds)) return unknown;
@@ -203,7 +200,7 @@ function HealthSnapshot() {
   const summary: Record<HealthStatus, HealthText> = {
     ok: ["الفحوص المتاحة سليمة", "Available checks are healthy"],
     warning: ["توجد أمور تحتاج إلى متابعة", "Some checks need attention"],
-    critical: ["يلزم التدخل العاجل", "Immediate attention required"],
+    critical: ["يلزم التدخل العاجل", "Immediate Attention Required"],
     unknown: ["بعض الفحوص غير متاحة", "Some checks are unavailable"],
   };
   const stale = !!snapshot && refreshFailed;
@@ -221,15 +218,15 @@ function HealthSnapshot() {
         ? "critical"
         : "unknown";
   const tunnelStates: Record<string, HealthText> = {
-    running: ["الخدمة تعمل", "Service running"],
+    running: ["الخدمة تعمل", "Service Running"],
     stopped: ["متوقفة", "Stopped"],
-    not_installed: ["غير مثبتة", "Not installed"],
+    not_installed: ["غير مثبتة", "Not Installed"],
     unavailable: ["غير متاحة", "Unavailable"],
     unsupported: ["غير مدعومة", "Unsupported"],
     starting: ["جارٍ التشغيل", "Starting"],
     stopping: ["جارٍ الإيقاف", "Stopping"],
     paused: ["معلّقة", "Paused"],
-    transitioning: ["جارٍ تغيير الحالة", "Changing state"],
+    transitioning: ["جارٍ تغيير الحالة", "Changing State"],
   };
   const volumeCard = (kind: "data" | "backup") => {
     const volume = storage?.volumes?.find((item) => item.kind === kind);
@@ -237,8 +234,8 @@ function HealthSnapshot() {
       status = volumeStatus(volume);
     const title =
       kind === "data"
-        ? text(["تخزين البيانات", "Data storage"])
-        : text(["تخزين النسخ الاحتياطية", "Backup storage"]);
+        ? text(["تخزين البيانات", "Data Storage"])
+        : text(["تخزين النسخ الاحتياطية", "Backup Storage"]);
     return (
       <Card
         className="health-volume"
@@ -295,7 +292,7 @@ function HealthSnapshot() {
               <bdi>{volume?.volume || unknown}</bdi>,
             ],
             [
-              text(["نظام الملفات", "File system"]),
+              text(["نظام الملفات", "File System"]),
               (kind === "data"
                 ? storage?.dataFileSystem
                 : storage?.backupFileSystem) || unknown,
@@ -325,14 +322,14 @@ function HealthSnapshot() {
             <Activity size={28} aria-hidden="true" />
             <div>
               <p className="health-eyebrow">
-                {text(["نظرة على النظام", "System overview"])}
+                {text(["نظرة على النظام", "System Overview"])}
               </p>
               <h2 aria-live="polite">
                 {stale
                   ? text(["البيانات المعروضة قديمة", "Snapshot is out of date"])
                   : snapshot
                     ? text(summary[summaryStatus])
-                    : text(["انتظار فحص النظام", "Waiting for system checks"])}
+                    : text(["انتظار فحص النظام", "Waiting for System Checks"])}
               </h2>
             </div>
           </div>
@@ -354,7 +351,7 @@ function HealthSnapshot() {
         </div>
         <Toolbar className="health-freshness">
           <span>
-            {text(["وقت فحص الخادم", "Server check time"])}:{" "}
+            {text(["وقت فحص الخادم", "Server Check Time"])}:{" "}
             <time dateTime={snapshot?.checkedAt}>
               {time(snapshot?.checkedAt)}
             </time>
@@ -367,7 +364,7 @@ function HealthSnapshot() {
             />
             {text([
               "تحديث تلقائي كل ٦٠ ثانية",
-              "Refresh automatically every 60 seconds",
+              "Refresh Automatically Every 60 Seconds",
             ])}
           </label>
         </Toolbar>
@@ -383,19 +380,19 @@ function HealthSnapshot() {
           <div className="health-summary-metrics">
             <div>
               <Clock size={18} aria-hidden="true" />
-              <span>{text(["مدة تشغيل الخادم", "Server uptime"])}</span>
+              <span>{text(["مدة تشغيل الخادم", "Server Uptime"])}</span>
               <strong>{uptime(snapshot.uptimeSeconds)}</strong>
             </div>
             <div>
               <Network size={18} aria-hidden="true" />
               <span>
-                {text(["اتصالات التحديث المباشر", "Live update connections"])}
+                {text(["اتصالات التحديث المباشر", "Live Update Connections"])}
               </span>
               <strong>{number(snapshot.sessionsConnected)}</strong>
             </div>
             <div>
               <DatabaseBackup size={18} aria-hidden="true" />
-              <span>{text(["آخر نسخة ناجحة", "Last successful backup"])}</span>
+              <span>{text(["آخر نسخة ناجحة", "Last Successful Backup"])}</span>
               <strong>{time(backup?.lastSuccess)}</strong>
             </div>
           </div>
@@ -431,7 +428,7 @@ function HealthSnapshot() {
             className="health-alerts"
             aria-label={text([
               "تنبيهات وملاحظات النظام",
-              "System alerts and information",
+              "System Alerts and Information",
             ])}
           >
             {healthAlerts(snapshot).map((alert) => (
@@ -461,19 +458,19 @@ function HealthSnapshot() {
             ])}
           </p>
           <div className="health-grid health-sections">
-            <Card title={text(["الموارد والانتظار", "Resources and waits"])}>
+            <Card title={text(["الموارد والانتظار", "Resources and Waits"])}>
               <Details
                 rows={[
                   [
-                    text(["ذاكرة العملية المقيمة", "Process working set"]),
+                    text(["ذاكرة العملية المقيمة", "Process Working Set"]),
                     bytes(snapshot.resources?.process?.workingSetBytes),
                   ],
                   [
-                    text(["الذاكرة الخاصة المحجوزة", "Process private commit"]),
+                    text(["الذاكرة الخاصة المحجوزة", "Process Private Commit"]),
                     bytes(snapshot.resources?.process?.privateCommitBytes),
                   ],
                   [
-                    text(["ذاكرة Go المستخدمة", "Go heap allocated"]),
+                    text(["ذاكرة Go المستخدمة", "Go Heap Allocated"]),
                     bytes(snapshot.resources?.heapAllocatedBytes),
                   ],
                   [
@@ -483,35 +480,35 @@ function HealthSnapshot() {
                   [
                     text([
                       "وقت المعالج التراكمي بالثواني",
-                      "Cumulative CPU seconds",
+                      "Cumulative CPU Seconds",
                     ]),
                     number(snapshot.resources?.process?.cpuTotalSeconds, 3),
                   ],
                   [
                     text([
                       "اتصالات قاعدة البيانات المستخدمة",
-                      "Database connections in use",
+                      "Database Connections in Use",
                     ]),
                     number(snapshot.resources?.databasePool?.inUse),
                   ],
                   [
                     text([
                       "اتصالات قاعدة البيانات المفتوحة",
-                      "Database connections open",
+                      "Database Connections Open",
                     ]),
                     number(snapshot.resources?.databasePool?.open),
                   ],
                   [
                     text([
                       "عدد مرات انتظار اتصال (تراكمي)",
-                      "Connection waits (cumulative)",
+                      "Connection Waits (Cumulative)",
                     ]),
                     number(snapshot.resources?.databasePool?.waitCount),
                   ],
                   [
                     text([
                       "وقت انتظار الاتصالات بالثواني (تراكمي)",
-                      "Connection wait seconds (cumulative)",
+                      "Connection Wait Seconds (Cumulative)",
                     ]),
                     number(
                       snapshot.resources?.databasePool?.waitTotalSeconds,
@@ -521,7 +518,7 @@ function HealthSnapshot() {
                   [
                     text([
                       "توقفات GC بالثواني (تراكمي)",
-                      "GC pause seconds (cumulative)",
+                      "GC Pause Seconds (Cumulative)",
                     ]),
                     number(snapshot.resources?.gcPauseTotalSeconds, 6),
                   ],
@@ -547,87 +544,87 @@ function HealthSnapshot() {
                 rows={[
                   [text(["المحرك", "Runtime"]), database?.runtime || unknown],
                   [
-                    text(["متانة الكتابة", "Write durability"]),
+                    text(["متانة الكتابة", "Write Durability"]),
                     database?.synchronous === 2
                       ? "FULL"
                       : number(database?.synchronous),
                   ],
                   [
-                    text(["المفاتيح الخارجية", "Foreign keys"]),
+                    text(["المفاتيح الخارجية", "Foreign Keys"]),
                     bool(database?.foreignKeys),
                   ],
                   [
                     text([
                       "مهلة SQLite بالمللي ثانية",
-                      "SQLite busy timeout (ms)",
+                      "SQLite Busy Timeout (ms)",
                     ]),
                     number(database?.busyTimeoutMilliseconds),
                   ],
                   [
                     text([
                       "صفحات Checkpoint التلقائي",
-                      "Automatic checkpoint pages",
+                      "Automatic Checkpoint Pages",
                     ]),
                     number(database?.autoCheckpointPages),
                   ],
                   [
-                    text(["منتظرو الكتابة", "Queued writers"]),
+                    text(["منتظرو الكتابة", "Queued Writers"]),
                     number(database?.writer?.waiting),
                   ],
                   [
                     text([
                       "انتظار الكتابة بالثواني (تراكمي)",
-                      "Writer wait seconds (cumulative)",
+                      "Writer Wait Seconds (Cumulative)",
                     ]),
                     number(database?.writer?.waitTotalSeconds, 3),
                   ],
                   [
                     text([
                       "إطارات WAL المتبقية عند آخر فحص",
-                      "WAL frames pending at last checkpoint",
+                      "WAL Frames Pending at Last Checkpoint",
                     ]),
                     number(database?.checkpoint?.lastCheckpoint?.pendingFrames),
                   ],
                   [
-                    text(["آخر PASSIVE Checkpoint", "Last PASSIVE checkpoint"]),
+                    text(["آخر PASSIVE Checkpoint", "Last PASSIVE Checkpoint"]),
                     time(database?.checkpoint?.lastCheckpoint?.checkedAt),
                   ],
                   [
-                    text(["نمط التسجيل", "Journal mode"]),
+                    text(["نمط التسجيل", "Journal Mode"]),
                     database?.mode || unknown,
                   ],
                   [
-                    text(["الحجم المنطقي", "Logical size"]),
+                    text(["الحجم المنطقي", "Logical Size"]),
                     bytes(database?.logicalSizeBytes),
                   ],
                   [
-                    text(["ملف قاعدة البيانات", "Database file"]),
+                    text(["ملف قاعدة البيانات", "Database File"]),
                     bytes(database?.sizeBytes),
                   ],
                   [
-                    text(["سجل الكتابة WAL", "Write-ahead log (WAL)"]),
+                    text(["سجل الكتابة WAL", "Write-Ahead Log (WAL)"]),
                     bytes(database?.walBytes),
                   ],
                   [
-                    text(["الذاكرة المشتركة", "Shared memory file"]),
+                    text(["الذاكرة المشتركة", "Shared Memory File"]),
                     bytes(database?.sharedMemoryBytes),
                   ],
                   [
-                    text(["صفحات قاعدة البيانات", "Database pages"]),
+                    text(["صفحات قاعدة البيانات", "Database Pages"]),
                     number(database?.pageCount),
                   ],
                   [
-                    text(["حجم الصفحة", "Page size"]),
+                    text(["حجم الصفحة", "Page Size"]),
                     bytes(database?.pageSize),
                   ],
                   [
-                    text(["صفحات قابلة لإعادة الاستخدام", "Reusable pages"]),
+                    text(["صفحات قابلة لإعادة الاستخدام", "Reusable Pages"]),
                     number(database?.freePages),
                   ],
                   [
                     text([
                       "مساحة داخلية قابلة لإعادة الاستخدام",
-                      "Reusable internal space",
+                      "Reusable Internal Space",
                     ]),
                     bytes(database?.freeBytes),
                   ],
@@ -666,61 +663,61 @@ function HealthSnapshot() {
               <Details
                 rows={[
                   [
-                    text(["جاهزية النسخ المحلي", "Local backup readiness"]),
+                    text(["جاهزية النسخ المحلي", "Local Backup Readiness"]),
                     bool(
                       backup?.ready,
                       text(["جاهز", "Ready"]),
-                      text(["غير جاهز", "Not ready"]),
+                      text(["غير جاهز", "Not Ready"]),
                     ),
                   ],
                   [
-                    text(["مستودع النسخ", "Backup repository"]),
+                    text(["مستودع النسخ", "Backup Repository"]),
                     bool(
                       backup?.repositoryConfigured,
                       text(["مهيأ", "Configured"]),
-                      text(["غير مهيأ", "Not configured"]),
+                      text(["غير مهيأ", "Not Configured"]),
                     ),
                   ],
                   [
-                    text(["آخر نجاح محلي", "Last local success"]),
+                    text(["آخر نجاح محلي", "Last Local Success"]),
                     time(backup?.lastSuccess),
                   ],
                   [
-                    text(["حداثة النسخة", "Backup freshness"]),
+                    text(["حداثة النسخة", "Backup Freshness"]),
                     bool(
                       backup?.stale,
-                      text(["قديمة", "Out of date"]),
+                      text(["قديمة", "Out of Date"]),
                       text(["حديثة", "Current"]),
                     ),
                   ],
                   [
-                    text(["النسخ السحابي", "Cloud backup"]),
+                    text(["النسخ السحابي", "Cloud Backup"]),
                     bool(backup?.cloudEnabled),
                   ],
                   [
-                    text(["آخر نجاح سحابي", "Last cloud success"]),
+                    text(["آخر نجاح سحابي", "Last Cloud Success"]),
                     backup?.cloudEnabled === false
-                      ? text(["غير فعّال", "Not enabled"])
+                      ? text(["غير فعّال", "Not Enabled"])
                       : time(backup?.lastCloudSuccess),
                   ],
                 ]}
               />
               {shortcut("backups-local", [
                 "إعدادات النسخ الاحتياطي",
-                "Backup settings",
+                "Backup Settings",
               ])}
             </Card>
             <Card
               title={
                 <>
                   <LockKeyhole size={20} aria-hidden="true" />
-                  {text(["شهادة الاتصال الآمن", "TLS certificate"])}
+                  {text(["شهادة الاتصال الآمن", "TLS Certificate"])}
                 </>
               }
               aside={
                 <Status status={certificateStatus(snapshot)}>
                   {development
-                    ? text(["شهادة تطوير", "Development certificate"])
+                    ? text(["شهادة تطوير", "Development Certificate"])
                     : undefined}
                 </Status>
               }
@@ -728,13 +725,13 @@ function HealthSnapshot() {
               <Details
                 rows={[
                   [
-                    text(["صلاحية الشهادة", "Certificate validity"]),
+                    text(["صلاحية الشهادة", "Certificate Validity"]),
                     bool(
                       certificate?.valid,
-                      text(["صالحة زمنياً", "Within validity period"]),
+                      text(["صالحة زمنياً", "Within Validity Period"]),
                       text([
                         "غير صالحة أو غير متاحة",
-                        "Invalid or unavailable",
+                        "Invalid or Unavailable",
                       ]),
                     ),
                   ],
@@ -743,7 +740,7 @@ function HealthSnapshot() {
                     time(certificate?.notAfter),
                   ],
                   [
-                    text(["الأيام المتبقية", "Days remaining"]),
+                    text(["الأيام المتبقية", "Days Remaining"]),
                     typeof certificate?.daysRemaining === "number" &&
                     Number.isFinite(certificate.daysRemaining)
                       ? new Intl.NumberFormat(displayLocale(lang)).format(
@@ -752,7 +749,7 @@ function HealthSnapshot() {
                       : unknown,
                   ],
                   [
-                    text(["التجديد مطلوب", "Renewal required"]),
+                    text(["التجديد مطلوب", "Renewal Required"]),
                     bool(
                       certificate?.renewalRequired,
                       text(["نعم", "Yes"]),
@@ -781,14 +778,14 @@ function HealthSnapshot() {
               title={
                 <>
                   <Network size={20} aria-hidden="true" />
-                  {text(["النظام والاتصال", "System & connectivity"])}
+                  {text(["النظام والاتصال", "System & Connectivity"])}
                 </>
               }
             >
               <Details
                 rows={[
                   [
-                    text(["إصدار الخادم", "Server version"]),
+                    text(["إصدار الخادم", "Server Version"]),
                     snapshot.version || unknown,
                   ],
                   [
@@ -800,60 +797,60 @@ function HealthSnapshot() {
                         : unknown,
                   ],
                   [
-                    text(["بدء تشغيل الخادم", "Server started at"]),
+                    text(["بدء تشغيل الخادم", "Server Started at"]),
                     time(snapshot.startedAt),
                   ],
                   [
-                    text(["مستمع الشبكة المحلية", "LAN listener"]),
+                    text(["مستمع الشبكة المحلية", "LAN Listener"]),
                     <bdi>{snapshot.lanListener || unknown}</bdi>,
                   ],
                   [
-                    text(["وصول الفريق عن بُعد", "Remote staff access"]),
+                    text(["وصول الفريق عن بُعد", "Remote Staff Access"]),
                     bool(security?.remoteStaffEnabled),
                   ],
                   [
-                    text(["مستمع الفريق عن بُعد", "Remote staff listener"]),
+                    text(["مستمع الفريق عن بُعد", "Remote Staff Listener"]),
                     bool(
                       snapshot.remoteStaffListenerConfigured,
                       text(["مهيأ", "Configured"]),
-                      text(["غير مهيأ", "Not configured"]),
+                      text(["غير مهيأ", "Not Configured"]),
                     ),
                   ],
                   [
-                    text(["بوابة أولياء الأمور", "Guardian portal"]),
+                    text(["بوابة أولياء الأمور", "Guardian Portal"]),
                     bool(security?.guardianPortalEnabled),
                   ],
                   [
                     text([
                       "وصول أولياء الأمور عن بُعد",
-                      "Remote guardian access",
+                      "Remote Guardian Access",
                     ]),
                     bool(security?.remoteGuardianEnabled),
                   ],
                   [
                     text([
                       "مستمع أولياء الأمور عن بُعد",
-                      "Remote guardian listener",
+                      "Remote Guardian Listener",
                     ]),
                     bool(
                       snapshot.remoteGuardianListenerConfigured,
                       text(["مهيأ", "Configured"]),
-                      text(["غير مهيأ", "Not configured"]),
+                      text(["غير مهيأ", "Not Configured"]),
                     ),
                   ],
                   [
-                    text(["جلسة الفريق (دقائق)", "Staff session (minutes)"]),
+                    text(["جلسة الفريق (دقائق)", "Staff Session (Minutes)"]),
                     number(security?.sessionMinutes),
                   ],
                   [
                     text([
                       "جلسة ولي الأمر (دقائق)",
-                      "Guardian session (minutes)",
+                      "Guardian Session (Minutes)",
                     ]),
                     number(security?.guardianSessionMinutes),
                   ],
                   [
-                    text(["خدمة النفق", "Tunnel service"]),
+                    text(["خدمة النفق", "Tunnel Service"]),
                     text(
                       tunnelStates[snapshot.tunnel?.state || ""] || [
                         "غير متاح",
@@ -875,7 +872,7 @@ function HealthSnapshot() {
                       "Service status does not confirm external connectivity.",
                     ])}
               </p>
-              {shortcut("security", ["إعدادات الأمان", "Security settings"])}
+              {shortcut("security", ["إعدادات الأمان", "Security Settings"])}
             </Card>
           </div>
           <Card
@@ -883,7 +880,7 @@ function HealthSnapshot() {
             title={
               <>
                 <ShieldCheck size={20} aria-hidden="true" />
-                {text(["حماية التخزين", "Storage protection"])}
+                {text(["حماية التخزين", "Storage Protection"])}
               </>
             }
             aside={
@@ -891,7 +888,7 @@ function HealthSnapshot() {
                 {development
                   ? text([
                       "لم يُتحقق في وضع التطوير",
-                      "Unverified in development",
+                      "Unverified in Development",
                     ])
                   : undefined}
               </Status>
@@ -902,15 +899,15 @@ function HealthSnapshot() {
                 [
                   text([
                     "التحقق من إعداد التخزين",
-                    "Storage configuration verification",
+                    "Storage Configuration Verification",
                   ]),
                   development
-                    ? text(["غير متحقق للإنتاج", "Unverified for production"])
+                    ? text(["غير متحقق للإنتاج", "Unverified for Production"])
                     : bool(
                         storage?.verified,
                         text([
                           "تم التحقق من الإعداد",
-                          "Configuration verified",
+                          "Configuration Verified",
                         ]),
                         text(["غير متحقق", "Unverified"]),
                       ),
@@ -918,18 +915,18 @@ function HealthSnapshot() {
                 [
                   text([
                     "حماية BitLocker للقرصين",
-                    "BitLocker protection on both disks",
+                    "BitLocker Protection on Both Disks",
                   ]),
                   development
                     ? unknown
                     : bool(
                         storage?.bitlockerProtected,
                         text(["متحققة", "Verified"]),
-                        text(["غير محمي", "Not protected"]),
+                        text(["غير محمي", "Not Protected"]),
                       ),
                 ],
                 [
-                  text(["BitLocker مطلوب", "BitLocker required"]),
+                  text(["BitLocker مطلوب", "BitLocker Required"]),
                   bool(
                     storage?.requireBitLocker,
                     text(["نعم", "Yes"]),
@@ -946,13 +943,13 @@ function HealthSnapshot() {
                     : bool(
                         storage?.physicalDevicesDistinct,
                         text(["تم التحقق", "Verified"]),
-                        text(["الجهاز نفسه", "Same device"]),
+                        text(["الجهاز نفسه", "Same Device"]),
                       ),
                 ],
                 [
                   text([
                     "صلاحيات ملفات البيانات",
-                    "Data file system access controls",
+                    "Data File System Access Controls",
                   ]),
                   development
                     ? unknown
@@ -965,7 +962,7 @@ function HealthSnapshot() {
                 [
                   text([
                     "صلاحيات ملفات النسخ الاحتياطية",
-                    "Backup file system access controls",
+                    "Backup File System Access Controls",
                   ]),
                   development
                     ? unknown

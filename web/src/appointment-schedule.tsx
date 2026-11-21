@@ -61,7 +61,7 @@ export function AppointmentSchedule({
         Number(appointment.bookingOrder) > 0 && (
           <>
             {" · "}
-            {lang === "ar" ? "دور الحجز" : "Booking position"}{" "}
+            {lang === "ar" ? "دور الحجز" : "Booking Position"}{" "}
             <bdi dir="ltr" data-booking-order={appointment.bookingOrder}>
               {appointment.bookingOrder}
             </bdi>

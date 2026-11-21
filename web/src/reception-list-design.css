@@ -1,7 +1,9 @@
 .reception-desk .reception-arrangement-buttons {
   margin-inline-start: 4px;
   padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--border);
+  /* Same dashed separator as the system header between workspace and app. */
+  border-inline-start: 1px dashed
+    color-mix(in srgb, currentColor 35%, transparent);
 }
 
 .reception-desk[data-layout="stacked"] .reception-panels {
@@ -70,11 +72,30 @@
   cursor: pointer;
 }
 
+/* Search starts at the width of one former grid column and grows into any
+   space its row leaves; every select is only as wide as its longest option. */
 .reception-desk .reception-filter-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
+  --filter-columns: 2;
+  --filter-gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px var(--filter-gap);
   padding-top: 10px;
+}
+
+.reception-desk .reception-filter-fields > label:has(> input) {
+  flex: 1 0
+    calc(
+      (100% - (var(--filter-columns) - 1) * var(--filter-gap)) /
+        var(--filter-columns)
+    );
+}
+
+.reception-desk .reception-filter-fields > label:has(> select) {
+  flex: 0 1 auto;
+  align-items: flex-start;
+  max-width: 100%;
 }
 
 .reception-desk
@@ -100,23 +121,29 @@
   padding: 6px 9px;
 }
 
+.reception-desk .reception-filter-fields select {
+  width: auto;
+}
+
 @container reception-list (min-width: 640px) {
   .reception-desk :where(.reception-filters) .reception-filter-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --filter-columns: 3;
   }
 }
 
 @container reception-list (min-width: 1100px) {
   .reception-desk .reception-filter-fields {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --filter-columns: 4;
   }
 }
 
 @container reception-list (max-width: 359px) {
   .reception-desk
-    :is(.reception-filters, .reception-booking-tools):not([hidden]),
-  .reception-desk .reception-filter-fields {
+    :is(.reception-filters, .reception-booking-tools):not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .reception-desk .reception-filter-fields {
+    --filter-columns: 1;
   }
 }
 

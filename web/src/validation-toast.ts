@@ -44,7 +44,10 @@ function genericMessage(field: Field, ar: boolean) {
       `The maximum allowed value is ${field.max}.`,
     );
   if (v.stepMismatch)
-    return named("أدخل قيمة بخطوة صحيحة.", "Enter a value with a valid step.");
+    return named(
+      "أدخل قيمة بخطوة صحيحة.",
+      "Enter a value that matches the allowed increment.",
+    );
   if (v.tooShort && "minLength" in field)
     return named(
       `أدخل ${field.minLength} أحرف على الأقل.`,

@@ -57,17 +57,17 @@ export function ReceptionBookingRestore({
         submitLabel={
           lang === "ar"
             ? "إرجاع إلى آخر دور بالحجز"
-            : "Restore to end of booking list"
+            : "Restore to End of Booking List"
         }
         label={<RotateCcw size={18} aria-hidden="true" />}
         confirmation={{
           title:
-            lang === "ar" ? "تأكيد إرجاع الزيارة" : "Confirm visit restoration",
+            lang === "ar" ? "تأكيد إرجاع الزيارة" : "Confirm Visit Restoration",
           message:
             lang === "ar"
               ? "هل تريد إرجاع الزيارة إلى «محجوز»؟ ستُضاف إلى آخر الدور في قائمة الحجز للتاريخ المحدد."
               : "Restore this visit to Booked? It will be added at the end of the booking list for its scheduled date.",
-          confirmLabel: lang === "ar" ? "تأكيد الإرجاع" : "Confirm restore",
+          confirmLabel: lang === "ar" ? "تأكيد الإرجاع" : "Confirm Restore",
           subject: <PatientName>{row.patientName}</PatientName>,
           disabled,
         }}

@@ -108,7 +108,7 @@ export function ReportTable({
           </p>
           {query && (
             <button type="button" onClick={() => setQuery("")}>
-              {ar ? "مسح البحث" : "Clear search"}
+              {ar ? "مسح البحث" : "Clear Search"}
             </button>
           )}
         </div>

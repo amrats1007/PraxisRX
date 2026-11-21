@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const modulePath = "src/visit-capacity-fields.tsx";
 const types = [
   { id: "consult", nameAr: "كشف", nameEn: "Consultation", enabled: true },
-  { id: "followup", nameAr: "متابعة", nameEn: "Follow-up", enabled: true },
+  { id: "followup", nameAr: "متابعة", nameEn: "Follow-Up", enabled: true },
   { id: "disabled", nameAr: "موقوف", nameEn: "Disabled", enabled: false },
 ];
 const days = Array.from({ length: 7 }, (_, day) => ({

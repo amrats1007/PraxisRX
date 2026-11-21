@@ -143,7 +143,7 @@ export function ClinicContactDetails({
       target="_blank"
       rel="noopener noreferrer"
     >
-      {lang === "ar" ? "عرض موقع العيادة" : "View clinic location"}
+      {lang === "ar" ? "عرض موقع العيادة" : "View Clinic Location"}
     </a>
   );
   return (
@@ -213,14 +213,14 @@ export function ClinicWeeklyHours({
   return (
     <section
       className="clinic-weekly-hours"
-      aria-label={lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}
+      aria-label={lang === "ar" ? "مواعيد العيادة" : "Clinic Hours"}
     >
       <header className="landing-panel-heading">
         <span className="landing-panel-icon">
           <Clock3 size={22} aria-hidden="true" />
         </span>
         <div>
-          <h2>{lang === "ar" ? "مواعيد العيادة" : "Clinic hours"}</h2>
+          <h2>{lang === "ar" ? "مواعيد العيادة" : "Clinic Hours"}</h2>
           {description && (
             <p className="clinic-hours-description">{description}</p>
           )}

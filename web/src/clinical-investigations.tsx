@@ -91,7 +91,7 @@ export function ClinicalInvestigations({
       {currentOrders.length > 0 && (
         <section
           className="clinical-investigation-section"
-          aria-label={ar ? "طلبات فحوصات الزيارة" : "Visit test requests"}
+          aria-label={ar ? "طلبات فحوصات الزيارة" : "Visit Test Requests"}
         >
           <header className="clinical-investigations-heading">
             <div className="clinical-investigations-title">
@@ -99,7 +99,7 @@ export function ClinicalInvestigations({
                 <FlaskConical size={22} aria-hidden="true" />
               </span>
               <div>
-                <h3>{ar ? "طلبات فحوصات الزيارة" : "Visit test requests"}</h3>
+                <h3>{ar ? "طلبات فحوصات الزيارة" : "Visit Test Requests"}</h3>
                 <p>
                   {ar
                     ? "الفحوصات المطلوبة خلال هذه الزيارة وملاحظاتها."
@@ -129,7 +129,7 @@ export function ClinicalInvestigations({
       )}
       <section
         className="clinical-investigation-section"
-        aria-label={ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results"}
+        aria-label={ar ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results"}
       >
         <header className="clinical-investigations-heading">
           <div className="clinical-investigations-title">
@@ -137,7 +137,7 @@ export function ClinicalInvestigations({
               <FlaskConical size={22} aria-hidden="true" />
             </span>
             <div>
-              <h3>{ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results"}</h3>
+              <h3>{ar ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results"}</h3>
               <p>
                 {ar
                   ? "نتائج فحوصات هذه الزيارة المسجلة، والفحوصات المطلوبة من زيارات سابقة ونتائجها."
@@ -210,14 +210,14 @@ export function ClinicalInvestigations({
         </div>
         <State
           resource={orders}
-          moreLabel={ar ? "تحميل فحوصات أقدم" : "Load older tests"}
+          moreLabel={ar ? "تحميل فحوصات أقدم" : "Load Older Tests"}
         >
           {null}
         </State>
       </section>
       <section
         className="clinical-investigation-section"
-        aria-label={ar ? "نتائج الفحوصات الخارجية" : "External test results"}
+        aria-label={ar ? "نتائج الفحوصات الخارجية" : "External Test Results"}
       >
         <header className="clinical-investigations-heading">
           <div className="clinical-investigations-title">
@@ -226,7 +226,7 @@ export function ClinicalInvestigations({
             </span>
             <div>
               <h3>
-                {ar ? "نتائج الفحوصات الخارجية" : "External test results"}
+                {ar ? "نتائج الفحوصات الخارجية" : "External Test Results"}
               </h3>
               <p>
                 {ar
@@ -244,7 +244,7 @@ export function ClinicalInvestigations({
               onClick={() => setCreating(true)}
             >
               <Plus size={16} aria-hidden="true" />
-              {ar ? "تسجيل نتيجة" : "Capture external result"}
+              {ar ? "تسجيل نتيجة" : "Capture External Result"}
             </button>
           )}
         </header>
@@ -307,12 +307,12 @@ export function TestRequestForm({
         newTitle ? (
           <>
             <Plus size={21} aria-hidden="true" />
-            {ar ? "طلب فحص جديد" : "Order a new test"}
+            {ar ? "طلب فحص جديد" : "Order a New Test"}
           </>
         ) : ar ? (
           "طلب فحص"
         ) : (
-          "Order test"
+          "Order Test"
         )
       }
     >

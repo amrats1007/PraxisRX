@@ -22,23 +22,23 @@ export const patientClinicalTabs = (
 ) => [
   {
     id: "visitIntake",
-    label: ar ? "القياسات" : "Measurements and vital signs",
+    label: ar ? "القياسات" : "Measurements and Vital Signs",
     icon: Stethoscope,
   },
   {
     id: "clinicalProfile",
-    label: ar ? "التاريخ المرضى" : "Medical history",
+    label: ar ? "التاريخ المرضى" : "Medical History",
     icon: ClipboardList,
   },
   {
     id: "medicalExamination",
-    label: ar ? "الفحص الطبى" : "Medical examination",
+    label: ar ? "الفحص الطبى" : "Medical Examination",
     icon: Stethoscope,
   },
   { id: "diagnosis", label: t("diagnosis"), icon: ClipboardList },
   {
     id: "treatmentPlan",
-    label: ar ? "خطة العلاج" : "Treatment plan",
+    label: ar ? "خطة العلاج" : "Treatment Plan",
     icon: FilePenLine,
   },
   { id: "growth", label: ar ? "النمو" : "Growth", icon: BarChart3 },
@@ -109,7 +109,8 @@ export function PatientFileClinical({
           />
         </PatientFilePanel>
       )}
-      {tab !== "vaccine" && (
+      {/* The visit history below already presents this read's state. */}
+      {tab === "growth" && (
         <State resource={{ ...visits, hasMore: false }}>{null}</State>
       )}
       {tab !== "growth" && tab !== "vaccine" && (

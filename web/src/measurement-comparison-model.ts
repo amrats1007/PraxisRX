@@ -9,13 +9,13 @@ import {
 
 const known: Record<string, [string, string]> = {
   weight: ["الوزن", "Weight"],
-  height: ["الطول / القامة", "Height / length"],
-  headCircumference: ["محيط الرأس", "Head circumference"],
-  bmi: ["مؤشر كتلة الجسم", "Body mass index"],
+  height: ["الطول / القامة", "Height / Length"],
+  headCircumference: ["محيط الرأس", "Head Circumference"],
+  bmi: ["مؤشر كتلة الجسم", "Body Mass Index"],
   temperature: ["الحرارة", "Temperature"],
   pulse: ["النبض", "Pulse"],
-  respiratoryRate: ["معدل التنفس", "Respiratory rate"],
-  oxygenSaturation: ["تشبع الأكسجين", "Oxygen saturation"],
+  respiratoryRate: ["معدل التنفس", "Respiratory Rate"],
+  oxygenSaturation: ["تشبع الأكسجين", "Oxygen Saturation"],
 };
 export const comparisonObservations = (visit: Row): Row => {
   const value = parse(visit.observations);
@@ -83,11 +83,11 @@ export function comparisonCell(
         {
           standing: ["واقف", "Standing"],
           recumbent: ["مستلقي", "Recumbent"],
-          lying: ["مستلقي", "Lying"],
+          lying: ["مستلقي", "Recumbent"],
         } as Record<string, string[]>
       )[observation.posture]?.[lang === "ar" ? 0 : 1] || observation.posture;
     details.unshift(
-      `${lang === "ar" ? "وضع قياس الطول" : "Height measurement position"}: ${posture}`,
+      `${lang === "ar" ? "وضع قياس الطول" : "Height Posture"}: ${posture}`,
     );
   }
   return {

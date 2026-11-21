@@ -9,7 +9,7 @@ const initialVitals = {
     {
       key: "chiefComplaint",
       nameAr: "الشكوى الرئيسية",
-      nameEn: "Chief complaint",
+      nameEn: "Chief Complaint",
       required: true,
     },
     {
@@ -177,7 +177,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
@@ -204,7 +204,7 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     await expect(editor.locator('[name="nameEn"]')).toHaveValue(
-      "Chief complaint",
+      "Chief Complaint",
     );
     await page.reload();
     await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
@@ -213,13 +213,13 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
     await expect(
       editor.getByRole("button", {
-        name: ar ? "إضافة قياس" : "Add measurement",
+        name: ar ? "إضافة قياس" : "Add Measurement",
         exact: true,
       }),
     ).toBeEnabled();
@@ -242,7 +242,7 @@ test("closed applications remain viewable without application controls", async (
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
   await page
     .locator(".administration-app-navigation")
-    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .getByRole("button", { name: "Measurements & Vital Signs", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: /^(Open|Close)$/ }),
@@ -264,13 +264,13 @@ test("a read-only grant loads definitions without enabling editing, creation, de
   const editor = page.locator(".vitals-settings");
   await page
     .locator(".administration-app-navigation")
-    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .getByRole("button", { name: "Measurements & Vital Signs", exact: true })
     .click();
   await expect(page.locator(".application-access-toolbar")).toHaveCount(0);
   await expect(editor.locator('[name="nameEn"]')).toHaveValue("Weight");
   await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
   await expect(
-    editor.getByRole("button", { name: "Add measurement", exact: true }),
+    editor.getByRole("button", { name: "Add Measurement", exact: true }),
   ).toHaveCount(0);
   await expect(
     editor.getByRole("button", { name: "Delete", exact: true }),
@@ -280,7 +280,7 @@ test("a read-only grant loads definitions without enabling editing, creation, de
     .getByRole("button", { name: "Complaint", exact: true })
     .click();
   await expect(editor.locator('[name="nameEn"]')).toHaveValue(
-    "Chief complaint",
+    "Chief Complaint",
   );
 });
 

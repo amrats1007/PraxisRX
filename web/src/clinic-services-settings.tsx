@@ -73,7 +73,7 @@ export function ClinicServicesSettings({
       {services.length > 0 && (
         <AdministrationSummary className="clinic-services-summary">
           <strong>
-            {ar ? "إجمالي الخدمات" : "Total services"}: {services.length}
+            {ar ? "إجمالي الخدمات" : "Total Services"}: {services.length}
           </strong>
           <span>
             {ar ? `${visibleCount} ظاهرة` : `${visibleCount} visible`}
@@ -85,7 +85,7 @@ export function ClinicServicesSettings({
       {services.length === 0 ? (
         <div className="clinic-services-empty">
           <Stethoscope size={28} aria-hidden="true" />
-          <h4>{ar ? "لم تُضف خدمات بعد" : "No services yet"}</h4>
+          <h4>{ar ? "لم تُضف خدمات بعد" : "No Services Yet"}</h4>
           <p>
             {ar
               ? "أضف أول خدمة، واكتب اسمها بالعربية والإنجليزية لتظهر لزوار صفحة العيادة."
@@ -109,7 +109,7 @@ export function ClinicServicesSettings({
                 <div className="clinic-service-names">
                   <label className="field">
                     <span>
-                      {ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}
+                      {ar ? "اسم الخدمة بالعربية" : "Service Name in Arabic"}
                       <span className="required" aria-hidden="true">
                         {" "}
                         *
@@ -129,7 +129,7 @@ export function ClinicServicesSettings({
                       required
                       disabled={!editable}
                       aria-label={
-                        ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"
+                        ar ? "اسم الخدمة بالعربية" : "Service Name in Arabic"
                       }
                       value={service.nameAr ?? ""}
                       onChange={(event) =>
@@ -141,7 +141,7 @@ export function ClinicServicesSettings({
                     <span>
                       {ar
                         ? "اسم الخدمة بالإنجليزية"
-                        : "Service name in English"}
+                        : "Service Name in English"}
                       <span className="required" aria-hidden="true">
                         {" "}
                         *
@@ -161,7 +161,7 @@ export function ClinicServicesSettings({
                       aria-label={
                         ar
                           ? "اسم الخدمة بالإنجليزية"
-                          : "Service name in English"
+                          : "Service Name in English"
                       }
                       value={service.nameEn ?? ""}
                       onChange={(event) =>
@@ -180,7 +180,7 @@ export function ClinicServicesSettings({
                         update(index, { enabled: event.target.checked })
                       }
                     />
-                    {ar ? "إظهار في صفحة العيادة" : "Show on the clinic page"}
+                    {ar ? "إظهار في صفحة العيادة" : "Show on the Clinic Page"}
                   </label>
                   <button
                     data-action="delete"
@@ -190,7 +190,7 @@ export function ClinicServicesSettings({
                     aria-label={
                       ar
                         ? `حذف الخدمة ${index + 1}`
-                        : `Remove service ${index + 1}`
+                        : `Remove Service ${index + 1}`
                     }
                     onClick={() => remove(index)}
                   >
@@ -207,7 +207,7 @@ export function ClinicServicesSettings({
       <div className="clinic-services-footer">
         <button type="button" disabled={!canAdd} onClick={add}>
           <Plus size={17} aria-hidden="true" />
-          {ar ? "إضافة خدمة" : "Add service"}
+          {ar ? "إضافة خدمة" : "Add Service"}
         </button>
       </div>
     </AdministrationSection>

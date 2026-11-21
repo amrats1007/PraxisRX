@@ -53,12 +53,12 @@ const labels = {
   en: {
     language: "Language",
     theme: "Appearance",
-    account: "My profile",
-    logout: "Sign out",
+    account: "My Profile",
+    logout: "Sign Out",
     menu: "Menu",
-    closeMenu: "Close menu",
-    administration: "Open administration workspace",
-    return: "Return to my workspace",
+    closeMenu: "Close Menu",
+    administration: "Open Administration Workspace",
+    return: "Return to My Workspace",
   },
   ar: {
     language: "اللغة",

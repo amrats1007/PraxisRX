@@ -203,15 +203,15 @@ for (const lang of ["ar", "en"]) {
     await expect(row.locator("input").nth(3)).toBeDisabled();
     await f.panel
       .getByRole("button", {
-        name: ar ? "نسخ كمرجع خاص" : "Copy as custom reference",
+        name: ar ? "نسخ كمرجع خاص" : "Copy as Custom Reference",
         exact: true,
       })
       .click();
     await f.panel
-      .getByLabel(ar ? "اسم المرجع بالعربية" : "Arabic reference name")
+      .getByLabel(ar ? "اسم المرجع بالعربية" : "Arabic Reference Name")
       .fill("مرجعي الخاص");
     await f.panel
-      .getByLabel(ar ? "اسم المرجع بالإنجليزية" : "English reference name")
+      .getByLabel(ar ? "اسم المرجع بالإنجليزية" : "English Reference Name")
       .fill("My custom reference");
     const copied = f.panel.locator(".growth-standards-rows tbody tr").first();
     // The first copied table is neonatal height; keep P50 between P10 and P90.
@@ -260,10 +260,10 @@ test("custom table edits and display defaults survive reload without changing ob
     .nth(3)
     .fill("12.5");
   await f.panel
-    .getByRole("combobox", { name: "Default reference", exact: true })
+    .getByRole("combobox", { name: "Default Reference", exact: true })
     .selectOption("custom-clinic");
   await f.panel
-    .getByRole("combobox", { name: "Default measurement", exact: true })
+    .getByRole("combobox", { name: "Default Measurement", exact: true })
     .selectOption("height");
   await f.panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -277,7 +277,7 @@ test("custom table edits and display defaults survive reload without changing ob
   });
   await page.reload();
   await expect(
-    f.panel.getByRole("combobox", { name: "Default reference", exact: true }),
+    f.panel.getByRole("combobox", { name: "Default Reference", exact: true }),
   ).toHaveValue("custom-clinic");
   await f.panel.locator('[data-reference-id="custom-clinic"]').click();
   await expect(
@@ -302,11 +302,11 @@ test("create-only settings can add a reference from entered rows without editing
 }) => {
   const f = await fixture(page, { permissions: ["settings.create"] });
   await f.panel
-    .getByRole("button", { name: "Add reference", exact: true })
+    .getByRole("button", { name: "Add Reference", exact: true })
     .click();
-  await f.panel.getByLabel("English reference name").fill("Entered reference");
+  await f.panel.getByLabel("English Reference Name").fill("Entered reference");
   await expect(
-    f.panel.getByRole("combobox", { name: "Default reference", exact: true }),
+    f.panel.getByRole("combobox", { name: "Default Reference", exact: true }),
   ).toBeDisabled();
   const rows = f.panel.locator(".growth-standards-rows tbody tr");
   const values = [
@@ -371,7 +371,7 @@ test("edit-only access does not offer first-time settings creation", async ({
     f.panel.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
   await expect(
-    f.panel.getByRole("combobox", { name: "Default reference", exact: true }),
+    f.panel.getByRole("combobox", { name: "Default Reference", exact: true }),
   ).toBeDisabled();
   expect(f.writes).toEqual([]);
 });
@@ -382,9 +382,9 @@ test("delete-only access removes a custom reference while preserving defaults", 
   const f = await fixture(page, { permissions: ["settings.delete"] });
   await f.panel.locator('[data-reference-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(f.panel.getByLabel("English reference name")).toBeDisabled();
+  await expect(f.panel.getByLabel("English Reference Name")).toBeDisabled();
   await f.panel
-    .getByRole("button", { name: "Delete reference", exact: true })
+    .getByRole("button", { name: "Delete Reference", exact: true })
     .click();
   await f.panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -414,7 +414,7 @@ test("a concurrent saved configuration retains the draft until an explicit curre
     f.panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await f.panel
-    .getByRole("button", { name: "Reload current settings", exact: true })
+    .getByRole("button", { name: "Reload Current Settings", exact: true })
     .click();
   await expect(cell).toHaveValue("13");
   await expect(cell).toBeDisabled();
@@ -439,7 +439,7 @@ test("an unconfirmed save retains the entered table and requires review before r
   await expect(f.panel.getByRole("alert")).toHaveCount(0);
   await expect(
     f.panel.getByRole("button", {
-      name: "Reload current settings",
+      name: "Reload Current Settings",
       exact: true,
     }),
   ).toBeEnabled();
@@ -457,7 +457,7 @@ test("create-only users insert an intermediate age without rewriting existing ro
   await f.panel.locator('[data-reference-id="custom-clinic"]').click();
   // Adding is its own operation and opens the draft even for a create-only account.
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
-  await f.panel.getByRole("button", { name: "Add row", exact: true }).click();
+  await f.panel.getByRole("button", { name: "Add Row", exact: true }).click();
   const entered = [12, 5, 6, 8, 10, 12];
   for (let index = 0; index < 6; index++)
     await f.panel
@@ -540,13 +540,13 @@ test("edit-only settings can correct a row without gaining reference or row crea
   await f.panel.locator('[data-reference-id="custom-clinic"]').click();
   await f.panel.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
-    f.panel.getByRole("button", { name: "Add reference", exact: true }),
+    f.panel.getByRole("button", { name: "Add Reference", exact: true }),
   ).toHaveCount(0);
   await expect(
-    f.panel.getByRole("button", { name: "Add row", exact: true }),
+    f.panel.getByRole("button", { name: "Add Row", exact: true }),
   ).toHaveCount(0);
   await expect(
-    f.panel.getByRole("button", { name: "Delete row", exact: true }),
+    f.panel.getByRole("button", { name: "Delete Row", exact: true }),
   ).toHaveCount(0);
   await f.panel
     .locator(".growth-standards-rows tbody tr")

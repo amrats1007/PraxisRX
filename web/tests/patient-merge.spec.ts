@@ -163,7 +163,7 @@ async function fixture(
               priority: "urgent",
               visitType: "consult",
               visitTypeNameAr: "متابعة",
-              visitTypeNameEn: "Follow-up",
+              visitTypeNameEn: "Follow-Up",
               bookingDay: "2026-10-25",
               bookingOrder: 3,
               startAt: "2026-10-25T09:00:00Z",
@@ -321,8 +321,8 @@ for (const lang of ["ar", "en"] as const)
       await route.fulfill({ json: { data: matches } });
     });
     for (const [which, title, patient] of [
-      ["source", ar ? "الملف المصدر" : "Source file", f.source],
-      ["target", ar ? "الملف المرجعي" : "Reference file", f.target],
+      ["source", ar ? "الملف المصدر" : "Source File", f.source],
+      ["target", ar ? "الملف المرجعي" : "Reference File", f.target],
     ] as const) {
       const group = page.getByRole("group", { name: title, exact: true });
       const input = group.getByRole("combobox");
@@ -330,7 +330,7 @@ for (const lang of ["ar", "en"] as const)
         "placeholder",
         ar
           ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-          : "Patient name, patient number, phone or address",
+          : "Patient Name, file number, phone or address",
       );
       for (const query of [
         patient.name,
@@ -372,11 +372,11 @@ for (const lang of ["ar", "en"] as const)
       await expect(group.getByRole("listbox")).toHaveCount(0);
     }
     const reference = page.getByRole("group", {
-      name: ar ? "الملف المرجعي" : "Reference file",
+      name: ar ? "الملف المرجعي" : "Reference File",
       exact: true,
     });
     const clearReference = page.getByRole("button", {
-      name: ar ? "مسح الملف المرجعي" : "Clear reference file",
+      name: ar ? "مسح الملف المرجعي" : "Clear Reference File",
       exact: true,
     });
     await clearReference.click();
@@ -395,7 +395,7 @@ for (const lang of ["ar", "en"] as const)
       }),
     ).toHaveCount(0);
     const reviewButton = page.getByRole("button", {
-      name: ar ? "مراجعة الملفين المختارين" : "Review selected files",
+      name: ar ? "مراجعة الملفين المختارين" : "Review Selected Files",
       exact: true,
     });
     await expect(reviewButton).toBeDisabled();
@@ -423,13 +423,13 @@ test("reviewed merge aligns matching patient fields and exposes both values", as
   const f = await fixture(page);
   await selectPair(page);
   const comparison = page.getByRole("table", {
-    name: "Patient details comparison",
+    name: "Patient Details Comparison",
     exact: true,
   });
   await expect(comparison.getByRole("columnheader")).toHaveText([
     "Detail",
-    "Source file",
-    "Reference file",
+    "Source File",
+    "Reference File",
   ]);
   const address = comparison.getByRole("row").filter({
     has: page.getByRole("rowheader", { name: "Address", exact: true }),
@@ -450,21 +450,21 @@ test("clearing the source file resets both selections and the reviewed pair with
   const f = await fixture(page);
   await selectPair(page);
   await page
-    .getByRole("button", { name: "Clear source file", exact: true })
+    .getByRole("button", { name: "Clear Source File", exact: true })
     .click();
   await expect(
     page
-      .getByRole("group", { name: "Source file", exact: true })
+      .getByRole("group", { name: "Source File", exact: true })
       .getByRole("combobox"),
   ).toHaveValue("");
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(
     page
-      .getByRole("group", { name: "Reference file", exact: true })
+      .getByRole("group", { name: "Reference File", exact: true })
       .getByRole("combobox"),
   ).toHaveValue("");
   await expect(page.locator(".merge-clear-file")).toHaveCount(0);
-  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Merge Reason", { exact: true })).toHaveCount(0);
   expect(f.posts).toHaveLength(0);
 });
 async function selectPair(page: Page, review = true, lang: "ar" | "en" = "en") {
@@ -482,7 +482,7 @@ async function selectPair(page: Page, review = true, lang: "ar" | "en" = "en") {
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "مراجعة الملفين المختارين" : "Review selected files",
+          lang === "ar" ? "مراجعة الملفين المختارين" : "Review Selected Files",
         exact: true,
       })
       .click();
@@ -498,14 +498,14 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.locator(".merge-clear-file")).toHaveCount(2);
       await page
         .getByRole("button", {
-          name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+          name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to Home",
           exact: true,
         })
         .click();
       // Finish leaving the retained page before testing a fresh history entry.
       await expect(
         page.getByRole("button", {
-          name: lang === "ar" ? "دمج المرضى" : "Merge patient files",
+          name: lang === "ar" ? "دمج المرضى" : "Merge Patient Files",
           exact: true,
         }),
       ).toBeVisible();
@@ -513,7 +513,7 @@ for (const lang of ["ar", "en"] as const)
       else
         await page
           .getByRole("button", {
-            name: lang === "ar" ? "دمج المرضى" : "Merge patient files",
+            name: lang === "ar" ? "دمج المرضى" : "Merge Patient Files",
             exact: true,
           })
           .click();
@@ -532,17 +532,17 @@ test("family link review and merge reason appear only after reviewing the select
   await fixture(page);
   await selectPair(page, false);
   const family = page.locator(".merge-family-card");
-  const reason = page.getByLabel("Merge reason", { exact: true });
+  const reason = page.getByLabel("Merge Reason", { exact: true });
   await expect(family).toHaveCount(0);
   await expect(reason).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Review selected files", exact: true })
+    .getByRole("button", { name: "Review Selected Files", exact: true })
     .click();
   await expect(family).toHaveCount(1);
   await expect(reason).toBeVisible();
   await expect(
     page.getByRole("heading", {
-      name: "Review family links in the source file",
+      name: "Review Family Links in the Source File",
       exact: true,
     }),
   ).toBeVisible();
@@ -559,32 +559,32 @@ test("an explicitly cleared source stays empty after leaving a patient context a
   await page.goto("/staff/patient-file");
   await page
     .getByRole("combobox", {
-      name: "Find the patient first",
+      name: "Find the Patient First",
       exact: true,
     })
     .fill("Maya");
   await page.getByRole("option").filter({ hasText: "Old Garden" }).click();
   await page
-    .getByRole("button", { name: "Reception workspace", exact: true })
+    .getByRole("button", { name: "Reception Workspace", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Merge patient files", exact: true })
+    .getByRole("button", { name: "Merge Patient Files", exact: true })
     .click();
-  const source = page.getByRole("group", { name: "Source file", exact: true });
+  const source = page.getByRole("group", { name: "Source File", exact: true });
   await expect(source.getByRole("combobox")).toHaveValue("");
   const target = page.getByRole("group", {
-    name: "Reference file",
+    name: "Reference File",
     exact: true,
   });
   await selectPair(page);
   await page
-    .getByRole("button", { name: "Clear source file", exact: true })
+    .getByRole("button", { name: "Clear Source File", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .getByRole("button", { name: "Open Administration Workspace", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Return to my workspace", exact: true })
+    .getByRole("button", { name: "Return to My Workspace", exact: true })
     .click();
   await expect(source.getByRole("combobox")).toHaveValue("");
   await expect(target.getByRole("combobox")).toHaveValue("");
@@ -594,7 +594,7 @@ test("an explicitly cleared source stays empty after leaving a patient context a
 
 async function completeDecisions(page: Page, lang: "ar" | "en" = "en") {
   await page
-    .getByLabel(lang === "ar" ? "سبب الدمج" : "Merge reason", { exact: true })
+    .getByLabel(lang === "ar" ? "سبب الدمج" : "Merge Reason", { exact: true })
     .fill("Verified same child");
   await page
     .getByRole("combobox", {
@@ -720,12 +720,12 @@ test("empty merge family state is centered and linked visits paginate without dr
   await page.locator(".merge-linked-visits > summary").click();
   await expect(page.locator(".merge-visit-card")).toHaveCount(25);
   await page
-    .getByRole("button", { name: "Load more visits", exact: true })
+    .getByRole("button", { name: "Load More Visits", exact: true })
     .click();
   await expect(page.locator(".merge-visit-card")).toHaveCount(26);
   await expect(page.locator('[data-linked-id="visit-0"]')).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Load more visits", exact: true }),
+    page.getByRole("button", { name: "Load More Visits", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -743,7 +743,7 @@ for (const lang of ["ar", "en"] as const)
       );
       await selectPair(page, true, lang);
       const reason = page.getByLabel(
-        lang === "ar" ? "سبب الدمج" : "Merge reason",
+        lang === "ar" ? "سبب الدمج" : "Merge Reason",
         { exact: true },
       );
       await expect(reason).toHaveAttribute("type", "text");
@@ -803,7 +803,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(table).toContainText(
         lang === "ar"
           ? "القياسات والعلامات الحيوية"
-          : "Measurements and vital signs",
+          : "Measurements and Vital Signs",
       );
       expect(
         await page.evaluate(
@@ -818,7 +818,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(table).not.toBeVisible();
     });
 
-test("confirmed merge clears selection on return and retains its receipt after reselecting", async ({
+test("confirmed merge shows a popup and resets the screen to its initial state", async ({
   page,
 }) => {
   const f = await fixture(
@@ -830,25 +830,22 @@ test("confirmed merge clears selection on return and retains its receipt after r
   await selectPair(page);
   await completeDecisions(page);
   await page
-    .getByRole("button", { name: "Confirm reviewed merge", exact: true })
+    .getByRole("button", { name: "Confirm Reviewed Merge", exact: true })
     .click();
-  // The receipt belongs to the selected pair; the global toast has its own lifetime.
-  const success = page.locator('.patient-merge .merge-notice[role="status"]');
-  await expect(success).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Review selected files", exact: true }),
-  ).toBeDisabled();
-  await expect(page.locator('.patient-merge [role="alert"]')).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Open administration workspace", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Return to my workspace", exact: true })
-    .click();
+  const dialog = page.getByRole("dialog", { name: "Merge Confirmed" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText(
+    "is now linked to reference file",
+  );
+  // No inline receipt remains behind the popup, and the selection is cleared.
+  await expect(page.locator(".patient-merge .merge-notice")).toHaveCount(0);
   await expect(page.locator(".merge-clear-file")).toHaveCount(0);
-  await expect(success).toHaveCount(0);
-  await selectPair(page, false);
-  await expect(success).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Patient Details Comparison" }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Merge Reason", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.locator('.patient-merge [role="alert"]')).toHaveCount(0);
   expect(f.posts).toHaveLength(1);
   expect(f.commits).toBe(1);
@@ -860,24 +857,24 @@ test("merge compares files and requires every reasoned original-family decision 
   const f = await fixture(page);
   await selectPair(page);
   await expect(
-    page.getByRole("heading", { name: "Patient details comparison" }),
+    page.getByRole("heading", { name: "Patient Details Comparison" }),
   ).toBeVisible();
   await expect(page.getByText("Mother", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Confirm reviewed merge", exact: true }),
+    page.getByRole("button", { name: "Confirm Reviewed Merge", exact: true }),
   ).toBeDisabled();
   await page
-    .getByLabel("Merge reason", { exact: true })
+    .getByLabel("Merge Reason", { exact: true })
     .fill("Registry verified the same child");
   await page.getByLabel("Decision for Mother").selectOption("retain-source");
   await page
     .getByLabel("Decision reason for Mother")
     .fill("Keep original child proof only");
   await page
-    .getByRole("button", { name: "Confirm reviewed merge", exact: true })
+    .getByRole("button", { name: "Confirm Reviewed Merge", exact: true })
     .click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+    page.getByRole("status").filter({ hasText: "Merge Confirmed" }),
   ).toBeVisible();
   expect(f.posts).toHaveLength(1);
   expect(f.posts[0].body).toEqual({
@@ -907,7 +904,7 @@ test("merge live changed comparison requires reload and preserves deliberate rea
   ]);
   await selectPair(page);
   await page
-    .getByLabel("Merge reason", { exact: true })
+    .getByLabel("Merge Reason", { exact: true })
     .fill("Verified duplicate");
   await page.getByLabel("Decision for Mother").selectOption("retain-source");
   await page
@@ -920,26 +917,26 @@ test("merge live changed comparison requires reload and preserves deliberate rea
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Confirm reviewed merge", exact: true }),
+    page.getByRole("button", { name: "Confirm Reviewed Merge", exact: true }),
   ).toBeDisabled();
   await page
-    .getByRole("button", { name: "Review selected files", exact: true })
+    .getByRole("button", { name: "Review Selected Files", exact: true })
     .click();
-  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Merge Reason", { exact: true })).toHaveValue(
     "Verified duplicate",
   );
   await page
-    .getByRole("button", { name: "Open administration workspace" })
+    .getByRole("button", { name: "Open Administration Workspace" })
     .click();
-  await page.getByRole("button", { name: "Return to my workspace" }).click();
+  await page.getByRole("button", { name: "Return to My Workspace" }).click();
   await expect(page).toHaveURL(/\/staff\/patient-merge$/);
   await expect(page.locator(".merge-clear-file")).toHaveCount(0);
   await selectPair(page, false);
-  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Merge Reason", { exact: true })).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Review selected files", exact: true })
+    .getByRole("button", { name: "Review Selected Files", exact: true })
     .click();
-  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Merge Reason", { exact: true })).toHaveValue(
     "Verified duplicate",
   );
   expect(f.posts).toHaveLength(0);
@@ -949,7 +946,7 @@ test("merge-only account cannot open protected patient comparison", async ({
 }) => {
   const f = await fixture(page, ["patients.merge"]);
   await expect(
-    page.getByRole("heading", { name: "Patient merge", exact: true }),
+    page.getByRole("heading", { name: "Patient Merge", exact: true }),
   ).toHaveCount(0);
   expect(f.reads.some((x) => x.startsWith("/staff/patients"))).toBe(false);
 });
@@ -966,41 +963,41 @@ for (const loseMergeResponse of [false, true])
     );
     await selectPair(page);
     await page
-      .getByLabel("Merge reason", { exact: true })
+      .getByLabel("Merge Reason", { exact: true })
       .fill("Verified same child");
     await page.getByLabel("Decision for Mother").selectOption("retain-source");
     await page.getByLabel("Decision reason for Mother").fill("Source proof");
     await page
-      .getByRole("button", { name: "Confirm reviewed merge", exact: true })
+      .getByRole("button", { name: "Confirm Reviewed Merge", exact: true })
       .click();
     await expect
       .poll(() => page.evaluate(() => (window as any).mergeConnectionLoss))
       .toBeGreaterThan(0);
     await expect(
       page.getByRole("button", {
-        name: "Retry same attempt and review outcome",
+        name: "Retry Same Attempt and Review Outcome",
         exact: true,
       }),
     ).toBeEnabled({ timeout: 20000 });
     await expect(
-      page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+      page.getByRole("status").filter({ hasText: "Merge Confirmed" }),
     ).toHaveCount(0);
     await page
-      .getByRole("button", { name: "Back to home", exact: true })
+      .getByRole("button", { name: "Back to Home", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Merge patient files", exact: true })
+      .getByRole("button", { name: "Merge Patient Files", exact: true })
       .click();
     await expect(page.locator(".merge-clear-file")).toHaveCount(0);
     await selectPair(page, false);
     const retry = page.getByRole("button", {
-      name: "Retry same attempt and review outcome",
+      name: "Retry Same Attempt and Review Outcome",
       exact: true,
     });
     await expect(retry).toBeEnabled();
     await retry.click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+      page.getByRole("status").filter({ hasText: "Merge Confirmed" }),
     ).toBeVisible();
     expect(f.posts).toHaveLength(loseMergeResponse ? 2 : 1);
     expect(f.commits).toBe(1);
@@ -1019,13 +1016,13 @@ test("a file cannot be selected as its own merge reference", async ({
   page,
 }) => {
   const f = await fixture(page);
-  for (const name of ["Source file", "Reference file"]) {
+  for (const name of ["Source File", "Reference File"]) {
     const group = page.getByRole("group", { name, exact: true });
     await group.getByRole("combobox").fill("Maya");
     await group.getByRole("option").filter({ hasText: "Old Garden" }).click();
   }
   await expect(
-    page.getByRole("button", { name: "Review selected files", exact: true }),
+    page.getByRole("button", { name: "Review Selected Files", exact: true }),
   ).toBeDisabled();
   expect(f.posts).toHaveLength(0);
 });
@@ -1038,13 +1035,13 @@ for (const side of ["source", "target"] as const)
     await selectPair(page);
     await completeDecisions(page);
     const confirm = page.getByRole("button", {
-      name: "Confirm reviewed merge",
+      name: "Confirm Reviewed Merge",
       exact: true,
     });
     await expect(confirm).toBeEnabled();
     await confirm.click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+      page.getByRole("status").filter({ hasText: "Merge Confirmed" }),
     ).toBeVisible();
     expect(f.commits).toBe(1);
   });
@@ -1079,7 +1076,7 @@ for (const lang of ["ar", "en"] as const)
           name:
             lang === "ar"
               ? "تأكيد الدمج بعد المراجعة"
-              : "Confirm reviewed merge",
+              : "Confirm Reviewed Merge",
           exact: true,
         }),
       ).toBeDisabled();
@@ -1100,16 +1097,16 @@ for (const changed of [false, true])
       await selectPair(page);
       await page.locator(".merge-linked-visits > summary").click();
       await page
-        .getByRole("button", { name: "Load more visits", exact: true })
+        .getByRole("button", { name: "Load More Visits", exact: true })
         .click();
       await expect(page.locator(".merge-visit-card")).toHaveCount(26);
       await expect(
-        page.getByRole("button", { name: "Load more visits", exact: true }),
+        page.getByRole("button", { name: "Load More Visits", exact: true }),
       ).toHaveCount(0);
       await completeDecisions(page);
       await page.evaluate(() => document.fonts.ready);
       const review = page.getByRole("button", {
-        name: "Review selected files",
+        name: "Review Selected Files",
         exact: true,
       });
       await review.scrollIntoViewIfNeeded();
@@ -1195,7 +1192,7 @@ for (const changed of [false, true])
       }
       await expect(page.locator(".merge-visit-card")).toHaveCount(26);
       const confirm = page.getByRole("button", {
-        name: "Confirm reviewed merge",
+        name: "Confirm Reviewed Merge",
         exact: true,
       });
       if (changed) {
@@ -1217,10 +1214,10 @@ test("confirmation refresh detects changes even if their live event was missed",
   await completeDecisions(page);
   f.expireReview();
   await page
-    .getByRole("button", { name: "Confirm reviewed merge", exact: true })
+    .getByRole("button", { name: "Confirm Reviewed Merge", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Confirm reviewed merge", exact: true }),
+    page.getByRole("button", { name: "Confirm Reviewed Merge", exact: true }),
   ).toBeDisabled();
   await expect(page.getByRole("alert").first()).toContainText("review again");
   expect(f.posts).toHaveLength(0);
@@ -1233,7 +1230,7 @@ test("server conflict between final review and commit requires deliberate review
   await selectPair(page);
   await completeDecisions(page);
   const confirm = page.getByRole("button", {
-    name: "Confirm reviewed merge",
+    name: "Confirm Reviewed Merge",
     exact: true,
   });
   await confirm.click();
@@ -1242,9 +1239,9 @@ test("server conflict between final review and commit requires deliberate review
   ).toBeVisible();
   await expect(confirm).toBeDisabled();
   await page
-    .getByRole("button", { name: "Review selected files", exact: true })
+    .getByRole("button", { name: "Review Selected Files", exact: true })
     .click();
-  await expect(page.getByLabel("Merge reason", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Merge Reason", { exact: true })).toHaveValue(
     "Verified same child",
   );
   await expect(page.getByLabel("Decision reason for Mother")).toHaveValue(
@@ -1252,7 +1249,7 @@ test("server conflict between final review and commit requires deliberate review
   );
   await confirm.click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+    page.getByRole("status").filter({ hasText: "Merge Confirmed" }),
   ).toBeVisible();
   expect(f.posts).toHaveLength(2);
   expect(f.commits).toBe(1);
@@ -1269,35 +1266,35 @@ test("lost merge response locks the pair and retries identical request only once
   await selectPair(page);
   await completeDecisions(page);
   await page
-    .getByRole("button", { name: "Confirm reviewed merge", exact: true })
+    .getByRole("button", { name: "Confirm Reviewed Merge", exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => (window as any).mergeConnectionLoss))
     .toBeGreaterThan(0);
   await expect(
     page
-      .getByRole("group", { name: "Source file", exact: true })
+      .getByRole("group", { name: "Source File", exact: true })
       .getByRole("combobox"),
   ).toBeDisabled();
   await expect(
     page
-      .getByRole("group", { name: "Reference file", exact: true })
+      .getByRole("group", { name: "Reference File", exact: true })
       .getByRole("combobox"),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "Clear source file", exact: true }),
+    page.getByRole("button", { name: "Clear Source File", exact: true }),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "Clear reference file", exact: true }),
+    page.getByRole("button", { name: "Clear Reference File", exact: true }),
   ).toBeDisabled();
   const retry = page.getByRole("button", {
-    name: "Retry same attempt and review outcome",
+    name: "Retry Same Attempt and Review Outcome",
     exact: true,
   });
   await expect(retry).toBeEnabled({ timeout: 20000 });
   await retry.click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Merge confirmed" }),
+    page.getByRole("status").filter({ hasText: "Merge Confirmed" }),
   ).toBeVisible();
   expect(f.posts).toHaveLength(2);
   expect(f.commits).toBe(1);
@@ -1368,8 +1365,8 @@ for (const { width, lang, theme } of [
       realistic: true,
     });
     for (const [title, patient] of [
-      [lang === "ar" ? "الملف المصدر" : "Source file", f.source],
-      [lang === "ar" ? "الملف المرجعي" : "Reference file", f.target],
+      [lang === "ar" ? "الملف المصدر" : "Source File", f.source],
+      [lang === "ar" ? "الملف المرجعي" : "Reference File", f.target],
     ] as const) {
       const group = page.getByRole("group", { name: title, exact: true });
       await group.getByRole("combobox").fill(patient.name);
@@ -1381,12 +1378,12 @@ for (const { width, lang, theme } of [
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "مراجعة الملفين المختارين" : "Review selected files",
+          lang === "ar" ? "مراجعة الملفين المختارين" : "Review Selected Files",
         exact: true,
       })
       .click();
     await page
-      .getByLabel(lang === "ar" ? "سبب الدمج" : "Merge reason", { exact: true })
+      .getByLabel(lang === "ar" ? "سبب الدمج" : "Merge Reason", { exact: true })
       .fill("تم التحقق من تطابق هوية المريض.");
     await page
       .getByRole("combobox", {
@@ -1409,7 +1406,7 @@ for (const { width, lang, theme } of [
     await expect(
       page.getByRole("button", {
         name:
-          lang === "ar" ? "تأكيد الدمج بعد المراجعة" : "Confirm reviewed merge",
+          lang === "ar" ? "تأكيد الدمج بعد المراجعة" : "Confirm Reviewed Merge",
         exact: true,
       }),
     ).toBeEnabled();
@@ -1420,7 +1417,7 @@ for (const { width, lang, theme } of [
     ).toBe(true);
     const comparison = page.getByRole("table", {
       name:
-        lang === "ar" ? "مقارنة بيانات المريض" : "Patient details comparison",
+        lang === "ar" ? "مقارنة بيانات المريض" : "Patient Details Comparison",
       exact: true,
     });
     const tableBox = await comparison.boundingBox();

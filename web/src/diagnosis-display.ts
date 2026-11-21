@@ -11,7 +11,7 @@ export function diagnosisTypeLabel(type: unknown, ar: boolean) {
         : "Provisional"
       : ar
         ? "غير محدد"
-        : "Not specified";
+        : "Not Specified";
 }
 
 export function diagnosisDisplayValues(

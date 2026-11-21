@@ -56,7 +56,7 @@ for (const lang of ["en", "ar"])
         ).toBe(true);
         if (width === 320) {
           await expect(
-            page.getByLabel(lang === "ar" ? "عرض المكتب" : "Desk view", {
+            page.getByLabel(lang === "ar" ? "عرض المكتب" : "Desk View", {
               exact: true,
             }),
           ).toBeVisible();
@@ -77,7 +77,7 @@ test("saved queue width loads and keyboard resize stays local without customizat
   f.setPreferences({ ...f.preferences(), queueShare: 60 });
   await page.reload();
   const separator = page.getByRole("separator", {
-    name: "Queue width",
+    name: "Queue Width",
     exact: true,
   });
   await expect(separator).toHaveAttribute("aria-valuenow", "60");
@@ -123,22 +123,22 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         }),
         priority = queue.getByRole("combobox", {
-          name: ar ? "أولوية الزيارة" : "Visit priority",
+          name: ar ? "أولوية الزيارة" : "Visit Priority",
           exact: true,
         }),
         source = bookings.getByRole("combobox", {
-          name: ar ? "مصدر الحجز" : "Booking source",
+          name: ar ? "مصدر الحجز" : "Booking Source",
           exact: true,
         });
       await expect(
         queue.getByRole("heading", {
-          name: ar ? "قائمة الانتظار" : "Waiting list",
+          name: ar ? "قائمة الانتظار" : "Waiting List",
           exact: true,
         }),
       ).toBeVisible();
       await expect(
         bookings.getByRole("heading", {
-          name: ar ? "قائمة الحجز" : "Booking list",
+          name: ar ? "قائمة الحجز" : "Booking List",
           exact: true,
         }),
       ).toBeVisible();
@@ -268,10 +268,10 @@ for (const lang of ["ar", "en"] as const) {
       ),
       previousNames = ar
         ? ["الصفحة السابقة للدور", "الصفحة السابقة"]
-        : ["Previous queue page", "Previous page"],
+        : ["Previous Queue Page", "Previous Page"],
       nextNames = ar
         ? ["الصفحة التالية للدور", "الصفحة التالية"]
-        : ["Next queue page", "Next page"],
+        : ["Next Queue Page", "Next Page"],
       numbers = pagers.map((pager) => pager.locator("[aria-live='polite']")),
       first = ar ? "١" : "1",
       second = ar ? "٢" : "2";
@@ -443,7 +443,7 @@ test("drag resize remains bounded and hiding a list selects the other list until
   await receptionFixture(page, {
     permissions: ["queue.read", "appointments.manage"],
   });
-  const separator = page.getByRole("separator", { name: "Queue width" });
+  const separator = page.getByRole("separator", { name: "Queue Width" });
   await expect(separator).toBeVisible();
   const box = (await separator.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 30);
@@ -457,33 +457,33 @@ test("drag resize remains bounded and hiding a list selects the other list until
     (await separator.getAttribute("aria-valuemax"))!,
   );
   await page
-    .getByRole("button", { name: "Collapse queue", exact: true })
+    .getByRole("button", { name: "Collapse Queue", exact: true })
     .click();
   await expect(page.locator(".reception-queue-panel")).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Bookings only", exact: true }),
+    page.getByRole("button", { name: "Bookings Only", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button", { name: "Both lists", exact: true }),
+    page.getByRole("button", { name: "Both Lists", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: /^Restore / })).toHaveCount(0);
   await page.locator(".reception-desk").screenshot({
     path: test.info().outputPath("bookings-only-after-hiding-queue.png"),
   });
-  await page.getByRole("button", { name: "Both lists", exact: true }).click();
+  await page.getByRole("button", { name: "Both Lists", exact: true }).click();
   await expect(page.locator(".reception-queue-panel")).toBeVisible();
   await page
-    .getByRole("button", { name: "Collapse appointments", exact: true })
+    .getByRole("button", { name: "Collapse Appointments", exact: true })
     .click();
   await expect(page.locator(".reception-booking-panel")).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Queue only", exact: true }),
+    page.getByRole("button", { name: "Queue Only", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /^Restore / })).toHaveCount(0);
   await page.locator(".reception-desk").screenshot({
     path: test.info().outputPath("queue-only-after-hiding-bookings.png"),
   });
-  await page.getByRole("button", { name: "Both lists", exact: true }).click();
+  await page.getByRole("button", { name: "Both Lists", exact: true }).click();
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
 });
 
@@ -498,10 +498,10 @@ test("mobile saved single layout and list controls restore either panel", async 
   await page.reload();
   await expect(page.locator(".reception-booking-panel")).toBeVisible();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
-  await page.getByRole("button", { name: "Queue only", exact: true }).click();
+  await page.getByRole("button", { name: "Queue Only", exact: true }).click();
   await expect(page.locator(".reception-queue-panel")).toBeVisible();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(1);
-  await page.getByRole("button", { name: "Both lists", exact: true }).click();
+  await page.getByRole("button", { name: "Both Lists", exact: true }).click();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
   expect(f.mutations).toHaveLength(0);
 });
@@ -530,7 +530,7 @@ test("booking source preserves a saved custom multiword source in its dropdown",
     .click();
   await openReceptionFilters(page, "appointments");
   const source = page.getByRole("combobox", {
-    name: "Booking source",
+    name: "Booking Source",
     exact: true,
   });
   await expect(source).toHaveValue("phone call");
@@ -620,7 +620,7 @@ test("queue age displays elapsed age and survives missing birth dates", async ({
   });
   fixture.pushEvent("reception.queue.changed");
   await expect(
-    queue.getByRole("cell", { name: "Birth date not recorded", exact: true }),
+    queue.getByRole("cell", { name: "Date of Birth Not Recorded", exact: true }),
   ).toBeVisible();
 });
 
@@ -643,11 +643,11 @@ for (const lang of ["ar", "en"] as const)
         lang,
       });
       const search = page.getByRole("combobox", {
-        name: lang === "ar" ? "ابحث عن المريض أولًا" : "Find the patient first",
+        name: lang === "ar" ? "ابحث عن المريض أولًا" : "Find the Patient First",
         exact: true,
       });
       const newPatient = page.getByRole("button", {
-        name: lang === "ar" ? "مريض جديد" : "New patient",
+        name: lang === "ar" ? "مريض جديد" : "New Patient",
         exact: true,
       });
       await search.fill("Synthetic");

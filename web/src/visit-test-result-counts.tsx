@@ -13,12 +13,12 @@ export function VisitTestResultCounts({ orders }: { orders: readonly Row[] }) {
         {ar
           ? "نتيجة مسجلة"
           : recorded === 1
-            ? "Recorded result"
-            : "Recorded results"}
+            ? "Recorded Result"
+            : "Recorded Results"}
       </span>
       <span className="visit-result-status" data-result-state="pending">
         <bdi dir="ltr">{pending}</bdi>{" "}
-        {ar ? "بانتظار النتيجة" : "Awaiting result"}
+        {ar ? "بانتظار النتيجة" : "Awaiting Result"}
       </span>
     </span>
   );

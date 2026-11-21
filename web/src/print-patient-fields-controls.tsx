@@ -17,9 +17,9 @@ export const prescriptionPatientFieldKeys = [
 type PatientFieldKey = (typeof prescriptionPatientFieldKeys)[number];
 
 const names: Record<PatientFieldKey, [string, string]> = {
-  patientFileNumber: ["رقم الملف", "File number"],
+  patientFileNumber: ["رقم الملف", "File Number"],
   patientName: ["الاسم", "Name"],
-  printDate: ["تاريخ الطباعة", "Print date"],
+  printDate: ["تاريخ الطباعة", "Print Date"],
   patientAge: ["السن", "Age"],
   patientWeight: ["الوزن", "Weight"],
 };
@@ -69,7 +69,7 @@ export function samplePatientFieldValues(layout: Row, ar: boolean): Row {
     : `${pad(today.getDate())}/${pad(today.getMonth() + 1)}/${today.getFullYear()}`;
   const samples: Record<PatientFieldKey, string> = {
     patientFileNumber: "1024",
-    patientName: ar ? "اسم المريض التجريبي" : "Sample patient",
+    patientName: ar ? "اسم المريض التجريبي" : "Sample Patient",
     printDate: date,
     patientAge: ar ? "سنتان و3 أشهر" : "2 years 3 months",
     patientWeight: ar ? "12.5 كجم" : "12.5 kg",
@@ -152,12 +152,12 @@ export function PrintPatientFieldsControls({
           <IdCard size={19} aria-hidden="true" />
           {ar
             ? "بيانات المريض على الروشتة"
-            : "Patient details on the prescription"}
+            : "Patient Details on the Prescription"}
         </h3>
         <p className="muted">
         {ar
           ? "حدد البيانات التي تُطبع ومكان كل منها بالمليمتر من أعلى ويسار الورقة. البيانات أعلى بداية الأدوية لا يجب أن تتقاطع معها، والبيانات أسفلها تقلل المساحة المتاحة للأدوية."
-          : "Choose which details print and where, in millimetres from the paper's top-left corner. Details above the medicine start must not cross it; details below it reduce the space for medicines."}
+          : "Choose which details print and where, in millimeters from the paper's top-left corner. Details above the medicine start must not cross it; details below it reduce the space for medicines."}
         </p>
       </header>
       {prescriptionPatientFieldKeys.map((key) => {
@@ -183,7 +183,7 @@ export function PrintPatientFieldsControls({
               <div className="print-format-grid">
                 <label className="field">
                   <span>
-                    {ar ? `تسمية ${name} المطبوعة` : `Printed ${name.toLowerCase()} label`}
+                    {ar ? `تسمية ${name} المطبوعة` : `Printed ${name.toLowerCase()} Label`}
                   </span>
                   <input
                     type="text"
@@ -194,14 +194,14 @@ export function PrintPatientFieldsControls({
                   />
                 </label>
                 {number(
-                  ar ? "من اليسار (مم)" : "From left (mm)",
+                  ar ? "من اليسار (مم)" : "From Left (mm)",
                   field.x,
                   margins.left,
                   layout.widthMm - margins.right - field.width,
                   (x) => update(key, { x }),
                 )}
                 {number(
-                  ar ? "من أعلى (مم)" : "From top (mm)",
+                  ar ? "من أعلى (مم)" : "From Top (mm)",
                   field.y,
                   margins.top,
                   layout.heightMm - margins.bottom - field.height,
@@ -224,14 +224,14 @@ export function PrintPatientFieldsControls({
                   (font) => update(key, { font }),
                 )}
                 {number(
-                  ar ? "حجم الخط" : "Font size",
+                  ar ? "حجم الخط" : "Font Size",
                   field.fontSize,
                   6,
                   40,
                   (fontSize) => update(key, { fontSize }),
                 )}
                 {select(
-                  ar ? "ثقل الخط" : "Font weight",
+                  ar ? "ثقل الخط" : "Font Weight",
                   field.fontWeight || "normal",
                   fontWeightOptions(ar),
                   (fontWeight) => update(key, { fontWeight }),

@@ -33,11 +33,11 @@ func IsProtectedSystemRole(id string) bool {
 
 func GuardianApplicationCatalog() []ApplicationCatalogEntry {
 	return []ApplicationCatalogEntry{
-		{"guardian-children", "الأطفال وبياناتهم", "Children and demographics", true},
-		{"guardian-appointments", "الحجوزات والمواعيد", "Bookings and appointments", true},
-		{"guardian-records", "السجل الطبي والنتائج", "Medical records and results", true},
-		{"guardian-documents", "المستندات والتصدير", "Documents and export", true},
-		{"guardian-payments", "المدفوعات والاسترداد", "Payments and refunds", true},
+		{"guardian-children", "الأطفال وبياناتهم", "Children and Demographics", true},
+		{"guardian-appointments", "الحجوزات والمواعيد", "Bookings and Appointments", true},
+		{"guardian-records", "السجل الطبي والنتائج", "Medical Records and Results", true},
+		{"guardian-documents", "المستندات والتصدير", "Documents and Export", true},
+		{"guardian-payments", "المدفوعات والاسترداد", "Payments and Refunds", true},
 	}
 }
 
@@ -45,7 +45,7 @@ func SystemRoleCatalog() []SystemRole {
 	return []SystemRole{
 		{ID: "doctor", NameAr: "طبيب", NameEn: "Doctor", Description: "Shared clinical staff permissions", Applications: ApplicationCatalog()},
 		{ID: "assistant", NameAr: "استقبال", NameEn: "Reception", Description: "Shared reception staff permissions", Applications: ApplicationCatalog()},
-		{ID: "admin", NameAr: "مدير النظام", NameEn: "System administrator", Description: "Shared system administration permissions", Applications: ApplicationCatalog()},
+		{ID: "admin", NameAr: "مدير النظام", NameEn: "System Administrator", Description: "Shared system administration permissions", Applications: ApplicationCatalog()},
 		{ID: "guardian", NameAr: "ولي الأمر", NameEn: "Guardian", Description: "Shared guardian portal features; patient bindings remain required", Applications: GuardianApplicationCatalog()},
 	}
 }

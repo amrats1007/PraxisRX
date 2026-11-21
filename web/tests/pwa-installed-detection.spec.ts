@@ -42,7 +42,7 @@ for (const lang of ["ar", "en"]) {
       ),
     ).toBe(false);
     const installed = page.getByRole("button", {
-      name: lang === "ar" ? "التطبيق مثبت" : "App installed",
+      name: lang === "ar" ? "التطبيق مثبت" : "App Installed",
       exact: true,
     });
     await expect(installed).toBeDisabled();
@@ -82,7 +82,7 @@ test("focus refreshes installation and removal without losing the current draft"
     dispatchEvent(new Event("focus"));
   });
   await expect(
-    page.getByRole("button", { name: "App installed", exact: true }),
+    page.getByRole("button", { name: "App Installed", exact: true }),
   ).toBeDisabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator('[name="username"]')).toHaveValue("retained-draft");
@@ -150,6 +150,6 @@ test("a pending detection cannot undo an appinstalled event", async ({
     (window as any).finishDetection([]);
   });
   await expect(
-    page.getByRole("button", { name: "App installed", exact: true }),
+    page.getByRole("button", { name: "App Installed", exact: true }),
   ).toBeDisabled();
 });

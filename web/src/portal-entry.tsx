@@ -34,7 +34,7 @@ export function GuardianPortalUnavailable() {
             : "Please contact the clinic if you need assistance."}
         </p>
         <a className="button" href="/">
-          {ar ? "العودة إلى الصفحة الرئيسية" : "Back to homepage"}
+          {ar ? "العودة إلى الصفحة الرئيسية" : "Back to Homepage"}
         </a>
       </Card>
     </div>
@@ -62,14 +62,14 @@ export function PortalEntry({
     ? [
         {
           icon: CalendarDays,
-          title: arabic ? "مواعيد المريض" : "The patient’s appointments",
+          title: arabic ? "مواعيد المريض" : "The Patient’s Appointments",
           body: arabic
             ? "اختر وقتًا متاحًا وتابع حجوزاتك."
             : "Choose an available time and follow your bookings.",
         },
         {
           icon: FileHeart,
-          title: arabic ? "السجل الطبي" : "Medical records",
+          title: arabic ? "السجل الطبي" : "Medical Records",
           body: arabic
             ? "السجلات المحفوظة ونتائج الفحوصات."
             : "Saved records and test results.",
@@ -78,14 +78,14 @@ export function PortalEntry({
     : [
         {
           icon: ClipboardList,
-          title: arabic ? "الاستقبال والمواعيد" : "Reception and appointments",
+          title: arabic ? "الاستقبال والمواعيد" : "Reception and Appointments",
           body: arabic
             ? "متابعة الحجوزات والحضور والانتظار."
             : "Follow bookings, attendance and the waiting queue.",
         },
         {
           icon: Stethoscope,
-          title: arabic ? "رعاية وسجلات طبية" : "Care and medical records",
+          title: arabic ? "رعاية وسجلات طبية" : "Care and Medical Records",
           body: arabic
             ? "السجل الطبي ونتائج الفحوصات."
             : "Medical records and test results.",
@@ -94,7 +94,7 @@ export function PortalEntry({
           icon: Users,
           title: arabic
             ? "عمل الفريق في مكان واحد"
-            : "The team’s work in one place",
+            : "The Team’s Work in One Place",
           body: arabic
             ? "أدوات عملك متاحة وفق صلاحيات حسابك."
             : "Your account’s permissions provide the tools for your work.",
@@ -130,16 +130,16 @@ export function PortalEntry({
             {guardian
               ? arabic
                 ? "رعاية المريض، أقرب إليك"
-                : "The patient’s care, closer to you"
+                : "The Patient’s Care, Closer to You"
               : arabic
                 ? "ابدأ يومك في العيادة"
-                : "Start your clinic day"}
+                : "Start Your Clinic Day"}
           </h1>
           <p className="portal-entry-description">
             {guardian
               ? arabic
                 ? "من الموعد إلى المتابعة، كل ما يخص رعاية المريض في حسابك."
-                : "From appointments to follow-up, the patient’s care is together in your account."
+                : "From appointments to follow-up, all of the patient’s care is in your account."
               : arabic
                 ? "ادخل إلى مساحة عملك لمتابعة رعاية المرضى والتنسيق مع فريق العيادة."
                 : "Open your workspace to follow patients’ care and coordinate with the clinic team."}

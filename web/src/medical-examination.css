@@ -1,0 +1,116 @@
+.medical-examination-card {
+  --examination-border: color-mix(in srgb, var(--border) 60%, var(--surface));
+  --examination-field-bg: color-mix(in srgb, var(--bg) 38%, var(--surface));
+}
+
+.medical-examination-card .encounter-form {
+  margin: 0;
+}
+
+.medical-examination-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--teal-soft);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.medical-examination-progress > span:first-child {
+  font-weight: 600;
+}
+
+.medical-examination-progress > progress {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--teal);
+}
+
+.medical-examination-progress > progress::-webkit-progress-bar {
+  background: var(--surface);
+}
+
+.medical-examination-progress > progress::-webkit-progress-value {
+  background: var(--teal);
+}
+
+.medical-examination-progress > progress::-moz-progress-bar {
+  background: var(--teal);
+}
+
+.medical-examination-card .examination-fields-grid {
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.medical-examination-card
+  :is(
+    .examination-fields-grid > *,
+    .examination-saved-fields > div,
+    .encounter-finding
+  ) {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--examination-border);
+  border-radius: var(--radius-card);
+  background: var(--examination-field-bg);
+  overflow-wrap: anywhere;
+}
+
+.medical-examination-card .examination-fields-grid > :focus-within {
+  border-color: var(--teal);
+}
+
+.medical-examination-card .examination-input textarea {
+  min-block-size: 112px;
+}
+
+.medical-examination-card .examination-input :is(input, select, textarea) {
+  min-inline-size: 0;
+}
+
+.medical-examination-card .examination-choice-group legend {
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+}
+
+.medical-examination-card .examination-choices .check:has(input:checked) {
+  font-weight: 600;
+}
+
+.medical-examination-card
+  [data-edit-locked="true"]
+  .medical-examination-progress {
+  display: none;
+}
+
+.medical-examination-card [data-edit-locked="true"] .check:has(input:checked) {
+  opacity: 1;
+}
+
+.medical-examination-card .record-action-row:not(:empty) {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--examination-border);
+}
+
+@media (max-width: 550px) {
+  .medical-examination-progress {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .medical-examination-progress > progress {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

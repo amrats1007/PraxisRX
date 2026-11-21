@@ -22,18 +22,18 @@ export function GrowthScoreSummary({
   return (
     <section
       className="growth-score"
-      aria-label={ar ? "المئين والدرجة المعيارية" : "Percentile and Z-score"}
+      aria-label={ar ? "المئين والدرجة المعيارية" : "Percentile and Z-Score"}
     >
       <div className="growth-score-heading">
         <strong>
-          {ar ? "المئين والدرجة المعيارية" : "Percentile and Z-score"}
+          {ar ? "المئين والدرجة المعيارية" : "Percentile and Z-Score"}
         </strong>
         <span>
           {fileDate(point.measuredAt, lang)} · {growthAgeText(point.age, lang)}
         </span>
         {preview && (
           <span className="growth-preview-label">
-            {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
+            {ar ? "معاينة غير محفوظة" : "Unsaved Preview"}
           </span>
         )}
       </div>
@@ -51,7 +51,7 @@ export function GrowthScoreSummary({
               </bdi>
             </span>
             <span>
-              {ar ? "الدرجة المعيارية" : "Z-score"}{" "}
+              {ar ? "الدرجة المعيارية" : "Z-Score"}{" "}
               <bdi>
                 {score.status === "available"
                   ? score.z.toFixed(2).replace("-0.00", "0.00")
@@ -69,7 +69,7 @@ export function GrowthScoreSummary({
                 : " · CDC infant legacy comparison"
               : ""}
             {" · "}
-            {ar ? "العمر وقت القياس" : "Age at measurement"}:{" "}
+            {ar ? "العمر وقت القياس" : "Age at Measurement"}:{" "}
             <bdi>{score.ageDays}</bdi> {ar ? "يومًا" : "days"}
           </p>
           {score.status === "above95" && (
@@ -83,13 +83,13 @@ export function GrowthScoreSummary({
             <p className="growth-score-review">
               {ar
                 ? "قيمة متطرفة وفق حدود مراجعة بيانات WHO؛ راجع القياس والوحدة وتاريخ الميلاد."
-                : "Extreme value under WHO data review limits; review the measurement, unit and birth date."}
+                : "Extreme value under WHO data review limits; review the measurement, unit and date of birth."}
             </p>
           )}
           <details>
-            <summary>{ar ? "تفاصيل الحساب" : "Calculation details"}</summary>
+            <summary>{ar ? "تفاصيل الحساب" : "Calculation Details"}</summary>
             <p>
-              <bdi>{score.algorithm}</bdi> · {ar ? "محور العمر" : "Age axis"}:{" "}
+              <bdi>{score.algorithm}</bdi> · {ar ? "محور العمر" : "Age Axis"}:{" "}
               <bdi>{score.ageAxis.toFixed(6)}</bdi>{" "}
               {score.algorithm.startsWith("WHO")
                 ? ar

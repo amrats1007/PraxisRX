@@ -106,7 +106,7 @@ test.describe("visit date labels in other browser time zones", () => {
           lang === "ar" ? visit.expectedAr : visit.expected,
         );
         await expect(section.getByRole("table")).toHaveAccessibleName(
-          `${lang === "ar" ? "بيانات الزيارة" : "Visit details"} · ${lang === "ar" ? visit.expectedAr : visit.expected}`,
+          `${lang === "ar" ? "بيانات الزيارة" : "Visit Details"} · ${lang === "ar" ? visit.expectedAr : visit.expected}`,
         );
       }
       await expect(

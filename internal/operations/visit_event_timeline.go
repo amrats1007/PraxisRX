@@ -37,15 +37,18 @@ type visitTimelineEvent struct {
 	SnapshotAvailable bool                  `json:"snapshotAvailable"`
 	RecordID          string                `json:"recordId,omitempty"`
 	Reason            string                `json:"reason,omitempty"`
-	version           any
-	registry          bool
-	sequence          int64
-	roomOrder         int64
-	roomAttached      bool
-	closure           bool
-	bookingOrigin     bool
-	recordSourceID    string
-	intakeOrder       int64
+	// Set on the visit's first event so a direct registration is not titled
+	// as the arrival of a booking.
+	RegistrationOrigin string `json:"registrationOrigin,omitempty"`
+	version            any
+	registry           bool
+	sequence           int64
+	roomOrder          int64
+	roomAttached       bool
+	closure            bool
+	bookingOrigin      bool
+	recordSourceID     string
+	intakeOrder        int64
 }
 
 var visitTimelineFields = []string{"createdAt", "bookingDay", "bookingOrder", "startAt", "endAt", "slotAt", "operatingDay", "visitType", "priority", "source", "chiefComplaint", "notes", "doctorNote", "status", "arrivedAt", "paymentMode", "transferType", "paymentLabelAr", "paymentLabelEn", "queueOrder", "cancellationReason", "observations", "lifecycle", "closeReason"}
@@ -383,6 +386,17 @@ func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]
 			continue
 		}
 		details := timelineDetails(result)
+		// Visit commands such as a queue reorder answer with the bare visit row.
+		// Registration fields they did not touch keep their last saved values.
+		if strings.HasPrefix(action, "visit.") && len(details) > 0 {
+			for _, field := range []string{"source", "notes"} {
+				if _, saved := details[field]; !saved {
+					if value, known := previous[resource][field]; known {
+						details[field] = value
+					}
+				}
+			}
+		}
 		event := &visitTimelineEvent{ID: "command:" + timelineText(command["actorId"]) + ":" + timelineText(command["commandKey"]), Action: action, OccurredAt: timelineText(command["createdAt"]), ActorID: timelineText(command["actorId"]), ResourceID: resource, Details: details, SnapshotAvailable: len(details) > 0, version: result["version"], sequence: timelineVersion(command["sequence"])}
 		version := timelineVersion(result["version"])
 		if version > 0 && previousVersion[resource] == version-1 && action != "appointment.book" && action != "visit.arrive" && action != "booking_request.approve" {
@@ -513,7 +527,11 @@ func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]
 			events = append(events, match)
 		}
 		match.registry = true
-		match.Reason = timelineText(body["reason"])
+		// A drag reorder (anchored placement) stores a fixed system reason, not
+		// one the user entered; it is not shown as the event's reason.
+		if original != "queue_override" || body["placement"] == nil {
+			match.Reason = timelineText(body["reason"])
+		}
 		if len(after) > 0 {
 			if match.Details == nil {
 				match.Details = map[string]any{}
@@ -585,7 +603,12 @@ func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]
 		}
 		// Historical record metadata is immutable even when the record has since
 		// been superseded; content is read through the existing clinical-detail API.
-		records, err := rows(ctx, tx, `SELECT r.id,r.kind,r.source_id,r.created_by,r.created_at,CASE WHEN EXISTS(SELECT 1 FROM records source WHERE source.id=r.source_id AND source.patient_id=r.patient_id AND source.visit_id=r.visit_id AND source.kind=r.kind) THEN 1 ELSE 0 END AS amendment FROM records r WHERE r.visit_id=? AND r.patient_id=? ORDER BY r.created_at,r.id`, id, patient)
+		// A test result entered while the patient attends a later visit is an
+		// action of that later visit too, even though it belongs to the order.
+		records, err := rows(ctx, tx, `SELECT r.id,r.kind,r.source_id,r.created_by,r.created_at,
+ CASE WHEN json_valid(r.body) THEN COALESCE(json_extract(r.body,'$.amendment.reason'),json_extract(r.body,'$.revisionReason'),'') ELSE '' END AS revision_reason,
+ CASE WHEN EXISTS(SELECT 1 FROM records source WHERE source.id=r.source_id AND source.patient_id=r.patient_id AND COALESCE(source.visit_id,'')=COALESCE(r.visit_id,'') AND source.kind=r.kind) THEN 1 ELSE 0 END AS amendment
+ FROM records r WHERE r.patient_id=? AND (r.visit_id=? OR (r.kind='test_result' AND COALESCE(r.visit_id,'')<>? AND json_valid(r.body) AND json_extract(r.body,'$.resultVisitId')=?)) ORDER BY r.created_at,r.id`, patient, id, id, id)
 		if err != nil {
 			return nil, err
 		}
@@ -596,7 +619,22 @@ func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]
 				action = "record.amend"
 				source = timelineText(record["sourceId"])
 			}
-			events = append(events, &visitTimelineEvent{ID: "record:" + timelineText(record["id"]), Action: action, OccurredAt: timelineText(record["createdAt"]), ActorID: timelineText(record["createdBy"]), ResourceID: timelineText(record["id"]), RecordID: timelineText(record["id"]), Details: map[string]any{"kind": record["kind"]}, SnapshotAvailable: true, recordSourceID: source})
+			event := &visitTimelineEvent{ID: "record:" + timelineText(record["id"]), Action: action, OccurredAt: timelineText(record["createdAt"]), ActorID: timelineText(record["createdBy"]), ResourceID: timelineText(record["id"]), RecordID: timelineText(record["id"]), Details: map[string]any{"kind": record["kind"]}, SnapshotAvailable: true, recordSourceID: source}
+			if action == "record.amend" {
+				event.Reason = strings.TrimSpace(timelineText(record["revisionReason"]))
+			}
+			events = append(events, event)
+		}
+		if err = addTimelineTestOrders(ctx, tx, id, patient, root, &events); err != nil {
+			return nil, err
+		}
+		// Print artifacts are immutable evidence of each issued document.
+		prints, err := rows(ctx, tx, `SELECT pa.id,pa.record_id,pa.created_by,pa.created_at,r.kind FROM print_artifacts pa JOIN records r ON r.id=pa.record_id WHERE r.visit_id=? AND r.patient_id=? ORDER BY pa.created_at,pa.id`, id, patient)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range prints {
+			events = append(events, &visitTimelineEvent{ID: "print:" + timelineText(row["id"]), Action: "record.print", OccurredAt: timelineText(row["createdAt"]), ActorID: timelineText(row["createdBy"]), ResourceID: timelineText(row["recordId"]), RecordID: timelineText(row["recordId"]), Details: map[string]any{"kind": row["kind"]}, SnapshotAvailable: true, recordSourceID: timelineText(row["recordId"])})
 		}
 		closure, err := rows(ctx, tx, `SELECT closed_at,close_reason FROM visit_lifecycle WHERE visit_id=? AND lifecycle='closed'`, id)
 		if err != nil {
@@ -636,10 +674,103 @@ func readRegistrationTimeline(ctx context.Context, tx *sql.Tx, visit map[string]
 		}
 		events = append(events, &visitTimelineEvent{ID: "legacy-booking:" + appointment, Action: "appointment.book", OccurredAt: timelineText(row["createdAt"]), ActorID: timelineText(row["actorId"]), ResourceID: appointment})
 	}
+	if origin := timelineText(visit["registrationOrigin"]); !bookingOnly && origin != "" {
+		// Every visit step needs the origin: a direct registration has no
+		// separate arrival time to show.
+		for _, event := range events {
+			if strings.HasPrefix(event.Action, "visit.") && event.ResourceID == id {
+				event.RegistrationOrigin = origin
+			}
+		}
+	}
 	if err = addTimelineActorNames(ctx, tx, events); err != nil {
 		return nil, err
 	}
 	return events, nil
+}
+
+// Order receipts keep the exact name, category and instructions at each step;
+// results are already projected through their immutable test_result records.
+var timelineTestOrderFields = [][2]string{{"name", "testName"}, {"category", "testCategory"}, {"instructions", "instructions"}, {"status", "testStatus"}}
+
+const timelineTestCancellation = "\nCancellation: "
+
+func timelineTestOrderDetails(row map[string]any) map[string]any {
+	out := map[string]any{}
+	for _, field := range timelineTestOrderFields {
+		if value, ok := row[field[0]].(string); ok {
+			out[field[1]] = value
+		}
+	}
+	return out
+}
+
+func addTimelineTestOrders(ctx context.Context, tx *sql.Tx, visitID, patient, root string, events *[]*visitTimelineEvent) error {
+	orders, err := rows(ctx, tx, `SELECT id,name,category,instructions,status,version,created_at FROM test_orders WHERE visit_id=? AND patient_id=? ORDER BY created_at,id`, visitID, patient)
+	if err != nil || len(orders) == 0 {
+		return err
+	}
+	ids := []any{}
+	for _, order := range orders {
+		ids = append(ids, order["id"])
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := append(append([]any{root}, ids...), ids...)
+	commands, err := rows(ctx, tx, `SELECT rowid AS sequence,actor_id,command_key,action,resource,response,created_at FROM commands WHERE
+ (action='test.create' AND resource IN `+staffPatientFamily+` AND json_valid(response) AND json_extract(response,'$.id') IN (`+marks+`)) OR
+ (action IN ('test.update','test.cancel') AND resource IN (`+marks+`))
+ ORDER BY julianday(created_at),rowid`, args...)
+	if err != nil {
+		return err
+	}
+	previous := map[string]map[string]any{}
+	created := map[string]bool{}
+	for _, command := range commands {
+		action, result := timelineText(command["action"]), timelineJSON(command["response"])
+		order := timelineText(result["id"])
+		if order == "" || action != "test.create" && order != command["resource"] || result["visitId"] != nil && result["visitId"] != visitID {
+			continue
+		}
+		details := timelineTestOrderDetails(result)
+		event := &visitTimelineEvent{ID: "command:" + timelineText(command["actorId"]) + ":" + timelineText(command["commandKey"]), Action: action, OccurredAt: timelineText(command["createdAt"]), ActorID: timelineText(command["actorId"]), ResourceID: order, Details: details, SnapshotAvailable: len(details) > 0, sequence: timelineVersion(command["sequence"])}
+		if action == "test.cancel" {
+			// Cancellation appends its reason to the instructions; show it as the
+			// event's reason rather than as an edit of the doctor's instructions.
+			if text, ok := details["instructions"].(string); ok {
+				if at := strings.LastIndex(text, timelineTestCancellation); at >= 0 {
+					details["instructions"] = text[:at]
+					event.Reason = strings.TrimSpace(text[at+len(timelineTestCancellation):])
+				}
+			}
+		}
+		if before := previous[order]; before != nil && action != "test.create" {
+			for _, field := range timelineTestOrderFields {
+				old, oldOK := before[field[1]]
+				next, nextOK := details[field[1]]
+				if oldOK && nextOK && !reflect.DeepEqual(old, next) {
+					event.Changes = append(event.Changes, visitTimelineChange{Field: field[1], Before: old, After: next})
+				}
+			}
+		}
+		previous[order] = details
+		created[order] = created[order] || action == "test.create"
+		*events = append(*events, event)
+	}
+	for _, order := range orders {
+		id := timelineText(order["id"])
+		if created[id] {
+			continue
+		}
+		// Legacy orders without a receipt: an unmodified row is still the
+		// original order; otherwise only the fact of ordering is proven.
+		event := &visitTimelineEvent{ID: "test-order:" + id, Action: "test.create", OccurredAt: timelineText(order["createdAt"]), ResourceID: id}
+		if timelineVersion(order["version"]) == 1 {
+			event.Details = timelineTestOrderDetails(order)
+			event.SnapshotAvailable = true
+		}
+		*events = append(*events, event)
+	}
+	return nil
 }
 
 func addTimelineRooms(ctx context.Context, tx *sql.Tx, id string, events *[]*visitTimelineEvent) error {

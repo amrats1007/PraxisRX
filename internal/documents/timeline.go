@@ -182,11 +182,11 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, row := range data {
 		if stamp, e := time.Parse(time.RFC3339Nano, row[0]); e == nil {
-			row[0] = stamp.In(zone).Format("2006-01-02 15:04")
+			row[0] = stamp.In(zone).Format("2006-01-02" + core.DateTimeSeparator + "15:04")
 		}
 	}
 	format := r.URL.Query().Get("format")
-	b, media, err := Export(format, "التاريخ الطبي / Medical timeline - "+name+" (DOB "+patientDOBText(dob, dobEstimated)+")", []string{"التاريخ / Date", "النوع / Kind", "الحالة / Status", "الحقل / Field", "النص المدخل / Entered text"}, data)
+	b, media, err := Export(format, "التاريخ الطبي / Medical Timeline - "+name+" (DOB "+patientDOBText(dob, dobEstimated)+")", []string{"التاريخ / Date", "النوع / Kind", "الحالة / Status", "الحقل / Field", "النص المدخل / Entered Text"}, data)
 	if err != nil {
 		core.Fail(w, r, core.E("export_failed", 422))
 		return

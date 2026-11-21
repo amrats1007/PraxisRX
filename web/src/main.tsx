@@ -51,6 +51,7 @@ import {
 import "./fonts.css";
 import {
   api,
+  ApiError,
   backgroundRead,
   setCSRF,
   setLanguage,
@@ -242,6 +243,7 @@ function App() {
   const [bootstrapped, setBootstrapped] = useState(false);
   useStartupHandoff(bootstrapped);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [connectivity, setConnectivity] = useState(() =>
     initialConnectivityStatus(navigator.onLine),
   );
@@ -429,8 +431,8 @@ function App() {
         ? "التحديث المباشر متصل"
         : "إعادة اتصال التحديث المباشر"
       : live
-        ? "Live updates connected"
-        : "Reconnecting live updates";
+        ? "Live Updates Connected"
+        : "Reconnecting Live Updates";
   useEffect(() => {
     const unauthorized = (event: Event) => {
       if (actor && (event as CustomEvent).detail?.portal === actor.portal)
@@ -536,6 +538,7 @@ function App() {
   async function boot() {
     setLoading(true);
     setError("");
+    setErrorCode("");
     try {
       const status = await api("/setup");
       setSetup(status.required);
@@ -565,6 +568,7 @@ function App() {
       }
     } catch (e) {
       setError((e as Error).message);
+      setErrorCode(e instanceof ApiError ? e.code || "" : "");
     } finally {
       setLoading(false);
       setBootstrapped(true);
@@ -573,6 +577,13 @@ function App() {
   useEffect(() => {
     boot();
   }, []);
+  // A start that failed while the clinic server was away resumes by itself.
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    const reconnected = online && !wasOnline.current;
+    wasOnline.current = online;
+    if (reconnected && error && !loading) boot();
+  }, [online]);
   useEffect(() => {
     let disposed = false;
     let deciding = false;
@@ -665,7 +676,7 @@ function App() {
     : policyReviewRequired
       ? lang === "ar"
         ? "مراجعة سياسات العيادة الحالية"
-        : "Review current clinic policies"
+        : "Review Current Clinic Policies"
       : pageTitle;
   const PageIcon = actor?.mustChangePassword
     ? KeyRound
@@ -758,6 +769,22 @@ function App() {
       setMobile(false);
     });
     pushLocation(next, nextContext);
+  };
+  /** Recovered work opens on the first page this actor can reach. */
+  const openRecoveredWork = (pages: string[], selected?: Row) => {
+    if (!actor) return;
+    const page = pages.find((destination) => {
+      const next = resolveWorkspaceLocation(actor, {
+        surface: location.surface,
+        workspace: location.workspace,
+        page: destination,
+      });
+      return (
+        next.page === destination ||
+        (reception && receptionAliases[destination]?.page === next.page)
+      );
+    });
+    if (page) void navigate(page, selected);
   };
   const switchWorkspace = async (target?: StaffWorkspaceRole) => {
     if (!actor || !(await confirmLeaveSettings(lang))) return;
@@ -888,14 +915,14 @@ function App() {
           installed
             ? lang === "ar"
               ? "التطبيق مثبت"
-              : "App installed"
+              : "App Installed"
             : t("install")
         }
         aria-label={
           installed
             ? lang === "ar"
               ? "التطبيق مثبت"
-              : "App installed"
+              : "App Installed"
             : t("install")
         }
         aria-busy={installBusy}
@@ -977,8 +1004,8 @@ function App() {
             ? "رئيسية الإدارة"
             : "الصفحة الرئيسية لمساحة العمل"
           : administrative
-            ? "Administration home"
-            : "Workspace home"
+            ? "Administration Home"
+            : "Workspace Home"
       }
       onHome={
         actor
@@ -1059,8 +1086,8 @@ function App() {
                     ? "العودة إلى مساحة عملي"
                     : "فتح مساحة الإدارة"
                   : administrative
-                    ? "Return to my workspace"
-                    : "Open administration workspace"
+                    ? "Return to My Workspace"
+                    : "Open Administration Workspace"
               }
               aria-label={
                 lang === "ar"
@@ -1068,8 +1095,8 @@ function App() {
                     ? "العودة إلى مساحة عملي"
                     : "فتح مساحة الإدارة"
                   : administrative
-                    ? "Return to my workspace"
-                    : "Open administration workspace"
+                    ? "Return to My Workspace"
+                    : "Open Administration Workspace"
               }
             >
               <ArrowLeftRight size={21} aria-hidden="true" />
@@ -1079,7 +1106,7 @@ function App() {
                     ? "العودة إلى مساحة العمل"
                     : "مساحة الإدارة"
                   : administrative
-                    ? "Return to my workspace"
+                    ? "Return to My Workspace"
                     : "Administration"}
               </span>
             </button>
@@ -1134,10 +1161,18 @@ function App() {
       {controls}
       {actor && (
         <>
+          <DraftRecovery
+            actor={actor}
+            lang={lang}
+            clinical={drafts}
+            reception={receptionDrafts}
+            notify={notify}
+            onOpen={openRecoveredWork}
+          />
           <button
             className="account-button"
-            data-tooltip={lang === "ar" ? "الملف الشخصي" : "My profile"}
-            aria-label={lang === "ar" ? "الملف الشخصي" : "My profile"}
+            data-tooltip={lang === "ar" ? "الملف الشخصي" : "My Profile"}
+            aria-label={lang === "ar" ? "الملف الشخصي" : "My Profile"}
             aria-pressed={profileOpen}
             onClick={async () => {
               if (!(await confirmLeaveSettings(lang))) return;
@@ -1150,13 +1185,6 @@ function App() {
               {actorDisplayName(actor, lang)}
             </span>
           </button>
-          <DraftRecovery
-            actor={actor}
-            lang={lang}
-            clinical={drafts}
-            reception={receptionDrafts}
-            notify={notify}
-          />
           {!actor.mustChangePassword &&
             (actor.portal === "staff" || policiesAcknowledged) && (
               <Notifications />
@@ -1179,7 +1207,7 @@ function App() {
         <aside className="draft-recovery-notice" role="status">
           {lang === "ar"
             ? "تحديث التطبيق جاهز. احفظ عملك ثم أغلق جميع نوافذ التطبيق لتطبيقه عند الفتح التالي."
-            : "An app update is ready. Save your work and close all app windows; it will apply on the next opening."}
+            : "An app update is ready. Save your work and close all app windows; it will be applied the next time the app opens."}
         </aside>
       )}
       {pwaUpdate.phase === "update-failed" && (
@@ -1206,7 +1234,7 @@ function App() {
               <>
                 {header}
                 <main className="public-main">
-                  <State resource={{ loading, error, reload: boot }}>
+                  <State resource={{ loading, error, errorCode, reload: boot }}>
                     {setup ? (
                       <PageModuleBoundary resetKey="setup">
                         <Setup
@@ -1268,13 +1296,13 @@ function App() {
                             iconOnly
                             className="mobile-close"
                             data-tooltip={
-                              lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                              lang === "ar" ? "إغلاق القائمة" : "Close Menu"
                             }
                             aria-description={
-                              lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                              lang === "ar" ? "إغلاق القائمة" : "Close Menu"
                             }
                             aria-label={
-                              lang === "ar" ? "إغلاق القائمة" : "Close menu"
+                              lang === "ar" ? "إغلاق القائمة" : "Close Menu"
                             }
                             onClick={() => setMobile(false)}
                           ></ActionButton>
@@ -1287,10 +1315,10 @@ function App() {
                                 ? "رعاية العائلة"
                                 : "مهام يومك"
                             : administrative
-                              ? "Management tools"
+                              ? "Management Tools"
                               : actor.portal === "guardian"
-                                ? "Family care"
-                                : "Your daily work"}
+                                ? "Family Care"
+                                : "Your Daily Work"}
                         </span>
                         <nav aria-label={surfaceTitle}>
                           {nav.map((n) => (
@@ -1336,7 +1364,7 @@ function App() {
                                   label:
                                     lang === "ar"
                                       ? "العودة إلى الرئيسية"
-                                      : "Back to home",
+                                      : "Back to Home",
                                   rtl: lang === "ar",
                                   onClick: () => {
                                     setProfileOpen(false);
@@ -1686,14 +1714,14 @@ function Attribution({
             <span data-line-separator="">
               {lang === "ar"
                 ? "توقيت القاهرة · الجنيه المصري"
-                : "Cairo time · EGP"}
+                : "Cairo Time · EGP"}
             </span>
           </div>
         </div>
         {!staffWorkspace && (
           <nav
             className="footer-policy-links"
-            aria-label={lang === "ar" ? "سياسات العيادة" : "Clinic policies"}
+            aria-label={lang === "ar" ? "سياسات العيادة" : "Clinic Policies"}
           >
             {Object.entries(labels).map(([kind, label]) => (
               <button
@@ -1732,7 +1760,7 @@ function Attribution({
         <Modal
           id="clinic-footer-policy"
           title={policy?.title || labels[selected]}
-          closeLabel={lang === "ar" ? "إغلاق السياسة" : "Close policy"}
+          closeLabel={lang === "ar" ? "إغلاق السياسة" : "Close Policy"}
           onClose={() => setSelected(null)}
         >
           <div className="footer-policy-content">

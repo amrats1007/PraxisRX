@@ -112,33 +112,33 @@ export function ReceptionRefundDialog({
           <>
             <dl className="reception-refund-details">
               <div>
-                <dt>{ar ? "نوع الزيارة" : "Visit type"}</dt>
+                <dt>{ar ? "نوع الزيارة" : "Visit Type"}</dt>
                 <dd>{type?.[ar ? "nameAr" : "nameEn"] || current.visitType}</dd>
               </div>
               <div data-refund-priority>
-                <dt>{ar ? "أولوية الزيارة" : "Visit priority"}</dt>
+                <dt>{ar ? "أولوية الزيارة" : "Visit Priority"}</dt>
                 <dd>{receptionLabel(current.priority, lang)}</dd>
               </div>
               <div data-refund-fee>
-                <dt>{ar ? "سعر الكشف" : "Visit fee"}</dt>
+                <dt>{ar ? "سعر الكشف" : "Visit Fee"}</dt>
                 <dd>{money(current.feeMinor, lang)}</dd>
               </div>
               <div data-refund-payment>
-                <dt>{ar ? "طريقة الدفع" : "Payment method"}</dt>
+                <dt>{ar ? "طريقة الدفع" : "Payment Method"}</dt>
                 <dd>
                   {current.paymentMode === "mixed"
                     ? ar
                       ? "طرق دفع متعددة"
-                      : "Multiple payment methods"
+                      : "Multiple Payment Methods"
                     : visitPaymentLabel(current, lang)}
                 </dd>
               </div>
               <div>
-                <dt>{ar ? "المسترد سابقًا" : "Previously refunded"}</dt>
+                <dt>{ar ? "المسترد سابقًا" : "Previously Refunded"}</dt>
                 <dd>{money(current.refundedMinor, lang)}</dd>
               </div>
               <div data-refund-available>
-                <dt>{ar ? "المتاح للاسترداد" : "Available to refund"}</dt>
+                <dt>{ar ? "المتاح للاسترداد" : "Available to Refund"}</dt>
                 <dd>{money(current.refundableMinor, lang)}</dd>
               </div>
             </dl>
@@ -156,7 +156,7 @@ export function ReceptionRefundDialog({
               className="reception-refund-another"
               onClick={startAnother}
             >
-              {ar ? "استرداد آخر" : "Another refund"}
+              {ar ? "استرداد آخر" : "Another Refund"}
             </button>
           )}
         </>
@@ -181,7 +181,7 @@ export function ReceptionRefundDialog({
             section="refundExecution"
             initial={{ kind }}
             path={base + "/refunds"}
-            label={ar ? "تسجيل الاسترداد" : "Record refund"}
+            label={ar ? "تسجيل الاسترداد" : "Record Refund"}
             recoveryReview={{
               scope: key,
               read: async (id) => {
@@ -216,13 +216,13 @@ export function ReceptionRefundDialog({
           >
             <Field
               name="kind"
-              label={ar ? "نوع الاسترداد" : "Refund type"}
+              label={ar ? "نوع الاسترداد" : "Refund Type"}
               defaultValue={kind}
               options={[
-                { value: "full", label: ar ? "استرداد كلي" : "Full refund" },
+                { value: "full", label: ar ? "استرداد كلي" : "Full Refund" },
                 {
                   value: "partial",
-                  label: ar ? "استرداد جزئي" : "Partial refund",
+                  label: ar ? "استرداد جزئي" : "Partial Refund",
                 },
               ]}
               onValue={setKind}
@@ -231,7 +231,7 @@ export function ReceptionRefundDialog({
             {kind === "partial" && (
               <Field
                 name="amount"
-                label={ar ? "مبلغ الاسترداد بالجنيه" : "Refund amount (EGP)"}
+                label={ar ? "مبلغ الاسترداد بالجنيه" : "Refund Amount (EGP)"}
                 type="number"
                 min={0.01}
                 // Partial must stay below the available amount; the whole remainder is a full refund.
@@ -258,7 +258,7 @@ export function ReceptionRefundDialog({
       )}
       {!!current?.refunds?.length && (
         <section className="reception-refund-history">
-          <h3>{ar ? "الاسترداد السابق" : "Previous refunds"}</h3>
+          <h3>{ar ? "الاسترداد السابق" : "Previous Refunds"}</h3>
           {current.refunds.map((refund: Row) => (
             <dl key={refund.id} className="reception-refund-entry">
               <div>
@@ -268,7 +268,7 @@ export function ReceptionRefundDialog({
                 </dd>
               </div>
               <div>
-                <dt>{ar ? "نوع الاسترداد:" : "Refund type:"}</dt>
+                <dt>{ar ? "نوع الاسترداد:" : "Refund Type:"}</dt>
                 <dd>
                   {receptionLabel(refund.kind, lang) === refund.kind
                     ? refund.kind === "full"

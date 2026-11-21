@@ -1,9 +1,18 @@
 import { parse, type Row } from "./api";
 import { orderedMeasurementEntries } from "./measurement-order";
-import { examinationAnswer, examinationLabel } from "./examination-values";
+import {
+  examinationAnswer,
+  examinationLabel,
+  visibleExaminationFields,
+} from "./examination-values";
 import { diagnosisDisplay, diagnosisTypeLabel } from "./diagnosis-display";
 import { formattedMeasurementResult } from "./intake-measurements";
 import { visitDateValue } from "./visit-date";
+import {
+  customClinicalTabKind,
+  isCustomClinicalTab,
+  isCustomClinicalTabKind,
+} from "./clinical-tabs-model";
 
 export const clinicalHistoryKinds: Record<string, string[]> = {
   clinicalProfile: ["longitudinal_history"],
@@ -20,6 +29,14 @@ export const clinicalHistoryKinds: Record<string, string[]> = {
   followup: ["followup"],
   test: ["external_test_result", "test_result"],
 };
+
+/** Record kinds shown in a tab's history, including administrator-added tabs. */
+export function historyKindsForTab(tab: string): string[] | undefined {
+  return (
+    clinicalHistoryKinds[tab] ||
+    (isCustomClinicalTab(tab) ? [customClinicalTabKind(tab)] : undefined)
+  );
+}
 
 export type ClinicalHistoryEntry = {
   id: string;
@@ -229,7 +246,7 @@ export function clinicalHistoryEntries({
   }
   if (!visitBased) {
     for (const record of records)
-      if (clinicalHistoryKinds[tab]?.includes(record.kind))
+      if (historyKindsForTab(tab)?.includes(record.kind))
         add(record, "records");
     if (tab === "test") for (const order of orders) add(order, "orders");
   }
@@ -289,7 +306,7 @@ export function clinicalHistorySummaryFields(
             {
               weight: ar ? "الوزن" : "Weight",
               height: ar ? "الطول" : "Height",
-              headCircumference: ar ? "محيط الرأس" : "Head circumference",
+              headCircumference: ar ? "محيط الرأس" : "Head Circumference",
             } as Record<string, string>
           )[key],
       );
@@ -301,7 +318,7 @@ export function clinicalHistorySummaryFields(
       add(
         "diagnosisType",
         diagnosisTypeLabel(body.diagnosisType, ar),
-        ar ? "نوع التشخيص" : "Diagnosis type",
+        ar ? "نوع التشخيص" : "Diagnosis Type",
       );
       add(
         "diagnosis",
@@ -312,11 +329,14 @@ export function clinicalHistorySummaryFields(
         add(
           "description",
           body.description.trim(),
-          ar ? "الوصف التفصيلي" : "Detailed description",
+          ar ? "الوصف التفصيلي" : "Detailed Description",
         );
-    } else if (record.kind === "medical_examination") {
+    } else if (
+      record.kind === "medical_examination" ||
+      isCustomClinicalTabKind(record.kind)
+    ) {
       if (Array.isArray(body.fields))
-        for (const field of body.fields)
+        for (const field of visibleExaminationFields(body.fields, body.answers))
           add(
             field.id,
             examinationAnswer(field, body.answers?.[field.id], ar),
@@ -333,7 +353,7 @@ export function clinicalHistorySummaryFields(
       ].includes(record.kind) &&
       Array.isArray(body.fields)
     ) {
-      for (const field of body.fields)
+      for (const field of visibleExaminationFields(body.fields, body.answers))
         add(
           field.id,
           examinationAnswer(field, body.answers?.[field.id], ar),
@@ -350,7 +370,7 @@ export function clinicalHistorySummaryFields(
         add(
           "chronicConditions",
           row.name,
-          ar ? "الأمراض المزمنة" : "Chronic conditions",
+          ar ? "الأمراض المزمنة" : "Chronic Conditions",
         );
       const answers: Row = {
         birthHistory: profile.birthHistory,
@@ -418,6 +438,6 @@ export function clinicalHistorySummary(
         return title ? `${title}: ${value}` : value;
       })
       .join(" · ") ||
-    (ar ? "بيانات مسجلة — عرض التفاصيل" : "Recorded data — view details")
+    (ar ? "بيانات مسجلة — عرض التفاصيل" : "Recorded Data — View Details")
   );
 }

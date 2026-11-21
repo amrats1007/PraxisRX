@@ -38,7 +38,7 @@ func TestHistoricalNotificationSourceRuleControlsSanitizedGuardianDelivery(t *te
 			continue
 		}
 		found = true
-		if item["action"] != "record.visibility.changed" || item["resource"] != "child" || item["titleEn"] != "Record availability updated" {
+		if item["action"] != "record.visibility.changed" || item["resource"] != "child" || item["titleEn"] != "Record Availability Updated" {
 			t.Fatal("safe projected label/source boundary was lost", feed.Body.String())
 		}
 	}

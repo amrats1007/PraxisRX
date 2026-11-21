@@ -15,7 +15,7 @@ export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
     <div
       className="clinical-history-summary-row clinical-encounter-summary-row"
       aria-label={
-        lang === "ar" ? "التشخيص وخطة العلاج" : "Diagnosis and treatment plan"
+        lang === "ar" ? "التشخيص وخطة العلاج" : "Diagnosis and Treatment Plan"
       }
     >
       <EncounterSummaryCard kind="diagnosis" patientId={patientId} />
@@ -41,7 +41,7 @@ function EncounterSummaryCard({
       : "Diagnosis"
     : ar
       ? "خطة العلاج"
-      : "Treatment plan";
+      : "Treatment Plan";
   const records = useResource<Row[]>(
     read
       ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${kind}&limit=25`
@@ -99,7 +99,7 @@ function EncounterSummaryCard({
                 diagnosis
                   ? ar
                     ? "آخر تشخيص مسجل للمريض"
-                    : "Latest recorded diagnosis for this patient"
+                    : "Latest Recorded Diagnosis for This Patient"
                   : ar
                     ? "آخر خطة علاج مسجلة للمريض"
                     : "Latest recorded treatment plan for this patient"
@@ -111,19 +111,19 @@ function EncounterSummaryCard({
                 diagnosis && current ? (
                   <dl className="clinical-summary-diagnosis-details">
                     <div>
-                      <dt>{ar ? "نوع التشخيص" : "Diagnosis type"}</dt>
+                      <dt>{ar ? "نوع التشخيص" : "Diagnosis Type"}</dt>
                       <dd dir="auto">
                         {diagnosisTypeLabel(body.diagnosisType, ar)}
                       </dd>
                     </div>
                     <div>
-                      <dt>{ar ? "التشخيص" : "Recorded diagnosis"}</dt>
+                      <dt>{ar ? "التشخيص" : "Recorded Diagnosis"}</dt>
                       <dd dir="auto" {...emptyValueProps(name, lang)}>
                         {name || "—"}
                       </dd>
                     </div>
                     <div>
-                      <dt>{ar ? "الوصف التفصيلي" : "Detailed description"}</dt>
+                      <dt>{ar ? "الوصف التفصيلي" : "Detailed Description"}</dt>
                       <dd
                         dir="auto"
                         {...emptyValueProps(body.description, lang)}

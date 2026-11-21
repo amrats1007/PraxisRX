@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "./api";
+import { formatDateTime } from "./date-time";
 import { Card, useApp } from "./ui";
 
 export type ReadinessState = { state: string; code: string };
@@ -85,23 +86,23 @@ export function OperationalHealth({
     states[s?.state || "unknown"] || states.unknown;
   const rows: [string, ReadinessState | undefined][] = [
     [
-      ar ? "حماية أحجام التخزين" : "Volume protection",
+      ar ? "حماية أحجام التخزين" : "Volume Protection",
       readiness?.storage.volumeProtection,
     ],
     [
-      ar ? "هوية خدمة Windows" : "Windows service identity",
+      ar ? "هوية خدمة Windows" : "Windows Service Identity",
       readiness?.storage.serviceIdentity,
     ],
     [
-      ar ? "تأهيل الجهاز والمتصفح" : "Device and browser qualification",
+      ar ? "تأهيل الجهاز والمتصفح" : "Device and Browser Qualification",
       readiness?.storage.environmentQualification,
     ],
-    [ar ? "النسخة المحلية" : "Local copy", readiness?.local],
+    [ar ? "النسخة المحلية" : "Local Copy", readiness?.local],
     [
-      ar ? "نسخة مستقلة عن الموقع" : "Independent site copy",
+      ar ? "نسخة مستقلة عن الموقع" : "Independent Site Copy",
       readiness?.siteCopy.siteLossSurvival,
     ],
-    [ar ? "النسخة السحابية" : "Cloud copy", readiness?.cloud],
+    [ar ? "النسخة السحابية" : "Cloud Copy", readiness?.cloud],
     [ar ? "قياس أقصى فقد للبيانات RPO" : "Measured RPO", readiness?.rpo],
     [ar ? "قياس زمن التعافي RTO" : "Measured RTO", readiness?.rto],
   ];
@@ -110,7 +111,7 @@ export function OperationalHealth({
       title={
         ar
           ? "التعافي والمتابعة التشغيلية"
-          : "Recovery and operational follow-up"
+          : "Recovery and Operational Follow-Up"
       }
     >
       <p>
@@ -163,8 +164,10 @@ export function OperationalHealth({
             <p>
               {ar ? "بدأت" : "Opened"}:{" "}
               <time dateTime={item.firstSeen}>
-                {new Date(item.firstSeen).toLocaleString(
+                {formatDateTime(
+                  new Date(item.firstSeen),
                   ar ? "ar-EG" : "en-GB",
+                  { dateStyle: "short", timeStyle: "medium" },
                 )}
               </time>
             </p>
@@ -183,7 +186,7 @@ export function OperationalHealth({
                   : "Follow-up acknowledged; the cause remains active."
                 : ar
                   ? "بانتظار الإقرار والمتابعة."
-                  : "Awaiting acknowledgement and follow-up."}
+                  : "Awaiting acknowledgment and follow-up."}
             </p>
             {!item.acknowledgedAt &&
               (actor?.permissions.includes("settings.manage") ||
@@ -212,7 +215,7 @@ export function OperationalHealth({
                 >
                   {ar
                     ? "أتولى متابعة هذه الحالة"
-                    : "Take responsibility for follow-up"}
+                    : "Take Responsibility for Follow-Up"}
                 </button>
               )}
           </section>

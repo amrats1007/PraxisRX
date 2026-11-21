@@ -17,7 +17,7 @@ async function statusFixture(page: Page, lang: "ar" | "en", width: number) {
   const queue = new Map<string, Result>();
   for (const [status, prefix, count] of [
     ["waiting", "Waiting", 6],
-    ["in_room", "In room", 2],
+    ["in_room", "In Room", 2],
     ["post_consultation", "Consulted", 3],
     ["cancelled", "Cancelled visit", 0],
   ] as const)

@@ -688,10 +688,16 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	format := r.URL.Query().Get("format")
+	// CSV stays machine-readable; every human-facing export joins date and time with the system separator.
+	stampLayout := "2006-01-02" + core.DateTimeSeparator + "15:04:05"
+	if format == "csv" {
+		stampLayout = "2006-01-02 15:04:05"
+	}
 	for _, row := range data {
 		for i, value := range row {
 			if stamp, e := time.Parse(time.RFC3339Nano, value); e == nil {
-				row[i] = stamp.In(zone).Format("2006-01-02 15:04:05")
+				row[i] = stamp.In(zone).Format(stampLayout)
 			}
 		}
 	}
@@ -699,7 +705,6 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("report_too_large_narrow_dates", 422))
 		return
 	}
-	format := r.URL.Query().Get("format")
 	var b []byte
 	var media string
 	if format == "csv" {

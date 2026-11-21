@@ -374,7 +374,7 @@ export function PreparationForm({
                   render((x) => x + 1);
                 }}
               >
-                {ar ? "استخدام السجل الحالي" : "Use current record"} ·{" "}
+                {ar ? "استخدام السجل الحالي" : "Use Current Record"} ·{" "}
                 {adopt.id}
               </button>
             )}
@@ -521,19 +521,19 @@ export function PreparationForm({
               <button
                 className={retryAction?.className}
                 aria-label={
-                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
+                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry Same Request"
                 }
                 data-tooltip={
-                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
+                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry Same Request"
                 }
                 aria-description={
-                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request"
+                  ar ? "إعادة المحاولة بنفس الطلب" : "Retry Same Request"
                 }
                 disabled={busy || !online || !applicationWritable}
                 onClick={() => void submit()}
               >
                 {retryAction?.label ||
-                  (ar ? "إعادة المحاولة بنفس الطلب" : "Retry same request")}
+                  (ar ? "إعادة المحاولة بنفس الطلب" : "Retry Same Request")}
               </button>
             )}
             {stale && (
@@ -545,7 +545,7 @@ export function PreparationForm({
                   <summary>
                     {ar
                       ? "البيانات الحالية للمراجعة"
-                      : "Current values for review"}
+                      : "Current Values for Review"}
                   </summary>
                   <pre>
                     {JSON.stringify(
@@ -573,7 +573,7 @@ export function PreparationForm({
                 >
                   {ar
                     ? "استخدام النسخة الحالية بعد المراجعة"
-                    : "Use reviewed current version"}
+                    : "Use Reviewed Current Version"}
                 </button>
               </div>
             )}
@@ -694,13 +694,13 @@ export function ExistingRecordRecovery({
           : "Identify the existing record for the previous operation. Check its exact identity and current outcome before using it; this does not resend the previous request."}
       </p>
       <label>
-        {ar ? "معرف السجل الموجود" : "Existing record ID"}
+        {ar ? "معرف السجل الموجود" : "Existing Record ID"}
         <input
           placeholder={fieldPlaceholder(
             ar ? "معرف السجل الموجود" : "Existing record ID",
             "text",
           )}
-          aria-label={ar ? "معرف السجل الموجود" : "Existing record ID"}
+          aria-label={ar ? "معرف السجل الموجود" : "Existing Record ID"}
           value={id}
           disabled={busy}
           onChange={(e) => {
@@ -713,7 +713,7 @@ export function ExistingRecordRecovery({
         disabled={busy || !id.trim() || !app.online}
         onClick={() => void check()}
       >
-        {ar ? "فحص السجل الموجود" : "Check existing record"}
+        {ar ? "فحص السجل الموجود" : "Check Existing Record"}
       </button>
       {checked && (
         <>
@@ -724,7 +724,7 @@ export function ExistingRecordRecovery({
           >
             {ar
               ? "استخدام السجل الموجود بعد الفحص"
-              : "Use checked existing record"}
+              : "Use Checked Existing Record"}
           </button>
         </>
       )}

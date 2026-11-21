@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import "./administration-design.css";
 
 const AdministrationDesignContext = createContext(false);
@@ -41,11 +42,36 @@ export function AdministrationEditorLayout({
   navigation,
   children,
   className = "",
-}: ContentProps & { navigation: ReactNode }) {
+  compact = false,
+}: ContentProps & { navigation: ReactNode; compact?: boolean }) {
   return (
-    <div className={`admin-editor-layout ${className}`}>
+    <div
+      className={`admin-editor-layout${compact ? " admin-editor-layout-compact" : ""} ${className}`}
+    >
       <div className="admin-editor-navigation">{navigation}</div>
       <div className="admin-editor-content">{children}</div>
+    </div>
+  );
+}
+
+export function AdministrationSelectionPrompt({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="admin-selection-prompt"
+      data-empty-state="compact"
+      role="status"
+    >
+      <Icon size={30} aria-hidden="true" />
+      <h3>{title}</h3>
+      <p>{children}</p>
     </div>
   );
 }

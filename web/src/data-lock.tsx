@@ -124,7 +124,7 @@ export function DataLockControl({
       <div className="data-lock-state callout" role="status">
         <span>{lock.error}</span>
         <button type="button" onClick={lock.reload}>
-          {ar ? "تحديث الحالة" : "Refresh state"}
+          {ar ? "تحديث الحالة" : "Refresh State"}
         </button>
       </div>
     );
@@ -139,7 +139,7 @@ export function DataLockControl({
       className="data-lock-state"
       data-closed={state.closed}
       role="group"
-      aria-label={scopeLabel || (ar ? "حالة البيانات" : "Data state")}
+      aria-label={scopeLabel || (ar ? "حالة البيانات" : "Data State")}
     >
       {scopeLabel && <span className="data-lock-label">{scopeLabel}</span>}
       {(state.closed ? state.canOpen : state.canClose) && (

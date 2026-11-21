@@ -16,7 +16,7 @@ func holidayErrorMessage(details any, lang int) string {
 		"receptionBooking": {"الحجز من الاستقبال", "create a reception booking"},
 		"attendance":       {"تسجيل حضور الحجز", "record booking attendance"},
 		"guardianRequest":  {"إرسال طلب حجز", "submit a booking request"},
-		"followupBooking":  {"حجز متابعة الطبيب", "book a doctor followup"},
+		"followupBooking":  {"حجز متابعة الطبيب", "book a doctor follow-up"},
 		"bookingApproval":  {"تأكيد طلب الحجز", "confirm a booking request"},
 		"reschedule":       {"نقل الحجز", "reschedule the booking"},
 	}

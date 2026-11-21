@@ -163,7 +163,7 @@ async function fixture(
 }
 async function open(page: Page) {
   await page
-    .getByRole("button", { name: "Compare measurements", exact: true })
+    .getByRole("button", { name: "Compare Measurements", exact: true })
     .click();
 }
 
@@ -323,7 +323,7 @@ for (const { lang, width, theme } of [
     });
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "مقارنة القياسات" : "Compare measurements",
+        name: lang === "ar" ? "مقارنة القياسات" : "Compare Measurements",
         exact: true,
       })
       .click();
@@ -336,7 +336,7 @@ for (const { lang, width, theme } of [
         name:
           lang === "ar"
             ? "وضع قياس الطول: واقف"
-            : "Height measurement position: Standing",
+            : "Height Posture: Standing",
         exact: true,
       }),
     ).toHaveCount(1);
@@ -345,7 +345,7 @@ for (const { lang, width, theme } of [
         name:
           lang === "ar"
             ? "وضع قياس الطول: مستلقي"
-            : "Height measurement position: Lying",
+            : "Height Posture: Recumbent",
         exact: true,
       }),
     ).toHaveCount(1);
@@ -388,7 +388,7 @@ for (const { lang, width, theme } of [
     await expect(chart.locator("circle title")).toHaveCount(0);
     await expect(
       page.getByLabel(
-        lang === "ar" ? "القياس المعروض" : "Measurement to display",
+        lang === "ar" ? "القياس المعروض" : "Measurement to Display",
         { exact: true },
       ),
     ).toHaveValue("height");
@@ -463,7 +463,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "مقارنة القياسات" : "Compare measurements",
+        name: lang === "ar" ? "مقارنة القياسات" : "Compare Measurements",
         exact: true,
       })
       .click();
@@ -554,7 +554,7 @@ test("partial page failure is explicit and retry resumes without refetching comp
   await expect(page.locator("tr[data-visit-id]")).toHaveCount(4);
   f.retry();
   await page
-    .getByRole("button", { name: "Retry history", exact: true })
+    .getByRole("button", { name: "Retry History", exact: true })
     .click();
   await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
     "aria-busy",
@@ -604,7 +604,7 @@ test("patient change closes immediately and read revocation clears comparison", 
   await page.evaluate(() => (window as any).revoke());
   await expect(page.locator(".measurement-comparison-panel")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Compare measurements", exact: true }),
+    page.getByRole("button", { name: "Compare Measurements", exact: true }),
   ).toHaveCount(0);
 });
 test("mobile dialog traps focus, closes with Escape and restores trigger focus", async ({
@@ -614,13 +614,13 @@ test("mobile dialog traps focus, closes with Escape and restores trigger focus",
   await fixture(page, { count: 3 });
   await open(page);
   const dialog = page.getByRole("dialog", {
-    name: "Measurement and vital sign comparison",
+    name: "Measurement and Vital Sign Comparison",
     exact: true,
   });
   await expect(dialog).toBeVisible();
   // The complete comparison is now ready when the dialog opens, so the
   // modal's initial-input focus lands on its measurement selector.
-  await expect(dialog.getByLabel("Measurement to display")).toBeFocused();
+  await expect(dialog.getByLabel("Measurement to Display")).toBeFocused();
   await dialog.locator(".modal-close").focus();
   await page.keyboard.press("Shift+Tab");
   await expect(dialog.locator("circle").last()).toBeFocused();
@@ -629,7 +629,7 @@ test("mobile dialog traps focus, closes with Escape and restores trigger focus",
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Compare measurements", exact: true }),
+    page.getByRole("button", { name: "Compare Measurements", exact: true }),
   ).toBeFocused();
 });
 test("switching visits for the same patient keeps the drawer open on the displayed visit page", async ({
@@ -686,7 +686,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "مقارنة القياسات" : "Compare measurements",
+        name: lang === "ar" ? "مقارنة القياسات" : "Compare Measurements",
         exact: true,
       })
       .click();
@@ -696,7 +696,7 @@ for (const lang of ["ar", "en"] as const)
     expect(path?.match(/[ML]/g)).toEqual(["M", "L", "L"]);
     await expect(page.locator('tr[data-visit-id="v2"]')).toContainText("—");
     await page
-      .getByLabel(lang === "ar" ? "وحدة القياس" : "Measurement unit", {
+      .getByLabel(lang === "ar" ? "وحدة القياس" : "Measurement Unit", {
         exact: true,
       })
       .selectOption("g");
@@ -714,9 +714,9 @@ test("unit selection isolates points and chart selection reveals the matching ta
     "false",
   );
   await expect(
-    page.getByLabel("Measurement unit", { exact: true }),
+    page.getByLabel("Measurement Unit", { exact: true }),
   ).toHaveValue("kg");
-  await page.getByLabel("Measurement unit", { exact: true }).selectOption("g");
+  await page.getByLabel("Measurement Unit", { exact: true }).selectOption("g");
   await expect(
     page.locator(".measurement-comparison-chart circle"),
   ).toHaveCount(1);
@@ -750,7 +750,7 @@ test("denied snapshots stay hidden across failed retry, reopening and responsive
   ).toBeVisible();
   f.reject(503);
   await page
-    .getByRole("button", { name: "Retry history", exact: true })
+    .getByRole("button", { name: "Retry History", exact: true })
     .click();
   await expect(
     page.getByText("Read retry unavailable", { exact: true }),
@@ -779,7 +779,7 @@ test("authorized recovery after a later-page denial reloads every cleared page",
   ).toBeVisible();
   f.reject(0);
   await page
-    .getByRole("button", { name: "Retry history", exact: true })
+    .getByRole("button", { name: "Retry History", exact: true })
     .click();
   await expect(page.locator(".measurement-comparison-content")).toHaveAttribute(
     "aria-busy",

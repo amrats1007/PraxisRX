@@ -227,11 +227,11 @@ test("patient access keeps clinical and financial actions disabled", async ({
   await expect(
     page
       .locator(".guardian-child-actions")
-      .getByRole("button", { name: /Medical records|Payments|Book|Documents/ }),
+      .getByRole("button", { name: /Medical Records|Payments|Book|Documents/ }),
   ).toHaveCount(0);
   await expect(page.locator(".guardian-shortcut")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Book an appointment", exact: true }),
+    page.getByRole("button", { name: "Book an Appointment", exact: true }),
   ).toHaveCount(0);
   expect(calls).toContain("/guardian/children");
   expect(
@@ -247,7 +247,7 @@ test("patient access keeps clinical and financial actions disabled", async ({
   await expect(
     page
       .locator(".guardian-children .guardian-child-actions")
-      .getByRole("button", { name: /Medical records|Finance|Book|Documents/ }),
+      .getByRole("button", { name: /Medical Records|Finance|Book|Documents/ }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", {
@@ -284,7 +284,7 @@ test("record access works without patient management and does not fetch document
   ).toBeVisible();
   await expect(
     page.getByRole("heading", {
-      name: "Export clinical timeline",
+      name: "Export Clinical Timeline",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -305,11 +305,11 @@ test("documents-only guardian can download and export without fetching medical-r
   await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
   await expect(
     page.getByRole("heading", {
-      name: "Export clinical timeline",
+      name: "Export Clinical Timeline",
       exact: true,
     }),
   ).toBeVisible();
-  const issued = page.getByRole("button", { name: /Download issued PDF/ });
+  const issued = page.getByRole("button", { name: /Download Issued PDF/ });
   await expect(issued).toBeVisible();
   const file = page.waitForEvent("download");
   await issued.click();
@@ -320,7 +320,7 @@ test("documents-only guardian can download and export without fetching medical-r
   await issuedDownload.saveAs(test.info().outputPath("issued-note.pdf"));
   await page.getByLabel("From", { exact: true }).fill("2026-10-01");
   await page.getByLabel("To", { exact: true }).fill("2026-10-31");
-  await page.getByLabel("File format", { exact: true }).selectOption("docx");
+  await page.getByLabel("File Format", { exact: true }).selectOption("docx");
   const timeline = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download", exact: true }).click();
   const timelineDownload = await timeline;
@@ -342,6 +342,6 @@ test("documents-only guardian can download and export without fetching medical-r
   await expect(
     page
       .locator(".sidebar nav")
-      .getByRole("button", { name: "Medical records", exact: true }),
+      .getByRole("button", { name: "Medical Records", exact: true }),
   ).toHaveCount(0);
 });

@@ -81,7 +81,7 @@ export function PatientBirthFields({
         className="patient-birth-choice"
         role="radiogroup"
         aria-label={
-          ar ? "إدخال السن أو تاريخ الميلاد" : "Enter age or date of birth"
+          ar ? "إدخال السن أو تاريخ الميلاد" : "Enter Age or Date of Birth"
         }
       >
         {(["age", "dob"] as const).map((value) => (
@@ -95,10 +95,10 @@ export function PatientBirthFields({
                 value === "dob"
                   ? ar
                     ? "استخدام تاريخ الميلاد"
-                    : "Use date of birth"
+                    : "Use Date of Birth"
                   : ar
                     ? "إدخال السن"
-                    : "Enter age"
+                    : "Enter Age"
               }
               onChange={() =>
                 onChange(
@@ -187,7 +187,7 @@ export function PatientBirthFields({
           >
             {ar
               ? "يُحسب تاريخ ميلاد تقريبي من السن المُدخل."
-              : "An estimated birth date is calculated from the entered age."}
+              : "An estimated date of birth is calculated from the entered age."}
           </small>
         </div>
       )}

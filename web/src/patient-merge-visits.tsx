@@ -37,7 +37,7 @@ export function MergeLinkedVisits({
       <summary className="merge-section-heading">
         <div>
           <h2 id="merge-linked-visits-title">
-            {ar ? "الزيارات المرتبطة بالملفين" : "Visits linked to both files"}
+            {ar ? "الزيارات المرتبطة بالملفين" : "Visits Linked to Both Files"}
           </h2>
           <p>
             {ar
@@ -65,7 +65,7 @@ export function MergeLinkedVisits({
           {active && (
             <More
               resource={visits}
-              label={ar ? "تحميل زيارات أخرى" : "Load more visits"}
+              label={ar ? "تحميل زيارات أخرى" : "Load More Visits"}
             />
           )}
         </>
@@ -90,10 +90,10 @@ function MergeVisitList({ rows }: { rows: Row[] }) {
             side === "source"
               ? ar
                 ? "زيارات الملف المصدر"
-                : "Source file visits"
+                : "Source File Visits"
               : ar
                 ? "زيارات الملف المرجعي"
-                : "Reference file visits"
+                : "Reference File Visits"
           }
         >
           <div className="merge-visit-column-items">

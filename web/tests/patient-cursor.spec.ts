@@ -50,11 +50,11 @@ for (const lang of ["ar", "en"] as const) {
     await page.reload();
     const pagination = page.locator(".patient-directory-pagination");
     const next = pagination.getByRole("button", {
-      name: lang === "ar" ? "الصفحة التالية" : "Next page",
+      name: lang === "ar" ? "الصفحة التالية" : "Next Page",
       exact: true,
     });
     const previous = pagination.getByRole("button", {
-      name: lang === "ar" ? "الصفحة السابقة" : "Previous page",
+      name: lang === "ar" ? "الصفحة السابقة" : "Previous Page",
       exact: true,
     });
     await expect(
@@ -74,7 +74,7 @@ for (const lang of ["ar", "en"] as const) {
     const search = page.getByPlaceholder(
       lang === "ar"
         ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-        : "Patient name, patient number, phone or address",
+        : "Patient Name, file number, phone or address",
     );
     await search.fill("unique");
     await expect(

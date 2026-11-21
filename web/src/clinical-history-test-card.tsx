@@ -65,16 +65,16 @@ export function ClinicalHistoryTestGroups({
   const requestedTitle = expandOrderResults
     ? ar
       ? "نتائج الفحوصات المطلوبة"
-      : "Requested test results"
+      : "Requested Test Results"
     : ar
       ? "الفحوصات المطلوبة"
-      : "Requested tests";
+      : "Requested Tests";
   const externalTitle = ar
     ? "نتائج الفحوصات الخارجية"
-    : "External test results";
+    : "External Test Results";
   const previousResultsTitle = ar
     ? "نتائج الفحوصات المطلوبة"
-    : "Requested test results";
+    : "Requested Test Results";
   return (
     <div className="clinical-history-test-groups">
       {previousVisitResults && (
@@ -116,7 +116,7 @@ export function ClinicalHistoryTestGroups({
             ...ordersResource,
             hasMore: paginate && ordersResource.hasMore,
           }}
-          moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
+          moreLabel={ar ? "تحميل بقية الفحوصات" : "Load Remaining Tests"}
         >
           {orders.map((order) =>
             expandOrderResults ? (
@@ -163,7 +163,7 @@ export function ClinicalHistoryTestGroups({
             ...externalResource,
             hasMore: paginate && externalResource.hasMore,
           }}
-          moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
+          moreLabel={ar ? "تحميل بقية السجلات" : "Load Remaining Records"}
         >
           {externalResults
             ? (externalResults.data || []).map((result) => (
@@ -271,7 +271,7 @@ function ClinicalHistoryTestResult({
           {attachments.retainedFileCount > 0 && (
             <section
               className="clinical-saved-test-attachments"
-              aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+              aria-label={ar ? "مرفقات الفحص" : "Test Attachments"}
             >
               <strong>{ar ? "المرفقات" : "Attachments"}</strong>
               <div className="clinical-saved-test-attachment-content">

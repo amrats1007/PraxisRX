@@ -17,9 +17,17 @@ export const emptyMessages = {
     "لا توجد حسابات تطابق البحث والتصفية.",
     "No accounts match the search and filters.",
   ],
+  visitTypes: [
+    "أضف أول نوع زيارة لتحديد مدته وأسعاره.",
+    "Add your first visit type to set its duration and fees.",
+  ],
+  visitTypeSearch: [
+    "لا توجد أنواع مطابقة للبحث والتصفية.",
+    "No visit types match the search and filters.",
+  ],
   printLayouts: [
     "لم تُضف قوالب طباعة بعد.",
-    "No print layouts have been added yet.",
+    "No print templates have been added yet.",
   ],
   paymentAllocations: [
     "لم تُوزّع هذه الدفعة على رسوم بعد.",

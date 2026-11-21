@@ -72,16 +72,16 @@ export function Reports({ view }: { view?: ReportView }) {
       ? ([
           ["visits", text("الزيارات", "Visits")],
           ["appointments", text("المواعيد", "Appointments")],
-          ["no-shows", text("عدم الحضور", "No shows")],
-          ["patient-volume", text("حجم المرضى", "Patient volume")],
-          ["daily-visits", text("حركة الزيارات اليومية", "Daily visits")],
+          ["no-shows", text("عدم الحضور", "No-Shows")],
+          ["patient-volume", text("حجم المرضى", "Patient Volume")],
+          ["daily-visits", text("حركة الزيارات اليومية", "Daily Visits")],
         ] as [string, string][])
       : []),
     ...(show("queue")
       ? ([
           [
             "queue",
-            text("الانتظار واستخدام الغرفة", "Queue and room occupancy"),
+            text("الانتظار واستخدام الغرفة", "Queue and Room Occupancy"),
           ],
         ] as [string, string][])
       : []),
@@ -90,7 +90,7 @@ export function Reports({ view }: { view?: ReportView }) {
           ["diagnoses", text("التشخيصات", "Diagnoses")],
           [
             "workload",
-            text("النشاط السريري حسب المستخدم", "Clinical activity by staff"),
+            text("النشاط السريري حسب المستخدم", "Clinical Activity by Staff"),
           ],
           ["vaccinations", text("التطعيمات", "Vaccinations")],
         ] as [string, string][])
@@ -189,11 +189,11 @@ export function Reports({ view }: { view?: ReportView }) {
     >
       <section
         className="report-period"
-        aria-label={text("فترة التقرير", "Report period")}
+        aria-label={text("فترة التقرير", "Report Period")}
       >
         <div
           className="report-presets"
-          aria-label={text("فترات جاهزة", "Quick periods")}
+          aria-label={text("فترات جاهزة", "Quick Periods")}
         >
           {reportPresets.map(([key, arabic, english]) => {
             return (
@@ -249,7 +249,7 @@ export function Reports({ view }: { view?: ReportView }) {
             disabled={!!error || (!dirty && !!data)}
           >
             <CalendarDays size={17} aria-hidden="true" />
-            {text("عرض النتائج", "Apply period")}
+            {text("عرض النتائج", "Apply Period")}
           </button>
         </form>
         {error ? (
@@ -326,7 +326,7 @@ export function Reports({ view }: { view?: ReportView }) {
                   />
                   <ReportMetric
                     id="patients"
-                    label={text("المرضى الحاضرون", "Attending patients")}
+                    label={text("المرضى الحاضرون", "Attending Patients")}
                     value={number(data?.patientVolume)}
                     help={text(
                       "كل مريض مرة واحدة خلال الفترة",
@@ -350,7 +350,7 @@ export function Reports({ view }: { view?: ReportView }) {
                     id="noShows"
                     label={text(
                       "حجوزات بحالة عدم الحضور",
-                      "Bookings marked no-show",
+                      "Bookings Marked No-Show",
                     )}
                     value={number(data?.noShows)}
                     help={
@@ -364,7 +364,7 @@ export function Reports({ view }: { view?: ReportView }) {
                   />
                   <ReportMetric
                     id="noShowRate"
-                    label={text("نسبة عدم الحضور", "No-show rate")}
+                    label={text("نسبة عدم الحضور", "No-Show Rate")}
                     value={rate}
                     help={
                       text(
@@ -382,22 +382,22 @@ export function Reports({ view }: { view?: ReportView }) {
                   />
                   <ReportMetric
                     id="newPatients"
-                    label={text("مرضى جدد مسجلون", "New patient registrations")}
+                    label={text("مرضى جدد مسجلون", "New Patient Registrations")}
                     value={number(data?.patientsRegistered)}
                   />
                 </div>
                 <ReportSection
-                  title={text("حركة الزيارات اليومية", "Daily visit activity")}
+                  title={text("حركة الزيارات اليومية", "Daily Visit Activity")}
                 >
                   <ReportDailyChart rows={list(data?.visitsByDay)} ar={ar} />
                   <details className="report-daily-details">
                     <summary>
-                      {text("عرض التفاصيل اليومية", "Show daily details")}
+                      {text("عرض التفاصيل اليومية", "Show Daily Details")}
                     </summary>
                     <ReportTable
                       title={text(
                         "تفاصيل الزيارات اليومية",
-                        "Daily visit details",
+                        "Daily Visit Details",
                       )}
                       rows={list(data?.visitsByDay)}
                       ar={ar}
@@ -412,7 +412,7 @@ export function Reports({ view }: { view?: ReportView }) {
                         },
                         {
                           key: "visits",
-                          title: text("عدد الزيارات", "Visit count"),
+                          title: text("عدد الزيارات", "Visit Count"),
                           numeric: true,
                         },
                       ]}
@@ -421,7 +421,7 @@ export function Reports({ view }: { view?: ReportView }) {
                 </ReportSection>
                 <div className="report-breakdowns">
                   <ReportSection
-                    title={text("حالات الزيارات", "Visit statuses")}
+                    title={text("حالات الزيارات", "Visit Statuses")}
                   >
                     <ReportBars
                       rows={list(data?.visitsByStatus)}
@@ -431,7 +431,7 @@ export function Reports({ view }: { view?: ReportView }) {
                       }
                     />
                   </ReportSection>
-                  <ReportSection title={text("أنواع الزيارات", "Visit types")}>
+                  <ReportSection title={text("أنواع الزيارات", "Visit Types")}>
                     <ReportBars
                       rows={list(data?.visitsByType)}
                       ar={ar}
@@ -442,7 +442,7 @@ export function Reports({ view }: { view?: ReportView }) {
                     />
                   </ReportSection>
                   <ReportSection
-                    title={text("حالات المواعيد", "Appointment statuses")}
+                    title={text("حالات المواعيد", "Appointment Statuses")}
                   >
                     <ReportBars
                       rows={list(data?.appointmentsByStatus)}
@@ -460,17 +460,17 @@ export function Reports({ view }: { view?: ReportView }) {
                 <div className="report-metrics">
                   <ReportMetric
                     id="enteredCount"
-                    label={text("مرات دخول الغرفة", "Room entries")}
+                    label={text("مرات دخول الغرفة", "Room Entries")}
                     value={number(queue.enteredCount)}
                   />
                   <ReportMetric
                     id="completedCount"
-                    label={text("مرات خروج الغرفة", "Room exits")}
+                    label={text("مرات خروج الغرفة", "Room Exits")}
                     value={number(queue.completedCount)}
                   />
                   <ReportMetric
                     id="averageWaitMinutes"
-                    label={text("متوسط الانتظار", "Average wait")}
+                    label={text("متوسط الانتظار", "Average Wait")}
                     value={waitingMetric("averageWaitMinutes")}
                     unit={text("دقيقة", "min")}
                     help={provenance("queue.averageWaitMinutes")}
@@ -495,13 +495,13 @@ export function Reports({ view }: { view?: ReportView }) {
                   />
                   <ReportMetric
                     id="roomMinutes"
-                    label={text("استخدام الغرفة", "Room occupancy")}
+                    label={text("استخدام الغرفة", "Room Occupancy")}
                     value={number(queue.roomMinutes ?? data?.roomMinutes, 1)}
                     unit={text("دقيقة", "min")}
                   />
                   <ReportMetric
                     id="waitingCount"
-                    label={text("ما زالوا ينتظرون", "Still waiting")}
+                    label={text("ما زالوا ينتظرون", "Still Waiting")}
                     value={number(queue.waitingCount)}
                     help={text(
                       "من الزيارات المسجلة خلال الفترة",
@@ -512,7 +512,7 @@ export function Reports({ view }: { view?: ReportView }) {
                 <ReportSection
                   title={text(
                     "الانتظار واستخدام الغرفة",
-                    "Queue and room occupancy",
+                    "Queue and Room Occupancy",
                   )}
                   description={text(
                     "يُحسب الانتظار من تسجيل الحضور إلى أول دخول للغرفة. إعادة الدخول تزيد عدد جلسات الغرفة دون تكرار عينة الانتظار.",
@@ -522,7 +522,7 @@ export function Reports({ view }: { view?: ReportView }) {
                   <dl className="report-facts">
                     <div>
                       <dt>
-                        {text("عينات الانتظار الأول", "First-wait samples")}
+                        {text("عينات الانتظار الأول", "First-Wait Samples")}
                       </dt>
                       <dd>{number(queue.waitSampleCount)}</dd>
                     </div>
@@ -530,14 +530,14 @@ export function Reports({ view }: { view?: ReportView }) {
                       <dt>
                         {text(
                           "إجمالي دقائق الانتظار الأول",
-                          "Total first-wait minutes",
+                          "Total First-Wait Minutes",
                         )}
                       </dt>
                       <dd>{number(queue.waitMinutes, 1)}</dd>
                     </div>
                     <div>
                       <dt>
-                        {text("عينات زمنية غير صالحة", "Invalid wait samples")}
+                        {text("عينات زمنية غير صالحة", "Invalid Wait Samples")}
                       </dt>
                       <dd>{number(queue.invalidIntervals)}</dd>
                     </div>
@@ -552,13 +552,13 @@ export function Reports({ view }: { view?: ReportView }) {
                     id="activeStaff"
                     label={text(
                       "مستخدمون لهم نشاط سريري",
-                      "Staff with clinical activity",
+                      "Staff with Clinical Activity",
                     )}
                     value={number(staff.length)}
                   />
                   <ReportMetric
                     id="savedRecords"
-                    label={text("السجلات والتعديلات", "Records and revisions")}
+                    label={text("السجلات والتعديلات", "Records and Revisions")}
                     value={number(
                       staff.reduce(
                         (sum, row) => sum + (Number(row.savedRecords) || 0),
@@ -570,7 +570,7 @@ export function Reports({ view }: { view?: ReportView }) {
                     id="clinicAdministrations"
                     label={text(
                       "تطعيمات مسجلة بالعيادة",
-                      "Clinic vaccinations",
+                      "Clinic Vaccinations",
                     )}
                     value={number(vaccines.clinicAdministrations)}
                   />
@@ -578,7 +578,7 @@ export function Reports({ view }: { view?: ReportView }) {
                     id="historyEntries"
                     label={text(
                       "سجلات تاريخ التطعيم",
-                      "Vaccination history entries",
+                      "Vaccination History Entries",
                     )}
                     value={number(vaccines.historyEntries)}
                     help={
@@ -592,7 +592,7 @@ export function Reports({ view }: { view?: ReportView }) {
                   />
                 </div>
                 <ReportTable
-                  title={text("التشخيصات المسجلة", "Saved diagnoses")}
+                  title={text("التشخيصات المسجلة", "Saved Diagnoses")}
                   rows={list(data?.diagnoses)}
                   ar={ar}
                   defaultSort="count"
@@ -613,7 +613,7 @@ export function Reports({ view }: { view?: ReportView }) {
                     },
                     {
                       key: "count",
-                      title: text("عدد الزيارات", "Visit count"),
+                      title: text("عدد الزيارات", "Visit Count"),
                       numeric: true,
                     },
                   ]}
@@ -621,7 +621,7 @@ export function Reports({ view }: { view?: ReportView }) {
                 <ReportTable
                   title={text(
                     "النشاط السريري حسب المستخدم",
-                    "Clinical activity by staff",
+                    "Clinical Activity by Staff",
                   )}
                   rows={staff}
                   ar={ar}
@@ -629,16 +629,16 @@ export function Reports({ view }: { view?: ReportView }) {
                   columns={[
                     {
                       key: "actorName",
-                      title: text("المستخدم", "Staff member"),
+                      title: text("المستخدم", "Staff Member"),
                     },
                     {
                       key: "finishedVisits",
-                      title: text("كشوف منتهية", "Finished consultations"),
+                      title: text("كشوف منتهية", "Finished Consultations"),
                       numeric: true,
                     },
                     {
                       key: "savedRecords",
-                      title: text("سجلات وتعديلات", "Records and revisions"),
+                      title: text("سجلات وتعديلات", "Records and Revisions"),
                       numeric: true,
                     },
                   ]}
@@ -646,7 +646,7 @@ export function Reports({ view }: { view?: ReportView }) {
                 <ReportTable
                   title={text(
                     "التطعيمات المنفذة في العيادة",
-                    "Clinic vaccinations",
+                    "Clinic Vaccinations",
                   )}
                   rows={list(vaccines.byProduct)}
                   ar={ar}
@@ -673,14 +673,14 @@ export function Reports({ view }: { view?: ReportView }) {
                     },
                     {
                       key: "doseAmount",
-                      title: text("مقدار الجرعة", "Dose amount"),
+                      title: text("مقدار الجرعة", "Dose Amount"),
                       numeric: true,
                       searchValue: dose,
                       render: (row: Row) => <bdi>{dose(row)}</bdi>,
                     },
                     {
                       key: "units",
-                      title: text("الكمية المسجلة", "Recorded quantity"),
+                      title: text("الكمية المسجلة", "Recorded Quantity"),
                       render: (row: Row) =>
                         row.units == null ? (
                           "—"
@@ -703,7 +703,7 @@ export function Reports({ view }: { view?: ReportView }) {
         )}
       </State>
       <ReportSection
-        title={text("تصدير التقرير", "Export report")}
+        title={text("تصدير التقرير", "Export Report")}
         description={text(
           "يشمل التصدير كل بيانات الفترة المعروضة؛ البحث والترتيب داخل الجداول لا يغيّران نطاق الملف.",
           "Exports include all data in the displayed period. Table search and sorting do not change the file scope.",
@@ -726,7 +726,7 @@ export function Reports({ view }: { view?: ReportView }) {
             </select>
           </label>
           <label className="field">
-            <span>{text("صيغة الملف", "File format")}</span>
+            <span>{text("صيغة الملف", "File Format")}</span>
             <select
               name="format"
               value={format}

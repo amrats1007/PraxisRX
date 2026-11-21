@@ -65,7 +65,7 @@ for (const lang of ["ar", "en"] as const) {
     for (const control of await f.saved.locator("input,select,textarea").all())
       await expect(control).toBeDisabled();
     await expect(
-      f.saved.getByRole("button", { name: "Add row", exact: true }),
+      f.saved.getByRole("button", { name: "Add Row", exact: true }),
     ).toBeDisabled();
     await f.saved
       .locator("form")
@@ -81,7 +81,7 @@ for (const lang of ["ar", "en"] as const) {
       .fill("Updated saved name");
     await f.saved.getByLabel("Choice", { exact: true }).selectOption("two");
     await expect(
-      f.saved.getByRole("button", { name: "Add row", exact: true }),
+      f.saved.getByRole("button", { name: "Add Row", exact: true }),
     ).toBeEnabled();
     await expect(
       page

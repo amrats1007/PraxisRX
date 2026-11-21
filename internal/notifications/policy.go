@@ -241,7 +241,7 @@ func Evaluate(p Policy, action string, user Recipient, own bool, now time.Time) 
 }
 
 func ruleExplanation(r Rule) (string, string) {
-	ar, en := "جميع الأحداث", "All events"
+	ar, en := "جميع الأحداث", "All Events"
 	if r.Scope == "event" {
 		label := EventFor(r.Target)
 		ar, en = label.TitleAr, label.TitleEn
@@ -262,9 +262,9 @@ func ruleExplanation(r Rule) (string, string) {
 			recipientAr, recipientEn = label[0], label[1]
 		}
 	case "accessRole":
-		recipientAr, recipientEn = "دور الوصول المعين", "Assigned access role"
+		recipientAr, recipientEn = "دور الوصول المعين", "Assigned Access Role"
 	case "account":
-		recipientAr, recipientEn = "الحساب المحدد", "Selected account"
+		recipientAr, recipientEn = "الحساب المحدد", "Selected Account"
 	}
 	return "قاعدة " + ar + " / " + recipientAr + "؛ إذا كان الحساب مخولاً للاطلاع على الحدث", "Rule: " + en + " / " + recipientEn + "; if this account is entitled to see the event"
 }

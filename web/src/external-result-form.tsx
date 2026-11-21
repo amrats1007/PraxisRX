@@ -117,7 +117,7 @@ export function ExternalResultForm({
         (result
           ? ar
             ? "حفظ التصحيح"
-            : "Save correction"
+            : "Save Correction"
           : ar
             ? "حفظ"
             : "Save")
@@ -176,7 +176,7 @@ export function ExternalResultForm({
     >
       <Field
         name="name"
-        label={ar ? "اسم الفحص" : "Test name"}
+        label={ar ? "اسم الفحص" : "Test Name"}
         dir="auto"
         required
       />
@@ -194,12 +194,12 @@ export function ExternalResultForm({
       />
       <Field
         name="testDate"
-        label={ar ? "تاريخ الفحص" : "Test date"}
+        label={ar ? "تاريخ الفحص" : "Test Date"}
         type="date"
       />
       <Field
         name="source"
-        label={ar ? "مصدر النتيجة" : "Result source"}
+        label={ar ? "مصدر النتيجة" : "Result Source"}
         dir="auto"
       />
       <Field name="provider" label={ar ? "جهة الفحص" : "Provider"} dir="auto" />
@@ -212,7 +212,7 @@ export function ExternalResultForm({
       {result && (
         <Field
           name="reason"
-          label={ar ? "سبب التصحيح" : "Correction reason"}
+          label={ar ? "سبب التصحيح" : "Correction Reason"}
           dir="auto"
         />
       )}
@@ -345,7 +345,7 @@ export function ExternalResultCard({
           meta={[x.testDate, x.source, x.provider].filter(Boolean).join(" · ")}
         >
           <p>
-            {ar ? "هوية المصدر الأصلية" : "Original source identity"}:{" "}
+            {ar ? "هوية المصدر الأصلية" : "Original Source Identity"}:{" "}
             {receptionPatientReference(x)} {x.sourceId && " · " + x.sourceId}
           </p>
           {!!resultText.trim() && (
@@ -374,7 +374,7 @@ export function ExternalResultCard({
                 >
                   {ar
                     ? "عرض / تنزيل المستند الأصلي"
-                    : "View / download original document"}{" "}
+                    : "View / Download Original Document"}{" "}
                   · {file}
                 </button>
               ))}
@@ -383,7 +383,7 @@ export function ExternalResultCard({
                   aria-expanded={correct || correctionRecovery}
                   onClick={() => setCorrect((v) => !v)}
                 >
-                  {ar ? "تصحيح النتيجة" : "Correct external result"}
+                  {ar ? "تصحيح النتيجة" : "Correct External Result"}
                 </button>
               )}
             </div>
@@ -477,7 +477,7 @@ export function ExternalResultDetailsCard({
             </bdi>
           </span>
           <span>
-            {ar ? "تاريخ الفحص: " : "Test date: "}
+            {ar ? "تاريخ الفحص: " : "Test Date: "}
             <bdi dir="ltr">
               {result.testDate ? fileDate(result.testDate, lang) : "—"}
             </bdi>
@@ -487,7 +487,7 @@ export function ExternalResultDetailsCard({
             <bdi dir="auto">{result.provider || "—"}</bdi>
           </span>
           <span>
-            {ar ? "مصدر النتيجة: " : "Result source: "}
+            {ar ? "مصدر النتيجة: " : "Result Source: "}
             <bdi dir="auto">{result.source || "—"}</bdi>
           </span>
         </span>
@@ -636,7 +636,7 @@ export function ResultUpload({
       }
       type="submit"
     >
-      {saveLabel || (ar ? "رفع المستند" : "Upload result document")}
+      {saveLabel || (ar ? "رفع المستند" : "Upload Result Document")}
     </ActionButton>
   );
   if (
@@ -740,14 +740,14 @@ export function ResultUpload({
               </p>
               <label className="result-upload-file-control">
                 <span>
-                  {ar ? "اختيار ملف" : "Choose file"}
+                  {ar ? "اختيار ملف" : "Choose File"}
                   <RequiredMark required={!initialFile} />
                 </span>
                 <input
                   name="file"
                   type="file"
                   required={!initialFile}
-                  aria-label={ar ? "ملف النتيجة" : "Result document"}
+                  aria-label={ar ? "ملف النتيجة" : "Result Document"}
                   onChange={(event) =>
                     setSelectedFileName(
                       event.currentTarget.files?.[0]?.name ||
@@ -767,7 +767,7 @@ export function ResultUpload({
             <Field
               name="file"
               type="file"
-              label={ar ? "ملف النتيجة" : "Result document"}
+              label={ar ? "ملف النتيجة" : "Result Document"}
               required={!initialFile}
             />
           )}
@@ -777,14 +777,14 @@ export function ResultUpload({
                 <summary>
                   {ar
                     ? "إضافة سبب لتصحيح المستند"
-                    : "Add a document correction reason"}
+                    : "Add a Document Correction Reason"}
                 </summary>
                 <Field
                   name="reason"
                   label={
                     ar
                       ? "سبب إضافة أو تصحيح المستند"
-                      : "Additional/revised document reason"
+                      : "Additional/Revised Document Reason"
                   }
                 />
               </details>
@@ -794,7 +794,7 @@ export function ResultUpload({
                 label={
                   ar
                     ? "سبب إضافة أو تصحيح المستند"
-                    : "Additional/revised document reason"
+                    : "Additional/Revised Document Reason"
                 }
               />
             ))}
@@ -819,7 +819,7 @@ export function ResultUpload({
           }
           onClick={() => void submit()}
         >
-          {ar ? "إعادة رفع نفس المستند" : "Retry same upload"}
+          {ar ? "إعادة رفع نفس المستند" : "Retry Same Upload"}
         </button>
       )}
       {inlineError && <p role="alert">{inlineError}</p>}

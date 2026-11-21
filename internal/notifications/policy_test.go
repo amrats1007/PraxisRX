@@ -88,7 +88,7 @@ func TestProjectionLabelsAreNotEditableSources(t *testing.T) {
 	p.Defaults.Sound = true
 	p.Rules = []Rule{{ID: "opaque-rule-id", Scope: "event", Target: "record.restrict", Recipient: "account", RecipientID: "opaque-account-id", Bell: boolp(false)}}
 	r := Evaluate(p, "record.restrict", Recipient{ID: "opaque-account-id", Portal: "guardian"}, false, time.Now())
-	if strings.Contains(r.ReasonEn, "opaque") || strings.Contains(r.ReasonAr, "opaque") || !strings.Contains(r.ReasonEn, "Record visibility updated") {
+	if strings.Contains(r.ReasonEn, "opaque") || strings.Contains(r.ReasonAr, "opaque") || !strings.Contains(r.ReasonEn, "Record Visibility Updated") {
 		t.Fatal("rule explanation must use safe human-readable labels", r)
 	}
 }

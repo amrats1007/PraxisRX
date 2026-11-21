@@ -45,7 +45,7 @@ export function TreatmentPlan({
     key = `${patientId}|${visitId || "history"}|treatment_plan|${current?.id || "new"}`;
   return (
     <Card
-      title={showTitle ? (ar ? "خطة العلاج" : "Treatment plan") : undefined}
+      title={showTitle ? (ar ? "خطة العلاج" : "Treatment Plan") : undefined}
       className="clinical-treatment-plan"
     >
       <State resource={records}>
@@ -91,7 +91,7 @@ export function TreatmentPlan({
           >
             <Field
               name="instructions"
-              label={ar ? "خطة العلاج" : "Treatment plan"}
+              label={ar ? "خطة العلاج" : "Treatment Plan"}
               type="textarea"
               required
               defaultValue={body.instructions || ""}

@@ -188,16 +188,16 @@ export function ClinicalFollowupSummary({
                 {ar
                   ? "نتيجة فحص مطلوب"
                   : orderedResults === 1
-                    ? "Ordered test result"
-                    : "Ordered test results"}
+                    ? "Ordered Test Result"
+                    : "Ordered Test Results"}
               </ReceptionPill>
               <ReceptionPill tone="blue">
                 <bdi dir="ltr">{externalResults}</bdi>{" "}
                 {ar
                   ? "نتيجة فحص خارجي"
                   : externalResults === 1
-                    ? "External test result"
-                    : "External test results"}
+                    ? "External Test Result"
+                    : "External Test Results"}
               </ReceptionPill>
             </span>
           </State>
@@ -256,7 +256,7 @@ export function ClinicalFollowupSummary({
               title={
                 ar
                   ? "آخر تطعيم مسجل للمريض"
-                  : "Latest recorded vaccination for this patient"
+                  : "Latest Recorded Vaccination for This Patient"
               }
               detailsDialog={{
                 titleIcon: <Syringe size={22} aria-hidden="true" />,
@@ -272,28 +272,28 @@ export function ClinicalFollowupSummary({
                         value: latestValues.name,
                       },
                       {
-                        label: ar ? "الجرعة / المرحلة" : "Dose / stage",
+                        label: ar ? "الجرعة / المرحلة" : "Dose / Stage",
                         value: latestValues.dose,
                       },
                       {
-                        label: ar ? "العمر المستهدف" : "Target age",
+                        label: ar ? "العمر المستهدف" : "Target Age",
                         value: latestValues.age,
                       },
                       {
-                        label: ar ? "التاريخ المستهدف" : "Target date",
+                        label: ar ? "التاريخ المستهدف" : "Target Date",
                         value: latestValues.date,
                         date: true,
                       },
                       {
-                        label: ar ? "مقدار الجرعة" : "Dose amount",
+                        label: ar ? "مقدار الجرعة" : "Dose Amount",
                         value: latestValues.amount,
                       },
                       {
-                        label: ar ? "مكان الجرعة" : "Dose site",
+                        label: ar ? "مكان الجرعة" : "Dose Site",
                         value: latestValues.site,
                       },
                       {
-                        label: ar ? "ملاحظات الجرعة" : "Dose notes",
+                        label: ar ? "ملاحظات الجرعة" : "Dose Notes",
                         value: latestValues.notes,
                       },
                     ]}

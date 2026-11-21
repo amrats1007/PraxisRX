@@ -177,7 +177,7 @@ function WaitConfiguredProfile($before,$expected,$otherCategory,$needsLease,$all
  $deadline=[DateTime]::UtcNow.AddSeconds(12)
  # Restoring DHCP can include its retry cycle followed by NLA identification.
  # Apply keeps its shorter window; neither path can accept an unverified state.
- if($request.Action -eq 'restore'){$deadline=[DateTime]::UtcNow.AddSeconds(90)}
+ if($request.Action -eq 'restore'){$deadline=[DateTime]::UtcNow.AddSeconds(180)}
  do{
   $state=Snapshot (Adapter $before.AdapterGUID)
   if([DateTime]::UtcNow -ge $deadline){throw 'Original network profile or configuration restoration could not be verified; DHCP lease or network identification may still be pending'}

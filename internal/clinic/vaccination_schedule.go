@@ -49,10 +49,10 @@ func normalizeScheduleConfirmation(kind string, body, previous map[string]any, c
 	}
 	fields := []config.ExaminationField{
 		{ID: "vaccineName", NameAr: "التطعيم", NameEn: "Vaccine", Type: "text", Required: true, Enabled: true},
-		{ID: "doseLabel", NameAr: "الجرعة / المرحلة", NameEn: "Dose / stage", Type: "text", Required: true, Enabled: true},
-		{ID: "administrationLocation", NameAr: "مكان أخذ التطعيم", NameEn: "Vaccination location", Type: "select", Required: true, Enabled: true, Options: []config.ExaminationOption{
-			{ID: "outside", NameAr: "تم أخذ التطعيم خارج العيادة", NameEn: "Taken outside the clinic"},
-			{ID: "clinic", NameAr: "بالعيادة", NameEn: "In clinic"},
+		{ID: "doseLabel", NameAr: "الجرعة / المرحلة", NameEn: "Dose / Stage", Type: "text", Required: true, Enabled: true},
+		{ID: "administrationLocation", NameAr: "مكان أخذ التطعيم", NameEn: "Vaccination Location", Type: "select", Required: true, Enabled: true, Options: []config.ExaminationOption{
+			{ID: "outside", NameAr: "تم أخذ التطعيم خارج العيادة", NameEn: "Taken Outside the Clinic"},
+			{ID: "clinic", NameAr: "بالعيادة", NameEn: "In Clinic"},
 		}},
 	}
 	answers := map[string]any{"vaccineName": textField(snapshot, "nameAr"), "doseLabel": textField(snapshot, "doseAr"), "administrationLocation": location}
@@ -62,9 +62,9 @@ func normalizeScheduleConfirmation(kind string, body, previous map[string]any, c
 			return nil, core.E("vaccination_product_lot_required", 400)
 		}
 		fields = append(fields,
-			config.ExaminationField{ID: "vaccineType", NameAr: "نوع التطعيم / الاسم التجاري", NameEn: "Vaccine type / trade name", Type: "text", Required: true, Enabled: true},
-			config.ExaminationField{ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot number", Type: "text", Required: true, Enabled: true},
-			config.ExaminationField{ID: "administeredDate", NameAr: "تاريخ الإعطاء", NameEn: "Administration date", Type: "date", Enabled: true},
+			config.ExaminationField{ID: "vaccineType", NameAr: "نوع التطعيم / الاسم التجاري", NameEn: "Vaccine Type / Trade Name", Type: "text", Required: true, Enabled: true},
+			config.ExaminationField{ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot Number", Type: "text", Required: true, Enabled: true},
+			config.ExaminationField{ID: "administeredDate", NameAr: "تاريخ الإعطاء", NameEn: "Administration Date", Type: "date", Enabled: true},
 			config.ExaminationField{ID: "notes", NameAr: "ملاحظات", NameEn: "Notes", Type: "textarea", Enabled: true})
 		answers["vaccineType"], answers["lotNumber"] = product, lot
 		if notes != "" {
@@ -73,8 +73,8 @@ func normalizeScheduleConfirmation(kind string, body, previous map[string]any, c
 	}
 	if amount := snapshot["doseAmount"]; amount != nil {
 		fields = append(fields,
-			config.ExaminationField{ID: "doseAmount", NameAr: "مقدار الجرعة", NameEn: "Dose amount", Type: "number", Enabled: true},
-			config.ExaminationField{ID: "doseUnit", NameAr: "وحدة الجرعة", NameEn: "Dose unit", Type: "text", Enabled: true})
+			config.ExaminationField{ID: "doseAmount", NameAr: "مقدار الجرعة", NameEn: "Dose Amount", Type: "number", Enabled: true},
+			config.ExaminationField{ID: "doseUnit", NameAr: "وحدة الجرعة", NameEn: "Dose Unit", Type: "text", Enabled: true})
 		answers["doseAmount"], answers["doseUnit"] = amount, snapshot["doseUnit"]
 	}
 	out := map[string]any{"fields": fields, "answers": answers, "vaccineName": answers["vaccineName"], "doseLabel": answers["doseLabel"], "administrationLocation": location, "scheduleConfirmation": true, "scheduleDoseId": id, "scheduleDose": snapshot, "vaccinationSettingsVersion": version}

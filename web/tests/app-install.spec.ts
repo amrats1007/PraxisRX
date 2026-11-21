@@ -76,7 +76,7 @@ test("install control invokes the available browser prompt only after a user cli
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Clinic setup", exact: true }),
+    page.getByRole("heading", { name: "Clinic Setup", exact: true }),
   ).toBeVisible();
   await page.evaluate(() => {
     (window as any).installPrompts = 0;
@@ -102,7 +102,7 @@ test("install control invokes the available browser prompt only after a user cli
   // App installation completion is reported separately from prompt acceptance.
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await expect(
-    page.getByRole("button", { name: "App installed", exact: true }),
+    page.getByRole("button", { name: "App Installed", exact: true }),
   ).toBeDisabled();
 });
 
@@ -158,7 +158,7 @@ test("a rejected browser install prompt leaves the control usable", async ({
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Clinic setup", exact: true }),
+    page.getByRole("heading", { name: "Clinic Setup", exact: true }),
   ).toBeVisible();
   await page.evaluate(() => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
@@ -186,7 +186,7 @@ test("a dismissed prompt is consumed and a later browser prompt can be used", as
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Clinic setup", exact: true }),
+    page.getByRole("heading", { name: "Clinic Setup", exact: true }),
   ).toBeVisible();
   await page.evaluate(() => {
     (window as any).installPrompts = 0;

@@ -54,7 +54,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
     <nav
       className="reception-app-cards home-app-cards"
       aria-label={
-        lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications"
+        lang === "ar" ? "تطبيقات الاستقبال" : "Reception Applications"
       }
     >
       {workspaceNavigation(actor, "work", role)

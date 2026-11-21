@@ -24,7 +24,7 @@ for (const lang of ["ar", "en"] as const)
     await page
       .locator(".reception-patient-search")
       .getByRole("button", {
-        name: ar ? "مريض جديد" : "New patient",
+        name: ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();
@@ -45,7 +45,7 @@ for (const lang of ["ar", "en"] as const)
     await phone.clear();
     await expect.poll(() => side(phone)).toBe(ar ? "right" : "left");
     const birthDate = dialog.getByLabel(
-      ar ? "تاريخ الميلاد" : "Date of birth",
+      ar ? "تاريخ الميلاد" : "Date of Birth",
       { exact: true },
     );
     await expect(birthDate).toHaveValue("");

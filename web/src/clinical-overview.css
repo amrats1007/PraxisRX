@@ -374,7 +374,8 @@
   background: color-mix(in srgb, var(--danger) 5%, var(--surface));
   border-color: color-mix(in srgb, var(--danger) 15%, var(--border));
 }
-.clinical-history-summary-row {
+.clinical-history-summary-row,
+.clinical-overview-history-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
@@ -491,10 +492,26 @@
   gap: 4px;
   flex-wrap: nowrap;
 }
-.clinical-history-summary-content > .state > span {
+.clinical-history-summary-content > .state > span,
+.clinical-history-summary-content > .state .state-error-copy > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Summary lines keep a single-line failure: the message alone, plain icon. */
+:is(.clinical-history-summary-content, .clinical-patient-summary)
+  .state.error
+  .state-error-copy
+  > strong {
+  display: none;
+}
+:is(.clinical-history-summary-content, .clinical-patient-summary)
+  .state.error
+  > svg {
+  inline-size: 16px;
+  block-size: 16px;
+  padding: 0;
+  background: none;
 }
 .clinical-patient-summary .state {
   min-width: 0;
@@ -787,10 +804,6 @@
   }
 }
 .clinical-overview-history-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  min-width: 0;
   flex: 0 0 auto;
 }
 .clinical-overview-history-grid > section {
@@ -827,15 +840,21 @@
 .clinical-overview-result-counts {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 6px;
+  /* One clipped row, like the measurement chips: narrow cards never stack them. */
+  justify-content: safe center;
+  flex-wrap: nowrap;
+  gap: 4px;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .clinical-overview-result-counts .reception-pill {
-  min-width: 0;
-  max-width: 100%;
+  flex: 0 0 auto;
+  max-width: none;
   padding: 1px 6px;
+}
+.clinical-overview-result-counts .reception-pill > span {
+  white-space: nowrap;
 }
 .clinical-overview-test,
 .clinical-overview-vaccine {
@@ -906,11 +925,6 @@
     font-size: var(--font-size-body);
   }
 }
-@media (max-width: 1199px) {
-  .clinical-overview-history-grid {
-    grid-template-columns: 1fr;
-  }
-}
 @media (max-width: 849px) {
   .clinical-room-list {
     height: auto;
@@ -930,9 +944,6 @@
   .clinical-room-item:has(.clinical-finish-action) .clinical-room-name {
     grid-template-columns: 24px minmax(0, 1fr);
   }
-  .clinical-overview-history-grid {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 @media (max-width: 599px) {
   .clinical-workspace {
@@ -942,11 +953,9 @@
       calc(var(--font-size-action) * var(--line-label) + 8px)
     );
   }
-  .clinical-history-summary-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .clinical-history-summary-row,
   .clinical-overview-history-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   :is(.clinical-overview, .clinical-room-list) .reception-pill {
     font-size: var(--font-size-small);

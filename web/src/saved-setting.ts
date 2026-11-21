@@ -34,6 +34,7 @@ export function hasSavedSetting(
     "portal-capacity": "portalLimits",
     medications: "medications",
     examination: "examinationFields",
+    "clinical-tabs": "clinicalTabs",
     diagnoses: "diagnoses",
     investigations: "investigations",
   };

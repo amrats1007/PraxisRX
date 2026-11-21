@@ -44,9 +44,9 @@ export function PrescriptionRowChoice({
       >
         <option value="">{ar ? "الصف" : "Row"}</option>
         <option value="with_previous" disabled={withPreviousDisabled}>
-          {ar ? "مع السابق" : "With previous"}
+          {ar ? "مع السابق" : "With Previous"}
         </option>
-        <option value="alone">{ar ? "صف مستقل" : "Own row"}</option>
+        <option value="alone">{ar ? "صف مستقل" : "Own Row"}</option>
       </select>
     </label>
   );

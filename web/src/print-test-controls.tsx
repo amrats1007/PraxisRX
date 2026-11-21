@@ -126,7 +126,7 @@ export function PrintTestControls({
       <header className="print-format-section-head">
         <h3>
           <ClipboardList size={19} aria-hidden="true" />
-          {ar ? "تنسيق الفحوصات" : "Test formatting"}
+          {ar ? "تنسيق الفحوصات" : "Test Formatting"}
         </h3>
         <p className="muted">
           {ar
@@ -138,7 +138,7 @@ export function PrintTestControls({
         {toggle(
           ar
             ? "إظهار الفحوصات المطلوبة في الروشتة"
-            : "Include requested tests on the prescription",
+            : "Include Requested Tests on the Prescription",
           !!field.visible,
           (visible) => update({}, { visible }),
         )}
@@ -147,19 +147,19 @@ export function PrintTestControls({
           disabled={!field.visible}
         >
           {toggle(
-            ar ? "إظهار عنوان الفحوصات" : "Show tests heading",
+            ar ? "إظهار عنوان الفحوصات" : "Show Tests Heading",
             style.showTitle,
             (showTitle) => update({ showTitle }),
           )}
           {toggle(
-            ar ? "إظهار تعليمات الفحوصات" : "Show test instructions",
+            ar ? "إظهار تعليمات الفحوصات" : "Show Test Instructions",
             style.showInstructions,
             (showInstructions) => update({ showInstructions }),
           )}
           {toggle(
             ar
               ? "اتجاه الفحوصات من اليمين إلى اليسار"
-              : "Right-to-left test text",
+              : "Right-to-Left Test Text",
             !!field.rtl,
             (rtl) => update({}, { rtl }),
           )}
@@ -168,39 +168,39 @@ export function PrintTestControls({
       <fieldset disabled={!field.visible}>
         <div className="print-format-grid">
           {select(
-            ar ? "عدد الفحوصات في الصف" : "Tests per row",
+            ar ? "عدد الفحوصات في الصف" : "Tests per Row",
             String(style.testsPerRow || 1),
             [
-              ["1", ar ? "فحص واحد" : "One test"],
-              ["2", ar ? "فحصان" : "Two tests"],
+              ["1", ar ? "فحص واحد" : "One Test"],
+              ["2", ar ? "فحصان" : "Two Tests"],
             ],
             (value) => update({ testsPerRow: Number(value) }),
           )}
           {select(
-            ar ? "لغة اسم الفحص" : "Test name language",
+            ar ? "لغة اسم الفحص" : "Test Name Language",
             style.nameLanguage || "",
             [
-              ["", ar ? "لغة العرض" : "Display language"],
+              ["", ar ? "لغة العرض" : "Display Language"],
               ["ar", ar ? "العربية" : "Arabic"],
               ["en", ar ? "الإنجليزية" : "English"],
             ],
             (nameLanguage) => update({ nameLanguage }),
           )}
           {select(
-            ar ? "موضع الفحوصات" : "Tests position",
+            ar ? "موضع الفحوصات" : "Tests Position",
             style.position,
             [
-              ["before_medicines", ar ? "قبل الأدوية" : "Before medicines"],
-              ["after_medicines", ar ? "بعد الأدوية" : "After medicines"],
+              ["before_medicines", ar ? "قبل الأدوية" : "Before Medicines"],
+              ["after_medicines", ar ? "بعد الأدوية" : "After Medicines"],
               [
                 "after_instructions",
-                ar ? "بعد التعليمات" : "After instructions",
+                ar ? "بعد التعليمات" : "After Instructions",
               ],
             ],
             (position) => update({ position }),
           )}
           <label className="field">
-            <span>{ar ? "عنوان قسم الفحوصات" : "Tests heading"}</span>
+            <span>{ar ? "عنوان قسم الفحوصات" : "Tests Heading"}</span>
             <input
               type="text"
               maxLength={300}
@@ -210,7 +210,7 @@ export function PrintTestControls({
             />
           </label>
           {select(
-            ar ? "علامة بداية الفحص" : "Test marker",
+            ar ? "علامة بداية الفحص" : "Test Marker",
             style.marker,
             [
               ["none", ar ? "بدون علامة" : "None"],
@@ -221,23 +221,23 @@ export function PrintTestControls({
             (marker) => update({ marker }),
           )}
           {select(
-            ar ? "الفاصل قبل الفحوصات" : "Divider before tests",
+            ar ? "الفاصل قبل الفحوصات" : "Divider Before Tests",
             style.separator,
             [
               ["none", ar ? "بدون فاصل" : "None"],
-              ["solid", ar ? "خط متصل" : "Solid line"],
-              ["dashed", ar ? "خط متقطع" : "Dashed line"],
+              ["solid", ar ? "خط متصل" : "Solid Line"],
+              ["dashed", ar ? "خط متقطع" : "Dashed Line"],
             ],
             (separator) => update({ separator }),
           )}
           {number(
-            ar ? "المسافة قبل الفحوصات (مم)" : "Space before tests (mm)",
+            ar ? "المسافة قبل الفحوصات (مم)" : "Space Before Tests (mm)",
             style.spacing,
             25,
             (spacing) => update({ spacing }),
           )}
           {select(
-            ar ? "خط الفحوصات" : "Tests font",
+            ar ? "خط الفحوصات" : "Tests Font",
             field.font,
             prescriptionFontOptions.map((font): [string, string] => [
               font.value,
@@ -246,26 +246,26 @@ export function PrintTestControls({
             (font) => update({}, { font }),
           )}
           {number(
-            ar ? "حجم خط الفحوصات" : "Tests font size",
+            ar ? "حجم خط الفحوصات" : "Tests Font Size",
             field.fontSize,
             40,
             (fontSize) => update({}, { fontSize }),
             6,
           )}
           {select(
-            ar ? "ثقل خط الفحوصات" : "Tests font weight",
+            ar ? "ثقل خط الفحوصات" : "Tests Font Weight",
             field.fontWeight || "normal",
             fontWeightOptions(ar),
             (fontWeight) => update({}, { fontWeight }),
           )}
           {number(
-            ar ? "تباعد سطور الفحوصات (مم)" : "Tests line spacing (mm)",
+            ar ? "تباعد سطور الفحوصات (مم)" : "Tests Line Spacing (mm)",
             field.lineSpacing || 0,
             12,
             (lineSpacing) => update({}, { lineSpacing }),
           )}
           {select(
-            ar ? "محاذاة الفحوصات" : "Tests alignment",
+            ar ? "محاذاة الفحوصات" : "Tests Alignment",
             field.alignment,
             [
               ["right", ar ? "يمين" : "Right"],

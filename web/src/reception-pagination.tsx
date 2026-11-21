@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
 import { displayLocale } from "./i18n";
+import "./reception-pagination.css";
 
 export function ReceptionPagination({
   page,

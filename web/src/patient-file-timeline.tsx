@@ -127,12 +127,12 @@ export function PatientFileTimeline({
     { id: "all", label: ar ? "الكل" : "All", count: counts?.all },
     {
       id: "visit",
-      label: ar ? "الزيارات المسجلة" : "Registered visits",
+      label: ar ? "الزيارات المسجلة" : "Registered Visits",
       count: counts?.visit,
     },
     {
       id: "appointment",
-      label: ar ? "الزيارات المحجوزة" : "Booked visits",
+      label: ar ? "الزيارات المحجوزة" : "Booked Visits",
       count: counts?.appointment,
     },
   ] as const;
@@ -145,7 +145,7 @@ export function PatientFileTimeline({
             className="file-timeline-filters"
             role="group"
             aria-label={
-              ar ? "تصفية السجلات المعروضة" : "Filter displayed records"
+              ar ? "تصفية السجلات المعروضة" : "Filter Displayed Records"
             }
           >
             {filters.map((item) => (
@@ -223,7 +223,7 @@ export function PatientFileTimeline({
                   {row.kind === "visit" && onVisit && (
                     <button type="button" onClick={() => onVisit(row)}>
                       <ExternalLink size={16} aria-hidden="true" />
-                      {ar ? "تفاصيل الزيارة" : "Visit details"}
+                      {ar ? "تفاصيل الزيارة" : "Visit Details"}
                     </button>
                   )}
                 </article>

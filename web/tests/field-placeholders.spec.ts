@@ -95,16 +95,16 @@ for (const lang of ["ar", "en"] as const)
     const name = page.locator('[name="name"]');
     await expect(
       page.getByRole("combobox", {
-        name: ar ? "البحث عن المريض" : "Search patient",
+        name: ar ? "البحث عن المريض" : "Search Patient",
       }),
     ).toHaveAttribute("placeholder", ar ? "ابحث عن المريض" : "Search patient");
     await expect(name).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل الاسم" : "Enter Name",
+      ar ? "أدخل الاسم" : "Enter name",
     );
     await expect(page.locator('[name="mixed-label"]')).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل سبب القرار لـ Alex" : "Enter Decision reason for أحمد",
+      ar ? "أدخل سبب القرار لـ Alex" : "Enter decision reason for أحمد",
     );
     await expect(page.locator('[name="latin-label"]')).toHaveAttribute(
       "placeholder",
@@ -119,10 +119,10 @@ for (const lang of ["ar", "en"] as const)
     );
     await expect(
       page.locator('[name="examination-exam-choice"] option').first(),
-    ).toHaveText(ar ? "اختر اختيار الفحص" : "Choose Examination choice");
+    ).toHaveText(ar ? "اختر اختيار الفحص" : "Choose examination choice");
     await expect(page.locator('[name="notes"]')).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل ملاحظات" : "Enter Notes",
+      ar ? "أدخل ملاحظات" : "Enter notes",
     );
     await expect(page.locator('[name="search"]')).toHaveAttribute(
       "placeholder",
@@ -134,7 +134,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await expect(page.locator('[name="blank-custom"]')).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل رقم الهاتف" : "Enter Phone number",
+      ar ? "أدخل رقم الهاتف" : "Enter phone number",
     );
     await expect(page.locator('[name="amount"]')).toHaveValue("0");
     await expect(page.locator('[name="date"]')).toHaveValue("2026-10-27");
@@ -142,13 +142,13 @@ for (const lang of ["ar", "en"] as const)
       "placeholder",
     );
     await expect(page.locator('[name="choice"] option[value=""]')).toHaveText(
-      ar ? "اختر الحالة" : "Choose Status",
+      ar ? "اختر الحالة" : "Choose status",
     );
     await expect(page.locator('[name="choice"]')).toHaveValue("");
     await expect(page.locator('[name="saved-choice"]')).toHaveValue("active");
     await expect(page.locator('[name="doctor-note"]')).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل ملاحظة للطبيب" : "Enter Note for the doctor",
+      ar ? "أدخل ملاحظة للطبيب" : "Enter note for the doctor",
     );
     await expect(
       page.getByRole("textbox", {
@@ -157,7 +157,7 @@ for (const lang of ["ar", "en"] as const)
       }),
     ).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل نتيجة الفحص" : "Enter Examination finding",
+      ar ? "أدخل نتيجة الفحص" : "Enter examination finding",
     );
     await expect(
       page.getByRole("textbox", {
@@ -166,7 +166,7 @@ for (const lang of ["ar", "en"] as const)
       }),
     ).toHaveAttribute(
       "placeholder",
-      ar ? "أدخل نص القياس" : "Enter Measurement text",
+      ar ? "أدخل نص القياس" : "Enter measurement text",
     );
     await expect(
       page.getByRole("spinbutton", {
@@ -179,7 +179,7 @@ for (const lang of ["ar", "en"] as const)
     await page.evaluate(() => (window as any).switchHintLanguage());
     await expect(name).toHaveAttribute(
       "placeholder",
-      ar ? "Enter Name" : "أدخل الاسم",
+      ar ? "Enter name" : "أدخل الاسم",
     );
     await expect(name).toHaveValue("Saved draft");
     await expect(name).toBeFocused();
@@ -344,7 +344,19 @@ test("hint generation respects native types and existing instruction labels", ()
   expect(fieldPlaceholder("اختر الحالة", "select")).toBe("اختر الحالة");
   expect(fieldPlaceholder("Select status", "select")).toBe("Select status");
   expect(fieldPlaceholder("Decision reason for أحمد", "textarea")).toBe(
-    "Enter Decision reason for أحمد",
+    "Enter decision reason for أحمد",
   );
   expect(fieldPlaceholder("LDL", "text", "ar")).toBe("أدخل LDL");
+  // English hints read as sentences: the label's leading capital is lowered,
+  // except for acronyms, mixed-case brands and language names.
+  expect(fieldPlaceholder("Clinic Name in Arabic")).toBe(
+    "Enter clinic name in Arabic",
+  );
+  expect(fieldPlaceholder("Visit Type", "select")).toBe("Choose visit type");
+  expect(fieldPlaceholder("Patients", "search")).toBe("Search patients");
+  expect(fieldPlaceholder("National ID")).toBe("Enter national ID");
+  expect(fieldPlaceholder("LDL")).toBe("Enter LDL");
+  expect(fieldPlaceholder("WhatsApp number")).toBe("Enter WhatsApp number");
+  expect(fieldPlaceholder("English Role Name")).toBe("Enter English role name");
+  expect(fieldPlaceholder("Z-Score")).toBe("Enter Z-score");
 });

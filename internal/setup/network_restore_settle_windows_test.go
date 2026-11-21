@@ -78,7 +78,7 @@ if(!$global:Fixture.ActiveDHCP -or !$global:Fixture.PersistentDHCP -or $global:F
 if(@($global:Fixture.ActiveStore|Where-Object {$_.IPAddress -ceq '192.168.50.78' -and $_.PrefixOrigin -eq 'Dhcp'}).Count -ne 1 -or $global:Fixture.ActiveRoutes.Count -ne 1 -or $global:Fixture.ActiveRoutes[0].NextHop -cne '192.168.50.254' -or $global:Fixture.ActiveRoutes[0].RouteMetric -ne 0 -or $global:Fixture.PersistentRoutes.Count -ne 0){throw 'new DHCP address/router was forced back to the previous lease'}
 foreach($store in @('ActiveStore','PersistentStore')){if(@($global:Fixture[$store]|Where-Object {$_.IPAddress -ceq '10.20.0.7' -and $_.SkipAsSource}).Count -ne 1 -or @($global:Fixture[$store]|Where-Object {$_.IPAddress -ceq '192.168.50.10'}).Count -ne 0){throw 'original secondary or owned clinic address was not handled correctly'}}
 $elapsed=((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds
-if($elapsed -lt [Math]::Max($global:Fixture.LeaseReadySeconds,$global:Fixture.NameReadySeconds) -or $elapsed -ge 90 -or !(SameState (Snapshot (Adapter $plan.AdapterGUID)) $before) -or !(LeaseAddressReady (Snapshot (Adapter $plan.AdapterGUID)))){throw 'restoration completed before exact original configuration and fresh lease settled'}
+if($elapsed -lt [Math]::Max($global:Fixture.LeaseReadySeconds,$global:Fixture.NameReadySeconds) -or $elapsed -ge 180 -or !(SameState (Snapshot (Adapter $plan.AdapterGUID)) $before) -or !(LeaseAddressReady (Snapshot (Adapter $plan.AdapterGUID)))){throw 'restoration completed before exact original configuration and fresh lease settled'}
 'fixture passed'
 `
 			script := networkPowerShellFixture + networkLeaseGatewayPowerShellFixture + networkLeaseGatewayAppliedPowerShellFixture + networkRestoreClockFixture + networkRestoreTimedSettleFixture + alter + networkRestoreClockScript(networkPowerShellScript) + assertions
@@ -104,7 +104,7 @@ function Get-NetIPAddress {param($InterfaceIndex,$AddressFamily,$PolicyStore)
 `
 	assertions := `
 if($global:Fixture.NetworkWrites.Count -ne 0 -or $global:Fixture.ProfileCalls -ne 1 -or $global:Fixture.Category -ne 'Public'){throw 'pending lease retry restarted original IPv4/DNS or repeated category restoration'}
-if(((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds -lt 30 -or ((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds -ge 90 -or !(LeaseAddressReady (Snapshot (Adapter $before.AdapterGUID))) -or !(SameState (Snapshot (Adapter $before.AdapterGUID)) $before)){throw 'pending lease retry bypassed required fresh lease or final exact verification'}
+if(((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds -lt 30 -or ((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds -ge 180 -or !(LeaseAddressReady (Snapshot (Adapter $before.AdapterGUID))) -or !(SameState (Snapshot (Adapter $before.AdapterGUID)) $before)){throw 'pending lease retry bypassed required fresh lease or final exact verification'}
 'fixture passed'
 `
 	script := networkPowerShellFixture + networkLeaseGatewayPowerShellFixture + networkRestoreRetryFixture + networkRestoreClockFixture + alter + networkRestoreClockScript(networkPowerShellScript) + assertions
@@ -117,7 +117,7 @@ if(((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds -lt 30 -or ((Get-Fixtur
 func TestNetworkNativeRestoreSettleSlowSnapshotCannotSucceedPastDeadline(t *testing.T) {
 	prefix := `
 $global:FixtureOriginalSnapshot=${function:Snapshot};$global:Fixture.Slowed=$false
-function Snapshot($adapter){$state=&$global:FixtureOriginalSnapshot $adapter;if($global:Fixture.Settling -and !$global:Fixture.Slowed){$global:Fixture.Slowed=$true;$global:FixtureTime=$global:FixtureTime.AddSeconds(91)};return $state}
+function Snapshot($adapter){$state=&$global:FixtureOriginalSnapshot $adapter;if($global:Fixture.Settling -and !$global:Fixture.Slowed){$global:Fixture.Slowed=$true;$global:FixtureTime=$global:FixtureTime.AddSeconds(181)};return $state}
 try { switch($request.Action){`
 	script := strings.Replace(networkPowerShellScript, "switch($request.Action){", prefix, 1) + `
 }catch{$global:RestoreFailure=$_.Exception.Message}

@@ -89,41 +89,41 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 	}
 	switch kind {
 	case "daily-visits":
-		title = "حركة الزيارات اليومية / Daily visits"
+		title = "حركة الزيارات اليومية / Daily Visits"
 		heads = []string{"التاريخ / Date", "عدد الزيارات / Visits"}
 		table(report["visitsByDay"], "date", "visits")
 	case "diagnoses":
-		title = "التشخيصات المدخلة / Entered diagnoses"
+		title = "التشخيصات المدخلة / Entered Diagnoses"
 		heads = []string{"التشخيص / Diagnosis", "المرحلة / Stage", "العدد / Count"}
 		table(report["diagnoses"], "label", "stage", "count")
 	case "workload", "doctorWorkload":
-		title = "النشاط السريري حسب المستخدم / Clinical activity by staff"
-		heads = []string{"المستخدم / Staff member", "زيارات منتهية / Finished visits", "سجلات وتعديلات / Records and revisions"}
+		title = "النشاط السريري حسب المستخدم / Clinical Activity by Staff"
+		heads = []string{"المستخدم / Staff Member", "زيارات منتهية / Finished Visits", "سجلات وتعديلات / Records and Revisions"}
 		table(report["doctorWorkload"], "actorName", "finishedVisits", "savedRecords")
 	case "vaccinations":
 		title = "التطعيمات / Vaccinations"
-		heads = []string{"التطعيم أو المقياس / Vaccine or metric", "الاسم التجاري / Brand", "عدد التسجيلات / Registrations", "مقدار الجرعة / Dose amount", "وحدة الجرعة / Dose unit", "الكمية المسجلة / Recorded quantity", "وحدة الكمية / Quantity unit"}
+		heads = []string{"التطعيم أو المقياس / Vaccine or Metric", "الاسم التجاري / Brand", "عدد التسجيلات / Registrations", "مقدار الجرعة / Dose Amount", "وحدة الجرعة / Dose Unit", "الكمية المسجلة / Recorded Quantity", "وحدة الكمية / Quantity Unit"}
 		v := report["vaccinations"].(map[string]any)
-		for _, pair := range [][2]string{{"إعطاء بالعيادة / Clinic administrations", "clinicAdministrations"}, {"تاريخ مسجل (يشمل خارج العيادة) / History entries (including outside)", "historyEntries"}, {"منها خارج العيادة / Of which outside the clinic", "outsideEntries"}, {"توصيات مسجلة / Recorded recommendations", "recommendations"}} {
+		for _, pair := range [][2]string{{"إعطاء بالعيادة / Clinic Administrations", "clinicAdministrations"}, {"تاريخ مسجل (يشمل خارج العيادة) / History Entries (Including Outside)", "historyEntries"}, {"منها خارج العيادة / Of Which Outside the Clinic", "outsideEntries"}, {"توصيات مسجلة / Recorded Recommendations", "recommendations"}} {
 			data = append(data, []string{pair[0], "", reportValue(v[pair[1]]), "", "", "", ""})
 		}
 		table(v["byProduct"], "productName", "vaccineType", "administrations", "doseAmount", "doseUnit", "units", "legacyUnit")
 	case "patient-volume", "patientVolume":
-		title = "حجم المرضى / Patient volume"
+		title = "حجم المرضى / Patient Volume"
 		heads = []string{"المقياس / Metric", "العدد / Count"}
-		metric("مرضى حضروا / Attending patients", report["patientVolume"])
-		metric("تسجيلات / Registered patients", report["patientsRegistered"])
+		metric("مرضى حضروا / Attending Patients", report["patientVolume"])
+		metric("تسجيلات / Registered Patients", report["patientsRegistered"])
 		metric("زيارات / Visits", report["visits"])
 	case "queue":
 		title = "الانتظار / Queue"
 		heads = []string{"المقياس / Metric", "القيمة / Value", "الوحدة / Unit", "المقام / Denominator", "العينة / Sample", "غير محسوم / Unresolved", "مستبعد / Excluded"}
-		for _, p := range [][2]string{{"مرات دخول الغرفة / Room entries", "enteredCount"}, {"مرات خروج الغرفة / Room exits", "completedCount"}, {"منتظرون من زيارات الفترة / Waiting from period visits", "waitingCount"}, {"عينات الانتظار الأول / First-wait samples", "waitSampleCount"}, {"دقائق الانتظار الأول / First-wait minutes", "waitMinutes"}, {"متوسط الانتظار بالدقائق / Average wait minutes", "averageWaitMinutes"}, {"انتظار 95% بالدقائق / P95 wait minutes", "p95WaitMinutes"}, {"دقائق استخدام الغرفة / Room minutes", "roomMinutes"}, {"عينات غير صالحة / Invalid wait samples", "invalidIntervals"}} {
+		for _, p := range [][2]string{{"مرات دخول الغرفة / Room Entries", "enteredCount"}, {"مرات خروج الغرفة / Room Exits", "completedCount"}, {"منتظرون من زيارات الفترة / Waiting from Period Visits", "waitingCount"}, {"عينات الانتظار الأول / First-Wait Samples", "waitSampleCount"}, {"دقائق الانتظار الأول / First-Wait Minutes", "waitMinutes"}, {"متوسط الانتظار بالدقائق / Average Wait Minutes", "averageWaitMinutes"}, {"انتظار 95% بالدقائق / P95 Wait Minutes", "p95WaitMinutes"}, {"دقائق استخدام الغرفة / Room Minutes", "roomMinutes"}, {"عينات غير صالحة / Invalid Wait Samples", "invalidIntervals"}} {
 			canonical(p[0], "queue."+p[1])
 		}
 	case "financial":
 		title = "المالية / Finance"
 		heads = []string{"المقياس / Metric", "القيمة / Value", "الوحدة / Unit", "المقام / Denominator", "العينة / Sample", "غير محسوم / Unresolved", "مستبعد / Excluded"}
-		for _, p := range [][2]string{{"مستحقات الفترة / Period charges", "chargesMinor"}, {"مقبوضات / Receipts", "receiptsMinor"}, {"مسترد / Executed refunds", "refundsMinor"}, {"صافي / Net receipts", "netMinor"}, {"تخصيصات الفترة / Period allocations", "allocationsMinor"}, {"متبقي حالي / Current outstanding", "outstandingMinor"}, {"رصيد مقدم حالي / Current unallocated", "unallocatedMinor"}, {"رصيد حساب حالي / Current account balance", "accountBalanceMinor"}} {
+		for _, p := range [][2]string{{"مستحقات الفترة / Period Charges", "chargesMinor"}, {"مقبوضات / Receipts", "receiptsMinor"}, {"مسترد / Executed Refunds", "refundsMinor"}, {"صافي / Net Receipts", "netMinor"}, {"تخصيصات الفترة / Period Allocations", "allocationsMinor"}, {"متبقي حالي / Current Outstanding", "outstandingMinor"}, {"رصيد مقدم حالي / Current Unallocated", "unallocatedMinor"}, {"رصيد حساب حالي / Current Account Balance", "accountBalanceMinor"}} {
 			canonical(p[0], "financial."+p[1])
 		}
 	}

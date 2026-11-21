@@ -142,7 +142,7 @@ export function ReceptionVisitNotes({
   });
   if (!text && !reason && priority !== "urgent") return null;
   const label = lang === "ar" ? "ملاحظات" : "Notes";
-  const reasonLabel = lang === "ar" ? "سبب الإلغاء" : "Cancellation reason";
+  const reasonLabel = lang === "ar" ? "سبب الإلغاء" : "Cancellation Reason";
   return (
     <div
       ref={noteRow}
@@ -415,8 +415,8 @@ export function ReceptionBadgeStrip({
         ? "إظهار الشارات جهة اليسار"
         : "إظهار الشارات جهة اليمين"
       : left
-        ? "Show badges to the left"
-        : "Show badges to the right";
+        ? "Show Badges to the Left"
+        : "Show Badges to the Right";
     const Icon = left ? ChevronLeft : ChevronRight;
     return (
       <button

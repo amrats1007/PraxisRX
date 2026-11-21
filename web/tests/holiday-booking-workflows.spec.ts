@@ -86,17 +86,17 @@ test("fresh reception booking uses current reception policy and preserves its un
   page,
 }) => {
   const api = await fixture(page);
-  await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
   await page.getByLabel("Date", { exact: true }).fill("2030-01-15");
   await page
-    .getByLabel("Organizational notes", { exact: true })
+    .getByLabel("Organizational Notes", { exact: true })
     .fill("Preserve this reception draft");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "reception booking is unavailable",
   );
   await expect(
-    page.getByLabel("Organizational notes", { exact: true }),
+    page.getByLabel("Organizational Notes", { exact: true }),
   ).toHaveValue("Preserve this reception draft");
   expect(api.writes).toEqual([]);
   expect(
@@ -113,15 +113,15 @@ test("fresh guardian-request approval uses bookingApproval and retains request a
 }) => {
   const api = await fixture(page, true);
   await page
-    .getByLabel("Note to doctor", { exact: true })
+    .getByLabel("Note to Doctor", { exact: true })
     .fill("Preserve this approval draft");
   await page
-    .getByRole("button", { name: "Confirm appointment", exact: true })
+    .getByRole("button", { name: "Confirm Appointment", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText(
     "booking approval is unavailable",
   );
-  await expect(page.getByLabel("Note to doctor", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Note to Doctor", { exact: true })).toHaveValue(
     "Preserve this approval draft",
   );
   expect(await page.evaluate(() => (window as any).request.status)).toBe(

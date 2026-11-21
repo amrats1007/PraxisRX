@@ -609,6 +609,11 @@ func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
 		if err := s.validateConfiguredMeasurements(ctx, tx, in.Observations, oldValues); err != nil {
 			return nil, err
 		}
+		// An empty form over an empty intake saves nothing; clearing saved values
+		// and adding required fields remain real changes.
+		if !req(in.ChiefComplaint) && len(in.Observations) == 0 && len(in.AdditionalRequired) == 0 && len(oldValues) == 0 && !req(complaint) {
+			return nil, core.E("intake_empty", 400)
+		}
 		if (len(oldValues) > 0 || req(complaint)) && !req(in.Reason) {
 			return nil, core.E("reason_required", 400)
 		}

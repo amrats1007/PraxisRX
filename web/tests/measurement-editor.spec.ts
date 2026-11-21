@@ -9,7 +9,7 @@ const initialFields = [
   {
     key: "chiefComplaint",
     nameAr: "الشكوى الرئيسية",
-    nameEn: "Chief complaint",
+    nameEn: "Chief Complaint",
     required: true,
   },
   {
@@ -112,7 +112,7 @@ async function fixture(
       {
         key: "headCircumference",
         nameAr: "محيط الرأس",
-        nameEn: "Head circumference",
+        nameEn: "Head Circumference",
         unit: "cm",
         type: "number",
         protected: true,
@@ -120,7 +120,7 @@ async function fixture(
       {
         key: "bmi",
         nameAr: "مؤشر كتلة الجسم",
-        nameEn: "Body mass index",
+        nameEn: "Body Mass Index",
         unit: "kg/m²",
         type: "number",
         protected: true,
@@ -135,7 +135,7 @@ async function fixture(
       name:
         lang === "ar"
           ? "القياسات والعلامات الحيوية"
-          : "Measurements & vital signs",
+          : "Measurements & Vital Signs",
       exact: true,
     })
     .click();
@@ -187,7 +187,7 @@ for (const lang of ["ar", "en"] as const) {
     }
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة قياس" : "Add measurement",
+        name: ar ? "إضافة قياس" : "Add Measurement",
         exact: true,
       })
       .click();
@@ -201,7 +201,7 @@ for (const lang of ["ar", "en"] as const) {
     await unit.selectOption("mmHg");
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة حقل مرتبط" : "Add linked field",
+        name: ar ? "إضافة حقل مرتبط" : "Add Linked Field",
         exact: true,
       })
       .click();
@@ -346,7 +346,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     const measurementsTab = tabs.getByRole("button", {
-      name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+      name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
       exact: true,
     });
     const edit = () =>
@@ -434,7 +434,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(editor.locator('[name="type"]')).toBeDisabled();
     await expect(
       editor.getByRole("heading", {
-        name: ar ? "وضع قياس الطول" : "Height posture",
+        name: ar ? "وضع قياس الطول" : "Height Posture",
         exact: true,
       }),
     ).toBeVisible();
@@ -444,7 +444,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeEnabled();
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة حقل مرتبط" : "Add linked field",
+        name: ar ? "إضافة حقل مرتبط" : "Add Linked Field",
         exact: true,
       })
       .click();
@@ -467,7 +467,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(editor.locator('[name="key"]')).toHaveCount(0);
     await expect(
       editor.getByRole("button", {
-        name: ar ? "إضافة حقل مرتبط" : "Add linked field",
+        name: ar ? "إضافة حقل مرتبط" : "Add Linked Field",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -486,13 +486,13 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة قياس" : "Add measurement",
+        name: ar ? "إضافة قياس" : "Add Measurement",
         exact: true,
       })
       .click();
@@ -510,7 +510,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة حقل مرتبط" : "Add linked field",
+        name: ar ? "إضافة حقل مرتبط" : "Add Linked Field",
         exact: true,
       })
       .click();
@@ -519,7 +519,7 @@ for (const lang of ["ar", "en"] as const) {
     await editor.locator('[name="linked-0-type"]').selectOption("select");
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة خيار" : "Add option",
+        name: ar ? "إضافة خيار" : "Add Option",
         exact: true,
       })
       .click();
@@ -527,7 +527,7 @@ for (const lang of ["ar", "en"] as const) {
     await editor.locator('[name="linked-0-optionEn-0"]').fill("Manual");
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة حقل مرتبط" : "Add linked field",
+        name: ar ? "إضافة حقل مرتبط" : "Add Linked Field",
         exact: true,
       })
       .click();
@@ -572,7 +572,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
@@ -603,25 +603,25 @@ test("create-only authority can add a measurement and linked/select fields while
     .filter({ hasText: "Measurement method" })
     .click();
   await expect(editor.locator('[name="optionEn-0"]')).toBeDisabled();
-  await editor.getByRole("button", { name: "Add option", exact: true }).click();
+  await editor.getByRole("button", { name: "Add Option", exact: true }).click();
   await editor.locator('[name="optionAr-2"]').fill("أخرى");
   await editor.locator('[name="optionEn-2"]').fill("Other");
   await editor
-    .getByRole("button", { name: "Add linked field", exact: true })
+    .getByRole("button", { name: "Add Linked Field", exact: true })
     .click();
   await editor.locator('[name="linked-0-nameAr"]').fill("الملاحظة");
   await editor.locator('[name="linked-0-nameEn"]').fill("Note");
   await editor
-    .getByRole("button", { name: "Add measurement", exact: true })
+    .getByRole("button", { name: "Add Measurement", exact: true })
     .click();
   await editor.locator('[name="nameAr"]').fill("قياس جديد");
-  await editor.locator('[name="nameEn"]').fill("New measurement");
+  await editor.locator('[name="nameEn"]').fill("New Measurement");
   await editor.locator('[name="unit"]').selectOption("s");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].value.fields.at(-1)).toMatchObject({
     key: "",
-    nameEn: "New measurement",
+    nameEn: "New Measurement",
   });
   expect(
     writes[0].value.fields.find((field: any) => field.key === "method"),
@@ -644,7 +644,7 @@ test("delete-only authority can remove existing measurements and options without
     editor.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
   await expect(
-    editor.getByRole("button", { name: "Add measurement", exact: true }),
+    editor.getByRole("button", { name: "Add Measurement", exact: true }),
   ).toHaveCount(0);
   await expect(editor.locator('[name="nameEn"]')).toBeDisabled();
   await editor
@@ -652,7 +652,7 @@ test("delete-only authority can remove existing measurements and options without
     .filter({ hasText: "Measurement method" })
     .click();
   await editor
-    .getByRole("button", { name: "Delete option", exact: true })
+    .getByRole("button", { name: "Delete Option", exact: true })
     .nth(1)
     .click();
   await editor
@@ -679,10 +679,10 @@ test("edit-only authority changes retained definitions without exposing add or d
   const editor = page.locator(".vitals-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
-    editor.getByRole("button", { name: "Add measurement", exact: true }),
+    editor.getByRole("button", { name: "Add Measurement", exact: true }),
   ).toHaveCount(0);
   await expect(
-    editor.getByRole("button", { name: "Add linked field", exact: true }),
+    editor.getByRole("button", { name: "Add Linked Field", exact: true }),
   ).toHaveCount(0);
   await expect(
     editor.getByRole("button", { name: "Delete", exact: true }),
@@ -714,7 +714,7 @@ for (const lang of ["ar", "en"]) {
     ).toHaveCount(0);
     await expect(
       catalog.getByRole("button", {
-        name: ar ? "عرض التفاصيل" : "View details",
+        name: ar ? "عرض التفاصيل" : "View Details",
         exact: true,
       }),
     ).toHaveCount(4);

@@ -76,7 +76,7 @@ async function fixture(page: Page, lang: "ar" | "en", permissions?: string[]) {
   const search = page
     .locator(".reception-patient-search")
     .getByRole("combobox", {
-      name: ar ? "ابحث عن المريض أولًا" : "Find the patient first",
+      name: ar ? "ابحث عن المريض أولًا" : "Find the Patient First",
       exact: true,
     });
   await search.fill(ar ? "نور" : "Nour");
@@ -105,7 +105,7 @@ for (const lang of ["ar", "en"] as const)
     const f = await fixture(page, lang, ["patients.read", "visits.create"]);
     await expect(
       f.dialog.getByRole("button", {
-        name: f.ar ? "تسجيل زيارة" : "Register visit",
+        name: f.ar ? "تسجيل زيارة" : "Register Visit",
         exact: true,
       }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -132,7 +132,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     expect((await sent).postDataJSON()).toMatchObject({
       patientId: f.patient.id,
-      paymentMode: "cash",
+      paymentMode: "later",
     });
     await expect(f.dialog).toHaveCount(0);
     expect(
@@ -143,17 +143,17 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} selected patient arrival saves the default cash method without a payment command`, async ({
+  test(`${lang} selected patient arrival saves the default unpaid method without a payment command`, async ({
     page,
   }) => {
     const f = await fixture(page, lang);
     const arrivals: any[] = [];
     await expect(
       f.dialog.getByRole("combobox", {
-        name: f.ar ? "طريقة الدفع" : "Payment method",
+        name: f.ar ? "طريقة الدفع" : "Payment Method",
         exact: true,
       }),
-    ).toHaveValue("cash");
+    ).toHaveValue("later");
     await page.route("**/api/v1/staff/visits", (route) => {
       const body = route.request().postDataJSON();
       arrivals.push(body);
@@ -176,7 +176,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(arrivals).toHaveLength(1);
     expect(arrivals[0]).toMatchObject({
       patientId: f.patient.id,
-      paymentMode: "cash",
+      paymentMode: "later",
     });
     expect(
       f.requests.filter((request) =>
@@ -199,10 +199,10 @@ for (const lang of ["ar", "en"] as const)
         method === "cash" || method === "later" ? method : "transfer";
       const isTransfer = paymentMode === "transfer";
       const payment = f.dialog.getByRole("combobox", {
-        name: f.ar ? "طريقة الدفع" : "Payment method",
+        name: f.ar ? "طريقة الدفع" : "Payment Method",
         exact: true,
       });
-      await expect(payment).toHaveValue("cash");
+      await expect(payment).toHaveValue("later");
       const registrations: any[] = [];
       let booking: any;
       await page.route("**/api/v1/staff/appointments?**", (route) =>
@@ -226,7 +226,7 @@ for (const lang of ["ar", "en"] as const)
       });
       await f.dialog
         .getByRole("button", {
-          name: f.ar ? "حجز زيارة" : "Book visit",
+          name: f.ar ? "حجز زيارة" : "Book Visit",
           exact: true,
         })
         .click();
@@ -234,8 +234,8 @@ for (const lang of ["ar", "en"] as const)
         .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
         .fill(f.day().day);
       await expect(payment).toBeEnabled();
-      await expect(payment).toHaveValue("cash");
-      if (method !== "cash") await payment.selectOption(paymentMode);
+      await expect(payment).toHaveValue("later");
+      if (method !== "later") await payment.selectOption(paymentMode);
       if (isTransfer)
         await f.dialog
           .getByRole("combobox", {
@@ -267,7 +267,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".reception-action-menu-items")
         .getByRole("button", {
-          name: f.ar ? "تعديل الزيارة" : "Edit visit",
+          name: f.ar ? "تعديل الزيارة" : "Edit Visit",
           exact: true,
         })
         .click();
@@ -294,13 +294,13 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, lang);
     await expect(
       f.dialog.getByRole("combobox", {
-        name: f.ar ? "البحث عن المريض" : "Search patient",
+        name: f.ar ? "البحث عن المريض" : "Search Patient",
         exact: true,
       }),
     ).toHaveCount(0);
     await expect(
       f.dialog.getByRole("button", {
-        name: f.ar ? "مريض جديد" : "New patient",
+        name: f.ar ? "مريض جديد" : "New Patient",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -361,19 +361,19 @@ for (const lang of ["ar", "en"] as const) {
   }) => {
     const f = await fixture(page, lang),
       edit = f.summary.getByRole("button", {
-        name: f.ar ? "تعديل بيانات المريض" : "Edit patient details",
+        name: f.ar ? "تعديل بيانات المريض" : "Edit Patient Details",
         exact: true,
       }),
       editor = f.summary.locator(".registration-patient-edit"),
       search = f.dialog.getByRole("combobox", {
-        name: f.ar ? "البحث عن المريض" : "Search patient",
+        name: f.ar ? "البحث عن المريض" : "Search Patient",
         exact: true,
       });
     await expect(edit).toHaveCount(0);
     await expect(editor).toHaveCount(0);
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "حجز زيارة" : "Book visit",
+        name: f.ar ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
@@ -385,7 +385,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "تسجيل زيارة" : "Register visit",
+        name: f.ar ? "تسجيل زيارة" : "Register Visit",
         exact: true,
       })
       .click();
@@ -431,12 +431,12 @@ test("selected patient registration preserves its exact uncertain arrival when r
   });
   const dialog = page.getByRole("dialog"),
     search = dialog.getByRole("combobox", {
-      name: "Search patient",
+      name: "Search Patient",
       exact: true,
     }),
     summary = dialog.locator(".reception-registration-identity"),
     retry = dialog.getByRole("button", {
-      name: "Retry same request",
+      name: "Retry Same Request",
       exact: true,
     });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -476,13 +476,13 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, lang);
     await f.dialog
       .getByRole("textbox", {
-        name: f.ar ? "ملاحظات" : "Organizational notes",
+        name: f.ar ? "ملاحظات" : "Organizational Notes",
         exact: true,
       })
       .fill("Previous patient's visit note");
     await f.dialog
       .getByRole("combobox", {
-        name: f.ar ? "مصدر التسجيل / الحجز" : "Registration / booking source",
+        name: f.ar ? "مصدر التسجيل / الحجز" : "Registration / Booking Source",
         exact: true,
       })
       .selectOption("phone");
@@ -492,7 +492,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".reception-patient-search")
       .getByRole("option", {
-        name: f.ar ? "تسجيل مريض جديد" : "Register new patient",
+        name: f.ar ? "تسجيل مريض جديد" : "Register New Patient",
         exact: true,
       })
       .click();
@@ -506,13 +506,13 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await expect(
       dialog.getByRole("textbox", {
-        name: f.ar ? "ملاحظات" : "Organizational notes",
+        name: f.ar ? "ملاحظات" : "Organizational Notes",
         exact: true,
       }),
     ).toHaveValue("");
     await expect(
       dialog.getByRole("combobox", {
-        name: f.ar ? "مصدر التسجيل / الحجز" : "Registration / booking source",
+        name: f.ar ? "مصدر التسجيل / الحجز" : "Registration / Booking Source",
         exact: true,
       }),
     ).toHaveValue("walk-in");

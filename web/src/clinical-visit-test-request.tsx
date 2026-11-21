@@ -163,7 +163,7 @@ export function ClinicalVisitTestRequest({
             submitAction="save"
             key={action.kind}
             className="clinical-test-request-form clinical-test-request-edit"
-            ariaLabel={ar ? "تعديل طلب الفحص" : "Edit test request"}
+            ariaLabel={ar ? "تعديل طلب الفحص" : "Edit Test Request"}
             minimumLevel={3}
             disabled={stale || busy || !mutable || !editAllowed}
             submitLabel={t("save")}

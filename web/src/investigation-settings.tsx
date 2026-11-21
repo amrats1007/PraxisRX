@@ -151,7 +151,7 @@ export function InvestigationSettings({
   const name = (item: Row) =>
     item[ar ? "nameAr" : "nameEn"] ||
     item[ar ? "nameEn" : "nameAr"] ||
-    (ar ? "فحص جديد" : "New investigation");
+    (ar ? "فحص جديد" : "New Investigation");
   const categoryLabel = (value?: string) =>
     value
       ? investigationCategoryLabel(value, ar)
@@ -415,7 +415,7 @@ export function InvestigationSettings({
             </p>
           )}
           <button type="button" disabled={busy || !online} onClick={loadLatest}>
-            {ar ? "تحميل النسخة الأحدث" : "Load latest version"}
+            {ar ? "تحميل النسخة الأحدث" : "Load Latest Version"}
           </button>
         </div>
       )}
@@ -429,13 +429,13 @@ export function InvestigationSettings({
         navigation={
           <div className="investigation-sidebar">
             <label className="field">
-              <span>{ar ? "البحث في الفحوصات" : "Search investigations"}</span>
+              <span>{ar ? "البحث في الفحوصات" : "Search Investigations"}</span>
               <div className="investigation-search">
                 <Search size={18} aria-hidden="true" />
                 <input
                   type="search"
                   aria-label={
-                    ar ? "البحث في الفحوصات" : "Search investigations"
+                    ar ? "البحث في الفحوصات" : "Search Investigations"
                   }
                   placeholder={
                     ar
@@ -452,9 +452,9 @@ export function InvestigationSettings({
             </label>
             <div className="investigation-filters">
               <label className="field">
-                <span>{ar ? "تصفية بالفئة" : "Filter by category"}</span>
+                <span>{ar ? "تصفية بالفئة" : "Filter by Category"}</span>
                 <select
-                  aria-label={ar ? "تصفية بالفئة" : "Filter by category"}
+                  aria-label={ar ? "تصفية بالفئة" : "Filter by Category"}
                   value={filters.category}
                   disabled={!!draft || busy || !!deleteTarget}
                   onChange={(event) =>
@@ -462,7 +462,7 @@ export function InvestigationSettings({
                   }
                 >
                   <option value="all">
-                    {ar ? "كل الفئات" : "All categories"}
+                    {ar ? "كل الفئات" : "All Categories"}
                   </option>
                   <option value="uncategorized">
                     {ar ? "بدون فئة" : "Uncategorized"}
@@ -475,9 +475,9 @@ export function InvestigationSettings({
                 </select>
               </label>
               <label className="field">
-                <span>{ar ? "تصفية بالحالة" : "Filter by status"}</span>
+                <span>{ar ? "تصفية بالحالة" : "Filter by Status"}</span>
                 <select
-                  aria-label={ar ? "تصفية بالحالة" : "Filter by status"}
+                  aria-label={ar ? "تصفية بالحالة" : "Filter by Status"}
                   value={filters.status}
                   disabled={!!draft || busy || !!deleteTarget}
                   onChange={(event) =>
@@ -489,7 +489,7 @@ export function InvestigationSettings({
                   }
                 >
                   <option value="all">
-                    {ar ? "كل الحالات" : "All statuses"}
+                    {ar ? "كل الحالات" : "All Statuses"}
                   </option>
                   <option value="enabled">{ar ? "الفعّالة" : "Enabled"}</option>
                   <option value="disabled">
@@ -517,14 +517,14 @@ export function InvestigationSettings({
               }}
             >
               <Plus size={18} aria-hidden="true" />
-              {ar ? "إضافة فحص" : "Add investigation"}
+              {ar ? "إضافة فحص" : "Add Investigation"}
             </button>
             <p className="investigation-count muted" role="status">
               {ar ? "المعروض" : "Shown"}: {visible.length} / {items.length}
             </p>
             <nav
               className="investigation-list"
-              aria-label={ar ? "قائمة الفحوصات" : "Investigation catalog"}
+              aria-label={ar ? "قائمة الفحوصات" : "Investigation Catalog"}
             >
               {visible.map((item) => (
                 <button
@@ -575,7 +575,7 @@ export function InvestigationSettings({
                       disabled={busy || !!draft}
                       onClick={() => setFilters(allFilters)}
                     >
-                      {ar ? "مسح البحث والتصفية" : "Clear search and filters"}
+                      {ar ? "مسح البحث والتصفية" : "Clear Search and Filters"}
                     </button>
                   )}
                 </div>
@@ -598,7 +598,7 @@ export function InvestigationSettings({
                 {draft?.isNew
                   ? ar
                     ? "فحص جديد"
-                    : "New investigation"
+                    : "New Investigation"
                   : selected
                     ? name(selected)
                     : ""}
@@ -607,14 +607,14 @@ export function InvestigationSettings({
                 {draft
                   ? ar
                     ? "تغييرات غير محفوظة"
-                    : "Unsaved changes"
+                    : "Unsaved Changes"
                   : ar
                     ? "بيانات محفوظة"
-                    : "Saved details"}
+                    : "Saved Details"}
               </AdministrationStatus>
             </header>
             <form
-              aria-label={ar ? "بيانات الفحص" : "Investigation details"}
+              aria-label={ar ? "بيانات الفحص" : "Investigation Details"}
               onSubmit={save}
             >
               <fieldset
@@ -624,11 +624,11 @@ export function InvestigationSettings({
                 <div className="investigation-field-grid">
                   {nameField(
                     "nameAr",
-                    ar ? "اسم الفحص بالعربية" : "Arabic investigation name",
+                    ar ? "اسم الفحص بالعربية" : "Arabic Investigation Name",
                   )}
                   {nameField(
                     "nameEn",
-                    ar ? "اسم الفحص بالإنجليزية" : "English investigation name",
+                    ar ? "اسم الفحص بالإنجليزية" : "English Investigation Name",
                   )}
                   <div className="field wide">
                     <label htmlFor="investigation-category">
@@ -667,15 +667,15 @@ export function InvestigationSettings({
                           setCategoryOpen(true);
                         }}
                       >
-                        {ar ? "إضافة فئة" : "Add category"}
+                        {ar ? "إضافة فئة" : "Add Category"}
                       </button>
                     </div>
                   </div>
                   {current.category === "other" && (
                     <label className="field wide">
-                      <span>{ar ? "اسم الفئة" : "Category name"}</span>
+                      <span>{ar ? "اسم الفئة" : "Category Name"}</span>
                       <input
-                        aria-label={ar ? "اسم الفئة" : "Category name"}
+                        aria-label={ar ? "اسم الفئة" : "Category Name"}
                         dir="auto"
                         maxLength={200}
                         placeholder={fieldPlaceholder(
@@ -795,7 +795,7 @@ export function InvestigationSettings({
       </div>
       {categoryOpen && (
         <Modal
-          title={ar ? "إضافة فئة" : "Add category"}
+          title={ar ? "إضافة فئة" : "Add Category"}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!busy) setCategoryOpen(false);
@@ -804,11 +804,11 @@ export function InvestigationSettings({
           <form onSubmit={addCategory} className="form-grid">
             <label className="field wide">
               <span>
-                {ar ? "اسم الفئة" : "Category name"}
+                {ar ? "اسم الفئة" : "Category Name"}
                 <RequiredMark />
               </span>
               <input
-                aria-label={ar ? "اسم الفئة" : "Category name"}
+                aria-label={ar ? "اسم الفئة" : "Category Name"}
                 dir="auto"
                 placeholder={fieldPlaceholder(
                   ar ? "اسم الفئة" : "Category name",
@@ -852,7 +852,7 @@ export function InvestigationSettings({
       )}
       {deleteTarget && (
         <Modal
-          title={ar ? "حذف الفحص" : "Delete investigation"}
+          title={ar ? "حذف الفحص" : "Delete Investigation"}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!busy) setDeleteTarget(null);

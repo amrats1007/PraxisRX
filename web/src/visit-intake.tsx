@@ -53,7 +53,7 @@ function ClinicalIntakeLayout({
         <section className="clinical-intake-complaint">
           <h3 className="clinical-intake-section-title">
             <MessageSquareText size={18} aria-hidden="true" />
-            {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+            {ar ? "الشكوى الرئيسية" : "Chief Complaint"}
           </h3>
           {complaint}
         </section>
@@ -98,7 +98,6 @@ export function VisitIntake({
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp(),
     ar = lang === "ar";
-  const [validationError, setValidationError] = useState("");
   const [, renderValues] = useState(0);
   const can = (p: string) =>
     !!actor?.permissions.some((x) => x === "*" || x === p);
@@ -265,13 +264,25 @@ export function VisitIntake({
   };
   const canWriteValue = (saved: unknown) =>
     hasMeasurementValue(saved) ? access.edit : access.create;
+  // Nothing typed over an empty intake: there is nothing to save. Clearing
+  // previously saved values is still a change and stays allowed.
+  const nothingToSave =
+    !String(currentValues.chiefComplaint || "").trim() &&
+    !editableFields.some((field) =>
+      hasMeasurementValue(String(currentValues[field.key] ?? "").trim()),
+    ) &&
+    !intake.chiefComplaint &&
+    Object.keys(observations).length === 0;
+  const nothingToSaveReason = ar
+    ? "أدخل الشكوى أو قياسًا واحدًا على الأقل قبل الحفظ"
+    : "Enter the complaint or at least one measurement before saving";
   const complaintInput = (
     <div className="measurement-complaint-control">
       <MeasurementFieldInput
         field={{
           key: "chiefComplaint",
           nameAr: "الشكوى الرئيسية",
-          nameEn: "Chief complaint",
+          nameEn: "Chief Complaint",
           type: "textarea",
         }}
         value={currentValues.chiefComplaint}
@@ -299,7 +310,7 @@ export function VisitIntake({
             className="measurement-clear"
             onClick={() => updateValue("chiefComplaint", "")}
           >
-            {ar ? "حذف الشكوى الرئيسية" : "Delete chief complaint"}
+            {ar ? "حذف الشكوى الرئيسية" : "Delete Chief Complaint"}
           </button>
         )}
     </div>
@@ -402,17 +413,16 @@ export function VisitIntake({
         const input = event.target;
         if (!(input instanceof HTMLInputElement) || !ranges[input.name]) return;
         const message = invalidMeasurement(input.name);
+        // The application-wide validation toast announces this message.
         input.setCustomValidity(message);
-        setValidationError(message);
       }}
       onChangeCapture={(event) => {
         if (event.target instanceof HTMLInputElement)
           event.target.setCustomValidity("");
-        setValidationError("");
       }}
     >
       {!measurementsOnly && !clinical && (
-        <h3>{ar ? "الشكوى والقياسات" : "Complaint and measurements"}</h3>
+        <h3>{ar ? "الشكوى والقياسات" : "Complaint and Measurements"}</h3>
       )}
       {definitionsChanged && (
         <p role="alert">
@@ -434,6 +444,8 @@ export function VisitIntake({
             submitAction="save"
             actionControls={canLock && <DataLockControl lock={lock} />}
             disabled={!lock.writable}
+            newAttemptDisabled={nothingToSave}
+            newAttemptDisabledReason={nothingToSaveReason}
             recordClosed={lock.state?.closed}
             onCancel={() => renderValues((value) => value + 1)}
             editFirst={
@@ -455,7 +467,7 @@ export function VisitIntake({
                   : "Save"
                 : ar
                   ? "حفظ التجهيز"
-                  : "Save intake"
+                  : "Save Intake"
             }
             onSaved={() => {
               notify(
@@ -463,7 +475,6 @@ export function VisitIntake({
                   ? "تم حفظ القياسات والعلامات الحيوية."
                   : "Measurements and vital signs saved.",
               );
-              setValidationError("");
               r.reload();
               onSaved?.();
             }}
@@ -473,6 +484,15 @@ export function VisitIntake({
               onAdopt: () => r.reload(),
             }}
             body={(v) => {
+              if (
+                !String(v.chiefComplaint || "").trim() &&
+                !editableFields.some((field) =>
+                  hasMeasurementValue(String(v[field.key] ?? "").trim()),
+                ) &&
+                !intake.chiefComplaint &&
+                Object.keys(observations).length === 0
+              )
+                throw new Error(nothingToSaveReason);
               for (const field of editableFields) {
                 const range = ranges[field.key];
                 const raw = v[field.key];
@@ -544,7 +564,7 @@ export function VisitIntake({
             {!automaticMetadata && (
               <Field
                 name="reason"
-                label={ar ? "سبب التعديل" : "Correction reason"}
+                label={ar ? "سبب التعديل" : "Correction Reason"}
                 required={
                   clinical ||
                   !!intake.chiefComplaint ||
@@ -619,16 +639,15 @@ export function VisitIntake({
           })}
         />
       )}
-      {validationError && <p role="alert">{validationError}</p>}
       {!measurementsOnly && !clinical && (
         <details>
           <summary>
             {ar
               ? "مصدر الشكوى وسجل التعديل"
-              : "Complaint source and amendment history"}
+              : "Complaint Source and Amendment History"}
           </summary>
           <p>
-            {ar ? "هوية الزيارة الأصلية" : "Original visit identity"}:{" "}
+            {ar ? "هوية الزيارة الأصلية" : "Original Visit Identity"}:{" "}
             {receptionPatientReference(r.data?.visit)}
           </p>
           {list(parse(intake.observationHistory)).map((h, i) => (

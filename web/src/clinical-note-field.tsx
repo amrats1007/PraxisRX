@@ -63,7 +63,7 @@ export function ClinicalNoteField({
       )}
       <small
         className="clinical-note-count"
-        aria-label={lang === "ar" ? "عدد الأحرف" : "Character count"}
+        aria-label={lang === "ar" ? "عدد الأحرف" : "Character Count"}
       >
         {length} {lang === "ar" ? "حرف" : "characters"}
       </small>

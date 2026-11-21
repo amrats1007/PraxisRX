@@ -140,7 +140,7 @@ export function NumericDateInput({
           autoComplete="off"
           placeholder={clinicDatePattern(lang)}
           title={
-            ar ? "سنة/شهر/يوم (YYYY/MM/DD)" : "Day/month/year (DD/MM/YYYY)"
+            ar ? "سنة/شهر/يوم (YYYY/MM/DD)" : "Day/Month/Year (DD/MM/YYYY)"
           }
           min={min}
           max={max}

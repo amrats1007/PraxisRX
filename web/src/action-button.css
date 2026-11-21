@@ -75,3 +75,30 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Closing (lock) and reopening (unlock) data stand apart from ordinary white
+   actions everywhere: amber to close, blue to reopen. */
+:root button[data-action="lock"] {
+  --lock-action-text: var(--warning-text);
+  --lock-action-bg: var(--warning-bg);
+}
+:root button[data-action="unlock"] {
+  --lock-action-text: var(--info-text);
+  --lock-action-bg: var(--info-bg);
+}
+:root button:is([data-action="lock"], [data-action="unlock"]) {
+  color: var(--lock-action-text) !important;
+  border: 1px solid var(--lock-action-text) !important;
+  background: var(--lock-action-bg) !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+:root
+  button:is([data-action="lock"], [data-action="unlock"]):hover:not(:disabled) {
+  color: var(--surface) !important;
+  background: var(--lock-action-text) !important;
+}
+:root button:is([data-action="lock"], [data-action="unlock"]):focus-visible {
+  outline: 3px solid var(--lock-action-text) !important;
+  outline-offset: 3px;
+}

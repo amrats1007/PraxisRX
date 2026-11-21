@@ -42,14 +42,14 @@ const definitions = [
   {
     id: "condition",
     nameAr: "الأمراض المزمنة",
-    nameEn: "Chronic conditions",
+    nameEn: "Chronic Conditions",
     type: "chronic_conditions",
     enabled: true,
   },
   {
     id: "medicalHistory",
     nameAr: "التاريخ المرضي",
-    nameEn: "Medical history",
+    nameEn: "Medical History",
     type: "textarea",
     enabled: true,
   },
@@ -316,7 +316,7 @@ test("source review does not bypass the independent history settings review", as
   await f.form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(f.form).toContainText("Medical history settings changed");
   expect(f.writes).toHaveLength(0);
-  await f.form.getByRole("button", { name: "Review current fields" }).click();
+  await f.form.getByRole("button", { name: "Review Current Fields" }).click();
   await f.form.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body.profile.historyAnswers.medicalHistory).toBe(

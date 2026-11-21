@@ -18,7 +18,7 @@ export function GuardianPatientSummary({
   return (
     <section
       className="guardian-patient-summary"
-      aria-label={lang === "ar" ? "المريض المختار" : "Selected patient"}
+      aria-label={lang === "ar" ? "المريض المختار" : "Selected Patient"}
     >
       <PatientNameIcon className="guardian-context-avatar" />
       <div className="guardian-context-identity">
@@ -45,7 +45,7 @@ export function GuardianSelectionEmpty() {
       <h2>
         {lang === "ar"
           ? "اختر المريض لمتابعة رعايته"
-          : "Choose a patient to continue"}
+          : "Choose a Patient to Continue"}
       </h2>
       <p>
         {lang === "ar"
@@ -55,7 +55,7 @@ export function GuardianSelectionEmpty() {
       {navigate && guardianPageAccess(actor, "children") && (
         <button type="button" onClick={() => navigate("children")}>
           <UsersRound size={18} aria-hidden="true" />
-          {lang === "ar" ? "المرضى المرتبطون" : "Linked patients"}
+          {lang === "ar" ? "المرضى المرتبطون" : "Linked Patients"}
         </button>
       )}
     </div>

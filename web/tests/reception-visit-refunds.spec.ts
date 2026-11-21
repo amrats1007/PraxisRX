@@ -119,31 +119,31 @@ test("full visit refund shows fee and actual remaining paid total then submits o
   page,
 }) => {
   const f = await fixture(page);
-  await expect(page.getByText("Visit fee", { exact: true })).toBeVisible();
+  await expect(page.getByText("Visit Fee", { exact: true })).toBeVisible();
   await expect(page.locator("[data-refund-fee]")).toContainText("100");
   await expect(page.locator("[data-refund-available]")).toContainText("70");
-  await expect(page.getByLabel("Refund type", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Refund Type", { exact: true })).toHaveValue(
     "full",
   );
   await expect(
-    page.getByLabel("Refund amount (EGP)", { exact: true }),
+    page.getByLabel("Refund Amount (EGP)", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByLabel("Original payment", { exact: true }),
+    page.getByLabel("Original Payment", { exact: true }),
   ).toHaveCount(0);
   expect(f.writes).toEqual([]);
   await page
-    .getByRole("button", { name: "Submit refund request", exact: true })
+    .getByRole("button", { name: "Submit Refund Request", exact: true })
     .click();
   expect(f.writes).toEqual([]);
-  await page.getByLabel("Reason", { exact: true }).fill("Visit cancelled");
+  await page.getByLabel("Reason", { exact: true }).fill("Visit Cancelled");
   await page
-    .getByRole("button", { name: "Submit refund request", exact: true })
+    .getByRole("button", { name: "Submit Refund Request", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0]).toMatchObject({
     path: "/api/v1/staff/visits/visit-a/refund-requests",
-    body: { kind: "full", amountMinor: 7000, reason: "Visit cancelled" },
+    body: { kind: "full", amountMinor: 7000, reason: "Visit Cancelled" },
   });
   expect(f.writes[0].key).toBeTruthy();
 });
@@ -152,26 +152,26 @@ test("partial visit refund requires a positive amount within available paid mone
   page,
 }) => {
   const f = await fixture(page);
-  await page.getByLabel("Refund type", { exact: true }).selectOption("partial");
-  const amount = page.getByLabel("Refund amount (EGP)", { exact: true });
+  await page.getByLabel("Refund Type", { exact: true }).selectOption("partial");
+  const amount = page.getByLabel("Refund Amount (EGP)", { exact: true });
   await expect(amount).toHaveAttribute("max", "70");
-  await page.getByLabel("Reason", { exact: true }).fill("Partial refund");
+  await page.getByLabel("Reason", { exact: true }).fill("Partial Refund");
   for (const invalid of ["0", "70.01"]) {
     await amount.fill(invalid);
     await page
-      .getByRole("button", { name: "Submit refund request", exact: true })
+      .getByRole("button", { name: "Submit Refund Request", exact: true })
       .click();
     expect(f.writes).toEqual([]);
   }
   await amount.fill("12.34");
   await page
-    .getByRole("button", { name: "Submit refund request", exact: true })
+    .getByRole("button", { name: "Submit Refund Request", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body).toEqual({
     kind: "partial",
     amountMinor: 1234,
-    reason: "Partial refund",
+    reason: "Partial Refund",
   });
 });
 
@@ -179,7 +179,7 @@ for (const state of ["zero", "error"] as const)
   test(`${state} refund balance cannot create a refund`, async ({ page }) => {
     const f = await fixture(page, { [state]: true });
     await expect(
-      page.getByRole("button", { name: "Submit refund request", exact: true }),
+      page.getByRole("button", { name: "Submit Refund Request", exact: true }),
     ).toBeDisabled();
     if (state === "error")
       await expect(page.getByRole("alert")).toContainText(
@@ -196,10 +196,10 @@ test("uncertain visit refund replays its original group request and amount after
     .getByLabel("Reason", { exact: true })
     .fill("Original refund intent");
   await page
-    .getByRole("button", { name: "Submit refund request", exact: true })
+    .getByRole("button", { name: "Submit Refund Request", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Retry same request", exact: true }),
+    page.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close refund", exact: true }).click();
   f.changeOptions({ ...available, refundableMinor: 0 });
@@ -209,9 +209,9 @@ test("uncertain visit refund replays its original group request and amount after
   await expect(page.getByLabel("Reason", { exact: true })).toHaveValue(
     "Original refund intent",
   );
-  await expect(page.getByLabel("Refund type", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Refund Type", { exact: true })).toBeDisabled();
   await page
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(2);
   expect(f.writes[1]).toEqual(f.writes[0]);
@@ -254,12 +254,12 @@ test("legacy uncertain receipt refund retains its old form, path, amount and ide
   await page
     .getByRole("button", { name: "Reopen refund", exact: true })
     .click();
-  await expect(page.getByLabel("Refund type", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Refund Type", { exact: true })).toHaveCount(0);
   await expect(
-    page.getByLabel("Original payment", { exact: true }),
+    page.getByLabel("Original Payment", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0]).toEqual({
@@ -277,21 +277,21 @@ test("revoked uncertain group refund requires scoped adoption without recapturin
     .getByLabel("Reason", { exact: true })
     .fill("Original group intent");
   await page
-    .getByRole("button", { name: "Submit refund request", exact: true })
+    .getByRole("button", { name: "Submit Refund Request", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Retry same request", exact: true }),
+    page.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   await page.evaluate(() => (window as any).refundPermissions(["queue.read"]));
-  await expect(page.getByLabel("Refund type", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Refund Type", { exact: true })).toHaveCount(0);
   await page.evaluate(() =>
     (window as any).refundPermissions(["refunds.request"]),
   );
   await expect(
-    page.getByLabel("Existing record ID", { exact: true }),
+    page.getByLabel("Existing Record ID", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Submit refund request", exact: true }),
+    page.getByRole("button", { name: "Submit Refund Request", exact: true }),
   ).toHaveCount(0);
   await page.route(
     "**/api/v1/staff/visits/visit-a/refund-requests?**",
@@ -327,15 +327,15 @@ test("revoked uncertain group refund requires scoped adoption without recapturin
         },
       }),
   );
-  await page.getByLabel("Existing record ID", { exact: true }).fill("group-a");
+  await page.getByLabel("Existing Record ID", { exact: true }).fill("group-a");
   await page
-    .getByRole("button", { name: "Check existing record", exact: true })
+    .getByRole("button", { name: "Check Existing Record", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Use checked existing record", exact: true })
+    .getByRole("button", { name: "Use Checked Existing Record", exact: true })
     .click();
   await expect(
-    page.getByLabel("Existing record ID", { exact: true }),
+    page.getByLabel("Existing Record ID", { exact: true }),
   ).toHaveCount(0);
   expect(f.writes).toHaveLength(1);
   expect(

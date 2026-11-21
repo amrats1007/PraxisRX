@@ -36,11 +36,11 @@ export function ClinicServiceFields({
         >
           <label className="field">
             <span>
-              {ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}
+              {ar ? "اسم الخدمة بالعربية" : "Service Name in Arabic"}
               <RequiredMark />
             </span>
             <input
-              aria-label={ar ? "اسم الخدمة بالعربية" : "Service name in Arabic"}
+              aria-label={ar ? "اسم الخدمة بالعربية" : "Service Name in Arabic"}
               placeholder={fieldPlaceholder(
                 ar ? "اسم الخدمة بالعربية" : "Service name in Arabic",
                 "text",
@@ -56,12 +56,12 @@ export function ClinicServiceFields({
           </label>
           <label className="field">
             <span>
-              {ar ? "اسم الخدمة بالإنجليزية" : "Service name in English"}
+              {ar ? "اسم الخدمة بالإنجليزية" : "Service Name in English"}
               <RequiredMark />
             </span>
             <input
               aria-label={
-                ar ? "اسم الخدمة بالإنجليزية" : "Service name in English"
+                ar ? "اسم الخدمة بالإنجليزية" : "Service Name in English"
               }
               placeholder={fieldPlaceholder(
                 ar ? "اسم الخدمة بالإنجليزية" : "Service name in English",
@@ -93,7 +93,7 @@ export function ClinicServiceFields({
               data-action="delete"
               type="button"
               aria-label={
-                ar ? `حذف الخدمة ${index + 1}` : `Remove service ${index + 1}`
+                ar ? `حذف الخدمة ${index + 1}` : `Remove Service ${index + 1}`
               }
               onClick={() =>
                 onChange(services.filter((item) => item.id !== service.id))
@@ -121,7 +121,7 @@ export function ClinicServiceFields({
         }
       >
         <Plus size={17} aria-hidden="true" />
-        {ar ? "إضافة خدمة" : "Add service"}
+        {ar ? "إضافة خدمة" : "Add Service"}
       </button>
     </div>
   );

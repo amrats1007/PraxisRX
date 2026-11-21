@@ -13,14 +13,14 @@ export function MeasurementPostureIcon({ posture }: { posture?: string }) {
   if (!position) return null;
   const ar = lang === "ar";
   const label =
-    (ar ? "وضع قياس الطول: " : "Height measurement position: ") +
+    (ar ? "وضع قياس الطول: " : "Height Posture: ") +
     (position === "standing"
       ? ar
         ? "واقف"
         : "Standing"
       : ar
         ? "مستلقي"
-        : "Lying");
+        : "Recumbent");
   return (
     <span
       className="measurement-posture-icon"

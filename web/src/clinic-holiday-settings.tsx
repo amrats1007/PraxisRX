@@ -76,40 +76,40 @@ const actions: {
 }[] = [
   {
     key: "directVisit",
-    label: ["تسجيل زيارة مباشرة", "Direct visit registration"],
-    allow: ["السماح بتسجيل زيارة مباشرة", "Allow direct visit registration"],
+    label: ["تسجيل زيارة مباشرة", "Direct Visit Registration"],
+    allow: ["السماح بتسجيل زيارة مباشرة", "Allow Direct Visit Registration"],
   },
   {
     key: "receptionBooking",
-    label: ["الحجز من الاستقبال", "Reception booking"],
-    allow: ["السماح بالحجز من الاستقبال", "Allow reception booking"],
+    label: ["الحجز من الاستقبال", "Reception Booking"],
+    allow: ["السماح بالحجز من الاستقبال", "Allow Reception Booking"],
   },
   {
     key: "attendance",
-    label: ["تسجيل حضور حجز سابق", "Existing booking attendance"],
-    allow: ["السماح بتسجيل حضور حجز سابق", "Allow existing booking attendance"],
+    label: ["تسجيل حضور حجز سابق", "Existing Booking Attendance"],
+    allow: ["السماح بتسجيل حضور حجز سابق", "Allow Existing Booking Attendance"],
   },
   {
     key: "guardianRequest",
-    label: ["طلبات بوابة ولي الأمر", "Guardian portal requests"],
-    allow: ["السماح بطلبات بوابة ولي الأمر", "Allow guardian portal requests"],
+    label: ["طلبات بوابة ولي الأمر", "Guardian Portal Requests"],
+    allow: ["السماح بطلبات بوابة ولي الأمر", "Allow Guardian Portal Requests"],
   },
   {
     key: "followupBooking",
-    label: ["حجز متابعة الطبيب", "Doctor follow-up booking"],
-    allow: ["السماح بحجز متابعة الطبيب", "Allow doctor follow-up booking"],
+    label: ["حجز متابعة الطبيب", "Doctor Follow-Up Booking"],
+    allow: ["السماح بحجز متابعة الطبيب", "Allow Doctor Follow-Up Booking"],
   },
   {
     key: "bookingApproval",
-    label: ["تأكيد طلبات الحجز", "Booking request approval"],
-    allow: ["السماح بتأكيد طلبات الحجز", "Allow booking request approval"],
+    label: ["تأكيد طلبات الحجز", "Booking Request Approval"],
+    allow: ["السماح بتأكيد طلبات الحجز", "Allow Booking Request Approval"],
   },
   {
     key: "reschedule",
-    label: ["نقل حجز إلى يوم أجازة", "Rescheduling onto a holiday"],
+    label: ["نقل حجز إلى يوم أجازة", "Rescheduling Onto a Holiday"],
     allow: [
       "السماح بنقل حجز إلى يوم أجازة",
-      "Allow rescheduling onto a holiday",
+      "Allow Rescheduling Onto a Holiday",
     ],
   },
 ];
@@ -159,12 +159,12 @@ function Preset({
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="deny">
-          {ar ? "منع جميع الإجراءات" : "Block all actions"}
+          {ar ? "منع جميع الإجراءات" : "Block All Actions"}
         </option>
         <option value="attendance">
           {ar
             ? "السماح بحضور الحجوزات السابقة فقط"
-            : "Allow existing booking attendance only"}
+            : "Allow Existing Booking Attendance Only"}
         </option>
         <option value="followup">
           {ar
@@ -172,7 +172,7 @@ function Preset({
             : "Allow follow-up bookings and existing booking attendance"}
         </option>
         <option value="manual">
-          {ar ? "تخصيص يدوي" : "Manual customization"}
+          {ar ? "تخصيص يدوي" : "Manual Customization"}
         </option>
       </select>
     </label>
@@ -261,26 +261,13 @@ export function ClinicHolidaySettings({
             <CalendarDays size={24} />
           </span>
           <div>
-            <h2>{ar ? "أجازات العيادة" : "Clinic holidays"}</h2>
+            <h2>{ar ? "أجازات العيادة" : "Clinic Holidays"}</h2>
             <p>
               {ar
                 ? "نظّم أيام الأجازة وحدد قواعد الحجز والحضور خلالها."
                 : "Organize holidays and set booking and attendance rules for those days."}
             </p>
           </div>
-          <AdministrationStatus tone={stale || dirty ? "warning" : "neutral"}>
-            {stale
-              ? ar
-                ? "توجد نسخة أحدث"
-                : "Newer version available"
-              : dirty
-                ? ar
-                  ? "تعديلات غير محفوظة"
-                  : "Unsaved changes"
-                : ar
-                  ? "الإعدادات المحفوظة"
-                  : "Saved settings"}
-          </AdministrationStatus>
         </header>
         <p className="holiday-policy-note">
           <Info size={18} aria-hidden="true" />
@@ -299,7 +286,7 @@ export function ClinicHolidaySettings({
                   : "Schedule settings changed on another device. Your draft is retained; loading the latest version replaces this draft before saving.")}
             </p>
             <button type="button" disabled={refreshing} onClick={adoptLatest}>
-              {ar ? "تحميل النسخة الأحدث" : "Load latest version"}
+              {ar ? "تحميل النسخة الأحدث" : "Load Latest Version"}
             </button>
           </div>
         )}
@@ -367,7 +354,7 @@ export function ClinicHolidaySettings({
             title={
               <span className="holiday-section-title">
                 <Settings2 size={19} aria-hidden="true" />
-                {ar ? "القواعد العامة" : "General rules"}
+                {ar ? "القواعد العامة" : "General Rules"}
               </span>
             }
             description={
@@ -381,11 +368,11 @@ export function ClinicHolidaySettings({
                 <div className="holiday-day-basis">
                   <label className="field">
                     <span>
-                      {ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"}
+                      {ar ? "أساس احتساب يوم الأجازة" : "Holiday Day Basis"}
                     </span>
                     <select
                       aria-label={
-                        ar ? "أساس احتساب يوم الأجازة" : "Holiday day basis"
+                        ar ? "أساس احتساب يوم الأجازة" : "Holiday Day Basis"
                       }
                       value={draft.dayBasis || "workday"}
                       aria-describedby="holiday-day-basis-help"
@@ -398,12 +385,12 @@ export function ClinicHolidaySettings({
                       }
                     >
                       <option value="workday">
-                        {ar ? "يوم تشغيل العيادة" : "Clinic operating day"}
+                        {ar ? "يوم تشغيل العيادة" : "Clinic Operating Day"}
                       </option>
                       <option value="calendar">
                         {ar
                           ? "اليوم التقويمي بتوقيت القاهرة"
-                          : "Calendar day in Cairo time"}
+                          : "Calendar Day in Cairo Time"}
                       </option>
                     </select>
                   </label>
@@ -424,7 +411,7 @@ export function ClinicHolidaySettings({
                 <Preset
                   ar={ar}
                   value={generalPreset}
-                  label={ar ? "قالب القواعد العامة" : "General rules preset"}
+                  label={ar ? "قالب القواعد العامة" : "General Rules Preset"}
                   onChange={(value) => {
                     setGeneralPreset(value);
                     if (value !== "manual")
@@ -460,7 +447,7 @@ export function ClinicHolidaySettings({
             title={
               <span className="holiday-section-title">
                 <CalendarDays size={19} aria-hidden="true" />
-                {ar ? "الأجازات المسجلة" : "Registered holidays"}
+                {ar ? "الأجازات المسجلة" : "Registered Holidays"}
                 <span className="holiday-count">{draft.entries.length}</span>
               </span>
             }
@@ -492,7 +479,7 @@ export function ClinicHolidaySettings({
                 }
               >
                 <Plus size={18} aria-hidden="true" />
-                {ar ? "إضافة أجازة" : "Add holiday"}
+                {ar ? "إضافة أجازة" : "Add Holiday"}
               </button>
             }
           >
@@ -527,20 +514,20 @@ export function ClinicHolidaySettings({
                         </span>
                         <div>
                           <h4 id={`holiday-entry-${entry.id}`}>
-                            {entry.name || (ar ? "أجازة جديدة" : "New holiday")}
+                            {entry.name || (ar ? "أجازة جديدة" : "New Holiday")}
                           </h4>
                           <span className="holiday-entry-kind">
                             {entry.kind === "weekly"
                               ? ar
                                 ? "أجازة أسبوعية متكررة"
-                                : "Recurring weekly holiday"
+                                : "Recurring Weekly Holiday"
                               : entry.kind === "range"
                                 ? ar
                                   ? "فترة شاملة"
-                                  : "Inclusive date range"
+                                  : "Inclusive Date Range"
                                 : ar
                                   ? "يوم محدد"
-                                  : "Single date"}
+                                  : "Single Date"}
                           </span>
                         </div>
                       </div>
@@ -564,14 +551,14 @@ export function ClinicHolidaySettings({
                         }
                       >
                         <Trash2 size={16} aria-hidden="true" />
-                        {ar ? "حذف الأجازة" : "Delete holiday"}
+                        {ar ? "حذف الأجازة" : "Delete Holiday"}
                       </button>
                     </div>
                     <fieldset disabled={!editable}>
                       <div className="holiday-entry-fields">
                         <label className="field">
                           <span>
-                            {ar ? "اسم الأجازة" : "Holiday name"}
+                            {ar ? "اسم الأجازة" : "Holiday Name"}
                             <RequiredMark />
                           </span>
                           <input
@@ -579,7 +566,7 @@ export function ClinicHolidaySettings({
                               ar ? "اسم الأجازة" : "Holiday name",
                               "text",
                             )}
-                            aria-label={ar ? "اسم الأجازة" : "Holiday name"}
+                            aria-label={ar ? "اسم الأجازة" : "Holiday Name"}
                             value={entry.name}
                             maxLength={200}
                             required
@@ -589,9 +576,9 @@ export function ClinicHolidaySettings({
                           />
                         </label>
                         <label className="field">
-                          <span>{ar ? "نوع الأجازة" : "Holiday type"}</span>
+                          <span>{ar ? "نوع الأجازة" : "Holiday Type"}</span>
                           <select
-                            aria-label={ar ? "نوع الأجازة" : "Holiday type"}
+                            aria-label={ar ? "نوع الأجازة" : "Holiday Type"}
                             value={entry.kind}
                             onChange={(event) => {
                               const kind = event.target
@@ -621,15 +608,15 @@ export function ClinicHolidaySettings({
                             }}
                           >
                             <option value="date">
-                              {ar ? "يوم محدد" : "Single date"}
+                              {ar ? "يوم محدد" : "Single Date"}
                             </option>
                             <option value="range">
-                              {ar ? "فترة شاملة" : "Inclusive date range"}
+                              {ar ? "فترة شاملة" : "Inclusive Date Range"}
                             </option>
                             <option value="weekly">
                               {ar
                                 ? "أجازة أسبوعية متكررة"
-                                : "Recurring weekly holiday"}
+                                : "Recurring Weekly Holiday"}
                             </option>
                           </select>
                         </label>
@@ -641,8 +628,8 @@ export function ClinicHolidaySettings({
                                   ? "من تاريخ"
                                   : "تاريخ الأجازة"
                                 : entry.kind === "range"
-                                  ? "Start date"
-                                  : "Holiday date"}
+                                  ? "Start Date"
+                                  : "Holiday Date"}
                               <RequiredMark />
                             </span>
                             <NumericDateInput
@@ -652,8 +639,8 @@ export function ClinicHolidaySettings({
                                     ? "من تاريخ"
                                     : "تاريخ الأجازة"
                                   : entry.kind === "range"
-                                    ? "Start date"
-                                    : "Holiday date"
+                                    ? "Start Date"
+                                    : "Holiday Date"
                               }
                               value={entry.startDate || ""}
                               required
@@ -668,11 +655,11 @@ export function ClinicHolidaySettings({
                         {entry.kind === "range" && (
                           <label className="field">
                             <span>
-                              {ar ? "إلى تاريخ — شامل" : "End date"}
+                              {ar ? "إلى تاريخ — شامل" : "End Date"}
                               <RequiredMark />
                             </span>
                             <NumericDateInput
-                              aria-label={ar ? "إلى تاريخ — شامل" : "End date"}
+                              aria-label={ar ? "إلى تاريخ — شامل" : "End Date"}
                               value={entry.endDate || ""}
                               min={entry.startDate}
                               required
@@ -766,7 +753,7 @@ export function ClinicHolidaySettings({
                           <span>
                             {ar
                               ? "تخصيص قواعد هذه الأجازة"
-                              : "Customize this holiday's rules"}
+                              : "Customize This Holiday's Rules"}
                           </span>
                         </label>
                       </div>
@@ -782,7 +769,7 @@ export function ClinicHolidaySettings({
                           <Preset
                             ar={ar}
                             value={entryPresets[entry.id] || "manual"}
-                            label={ar ? "قالب الأجازة" : "Holiday preset"}
+                            label={ar ? "قالب الأجازة" : "Holiday Preset"}
                             onChange={(value) => {
                               setEntryPresets({
                                 ...entryPresets,
@@ -824,7 +811,7 @@ export function ClinicHolidaySettings({
                                   <option value="inherit">
                                     {ar
                                       ? "حسب القواعد العامة"
-                                      : "Use general rule"}
+                                      : "Use General Rule"}
                                   </option>
                                   <option value="allow">
                                     {ar ? "سماح" : "Allow"}
@@ -842,7 +829,7 @@ export function ClinicHolidaySettings({
                           <Settings2 size={16} aria-hidden="true" />
                           {ar
                             ? "اتباع القواعد العامة"
-                            : "Following general rules"}
+                            : "Following General Rules"}
                         </p>
                       )}
                     </fieldset>
@@ -879,7 +866,7 @@ function HolidayPreview() {
   return (
     <Card
       className="clinic-holiday-preview"
-      title={ar ? "معاينة اليوم" : "Day preview"}
+      title={ar ? "معاينة اليوم" : "Day Preview"}
       subtitle={
         ar
           ? "تعرض المعاينة الإعدادات المحفوظة. احفظ تعديلاتك لتظهر هنا."
@@ -887,9 +874,9 @@ function HolidayPreview() {
       }
     >
       <label className="field holiday-preview-date">
-        <span>{ar ? "تاريخ المعاينة" : "Preview date"}</span>
+        <span>{ar ? "تاريخ المعاينة" : "Preview Date"}</span>
         <NumericDateInput
-          aria-label={ar ? "تاريخ المعاينة" : "Preview date"}
+          aria-label={ar ? "تاريخ المعاينة" : "Preview Date"}
           value={selectedDay}
           onValue={(value) => {
             setDateEdited(true);
@@ -975,7 +962,7 @@ function HolidayPreview() {
               canReadBookings &&
               typeof preview.bookingCount === "number" && (
                 <p className="holiday-booking-count">
-                  {ar ? "الحجوزات المتأثرة: " : "Affected bookings: "}
+                  {ar ? "الحجوزات المتأثرة: " : "Affected Bookings: "}
                   {preview.bookingCount}
                 </p>
               )}
@@ -987,7 +974,7 @@ function HolidayPreview() {
                     <li key={appointment.id || index}>
                       <strong>
                         {appointment.patientName ||
-                          (ar ? "حجز قائم" : "Existing booking")}
+                          (ar ? "حجز قائم" : "Existing Booking")}
                       </strong>
                       {(appointment.bookingDay || appointment.startAt) && (
                         <bdi dir="ltr">

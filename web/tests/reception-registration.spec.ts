@@ -393,7 +393,7 @@ async function fixture(
   return posts;
 }
 async function select(page: Page) {
-  await page.getByRole("combobox", { name: "Search patient" }).fill("Hassan");
+  await page.getByRole("combobox", { name: "Search Patient" }).fill("Hassan");
   await page
     .getByRole("listbox")
     .getByRole("option")
@@ -401,7 +401,7 @@ async function select(page: Page) {
     .click();
 }
 async function visitFields(page: Page) {
-  await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
   const timeDetails = page.locator(".registration-arrival-time");
   if ((await timeDetails.getAttribute("open")) === null)
     await timeDetails.locator("summary").click();
@@ -410,7 +410,7 @@ async function visitFields(page: Page) {
 async function bookingFields(page: Page) {
   await page.getByLabel("Date", { exact: true }).fill("2030-01-14");
   await expect(
-    page.getByLabel("Booking position", { exact: true }),
+    page.getByLabel("Booking Position", { exact: true }),
   ).toHaveCount(0);
 }
 test.describe("booking calendar", () => {
@@ -491,9 +491,9 @@ test("search ignores late response and aborts previous request", async ({
   const aborted: string[] = [];
   page.on("requestfailed", (r) => aborted.push(r.url()));
   await page.getByText("Register arrival", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Search patient" }).fill("old");
+  await page.getByRole("combobox", { name: "Search Patient" }).fill("old");
   await page.waitForTimeout(300);
-  await page.getByRole("combobox", { name: "Search patient" }).fill("Hassan");
+  await page.getByRole("combobox", { name: "Search Patient" }).fill("Hassan");
   await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(2);
   await page.waitForTimeout(700);
   await expect(page.getByText("OLD RESPONSE")).toHaveCount(0);
@@ -506,7 +506,7 @@ test("horizontal match includes identity age phone address; siblings share phone
   const posts = await fixture(page);
   await page.getByText("Register arrival", { exact: true }).click();
   await page
-    .getByRole("combobox", { name: "Search patient" })
+    .getByRole("combobox", { name: "Search Patient" })
     .fill("01000000000");
   await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(2);
   const row = page.getByRole("listbox").getByRole("option").first();
@@ -535,7 +535,7 @@ test("new registration exposes contact addresses without an identity selector", 
     "open",
     "",
   );
-  await expect(page.getByText("Contact persons")).toBeVisible();
+  await expect(page.getByText("Contact Persons")).toBeVisible();
   await expect(
     page
       .locator(".registration-contact-details")
@@ -556,11 +556,11 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
   await page.locator('[name="dob"]').fill("2021-04-02");
   await page.locator('[name="phone"]').fill("01000000001");
   await page.locator(`input[name="gender"][value="male"]`).check();
-  await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
   await bookingFields(page);
   await page
     .getByRole("button", {
-      name: /^(Save|Save booking changes|Continue registration)$/,
+      name: /^(Save|Save booking changes|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -572,7 +572,7 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
   ).toBeVisible();
   await page
     .getByRole("button", {
-      name: /^(Save|Save booking changes|Continue registration)$/,
+      name: /^(Save|Save booking changes|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -594,19 +594,19 @@ test("uncertain arrival response replays same key after closing and reopening", 
   await visitFields(page);
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
   await expect(
-    page.getByText("Retry same request", { exact: true }),
+    page.getByText("Retry Same Request", { exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(
     page.getByText("Register arrival", { exact: true }),
   ).toBeFocused();
   await page.getByText("Register arrival", { exact: true }).click();
-  await page.getByText("Retry same request", { exact: true }).click();
+  await page.getByText("Retry Same Request", { exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(posts).toHaveLength(2);
   expect(posts[0].key).toBe(posts[1].key);
@@ -628,13 +628,13 @@ test("permission change retains only still authorized drafts", async ({
   await page.getByText("Register booking", { exact: true }).click();
   await expect(
     page.getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     }),
   ).toBeDisabled();
   await expect(page.locator(".reception-registration-identity")).toHaveCount(0);
   await expect(
-    page.getByRole("combobox", { name: "Search patient", exact: true }),
+    page.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toBeVisible();
 });
 test("generic registration retains a doctor-note draft and blocks patient replacement", async ({
@@ -644,14 +644,14 @@ test("generic registration retains a doctor-note draft and blocks patient replac
   await page.getByText("Register arrival", { exact: true }).click();
   await select(page);
   await page
-    .getByLabel("Note to doctor", { exact: true })
+    .getByLabel("Note to Doctor", { exact: true })
     .fill("First child visit only");
   await page.getByRole("dialog").press("Escape");
   await page.getByText("Register arrival", { exact: true }).click();
-  await expect(page.getByLabel("Note to doctor", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Note to Doctor", { exact: true })).toHaveValue(
     "First child visit only",
   );
-  await page.getByRole("combobox", { name: "Search patient" }).fill("Hassan");
+  await page.getByRole("combobox", { name: "Search Patient" }).fill("Hassan");
   await page.getByRole("option").filter({ hasText: "Omar Hassan" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "data linked to the selected patient",
@@ -659,7 +659,7 @@ test("generic registration retains a doctor-note draft and blocks patient replac
   await expect(page.locator(".reception-registration-identity")).toContainText(
     "Maya Hassan",
   );
-  await expect(page.getByLabel("Note to doctor", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Note to Doctor", { exact: true })).toHaveValue(
     "First child visit only",
   );
 });
@@ -670,14 +670,14 @@ for (const clear of [false, true])
   }) => {
     const posts = await fixture(page);
     await page.getByText("Appointment arrival", { exact: true }).click();
-    const note = page.getByLabel("Note to doctor", { exact: true });
+    const note = page.getByLabel("Note to Doctor", { exact: true });
     await expect(note).toHaveValue("Original booking doctor note");
     if (clear) await note.fill("");
     await page
-      .getByLabel("Organizational notes", { exact: true })
+      .getByLabel("Organizational Notes", { exact: true })
       .fill("Separate administrative change");
     await page
-      .getByRole("button", { name: "Confirm arrival and queue", exact: true })
+      .getByRole("button", { name: "Confirm Arrival and Queue", exact: true })
       .click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(posts.map((post) => post.path)).toEqual([
@@ -697,7 +697,7 @@ test("selected appointment version remains pinned until explicit review", async 
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -705,7 +705,7 @@ test("selected appointment version remains pinned until explicit review", async 
   expect(posts[0].body.appointmentVersion).toBe(3);
   await expect(
     page.getByRole("button", {
-      name: "Review latest appointment",
+      name: "Review Latest Appointment",
       exact: true,
     }),
   ).toBeVisible();
@@ -745,7 +745,7 @@ test("regrant cannot silently duplicate a completed sanitized arrival", async ({
   });
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -798,12 +798,12 @@ test("revoked confirmed arrival recovery adopts authoritative visit without anot
   });
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
   await page
     .getByRole("button", {
@@ -830,13 +830,13 @@ test("unresolved revoked arrival remains guarded after current-record review", a
   });
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
   expect(posts).toHaveLength(0);
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
   await expect(page.getByText("existing-visit", { exact: true })).toBeVisible();
   await expect(
@@ -847,7 +847,7 @@ test("unresolved revoked arrival remains guarded after current-record review", a
   ).toHaveCount(0);
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -879,12 +879,12 @@ test("known confirmed arrival uses server-filtered id beyond the first page afte
   });
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
   await page
     .getByRole("button", {
@@ -912,16 +912,16 @@ test("unresolved recovery pages authoritative history without treating the first
   });
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
   await expect(page.getByText("recent-visit", { exact: true })).toBeVisible();
   await page
-    .getByRole("button", { name: "Load older current records", exact: true })
+    .getByRole("button", { name: "Load Older Current Records", exact: true })
     .click();
   await page
     .getByRole("button", {
@@ -952,9 +952,9 @@ test("limited queue review preserves unresolved marker across Cairo day change a
       ?.click();
   });
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
-  await expect(page.getByText(/Absence from today's projection/)).toBeVisible();
+  await expect(page.getByText(/absence from today's list/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: /start a new request/ }),
   ).toHaveCount(0);
@@ -983,7 +983,7 @@ test("pending arrival does not report an uncertain outcome before the server res
   try {
     await page
       .getByRole("button", {
-        name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+        name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
         exact: true,
       })
       .click();
@@ -995,7 +995,7 @@ test("pending arrival does not report an uncertain outcome before the server res
       ),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Retry same request", exact: true }),
+      page.getByRole("button", { name: "Retry Same Request", exact: true }),
     ).toHaveCount(0);
   } finally {
     await finish?.();
@@ -1013,7 +1013,7 @@ test("reopened pending arrival locks body edits and joins the same command", asy
   await visitFields(page);
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -1022,7 +1022,7 @@ test("reopened pending arrival locks body edits and joins the same command", asy
   await expect(page.getByLabel("Time", { exact: true })).toBeDisabled({
     timeout: 800,
   });
-  await page.getByText("Retry same request", { exact: true }).click();
+  await page.getByText("Retry Same Request", { exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(posts).toHaveLength(1);
 });
@@ -1038,19 +1038,19 @@ test("adopting revoked created identity resolves its review marker and retains b
     d.completedStages = ["patient.create"];
     d.versions["reviewRequired:patient.create"] = 1;
   });
-  await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Use existing record 1234", exact: true })
+    .getByRole("button", { name: "Use Existing Record 1234", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Review current records", exact: true }),
+    page.getByRole("button", { name: "Review Current Records", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", {
-      name: /^(Save|Save booking changes|Continue registration)$/,
+      name: /^(Save|Save booking changes|Continue Registration)$/,
       exact: true,
     }),
   ).toBeVisible();
@@ -1067,19 +1067,19 @@ test("queue manager reviews stale appointment through authorized day projection"
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
   await page
-    .getByRole("button", { name: "Review latest appointment", exact: true })
+    .getByRole("button", { name: "Review Latest Appointment", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Use reviewed appointment", exact: true })
+    .getByRole("button", { name: "Use Reviewed Appointment", exact: true })
     .click();
   await page
     .getByRole("button", {
-      name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+      name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
       exact: true,
     })
     .click();
@@ -1110,7 +1110,7 @@ for (const change of [
     await visitFields(page);
     await page
       .getByRole("button", {
-        name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+        name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
         exact: true,
       })
       .click();
@@ -1161,7 +1161,7 @@ test("existing child edits use complete current version reason and preserve oper
   const posts = await fixture(page);
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit patient details", exact: true })
+    .getByRole("button", { name: "Edit Patient Details", exact: true })
     .click();
   await expect(page.locator('[name="name"]')).toHaveValue("Maya Hassan");
   await expect(
@@ -1171,7 +1171,7 @@ test("existing child edits use complete current version reason and preserve oper
   await expect(page.locator('[name="reason"]')).toHaveAttribute("required", "");
   await page.locator('[name="address"]').fill("Updated synthetic address");
   await page.locator('[name="reason"]').fill("Corrected address");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].body).toMatchObject({
     version: 7,
@@ -1213,7 +1213,7 @@ test("register-only existing edit stays visible explains missing read and sends 
   });
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit patient details", exact: true })
+    .getByRole("button", { name: "Edit Patient Details", exact: true })
     .click();
   await expect(
     page
@@ -1230,11 +1230,11 @@ test("uncertain existing child update replays its original complete PUT and key"
   const posts = await fixture(page, { uncertainEdit: true });
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit patient details", exact: true })
+    .getByRole("button", { name: "Edit Patient Details", exact: true })
     .click();
   await page.locator('[name="reason"]').fill("Synthetic correction");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await page.getByText("Retry same request", { exact: true }).click();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await page.getByText("Retry Same Request", { exact: true }).click();
   await expect.poll(() => posts.length).toBe(2);
   expect(posts[0]).toEqual(posts[1]);
   expect(posts[0].body.version).toBe(7);
@@ -1266,7 +1266,7 @@ test("manual booking records a method without fees or slot quotes", async ({
   });
   await page.getByText("Register booking", { exact: true }).click();
   await select(page);
-  await page.getByLabel("Visit type", { exact: true }).selectOption("exam");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
   await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
   await bookingFields(page);
   await expect(page.getByText(/45[.,]00/)).toHaveCount(0);
@@ -1279,12 +1279,12 @@ test("read revocation with register retained destroys uncertain edit payload and
   const posts = await fixture(page, { uncertainEdit: true });
   await page.getByText("Appointment arrival", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Edit patient details", exact: true })
+    .getByRole("button", { name: "Edit Patient Details", exact: true })
     .click();
   await page.locator('[name="reason"]').fill("Sensitive synthetic correction");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(
-    page.getByText("Retry same request", { exact: true }),
+    page.getByText("Retry Same Request", { exact: true }),
   ).toBeVisible();
   await page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLButtonElement>("#root > button"))
@@ -1292,7 +1292,7 @@ test("read revocation with register retained destroys uncertain edit payload and
       ?.click(),
   );
   await expect(
-    page.getByText("Retry same request", { exact: true }),
+    page.getByText("Retry Same Request", { exact: true }),
   ).toHaveCount(0);
   await expect(page.locator('[name="name"]')).toHaveCount(0);
   let draft = await page.evaluate(
@@ -1312,26 +1312,26 @@ test("read revocation with register retained destroys uncertain edit payload and
   );
   expect(draft.attempts).not.toHaveProperty(["patient.update"]);
   await page
-    .getByRole("button", { name: "Review current records", exact: true })
+    .getByRole("button", { name: "Review Current Records", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Use existing record 1234", exact: true })
+    .getByRole("button", { name: "Use Existing Record 1234", exact: true })
     .click();
   expect(posts).toHaveLength(1);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Use existing record 1234",
+      name: "Use Existing Record 1234",
       exact: true,
     }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Edit patient details", exact: true })
+    .getByRole("button", { name: "Edit Patient Details", exact: true })
     .click();
   await page.locator('input[name="name"]').fill("Later edited identity");
   await expect(
     page.getByRole("button", {
-      name: "Use existing record 1234",
+      name: "Use Existing Record 1234",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -1393,17 +1393,17 @@ test("one registration saves identity intake and source without overriding the a
   await page.locator(`input[name="gender"][value="male"]`).check();
   await visitFields(page);
   await page
-    .getByLabel("Registration / booking source", { exact: true })
+    .getByLabel("Registration / Booking Source", { exact: true })
     .selectOption("phone");
-  await expect(page.getByLabel("Queue position", { exact: true })).toHaveCount(
+  await expect(page.getByLabel("Queue Position", { exact: true })).toHaveCount(
     0,
   );
   await page
-    .getByLabel("Organizational notes", { exact: true })
+    .getByLabel("Organizational Notes", { exact: true })
     .fill("Family arriving together");
   await page.locator(".registration-intake-details > summary").click();
   await page
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Synthetic complaint from guardian");
 
   await page.getByLabel("Weight", { exact: true }).fill("14.2");
@@ -1450,7 +1450,7 @@ test("a completed registration requires fresh patient selection before another b
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByText("Register arrival", { exact: true }).click();
   await expect(
-    page.getByRole("combobox", { name: "Search patient", exact: true }),
+    page.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toBeVisible();
   await expect(
     page
@@ -1462,7 +1462,7 @@ test("a completed registration requires fresh patient selection before another b
   ).toBeDisabled();
   expect(posts).toHaveLength(1);
   await select(page);
-  await page.getByRole("button", { name: "Book visit", exact: true }).click();
+  await page.getByRole("button", { name: "Book Visit", exact: true }).click();
   await bookingFields(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1481,17 +1481,17 @@ for (const replacement of [undefined, "cash", "later"] as const)
     const posts = await fixture(page, { historicalPayment: true });
     await page.getByText("Appointment arrival", { exact: true }).click();
     const payment = page.getByRole("combobox", {
-      name: "Payment method",
+      name: "Payment Method",
       exact: true,
     });
     const initialMode = await payment.inputValue();
     if (replacement) await payment.selectOption(replacement);
     await page
-      .getByLabel("Organizational notes", { exact: true })
+      .getByLabel("Organizational Notes", { exact: true })
       .fill("Arrival notes updated without changing historical receipt");
     await page
       .getByRole("button", {
-        name: /^(Save|Confirm arrival and queue|Continue registration)$/,
+        name: /^(Save|Confirm Arrival and Queue|Continue Registration)$/,
         exact: true,
       })
       .click();

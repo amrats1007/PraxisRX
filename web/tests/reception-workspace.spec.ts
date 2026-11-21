@@ -123,7 +123,7 @@ test("desk search opens the existing registration dialog without writing", async
     }),
   );
   await page
-    .getByRole("combobox", { name: "Find the patient first", exact: true })
+    .getByRole("combobox", { name: "Find the Patient First", exact: true })
     .fill("Nour");
   await page.getByRole("option").filter({ hasText: "Little Nour" }).click();
   const dialog = page.getByRole("dialog");
@@ -160,20 +160,20 @@ test("new patient opens standalone demographics after an existing visit draft", 
     }),
   );
   await page
-    .getByRole("button", { name: "Register / book visit", exact: true })
+    .getByRole("button", { name: "Register / Book Visit", exact: true })
     .click();
   const previous = page.getByRole("dialog");
   await previous
-    .getByRole("combobox", { name: "Search patient", exact: true })
+    .getByRole("combobox", { name: "Search Patient", exact: true })
     .fill("Nour");
   await previous.getByRole("option").filter({ hasText: "Little Nour" }).click();
   await expect(
     previous.getByText("Selected child: Little Nour", { exact: true }),
   ).toBeVisible();
   await previous.press("Escape");
-  await page.getByRole("button", { name: "New patient", exact: true }).click();
+  await page.getByRole("button", { name: "New Patient", exact: true }).click();
   const patientDialog = page.getByRole("dialog", {
-    name: "Register patient",
+    name: "Register Patient",
     exact: true,
   });
   await expect(patientDialog).toBeVisible();
@@ -191,7 +191,7 @@ test("new patient opens standalone demographics after an existing visit draft", 
     }),
   ).toBeVisible();
   await expect(
-    patientDialog.getByLabel("Identity status", { exact: true }),
+    patientDialog.getByLabel("Identity Status", { exact: true }),
   ).toHaveCount(0);
   expect(f.mutations).toHaveLength(0);
 });
@@ -209,10 +209,10 @@ test("assistant has one header and app cards without sidebar", async ({
     page.locator(".sidebar,.mobile-overlay,.menu-button"),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Waiting list", exact: true }),
+    page.getByRole("heading", { name: "Waiting List", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Booking list", exact: true }),
+    page.getByRole("heading", { name: "Booking List", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Booking review", exact: true }),
@@ -273,7 +273,7 @@ test("intake payment and result only accounts retain their work entry", async ({
       ).toEqual([]);
       await page.getByRole("button", { name: "Refunds", exact: true }).click();
       await expect(
-        page.getByText("Request refund", { exact: true }).first(),
+        page.getByText("Request Refund", { exact: true }).first(),
       ).toBeVisible();
     }
   }
@@ -290,7 +290,7 @@ test("legacy assistant links and generic navigation keep patient selection clear
   await page.locator("header .system-header-workspace-home").click();
   await page
     .locator(".reception-app-cards")
-    .getByRole("button", { name: "Patient files", exact: true })
+    .getByRole("button", { name: "Patient Files", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/patient-file$/);
   await page.goBack();
@@ -337,7 +337,7 @@ test("booking browser date and operating day survive live room refresh", async (
     permissions: ["queue.read", "appointments.manage", "clinical.read"],
   });
   await openReceptionFilters(page, "appointments");
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-14");
   await expect
     .poll(() =>
       f.requests.some((path) => path.includes("appointments?day=2026-10-14")),
@@ -361,7 +361,7 @@ test("booking browser date and operating day survive live room refresh", async (
       () => f.requests.filter((path) => path.includes("reception/day")).length,
     )
     .toBeGreaterThan(before);
-  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Booking Date", { exact: true })).toHaveValue(
     "2026-10-14",
   );
   await expect(page).toHaveURL(/\/staff\/reception$/);
@@ -384,7 +384,7 @@ for (const lang of ["ar", "en"] as const)
       { exact: true },
     );
     const bookingDate = page.getByLabel(
-      lang === "ar" ? "تاريخ الحجز" : "Booking date",
+      lang === "ar" ? "تاريخ الحجز" : "Booking Date",
       { exact: true },
     );
     const reads: URL[] = [];
@@ -417,7 +417,7 @@ for (const lang of ["ar", "en"] as const)
     await bookingDate.fill("2026-10-15");
     f.pushEvent("reception.queue.changed");
     const next = page.locator(".reception-queue-panel").getByRole("button", {
-      name: lang === "ar" ? "الصفحة التالية للدور" : "Next queue page",
+      name: lang === "ar" ? "الصفحة التالية للدور" : "Next Queue Page",
       exact: true,
     });
     await expect(next).toBeEnabled();
@@ -460,14 +460,14 @@ test("filters reset page without reordering work", async ({ page }) => {
   f.setDay({ ...f.day(), hasMore: true });
   f.pushEvent("reception.queue.changed");
   await page
-    .getByRole("button", { name: "Next queue page", exact: true })
+    .getByRole("button", { name: "Next Queue Page", exact: true })
     .click();
   await expect
     .poll(() => f.requests.some((path) => path.includes("offset=200")))
     .toBe(true);
   await openReceptionFilters(page, "queue");
   await page
-    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .getByRole("combobox", { name: "Visit Priority", exact: true })
     .selectOption("urgent");
   await expect
     .poll(() =>
@@ -571,7 +571,7 @@ test("wake refresh coalesces visibility and focus without changing appointment d
   });
   await expect(page.getByText("Little Nour", { exact: true })).toBeVisible();
   await openReceptionFilters(page, "appointments");
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-14");
   const before = f.requests.filter((path) =>
     path.includes("reception/day"),
   ).length;
@@ -586,7 +586,7 @@ test("wake refresh coalesces visibility and focus without changing appointment d
       () => f.requests.filter((path) => path.includes("reception/day")).length,
     )
     .toBe(before + 1);
-  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Booking Date", { exact: true })).toHaveValue(
     "2026-10-14",
   );
 });
@@ -619,7 +619,7 @@ test("registry and accounts with no grants start at home without unauthorized re
         f.requests.filter((path) => /\/patients(\?|$)/.test(path)),
       ).toEqual([]);
     await page
-      .getByRole("button", { name: "Workspace home", exact: true })
+      .getByRole("button", { name: "Workspace Home", exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/staff/${profile.path}$`));
   }
@@ -654,7 +654,7 @@ test("stored appointment view restores server filters columns and density withou
   });
   await page.reload();
   await openReceptionFilters(page, "appointments");
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
+  await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-14");
   await page
     .locator(".reception-booking-panel")
     .getByRole("searchbox", { name: "Search", exact: true })
@@ -662,7 +662,7 @@ test("stored appointment view restores server filters columns and density withou
   await page
     .getByRole("button", { name: "Urgent bookings", exact: true })
     .click();
-  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Booking Date", { exact: true })).toHaveValue(
     "2026-10-14",
   );
   await expect(
@@ -718,12 +718,12 @@ test("appointment filters reset the server page without a queue mutation", async
     permissions: ["queue.read", "appointments.manage"],
   });
   await openReceptionFilters(page, "appointments");
-  await expect(page.getByLabel("Booking date", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Booking Date", { exact: true })).toBeVisible();
   f.setAppointmentHasMore(true);
   f.pushEvent("appointment.book");
   const next = page
     .locator(".reception-booking-panel")
-    .getByRole("button", { name: "Next page", exact: true });
+    .getByRole("button", { name: "Next Page", exact: true });
   await expect(next).toBeEnabled();
   await next.click();
   await expect
@@ -735,7 +735,7 @@ test("appointment filters reset the server page without a queue mutation", async
     .toBe(true);
   await page
     .locator(".reception-booking-panel")
-    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .getByRole("combobox", { name: "Visit Priority", exact: true })
     .selectOption("urgent");
   await expect
     .poll(() => {

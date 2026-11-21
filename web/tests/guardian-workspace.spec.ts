@@ -183,7 +183,7 @@ async function portal(
       if (options.authenticated === false) {
         await route.fulfill({
           status: 401,
-          json: { error: { code: "unauthorized", message: "Sign in" } },
+          json: { error: { code: "unauthorized", message: "Sign In" } },
         });
         return;
       }
@@ -292,7 +292,7 @@ test("guardian home shows verified children, pending verification and actual Cai
   const home = page.locator(".guardian-home");
   await expect(
     home.getByRole("heading", {
-      name: "Booking requests awaiting review",
+      name: "Booking Requests Awaiting Review",
       exact: true,
     }),
   ).toBeVisible();
@@ -311,7 +311,7 @@ test("guardian home shows verified children, pending verification and actual Cai
   ).toBeVisible();
   await expect(home.getByText("Pending Child", { exact: true })).toBeVisible();
   await expect(
-    home.getByRole("heading", { name: "Today’s appointments", exact: true }),
+    home.getByRole("heading", { name: "Today’s Appointments", exact: true }),
   ).toBeVisible();
   await expect(home.getByText("Consultation", { exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -402,7 +402,7 @@ test("new guardian sees an actionable child verification state", async ({
     }),
   ).toBeVisible();
   await home
-    .getByRole("button", { name: "Request patient registration", exact: true })
+    .getByRole("button", { name: "Request Patient Registration", exact: true })
     .click();
   await expect(page).toHaveURL(/\/guardian\/children$/);
   const registration = page.locator(".guardian-child-registration > summary");
@@ -417,7 +417,7 @@ test("guardian home offers continued child results without claiming a complete c
   await portal(page, { more: true });
   const home = page.locator(".guardian-home");
   await home
-    .getByRole("button", { name: "Load more patients", exact: true })
+    .getByRole("button", { name: "Load More Patients", exact: true })
     .click();
   await expect(
     home.getByRole("heading", { name: "Second Child", exact: true }),
@@ -506,7 +506,7 @@ test("guardian home stays behind the temporary-password gate", async ({
   page,
 }) => {
   await portal(page, { mustChangePassword: true });
-  await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("New Password", { exact: true })).toBeVisible();
   await expect(page.locator(".guardian-home")).toHaveCount(0);
 });
 
@@ -515,7 +515,7 @@ test("registration Back returns to guardian sign-in and allows starting again", 
 }) => {
   await portal(page, { authenticated: false });
   await page
-    .getByRole("button", { name: "Create guardian account", exact: true })
+    .getByRole("button", { name: "Create Guardian Account", exact: true })
     .click();
   const registration = page.locator(".register-page");
   await expect(registration.getByLabel("Name", { exact: true })).toBeVisible();
@@ -524,7 +524,7 @@ test("registration Back returns to guardian sign-in and allows starting again", 
   await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await page
-    .getByRole("button", { name: "Create guardian account", exact: true })
+    .getByRole("button", { name: "Create Guardian Account", exact: true })
     .click();
   await expect(registration.getByLabel("Name", { exact: true })).toBeVisible();
 });
@@ -533,7 +533,7 @@ test("guardian home stays behind the current-policy gate", async ({ page }) => {
   await portal(page, { policiesAcknowledged: false });
   await expect(
     page.getByRole("heading", {
-      name: "Review current clinic policies",
+      name: "Review Current Clinic Policies",
       exact: true,
     }),
   ).toBeVisible();

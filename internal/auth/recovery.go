@@ -73,7 +73,7 @@ func RecoverAdministrator(ctx context.Context, e *core.Engine, in OfflineRecover
 		if !active && !in.Activate {
 			return nil, core.E("account_disabled", 409)
 		}
-		password := randomToken()
+		password := temporaryPassword()
 		hash, err := HashPassword(password)
 		if err != nil {
 			return nil, err

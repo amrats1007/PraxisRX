@@ -105,8 +105,8 @@ export function ResultAttachment({
           <button
             data-action="delete"
             type="button"
-            aria-label={ar ? "حذف المرفق" : "Delete attachment"}
-            data-tooltip={ar ? "حذف المرفق" : "Delete attachment"}
+            aria-label={ar ? "حذف المرفق" : "Delete Attachment"}
+            data-tooltip={ar ? "حذف المرفق" : "Delete Attachment"}
             disabled={deleteDisabled || loading}
             onClick={onDelete}
           >

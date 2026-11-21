@@ -166,7 +166,7 @@ for (const [lang, width, ledger] of [
       name:
         lang === "ar"
           ? "إرجاع إلى آخر دور بالحجز"
-          : "Restore to end of booking list",
+          : "Restore to End of Booking List",
       exact: true,
     });
     await confirmRestore(page, restore, f.restores, lang === "ar", true);
@@ -237,8 +237,8 @@ test("cancelled booking menu edits metadata without restoring the booking", asyn
     .locator("tbody tr")
     .filter({ hasText: "Cancelled Child" });
   const menu = await cancelledMenu(page, row, false);
-  await menu.getByRole("button", { name: "Edit visit", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit visit", exact: true });
+  await menu.getByRole("button", { name: "Edit Visit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Visit", exact: true });
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
     .getByLabel("Notes", { exact: true })
@@ -323,16 +323,16 @@ test("uncertain booking restore retries the original key and version", async ({
     .filter({ hasText: "Cancelled Child" });
   await row
     .getByRole("button", {
-      name: "Restore to end of booking list",
+      name: "Restore to End of Booking List",
       exact: true,
     })
     .click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirm restore", exact: true })
+    .getByRole("button", { name: "Confirm Restore", exact: true })
     .click();
   await row
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(f.panel.locator("tbody tr")).toHaveCount(1);
   expect(f.restores).toHaveLength(2);

@@ -6,9 +6,9 @@ export type ReportPreset = "today" | "yesterday" | "week" | "month" | "30days";
 export const reportPresets: [ReportPreset, string, string][] = [
   ["today", "اليوم", "Today"],
   ["yesterday", "أمس", "Yesterday"],
-  ["week", "هذا الأسبوع", "This week"],
-  ["month", "هذا الشهر", "This month"],
-  ["30days", "آخر 30 يومًا", "Last 30 days"],
+  ["week", "هذا الأسبوع", "This Week"],
+  ["month", "هذا الشهر", "This Month"],
+  ["30days", "آخر 30 يومًا", "Last 30 Days"],
 ];
 
 export function reportToday(now = new Date()) {
@@ -104,12 +104,12 @@ export function reportStatusLabel(
     arrived: ["حضر", "Arrived"],
     scheduled: ["محجوز", "Scheduled"],
     waiting: ["ينتظر", "Waiting"],
-    in_room: ["في غرفة الكشف", "In consultation"],
-    post_consultation: ["بعد الكشف", "After consultation"],
+    in_room: ["في غرفة الكشف", "In Consultation"],
+    post_consultation: ["بعد الكشف", "After Consultation"],
     completed: ["مكتمل", "Completed"],
     cancelled: ["ملغي", "Cancelled"],
-    no_show: ["لم يحضر", "No show"],
-    noshow: ["لم يحضر", "No show"],
+    no_show: ["لم يحضر", "No-Show"],
+    noshow: ["لم يحضر", "No-Show"],
   };
   return labels[value]?.[ar ? 0 : 1] || fallback;
 }
@@ -118,8 +118,8 @@ export function reportTypeLabel(value: string, ar: boolean, fallback = value) {
   const labels: Record<string, [string, string]> = {
     consultation: ["كشف", "Consultation"],
     consult: ["كشف", "Consultation"],
-    followup: ["متابعة", "Follow-up"],
-    review: ["متابعة", "Follow-up"],
+    followup: ["متابعة", "Follow-Up"],
+    review: ["متابعة", "Follow-Up"],
     urgent: ["طارئ", "Urgent"],
   };
   return labels[value]?.[ar ? 0 : 1] || fallback;

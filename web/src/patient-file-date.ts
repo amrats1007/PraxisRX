@@ -1,4 +1,5 @@
 import { numericDate } from "./clinic-date";
+import { joinDateTime } from "./date-time";
 export function fileDate(value: string, lang = "en") {
   if (!value || Number.isNaN(new Date(value).getTime())) return "—";
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -13,7 +14,7 @@ export function fileDate(value: string, lang = "en") {
 export function fileDateTime(value: string, lang: string) {
   const date = fileDate(value, lang);
   if (date === "—") return date;
-  return `${date} ${fileTime(value, lang)}`;
+  return joinDateTime(date, fileTime(value, lang));
 }
 export function fileTime(value: string, lang: string) {
   if (!value || Number.isNaN(new Date(value).getTime())) return "—";

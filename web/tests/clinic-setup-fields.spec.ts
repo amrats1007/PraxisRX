@@ -275,12 +275,12 @@ for (const lang of ["ar", "en"] as const) {
     expect(html).toContain(
       lang === "ar"
         ? 'aria-label="حذف رقم الهاتف 1"'
-        : 'aria-label="Remove phone number 1"',
+        : 'aria-label="Remove Phone Number 1"',
     );
     expect(html).toContain(
       lang === "ar"
         ? 'aria-label="حذف رقم الهاتف 2"'
-        : 'aria-label="Remove phone number 2"',
+        : 'aria-label="Remove Phone Number 2"',
     );
   });
 
@@ -380,10 +380,10 @@ for (const lang of ["ar", "en"] as const) {
       "setup-admin",
     ]);
     expect(html).toContain(
-      lang === "ar" ? "شعار العيادة بالعربية" : "Clinic slogan in Arabic",
+      lang === "ar" ? "شعار العيادة بالعربية" : "Clinic Slogan in Arabic",
     );
     expect(html).toContain(
-      lang === "ar" ? "شعار العيادة بالإنجليزية" : "Clinic slogan in English",
+      lang === "ar" ? "شعار العيادة بالإنجليزية" : "Clinic Slogan in English",
     );
     expect(html).not.toContain("سلوجان");
   });

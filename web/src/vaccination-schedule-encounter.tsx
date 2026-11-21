@@ -136,7 +136,7 @@ export function VaccinationScheduleEncounter({
   const draftPrefix = `${actor?.id}|${patientId}|${visitId}|schedule-vaccination|`;
   const draftKey = draftPrefix + (selected?.id || "");
   const statusLabel = ar ? "الحالة" : "Status";
-  const locationLabel = ar ? "داخل/خارج العيادة" : "Inside/outside clinic";
+  const locationLabel = ar ? "داخل/خارج العيادة" : "Inside/Outside Clinic";
   const actionLabel = ar ? "الإجراء" : "Action";
   const labels = ar
     ? [
@@ -153,12 +153,12 @@ export function VaccinationScheduleEncounter({
       ]
     : [
         "Vaccine",
-        "Dose / stage",
-        "Dose amount",
-        "Dose site",
-        "Dose notes",
-        "Target age",
-        "Target date",
+        "Dose / Stage",
+        "Dose Amount",
+        "Dose Site",
+        "Dose Notes",
+        "Target Age",
+        "Target Date",
         ...(showStatus ? [statusLabel] : []),
         locationLabel,
         actionLabel,
@@ -184,7 +184,7 @@ export function VaccinationScheduleEncounter({
             onClick={() => setPrintScope("clinic")}
           >
             <Printer size={17} aria-hidden="true" />
-            {ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule"}
+            {ar ? "طباعة جدول التطعيمات" : "Print Vaccination Schedule"}
           </button>
         </div>
       )}
@@ -199,7 +199,7 @@ export function VaccinationScheduleEncounter({
                 {ar
                   ? "تعذّر مطابقة العمر تلقائيًا؛ راجع تاريخ ميلاد المريض." +
                     (readOnly ? "" : " يمكن للطبيب اختيار الجرعة يدويًا.")
-                  : "Age matching is unavailable; review the patient's birth date." +
+                  : "Age matching is unavailable; review the patient's date of birth." +
                     (readOnly
                       ? ""
                       : " Clinicians can still select a dose manually.")}
@@ -332,7 +332,7 @@ export function VaccinationScheduleEncounter({
       </State>
       {mayPrint && printScope && (
         <Modal
-          title={ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule"}
+          title={ar ? "طباعة جدول التطعيمات" : "Print Vaccination Schedule"}
           titleIcon={<Printer size={22} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setPrintScope(null)}
@@ -347,18 +347,18 @@ export function VaccinationScheduleEncounter({
           >
             <fieldset
               className="vaccination-location-options"
-              aria-label={ar ? "خيارات الطباعة" : "Print options"}
+              aria-label={ar ? "خيارات الطباعة" : "Print Options"}
             >
               {(
                 [
                   { value: "all", label: ar ? "الكل" : "All" },
                   {
                     value: "clinic",
-                    label: ar ? "داخل العيادة فقط" : "Inside clinic only",
+                    label: ar ? "داخل العيادة فقط" : "Inside Clinic Only",
                   },
                   {
                     value: "outside",
-                    label: ar ? "خارج العيادة فقط" : "Outside clinic only",
+                    label: ar ? "خارج العيادة فقط" : "Outside Clinic Only",
                   },
                 ] as const
               ).map((option) => (
@@ -405,7 +405,7 @@ export function VaccinationScheduleEncounter({
       )}
       {!readOnly && selected && (
         <Modal
-          title={ar ? "تسجيل التطعيم" : "Register vaccination"}
+          title={ar ? "تسجيل التطعيم" : "Register Vaccination"}
           titleIcon={<Syringe size={22} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={close}
@@ -413,7 +413,7 @@ export function VaccinationScheduleEncounter({
         >
           <section
             className="vaccination-registration-summary"
-            aria-label={ar ? "بيانات التطعيم" : "Vaccination details"}
+            aria-label={ar ? "بيانات التطعيم" : "Vaccination Details"}
           >
             <div className="vaccination-registration-heading">
               <span className="vaccination-registration-icon">
@@ -425,15 +425,15 @@ export function VaccinationScheduleEncounter({
             </div>
             <dl className="vaccination-registration-facts">
               <div>
-                <dt>{ar ? "الجرعة / المرحلة" : "Dose / stage"}</dt>
+                <dt>{ar ? "الجرعة / المرحلة" : "Dose / Stage"}</dt>
                 <dd>{selected[ar ? "doseAr" : "doseEn"]}</dd>
               </div>
               <div>
-                <dt>{ar ? "العمر المستهدف" : "Target age"}</dt>
+                <dt>{ar ? "العمر المستهدف" : "Target Age"}</dt>
                 <dd>{vaccinationAgeLabel(selected, ar, true)}</dd>
               </div>
               <div>
-                <dt>{ar ? "مقدار الجرعة" : "Dose amount"}</dt>
+                <dt>{ar ? "مقدار الجرعة" : "Dose Amount"}</dt>
                 <dd>
                   <bdi dir="auto">
                     {selected.doseAmount != null
@@ -445,7 +445,7 @@ export function VaccinationScheduleEncounter({
             </dl>
             {selected.notes && (
               <div className="vaccination-registration-notes">
-                <strong>{ar ? "ملاحظات الجرعة" : "Dose notes"}</strong>
+                <strong>{ar ? "ملاحظات الجرعة" : "Dose Notes"}</strong>
                 <p>{selected.notes}</p>
               </div>
             )}
@@ -525,7 +525,7 @@ export function VaccinationScheduleEncounter({
           >
             <fieldset className="vaccination-location-options wide">
               <legend>
-                {ar ? "مكان أخذ التطعيم" : "Vaccination location"}
+                {ar ? "مكان أخذ التطعيم" : "Vaccination Location"}
                 <RequiredMark />
               </legend>
               {[
@@ -533,13 +533,13 @@ export function VaccinationScheduleEncounter({
                   value: "outside",
                   label: ar
                     ? "تم أخذ التطعيم خارج العيادة"
-                    : "Taken outside the clinic",
+                    : "Taken Outside the Clinic",
                 },
                 {
                   value: "clinic",
                   label: ar
                     ? "تم أخذ التطعيم داخل العيادة"
-                    : "Taken inside the clinic",
+                    : "Taken Inside the Clinic",
                 },
               ].map((option) => (
                 <label
@@ -565,7 +565,7 @@ export function VaccinationScheduleEncounter({
                   label={
                     ar
                       ? "نوع التطعيم / الاسم التجاري"
-                      : "Vaccine type / trade name"
+                      : "Vaccine Type / Trade Name"
                   }
                   defaultValue={drafts.current[draftKey]?.fields.vaccineType}
                   required
@@ -573,7 +573,7 @@ export function VaccinationScheduleEncounter({
                 />
                 <Field
                   name="lotNumber"
-                  label={ar ? "رقم التشغيلة" : "Lot number"}
+                  label={ar ? "رقم التشغيلة" : "Lot Number"}
                   defaultValue={drafts.current[draftKey]?.fields.lotNumber}
                   required
                   maxLength={200}
@@ -592,7 +592,7 @@ export function VaccinationScheduleEncounter({
       )}
       {detail && (
         <Modal
-          title={ar ? "التطعيم المسجّل" : "Recorded vaccination"}
+          title={ar ? "التطعيم المسجّل" : "Recorded Vaccination"}
           titleIcon={<Syringe size={22} aria-hidden="true" />}
           className="vaccination-record-dialog clinical-details-dialog clinical-details-content"
           closeLabel={ar ? "إغلاق" : "Close"}

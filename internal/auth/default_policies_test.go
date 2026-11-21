@@ -48,9 +48,9 @@ func TestDefaultPoliciesSeedPublishedBilingualCatalogAndRemainStable(t *testing.
 		t.Fatalf("fresh clinic has %d default policies, want six", len(first))
 	}
 	titles := map[string]string{
-		"terms/ar": "شروط الاستخدام", "terms/en": "Terms of use",
-		"privacy/ar": "الخصوصية", "privacy/en": "Privacy policy",
-		"refund/ar": "الاسترداد", "refund/en": "Refund policy",
+		"terms/ar": "شروط الاستخدام", "terms/en": "Terms of Use",
+		"privacy/ar": "الخصوصية", "privacy/en": "Privacy Policy",
+		"refund/ar": "الاسترداد", "refund/en": "Refund Policy",
 	}
 	for _, policy := range first {
 		key := policy.Kind + "/" + policy.Language

@@ -9,7 +9,7 @@ const defaults = {
     {
       key: "chiefComplaint",
       nameAr: "الشكوى الرئيسية",
-      nameEn: "Chief complaint",
+      nameEn: "Chief Complaint",
       required: true,
       unit: "",
     },
@@ -25,7 +25,7 @@ const defaults = {
     {
       key: "height",
       nameAr: "الطول / القامة",
-      nameEn: "Length / height",
+      nameEn: "Length / Height",
       unit: "cm",
       type: "number",
       required: false,
@@ -34,7 +34,7 @@ const defaults = {
     {
       key: "headCircumference",
       nameAr: "محيط الرأس",
-      nameEn: "Head circumference",
+      nameEn: "Head Circumference",
       unit: "cm",
       type: "number",
       required: false,
@@ -43,7 +43,7 @@ const defaults = {
     {
       key: "bmi",
       nameAr: "مؤشر كتلة الجسم",
-      nameEn: "Body mass index",
+      nameEn: "Body Mass Index",
       unit: "kg/m²",
       type: "number",
       required: false,
@@ -147,7 +147,7 @@ for (const { lang, width, theme } of [
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
@@ -165,18 +165,18 @@ for (const { lang, width, theme } of [
     }
     const height = cards.filter({
       has: page.getByRole("heading", {
-        name: ar ? "الطول / القامة" : "Length / height",
+        name: ar ? "الطول / القامة" : "Length / Height",
         exact: true,
       }),
     });
     const details = height.getByRole("button", {
-      name: ar ? "عرض التفاصيل" : "View details",
+      name: ar ? "عرض التفاصيل" : "View Details",
       exact: true,
     });
     await details.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(
-      ar ? "وضع قياس الطول" : "Height posture",
+      ar ? "وضع قياس الطول" : "Height Posture",
     );
     await expect(dialog).toContainText(
       ar ? "واقف / مستلقي" : "Standing / Recumbent",
@@ -244,13 +244,13 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
     for (const name of ar
       ? ["الوزن", "الطول / القامة", "محيط الرأس", "مؤشر كتلة الجسم"]
-      : ["Weight", "Length / height", "Head circumference", "Body mass index"])
+      : ["Weight", "Length / Height", "Head Circumference", "Body Mass Index"])
       await expect(
         fixed.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
@@ -268,7 +268,7 @@ for (const lang of ["ar", "en"] as const) {
       "الشكوى الرئيسية",
     );
     await expect(form.locator('[name="nameEn"]')).toHaveValue(
-      "Chief complaint",
+      "Chief Complaint",
     );
     await expect(
       form.getByRole("button", { name: edit, exact: true }),
@@ -296,13 +296,13 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
     await page
       .getByRole("button", {
-        name: ar ? "إضافة قياس" : "Add measurement",
+        name: ar ? "إضافة قياس" : "Add Measurement",
         exact: true,
       })
       .click();
@@ -318,7 +318,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();

@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api, ApiError } from "./api";
+import { formatDateTime } from "./date-time";
 import { displayLocale } from "./i18n";
 import Modal from "./modal";
 import { useApp } from "./ui";
@@ -45,11 +46,7 @@ export function CertificateRenewal({
 
   const date = (value?: string) =>
     value && Number.isFinite(Date.parse(value))
-      ? new Intl.DateTimeFormat(displayLocale(lang), {
-          dateStyle: "medium",
-          timeStyle: "short",
-          timeZone: "Africa/Cairo",
-        }).format(new Date(value))
+      ? formatDateTime(new Date(value), displayLocale(lang))
       : text(["غير متاح", "Unavailable"]);
   const allowed = certificate?.renewalAllowed === true;
   const currentRevision = certificate?.revision;
@@ -176,7 +173,7 @@ export function CertificateRenewal({
           disabled={disabled}
         >
           <RefreshCw size={16} aria-hidden="true" />
-          {text(["تجديد الشهادة", "Renew certificate"])}
+          {text(["تجديد الشهادة", "Renew Certificate"])}
         </button>
       )}
       {allowed && !validRevision(currentRevision) && (
@@ -189,7 +186,7 @@ export function CertificateRenewal({
       )}
       {allowed && confirmation && (
         <Modal
-          title={text(["تجديد شهادة الاتصال الآمن", "Renew TLS certificate"])}
+          title={text(["تجديد شهادة الاتصال الآمن", "Renew TLS Certificate"])}
           closeLabel={text(["إغلاق", "Close"])}
           onClose={close}
           className="certificate-renewal-dialog"
@@ -209,7 +206,7 @@ export function CertificateRenewal({
                   onClick={onRefresh}
                   disabled={!online || pending || refreshing}
                 >
-                  {text(["تحديث الحالة", "Refresh status"])}
+                  {text(["تحديث الحالة", "Refresh Status"])}
                 </button>
               )}
               <button
@@ -227,10 +224,10 @@ export function CertificateRenewal({
                   />
                 )}
                 {pending
-                  ? text(["جارٍ تجديد الشهادة", "Renewing certificate"])
+                  ? text(["جارٍ تجديد الشهادة", "Renewing Certificate"])
                   : error
-                    ? text(["إعادة المحاولة", "Try again"])
-                    : text(["تأكيد التجديد", "Confirm renewal"])}
+                    ? text(["إعادة المحاولة", "Try Again"])
+                    : text(["تأكيد التجديد", "Confirm Renewal"])}
               </button>
             </div>
           }
@@ -251,7 +248,7 @@ export function CertificateRenewal({
             ])}
           </p>
           <dl className="certificate-renewal-expiry">
-            <dt>{text(["تاريخ الانتهاء الحالي", "Current expiry"])}</dt>
+            <dt>{text(["تاريخ الانتهاء الحالي", "Current Expiry"])}</dt>
             <dd>
               <time dateTime={certificate?.notAfter}>
                 {date(certificate?.notAfter)}

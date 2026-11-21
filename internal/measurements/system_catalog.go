@@ -15,9 +15,9 @@ func IsProtected(key string) bool {
 func ProtectedDefinitions() []Definition {
 	return []Definition{
 		{Key: "weight", NameAr: "الوزن", NameEn: "Weight", Unit: "kg", Type: "number", Protected: true},
-		{Key: "height", NameAr: "الطول / القامة", NameEn: "Length / height", Unit: "cm", Type: "number", Protected: true},
-		{Key: "headCircumference", NameAr: "محيط الرأس", NameEn: "Head circumference", Unit: "cm", Type: "number", Protected: true},
-		{Key: "bmi", NameAr: "مؤشر كتلة الجسم", NameEn: "Body mass index", Unit: "kg/m²", Type: "number", Protected: true},
+		{Key: "height", NameAr: "الطول / القامة", NameEn: "Length / Height", Unit: "cm", Type: "number", Protected: true},
+		{Key: "headCircumference", NameAr: "محيط الرأس", NameEn: "Head Circumference", Unit: "cm", Type: "number", Protected: true},
+		{Key: "bmi", NameAr: "مؤشر كتلة الجسم", NameEn: "Body Mass Index", Unit: "kg/m²", Type: "number", Protected: true},
 	}
 }
 
@@ -27,7 +27,7 @@ func DefaultSettings() Settings {
 	fixed := ProtectedDefinitions()
 	fixed[0].Required = true
 	return Settings{Fields: []Definition{
-		{Key: "chiefComplaint", NameAr: "الشكوى الرئيسية", NameEn: "Chief complaint", Required: true},
+		{Key: "chiefComplaint", NameAr: "الشكوى الرئيسية", NameEn: "Chief Complaint", Required: true},
 		fixed[0],
 		fixed[1], fixed[2], fixed[3],
 	}}

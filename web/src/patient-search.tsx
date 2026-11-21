@@ -144,7 +144,7 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
   const details = [
     {
       field: "file",
-      label: ar ? "الملف" : "File",
+      label: ar ? "الملف" : "File Number",
       value: receptionPatientReference(patient),
       Icon: Folder,
     },
@@ -164,7 +164,7 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
     },
     {
       field: "dob",
-      label: ar ? "تاريخ الميلاد" : "Birth date",
+      label: ar ? "تاريخ الميلاد" : "Date of Birth",
       value: birthDate,
       Icon: CalendarDays,
     },
@@ -178,7 +178,7 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
           ? t(patient.gender)
           : ar
             ? "غير مسجل"
-            : "Not recorded",
+            : "Not Recorded",
       Icon: GenderIcon,
     },
     {
@@ -234,7 +234,7 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
           <span className="patient-search-result-contacts">
             <span className="patient-search-result-contacts-label">
               <UsersRound size={13} aria-hidden="true" />
-              {ar ? "جهات الاتصال" : "Contact persons"}
+              {ar ? "جهات الاتصال" : "Contact Persons"}
             </span>
             {contacts.map((contact, index) => (
               <span className="patient-search-result-contact" key={index}>
@@ -360,7 +360,7 @@ export function PatientSearch({
       ref={container}
     >
       <label>
-        {label || (ar ? "البحث عن المريض" : "Search patient")}
+        {label || (ar ? "البحث عن المريض" : "Search Patient")}
         <input
           role="combobox"
           type="search"
@@ -453,14 +453,14 @@ export function PatientSearch({
               aria-selected={active === matches.rows.length}
               onClick={create}
             >
-              {newLabel || (ar ? "مريض جديد" : "New patient")}
+              {newLabel || (ar ? "مريض جديد" : "New Patient")}
             </button>
           )}
         </div>
       )}
       {canCreate && !newAfterSearch && (
         <button type="button" onClick={onNew}>
-          {newLabel || (ar ? "مريض جديد" : "New patient")}
+          {newLabel || (ar ? "مريض جديد" : "New Patient")}
         </button>
       )}
     </div>

@@ -31,7 +31,7 @@ export function DoctorApplications() {
   return (
     <nav
       className="doctor-app-cards home-app-cards"
-      aria-label={ar ? "تطبيقات الطبيب" : "Doctor applications"}
+      aria-label={ar ? "تطبيقات الطبيب" : "Doctor Applications"}
     >
       {workspaceNavigation(actor, "work", role)
         .filter((item) => item.id !== "dashboard")

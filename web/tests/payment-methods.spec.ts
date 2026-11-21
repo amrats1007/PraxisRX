@@ -51,7 +51,7 @@ async function fixture(page: Page, lang = "en", level = 5, closed = false) {
         {
           id: "payment-methods",
           nameAr: "طرق الدفع",
-          nameEn: "Payment methods",
+          nameEn: "Payment Methods",
           closed,
           version: 0,
           canClose: level >= 3,
@@ -115,24 +115,24 @@ for (const lang of ["ar", "en"])
     const parents = page.locator(".payment-method-entry");
     await parents
       .first()
-      .getByLabel(ar ? "الاسم بالإنجليزية" : "English name", { exact: true })
+      .getByLabel(ar ? "الاسم بالإنجليزية" : "English Name", { exact: true })
       .fill("Cash payment");
     await parents
       .nth(1)
       .getByRole("button", {
-        name: ar ? "إضافة طريقة فرعية" : "Add submethod",
+        name: ar ? "إضافة طريقة فرعية" : "Add Submethod",
         exact: true,
       })
       .click();
     const sub = parents.nth(1).locator(".payment-submethod-entry").last();
     await sub
-      .getByLabel(ar ? "الاسم بالعربية" : "Arabic name", { exact: true })
+      .getByLabel(ar ? "الاسم بالعربية" : "Arabic Name", { exact: true })
       .fill("تحويل بنكي");
     await sub
-      .getByLabel(ar ? "الاسم بالإنجليزية" : "English name", { exact: true })
+      .getByLabel(ar ? "الاسم بالإنجليزية" : "English Name", { exact: true })
       .fill("Bank transfer");
     await sub
-      .getByRole("button", { name: ar ? "نقل لأعلى" : "Move up", exact: true })
+      .getByRole("button", { name: ar ? "نقل لأعلى" : "Move Up", exact: true })
       .click();
     await parents
       .nth(1)
@@ -143,7 +143,7 @@ for (const lang of ["ar", "en"])
     await parents
       .first()
       .getByRole("button", {
-        name: ar ? "نقل لأسفل" : "Move down",
+        name: ar ? "نقل لأسفل" : "Move Down",
         exact: true,
       })
       .click();
@@ -176,7 +176,7 @@ test("conflict and incoming changes retain the draft until latest is explicitly 
   const name = page
     .locator(".payment-method-entry")
     .first()
-    .getByLabel("English name", { exact: true });
+    .getByLabel("English Name", { exact: true });
   await name.fill("Local cash");
   f.conflict();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -186,14 +186,14 @@ test("conflict and incoming changes retain the draft until latest is explicitly 
   await expect(name).toHaveValue("Local cash");
   f.remote();
   await expect(
-    page.getByRole("button", { name: "Load latest version", exact: true }),
+    page.getByRole("button", { name: "Load Latest Version", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(name).toHaveValue("Local cash");
   await page
-    .getByRole("button", { name: "Load latest version", exact: true })
+    .getByRole("button", { name: "Load Latest Version", exact: true })
     .click();
   await expect(name).toHaveValue("Remote cash");
 });
@@ -205,17 +205,17 @@ test("create permission can add children without altering saved definitions or d
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const first = page.locator(".payment-method-entry").first();
   await expect(
-    first.getByLabel("English name", { exact: true }),
+    first.getByLabel("English Name", { exact: true }),
   ).toBeDisabled();
   await expect(
-    first.getByRole("button", { name: "Delete method", exact: true }),
+    first.getByRole("button", { name: "Delete Method", exact: true }),
   ).toBeDisabled();
   await first
-    .getByRole("button", { name: "Add submethod", exact: true })
+    .getByRole("button", { name: "Add Submethod", exact: true })
     .click();
   const child = first.locator(".payment-submethod-entry");
-  await child.getByLabel("Arabic name", { exact: true }).fill("نقد أجنبي");
-  await child.getByLabel("English name", { exact: true }).fill("Foreign cash");
+  await child.getByLabel("Arabic Name", { exact: true }).fill("نقد أجنبي");
+  await child.getByLabel("English Name", { exact: true }).fill("Foreign cash");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.value().methods[0].children[0].nameEn).toBe("Foreign cash");
@@ -229,7 +229,7 @@ test("closed application retains readable methods and blocks mutations", async (
     page.locator(".payment-method-entry input").first(),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "Add method", exact: true }),
+    page.getByRole("button", { name: "Add Method", exact: true }),
   ).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
@@ -245,12 +245,12 @@ test("delete permission can remove saved definitions while unpaid remains fixed"
   await page
     .locator(".payment-method-entry")
     .nth(1)
-    .getByRole("button", { name: "Delete method", exact: true })
+    .getByRole("button", { name: "Delete Method", exact: true })
     .click();
   await page
     .locator(".payment-method-entry")
     .first()
-    .getByRole("button", { name: "Delete method", exact: true })
+    .getByRole("button", { name: "Delete Method", exact: true })
     .click();
   await expect(
     page.getByText("Unpaid is a fixed choice and is always available."),

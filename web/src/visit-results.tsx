@@ -88,7 +88,7 @@ export function VisitResults({
       onClick={() => setCreate(true)}
     >
       {compact && <Plus size={18} aria-hidden="true" />}
-      {ar ? "تسجيل نتيجة" : "Capture external result"}
+      {ar ? "تسجيل نتيجة" : "Capture External Result"}
     </button>
   );
   return (
@@ -98,7 +98,7 @@ export function VisitResults({
           <div
             className="visit-results-tabs"
             role="tablist"
-            aria-label={ar ? "نوع نتائج الفحوصات" : "Test result categories"}
+            aria-label={ar ? "نوع نتائج الفحوصات" : "Test Result Categories"}
           >
             {(["doctor", "external"] as const).map((key, index) => {
               const Icon = key === "doctor" ? FlaskConical : FileText;
@@ -144,10 +144,10 @@ export function VisitResults({
                   {key === "doctor"
                     ? ar
                       ? "فحوصات الطبيب"
-                      : "Doctor-ordered tests"
+                      : "Doctor-Ordered Tests"
                     : ar
                       ? "فحوصات خارجية"
-                      : "External test results"}
+                      : "External Test Results"}
                   {count !== undefined && (
                     <span className="visit-results-count">{count}</span>
                   )}
@@ -164,7 +164,7 @@ export function VisitResults({
         id={tabsId + "-doctor-panel"}
         aria-labelledby={compact ? tabsId + "-doctor-tab" : undefined}
         aria-label={
-          compact ? undefined : ar ? "فحوصات الطبيب" : "Doctor-ordered tests"
+          compact ? undefined : ar ? "فحوصات الطبيب" : "Doctor-Ordered Tests"
         }
         hidden={compact && tab !== "doctor"}
       >
@@ -235,14 +235,14 @@ export function VisitResults({
             ? undefined
             : ar
               ? "نتائج فحوصات خارجية"
-              : "External test results"
+              : "External Test Results"
         }
         hidden={compact && tab !== "external"}
       >
         {!compact && (
           <div className="visit-results-group-heading">
             <div>
-              <h4>{ar ? "نتائج فحوصات خارجية" : "External test results"}</h4>
+              <h4>{ar ? "نتائج فحوصات خارجية" : "External Test Results"}</h4>
             </div>
             {captureButton}
           </div>

@@ -20,11 +20,11 @@ for (const lang of ["ar", "en"] as const)
       const ar = lang === "ar";
       const header = page.locator("header.system-header");
       const trigger = header.getByRole("button", {
-        name: ar ? "تبديل المساحة" : "Switch workspace",
+        name: ar ? "تبديل المساحة" : "Switch Workspace",
         exact: true,
       });
       const choices = header.getByRole("group", {
-        name: ar ? "المساحات المتاحة" : "Available workspaces",
+        name: ar ? "المساحات المتاحة" : "Available Workspaces",
       });
       await expect(header.locator(".workspace-switch")).toHaveCount(1);
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -33,7 +33,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(choices.getByRole("button")).toHaveCount(2);
       await expect(
         choices.getByRole("button", {
-          name: ar ? "فتح مساحة الإدارة" : "Open administration workspace",
+          name: ar ? "فتح مساحة الإدارة" : "Open Administration Workspace",
           exact: true,
         }),
       ).toHaveCount(0);
@@ -102,7 +102,7 @@ for (const lang of ["ar", "en"] as const) {
     const header = page.locator("header.system-header");
     await header
       .getByRole("button", {
-        name: ar ? "تبديل المساحة" : "Switch workspace",
+        name: ar ? "تبديل المساحة" : "Switch Workspace",
         exact: true,
       })
       .click();
@@ -119,7 +119,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".doctor-app-cards")
       .getByRole("button", {
-        name: ar ? "الكشف على المرضى" : "Clinical workspace",
+        name: ar ? "الكشف على المرضى" : "Clinical Workspace",
         exact: true,
       })
       .click();
@@ -140,7 +140,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".doctor-home")).toBeVisible();
     await header
       .getByRole("button", {
-        name: ar ? "تبديل المساحة" : "Switch workspace",
+        name: ar ? "تبديل المساحة" : "Switch Workspace",
         exact: true,
       })
       .click();
@@ -161,13 +161,13 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".doctor-home")).toBeVisible();
     await header
       .getByRole("button", {
-        name: ar ? "تبديل المساحة" : "Switch workspace",
+        name: ar ? "تبديل المساحة" : "Switch Workspace",
         exact: true,
       })
       .click();
     await header
       .getByRole("button", {
-        name: ar ? "فتح مساحة الإدارة" : "Open administration workspace",
+        name: ar ? "فتح مساحة الإدارة" : "Open Administration Workspace",
         exact: true,
       })
       .click();

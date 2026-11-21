@@ -25,7 +25,7 @@ const script = buildSync({
     <Field name="ordinary" type="date" label="Ordinary date" defaultValue="2026-11-07" required/>
     <Field name="controlledTime" type="datetime-local" label="Controlled timestamp" value={controlled} onValue={setControlled}/><Field name="measuredAt" type="datetime-local" label="Measured at" defaultValue="2026-11-07T14:30"/>
     <PatientBirthFields values={birth} onChange={p=>setBirth(b=>({...b,...p}))} referenceDay="2026-12-31"/>
-    <HolidayDateField action="followupBooking" label="Follow-up date" name="followupDate" defaultValue="2026-11-07" warningOnly allowPast/>
+    <HolidayDateField action="followupBooking" label="Follow-Up Date" name="followupDate" defaultValue="2026-11-07" warningOnly allowPast/>
     <HolidayDateField action="guardianRequest" label="Guardian booking date" name="bookingDay" defaultValue="2026-11-07" allowPast/>
     <button type="submit">Save dates</button><button type="reset">Reset dates</button></form><section id="date-displays"><LocalizedDateTime value="2026-11-07T12:00:00Z" lang={lang}/><output>{patientBirthDate({dob:'2026-11-07'},lang)}</output><PatientSearchResult patient={{id:'p',name:'Date patient',dob:'2020-02-01'}}/></section><Reports view="visits"/><ReceptionBookingRequests clinic={{}}/><BookingReview clinic={{}}/>
     <CommandForm editFirst reset={false} draft={{draftDay:'2026-02-01',draftTime:'2026-02-01T09:45'}} onSubmit={async v=>window.commandSaved=v} onDraft={v=>window.commandDraft=v}>
@@ -72,8 +72,8 @@ for (const lang of ["ar", "en"]) {
     await fixture(page, lang);
     const labels = [
       "Ordinary date",
-      lang === "ar" ? "تاريخ الميلاد" : "Date of birth",
-      "Follow-up date",
+      lang === "ar" ? "تاريخ الميلاد" : "Date of Birth",
+      "Follow-Up Date",
       "Guardian booking date",
     ];
     for (const label of labels) {
@@ -153,7 +153,7 @@ for (const lang of ["ar", "en"]) {
         .fill(display);
       await page
         .getByRole("button", {
-          name: lang === "ar" ? "عرض النتائج" : "Apply period",
+          name: lang === "ar" ? "عرض النتائج" : "Apply Period",
           exact: true,
         })
         .click();
@@ -182,8 +182,8 @@ for (const lang of ["ar", "en"]) {
       [lang === "ar" ? "2026/07/11" : "11/07/2026", "2026-07-11"],
     ]) {
       for (const label of [
-        lang === "ar" ? "تاريخ الزيارة" : "Visit date",
-        lang === "ar" ? "تاريخ الوقت المطلوب" : "Requested date",
+        lang === "ar" ? "تاريخ الزيارة" : "Visit Date",
+        lang === "ar" ? "تاريخ الوقت المطلوب" : "Requested Date",
       ])
         await page.getByLabel(label, { exact: true }).fill(display);
       for (const endpoint of [
@@ -201,7 +201,7 @@ for (const lang of ["ar", "en"]) {
           .toBe(true);
     }
     const filter = page.getByLabel(
-      lang === "ar" ? "تاريخ الزيارة" : "Visit date",
+      lang === "ar" ? "تاريخ الزيارة" : "Visit Date",
       { exact: true },
     );
     await filter.clear();
@@ -324,7 +324,7 @@ for (const lang of ["ar", "en"]) {
       await date.evaluate((input: HTMLInputElement) => input.checkValidity()),
     ).toBe(true);
     const birth = page.getByLabel(
-      lang === "ar" ? "تاريخ الميلاد" : "Date of birth",
+      lang === "ar" ? "تاريخ الميلاد" : "Date of Birth",
       { exact: true },
     );
     await birth.fill(lang === "ar" ? "2027/01/01" : "01/01/2027");

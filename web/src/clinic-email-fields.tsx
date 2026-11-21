@@ -15,10 +15,10 @@ export function ClinicEmailFields({
     <div
       className="wide clinic-email-editor"
       role="group"
-      aria-label={ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}
+      aria-label={ar ? "البريد الإلكتروني للعيادة" : "Clinic Email Addresses"}
     >
       <div className="clinic-contact-heading">
-        <h3>{ar ? "البريد الإلكتروني للعيادة" : "Clinic email addresses"}</h3>
+        <h3>{ar ? "البريد الإلكتروني للعيادة" : "Clinic Email Addresses"}</h3>
         <p className="muted small">
           {ar
             ? "أضف بريدًا إلكترونيًا واحدًا على الأقل، ويمكنك إضافة المزيد عند الحاجة."
@@ -53,7 +53,7 @@ export function ClinicEmailFields({
             aria-label={
               ar
                 ? `حذف البريد الإلكتروني ${index + 1}`
-                : `Remove email address ${index + 1}`
+                : `Remove Email Address ${index + 1}`
             }
             onClick={() =>
               onChange(
@@ -74,7 +74,7 @@ export function ClinicEmailFields({
         onClick={() => onChange([...emails, ""])}
       >
         <Plus size={16} aria-hidden="true" />{" "}
-        {ar ? "إضافة بريد إلكتروني" : "Add email address"}
+        {ar ? "إضافة بريد إلكتروني" : "Add Email Address"}
       </button>
     </div>
   );

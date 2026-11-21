@@ -14,7 +14,7 @@ import { receptionAge } from "./reception-model";
 import { ReceptionPill } from "./reception-record";
 import { useApp } from "./ui";
 import { ReceptionPagination } from "./reception-pagination";
-import { useHomeListPage } from "./home-list-page";
+import { useListPage } from "./list-page";
 
 type Workspace = "reception" | "doctor";
 
@@ -43,7 +43,7 @@ export function HomeRoomPreview({
         : visit.visitType
           ? ar
             ? "نوع زيارة غير متاح"
-            : "Visit type unavailable"
+            : "Visit Type Unavailable"
           : "—")
     );
   };
@@ -54,7 +54,7 @@ export function HomeRoomPreview({
     >
       <header>
         <h2 id={titleId}>
-          {ar ? "غرفة الكشف الآن" : "Examination room now"}
+          {ar ? "غرفة الكشف الآن" : "Examination Room Now"}
           <span className="reception-home-panel-count">
             {numbers.format(count)}
           </span>
@@ -78,7 +78,7 @@ export function HomeRoomPreview({
                 <ReceptionPill
                   className="room-patient-visit-type"
                   Icon={Stethoscope}
-                  title={ar ? "نوع الزيارة" : "Visit type"}
+                  title={ar ? "نوع الزيارة" : "Visit Type"}
                 >
                   <bdi dir="auto">{typeName(visit)}</bdi>
                 </ReceptionPill>
@@ -139,7 +139,7 @@ export function HomeWaitingPreview({
     return count ? minutes.format(count) : ar ? "الآن" : "Just now";
   };
   const allWaiting = rows.filter((row) => row.status === "waiting");
-  const pagination = useHomeListPage(allWaiting, day);
+  const pagination = useListPage(allWaiting, day);
   const waiting = pagination.rows;
   const titleId = `${workspace}-home-waiting-title`;
   return (
@@ -149,7 +149,7 @@ export function HomeWaitingPreview({
     >
       <header>
         <h2 id={titleId}>
-          {ar ? "قائمة الانتظار" : "Waiting list"}
+          {ar ? "قائمة الانتظار" : "Waiting List"}
           <span className="reception-home-panel-count">
             {numbers.format(count)}
           </span>
@@ -158,22 +158,22 @@ export function HomeWaitingPreview({
       </header>
       {waiting.length ? (
         <div className="reception-home-table-scroll">
-          <table aria-label={ar ? "قائمة الانتظار" : "Waiting list"}>
+          <table aria-label={ar ? "قائمة الانتظار" : "Waiting List"}>
             <thead>
               <tr>
                 <th
                   scope="col"
                   className="reception-home-order-column"
-                  aria-label={ar ? "الدور" : "Queue position"}
+                  aria-label={ar ? "الدور" : "Queue Position"}
                 >
                   <span aria-hidden="true">#</span>
                 </th>
-                <th scope="col">{ar ? "اسم المريض" : "Patient name"}</th>
+                <th scope="col">{ar ? "اسم المريض" : "Patient Name"}</th>
                 <th scope="col" className="reception-home-age-column">
                   {ar ? "السن" : "Age"}
                 </th>
                 <th scope="col" className="reception-home-visit-column">
-                  {ar ? "نوع الزيارة" : "Visit type"}
+                  {ar ? "نوع الزيارة" : "Visit Type"}
                 </th>
                 <th scope="col" className="reception-home-duration-column">
                   {ar ? "منذ" : "Waiting"}
@@ -229,7 +229,7 @@ export function HomeWaitingPreview({
           className="reception-home-desk-link"
           onClick={() => navigate?.("reception")}
         >
-          {ar ? "عرض قائمة الانتظار كاملة" : "View the full waiting list"}
+          {ar ? "عرض قائمة الانتظار كاملة" : "View the Full Waiting List"}
           <Arrow size={16} aria-hidden="true" />
         </button>
       )}

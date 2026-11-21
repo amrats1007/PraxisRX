@@ -46,7 +46,7 @@ export function PrescriptionRequestedTests({ record }: { record: Row }) {
         String(a.createdAt || "").localeCompare(String(b.createdAt || "")) ||
         String(a.id).localeCompare(String(b.id)),
     );
-  const title = ar ? "الفحوصات المطلوبة" : "Requested tests";
+  const title = ar ? "الفحوصات المطلوبة" : "Requested Tests";
   return (
     <section className="prescription-requested-tests" aria-label={title}>
       <h3>

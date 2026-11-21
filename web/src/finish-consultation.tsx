@@ -51,7 +51,7 @@ export function FinishConsultation({
       notify(
         ar
           ? "تم إنهاء الكشف وتحويل الزيارة إلى تم الكشف"
-          : "Consultation finished and visit marked consulted",
+          : "Consultation finished and visit marked as consulted",
       );
       changed();
     } catch (e) {
@@ -67,10 +67,10 @@ export function FinishConsultation({
         className="clinical-finish-action"
         type="button"
         aria-label={
-          (ar ? "إنهاء الكشف: " : "Finish consultation: ") + visit.patientName
+          (ar ? "إنهاء الكشف: " : "Finish Consultation: ") + visit.patientName
         }
-        data-tooltip={ar ? "إنهاء الكشف" : "Finish consultation"}
-        aria-description={ar ? "إنهاء الكشف" : "Finish consultation"}
+        data-tooltip={ar ? "إنهاء الكشف" : "Finish Consultation"}
+        aria-description={ar ? "إنهاء الكشف" : "Finish Consultation"}
         disabled={!online || busy || !visitsWritable}
         onClick={(e) => {
           e.stopPropagation();
@@ -83,7 +83,7 @@ export function FinishConsultation({
       </button>
       {open && (
         <Modal
-          title={ar ? "إنهاء الكشف" : "Finish consultation"}
+          title={ar ? "إنهاء الكشف" : "Finish Consultation"}
           subtitle={<PatientName>{visit.patientName}</PatientName>}
           onClose={() => !busy && setOpen(false)}
           closeLabel={ar ? "إغلاق" : "Close"}
@@ -127,7 +127,7 @@ export function FinishConsultation({
               disabled={busy || !online || unsaved || stale || !visitsWritable}
               onClick={finish}
             >
-              {ar ? "إنهاء الكشف" : "Finish consultation"}
+              {ar ? "إنهاء الكشف" : "Finish Consultation"}
             </button>
           </div>
         </Modal>

@@ -61,18 +61,18 @@ export function EmptyClinicalPatientSummary() {
     <section
       className="clinical-patient-summary"
       data-empty="true"
-      aria-label={ar ? "ملخص المريض والزيارة" : "Patient and visit summary"}
+      aria-label={ar ? "ملخص المريض والزيارة" : "Patient and Visit Summary"}
     >
       {card(
         "clinical-doctor-note",
-        ar ? "ملاحظة للطبيب" : "Note to doctor",
+        ar ? "ملاحظة للطبيب" : "Note to Doctor",
         FileText,
       )}
       <div className="clinical-history-summary-row">
         {card("clinical-allergies", ar ? "الحساسية" : "Allergies", ShieldAlert)}
         {card(
           "clinical-chronic-conditions",
-          ar ? "الأمراض المزمنة" : "Chronic conditions",
+          ar ? "الأمراض المزمنة" : "Chronic Conditions",
           HeartPulse,
         )}
       </div>
@@ -86,7 +86,7 @@ export function EmptyClinicalPatientSummary() {
         )}
         {card(
           "clinical-intake-summary-card clinical-encounter-summary-card clinical-plan-summary",
-          ar ? "خطة العلاج" : "Treatment plan",
+          ar ? "خطة العلاج" : "Treatment Plan",
           FilePenLine,
           false,
           16,
@@ -95,7 +95,7 @@ export function EmptyClinicalPatientSummary() {
       <div className="clinical-history-summary-row clinical-intake-summary-row">
         {card(
           "clinical-complaint clinical-intake-summary-card",
-          ar ? "الشكوى الرئيسية" : "Chief complaint",
+          ar ? "الشكوى الرئيسية" : "Chief Complaint",
           FileText,
           false,
           16,
@@ -165,18 +165,18 @@ export function ClinicalPatientSummary({
   return (
     <section
       className="clinical-patient-summary"
-      aria-label={ar ? "ملخص المريض والزيارة" : "Patient and visit summary"}
+      aria-label={ar ? "ملخص المريض والزيارة" : "Patient and Visit Summary"}
     >
       <section
         className="clinical-doctor-note"
-        aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+        aria-label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
       >
         <strong>
           <FileText size={18} aria-hidden="true" />
-          {ar ? "ملاحظة للطبيب" : "Note to doctor"}
+          {ar ? "ملاحظة للطبيب" : "Note to Doctor"}
         </strong>
         <ClinicalSummaryValue
-          title={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+          title={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
           hasData={!!doctorNote.trim()}
           detailsDialog={{
             titleIcon: <FileText size={22} aria-hidden="true" />,
@@ -204,15 +204,15 @@ export function ClinicalPatientSummary({
       <ClinicalEncounterSummary patientId={patientId} />
       <div
         className="clinical-history-summary-row clinical-intake-summary-row"
-        aria-label={ar ? "الشكوى والقياسات" : "Complaint and measurements"}
+        aria-label={ar ? "الشكوى والقياسات" : "Complaint and Measurements"}
       >
         <section className="clinical-complaint clinical-intake-summary-card">
           <strong className="clinical-complaint-label">
             <FileText size={16} aria-hidden="true" />
-            {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+            {ar ? "الشكوى الرئيسية" : "Chief Complaint"}
           </strong>
           <ClinicalSummaryValue
-            title={ar ? "الشكوى الرئيسية" : "Chief complaint"}
+            title={ar ? "الشكوى الرئيسية" : "Chief Complaint"}
             hasData={
               intakeRead && !!String(currentVisit?.chiefComplaint ?? "").trim()
             }
@@ -237,7 +237,7 @@ export function ClinicalPatientSummary({
           <ClinicalSummaryValue
             hasData={observations.length > 0}
             title={
-              ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs"
+              ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs"
             }
             detailsDialog={{
               titleIcon: <Ruler size={22} aria-hidden="true" />,

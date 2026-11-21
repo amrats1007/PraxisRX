@@ -67,7 +67,7 @@ async function conceptFixture(
     {
       id: "review",
       nameAr: "متابعة / إعادة",
-      nameEn: "Follow-up",
+      nameEn: "Follow-Up",
       enabled: true,
       durationMinutes: 20,
       priceMinor: 15000,

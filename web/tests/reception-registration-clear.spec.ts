@@ -29,7 +29,7 @@ async function fixture(
               ? f.patient.name
               : f.ar
                 ? "تسجيل مريض جديد"
-                : "Register new patient",
+                : "Register New Patient",
         })
         .click();
     } else {
@@ -40,10 +40,10 @@ async function fixture(
             entry === "patient-only"
               ? f.ar
                 ? "مريض جديد"
-                : "New patient"
+                : "New Patient"
               : f.ar
                 ? "تسجيل/حجز زيارة"
-                : "Register / book visit",
+                : "Register / Book Visit",
           exact: true,
         })
         .click();
@@ -66,11 +66,11 @@ test("doctor note Clear resets a selected patient's visit without writing", asyn
   const f = await fixture(page);
   const dialog = await f.open("bound");
   await dialog
-    .getByLabel("Note to doctor", { exact: true })
+    .getByLabel("Note to Doctor", { exact: true })
     .fill("A visit draft to clear");
   await dialog.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(
-    dialog.getByLabel("Note to doctor", { exact: true }),
+    dialog.getByLabel("Note to Doctor", { exact: true }),
   ).toHaveValue("");
   await expect(
     dialog.locator(".reception-registration-identity"),
@@ -86,7 +86,7 @@ async function identity(dialog: Locator, name = "Synthetic clear patient") {
 
 async function choose(dialog: Locator, name: string, query = "Nour") {
   await dialog
-    .getByRole("combobox", { name: "Search patient", exact: true })
+    .getByRole("combobox", { name: "Search Patient", exact: true })
     .fill(query);
   await dialog.getByRole("option").filter({ hasText: name }).click();
 }
@@ -94,38 +94,38 @@ async function choose(dialog: Locator, name: string, query = "Nour") {
 async function clinical(dialog: Locator) {
   await section(dialog, ".registration-intake-details");
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Synthetic complaint to clear");
   await section(dialog, ".registration-intake-details");
   await dialog.getByLabel("Weight", { exact: true }).fill("12");
   await dialog.getByLabel("Temperature", { exact: true }).fill("37.2");
   await dialog.getByLabel("Height", { exact: true }).fill("90");
   await dialog
-    .getByLabel("Height posture", { exact: true })
+    .getByLabel("Height Posture", { exact: true })
     .selectOption("recumbent");
 }
 
 async function booking(dialog: Locator) {
-  await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Book Visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
   await dialog
-    .getByLabel("Organizational notes", { exact: true })
+    .getByLabel("Organizational Notes", { exact: true })
     .fill("Synthetic booking notes to clear");
   await dialog
-    .getByLabel("Note to doctor", { exact: true })
+    .getByLabel("Note to Doctor", { exact: true })
     .fill("Synthetic doctor note to clear");
 }
 
 async function emptyClinical(dialog: Locator) {
   await section(dialog, ".registration-intake-details");
   await expect(
-    dialog.getByLabel("Chief complaint", { exact: true }),
+    dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("");
   await section(dialog, ".registration-intake-details");
   for (const name of ["Weight", "Temperature", "Height"])
     await expect(dialog.getByLabel(name, { exact: true })).toHaveValue("");
   await expect(
-    dialog.getByLabel("Height posture", { exact: true }),
+    dialog.getByLabel("Height Posture", { exact: true }),
   ).toHaveValue("standing");
 }
 
@@ -208,7 +208,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
     clear = dialog.getByRole("button", { name: "Clear", exact: true });
   await expect(clear).toBeVisible();
   await identity(dialog);
-  await dialog.getByLabel("Date of birth", { exact: true }).fill("2023-05-01");
+  await dialog.getByLabel("Date of Birth", { exact: true }).fill("2023-05-01");
   await dialog.locator(`input[name="gender"][value="female"]`).check();
   await dialog
     .locator(".registration-contact-details input")
@@ -217,40 +217,40 @@ test("combined Clear returns to blank creation and removes both arrival and book
   await clinical(dialog);
   await dialog.getByLabel("Priority", { exact: true }).selectOption("urgent");
   await dialog
-    .getByLabel("Registration / booking source", { exact: true })
+    .getByLabel("Registration / Booking Source", { exact: true })
     .selectOption("phone");
   await booking(dialog);
   await dialog
-    .getByLabel("Payment method", { exact: true })
+    .getByLabel("Payment Method", { exact: true })
     .selectOption("later");
   await clear.click();
   await expect(
-    dialog.getByRole("button", { name: "Register visit", exact: true }),
+    dialog.getByRole("button", { name: "Register Visit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.locator('[name="name"]')).toHaveValue("");
   await expect(dialog.locator('[name="phone"]')).toHaveValue("");
-  await expect(dialog.getByLabel("Date of birth", { exact: true })).toHaveValue(
+  await expect(dialog.getByLabel("Date of Birth", { exact: true })).toHaveValue(
     "",
   );
   await expect(dialog.getByLabel("Gender", { exact: true })).toHaveValue("");
   await expect(
-    dialog.getByLabel("Note to doctor", { exact: true }),
+    dialog.getByLabel("Note to Doctor", { exact: true }),
   ).toHaveValue("");
   await expect(
-    dialog.getByRole("combobox", { name: "Search patient", exact: true }),
+    dialog.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toHaveCount(0);
   await expect(dialog.getByLabel("Priority", { exact: true })).toHaveValue(
     "normal",
   );
   await expect(
-    dialog.getByLabel("Registration / booking source", { exact: true }),
+    dialog.getByLabel("Registration / Booking Source", { exact: true }),
   ).toHaveValue("walk-in");
   await expect(
-    dialog.getByLabel("Organizational notes", { exact: true }),
+    dialog.getByLabel("Organizational Notes", { exact: true }),
   ).toHaveValue("");
   await expect(
-    dialog.getByLabel("Payment method", { exact: true }),
-  ).toHaveValue("cash");
+    dialog.getByLabel("Payment Method", { exact: true }),
+  ).toHaveValue("later");
   expect(
     await dialog
       .locator(".registration-contact-details input")
@@ -259,19 +259,19 @@ test("combined Clear returns to blank creation and removes both arrival and book
       ),
   ).toBe(true);
   await emptyClinical(dialog);
-  await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Book Visit", exact: true }).click();
   await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue(
     f.day().day,
   );
   await expect(
-    dialog.getByLabel("Booking position", { exact: true }),
+    dialog.getByLabel("Booking Position", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByLabel("Organizational notes", { exact: true }),
+    dialog.getByLabel("Organizational Notes", { exact: true }),
   ).toHaveValue("");
   await expect(
-    dialog.getByLabel("Payment method", { exact: true }),
-  ).toHaveValue("cash");
+    dialog.getByLabel("Payment Method", { exact: true }),
+  ).toHaveValue("later");
   expect(f.mutations).toEqual([]);
 });
 
@@ -288,7 +288,7 @@ test("generic Clear removes its chosen patient and search query and permits a fr
   await booking(dialog);
   await dialog.getByRole("button", { name: "Clear", exact: true }).click();
   const search = dialog.getByRole("combobox", {
-    name: "Search patient",
+    name: "Search Patient",
     exact: true,
   });
   await expect(search).toHaveValue("");
@@ -307,12 +307,12 @@ test("generic Clear removes its chosen patient and search query and permits a fr
     dialog.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(
-    dialog.getByRole("button", { name: "Register visit", exact: true }),
+    dialog.getByRole("button", { name: "Register Visit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await choose(dialog, f.patient.name);
   await emptyClinical(dialog);
   await expect(
-    dialog.getByLabel("Organizational notes", { exact: true }),
+    dialog.getByLabel("Organizational Notes", { exact: true }),
   ).toHaveValue("");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   expect(f.mutations).toEqual([]);
@@ -327,7 +327,7 @@ test("patient-bound Clear keeps its original patient without adding a lookup fie
     dialog.getByRole("button", { name: "Clear", exact: true }),
   ).toBeVisible();
   await expect(
-    dialog.getByRole("combobox", { name: "Search patient", exact: true }),
+    dialog.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toHaveCount(0);
   await expect(
     dialog.locator(".reception-registration-identity"),
@@ -339,10 +339,10 @@ test("patient-bound Clear keeps its original patient without adding a lookup fie
     dialog.locator(".reception-registration-identity"),
   ).toContainText(f.patient.name);
   await expect(
-    dialog.getByRole("combobox", { name: "Search patient", exact: true }),
+    dialog.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: "Register visit", exact: true }),
+    dialog.getByRole("button", { name: "Register Visit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await emptyClinical(dialog);
   expect(f.mutations).toEqual([]);
@@ -360,7 +360,7 @@ test("running and uncertain saves block Clear across reopening and still replay 
   await choose(dialog, f.patient.name);
   await section(dialog, ".registration-intake-details");
   await dialog
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Frozen complaint");
   let release!: () => void, started!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve)),
@@ -402,17 +402,17 @@ test("running and uncertain saves block Clear across reopening and still replay 
   expect(writes).toHaveLength(1);
   release();
   await expect(
-    dialog.getByRole("button", { name: "Retry same request", exact: true }),
+    dialog.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Clear", exact: true }),
   ).toBeDisabled();
   await section(dialog, ".registration-intake-details");
   await expect(
-    dialog.getByLabel("Chief complaint", { exact: true }),
+    dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Frozen complaint");
   await dialog
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
   expect(writes).toHaveLength(2);
@@ -465,13 +465,13 @@ test("a resolved rejection allows Clear but a confirmed patient with a rejected 
   await dialog.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   await expect(
-    dialog.getByRole("combobox", { name: "Search patient", exact: true }),
+    dialog.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toHaveValue("");
   expect(writes).toHaveLength(1);
   await dialog.press("Escape");
   await f.open("combined");
   await identity(dialog, created.name);
-  await dialog.getByLabel("Date of birth", { exact: true }).fill("2023-05-01");
+  await dialog.getByLabel("Date of Birth", { exact: true }).fill("2023-05-01");
   await dialog.locator(`input[name="gender"][value="female"]`).check();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText(

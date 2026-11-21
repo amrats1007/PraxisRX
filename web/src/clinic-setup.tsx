@@ -117,12 +117,12 @@ export function Setup({
     };
   }, []);
   const sections = [
-    ["setup-token", ar ? "رمز الإعداد المحلي" : "Local setup token"],
-    ["setup-identity", ar ? "هوية العيادة" : "Clinic identity"],
-    ["setup-contact", ar ? "العنوان والتواصل" : "Address & contacts"],
-    ["setup-hours", ar ? "مواعيد العمل" : "Working hours"],
-    ["setup-services", ar ? "خدمات العيادة" : "Clinic services"],
-    ["setup-admin", ar ? "حساب المدير" : "Administrator account"],
+    ["setup-token", ar ? "رمز الإعداد المحلي" : "Local Setup Token"],
+    ["setup-identity", ar ? "هوية العيادة" : "Clinic Identity"],
+    ["setup-contact", ar ? "العنوان والتواصل" : "Address & Contacts"],
+    ["setup-hours", ar ? "مواعيد العمل" : "Working Hours"],
+    ["setup-services", ar ? "خدمات العيادة" : "Clinic Services"],
+    ["setup-admin", ar ? "حساب المدير" : "Administrator Account"],
   ];
   return (
     <div className="setup-page" ref={page}>
@@ -145,9 +145,9 @@ export function Setup({
       />
       <div className="setup-layout">
         <aside className="setup-outline">
-          <strong>{ar ? "إعدادات العيادة" : "Clinic setup"}</strong>
+          <strong>{ar ? "إعدادات العيادة" : "Clinic Setup"}</strong>
           <nav
-            aria-label={ar ? "أقسام إعداد العيادة" : "Clinic setup sections"}
+            aria-label={ar ? "أقسام إعداد العيادة" : "Clinic Setup Sections"}
           >
             {sections.map(([id, name], i) => (
               <a
@@ -171,7 +171,7 @@ export function Setup({
           reset={false}
           errorMode="toast"
           className="setup-form"
-          submitLabel={ar ? "حفظ وبدء العمل" : "Save and get started"}
+          submitLabel={ar ? "حفظ وبدء العمل" : "Save and Get Started"}
           onSubmit={async (v) => {
             const contact = clinicContactValue(phones, v.mapsUrl, lang);
             const emailContact = clinicEmailValue(emails, lang);
@@ -239,7 +239,7 @@ export function Setup({
             <div className="wide setup-token">
               <Field
                 name="token"
-                label={ar ? "رمز الإعداد المحلي" : "Local setup token"}
+                label={ar ? "رمز الإعداد المحلي" : "Local Setup Token"}
                 help={
                   ar
                     ? "انسخ رمز الإعداد الذي ظهر بعد اكتمال التثبيت."
@@ -327,7 +327,7 @@ export function Setup({
             />
             <Field
               name="administratorPhone"
-              label={ar ? "رقم الهاتف" : "Phone number"}
+              label={ar ? "رقم الهاتف" : "Phone Number"}
               type="tel"
               dir="ltr"
               autoComplete="tel"

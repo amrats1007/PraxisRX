@@ -50,7 +50,7 @@ function Register({
   const labels =
     lang === "ar"
       ? ["بيانات ولي الأمر", "بيانات الدخول", "مراجعة السياسات"]
-      : ["Guardian information", "Account details", "Review policies"];
+      : ["Guardian Information", "Account Details", "Review Policies"];
   return (
     <div className="register-page">
       <button type="button" onClick={() => onDone()}>
@@ -146,7 +146,7 @@ function Register({
                   autoComplete="new-password"
                   name="confirm"
                   label={
-                    lang === "ar" ? "تأكيد كلمة المرور" : "Confirm password"
+                    lang === "ar" ? "تأكيد كلمة المرور" : "Confirm Password"
                   }
                   type="password"
                   required
@@ -258,7 +258,7 @@ export function PasswordChange({
         embedded
           ? lang === "ar"
             ? "حفظ كلمة المرور"
-            : "Save password"
+            : "Save Password"
           : undefined
       }
       onSubmit={async (v) => {
@@ -306,7 +306,7 @@ export function PasswordChange({
       />
       <Field
         name="confirmPassword"
-        label={lang === "ar" ? "تأكيد كلمة المرور" : "Confirm password"}
+        label={lang === "ar" ? "تأكيد كلمة المرور" : "Confirm Password"}
         type="password"
         autoComplete="new-password"
         required
@@ -345,14 +345,14 @@ export function PolicyAcknowledgement({
       title={
         lang === "ar"
           ? "مراجعة سياسات العيادة الحالية"
-          : "Review current clinic policies"
+          : "Review Current Clinic Policies"
       }
     >
       <State resource={r}>
         <CommandForm
           submitAction="confirm"
           submitLabel={
-            lang === "ar" ? "الموافقة والمتابعة" : "Acknowledge and continue"
+            lang === "ar" ? "الموافقة والمتابعة" : "Acknowledge and Continue"
           }
           onSubmit={async () => {
             if (

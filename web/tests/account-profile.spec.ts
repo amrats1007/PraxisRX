@@ -205,7 +205,7 @@ for (const lang of ["ar", "en"] as const)
   }) => {
     await account(page, { lang });
     const form = page.locator(".account-personal-form");
-    const closeName = lang === "ar" ? "إغلاق الرسالة" : "Dismiss notification";
+    const closeName = lang === "ar" ? "إغلاق الرسالة" : "Dismiss Notification";
     for (const phone of ["01000000008", "01000000009"]) {
       await form
         .getByRole("button", {
@@ -262,7 +262,7 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       });
       const remove = card.getByRole("button", {
-        name: lang === "ar" ? "حذف الصورة" : "Remove photo",
+        name: lang === "ar" ? "حذف الصورة" : "Remove Photo",
         exact: true,
       });
       await expect(save).toHaveCount(0);
@@ -396,13 +396,13 @@ for (const lang of ["ar", "en"] as const)
     await personal.locator('[name="phone"]').fill("01000000009");
     await root
       .getByRole("tab", {
-        name: lang === "ar" ? "الأمان وكلمة المرور" : "Security and password",
+        name: lang === "ar" ? "الأمان وكلمة المرور" : "Security and Password",
         exact: true,
       })
       .click();
     await root
       .getByRole("tab", {
-        name: lang === "ar" ? "البيانات الشخصية" : "Personal details",
+        name: lang === "ar" ? "البيانات الشخصية" : "Personal Details",
         exact: true,
       })
       .click();
@@ -581,11 +581,11 @@ for (const portal of ["staff", "guardian"] as const)
   }) => {
     const f = await account(page, { portal });
     await page
-      .getByRole("tab", { name: "Security and password", exact: true })
+      .getByRole("tab", { name: "Security and Password", exact: true })
       .click();
     const form = page.locator(".account-password-form");
     await form.locator('[name="currentPassword"]').fill("Incorrect password");
-    await form.locator('[name="newPassword"]').fill("New password 123!");
+    await form.locator('[name="newPassword"]').fill("New Password 123!");
     await form
       .locator('[name="confirmPassword"]')
       .fill("Different password 456!");
@@ -594,13 +594,13 @@ for (const portal of ["staff", "guardian"] as const)
       "Passwords do not match",
     );
     expect(f.writes).toHaveLength(0);
-    await form.locator('[name="confirmPassword"]').fill("New password 123!");
+    await form.locator('[name="confirmPassword"]').fill("New Password 123!");
     await form.locator('[type="submit"]').click();
     await expect(form.getByRole("alert")).toContainText(
       "Incorrect current password",
     );
     await expect(form.locator('[name="newPassword"]')).toHaveValue(
-      "New password 123!",
+      "New Password 123!",
     );
     await form
       .locator('[name="currentPassword"]')
@@ -613,10 +613,10 @@ for (const portal of ["staff", "guardian"] as const)
     await expect(page.locator(".account-profile")).toBeVisible();
     expect(f.writes.at(-1)?.body).toEqual({
       currentPassword: "Correct password 123!",
-      password: "New password 123!",
+      password: "New Password 123!",
     });
     await page
-      .getByRole("tab", { name: "Personal details", exact: true })
+      .getByRole("tab", { name: "Personal Details", exact: true })
       .click();
     await page
       .locator(".account-personal-form")
@@ -635,14 +635,14 @@ test("profile retry does not block password access", async ({ page }) => {
     "Profile unavailable",
   );
   await page
-    .getByRole("tab", { name: "Security and password", exact: true })
+    .getByRole("tab", { name: "Security and Password", exact: true })
     .click();
   await expect(
     page.locator('.account-password-form [name="newPassword"]'),
   ).toBeVisible();
   f.setFailure(false);
   await page
-    .getByRole("tab", { name: "Personal details", exact: true })
+    .getByRole("tab", { name: "Personal Details", exact: true })
     .click();
   await page.locator('.account-profile [role="alert"] button').click();
   await expect(
@@ -689,14 +689,14 @@ for (const portal of ["staff", "guardian"] as const)
   }) => {
     const f = await account(page, { portal, holdPassword: true });
     await page
-      .getByRole("tab", { name: "Security and password", exact: true })
+      .getByRole("tab", { name: "Security and Password", exact: true })
       .click();
     const form = page.locator(".account-password-form");
     await form
       .locator('[name="currentPassword"]')
       .fill("Correct password 123!");
-    await form.locator('[name="newPassword"]').fill("New password 123!");
-    await form.locator('[name="confirmPassword"]').fill("New password 123!");
+    await form.locator('[name="newPassword"]').fill("New Password 123!");
+    await form.locator('[name="confirmPassword"]').fill("New Password 123!");
     await form.locator('[type="submit"]').click();
     await expect.poll(f.passwordPending).toBe(true);
     const prematureRead = page
@@ -723,7 +723,7 @@ test("closed team keeps self-profile read-only while security remains usable", a
       .getByRole("button", { name: "Edit", exact: true }),
   ).toBeDisabled();
   await page
-    .getByRole("tab", { name: "Security and password", exact: true })
+    .getByRole("tab", { name: "Security and Password", exact: true })
     .click();
   await expect(
     page.locator('.account-password-form [type="submit"]'),

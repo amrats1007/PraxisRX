@@ -159,10 +159,10 @@ test("retired payment review returns to administration without financial request
     ),
   ).toBe(false);
   await expect(
-    page.getByRole("heading", { name: "Refund requests", exact: true }),
+    page.getByRole("heading", { name: "Refund Requests", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Cash receipt", exact: true }),
+    page.getByRole("heading", { name: "Cash Receipt", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -188,8 +188,8 @@ test("a refund-only manager has no remaining administration applications", async
 
 for (const [path, heading, exported] of [
   ["report-visits", "Visits", "appointments"],
-  ["report-queue", "Queue and room occupancy", "queue"],
-  ["report-clinical", "Saved diagnoses", "diagnoses"],
+  ["report-queue", "Queue and Room Occupancy", "queue"],
+  ["report-clinical", "Saved Diagnoses", "diagnoses"],
 ]) {
   test(`${path} shows its report and supported export options only`, async ({
     page,
@@ -214,7 +214,7 @@ for (const [path, heading, exported] of [
     ).toHaveCount(0);
     if (path !== "report-clinical")
       await expect(
-        page.getByRole("heading", { name: "Saved diagnoses", exact: true }),
+        page.getByRole("heading", { name: "Saved Diagnoses", exact: true }),
       ).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Inventory unit flow", exact: true }),

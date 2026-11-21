@@ -23,7 +23,7 @@ const cases = [
   {
     role: "doctor",
     module: "clinical",
-    label: "Clinical workspace",
+    label: "Clinical Workspace",
     target: ".clinical-workspace",
   },
   {
@@ -35,7 +35,7 @@ const cases = [
   {
     role: "doctor",
     module: "patient-file",
-    label: "Patient files",
+    label: "Patient Files",
     target: ".patient-file",
   },
   {
@@ -47,7 +47,7 @@ const cases = [
   {
     role: "assistant",
     module: "reception-booking-requests",
-    label: "Follow-up booking requests",
+    label: "Follow-Up Booking Requests",
     target: ".reception-booking-requests",
   },
 ] as const;
@@ -296,7 +296,7 @@ test("leaving a pending first module load clears feedback and ignores its late c
     await expect.poll(() => requested).toBe(true);
     await page
       .locator("header.system-header")
-      .getByRole("button", { name: "Doctor workspace", exact: true })
+      .getByRole("button", { name: "Doctor Workspace", exact: true })
       .click();
     await expect(page.locator(".doctor-home")).toBeVisible();
     await expect(page.locator("main.workspace-main")).not.toHaveAttribute(
@@ -329,7 +329,7 @@ for (const target of ["doctor", "assistant"] as const) {
     });
     await page
       .locator("header.system-header")
-      .getByRole("button", { name: "Switch workspace", exact: true })
+      .getByRole("button", { name: "Switch Workspace", exact: true })
       .click();
     await page
       .getByRole("button", {
@@ -361,7 +361,7 @@ for (const target of ["doctor", "assistant"] as const) {
       await page
         .locator(".home-app-cards")
         .getByRole("button", {
-          name: target === "doctor" ? "Patients" : "Follow-up booking requests",
+          name: target === "doctor" ? "Patients" : "Follow-Up Booking Requests",
           exact: true,
         })
         .click();

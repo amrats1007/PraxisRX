@@ -42,13 +42,14 @@ import {
 } from "./intake-measurements";
 import {
   clinicalHistoryEntries,
-  clinicalHistoryKinds,
+  historyKindsForTab,
   clinicalHistoryRecordedAt,
   currentHistoryRecords,
   historyMeasurements,
   type ClinicalHistoryEntry,
 } from "./clinical-tab-history-model";
 import "./clinical-tab-history.css";
+import { isCustomClinicalTabKind } from "./clinical-tabs-model";
 import { resultStatusLabel } from "./result-history-card";
 import { resultText } from "./result-content";
 import {
@@ -102,10 +103,12 @@ export function ClinicalTabHistory({
   visitResource,
   ordersResource,
   allVisits = false,
+  tabTitle,
 }: {
   patientId: string;
   currentVisit: Row;
   tab: string;
+  tabTitle?: string;
   visits: Row[];
   visitResource: HistoryResource;
   ordersResource: HistoryResource;
@@ -114,7 +117,7 @@ export function ClinicalTabHistory({
   const { lang } = useApp();
   const ar = lang === "ar";
   const [selected, setSelected] = useState<ClinicalHistoryEntry | null>(null);
-  const kinds = clinicalHistoryKinds[tab];
+  const kinds = historyKindsForTab(tab);
   const visitBased = tab === "visitIntake" || tab === "growth";
   const intakeFields = useResource<Row>(
     visitBased ? "/staff/reception/intake-settings" : null,
@@ -140,10 +143,10 @@ export function ClinicalTabHistory({
   const title = allVisits
     ? ar
       ? "بيانات جميع الزيارات"
-      : "All visits data"
+      : "Data from All Visits"
     : ar
       ? "بيانات الزيارات السابقة"
-      : "Previous visits data";
+      : "Data from Previous Visits";
   const visitEntries =
     tab === "clinicalProfile" && !allVisits
       ? entries.filter((entry) => entry.visitId)
@@ -171,7 +174,7 @@ export function ClinicalTabHistory({
         }}
       >
         <Eye size={16} aria-hidden="true" />
-        {ar ? "عرض التفاصيل" : "View details"}
+        {ar ? "عرض التفاصيل" : "View Details"}
       </button>
     </article>
   );
@@ -189,7 +192,7 @@ export function ClinicalTabHistory({
         <State resource={{ ...visitResource, hasMore: false }}>
           <State
             resource={visitBased ? visitResource : records}
-            moreLabel={ar ? "تحميل بيانات أقدم" : "Load older data"}
+            moreLabel={ar ? "تحميل بيانات أقدم" : "Load Older Data"}
           >
             <State resource={intakeFields}>
               <State resource={missingVisits}>
@@ -222,6 +225,7 @@ export function ClinicalTabHistory({
                         key={entry.id}
                         entry={entry}
                         tab={tab}
+                        tabTitle={tabTitle}
                         patientId={patientId}
                         fields={intakeFields.data?.fields || []}
                         inline
@@ -246,7 +250,7 @@ export function ClinicalTabHistory({
             disabled={ordersResource.loadingMore}
             onClick={ordersResource.loadMore}
           >
-            {ar ? "تحميل فحوصات أقدم" : "Load older tests"}
+            {ar ? "تحميل فحوصات أقدم" : "Load Older Tests"}
           </button>
         )}
       </section>
@@ -255,6 +259,7 @@ export function ClinicalTabHistory({
           key={selected.id}
           entry={selected}
           tab={tab}
+          tabTitle={tabTitle}
           patientId={patientId}
           allVisits={allVisits}
           onClose={() => setSelected(null)}
@@ -339,10 +344,12 @@ export function ClinicalVisitDetails({
   fields,
   orderedResults,
   externalResults,
+  tabTitle,
 }: {
   id?: string;
   entry: ClinicalHistoryEntry;
   tab: string;
+  tabTitle?: string;
   patientId: string;
   allVisits?: boolean;
   fields?: Row[];
@@ -353,7 +360,7 @@ export function ClinicalVisitDetails({
 )) {
   const { lang, t } = useApp();
   const ar = lang === "ar";
-  const kinds = clinicalHistoryKinds[tab];
+  const kinds = historyKindsForTab(tab);
   const visitBased = tab === "visitIntake" || tab === "growth";
   const query = `patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(entry.visitId || "")}`;
   const historyTestResults =
@@ -437,20 +444,27 @@ export function ClinicalVisitDetails({
     );
   const DetailIcon = historyDetailIcons[tab] || History;
   const detailRecordTitle = (kind: string) =>
-    kind === "prescription" ? (ar ? "الروشتة" : "Prescription") : t(kind);
-  const sectionTitle =
-    tab === "visitIntake"
+    kind === "prescription"
+      ? ar
+        ? "الروشتة"
+        : "Prescription"
+      : isCustomClinicalTabKind(kind)
+        ? tabTitle || (ar ? "بيانات التابة" : "Tab Details")
+        : t(kind);
+  const sectionTitle = tabTitle
+    ? tabTitle
+    : tab === "visitIntake"
       ? ar
         ? "القياسات والعلامات الحيوية"
-        : "Measurements and vital signs"
+        : "Measurements and Vital Signs"
       : tab === "clinicalProfile"
         ? ar
           ? "التاريخ المرضى"
-          : "Medical history"
+          : "Medical History"
         : tab === "medicalExamination"
           ? ar
             ? "الفحص الطبى"
-            : "Medical examination"
+            : "Medical Examination"
           : tab === "growth"
             ? ar
               ? "النمو"
@@ -509,7 +523,7 @@ export function ClinicalVisitDetails({
                 <section className="clinical-history-complaint-details">
                   <h3>
                     <FileText size={18} aria-hidden="true" />
-                    {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                    {ar ? "الشكوى الرئيسية" : "Chief Complaint"}
                   </h3>
                   <p
                     className="clinical-summary-full-text"
@@ -546,7 +560,7 @@ export function ClinicalVisitDetails({
       ) : (
         <State
           resource={records}
-          moreLabel={ar ? "تحميل بقية السجلات" : "Load remaining records"}
+          moreLabel={ar ? "تحميل بقية السجلات" : "Load Remaining Records"}
         >
           {!visitBased &&
             tab !== "test" &&
@@ -567,7 +581,7 @@ export function ClinicalVisitDetails({
                       {record.kind === "external_test_result"
                         ? ar
                           ? "نتيجة فحص خارجي"
-                          : "External test result"
+                          : "External Test Result"
                         : detailRecordTitle(record.kind)}
                     </strong>
                   )}
@@ -628,7 +642,7 @@ export function ClinicalVisitDetails({
       {tab === "test" && inline && (
         <State
           resource={orders}
-          moreLabel={ar ? "تحميل بقية الفحوصات" : "Load remaining tests"}
+          moreLabel={ar ? "تحميل بقية الفحوصات" : "Load Remaining Tests"}
         >
           {allOrders.map((order) => {
             const resultRecordedAt = testResultRecordedAt(order);
@@ -662,7 +676,7 @@ export function ClinicalVisitDetails({
                 </p>
                 {resultRecordedAt && (
                   <p className="muted">
-                    {ar ? "وقت تسجيل النتيجة: " : "Result recorded at: "}
+                    {ar ? "وقت تسجيل النتيجة: " : "Result Recorded at: "}
                     <LocalizedDateTime value={resultRecordedAt} lang={lang} />
                   </p>
                 )}
@@ -704,10 +718,10 @@ export function ClinicalVisitDetails({
             ? entry.visitId
               ? ar
                 ? "زيارة مسجلة"
-                : "Recorded visit"
+                : "Recorded Visit"
               : ar
                 ? "سجل غير مرتبط بزيارة"
-                : "Record without a linked visit"
+                : "Record Without a Linked Visit"
             : undefined
         }
       >
@@ -736,7 +750,7 @@ export function ClinicalVisitDetails({
                 {entry.visitId
                   ? ar
                     ? "بيانات الزيارة"
-                    : "Visit data"
+                    : "Visit Data"
                   : ar
                     ? "سجل سابق غير مرتبط بزيارة"
                     : "Previous record without a linked visit"}
@@ -799,7 +813,7 @@ export function HistoricalMeasurements({
                 </p>
                 {observation.posture && (
                   <p>
-                    {ar ? "وضع قياس الطول: " : "Height posture: "}
+                    {ar ? "وضع قياس الطول: " : "Height Posture: "}
                     {observation.posture === "standing"
                       ? ar
                         ? "واقف"

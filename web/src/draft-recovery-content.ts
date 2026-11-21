@@ -76,7 +76,7 @@ export function hasReceptionDraftWork(draft: ReceptionDraft): boolean {
                     ? appointment.source || "staff"
                     : appointment[name];
           if (String(value ?? "") === String(initial ?? "")) return false;
-        } else if (name === "paymentMode" && value === "cash") return false;
+        } else if (name === "paymentMode" && value === "later") return false;
         return (
           value !== undefined && value !== null && String(value).trim() !== ""
         );

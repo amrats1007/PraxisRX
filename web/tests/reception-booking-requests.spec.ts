@@ -315,7 +315,7 @@ for (const lang of ["ar", "en"])
     );
     await page
       .getByRole("button", {
-        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-Up Booking Requests",
         exact: true,
       })
       .click();
@@ -325,7 +325,7 @@ for (const lang of ["ar", "en"])
       rows.nth(0).locator(".reception-request-source-column dt"),
     ).toHaveText(ar ? "المصدر" : "Source");
     await expect(rows.nth(0).locator(".reception-request-source")).toHaveText(
-      ar ? "متابعة الطبيب" : "Doctor follow-up",
+      ar ? "متابعة الطبيب" : "Doctor Follow-Up",
     );
     expect(
       f.requests.some((path) => path.includes("includeGuardian=true")),
@@ -342,13 +342,13 @@ for (const lang of ["ar", "en"])
     await page.goto("/staff/guardian-portal");
     await page
       .getByRole("tab", {
-        name: ar ? "طلبات الحجز" : "Booking requests",
+        name: ar ? "طلبات الحجز" : "Booking Requests",
         exact: true,
       })
       .click();
     await expect(rows).toHaveCount(1);
     await expect(rows.locator(".reception-request-source")).toHaveText(
-      ar ? "بوابة ولي الأمر" : "Guardian portal",
+      ar ? "بوابة ولي الأمر" : "Guardian Portal",
     );
     expect(
       f.requests.some(
@@ -373,7 +373,7 @@ for (const lang of ["ar", "en"])
     }
     await rows
       .getByRole("button", {
-        name: ar ? "استكمال الحجز" : "Complete booking",
+        name: ar ? "استكمال الحجز" : "Complete Booking",
         exact: true,
       })
       .click();
@@ -384,7 +384,7 @@ for (const lang of ["ar", "en"])
     expect(f.writes).toHaveLength(0);
     await dialog
       .getByRole("button", {
-        name: ar ? "اعتماد الحجز" : "Confirm appointment",
+        name: ar ? "اعتماد الحجز" : "Confirm Appointment",
         exact: true,
       })
       .click();
@@ -406,23 +406,23 @@ for (const lang of ["ar", "en"])
       f = await requestsFixture(page, lang);
     await page
       .getByRole("button", {
-        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-Up Booking Requests",
         exact: true,
       })
       .click();
     await expect(page).toHaveURL(/\/staff\/booking-requests$/);
     await expect(
       page.getByRole("heading", {
-        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-Up Booking Requests",
         exact: true,
       }),
     ).toBeVisible();
     const row = page.locator(".reception-followup-request");
     await expect(row).toContainText("نور أحمد");
-    await expect(row).toContainText(ar ? "متابعة الطبيب" : "Doctor follow-up");
+    await expect(row).toContainText(ar ? "متابعة الطبيب" : "Doctor Follow-Up");
     await row
       .getByRole("button", {
-        name: ar ? "استكمال الحجز" : "Complete booking",
+        name: ar ? "استكمال الحجز" : "Complete Booking",
         exact: true,
       })
       .click();
@@ -431,11 +431,11 @@ for (const lang of ["ar", "en"])
       dialog.getByLabel(ar ? "التاريخ" : "Date", { exact: true }),
     ).toHaveValue("2026-10-25");
     await expect(
-      dialog.getByLabel(ar ? "نوع الزيارة" : "Visit type", { exact: true }),
+      dialog.getByLabel(ar ? "نوع الزيارة" : "Visit Type", { exact: true }),
     ).toHaveValue("exam");
     await expect(dialog.getByRole("searchbox")).toHaveCount(0);
     const identity = dialog.getByRole("region", {
-      name: ar ? "بيانات المريض المختار" : "Selected patient details",
+      name: ar ? "بيانات المريض المختار" : "Selected Patient Details",
       exact: true,
     });
     await expect(identity).toContainText(f.patient.phone);
@@ -451,7 +451,7 @@ for (const lang of ["ar", "en"])
     await expect(identity).toContainText(f.patient.contacts[0].phone);
     await expect(
       dialog.getByRole("button", {
-        name: ar ? "تعديل بيانات المريض" : "Edit patient details",
+        name: ar ? "تعديل بيانات المريض" : "Edit Patient Details",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -472,7 +472,7 @@ for (const lang of ["ar", "en"])
       followupRecordVersion: 2,
     });
     await page
-      .getByLabel(ar ? "حالة الحجز" : "Booking status", { exact: true })
+      .getByLabel(ar ? "حالة الحجز" : "Booking Status", { exact: true })
       .selectOption("booked");
     await expect(row.locator(".reception-request-booking")).toContainText(
       ar ? "الحجز:" : "Booking:",
@@ -489,17 +489,17 @@ for (const lang of ["ar", "en"])
     f.setRows([{ ...f.followup, requestedDate: "" }]);
     await page
       .getByRole("button", {
-        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-Up Booking Requests",
         exact: true,
       })
       .click();
     const row = page.locator(".reception-followup-request");
     await expect(row.locator(".reception-request-date dd")).toHaveText(
-      ar ? "غير محدد" : "Not specified",
+      ar ? "غير محدد" : "Not Specified",
     );
     await row
       .getByRole("button", {
-        name: ar ? "استكمال الحجز" : "Complete booking",
+        name: ar ? "استكمال الحجز" : "Complete Booking",
         exact: true,
       })
       .click();

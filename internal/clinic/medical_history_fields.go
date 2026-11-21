@@ -97,6 +97,22 @@ func profileHistoryAnswers(profile map[string]any) map[string]any {
 	return answers
 }
 
+// A retained entry is reviewed on its own, so its link to another field of
+// the retired form is irrelevant and cannot be resolved.
+func withoutDisplayCondition(value any) any {
+	field, ok := value.(map[string]any)
+	if !ok {
+		return value
+	}
+	copied := map[string]any{}
+	for key, item := range field {
+		if key != "showWhen" {
+			copied[key] = item
+		}
+	}
+	return copied
+}
+
 func validateHistoryProfile(profile map[string]any) error {
 	complete := completedHistorySections(profile)
 	if raw, present := profile["retainedHistoryEntries"]; present {
@@ -109,7 +125,7 @@ func validateHistoryProfile(profile map[string]any) error {
 			if !ok {
 				return core.E("invalid_profile", 400)
 			}
-			fields, valid := historyFields([]any{entry["field"]})
+			fields, valid := historyFields([]any{withoutDisplayCondition(entry["field"])})
 			if !valid || fields[0].Type == "allergies" || fields[0].Type == "chronic_conditions" || !historyValuePresent(entry["value"]) {
 				return core.E("invalid_profile", 400)
 			}
@@ -139,6 +155,7 @@ func validateHistoryProfile(profile map[string]any) error {
 		return core.E("invalid_profile", 400)
 	}
 	known := map[string]bool{}
+	visible := config.VisibleExaminationFields(fields, answers)
 	for _, field := range fields {
 		if field.Type == "allergies" || field.Type == "chronic_conditions" {
 			assessment := "allergyAssessment"
@@ -151,6 +168,12 @@ func validateHistoryProfile(profile map[string]any) error {
 			continue
 		}
 		known[field.ID] = true
+		if !visible[field.ID] {
+			if historyValuePresent(answers[field.ID]) {
+				return core.E("invalid_profile", 400)
+			}
+			continue
+		}
 		if !complete["history"] {
 			field.Required = false
 		}
@@ -204,12 +227,10 @@ func normalizeMedicalHistory(ctx context.Context, tx *sql.Tx, raw json.RawMessag
 	fields := []config.ExaminationField{}
 	byID := map[string]config.ExaminationField{}
 	sections := map[string]bool{}
-	for _, field := range config.MedicalHistoryDefinitions(catalog.MedicalHistoryFields) {
-		if field.Enabled {
-			fields = append(fields, field)
-			byID[field.ID] = field
-			sections[field.Type] = true
-		}
+	for _, field := range config.ActiveExaminationFields(config.MedicalHistoryDefinitions(catalog.MedicalHistoryFields)) {
+		fields = append(fields, field)
+		byID[field.ID] = field
+		sections[field.Type] = true
 	}
 	previous := map[string]any{}
 	if source != "" {
@@ -270,6 +291,7 @@ func normalizeMedicalHistory(ctx context.Context, tx *sql.Tx, raw json.RawMessag
 			answers[field.ID] = value
 		}
 	}
+	config.RemoveHiddenExaminationAnswers(fields, answers)
 	archive := []any{}
 	if entries, ok := previous["historyArchive"].([]any); ok {
 		archive = append(archive, entries...)

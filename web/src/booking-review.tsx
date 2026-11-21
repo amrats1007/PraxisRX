@@ -38,9 +38,9 @@ export function BookingReview({ clinic }: { clinic: Row }) {
     <section className="booking-review reception-app-panel">
       <div className="toolbar">
         <label className="field">
-          <span>{ar ? "حالة الطلب" : "Request status"}</span>
+          <span>{ar ? "حالة الطلب" : "Request Status"}</span>
           <select
-            aria-label={ar ? "حالة الطلب" : "Request status"}
+            aria-label={ar ? "حالة الطلب" : "Request Status"}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -59,15 +59,15 @@ export function BookingReview({ clinic }: { clinic: Row }) {
           </select>
         </label>
         <label className="field">
-          <span>{ar ? "تاريخ الوقت المطلوب" : "Requested date"}</span>
+          <span>{ar ? "تاريخ الوقت المطلوب" : "Requested Date"}</span>
           <NumericDateInput
-            aria-label={ar ? "تاريخ الوقت المطلوب" : "Requested date"}
+            aria-label={ar ? "تاريخ الوقت المطلوب" : "Requested Date"}
             value={selectedDay}
             onValue={(value) => setDay(value)}
           />
         </label>
         <button onClick={() => requests.reload()}>
-          {ar ? "تحديث الطلبات" : "Refresh requests"}
+          {ar ? "تحديث الطلبات" : "Refresh Requests"}
         </button>
       </div>
 
@@ -82,7 +82,7 @@ export function BookingReview({ clinic }: { clinic: Row }) {
             <article className="reception-app-row" key={request.id}>
               <strong>
                 <PatientName>{request.patientName}</PatientName> ·{" "}
-                {ar ? "طلب حجز" : "Booking request"}
+                {ar ? "طلب حجز" : "Booking Request"}
               </strong>
               <small>
                 {date(request.startAt, lang)} ·{" "}
@@ -115,8 +115,8 @@ export function BookingReview({ clinic }: { clinic: Row }) {
                       ? "مراجعة واعتماد الحجز"
                       : "مراجعة الطلب"
                     : c.booking
-                      ? "Review and approve booking"
-                      : "Review request"}
+                      ? "Review and Approve Booking"
+                      : "Review Request"}
                 </button>
               </div>
             </article>

@@ -123,7 +123,7 @@ test("homepage omits empty policies and services sections", async ({
     homepage.getByRole("heading", { name: "Policies", exact: true }),
   ).toHaveCount(0);
   await expect(
-    homepage.getByRole("heading", { name: "Clinic services", exact: true }),
+    homepage.getByRole("heading", { name: "Clinic Services", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -252,7 +252,7 @@ for (const lang of ["ar", "en"] as const) {
     const homepage = page.locator(".landing");
     await expect(
       homepage.getByRole("heading", {
-        name: lang === "ar" ? "خدمات العيادة" : "Clinic services",
+        name: lang === "ar" ? "خدمات العيادة" : "Clinic Services",
         exact: true,
       }),
     ).toBeVisible();
@@ -318,11 +318,11 @@ for (const lang of ["ar", "en"] as const) {
     });
     const homepage = page.locator(".landing");
     const guardian = homepage.getByRole("button", {
-      name: lang === "ar" ? "بوابة ولي الأمر" : "Guardian portal",
+      name: lang === "ar" ? "بوابة ولي الأمر" : "Guardian Portal",
       exact: true,
     });
     const staff = homepage.getByRole("link", {
-      name: lang === "ar" ? "بوابة الفريق" : "Staff portal",
+      name: lang === "ar" ? "بوابة الفريق" : "Staff Portal",
       exact: true,
     });
     const tooltip = homepage.getByRole("tooltip");
@@ -392,7 +392,7 @@ for (const lang of ["ar", "en"] as const) {
       guardianOrigin: "https://guardian.example.test",
     });
     const entry = page.locator(".landing").getByRole("link", {
-      name: lang === "ar" ? "بوابة ولي الأمر" : "Guardian portal",
+      name: lang === "ar" ? "بوابة ولي الأمر" : "Guardian Portal",
       exact: true,
     });
     await expect(entry).toHaveAttribute(
@@ -420,7 +420,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await expect(
       page.getByRole("link", {
-        name: lang === "ar" ? "العودة إلى الصفحة الرئيسية" : "Back to homepage",
+        name: lang === "ar" ? "العودة إلى الصفحة الرئيسية" : "Back to Homepage",
       }),
     ).toHaveAttribute("href", "/");
   });

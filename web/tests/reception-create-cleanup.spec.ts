@@ -153,7 +153,7 @@ test("Done retains the booking and receipt context required to replay an unresol
 }) => {
   const writes = await fixture(page, "uncertain");
   await expect(
-    page.getByRole("button", { name: "Retry same request", exact: true }),
+    page.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   const before = await page.evaluate(() =>
     JSON.parse(JSON.stringify((window as any).cleanupDrafts.current)),
@@ -173,7 +173,7 @@ test("Done retains the booking and receipt context required to replay an unresol
     page.getByRole("heading", { name: "Synthetic child", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Retry same request", exact: true }),
+    page.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   expect(writes).toEqual([]);
 });
@@ -234,7 +234,7 @@ test("inline another registration cannot discard an unresolved child payment all
   );
   await expect(
     page.getByRole("button", {
-      name: "Register another visit / booking",
+      name: "Register Another Visit / Booking",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -258,12 +258,12 @@ test("inline another registration clears the resolved identity and child drafts 
   const writes = await fixture(page, "confirmed", true);
   await page
     .getByRole("button", {
-      name: "Register another visit / booking",
+      name: "Register Another Visit / Booking",
       exact: true,
     })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Search patient", exact: true }),
+    page.getByRole("combobox", { name: "Search Patient", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".reception-registration-identity")).toHaveCount(0);
   await expect(
@@ -291,7 +291,7 @@ test("inline another registration rechecks child payment state changed since the
   const writes = await fixture(page, "confirmed", true);
   await page.waitForLoadState("networkidle");
   const another = page.getByRole("button", {
-    name: "Register another visit / booking",
+    name: "Register Another Visit / Booking",
     exact: true,
   });
   await expect(another).toBeVisible();
@@ -319,12 +319,12 @@ test("reopening an unfinished next registration shows the selected patient's ide
   const writes = await fixture(page, "confirmed", true, true);
   await page
     .getByRole("button", {
-      name: "Register another visit / booking",
+      name: "Register Another Visit / Booking",
       exact: true,
     })
     .click();
   await page
-    .getByRole("combobox", { name: "Search patient", exact: true })
+    .getByRole("combobox", { name: "Search Patient", exact: true })
     .fill("Second synthetic child");
   await page
     .getByRole("option")

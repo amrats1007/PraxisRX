@@ -70,7 +70,7 @@ for (const workspace of ["reception", "doctor"] as const)
           try {
             await header
               .getByRole("button", {
-                name: ar ? "تبديل المساحة" : "Switch workspace",
+                name: ar ? "تبديل المساحة" : "Switch Workspace",
                 exact: true,
               })
               .click();
@@ -129,13 +129,13 @@ for (const workspace of ["reception", "doctor"] as const)
           }
           await header
             .getByRole("button", {
-              name: ar ? "تبديل المساحة" : "Switch workspace",
+              name: ar ? "تبديل المساحة" : "Switch Workspace",
               exact: true,
             })
             .click();
           await header
             .getByRole("button", {
-              name: ar ? "فتح مساحة الإدارة" : "Open administration workspace",
+              name: ar ? "فتح مساحة الإدارة" : "Open Administration Workspace",
               exact: true,
             })
             .click();

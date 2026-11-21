@@ -11,7 +11,7 @@ export function ClinicalTimelineExport({
   const { lang, t } = useApp();
   return (
     <Card
-      title={lang === "ar" ? "تصدير السجل الزمني" : "Export clinical timeline"}
+      title={lang === "ar" ? "تصدير السجل الزمني" : "Export Clinical Timeline"}
     >
       <CommandForm
         submitAction="download"
@@ -37,7 +37,7 @@ export function ClinicalTimelineExport({
         />
         <Field
           name="format"
-          label={lang === "ar" ? "صيغة الملف" : "File format"}
+          label={lang === "ar" ? "صيغة الملف" : "File Format"}
           required
           options={["pdf", "docx", "xlsx"].map((value) => ({
             value,

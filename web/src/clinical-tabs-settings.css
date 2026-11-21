@@ -1,0 +1,90 @@
+.clinical-tabs-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 14px 18px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.clinical-tabs-preview > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.clinical-tabs-preview > span.active {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.clinical-tab-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.examination-field-card.clinical-tab-hidden .clinical-tab-card-title {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.clinical-tab-hint {
+  margin-block: 8px 0;
+}
+.clinical-tab-icon-picker h3,
+.clinical-tab-fields h3 {
+  margin-block: 0 10px;
+  font-size: 1rem;
+}
+.clinical-tab-icon-picker > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.clinical-tab-icon-picker button {
+  width: 40px;
+  min-height: 40px;
+  padding: 8px;
+  background: transparent;
+}
+.clinical-tab-icon-picker button.active {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.clinical-tab-fields {
+  display: grid;
+  gap: 14px;
+  margin-block-start: 22px;
+}
+.clinical-tab-field {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.clinical-tab-field legend {
+  padding-inline: 6px;
+  font-weight: 600;
+}
+.clinical-tab-field-tools {
+  display: inline-flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.clinical-tab-field-tools > button {
+  width: 34px;
+  min-height: 34px;
+  padding: 4px;
+  background: transparent;
+}
+.clinical-tabs-settings .clinical-tab-fields > button,
+.clinical-tabs-settings .examination-option-editor > button {
+  justify-self: start;
+}
+@media (max-width: 700px) {
+  .clinical-tab-field .examination-definition-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

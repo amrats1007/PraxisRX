@@ -41,13 +41,13 @@ export function ReceptionVisitUnarriveDialog({
   const ar = lang === "ar";
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const formId = `reception-unarrive-${row.visitId}`;
-  const label = ar ? "إرجاع إلى قائمة الحجز" : "Return to bookings";
+  const label = ar ? "تأكيد إلغاء الحضور" : "Confirm Undo";
   return (
     <Modal
       id="reception-unarrive-dialog"
-      title={ar ? "إلغاء تسجيل الحضور" : "Undo attendance"}
+      title={ar ? "إلغاء تسجيل الحضور" : "Undo Attendance"}
       subtitle={<PatientName>{row.patientName}</PatientName>}
-      className="reception-restore-confirmation"
+      className="reception-restore-confirmation reception-unarrive-confirmation"
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
       footer={

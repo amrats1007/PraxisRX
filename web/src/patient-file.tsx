@@ -82,7 +82,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
     tabs = [
       {
         id: "details",
-        label: ar ? "بيانات المريض" : "Patient details",
+        label: ar ? "بيانات المريض" : "Patient Details",
         icon: UserRound,
         allowed: c.registryRead,
       },
@@ -94,13 +94,13 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
       },
       {
         id: "visits",
-        label: ar ? "تفاصيل الزيارات" : "Visit details",
+        label: ar ? "تفاصيل الزيارات" : "Visit Details",
         icon: FileText,
         allowed: c.clinicalRead,
       },
       {
         id: "medical",
-        label: ar ? "البيانات الطبية" : "Medical data",
+        label: ar ? "البيانات الطبية" : "Medical Data",
         icon: Stethoscope,
         allowed: medicalTabs.length > 0,
       },
@@ -230,7 +230,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
                   value={patient.data?.name || selection?.patientName || ""}
                   onSelect={choose}
                   onNew={() => navigate?.("reception")}
-                  label={ar ? "ابحث عن المريض أولًا" : "Find the patient first"}
+                  label={ar ? "ابحث عن المريض أولًا" : "Find the Patient First"}
                   maxResults={10}
                   resultPresentation="reception"
                   fieldPresentation="reception"
@@ -238,7 +238,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
                   placeholder={
                     ar
                       ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-                      : "Patient name, patient number, phone or address"
+                      : "Patient name, file number, phone or address"
                   }
                 />
               </div>
@@ -252,7 +252,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
               >
                 <label className="field">
                   <span>
-                    {ar ? "معرّف المريض المعروف" : "Known patient identifier"}
+                    {ar ? "معرّف المريض المعروف" : "Known Patient Identifier"}
                   </span>
                   <input
                     placeholder={fieldPlaceholder(
@@ -260,14 +260,14 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
                       "text",
                     )}
                     aria-label={
-                      ar ? "معرّف المريض المعروف" : "Known patient identifier"
+                      ar ? "معرّف المريض المعروف" : "Known Patient Identifier"
                     }
                     value={knownId}
                     onChange={(e) => setKnownId(e.target.value)}
                   />
                 </label>
                 <ActionButton action="open" type="submit">
-                  {ar ? "فتح الأقسام المخوّلة" : "Open authorized sections"}
+                  {ar ? "فتح الأقسام المخوّلة" : "Open Authorized Sections"}
                 </ActionButton>
               </form>
             )}
@@ -282,16 +282,16 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
               {c.registryRead
                 ? ar
                   ? "ابحث عن ملف مريض"
-                  : "Find a patient file"
+                  : "Find a Patient File"
                 : ar
                   ? "افتح ملف المريض"
-                  : "Open a patient file"}
+                  : "Open a Patient File"}
             </h2>
             <p>
               {c.registryRead
                 ? ar
                   ? "اكتب اسم المريض أو رقمه أو هاتفه أو عنوانه في البحث بالأعلى، ثم اختره لعرض ملفه."
-                  : "Enter the patient's name, patient number, phone or address in the search above, then select a result to open their file."
+                  : "Enter the patient's name, file number, phone or address in the search above, then select a result to open their file."
                 : ar
                   ? "أدخل معرّف المريض المعروف بالأعلى، ثم افتح أقسام الملف المتاحة لحسابك."
                   : "Enter the known patient identifier above, then open the file sections available to your account."}
@@ -312,12 +312,12 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
                 name:
                   patient.data?.name ||
                   selection.patientName ||
-                  (ar ? "ملف المريض" : "Patient file"),
+                  (ar ? "ملف المريض" : "Patient File"),
                 patientNumber,
               }}
             />
             <span className="file-readonly-label">
-              {ar ? "السجل الكامل للمريض" : "Complete patient history"}
+              {ar ? "السجل الكامل للمريض" : "Complete Patient History"}
             </span>
           </div>
         )}

@@ -63,12 +63,12 @@ for (const lang of ["ar", "en"])
     }
     await expect(
       page
-        .getByRole("button", { name: "Open visit", exact: true })
+        .getByRole("button", { name: "Open Visit", exact: true })
         .locator("svg.lucide-folder-open"),
     ).toHaveCount(1);
     await expect(
       page
-        .getByRole("button", { name: "Dismiss preview", exact: true })
+        .getByRole("button", { name: "Dismiss Preview", exact: true })
         .locator("svg.lucide-x"),
     ).toHaveCount(1);
     const lock = page.locator('[aria-label="Data lock"]');

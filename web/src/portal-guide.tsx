@@ -27,7 +27,7 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
     ? [
         {
           icon: ClipboardList,
-          title: ar ? "قبل الموعد" : "Before your appointment",
+          title: ar ? "قبل الموعد" : "Before Your Appointment",
           description: ar
             ? "جهّز ما تريد مناقشته مع الطبيب."
             : "Prepare what you would like to discuss.",
@@ -38,12 +38,12 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
               ]
             : [
                 "Note the reason for the visit and any questions you have.",
-                "Have medication names and any previous test results ready.",
+                "Have medicine names and any previous test results ready.",
               ],
         },
         {
           icon: CalendarDays,
-          title: ar ? "يوم الزيارة" : "On the day",
+          title: ar ? "يوم الزيارة" : "On the Day",
           description: ar
             ? "رتّب حضورك وتابع حالة الحجز."
             : "Plan your arrival and check your booking.",
@@ -59,7 +59,7 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
         },
         {
           icon: FileHeart,
-          title: ar ? "بعد الزيارة" : "After your visit",
+          title: ar ? "بعد الزيارة" : "After Your Visit",
           description: ar
             ? "احتفظ بتفاصيل الرعاية في متناولك."
             : "Keep care details within reach.",
@@ -77,7 +77,7 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
     : [
         {
           icon: ClipboardList,
-          title: ar ? "استقبال واضح" : "An organised reception",
+          title: ar ? "استقبال واضح" : "An Organized Reception",
           description: ar
             ? "ابدأ ببيانات دقيقة وقائمة مرتبة."
             : "Start with accurate details and an orderly queue.",
@@ -93,7 +93,7 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
         },
         {
           icon: Stethoscope,
-          title: ar ? "توثيق يجمع الصورة" : "A clear clinical picture",
+          title: ar ? "توثيق يجمع الصورة" : "A Clear Clinical Picture",
           description: ar
             ? "اجعل تفاصيل الزيارة سهلة الرجوع."
             : "Make visit details easy to find again.",
@@ -109,7 +109,7 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
         },
         {
           icon: CalendarDays,
-          title: ar ? "متابعة متصلة" : "Connected follow-up",
+          title: ar ? "متابعة متصلة" : "Connected Follow-Up",
           description: ar
             ? "أكمل التنسيق بعد انتهاء الزيارة."
             : "Keep coordinating beyond the visit.",
@@ -131,19 +131,19 @@ export function PortalGuide({ portal }: { portal: "staff" | "guardian" }) {
               {guardian
                 ? ar
                   ? "دليل ولي الأمر"
-                  : "The guardian guide"
+                  : "The Guardian Guide"
                 : ar
                   ? "دليل الفريق"
-                  : "The team guide"}
+                  : "The Team Guide"}
             </span>
             <h2 id="portal-guide-title">
               {guardian
                 ? ar
                   ? "زيارة أهدأ تبدأ من هنا"
-                  : "A calmer visit starts here"
+                  : "A Calmer Visit Starts Here"
                 : ar
                   ? "يوم منظم، ورعاية متصلة"
-                  : "An organised day. Connected care."}
+                  : "An organized day. Connected care."}
             </h2>
             <p>
               {ar

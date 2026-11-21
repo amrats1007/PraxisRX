@@ -39,7 +39,7 @@ export function GrowthStandardsTable({
     key === "age"
       ? ar
         ? "العمر بالأشهر"
-        : "Age in months"
+        : "Age in Months"
       : key.toUpperCase();
   const updateRow = (
     row: GrowthCustomRow,
@@ -60,7 +60,7 @@ export function GrowthStandardsTable({
     <div className="growth-standards-table-editor">
       <div className="form-grid">
         <label className="field">
-          <span>{ar ? "قياس الجدول" : "Table measurement"}</span>
+          <span>{ar ? "قياس الجدول" : "Table Measurement"}</span>
           <select
             value={table.metric}
             disabled={!editable}
@@ -96,7 +96,7 @@ export function GrowthStandardsTable({
         </label>
         {table.metric === "height" && (
           <label className="field">
-            <span>{ar ? "وضعية الطول" : "Length / height posture"}</span>
+            <span>{ar ? "وضعية الطول" : "Length / Height Posture"}</span>
             <select
               value={table.posture}
               disabled={!editable}
@@ -108,10 +108,10 @@ export function GrowthStandardsTable({
               }
             >
               <option value="recumbent">
-                {ar ? "مستلقيًا" : "Recumbent length"}
+                {ar ? "مستلقيًا" : "Recumbent Length"}
               </option>
               <option value="standing">
-                {ar ? "واقفًا" : "Standing height"}
+                {ar ? "واقفًا" : "Standing Height"}
               </option>
             </select>
           </label>
@@ -128,7 +128,7 @@ export function GrowthStandardsTable({
         className="growth-standards-table-scroll"
         tabIndex={0}
         role="region"
-        aria-label={ar ? "جدول قيم النمو" : "Growth reference values"}
+        aria-label={ar ? "جدول قيم النمو" : "Growth Reference Values"}
       >
         <table className="growth-standards-rows" dir={ar ? "rtl" : "ltr"}>
           <thead>
@@ -171,7 +171,7 @@ export function GrowthStandardsTable({
                         data-action="delete"
                         type="button"
                         className="quiet"
-                        aria-label={ar ? "حذف الصف" : "Delete row"}
+                        aria-label={ar ? "حذف الصف" : "Delete Row"}
                         onClick={() =>
                           onChange({
                             ...table,
@@ -199,11 +199,11 @@ export function GrowthStandardsTable({
             }}
           >
             <Plus size={16} />
-            {ar ? "إضافة صف" : "Add row"}
+            {ar ? "إضافة صف" : "Add Row"}
           </button>
         )}
         {table.rows.length > pageSize && (
-          <nav aria-label={ar ? "صفحات جدول النمو" : "Growth table pages"}>
+          <nav aria-label={ar ? "صفحات جدول النمو" : "Growth Table Pages"}>
             <button
               type="button"
               disabled={currentPage === 0}

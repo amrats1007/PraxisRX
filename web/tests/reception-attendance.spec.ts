@@ -139,10 +139,10 @@ for (const bookingDay of ["2026-10-12", "2026-10-14"])
     page,
   }) => {
     const f = await attendanceFixture(page, false, { bookingDay });
-    await page.getByLabel("Booking date", { exact: true }).fill(bookingDay);
+    await page.getByLabel("Booking Date", { exact: true }).fill(bookingDay);
     const attendance = page
       .locator(".reception-booking-panel")
-      .getByRole("button", { name: "Record attendance", exact: true });
+      .getByRole("button", { name: "Record Attendance", exact: true });
     await expect(attendance).toBeDisabled();
     await expect(attendance).toHaveAttribute(
       "data-tooltip",
@@ -160,17 +160,17 @@ test("after midnight the active workday booking stays selected and attendance re
     workdayDay: "2026-10-26",
     nextDayAt: "2026-10-27T03:00:00Z", // 06:00 Cairo cutoff.
   });
-  await expect(page.getByLabel("Booking date", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Booking Date", { exact: true })).toHaveValue(
     "2026-10-26",
   );
   const attendance = page
     .locator(".reception-booking-panel")
-    .getByRole("button", { name: "Record attendance", exact: true });
+    .getByRole("button", { name: "Record Attendance", exact: true });
   await expect(attendance).toBeEnabled();
   await attendance.click();
   await page
-    .getByRole("dialog", { name: "Confirm attendance", exact: true })
-    .getByRole("button", { name: "Confirm attendance", exact: true })
+    .getByRole("dialog", { name: "Confirm Attendance", exact: true })
+    .getByRole("button", { name: "Confirm Attendance", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
 });
@@ -184,15 +184,15 @@ test("attendance confirmation expires at the workday boundary while the page rem
     workdayDay: "2026-10-26",
     nextDayAt: "2026-10-27T03:00:00Z",
   });
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-27");
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-26");
+  await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-27");
+  await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-26");
   await page
     .locator(".reception-booking-panel")
-    .getByRole("button", { name: "Record attendance", exact: true })
+    .getByRole("button", { name: "Record Attendance", exact: true })
     .click();
   const confirm = page
-    .getByRole("dialog", { name: "Confirm attendance", exact: true })
-    .getByRole("button", { name: "Confirm attendance", exact: true });
+    .getByRole("dialog", { name: "Confirm Attendance", exact: true })
+    .getByRole("button", { name: "Confirm Attendance", exact: true });
   await expect(confirm).toBeEnabled();
   f.setDay({
     ...f.day(),
@@ -214,10 +214,10 @@ test("same-day cutoff never enables tomorrow's attendance before Cairo midnight"
     workdayDay: "2026-10-27",
     nextDayAt: "2026-10-27T19:00:00Z",
   });
-  await page.getByLabel("Booking date", { exact: true }).fill("2026-10-27");
+  await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-27");
   const attendance = page
     .locator(".reception-booking-panel")
-    .getByRole("button", { name: "Record attendance", exact: true });
+    .getByRole("button", { name: "Record Attendance", exact: true });
   await expect(attendance).toBeDisabled();
   expect(f.writes).toHaveLength(0);
   await page.clock.runFor(60100);
@@ -253,10 +253,10 @@ test("bookings stay outside the queue and enter waiting only after the row atten
       ),
   ).toBeTruthy();
   await bookings
-    .getByRole("button", { name: "Record attendance", exact: true })
+    .getByRole("button", { name: "Record Attendance", exact: true })
     .click();
   const confirmation = page.getByRole("dialog", {
-    name: "Confirm attendance",
+    name: "Confirm Attendance",
     exact: true,
   });
   await expect(confirmation).toContainText("Booked child");
@@ -266,10 +266,10 @@ test("bookings stay outside the queue and enter waiting only after the row atten
     .click();
   expect(f.writes).toHaveLength(0);
   await bookings
-    .getByRole("button", { name: "Record attendance", exact: true })
+    .getByRole("button", { name: "Record Attendance", exact: true })
     .click();
   await confirmation
-    .getByRole("button", { name: "Confirm attendance", exact: true })
+    .getByRole("button", { name: "Confirm Attendance", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body).toEqual({
@@ -303,19 +303,19 @@ for (const rollover of [false, true])
       ),
       bookings = page.locator(".reception-booking-panel");
     if (rollover) {
-      await page.getByLabel("Booking date", { exact: true }).fill("2026-10-14");
-      await page.getByLabel("Booking date", { exact: true }).fill("2026-10-13");
+      await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-14");
+      await page.getByLabel("Booking Date", { exact: true }).fill("2026-10-13");
     }
     await bookings
-      .getByRole("button", { name: "Record attendance", exact: true })
+      .getByRole("button", { name: "Record Attendance", exact: true })
       .click();
     await page
-      .getByRole("dialog", { name: "Confirm attendance", exact: true })
-      .getByRole("button", { name: "Confirm attendance", exact: true })
+      .getByRole("dialog", { name: "Confirm Attendance", exact: true })
+      .getByRole("button", { name: "Confirm Attendance", exact: true })
       .click();
     await expect.poll(() => f.writes.length).toBe(1);
     await expect(
-      bookings.getByRole("button", { name: "Retry same request", exact: true }),
+      bookings.getByRole("button", { name: "Retry Same Request", exact: true }),
     ).toBeVisible();
     if (rollover) {
       f.setDay({
@@ -333,7 +333,7 @@ for (const rollover of [false, true])
       ),
     );
     await bookings
-      .getByRole("button", { name: "Retry same request", exact: true })
+      .getByRole("button", { name: "Retry Same Request", exact: true })
       .click();
     await expect.poll(() => f.writes.length).toBe(2);
     expect(f.writes[1]).toEqual(f.writes[0]);

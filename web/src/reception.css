@@ -376,30 +376,6 @@
   text-align: center;
   font-size: var(--font-size-small);
 }
-.reception-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.reception-pagination button {
-  width: 28px;
-  min-height: 28px;
-  padding: 4px;
-  border-radius: 7px;
-}
-.reception-pagination > span {
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  padding-inline: 5px;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-variant-numeric: tabular-nums;
-}
 .reception-booking-tools {
   display: flex;
   gap: 10px;
@@ -677,7 +653,25 @@
     margin-top: 8px;
   }
 }
-/* Display options sit between the patient search field and "New patient". */
+/* "New patient" sits between the search field and the display options,
+   separated from the view buttons by a vertical bar. */
+.reception-patient-search
+  > .reception-heading-actions:has(
+    + .reception-display-options .reception-view-buttons
+  ) {
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--border);
+}
+@media (max-width: 600px) {
+  /* Display options wrap onto their own row here, so drop the bar. */
+  .reception-patient-search
+    > .reception-heading-actions:has(
+      + .reception-display-options .reception-view-buttons
+    ) {
+    padding-inline-end: 0;
+    border-inline-end: 0;
+  }
+}
 .reception-patient-search > .reception-display-options {
   flex: 0 1 auto;
   min-width: 0;
@@ -738,22 +732,34 @@
 .reception-layout-tools select {
   min-height: var(--control-height);
 }
+/* Unselected choices stay plain; only the selected one carries the tint. */
 .reception-view-buttons button {
-  background: var(--bg);
+  background: var(--surface);
+  border-color: var(--border);
   color: var(--muted);
 }
 .reception-view-buttons
-  button:is([aria-pressed="true"], :hover, :active, :focus-visible) {
+  button:not([aria-pressed="true"]):is(:hover, :active, :focus-visible) {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--muted);
   color: var(--text);
+}
+.reception-view-buttons button[aria-pressed="true"] {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal);
 }
 html[data-theme="dark"]
   .reception-view-buttons
-  button:is([aria-pressed="true"], :hover, :active, :focus-visible) {
+  button:not([aria-pressed="true"]):is(:hover, :active, :focus-visible) {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--muted);
   color: var(--text);
+}
+html[data-theme="dark"] .reception-view-buttons button[aria-pressed="true"] {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal);
 }
 .reception-view-buttons button:focus-visible {
   outline-color: var(--muted);
@@ -1086,11 +1092,6 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
 }
 .reception-queue-table.compact tbody tr {
   padding: 9px 12px;
-}
-.reception-pagination {
-  padding: 4px 14px;
-  margin: 0;
-  border-top: 1px solid var(--border);
 }
 #reception-registration-dialog {
   width: min(700px, calc(100vw - 24px));

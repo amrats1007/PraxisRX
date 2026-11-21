@@ -106,9 +106,14 @@ for (const lang of ["ar", "en"] as const) {
             }),
           ),
         );
+        // Reception has two full-list links; the doctor has only the booking
+        // day calendar.
         await expect(panels.locator("button")).toHaveCount(
-          workspace === "doctor" ? 0 : 2,
+          workspace === "doctor" ? 1 : 2,
         );
+        await expect(
+          panels.locator(".reception-home-bookings .numeric-date-control"),
+        ).toHaveCount(workspace === "doctor" ? 1 : 0);
         await panels.screenshot({
           path: test
             .info()
@@ -244,7 +249,7 @@ for (const lang of ["ar", "en"] as const) {
         name:
           lang === "ar"
             ? "عرض قائمة الحجز كاملة"
-            : "View the full booking list",
+            : "View the Full Booking List",
         exact: true,
       })
       .click();

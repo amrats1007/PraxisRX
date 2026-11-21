@@ -55,7 +55,7 @@ export function RegistrationSourcesSettings({
   const label = (source: RegistrationSource) =>
     source[ar ? "nameAr" : "nameEn"] ||
     source.nameAr ||
-    (ar ? "مصدر جديد" : "New source");
+    (ar ? "مصدر جديد" : "New Source");
   const update = (id: string, patch: Partial<RegistrationSource>) =>
     setDraft({
       ...draft,
@@ -73,7 +73,7 @@ export function RegistrationSourcesSettings({
   };
   return (
     <Card
-      title={ar ? "مصادر التسجيل والحجز" : "Registration and booking sources"}
+      title={ar ? "مصادر التسجيل والحجز" : "Registration & Booking Sources"}
     >
       <AdministrationSummary>
         <AdministrationStatus
@@ -82,14 +82,14 @@ export function RegistrationSourcesSettings({
           {stale
             ? ar
               ? "توجد نسخة أحدث"
-              : "Newer version available"
+              : "Newer Version Available"
             : dirty
               ? ar
                 ? "تغييرات غير محفوظة"
-                : "Unsaved changes"
+                : "Unsaved Changes"
               : ar
                 ? "الإعدادات محفوظة"
-                : "Settings saved"}
+                : "Settings Saved"}
         </AdministrationStatus>
         <span>
           {ar ? "المصادر" : "Sources"}: <strong>{draft.sources.length}</strong>
@@ -110,7 +110,7 @@ export function RegistrationSourcesSettings({
               } else reload();
             }}
           >
-            {ar ? "تحميل النسخة الأحدث" : "Load latest version"}
+            {ar ? "تحميل النسخة الأحدث" : "Load Latest Version"}
           </button>
         </p>
       )}
@@ -140,7 +140,12 @@ export function RegistrationSourcesSettings({
       >
         <AdministrationSection
           className="registration-sources-defaults wide administration-settings-group"
-          title={ar ? "المصادر الافتراضية" : "Default sources"}
+          title={ar ? "المصادر الافتراضية" : "Default Sources"}
+          description={
+            ar
+              ? "المصدر الذي يُختار تلقائيًا عند تسجيل زيارة جديدة أو إنشاء حجز جديد، ويمكن تغييره في كل زيارة."
+              : "The source preselected for each new visit registration or booking; it can still be changed per visit."
+          }
         >
           {(["defaultRegistration", "defaultBooking"] as const).map((key) => (
             <label className="field" key={key}>
@@ -148,10 +153,10 @@ export function RegistrationSourcesSettings({
                 {key === "defaultRegistration"
                   ? ar
                     ? "مصدر التسجيل الافتراضي"
-                    : "Default registration source"
+                    : "Default Registration Source"
                   : ar
                     ? "مصدر الحجز الافتراضي"
-                    : "Default booking source"}
+                    : "Default Booking Source"}
                 <RequiredMark />
               </span>
               <select
@@ -159,10 +164,10 @@ export function RegistrationSourcesSettings({
                   key === "defaultRegistration"
                     ? ar
                       ? "مصدر التسجيل الافتراضي"
-                      : "Default registration source"
+                      : "Default Registration Source"
                     : ar
                       ? "مصدر الحجز الافتراضي"
-                      : "Default booking source"
+                      : "Default Booking Source"
                 }
                 required
                 disabled={snapshot.version > 0 && !canEdit}
@@ -196,7 +201,7 @@ export function RegistrationSourcesSettings({
         </AdministrationSection>
         <AdministrationSection
           className="registration-sources-list wide administration-settings-collection"
-          title={ar ? "المصادر المتاحة" : "Available sources"}
+          title={ar ? "المصادر المتاحة" : "Available Sources"}
           description={
             ar ? (
               <>
@@ -245,10 +250,10 @@ export function RegistrationSourcesSettings({
                       {key === "nameAr"
                         ? ar
                           ? "الاسم بالعربية"
-                          : "Arabic name"
+                          : "Arabic Name"
                         : ar
                           ? "الاسم بالإنجليزية"
-                          : "English name"}
+                          : "English Name"}
                       <RequiredMark />
                     </span>
                     <input
@@ -256,10 +261,10 @@ export function RegistrationSourcesSettings({
                         key === "nameAr"
                           ? ar
                             ? "الاسم بالعربية"
-                            : "Arabic name"
+                            : "Arabic Name"
                           : ar
                             ? "الاسم بالإنجليزية"
-                            : "English name"
+                            : "English Name"
                       }
                       placeholder={fieldPlaceholder(
                         key === "nameAr"
@@ -296,7 +301,7 @@ export function RegistrationSourcesSettings({
                 <div className="registration-source-actions">
                   <button
                     type="button"
-                    aria-label={ar ? "نقل لأعلى" : "Move up"}
+                    aria-label={ar ? "نقل لأعلى" : "Move Up"}
                     disabled={!canEdit || index === 0}
                     onClick={() => move(index, -1)}
                   >
@@ -304,7 +309,7 @@ export function RegistrationSourcesSettings({
                   </button>
                   <button
                     type="button"
-                    aria-label={ar ? "نقل لأسفل" : "Move down"}
+                    aria-label={ar ? "نقل لأسفل" : "Move Down"}
                     disabled={!canEdit || index === draft.sources.length - 1}
                     onClick={() => move(index, 1)}
                   >
@@ -315,7 +320,7 @@ export function RegistrationSourcesSettings({
                       data-action="delete"
                       type="button"
                       aria-label={
-                        ar ? "حذف المصدر الجديد" : "Remove new source"
+                        ar ? "حذف المصدر الجديد" : "Remove New Source"
                       }
                       onClick={() =>
                         setDraft({
@@ -354,7 +359,7 @@ export function RegistrationSourcesSettings({
             }
           >
             <Plus size={17} />
-            {ar ? "إضافة مصدر" : "Add source"}
+            {ar ? "إضافة مصدر" : "Add Source"}
           </button>
         </div>
       </CommandForm>

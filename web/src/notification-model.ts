@@ -136,40 +136,40 @@ export function notificationTitle(
   const specific: Record<string, [string, string]> = {
     "holiday.calendar.changed": [
       "تحديث أجازات العيادة",
-      "Clinic holidays updated",
+      "Clinic Holidays Updated",
     ],
-    "application.close": ["غلق تطبيق", "Application closed"],
-    "application.open": ["فتح تطبيق", "Application opened"],
+    "application.close": ["غلق تطبيق", "Application Closed"],
+    "application.open": ["فتح تطبيق", "Application Opened"],
     "visit.room_entry": [
       "دخول مريض إلى الغرفة",
-      "Patient entered the consultation room",
+      "Patient Entered the Consultation Room",
     ],
     "visit.room_exit": [
       "خروج مريض من الغرفة",
-      "Patient left the consultation room",
+      "Patient Left the Consultation Room",
     ],
-    "visit.arrive": ["تسجيل حضور مريض", "Patient attendance registered"],
-    "visit.unarrive": ["إلغاء تسجيل حضور مريض", "Patient attendance undone"],
-    "visit.finish": ["انتهى الكشف", "Consultation finished"],
-    "payment.cash": ["تسجيل إيصال نقدي", "Cash receipt recorded"],
-    "refund.execute": ["تنفيذ استرداد", "Refund executed"],
+    "visit.arrive": ["تسجيل حضور مريض", "Patient Attendance Registered"],
+    "visit.unarrive": ["إلغاء تسجيل حضور مريض", "Patient Attendance Undone"],
+    "visit.finish": ["انتهى الكشف", "Consultation Finished"],
+    "payment.cash": ["تسجيل إيصال نقدي", "Cash Receipt Recorded"],
+    "refund.execute": ["تنفيذ استرداد", "Refund Executed"],
   };
   const family: Record<string, [string, string]> = {
-    visit: ["تحديث زيارة", "Visit updated"],
-    appointment: ["تحديث موعد", "Appointment updated"],
-    record: ["تحديث سجل طبي", "Medical record updated"],
-    test: ["تحديث فحص", "Test updated"],
-    payment: ["تحديث دفع", "Payment updated"],
-    transfer: ["تحديث تحويل", "Transfer updated"],
-    refund: ["تحديث استرداد", "Refund updated"],
-    patient: ["تحديث ملف مريض", "Patient updated"],
-    child: ["طلب تسجيل مريض", "Patient registration request"],
-    binding: ["تحديث ربط ولي الأمر", "Guardian binding updated"],
-    backup: ["تحديث النسخ الاحتياطي", "Backup updated"],
+    visit: ["تحديث زيارة", "Visit Updated"],
+    appointment: ["تحديث موعد", "Appointment Updated"],
+    record: ["تحديث سجل طبي", "Medical Record Updated"],
+    test: ["تحديث فحص", "Test Updated"],
+    payment: ["تحديث دفع", "Payment Updated"],
+    transfer: ["تحديث تحويل", "Transfer Updated"],
+    refund: ["تحديث استرداد", "Refund Updated"],
+    patient: ["تحديث ملف مريض", "Patient Updated"],
+    child: ["طلب تسجيل مريض", "Patient Registration Request"],
+    binding: ["تحديث ربط ولي الأمر", "Guardian Link Updated"],
+    backup: ["تحديث النسخ الاحتياطي", "Backup Updated"],
   };
   return (specific[event.action] ||
     family[event.action.split(".")[0]] || [
       "تحديث في العيادة",
-      "Clinic update",
+      "Clinic Update",
     ])[lang === "ar" ? 0 : 1];
 }

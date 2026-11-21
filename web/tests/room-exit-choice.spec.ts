@@ -82,17 +82,17 @@ for (const lang of ["ar", "en"] as const) {
       const queue = page.locator(".reception-queue-panel");
       await queue.locator('[data-status="in_room"]').click();
       const exit = queue.getByRole("button", {
-        name: ar ? "خروج من الغرفة" : "Exit room",
+        name: ar ? "خروج من الغرفة" : "Exit Room",
         exact: true,
       });
       await exit.click();
       let dialog = page.getByRole("dialog", {
-        name: ar ? "خروج من الغرفة" : "Exit room",
+        name: ar ? "خروج من الغرفة" : "Exit Room",
         exact: true,
       });
       const choiceLabel = ar
         ? "حالة الزيارة بعد الخروج"
-        : "Visit status after exit";
+        : "Visit Status After Exit";
       await expect(
         dialog.getByRole("combobox", { name: choiceLabel }),
       ).toBeVisible();
@@ -109,7 +109,7 @@ for (const lang of ["ar", "en"] as const) {
       ).toHaveLength(0);
       await exit.click();
       dialog = page.getByRole("dialog", {
-        name: ar ? "خروج من الغرفة" : "Exit room",
+        name: ar ? "خروج من الغرفة" : "Exit Room",
         exact: true,
       });
       await dialog
@@ -144,7 +144,7 @@ for (const lang of ["ar", "en"] as const) {
       });
       await dialog
         .getByRole("button", {
-          name: ar ? "خروج من الغرفة" : "Exit room",
+          name: ar ? "خروج من الغرفة" : "Exit Room",
           exact: true,
         })
         .click();
@@ -171,7 +171,7 @@ for (const lang of ["ar", "en"] as const) {
         path: test.info().outputPath(`exit-destination-${lang}-${status}.png`),
       });
       const entry = queue.getByRole("button", {
-        name: ar ? "دخول الغرفة" : "Enter room",
+        name: ar ? "دخول الغرفة" : "Enter Room",
         exact: true,
       });
       await expect(entry).toBeEnabled();
@@ -179,7 +179,7 @@ for (const lang of ["ar", "en"] as const) {
       await page
         .getByRole("dialog")
         .getByRole("button", {
-          name: ar ? "دخول الغرفة" : "Enter room",
+          name: ar ? "دخول الغرفة" : "Enter Room",
           exact: true,
         })
         .click();

@@ -253,15 +253,15 @@ for (const lang of ["ar", "en"] as const)
     });
     await page
       .getByRole("tab", {
-        name: ar ? /فحوصات خارجية/ : /External test results/,
+        name: ar ? /فحوصات خارجية/ : /External Test Results/,
       })
       .click();
     const capture = page.getByRole("button", {
-      name: ar ? "تسجيل نتيجة" : "Capture external result",
+      name: ar ? "تسجيل نتيجة" : "Capture External Result",
       exact: true,
     });
     await capture.click();
-    const name = page.getByLabel(ar ? "اسم الفحص" : "Test name", {
+    const name = page.getByLabel(ar ? "اسم الفحص" : "Test Name", {
       exact: true,
     });
     const attachments = page.getByLabel(ar ? "مرفقات" : "Attachments", {
@@ -295,7 +295,7 @@ for (const lang of ["ar", "en"] as const)
     await name.fill("External CBC");
     await page
       .getByRole("tabpanel", {
-        name: ar ? /فحوصات خارجية/ : /External test results/,
+        name: ar ? /فحوصات خارجية/ : /External Test Results/,
       })
       .getByLabel(ar ? "النتيجة" : "Result", { exact: true })
       .fill("Hb 12");
@@ -350,11 +350,11 @@ test("external capture rejects empty content and waits for a successful report u
   page,
 }) => {
   const f = await fixture(page, "en", undefined, true, false);
-  await page.getByRole("tab", { name: /External test results/ }).click();
+  await page.getByRole("tab", { name: /External Test Results/ }).click();
   await page
-    .getByRole("button", { name: "Capture external result", exact: true })
+    .getByRole("button", { name: "Capture External Result", exact: true })
     .click();
-  await page.getByLabel("Test name", { exact: true }).fill("Report only");
+  await page.getByLabel("Test Name", { exact: true }).fill("Report only");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   expect(f.writes).toHaveLength(0);
@@ -380,18 +380,18 @@ test("reception external capture allows text-only entry without upload permissio
   page,
 }) => {
   const { writes } = await fixture(page, "en", ["results.create"]);
-  await page.getByRole("tab", { name: /External test results/ }).click();
+  await page.getByRole("tab", { name: /External Test Results/ }).click();
   await page
-    .getByRole("button", { name: "Capture external result", exact: true })
+    .getByRole("button", { name: "Capture External Result", exact: true })
     .click();
   await expect(page.getByLabel("Attachments", { exact: true })).toHaveCount(0);
-  await page.getByLabel("Test name", { exact: true }).fill("Text-only report");
+  await page.getByLabel("Test Name", { exact: true }).fill("Text-only report");
   await page
-    .getByRole("tabpanel", { name: /External test results/ })
+    .getByRole("tabpanel", { name: /External Test Results/ })
     .getByLabel("Result", { exact: true })
     .fill("Normal");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByLabel("Test name", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Test Name", { exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(1);
   expect(writes[0].body.result).toEqual({ text: "Normal" });
 });
@@ -598,8 +598,8 @@ test("folding a visit and switching tabs retain unsaved results and selected rep
     buffer: Buffer.from("%PDF-1.4 draft"),
   });
   await group.locator("summary").click();
-  await page.getByRole("tab", { name: /External test results/ }).click();
-  await page.getByRole("tab", { name: /Doctor-ordered tests/ }).click();
+  await page.getByRole("tab", { name: /External Test Results/ }).click();
+  await page.getByRole("tab", { name: /Doctor-Ordered Tests/ }).click();
   await group.locator("summary").click();
   await expect(order.getByLabel("Result", { exact: true })).toHaveValue(
     "Draft result",
@@ -675,7 +675,7 @@ test("create-only result operators get an explanation before a combined save wri
     .toBe(2);
   expect(writes).toEqual([]);
   await order
-    .getByRole("button", { name: "Remove selected attachments", exact: true })
+    .getByRole("button", { name: "Remove Selected Attachments", exact: true })
     .click();
   await order.getByLabel("Result", { exact: true }).fill("Draft result");
   await order.getByRole("button", { name: "Save", exact: true }).click();

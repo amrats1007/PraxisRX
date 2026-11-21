@@ -14,9 +14,11 @@
   :is(.staff-home, .doctor-patients, .doctor-appointments) {
   font-size: var(--font-size-body);
 }
+/* The list pager and date-picker buttons keep their compact sizes
+   (reception-pagination.css, numeric-date-input.css). */
 .app-shell[data-doctor="true"]:where(:not([data-application="patients"]))
   :is(.staff-home, .doctor-patients, .doctor-appointments)
-  button {
+  button:where(:not(:is(.reception-pagination, .numeric-date-control) button)) {
   font-size: var(--font-size-action);
   min-height: 44px;
 }

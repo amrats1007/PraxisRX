@@ -188,7 +188,7 @@ test("documents explains the empty selection and keeps older issued files reacha
   const { reads } = await services(page, "documents");
   await expect(
     page.getByRole("heading", {
-      name: "Choose a patient to continue",
+      name: "Choose a Patient to Continue",
       exact: true,
     }),
   ).toBeVisible();
@@ -197,10 +197,10 @@ test("documents explains the empty selection and keeps older issued files reacha
     "First Child",
   );
   await page
-    .getByRole("button", { name: "Load older documents", exact: true })
+    .getByRole("button", { name: "Load Older Documents", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: /Download issued PDF/ }),
+    page.getByRole("button", { name: /Download Issued PDF/ }),
   ).toHaveCount(2);
   expect(
     reads.some((path) => path.includes("print-artifacts?patientId=first")),
@@ -210,7 +210,7 @@ test("documents explains the empty selection and keeps older issued files reacha
     page.getByText("No issued documents are available.", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Download issued PDF/ }),
+    page.getByRole("button", { name: /Download Issued PDF/ }),
   ).toHaveCount(0);
 });
 
@@ -236,7 +236,7 @@ test("documents guards a pending download and exposes its failure without losing
     },
   );
   await page.getByLabel("Patient", { exact: true }).selectOption("first");
-  const download = page.getByRole("button", { name: /Download issued PDF/ });
+  const download = page.getByRole("button", { name: /Download Issued PDF/ });
   await download.click();
   await expect(download).toBeDisabled();
   await expect.poll(() => calls).toBe(1);
@@ -248,7 +248,7 @@ test("documents guards a pending download and exposes its failure without losing
     "first",
   );
   await expect(
-    page.getByRole("button", { name: /Download issued PDF/ }),
+    page.getByRole("button", { name: /Download Issued PDF/ }),
   ).toBeEnabled();
 });
 
@@ -262,10 +262,10 @@ test("refunds selects an older payment in place and clears the previous patient'
     page.getByText("There are no refund requests to display.", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Load older payments", exact: true })
+    .getByRole("button", { name: "Load Older Payments", exact: true })
     .click();
   await page
-    .getByLabel("Original payment", { exact: true })
+    .getByLabel("Original Payment", { exact: true })
     .selectOption("older-payment");
   await page.getByLabel("Amount (EGP)", { exact: true }).fill("20");
   await page
@@ -294,7 +294,7 @@ test("child fetch failure stays an error on documents", async ({ page }) => {
     page.getByRole("alert").filter({ hasText: "Children unavailable" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Choose a patient to continue", { exact: true }),
+    page.getByText("Choose a Patient to Continue", { exact: true }),
   ).toHaveCount(0);
 });
 
@@ -303,7 +303,7 @@ test("documents carries a second-page patient into accounts and restores it on r
 }) => {
   const { reads } = await services(page, "documents", { secondPage: true });
   await page
-    .getByRole("button", { name: "Load more patients", exact: true })
+    .getByRole("button", { name: "Load More Patients", exact: true })
     .click();
   await page.getByLabel("Patient", { exact: true }).selectOption("second");
   await page

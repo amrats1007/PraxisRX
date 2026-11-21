@@ -18,6 +18,7 @@ import { GrowthStandardsSettings } from "./growth-standards-settings";
 import { ClinicWorkdaySettings } from "./clinic-workday-settings";
 import { ClinicHolidaySettings } from "./clinic-holiday-settings";
 import { NotificationSettings } from "./notification-settings";
+import { ClinicalTabsSettings } from "./clinical-tabs-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
@@ -98,6 +99,7 @@ const applicationSettings: Record<string, string> = {
   medications: "clinicalMasterData",
   diagnoses: "clinicalMasterData",
   examination: "clinicalMasterData",
+  "clinical-tabs": "clinicalMasterData",
   "medical-history": "clinicalMasterData",
   vaccinations: "clinicalMasterData",
   investigations: "clinicalMasterData",
@@ -226,28 +228,28 @@ export function Settings({
                     registrationSources:
                       lang === "ar"
                         ? "مصادر التسجيل والحجز"
-                        : "Registration & booking sources",
+                        : "Registration & Booking Sources",
                     registrationPolicy:
                       lang === "ar"
                         ? "قواعد تسجيل وحجز الزيارات"
-                        : "Registration & booking rules",
+                        : "Registration & Booking Rules",
                     paymentMethods:
-                      lang === "ar" ? "طرق الدفع" : "Payment methods",
+                      lang === "ar" ? "طرق الدفع" : "Payment Methods",
                     vitals: lang === "ar" ? "القياسات" : "Vitals",
                     growthStandards:
                       lang === "ar"
                         ? "مراجع ومعايير النمو"
-                        : "Growth references & standards",
+                        : "Growth References & Standards",
                     clinicalMasterData:
-                      lang === "ar" ? "القوائم السريرية" : "Clinical catalogs",
+                      lang === "ar" ? "القوائم السريرية" : "Clinical Catalogs",
                     users:
-                      lang === "ar" ? "الفريق والصلاحيات" : "Users & access",
+                      lang === "ar" ? "الفريق والصلاحيات" : "Users & Access",
                     policies: t("policies"),
                     workflow:
                       lang === "ar"
                         ? "سير العمل والأمان"
-                        : "Workflow & security",
-                    printing: lang === "ar" ? "قوالب الطباعة" : "Print layouts",
+                        : "Workflow & Security",
+                    printing: lang === "ar" ? "قوالب الطباعة" : "Print Templates",
                     backup: lang === "ar" ? "النسخ الاحتياطية" : "Backups",
                   } as Row
                 )[k]
@@ -308,6 +310,14 @@ export function Settings({
                 <VaccinationSettings
                   values={r.data}
                   section={applicationSection}
+                />
+              ) : applicationId === "clinical-tabs" ? (
+                <ClinicalTabsSettings
+                  key={
+                    "clinical-tabs:" +
+                    (r.data._versions?.clinicalMasterData ?? 0)
+                  }
+                  values={r.data}
                 />
               ) : ["examination", "medical-history"].includes(
                   applicationId || "",
@@ -524,7 +534,7 @@ function SavedSettingBoundary({
                   applicationId === "medications"
                     ? lang === "ar"
                       ? "كل إعدادات الأدوية"
-                      : "all medication settings"
+                      : "all medicine settings"
                     : undefined
                 }
               />
@@ -657,7 +667,7 @@ function SettingEditor({
                 title={
                   lang === "ar"
                     ? "البوابة ومدة الجلسة"
-                    : "Portal and session duration"
+                    : "Portal and Session Duration"
                 }
                 description={
                   lang === "ar"
@@ -670,7 +680,7 @@ function SettingEditor({
                   label={
                     lang === "ar"
                       ? "تشغيل بوابة ولي الأمر"
-                      : "Enable guardian portal"
+                      : "Enable Guardian Portal"
                   }
                   defaultValue={String(
                     values.security?.guardianPortalEnabled === true,
@@ -696,7 +706,7 @@ function SettingEditor({
                   label={
                     lang === "ar"
                       ? "جلسة الفريق بالدقائق"
-                      : "Staff session minutes"
+                      : "Staff Session Minutes"
                   }
                   type="number"
                   min={5}
@@ -708,7 +718,7 @@ function SettingEditor({
                   label={
                     lang === "ar"
                       ? "جلسة ولي الأمر بالدقائق"
-                      : "Guardian session minutes"
+                      : "Guardian Session Minutes"
                   }
                   type="number"
                   min={5}
@@ -721,7 +731,7 @@ function SettingEditor({
                 title={
                   lang === "ar"
                     ? "الوصول خارج الشبكة"
-                    : "Access outside the local network"
+                    : "Access Outside the Local Network"
                 }
                 description={
                   lang === "ar"
@@ -734,7 +744,7 @@ function SettingEditor({
                   label={
                     lang === "ar"
                       ? "بوابة الفريق خارج الشبكة المحلية"
-                      : "Staff portal outside the local network"
+                      : "Staff Portal Outside the Local Network"
                   }
                   defaultValue={String(!!values.security?.remoteStaffEnabled)}
                   options={[
@@ -747,7 +757,7 @@ function SettingEditor({
                       label:
                         lang === "ar"
                           ? "فعّالة عبر الأصل المعتمد"
-                          : "Enabled via approved origin",
+                          : "Enabled via Approved Origin",
                     },
                   ]}
                 />
@@ -756,7 +766,7 @@ function SettingEditor({
                   label={
                     lang === "ar"
                       ? "بوابة ولي الأمر خارج الشبكة المحلية"
-                      : "Guardian portal outside the local network"
+                      : "Guardian Portal Outside the Local Network"
                   }
                   defaultValue={String(
                     !!values.security?.remoteGuardianEnabled,
@@ -771,7 +781,7 @@ function SettingEditor({
                       label:
                         lang === "ar"
                           ? "فعّالة عبر الأصل المعتمد"
-                          : "Enabled via approved origin",
+                          : "Enabled via Approved Origin",
                     },
                   ]}
                 />
@@ -992,7 +1002,7 @@ function SettingEditor({
             {(!applicationId || applicationId === "visit-types") && (
               <AdministrationSection
                 className="wide administration-settings-group administration-settings-collection"
-                title={lang === "ar" ? "أنواع الزيارات" : "Visit types"}
+                title={lang === "ar" ? "أنواع الزيارات" : "Visit Types"}
               >
                 {scheduleTypes.map((type, i) => (
                   <EditRow
@@ -1019,23 +1029,23 @@ function SettingEditor({
                       nameAr:
                         lang === "ar"
                           ? "اسم نوع الزيارة بالعربية"
-                          : "Visit type name in Arabic",
+                          : "Visit Type Name in Arabic",
                       nameEn:
                         lang === "ar"
                           ? "اسم نوع الزيارة بالإنجليزية"
-                          : "Visit type name in English",
+                          : "Visit Type Name in English",
                       durationMinutes:
                         lang === "ar"
                           ? "مدة الزيارة العادية والعاجلة (بالدقائق)"
-                          : "Normal and urgent visit duration (minutes)",
+                          : "Normal and Urgent Visit Duration (Minutes)",
                       price:
                         lang === "ar"
                           ? "أجر الزيارة (بالجنيه)"
-                          : "Visit fee (EGP)",
+                          : "Visit Fee (EGP)",
                       urgentPrice:
                         lang === "ar"
                           ? "أجر الزيارة العاجلة (بالجنيه)"
-                          : "Urgent visit fee (EGP)",
+                          : "Urgent Visit Fee (EGP)",
                     }}
                     onChange={(row) =>
                       setTypes(scheduleTypes.map((x, j) => (j === i ? row : x)))
@@ -1166,7 +1176,7 @@ function EditRow({
           />
           {lang === "ar"
             ? "متاح لمتابعة الطبيب"
-            : "Available for doctor follow-up"}
+            : "Available for Doctor Follow-Up"}
         </label>
       )}
       <button
@@ -1177,14 +1187,14 @@ function EditRow({
           administrative
             ? lang === "ar"
               ? "حذف البند"
-              : "Remove item"
+              : "Remove Item"
             : undefined
         }
         data-tooltip={
           administrative
             ? lang === "ar"
               ? "حذف البند"
-              : "Remove item"
+              : "Remove Item"
             : undefined
         }
         disabled={!canDelete}
@@ -1251,10 +1261,10 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
             editing
               ? lang === "ar"
                 ? "تعديل السياسة"
-                : "Edit policy"
+                : "Edit Policy"
               : lang === "ar"
                 ? "إصدار سياسة جديد"
-                : "New policy version"
+                : "New Policy Version"
           }
         >
           {editing && (
@@ -1323,7 +1333,7 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
                 {
                   value: "true",
                   label:
-                    lang === "ar" ? "نشر إصدار جديد" : "Publish new version",
+                    lang === "ar" ? "نشر إصدار جديد" : "Publish New Version",
                 },
               ]}
             />
@@ -1360,10 +1370,10 @@ function Backups({ view }: { view?: string } = {}) {
   return (
     <>
       {showLocal && (
-        <Card title={lang === "ar" ? "حالة النسخ الاحتياطي" : "Backup status"}>
+        <Card title={lang === "ar" ? "حالة النسخ الاحتياطي" : "Backup Status"}>
           <AdministrationSummary>
             <span>
-              {lang === "ar" ? "النسخ المعروضة" : "Listed backups"}:{" "}
+              {lang === "ar" ? "النسخ المعروضة" : "Listed Backups"}:{" "}
               <strong>{r.data?.length ?? 0}</strong>
             </span>
             {r.fetching && (
@@ -1397,7 +1407,7 @@ function Backups({ view }: { view?: string } = {}) {
               disabled={!hasOperation(actor, "backup.create")}
               path="/staff/backups"
             >
-              {lang === "ar" ? "إنشاء نسخة الآن" : "Create backup now"}
+              {lang === "ar" ? "إنشاء نسخة الآن" : "Create Backup Now"}
             </Action>
           </AdministrationToolbar>
         </Card>
@@ -1422,15 +1432,15 @@ function Backups({ view }: { view?: string } = {}) {
                 {r2.data?.enabled
                   ? lang === "ar"
                     ? "الرفع فعّال"
-                    : "Upload enabled"
+                    : "Upload Enabled"
                   : lang === "ar"
                     ? "الرفع معطّل"
-                    : "Upload disabled"}
+                    : "Upload Disabled"}
               </AdministrationStatus>
               <span>
                 {lang === "ar"
                   ? "بيانات الاعتماد مهيأة"
-                  : "Credentials configured"}
+                  : "Credentials Configured"}
                 :{" "}
                 {r2.data?.credentialsConfigured
                   ? lang === "ar"
@@ -1461,7 +1471,7 @@ function Backups({ view }: { view?: string } = {}) {
               <AdministrationSection
                 className="wide administration-settings-group"
                 title={
-                  lang === "ar" ? "الاتصال والتخزين" : "Connection and storage"
+                  lang === "ar" ? "الاتصال والتخزين" : "Connection and Storage"
                 }
               >
                 <Field
@@ -1486,7 +1496,7 @@ function Backups({ view }: { view?: string } = {}) {
                   placeholder={
                     lang === "ar"
                       ? "أدخل رابط نقطة النهاية (Endpoint)"
-                      : undefined
+                      : "Enter the endpoint URL"
                   }
                   type="url"
                   defaultValue={r2.data?.endpoint}
@@ -1495,7 +1505,9 @@ function Backups({ view }: { view?: string } = {}) {
                   name="bucket"
                   label={lang === "ar" ? "الحاوية (Bucket)" : "Bucket"}
                   placeholder={
-                    lang === "ar" ? "أدخل اسم الحاوية (Bucket)" : undefined
+                    lang === "ar"
+                      ? "أدخل اسم الحاوية (Bucket)"
+                      : "Enter the bucket name"
                   }
                   defaultValue={r2.data?.bucket}
                 />
@@ -1505,16 +1517,18 @@ function Backups({ view }: { view?: string } = {}) {
                 title={
                   lang === "ar"
                     ? "المفاتيح والتحقق"
-                    : "Credentials and verification"
+                    : "Credentials and Verification"
                 }
               >
                 <Field
                   name="accessKey"
                   label={
-                    lang === "ar" ? "مفتاح الوصول (Access key)" : "Access key"
+                    lang === "ar" ? "مفتاح الوصول (Access key)" : "Access Key"
                   }
                   placeholder={
-                    lang === "ar" ? "أدخل مفتاح الوصول (Access key)" : undefined
+                    lang === "ar"
+                      ? "أدخل مفتاح الوصول (Access key)"
+                      : "Enter the access key"
                   }
                   type="password"
                   help={
@@ -1526,12 +1540,12 @@ function Backups({ view }: { view?: string } = {}) {
                 <Field
                   name="secretKey"
                   label={
-                    lang === "ar" ? "المفتاح السري (Secret key)" : "Secret key"
+                    lang === "ar" ? "المفتاح السري (Secret key)" : "Secret Key"
                   }
                   placeholder={
                     lang === "ar"
                       ? "أدخل المفتاح السري (Secret key)"
-                      : undefined
+                      : "Enter the secret key"
                   }
                   type="password"
                 />
@@ -1545,7 +1559,7 @@ function Backups({ view }: { view?: string } = {}) {
               >
                 {lang === "ar"
                   ? "رفع نسخة مشفرة فعلية الآن"
-                  : "Upload an actual encrypted backup now"}
+                  : "Upload an encrypted backup now"}
               </Action>
             )}
           </State>
@@ -1557,10 +1571,10 @@ function Backups({ view }: { view?: string } = {}) {
             view === "backup-export"
               ? lang === "ar"
                 ? "تنزيل النسخ المشفرة"
-                : "Download encrypted backups"
+                : "Download Encrypted Backups"
               : lang === "ar"
                 ? "حزمة استرداد مشفرة"
-                : "Encrypted recovery package"
+                : "Encrypted Recovery Package"
           }
         >
           {showRecoveryPackage && (
@@ -1578,7 +1592,7 @@ function Backups({ view }: { view?: string } = {}) {
               submitLabel={
                 lang === "ar"
                   ? "تنزيل حزمة الاسترداد"
-                  : "Download recovery package"
+                  : "Download Recovery Package"
               }
               onSubmit={(v) =>
                 downloadCommand(
@@ -1593,7 +1607,7 @@ function Backups({ view }: { view?: string } = {}) {
                 label={
                   lang === "ar"
                     ? "كلمة مرور الحزمة (16 حرفاً على الأقل)"
-                    : "Package passphrase (at least 16 characters)"
+                    : "Package Passphrase (At Least 16 Characters)"
                 }
                 type="password"
                 required
@@ -1612,7 +1626,7 @@ function Backups({ view }: { view?: string } = {}) {
               submitLabel={
                 lang === "ar"
                   ? "تنزيل النسخ المشفرة"
-                  : "Download encrypted backups"
+                  : "Download Encrypted Backups"
               }
               onSubmit={() =>
                 downloadCommand(
@@ -1625,7 +1639,7 @@ function Backups({ view }: { view?: string } = {}) {
               <p className="muted wide">
                 {lang === "ar"
                   ? "نسخ قواعد البيانات والملفات المشفرة الفعلية."
-                  : "Actual encrypted database and file backups."}
+                  : "Encrypted backups of the database and files."}
               </p>
             </CommandForm>
           )}

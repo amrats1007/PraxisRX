@@ -79,7 +79,7 @@ export function ReceptionAppointmentCancel({
   return (
     <Modal
       id="reception-cancel-booking-dialog"
-      title={ar ? "إلغاء الزيارة" : "Cancel visit"}
+      title={ar ? "إلغاء الزيارة" : "Cancel Visit"}
       subtitle={<PatientName>{appointment.patientName}</PatientName>}
       closeLabel={t("close")}
       onClose={onClose}
@@ -134,7 +134,7 @@ export function ReceptionAppointmentCancel({
         >
           <label className="field wide">
             <span>
-              {ar ? "سبب إلغاء الزيارة" : "Cancellation reason"}
+              {ar ? "سبب إلغاء الزيارة" : "Cancellation Reason"}
               <b className="required" aria-hidden="true">
                 {" "}
                 *
@@ -147,7 +147,7 @@ export function ReceptionAppointmentCancel({
               )}
               name="reason"
               type="text"
-              aria-label={ar ? "سبب إلغاء الزيارة" : "Cancellation reason"}
+              aria-label={ar ? "سبب إلغاء الزيارة" : "Cancellation Reason"}
               required={!unresolved}
               maxLength={10000}
               value={reason}
@@ -208,11 +208,11 @@ export function ReceptionAppointmentCancel({
                 : pending
                   ? ar
                     ? "متابعة الإلغاء"
-                    : "Continue cancellation"
+                    : "Continue Cancellation"
                   : uncertain
                     ? ar
                       ? "إعادة محاولة الإلغاء"
-                      : "Retry cancellation"
+                      : "Retry Cancellation"
                     : ar
                       ? "حفظ"
                       : "Save"}

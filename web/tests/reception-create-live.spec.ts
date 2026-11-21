@@ -287,20 +287,20 @@ for (const lang of ["ar", "en"] as const) {
               name:
                 lang === "ar"
                   ? "ابحث عن المريض أولًا"
-                  : "Find the patient first",
+                  : "Find the Patient First",
               exact: true,
             })
             .fill(name);
           await page
             .getByRole("option", {
-              name: lang === "ar" ? "تسجيل مريض جديد" : "Register new patient",
+              name: lang === "ar" ? "تسجيل مريض جديد" : "Register New Patient",
               exact: true,
             })
             .click();
         } else {
           await page
             .getByRole("button", {
-              name: lang === "ar" ? "تسجيل/حجز زيارة" : "Register / book visit",
+              name: lang === "ar" ? "تسجيل/حجز زيارة" : "Register / Book Visit",
               exact: true,
             })
             .click();
@@ -314,7 +314,7 @@ for (const lang of ["ar", "en"] as const) {
           ).toBeVisible();
           await expect(
             dialog.getByRole("button", {
-              name: lang === "ar" ? "مريض جديد" : "New patient",
+              name: lang === "ar" ? "مريض جديد" : "New Patient",
               exact: true,
             }),
           ).toHaveCount(0);
@@ -326,13 +326,13 @@ for (const lang of ["ar", "en"] as const) {
           await page
             .locator(".reception-patient-search")
             .getByRole("option", {
-              name: lang === "ar" ? "تسجيل مريض جديد" : "Register new patient",
+              name: lang === "ar" ? "تسجيل مريض جديد" : "Register New Patient",
               exact: true,
             })
             .click();
         }
         await expect(dialog).toHaveAccessibleName(
-          lang === "ar" ? "حجز وتسجيل" : "Booking and registration",
+          lang === "ar" ? "حجز وتسجيل" : "Booking and Registration",
         );
         const fields = dialog.locator("#registration-new-patient-fields");
         await fields.locator('[name="name"]').fill(name);
@@ -349,12 +349,12 @@ for (const lang of ["ar", "en"] as const) {
           .locator('[name="address"]')
           .fill("Synthetic isolated address");
         await dialog
-          .getByLabel(lang === "ar" ? "نوع الزيارة" : "Visit type", {
+          .getByLabel(lang === "ar" ? "نوع الزيارة" : "Visit Type", {
             exact: true,
           })
           .selectOption(typeId);
         const payment = dialog.getByLabel(
-          lang === "ar" ? "طريقة الدفع" : "Payment method",
+          lang === "ar" ? "طريقة الدفع" : "Payment Method",
           { exact: true },
         );
         await payment.selectOption("later");
@@ -367,7 +367,7 @@ for (const lang of ["ar", "en"] as const) {
           await expect(contacts).toHaveAttribute("open", "");
           await contacts
             .getByRole("button", {
-              name: lang === "ar" ? "إضافة جهة اتصال" : "Add contact person",
+              name: lang === "ar" ? "إضافة جهة اتصال" : "Add Contact Person",
               exact: true,
             })
             .click();
@@ -391,19 +391,19 @@ for (const lang of ["ar", "en"] as const) {
             .getByLabel(
               lang === "ar"
                 ? "مصدر التسجيل / الحجز"
-                : "Registration / booking source",
+                : "Registration / Booking Source",
               { exact: true },
             )
             .selectOption("phone");
           await dialog
-            .getByLabel(lang === "ar" ? "ملاحظات" : "Organizational notes", {
+            .getByLabel(lang === "ar" ? "ملاحظات" : "Organizational Notes", {
               exact: true,
             })
             .fill(notes);
           const complaint = dialog.locator(".registration-intake-details");
           await complaint.locator("summary").click();
           await complaint
-            .getByLabel(lang === "ar" ? "الشكوى الرئيسية" : "Chief complaint", {
+            .getByLabel(lang === "ar" ? "الشكوى الرئيسية" : "Chief Complaint", {
               exact: true,
             })
             .fill(chiefComplaint);
@@ -418,14 +418,14 @@ for (const lang of ["ar", "en"] as const) {
               .getByLabel(lang === "ar" ? labelAr : labelEn, { exact: true })
               .fill(value);
           await measurements
-            .getByLabel(lang === "ar" ? "وضع قياس الطول" : "Height posture", {
+            .getByLabel(lang === "ar" ? "وضع قياس الطول" : "Height Posture", {
               exact: true,
             })
             .selectOption("standing");
         }
         await expect(
           dialog.getByRole("button", {
-            name: lang === "ar" ? "تسجيل زيارة" : "Register visit",
+            name: lang === "ar" ? "تسجيل زيارة" : "Register Visit",
             exact: true,
           }),
         ).toHaveAttribute("aria-pressed", "true");

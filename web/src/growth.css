@@ -5,24 +5,13 @@
 .growth-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.growth-display-controls {
-  display: flex;
-  flex-wrap: wrap;
   align-items: end;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-block: 12px;
-}
-.growth-display-controls > .field {
-  flex: 0 1 230px;
-  margin: 0;
+  gap: 12px 16px;
+  margin-bottom: 16px;
 }
 .growth-chart-mode {
   display: flex;
-  flex: 1 1 280px;
+  margin-block: 12px 8px;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
@@ -38,16 +27,21 @@
   flex: 1 1 220px;
   line-height: 1.6;
 }
+/* Selects size to their longest option instead of stretching. */
 .growth-toolbar .field {
-  flex: 1 1 180px;
-  max-width: 300px;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.growth-toolbar .field select {
+  width: auto;
+  max-width: 100%;
 }
 .growth-reference-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 8px;
+  min-height: var(--control-height, 44px);
   font-size: 0.85rem;
   color: var(--muted, #657685);
 }
@@ -129,7 +123,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 8px 0 0;
+  margin: 0 0 8px;
   padding: 10px 12px;
   border-inline-start: 3px solid var(--teal);
   border-radius: 6px;
@@ -138,6 +132,9 @@
   font-size: 0.8rem;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+.growth-transition-note {
+  margin: 8px 0 0;
 }
 .growth-posture-note {
   border-inline-start-color: var(--warning-text, #82611b);
@@ -204,6 +201,21 @@
 .growth-legend i[data-legend-percentile="90"] {
   border-block-start-style: dotted;
 }
+.growth-measure-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: stretch;
+  gap: 16px;
+  margin-block: 16px;
+}
+.growth-measure-row:empty {
+  display: none;
+}
+.growth-measure-row > .growth-encounter-editor,
+.growth-measure-row > .growth-score {
+  margin-block: 0;
+  min-width: 0;
+}
 .growth-encounter-editor {
   margin-block: 16px;
   padding: 14px;
@@ -249,7 +261,6 @@
 .growth-measured-at {
   color: var(--muted, #657685);
   font-size: 0.8rem;
-  padding-block: 10px;
 }
 .growth-point-details {
   margin-block: 10px;
@@ -392,7 +403,12 @@
   text-underline-offset: 4px;
 }
 @media (max-width: 600px) {
-  .growth-toolbar .field,
+  .growth-toolbar .field {
+    flex: 1 1 100%;
+  }
+  .growth-toolbar .field select {
+    width: 100%;
+  }
   .growth-editor .field {
     max-width: none;
   }

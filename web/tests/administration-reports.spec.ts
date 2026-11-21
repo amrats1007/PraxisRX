@@ -204,7 +204,7 @@ for (const lang of ["ar", "en"])
       const f = await fixture(page, lang, view);
       await page
         .getByRole("button", {
-          name: ar ? "آخر 30 يومًا" : "Last 30 days",
+          name: ar ? "آخر 30 يومًا" : "Last 30 Days",
           exact: true,
         })
         .click();
@@ -243,7 +243,7 @@ for (const lang of ["ar", "en"])
         .fill(ar ? "2026/10/01" : "01/10/2026");
       await page
         .getByRole("button", {
-          name: ar ? "عرض النتائج" : "Apply period",
+          name: ar ? "عرض النتائج" : "Apply Period",
           exact: true,
         })
         .click();
@@ -300,7 +300,7 @@ for (const lang of ["ar", "en"])
     const ar = lang === "ar";
     await fixture(page, lang, "clinical");
     const region = page.getByRole("region", {
-      name: ar ? "التشخيصات المسجلة" : "Saved diagnoses",
+      name: ar ? "التشخيصات المسجلة" : "Saved Diagnoses",
       exact: true,
     });
     await expect(region.locator("tbody tr")).toHaveCount(10);
@@ -313,7 +313,7 @@ for (const lang of ["ar", "en"])
     await region.getByRole("searchbox").fill("");
     await region
       .getByRole("button", {
-        name: ar ? "عدد الزيارات" : "Visit count",
+        name: ar ? "عدد الزيارات" : "Visit Count",
         exact: true,
       })
       .click();
@@ -322,7 +322,7 @@ for (const lang of ["ar", "en"])
     );
     await expect(
       page.getByRole("table", {
-        name: ar ? "التطعيمات المنفذة في العيادة" : "Clinic vaccinations",
+        name: ar ? "التطعيمات المنفذة في العيادة" : "Clinic Vaccinations",
         exact: true,
       }),
     ).toContainText("0.5 ml");
@@ -364,11 +364,11 @@ test("report dose sorting compares decimal amounts while preserving units in sea
 }) => {
   await fixture(page, "en", "clinical", false, [0.5, 0.05, 0.25, 0.0001]);
   const region = page.getByRole("region", {
-    name: "Clinic vaccinations",
+    name: "Clinic Vaccinations",
     exact: true,
   });
   await region
-    .getByRole("button", { name: "Dose amount", exact: true })
+    .getByRole("button", { name: "Dose Amount", exact: true })
     .click();
   await expect(region.locator("tbody tr td:nth-child(4)")).toHaveText([
     "0.5 ml",
@@ -377,7 +377,7 @@ test("report dose sorting compares decimal amounts while preserving units in sea
     "0.0001 ml",
   ]);
   await region
-    .getByRole("button", { name: "Dose amount", exact: true })
+    .getByRole("button", { name: "Dose Amount", exact: true })
     .click();
   await expect(region.locator("tbody tr td:nth-child(4)")).toHaveText([
     "0.0001 ml",

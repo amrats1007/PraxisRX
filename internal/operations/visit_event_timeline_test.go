@@ -2,6 +2,7 @@ package operations
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -209,6 +210,9 @@ func TestVisitEventTimelineLegacyDirectAndIsolation(t *testing.T) {
 	if len(arrivals) != 1 || arrivals[0]["snapshotAvailable"] != false || arrivals[0]["actorId"] != nil || arrivals[0]["details"] != nil {
 		t.Fatal("legacy invented provenance", arrivals)
 	}
+	if arrivals[0]["registrationOrigin"] != "direct" {
+		t.Fatal("direct registration must not be presented as a booking arrival", arrivals)
+	}
 	cancel := timelineAction(events, "visit.cancel")
 	if len(cancel) != 1 || cancel[0]["snapshotAvailable"] != false || cancel[0]["actorId"] != "s" {
 		t.Fatal(cancel)
@@ -226,6 +230,59 @@ func TestVisitEventTimelineLegacyDirectAndIsolation(t *testing.T) {
 			t.Fatal("unauthorized timeline", code, actor)
 		}
 	}
+}
+
+func TestVisitEventTimelineDragReorderKeepsRegistrationSnapshot(t *testing.T) {
+	h := setup(t)
+	timelineSeed(t, h)
+	if _, err := h.db.Exec(`UPDATE visit_registration_origins SET origin='direct' WHERE visit_id='timeline-visit'`); err != nil {
+		t.Fatal(err)
+	}
+	timelineReceipt(t, h, "direct-arrival", "s", "visit.arrive", "p", "2026-10-06T08:05:00Z", `{"id":"timeline-visit","patientId":"p","createdAt":"2026-10-06T08:05:00Z","arrivedAt":"2026-10-06T08:05:00Z","queueOrder":1,"version":1,"registration":{"source":"walk-in","notes":"registration notes"}}`)
+	// A drag reorder answers with the bare visit row: no registration sidecar.
+	timelineReceipt(t, h, "drag-reorder", "s", "visit.queue", "timeline-visit", "2026-10-06T08:20:00Z", `{"id":"timeline-visit","patientId":"p","createdAt":"2026-10-06T08:05:00Z","arrivedAt":"2026-10-06T08:05:00Z","queueOrder":2,"version":2}`)
+	if _, err := h.db.Exec(`INSERT INTO registry_history(id,patient_id,body,actor_id,created_at) VALUES('drag-history','p','{"action":"queue_override","visitId":"timeline-visit","oldQueueOrder":1,"queueOrder":2,"reason":"Drag and drop reorder","anchorVisitId":"other","anchorVersion":1,"placement":"after"}','s','2026-10-06T08:20:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	code, events, w := timelineRead(t, h, "?patientId=p", timelineDoctor())
+	if code != 200 {
+		t.Fatal(code, w.Body.String())
+	}
+	reorders := timelineAction(events, "visit.queue")
+	if len(reorders) != 1 {
+		t.Fatal("drag reorder must be one event", events)
+	}
+	reorder := reorders[0]
+	details := reorder["details"].(map[string]any)
+	if details["source"] != "walk-in" || details["notes"] != "registration notes" {
+		t.Fatal("reorder snapshot lost unchanged registration fields", details)
+	}
+	if reorder["registrationOrigin"] != "direct" {
+		t.Fatal("reorder of a direct registration must carry its origin", reorder)
+	}
+	if reorder["reason"] != nil {
+		t.Fatal("drag reorders record no user reason", reorder)
+	}
+	changes := reorder["changes"].([]any)
+	if len(changes) != 1 {
+		t.Fatal("reorder must only change the queue position", changes)
+	}
+	change := changes[0].(map[string]any)
+	if change["field"] != "queueOrder" || change["before"] != float64(1) || change["after"] != float64(2) {
+		t.Fatal(change)
+	}
+}
+
+func TestEmptyIntakeCannotBeSaved(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,requirements,created_at) VALUES('empty-intake','p','consult','normal','2026-10-06T09:00:00Z','2026-10-06T09:00:00Z',1,'[]','2026-10-06T09:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	out := h.post("visits/empty-intake/observations", `{"version":1,"chiefComplaint":"  ","observations":{}}`, "empty-intake", 400)
+	if !strings.Contains(strings.ToLower(fmt.Sprint(out)), "intake_empty") {
+		t.Fatal("empty intake must be rejected as such", out)
+	}
+	h.post("visits/empty-intake/observations", `{"version":1,"chiefComplaint":"fever","observations":{}}`, "complaint-intake", 200)
 }
 
 func TestVisitEventTimelineGuardianApprovalAndSystemClosure(t *testing.T) {

@@ -131,10 +131,10 @@ export function PaymentMethodsSettings({
             key === "nameAr"
               ? ar
                 ? "الاسم بالعربية"
-                : "Arabic name"
+                : "Arabic Name"
               : ar
                 ? "الاسم بالإنجليزية"
-                : "English name";
+                : "English Name";
           return (
             <label className="field" key={key}>
               <span>
@@ -170,7 +170,7 @@ export function PaymentMethodsSettings({
         <div className="payment-method-actions">
           <button
             type="button"
-            aria-label={ar ? "نقل لأعلى" : "Move up"}
+            aria-label={ar ? "نقل لأعلى" : "Move Up"}
             disabled={!canEdit || index === 0}
             onClick={() => move(index, -1, parentId)}
           >
@@ -178,7 +178,7 @@ export function PaymentMethodsSettings({
           </button>
           <button
             type="button"
-            aria-label={ar ? "نقل لأسفل" : "Move down"}
+            aria-label={ar ? "نقل لأسفل" : "Move Down"}
             disabled={!canEdit || index === count - 1}
             onClick={() => move(index, 1, parentId)}
           >
@@ -191,10 +191,10 @@ export function PaymentMethodsSettings({
               parentId
                 ? ar
                   ? "حذف الطريقة الفرعية"
-                  : "Delete submethod"
+                  : "Delete Submethod"
                 : ar
                   ? "حذف طريقة الدفع"
-                  : "Delete method"
+                  : "Delete Method"
             }
             disabled={
               !removable(entry.id) ||
@@ -214,7 +214,7 @@ export function PaymentMethodsSettings({
   return (
     <Card
       className="payment-methods-settings"
-      title={ar ? "طرق الدفع" : "Payment methods"}
+      title={ar ? "طرق الدفع" : "Payment Methods"}
     >
       <AdministrationSummary>
         <AdministrationStatus
@@ -223,17 +223,17 @@ export function PaymentMethodsSettings({
           {stale || conflict
             ? ar
               ? "توجد نسخة أحدث"
-              : "Newer version available"
+              : "Newer Version Available"
             : dirty
               ? ar
                 ? "تغييرات غير محفوظة"
-                : "Unsaved changes"
+                : "Unsaved Changes"
               : ar
                 ? "الإعدادات محفوظة"
-                : "Settings saved"}
+                : "Settings Saved"}
         </AdministrationStatus>
         <span>
-          {ar ? "الطرق الرئيسية" : "Main methods"}:{" "}
+          {ar ? "الطرق الرئيسية" : "Main Methods"}:{" "}
           <strong>{draft.methods.length}</strong>
         </span>
       </AdministrationSummary>
@@ -253,7 +253,7 @@ export function PaymentMethodsSettings({
               } else reload();
             }}
           >
-            {ar ? "تحميل النسخة الأحدث" : "Load latest version"}
+            {ar ? "تحميل النسخة الأحدث" : "Load Latest Version"}
           </button>
         </p>
       )}
@@ -300,7 +300,7 @@ export function PaymentMethodsSettings({
       >
         <AdministrationSection
           className="wide payment-methods-list administration-settings-collection"
-          title={ar ? "طرق الدفع المتاحة" : "Available payment methods"}
+          title={ar ? "طرق الدفع المتاحة" : "Available Payment Methods"}
           description={
             ar ? (
               <>
@@ -329,7 +329,7 @@ export function PaymentMethodsSettings({
             <section
               className="payment-method-entry"
               key={method.id}
-              aria-label={`${ar ? "طريقة دفع" : "Payment method"} ${index + 1}`}
+              aria-label={`${ar ? "طريقة دفع" : "Payment Method"} ${index + 1}`}
             >
               <div className="payment-method-fields">
                 {fields(method, index, draft.methods.length)}
@@ -367,7 +367,7 @@ export function PaymentMethodsSettings({
                   }
                 >
                   <Plus size={17} />
-                  {ar ? "إضافة طريقة فرعية" : "Add submethod"}
+                  {ar ? "إضافة طريقة فرعية" : "Add Submethod"}
                 </button>
               </div>
             </section>
@@ -389,7 +389,7 @@ export function PaymentMethodsSettings({
             }
           >
             <Plus size={17} />
-            {ar ? "إضافة طريقة دفع" : "Add method"}
+            {ar ? "إضافة طريقة دفع" : "Add Method"}
           </button>
         </div>
       </CommandForm>

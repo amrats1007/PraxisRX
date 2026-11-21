@@ -29,7 +29,7 @@ export function defaultRegistrationSources(): RegistrationSources {
       {
         id: "doctor-followup",
         nameAr: "إعادة الطبيب",
-        nameEn: "Doctor follow-up",
+        nameEn: "Doctor Follow-Up",
         enabled: true,
       },
     ],

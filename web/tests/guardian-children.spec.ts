@@ -47,7 +47,7 @@ test("patient cards and request history paginate independently", async ({
     ),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Load more requests", exact: true })
+    .getByRole("button", { name: "Load More Requests", exact: true })
     .click();
   await page.locator(".guardian-child-request-history > summary").click();
   await expect(
@@ -57,7 +57,7 @@ test("patient cards and request history paginate independently", async ({
     page.getByText("Older Linked Patient", { exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Load more patients", exact: true })
+    .getByRole("button", { name: "Load More Patients", exact: true })
     .click();
   await expect(
     page.getByText("Older Linked Patient", { exact: true }),

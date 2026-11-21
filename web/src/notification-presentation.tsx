@@ -202,7 +202,7 @@ export function NotificationPresentation({
   return createPortal(
     <div
       className="notification-alert-stack"
-      aria-label={ar ? "تنبيهات الإشعارات" : "Notification alerts"}
+      aria-label={ar ? "تنبيهات الإشعارات" : "Notification Alerts"}
     >
       {shown.map((event) => (
         <article
@@ -221,7 +221,7 @@ export function NotificationPresentation({
             iconOnly
             type="button"
             onClick={() => dismiss(event.id)}
-            aria-label={ar ? "إخفاء التنبيه" : "Dismiss alert"}
+            aria-label={ar ? "إخفاء التنبيه" : "Dismiss Alert"}
           ></ActionButton>
         </article>
       ))}
@@ -255,7 +255,7 @@ export function NotificationPresentation({
                 }
               }}
             >
-              {ar ? "تفعيل صوت الإشعارات" : "Enable notification sound"}
+              {ar ? "تفعيل صوت الإشعارات" : "Enable Notification Sound"}
             </button>
           </div>
           <ActionButton
@@ -263,7 +263,7 @@ export function NotificationPresentation({
             iconOnly
             type="button"
             onClick={() => setSoundBlocked(false)}
-            aria-label={ar ? "إخفاء طلب تفعيل الصوت" : "Dismiss sound prompt"}
+            aria-label={ar ? "إخفاء طلب تفعيل الصوت" : "Dismiss Sound Prompt"}
           ></ActionButton>
         </div>
       )}

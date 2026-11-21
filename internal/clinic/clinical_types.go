@@ -76,6 +76,12 @@ func validateClinical(kind string, raw string) error {
 		return core.E("invalid_clinical_body", 409)
 	}
 	invalid := func() error { return core.E("clinical_fields_required", 409) }
+	if customTabKind(kind) {
+		if !validCustomTab(b) {
+			return invalid()
+		}
+		return nil
+	}
 	switch kind {
 	case "treatment_plan":
 		if !required(textField(b, "instructions")) {

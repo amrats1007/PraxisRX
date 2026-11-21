@@ -90,7 +90,7 @@ const vitals = {
     {
       key: "chiefComplaint",
       nameAr: "الشكوى الرئيسية",
-      nameEn: "Chief complaint",
+      nameEn: "Chief Complaint",
       required: true,
     },
     {
@@ -208,7 +208,7 @@ async function isolatedSettings(
         name:
           lang === "ar"
             ? "القياسات والعلامات الحيوية"
-            : "Measurements & vital signs",
+            : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
@@ -485,7 +485,7 @@ test("clinic phone edits retain persisted row IDs and new phones omit generated 
   );
   await page.locator('input[type="tel"]').first().fill("+201000000009");
   await page
-    .getByRole("button", { name: "Add contact method", exact: true })
+    .getByRole("button", { name: "Add Contact Method", exact: true })
     .click();
   await page.locator('input[type="tel"]').nth(2).fill("+201000000003");
   const saved = await save(page, writes);
@@ -512,16 +512,16 @@ test("clinic service edits retain persisted row IDs and new services omit genera
     initialClinic,
   );
   await page
-    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .getByRole("textbox", { name: "Service Name in English", exact: true })
     .first()
     .fill("Updated existing service");
-  await page.getByRole("button", { name: "Add service", exact: true }).click();
+  await page.getByRole("button", { name: "Add Service", exact: true }).click();
   await page
-    .getByRole("textbox", { name: "Service name in Arabic", exact: true })
+    .getByRole("textbox", { name: "Service Name in Arabic", exact: true })
     .nth(1)
     .fill("خدمة جديدة");
   await page
-    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .getByRole("textbox", { name: "Service Name in English", exact: true })
     .nth(1)
     .fill("New service");
   const saved = await save(page, writes);
@@ -543,43 +543,43 @@ test("clinic services empty state supports focused additions and draft visibilit
     { ...clinic, services: [] },
   );
   await expect(
-    page.getByRole("heading", { name: "No services yet" }),
+    page.getByRole("heading", { name: "No Services Yet" }),
   ).toBeVisible();
-  const add = page.getByRole("button", { name: "Add service", exact: true });
+  const add = page.getByRole("button", { name: "Add Service", exact: true });
   await add.click();
   const rows = page.locator(".clinic-service-editor");
   await expect(rows).toHaveCount(1);
   const arabic = rows
     .first()
-    .getByRole("textbox", { name: "Service name in Arabic", exact: true });
+    .getByRole("textbox", { name: "Service Name in Arabic", exact: true });
   await expect(arabic).toBeFocused();
   await arabic.fill("متابعة الطفل");
   await rows
     .first()
-    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .getByRole("textbox", { name: "Service Name in English", exact: true })
     .fill("Child follow-up");
   await rows
     .first()
-    .getByRole("checkbox", { name: "Show on the clinic page", exact: true })
+    .getByRole("checkbox", { name: "Show on the Clinic Page", exact: true })
     .uncheck();
   await expect(
     rows
       .first()
-      .getByRole("checkbox", { name: "Show on the clinic page", exact: true }),
+      .getByRole("checkbox", { name: "Show on the Clinic Page", exact: true }),
   ).not.toBeChecked();
   await expect(page.locator(".clinic-services-summary")).toHaveCount(0);
   await add.click();
   await rows
     .nth(1)
-    .getByRole("textbox", { name: "Service name in Arabic", exact: true })
+    .getByRole("textbox", { name: "Service Name in Arabic", exact: true })
     .fill("خدمة مؤقتة");
   await rows
     .nth(1)
-    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .getByRole("textbox", { name: "Service Name in English", exact: true })
     .fill("Temporary service");
   await rows
     .nth(1)
-    .getByRole("button", { name: "Remove service 2", exact: true })
+    .getByRole("button", { name: "Remove Service 2", exact: true })
     .click();
   await expect(rows).toHaveCount(1);
   await expect(arabic).toHaveValue("متابعة الطفل");
@@ -638,7 +638,7 @@ for (const scenario of [
     await expect(rows).toHaveCount(2);
     await expect(
       page.getByRole("button", {
-        name: scenario.lang === "ar" ? "إضافة خدمة" : "Add service",
+        name: scenario.lang === "ar" ? "إضافة خدمة" : "Add Service",
         exact: true,
       }),
     ).toBeDisabled();
@@ -659,7 +659,7 @@ for (const scenario of [
     await rows
       .nth(1)
       .getByRole("button", {
-        name: scenario.lang === "ar" ? "حذف الخدمة 2" : "Remove service 2",
+        name: scenario.lang === "ar" ? "حذف الخدمة 2" : "Remove Service 2",
         exact: true,
       })
       .click();
@@ -711,7 +711,7 @@ for (const kind of ["create", "manage", "read", "closed"] as const) {
     );
     const rows = page.locator(".clinic-service-editor");
     await expect(rows).toHaveCount(1);
-    const add = page.getByRole("button", { name: "Add service", exact: true });
+    const add = page.getByRole("button", { name: "Add Service", exact: true });
     if (kind === "closed") {
       await expect(add).toBeDisabled();
       await expect(rows.getByRole("textbox").first()).toBeDisabled();
@@ -726,7 +726,7 @@ for (const kind of ["create", "manage", "read", "closed"] as const) {
       await expect(rows.first().getByRole("textbox").first()).toBeDisabled();
       await expect(
         rows.first().getByRole("button", {
-          name: "Remove service 1",
+          name: "Remove Service 1",
           exact: true,
         }),
       ).toBeDisabled();
@@ -735,7 +735,7 @@ for (const kind of ["create", "manage", "read", "closed"] as const) {
       await expect(
         rows
           .first()
-          .getByRole("button", { name: "Remove service 1", exact: true }),
+          .getByRole("button", { name: "Remove Service 1", exact: true }),
       ).toBeDisabled();
       if (kind === "create") {
         await expect(rows.first().getByRole("textbox").first()).toBeDisabled();
@@ -745,7 +745,7 @@ for (const kind of ["create", "manage", "read", "closed"] as const) {
         await expect(
           rows
             .nth(1)
-            .getByRole("button", { name: "Remove service 2", exact: true }),
+            .getByRole("button", { name: "Remove Service 2", exact: true }),
         ).toBeEnabled();
       } else {
         await expect(add).toBeDisabled();
@@ -781,7 +781,7 @@ test("services-only edits retain identity, contact, logo and service metadata", 
     "/staff/admin/clinic?section=services",
   );
   await page
-    .getByRole("textbox", { name: "Service name in English", exact: true })
+    .getByRole("textbox", { name: "Service Name in English", exact: true })
     .fill("Updated child follow-up");
   await expect(page.locator('input[name="nameEn"]')).toHaveCount(0);
   const saved = await save(page, writes);
@@ -815,9 +815,18 @@ test("working-hours edits retain typed visit prices and both capacity settings",
 test("visit-price edits retain typed legacy fields, hours, limits and visit metadata", async ({
   page,
 }) => {
-  const writes = await isolatedSettings(page, "/staff/admin/visit-types");
+  const writes = await isolatedSettings(
+    page,
+    "/staff/admin/visit-types",
+    "en",
+    schedule,
+    clinic,
+    false,
+  );
+  await page.locator(".visit-type-select").first().click();
+  await unlock(page);
   await page
-    .getByRole("spinbutton", { name: "Visit fee (EGP)", exact: true })
+    .getByRole("spinbutton", { name: "Visit Fee (EGP)", exact: true })
     .fill("275.55");
   const saved = await save(page, writes);
   expect(saved.body.version).toBe(11);
@@ -856,9 +865,10 @@ for (const lang of ["ar", "en"] as const)
       name:
         lang === "ar"
           ? "متاح لمتابعة الطبيب"
-          : "Available for doctor follow-up",
+          : "Available for Doctor Follow-Up",
       exact: true,
     });
+    await page.locator(".visit-type-select").first().click();
     await expect(links).toHaveCount(1);
     await expect(links).toBeDisabled();
     await expect(links).not.toBeChecked();
@@ -878,6 +888,7 @@ for (const lang of ["ar", "en"] as const)
       })),
     });
     await page.reload();
+    await page.locator(".visit-type-select").first().click();
     await expect(links).toBeChecked();
     await page.locator(".visit-type-select").nth(1).click();
     await expect(links).not.toBeChecked();
@@ -906,7 +917,7 @@ test("required measurements remain editable in Settings after clinic creation", 
     .click();
   const height = page.locator(".vitals-settings-details");
   await expect(
-    height.getByRole("textbox", { name: "English name", exact: true }),
+    height.getByRole("textbox", { name: "English Name", exact: true }),
   ).toHaveValue("Height");
   await height
     .getByRole("checkbox", { name: "Required", exact: true })
@@ -924,7 +935,7 @@ test("required measurements remain editable in Settings after clinic creation", 
   await page.reload();
   await page
     .locator(".administration-app-navigation")
-    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .getByRole("button", { name: "Measurements & Vital Signs", exact: true })
     .click();
   await page
     .locator(".vitals-settings-option")
@@ -942,19 +953,19 @@ test("new measurement keys are generated by the server and remain read-only", as
 }) => {
   const writes = await isolatedSettings(page, "/staff/admin/vitals");
   await page
-    .getByRole("button", { name: "Add measurement", exact: true })
+    .getByRole("button", { name: "Add Measurement", exact: true })
     .click();
   const details = page.locator(".vitals-settings-details");
-  const key = details.getByLabel("Measurement key", { exact: true });
+  const key = details.getByLabel("Measurement Key", { exact: true });
   await expect(key).toHaveJSProperty("readOnly", true);
   await expect(key).toHaveValue("");
   await expect(key).toHaveAttribute(
     "placeholder",
     "Generated automatically when saved",
   );
-  await details.getByLabel("Arabic name", { exact: true }).fill("سرعة النمو");
+  await details.getByLabel("Arabic Name", { exact: true }).fill("سرعة النمو");
   await details
-    .getByLabel("English name", { exact: true })
+    .getByLabel("English Name", { exact: true })
     .fill("Height velocity");
   await details.getByLabel("Unit", { exact: true }).selectOption("cm/year");
   const saved = await save(page, writes);
@@ -973,7 +984,7 @@ test("new measurement keys are generated by the server and remain read-only", as
   await page.reload();
   await page
     .locator(".administration-app-navigation")
-    .getByRole("button", { name: "Measurements & vital signs", exact: true })
+    .getByRole("button", { name: "Measurements & Vital Signs", exact: true })
     .click();
   await page
     .locator(".vitals-settings-option")
@@ -995,13 +1006,13 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     const details = page.locator(".vitals-settings-details");
     const posture = details.getByLabel(
-      ar ? "وضع قياس الطول الافتراضي" : "Default height posture",
+      ar ? "وضع قياس الطول الافتراضي" : "Default Height Posture",
       { exact: true },
     );
     await expect(posture).toHaveValue("standing");
     await posture.selectOption("recumbent");
     await expect(
-      details.getByLabel(ar ? "رمز القياس" : "Measurement key", {
+      details.getByLabel(ar ? "رمز القياس" : "Measurement Key", {
         exact: true,
       }),
     ).toHaveJSProperty("readOnly", true);
@@ -1018,7 +1029,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
@@ -1157,7 +1168,7 @@ for (const lang of ["ar", "en"] as const) {
     await unlock(page, lang);
     await name.fill("Unsaved identity change");
     page.once("dialog", (dialog) => dialog.accept());
-    const contact = lang === "ar" ? "العنوان والتوصيل" : "Address & delivery";
+    const contact = lang === "ar" ? "العنوان والتواصل" : "Address & Contacts";
     await page
       .locator(".administration-app-navigation")
       .getByRole("button", { name: contact, exact: true })
@@ -1206,7 +1217,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     const emails = page.locator('.clinic-email-editor input[type="email"]');
     const add = page.getByRole("button", {
-      name: lang === "ar" ? "إضافة بريد إلكتروني" : "Add email address",
+      name: lang === "ar" ? "إضافة بريد إلكتروني" : "Add Email Address",
       exact: true,
     });
     await expect(emails).toHaveCount(1);
@@ -1232,14 +1243,14 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "حذف البريد الإلكتروني 2" : "Remove email address 2",
+          lang === "ar" ? "حذف البريد الإلكتروني 2" : "Remove Email Address 2",
         exact: true,
       })
       .click();
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "حذف البريد الإلكتروني 1" : "Remove email address 1",
+          lang === "ar" ? "حذف البريد الإلكتروني 1" : "Remove Email Address 1",
         exact: true,
       })
       .click();

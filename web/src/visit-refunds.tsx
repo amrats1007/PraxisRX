@@ -74,7 +74,7 @@ export function VisitRefunds({
       />
     ) : (
       <details className="reception-refund-section" open>
-        <summary>{ar ? "طلب استرداد" : "Request refund"}</summary>
+        <summary>{ar ? "طلب استرداد" : "Request Refund"}</summary>
         <PreparationForm
           draftKey={draftKey}
           stage="refund.request"
@@ -94,7 +94,7 @@ export function VisitRefunds({
           }}
           section="refundRequest"
           path="/staff/refunds"
-          label={ar ? "تقديم طلب استرداد" : "Submit refund request"}
+          label={ar ? "تقديم طلب استرداد" : "Submit Refund Request"}
           body={(v) => ({
             paymentId: v.paymentId,
             amountMinor: Math.round(Number(v.amount) * 100),
@@ -104,7 +104,7 @@ export function VisitRefunds({
         >
           <Field
             name="paymentId"
-            label={ar ? "الإيصال الأصلي" : "Original payment"}
+            label={ar ? "الإيصال الأصلي" : "Original Payment"}
             options={(receipts.data || []).map((p) => ({
               value: p.id,
               label: p.id,
@@ -203,18 +203,18 @@ function VisitRefundRequest({
   if (!allowed) return null;
   return (
     <details className="reception-refund-section" open>
-      <summary>{ar ? "طلب استرداد" : "Request refund"}</summary>
+      <summary>{ar ? "طلب استرداد" : "Request Refund"}</summary>
       <State resource={options}>
         {ready && (
           <div className="registration-price">
             <div data-refund-fee>
-              <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+              <small>{ar ? "رسوم الكشف" : "Visit Fee"}</small>
               <strong>
                 {money(Number(options.data?.feeMinor) || 0, lang)}
               </strong>
             </div>
             <div data-refund-available>
-              <small>{ar ? "المتاح للاسترداد" : "Available to refund"}</small>
+              <small>{ar ? "المتاح للاسترداد" : "Available to Refund"}</small>
               <strong>{money(amount, lang)}</strong>
             </div>
           </div>
@@ -232,7 +232,7 @@ function VisitRefundRequest({
       </State>
       {unresolved && (
         <p className="callout" role="status">
-          {ar ? "مبلغ الطلب السابق: " : "Original requested amount: "}
+          {ar ? "مبلغ الطلب السابق: " : "Original Requested Amount: "}
           {money(Number(attempt?.body.amountMinor) || 0, lang)}
         </p>
       )}
@@ -245,7 +245,7 @@ function VisitRefundRequest({
           </p>
           {ready && amount > 0 && (
             <button type="button" onClick={startAnother}>
-              {ar ? "طلب استرداد آخر" : "New refund request"}
+              {ar ? "طلب استرداد آخر" : "New Refund Request"}
             </button>
           )}
         </>
@@ -256,7 +256,7 @@ function VisitRefundRequest({
           section="refundRequest"
           initial={{ kind }}
           path={base + "/refund-requests"}
-          label={ar ? "تقديم طلب استرداد" : "Submit refund request"}
+          label={ar ? "تقديم طلب استرداد" : "Submit Refund Request"}
           recoveryReview={{
             scope: [patientId, visitId].join("|"),
             read: async (id) =>
@@ -284,13 +284,13 @@ function VisitRefundRequest({
         >
           <Field
             name="kind"
-            label={ar ? "نوع الاسترداد" : "Refund type"}
+            label={ar ? "نوع الاسترداد" : "Refund Type"}
             defaultValue={kind}
             options={[
-              { value: "full", label: ar ? "استرداد كلي" : "Full refund" },
+              { value: "full", label: ar ? "استرداد كلي" : "Full Refund" },
               {
                 value: "partial",
-                label: ar ? "استرداد جزئي" : "Partial refund",
+                label: ar ? "استرداد جزئي" : "Partial Refund",
               },
             ]}
             onValue={setKind}
@@ -299,7 +299,7 @@ function VisitRefundRequest({
           {kind === "partial" && (
             <Field
               name="amount"
-              label={ar ? "مبلغ الاسترداد بالجنيه" : "Refund amount (EGP)"}
+              label={ar ? "مبلغ الاسترداد بالجنيه" : "Refund Amount (EGP)"}
               type="number"
               min={0.01}
               max={ready ? amount / 100 : undefined}
@@ -322,7 +322,7 @@ function VisitRefundRequest({
             </p>
           )}
           <button type="button" disabled>
-            {ar ? "تقديم طلب استرداد" : "Submit refund request"}
+            {ar ? "تقديم طلب استرداد" : "Submit Refund Request"}
           </button>
         </>
       )}
@@ -332,11 +332,11 @@ function VisitRefundRequest({
             {money(Number(group.amountMinor), lang)} ·{" "}
             {(
               {
-                requested: ar ? "بانتظار المراجعة" : "Awaiting review",
+                requested: ar ? "بانتظار المراجعة" : "Awaiting Review",
                 approved: ar ? "تمت الموافقة" : "Approved",
                 executed: ar ? "تم الاسترداد" : "Refunded",
                 rejected: ar ? "مرفوض" : "Rejected",
-                mixed: ar ? "قيد المعالجة" : "In progress",
+                mixed: ar ? "قيد المعالجة" : "In Progress",
               } as Record<string, string>
             )[group.status] || group.status}
           </p>

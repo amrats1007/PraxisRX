@@ -12,7 +12,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
   const fields = [
     {
       key: "file",
-      label: ar ? "رقم الملف" : "File number",
+      label: ar ? "رقم الملف" : "File Number",
       value: (p: Row) => receptionPatientReference(p),
     },
     ...(patients.some((p) => p.nationalId)
@@ -31,7 +31,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
     },
     {
       key: "dob",
-      label: ar ? "تاريخ الميلاد" : "Birth date",
+      label: ar ? "تاريخ الميلاد" : "Date of Birth",
       value: (p: Row) => patientBirthDate(p, lang),
     },
     {
@@ -59,13 +59,13 @@ export function MergeComparison({ preview }: { preview: Row }) {
       ? [
           {
             key: "identityReason",
-            label: ar ? "ملاحظات الهوية" : "Identity notes",
+            label: ar ? "ملاحظات الهوية" : "Identity Notes",
             value: (p: Row) => p.identityReason,
           },
         ]
       : []),
   ];
-  const title = ar ? "مقارنة بيانات المريض" : "Patient details comparison";
+  const title = ar ? "مقارنة بيانات المريض" : "Patient Details Comparison";
   return (
     <section
       className="merge-comparison merge-card"
@@ -82,8 +82,8 @@ export function MergeComparison({ preview }: { preview: Row }) {
           <thead>
             <tr>
               <th scope="col">{ar ? "البيان" : "Detail"}</th>
-              <th scope="col">{ar ? "الملف المصدر" : "Source file"}</th>
-              <th scope="col">{ar ? "الملف المرجعي" : "Reference file"}</th>
+              <th scope="col">{ar ? "الملف المصدر" : "Source File"}</th>
+              <th scope="col">{ar ? "الملف المرجعي" : "Reference File"}</th>
             </tr>
           </thead>
           <tbody>

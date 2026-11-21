@@ -60,24 +60,24 @@ export function ReceptionTableScroll({
       className="reception-table-navigation"
       data-placement={navigationTarget === undefined ? "footer" : "header"}
       role="group"
-      aria-label={ar ? "تمرير أعمدة الجدول" : "Scroll table columns"}
+      aria-label={ar ? "تمرير أعمدة الجدول" : "Scroll Table Columns"}
     >
       <button
         type="button"
         aria-controls={id}
         disabled={!edges.left}
-        aria-label={ar ? "عرض الأعمدة جهة اليسار" : "Show columns to the left"}
+        aria-label={ar ? "عرض الأعمدة جهة اليسار" : "Show Columns to the Left"}
         onClick={() => move(-1)}
       >
         <ChevronLeft size={16} aria-hidden="true" />
         <span>{ar ? "يسار" : "Left"}</span>
       </button>
-      <span dir="auto">{ar ? "بقية أعمدة الجدول" : "More table columns"}</span>
+      <span dir="auto">{ar ? "بقية أعمدة الجدول" : "More Table Columns"}</span>
       <button
         type="button"
         aria-controls={id}
         disabled={!edges.right}
-        aria-label={ar ? "عرض الأعمدة جهة اليمين" : "Show columns to the right"}
+        aria-label={ar ? "عرض الأعمدة جهة اليمين" : "Show Columns to the Right"}
         onClick={() => move(1)}
       >
         <span>{ar ? "يمين" : "Right"}</span>

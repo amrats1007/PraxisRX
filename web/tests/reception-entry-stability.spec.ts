@@ -109,7 +109,7 @@ for (const [lang, theme] of [
         .locator(".reception-app-cards")
         .getByRole("button", {
           name:
-            lang === "ar" ? "مكتب حجز وتسجيل" : "Booking and registration desk",
+            lang === "ar" ? "مكتب حجز وتسجيل" : "Booking and Registration Desk",
           exact: true,
         })
         .click();
@@ -165,6 +165,56 @@ for (const [lang, theme] of [
   }
 }
 
+test("booking list reads start alongside the waiting list while preferences load", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  // Before the first day snapshot the booking day comes from the device
+  // clock; keep it on the fixture's server day so one booking read suffices.
+  await page.clock.setFixedTime(new Date("2026-10-13T09:00:00Z"));
+  await receptionFixture(page, {
+    permissions: ["queue.read", "appointments.manage"],
+    path: "/staff/dashboard",
+  });
+  let releasePreferences!: () => void;
+  const preferencesReady = new Promise<void>((resolve) => {
+    releasePreferences = resolve;
+  });
+  await page.route("**/api/v1/staff/reception/preferences", async (route) => {
+    await preferencesReady;
+    await route.fallback();
+  });
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/staff/reception/day") reads.push("queue");
+    else if (url.pathname === "/api/v1/staff/appointments")
+      reads.push(
+        url.searchParams.get("countsOnly") === "true"
+          ? "booking-counts"
+          : "booking-list",
+      );
+  });
+  await page
+    .locator(".reception-app-cards")
+    .getByRole("button", { name: "Booking and Registration Desk", exact: true })
+    .click();
+  // The saved arrangement is still loading; neither list may wait for it.
+  await expect
+    .poll(() => [...new Set(reads)].sort())
+    .toEqual(["booking-counts", "booking-list", "queue"]);
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(0);
+  releasePreferences();
+  await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
+  await expect(page.locator(".reception-booking-statuses")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  // Revealing the desk must reuse the reads already in flight.
+  expect(reads.filter((read) => read === "booking-list")).toHaveLength(1);
+  expect(reads.filter((read) => read === "booking-counts")).toHaveLength(1);
+});
+
 test("a preference read failure still opens the desk with usable default filters", async ({
   page,
 }) => {
@@ -186,7 +236,7 @@ test("a preference read failure still opens the desk with usable default filters
   );
   await page
     .locator(".reception-app-cards")
-    .getByRole("button", { name: "Booking and registration desk", exact: true })
+    .getByRole("button", { name: "Booking and Registration Desk", exact: true })
     .click();
   await expect(page.locator(".reception-panel:visible")).toHaveCount(2);
   await page.locator('.reception-queue-counts [data-status="in_room"]').click();

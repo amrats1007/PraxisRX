@@ -38,7 +38,7 @@ const fields = [
   {
     key: "chiefComplaint",
     nameAr: "الشكوى الرئيسية",
-    nameEn: "Chief complaint",
+    nameEn: "Chief Complaint",
     required: true,
   },
   {
@@ -74,7 +74,7 @@ const masters = {
     {
       id: "exam",
       nameAr: "نتيجة الفحص",
-      nameEn: "Examination finding",
+      nameEn: "Examination Finding",
       type: "textarea",
       enabled: true,
     },
@@ -90,21 +90,21 @@ const masters = {
     {
       id: "chronicConditionHistory",
       nameAr: "الأمراض المزمنة",
-      nameEn: "Chronic conditions",
+      nameEn: "Chronic Conditions",
       type: "chronic_conditions",
       enabled: true,
     },
     {
       id: "birthHistory",
       nameAr: "تاريخ الولادة",
-      nameEn: "Birth history",
+      nameEn: "Birth History",
       type: "textarea",
       enabled: true,
     },
     {
       id: "medicalHistory",
       nameAr: "التاريخ المرضي",
-      nameEn: "Medical history",
+      nameEn: "Medical History",
       type: "textarea",
       enabled: true,
     },

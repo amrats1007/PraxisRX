@@ -94,7 +94,7 @@ export function ReportBars({
 }
 
 export function ReportDailyChart({ rows, ar }: { rows: Row[]; ar: boolean }) {
-  const title = ar ? "حركة الزيارات اليومية" : "Daily visit activity";
+  const title = ar ? "حركة الزيارات اليومية" : "Daily Visit Activity";
   const id = useId().replace(/:/g, "");
   if (!rows.length)
     return (

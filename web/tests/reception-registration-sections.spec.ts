@@ -56,7 +56,7 @@ async function fixture(page: Page, lang: "ar" | "en", combined = false) {
     await search.getByRole("combobox").fill("No match for sections patient");
     await search
       .getByRole("option", {
-        name: ar ? "تسجيل مريض جديد" : "Register new patient",
+        name: ar ? "تسجيل مريض جديد" : "Register New Patient",
         exact: true,
       })
       .click();
@@ -64,7 +64,7 @@ async function fixture(page: Page, lang: "ar" | "en", combined = false) {
     await page
       .locator(".reception-heading-actions")
       .getByRole("button", {
-        name: ar ? "مريض جديد" : "New patient",
+        name: ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();
@@ -73,10 +73,10 @@ async function fixture(page: Page, lang: "ar" | "en", combined = false) {
       name: combined
         ? ar
           ? "حجز وتسجيل"
-          : "Booking and registration"
+          : "Booking and Registration"
         : ar
           ? "تسجيل مريض"
-          : "Register patient",
+          : "Register Patient",
       exact: true,
     }),
     contacts = dialog.locator(".registration-contact-details");
@@ -113,7 +113,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(f.contacts.locator("input")).toHaveCount(4);
     await f.contacts
       .getByRole("button", {
-        name: f.ar ? "حذف جهة اتصال 1" : "Remove contact person 1",
+        name: f.ar ? "حذف جهة اتصال 1" : "Remove Contact Person 1",
         exact: true,
       })
       .click();
@@ -143,7 +143,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".reception-heading-actions")
       .getByRole("button", {
-        name: f.ar ? "مريض جديد" : "New patient",
+        name: f.ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();

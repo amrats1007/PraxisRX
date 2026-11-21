@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, Search } from "lucide-react";
+import { CalendarDays, Plus } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { ActionButton } from "./action-button";
 import { toggleStateText } from "./toggle-state-text";
 import { ToggleState } from "./toggle-state";
 import {
   AdministrationEditorLayout,
+  AdministrationSelectionPrompt,
   AdministrationStatus,
+  AdministrationToolbar,
 } from "./administration-design";
 import {
   useApplicationMutation,
@@ -15,10 +17,12 @@ import {
 import { DataLockControl, useDataLock } from "./data-lock";
 import { fieldPlaceholder } from "./field-placeholder";
 import { FormActionControls } from "./form-action-controls";
+import { useListPage } from "./list-page";
 import Modal from "./modal";
 import { useOperationFeedback } from "./operation-feedback";
+import { ReceptionPagination } from "./reception-pagination";
 import { RequiredMark } from "./required-mark";
-import { Card, useApp } from "./ui";
+import { Card, Rows, useApp } from "./ui";
 import {
   scheduleWithoutVisitType,
   scheduleWithVisitType,
@@ -52,9 +56,7 @@ export function VisitTypeSettings({
     version: incomingVersion,
   });
   const types: Row[] = snapshot.value.visitTypes || [];
-  const [selectedId, setSelectedId] = useState<string | null>(
-    types[0]?.id || null,
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<VisitTypeDraft | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -86,7 +88,7 @@ export function VisitTypeSettings({
   const name = (type: Row) =>
     type[ar ? "nameAr" : "nameEn"] ||
     type[ar ? "nameEn" : "nameAr"] ||
-    (ar ? "نوع زيارة جديد" : "New visit type");
+    (ar ? "نوع زيارة جديد" : "New Visit Type");
   const query = search.trim().toLocaleLowerCase();
   const visible = types.filter(
     (type) =>
@@ -98,6 +100,8 @@ export function VisitTypeSettings({
         )) &&
       (filter === "all" || (type.enabled !== false) === (filter === "enabled")),
   );
+  const pagination = useListPage(visible, JSON.stringify([query, filter]));
+  const selectionDisabled = editing || busy || !!deleteTarget;
 
   useEffect(() => {
     if (
@@ -111,7 +115,7 @@ export function VisitTypeSettings({
       setSelectedId((id) =>
         (incoming.visitTypes || []).some((type: Row) => type.id === id)
           ? id
-          : incoming.visitTypes?.[0]?.id || null,
+          : null,
       );
     }
   }, [incoming, incomingVersion, snapshot.version, draft, busy, deleteTarget]);
@@ -225,7 +229,7 @@ export function VisitTypeSettings({
   }
 
   return (
-    <Card className="visit-type-settings">
+    <div className="visit-type-settings">
       {(stale || readError) && (
         <div className="callout" role="alert">
           <p>
@@ -250,7 +254,7 @@ export function VisitTypeSettings({
                     (type: Row) => type.id === selectedId,
                   )
                     ? selectedId
-                    : incoming.visitTypes?.[0]?.id || null,
+                    : null,
                 );
               } else reload?.();
             }}
@@ -258,7 +262,7 @@ export function VisitTypeSettings({
             {stale && !readError
               ? ar
                 ? "تحميل النسخة الأحدث وإلغاء التعديل"
-                : "Load latest and discard edit"
+                : "Load Latest and Discard Edits"
               : ar
                 ? "إعادة المحاولة"
                 : "Retry"}
@@ -271,44 +275,45 @@ export function VisitTypeSettings({
         </p>
       )}
       <AdministrationEditorLayout
-        className="visit-type-builder"
+        compact
         navigation={
           <Card className="visit-type-sidebar">
-            <div className="visit-type-tools">
-              <label className="visit-type-search">
-                <Search size={18} aria-hidden="true" />
+            <AdministrationToolbar>
+              <label className="field">
+                <span>{ar ? "بحث أنواع الزيارات" : "Find Visit Types"}</span>
                 <input
                   type="search"
                   aria-label={
-                    ar ? "البحث في أنواع الزيارات" : "Search visit types"
+                    ar ? "البحث في أنواع الزيارات" : "Search Visit Types"
                   }
                   placeholder={
                     ar ? "ابحث عن نوع زيارة…" : "Search visit types…"
                   }
                   value={search}
-                  disabled={editing || busy || !!deleteTarget}
+                  disabled={selectionDisabled}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
-              <label className="visit-type-filter field">
+              <label className="field">
+                <span>{ar ? "الحالة" : "Status"}</span>
                 <select
-                  aria-label={ar ? "عرض الأنواع" : "Show types"}
+                  aria-label={ar ? "عرض الأنواع" : "Show Types"}
                   value={filter}
-                  disabled={editing || busy || !!deleteTarget}
+                  disabled={selectionDisabled}
                   onChange={(event) => setFilter(event.target.value)}
                 >
-                  <option value="all">{ar ? "كل الأنواع" : "All types"}</option>
+                  <option value="all">{ar ? "كل الأنواع" : "All Types"}</option>
                   <option value="enabled">{ar ? "الفعّالة" : "Enabled"}</option>
                   <option value="disabled">
                     {ar ? "غير الفعّالة" : "Disabled"}
                   </option>
                 </select>
               </label>
-            </div>
+            </AdministrationToolbar>
             <button
               className="visit-type-add"
               type="button"
-              disabled={!canAdd || blocked || editing || !!deleteTarget}
+              disabled={!canAdd || blocked || selectionDisabled}
               onClick={() => {
                 returnSelection.current = selectedId;
                 setDraft(visitTypeDraft());
@@ -317,52 +322,53 @@ export function VisitTypeSettings({
               }}
             >
               <Plus size={18} aria-hidden="true" />
-              {ar ? "إضافة نوع زيارة" : "Add visit type"}
+              {ar ? "إضافة نوع زيارة" : "Add Visit Type"}
             </button>
-            <nav
-              className="visit-type-list"
-              aria-label={ar ? "أنواع الزيارات" : "Visit types"}
-            >
-              {visible.map((type) => (
-                <button
-                  className="visit-type-select"
-                  type="button"
-                  key={type.id}
-                  aria-pressed={selectedId === type.id}
-                  disabled={busy || editing || !!deleteTarget}
-                  aria-label={name(type)}
-                  onClick={() => {
-                    setSelectedId(type.id);
-                    setError("");
-                  }}
-                >
-                  <span className="visit-type-list-title">
-                    <strong dir="auto">{name(type)}</strong>
+            <Rows
+              rows={pagination.rows}
+              columns={[
+                {
+                  key: "name",
+                  title: ar ? "نوع الزيارة" : "Visit Type",
+                  render: (type) => <strong dir="auto">{name(type)}</strong>,
+                },
+                {
+                  key: "enabled",
+                  title: ar ? "الحالة" : "Status",
+                  render: (type) => (
                     <AdministrationStatus
                       tone={type.enabled !== false ? "success" : "neutral"}
                     >
                       {toggleStateText(ar, type.enabled !== false)}
                     </AdministrationStatus>
-                  </span>
-                </button>
-              ))}
-              {!visible.length && (
-                <p className="empty" data-empty-state="true">
-                  {types.length
-                    ? ar
-                      ? "لا توجد أنواع مطابقة للبحث."
-                      : "No matching visit types."
-                    : ar
-                      ? "أضف أول نوع زيارة لتحديد مدته وأسعاره."
-                      : "Add your first visit type to set its duration and fees."}
-                </p>
-              )}
-            </nav>
+                  ),
+                },
+              ]}
+              emptyContext={types.length ? "visitTypeSearch" : "visitTypes"}
+              rowLabel={name}
+              rowSelectClassName="visit-type-select"
+              scrollLabel={ar ? "أنواع الزيارات" : "Visit Types"}
+              selectedId={selectedId ?? ""}
+              selectionDisabled={selectionDisabled}
+              onSelect={(type) => {
+                setSelectedId(type.id);
+                setError("");
+              }}
+            />
+            {pagination.paginated && (
+              <ReceptionPagination
+                {...pagination}
+                loading={selectionDisabled}
+              />
+            )}
           </Card>
         }
       >
-        {current ? (
-          <Card className="visit-type-details">
+        <Card
+          className="visit-type-details"
+          title={ar ? "تفاصيل نوع الزيارة" : "Visit Type Details"}
+        >
+          {current ? (
             <form onSubmit={save}>
               <fieldset
                 className="visit-type-fields"
@@ -373,29 +379,29 @@ export function VisitTypeSettings({
                     "nameAr",
                     ar
                       ? "اسم نوع الزيارة بالعربية"
-                      : "Visit type name in Arabic",
+                      : "Visit Type Name in Arabic",
                   )}
                   {field(
                     "nameEn",
                     ar
                       ? "اسم نوع الزيارة بالإنجليزية"
-                      : "Visit type name in English",
+                      : "Visit Type Name in English",
                   )}
                   {field(
                     "durationMinutes",
                     ar
                       ? "مدة الزيارة العادية والعاجلة (بالدقائق)"
-                      : "Normal and urgent visit duration (minutes)",
+                      : "Normal and Urgent Visit Duration (Minutes)",
                   )}
                   {field(
                     "price",
-                    ar ? "أجر الزيارة (بالجنيه)" : "Visit fee (EGP)",
+                    ar ? "أجر الزيارة (بالجنيه)" : "Visit Fee (EGP)",
                   )}
                   {field(
                     "urgentPrice",
                     ar
                       ? "أجر الزيارة العاجلة (بالجنيه)"
-                      : "Urgent visit fee (EGP)",
+                      : "Urgent Visit Fee (EGP)",
                   )}
                 </div>
                 <div className="visit-type-toggles">
@@ -431,7 +437,7 @@ export function VisitTypeSettings({
                     />
                     {ar
                       ? "متاح لمتابعة الطبيب"
-                      : "Available for doctor follow-up"}
+                      : "Available for Doctor Follow-Up"}
                   </label>
                 </div>
               </fieldset>
@@ -493,24 +499,24 @@ export function VisitTypeSettings({
                 )}
               </div>
             </form>
-          </Card>
-        ) : (
-          <div
-            className="empty visit-type-no-selection"
-            data-empty-state="true"
-          >
-            {ar
-              ? "اختر نوع زيارة لعرض بياناته أو أضف نوعاً جديداً."
-              : "Select a visit type to view its details, or add a new one."}
-          </div>
-        )}
+          ) : (
+            <AdministrationSelectionPrompt
+              icon={CalendarDays}
+              title={ar ? "اختر نوع زيارة" : "Select a Visit Type"}
+            >
+              {ar
+                ? "اختر نوعًا من القائمة لعرض مدته وأسعاره وإعداداته."
+                : "Choose a visit type from the list to view its duration, fees, and settings."}
+            </AdministrationSelectionPrompt>
+          )}
+        </Card>
       </AdministrationEditorLayout>
       <div className="visit-type-setting-controls">
         <FormActionControls editing={editing} saved={snapshot.version > 0} />
       </div>
       {deleteTarget && (
         <Modal
-          title={ar ? "حذف نوع الزيارة" : "Delete visit type"}
+          title={ar ? "حذف نوع الزيارة" : "Delete Visit Type"}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!busy) setDeleteTarget(null);
@@ -549,6 +555,6 @@ export function VisitTypeSettings({
           </p>
         </Modal>
       )}
-    </Card>
+    </div>
   );
 }

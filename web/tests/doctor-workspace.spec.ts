@@ -22,7 +22,7 @@ test("doctor workspace requests operational dashboard without lifetime aggregate
 
 function doctorHome(page: Page, lang: "ar" | "en" = "en") {
   return page.locator("header.system-header").getByRole("button", {
-    name: lang === "ar" ? "مساحة الطبيب" : "Doctor workspace",
+    name: lang === "ar" ? "مساحة الطبيب" : "Doctor Workspace",
     exact: true,
   });
 }
@@ -75,7 +75,7 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(
         page.getByRole("button", {
-          name: lang === "ar" ? "إضافة مريض" : "Add patient",
+          name: lang === "ar" ? "إضافة مريض" : "Add Patient",
           exact: true,
         }),
       ).toHaveCount(0);
@@ -130,7 +130,7 @@ test("doctor patients keeps creation and editing behind their existing grants", 
     .getByRole("button", { name: "Patients", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Add patient", exact: true }),
+    page.getByRole("button", { name: "Add Patient", exact: true }),
   ).toBeVisible();
   const request = page.waitForRequest((request) => {
     const url = new URL(request.url());
@@ -361,7 +361,7 @@ async function doctor(
   await page.goto("/staff/dashboard");
   await expect(
     page.getByRole("navigation", {
-      name: lang === "ar" ? "تطبيقات الطبيب" : "Doctor applications",
+      name: lang === "ar" ? "تطبيقات الطبيب" : "Doctor Applications",
     }),
   ).toBeVisible();
   return { writes, child, reads, bookingQueries, queueQueries };
@@ -447,7 +447,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(waitingPanel.locator("thead th")).toHaveText(
       lang === "ar"
         ? ["#", "اسم المريض", "السن", "نوع الزيارة", "منذ"]
-        : ["#", "Patient name", "Age", "Visit type", "Waiting"],
+        : ["#", "Patient Name", "Age", "Visit Type", "Waiting"],
     );
     await expect(
       waitingPanel.locator("tbody tr").first().locator("td").first(),
@@ -494,7 +494,11 @@ for (const lang of ["ar", "en"] as const) {
     expect(Math.abs(wb.width - bb.width)).toBeLessThan(2);
     await expect(room.locator("button")).toHaveCount(0);
     await expect(waitingPanel.locator("button")).toHaveCount(0);
-    await expect(bookings.locator("button")).toHaveCount(0);
+    // The only booking-list control is its day calendar.
+    await expect(bookings.locator("button")).toHaveCount(1);
+    await expect(
+      bookings.locator(".numeric-date-control > button"),
+    ).toHaveCount(1);
     await page.screenshot({
       path: test.info().outputPath(`doctor-home-lists-${lang}-desktop.png`),
       fullPage: true,
@@ -512,6 +516,137 @@ for (const lang of ["ar", "en"] as const) {
       path: test.info().outputPath(`doctor-home-lists-${lang}-phone.png`),
       fullPage: true,
     });
+    expect(f.writes).toHaveLength(0);
+  });
+  // The doctor workspace never loads reception.css, so the pager must carry
+  // its own compact reception styling.
+  test(`doctor home ${lang} pagers use the compact reception pager`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    const waiting = Array.from({ length: 12 }, (_, i) => ({
+      id: `waiting-${i}`,
+      patientId: `child-${i}`,
+      patientName: `Waiting child ${i + 1}`,
+      status: "waiting",
+      lifecycle: "open",
+      queueOrder: i + 1,
+      visitType: "exam",
+      patientDob: "2020-05-17",
+      arrivedAt: "2026-10-23T10:00:00Z",
+    }));
+    const booked = waiting.map((row, i) => ({
+      ...row,
+      id: `booking-${i}`,
+      patientName: `Booked child ${i + 1}`,
+      status: "scheduled",
+      bookingOrder: i + 1,
+      bookingDay: "2026-10-23",
+      arrivedAt: null,
+    }));
+    await doctor(page, {
+      lang,
+      bookings: booked,
+      bookingCount: 12,
+      dashboard: {
+        day: "2026-10-23",
+        serverNow: "2026-10-23T10:30:00Z",
+        nextDayAt: "2026-10-24T09:00:00Z",
+        counts: { waiting: 12, inRoom: 0, appointmentsToday: 12 },
+        queue: waiting,
+        rooms: [],
+      },
+    });
+    for (const panel of [".doctor-home-waiting", ".doctor-home-bookings"]) {
+      const pager = page.locator(`${panel} .reception-pagination`);
+      await expect(pager).toBeVisible();
+      const style = await pager.evaluate((nav) => {
+        const button = nav.querySelector("button")!.getBoundingClientRect();
+        const css = getComputedStyle(nav);
+        return {
+          width: button.width,
+          height: button.height,
+          gap: css.columnGap,
+          border: css.borderTopWidth,
+        };
+      });
+      expect(style).toEqual({
+        width: 28,
+        height: 28,
+        gap: "6px",
+        border: "1px",
+      });
+    }
+  });
+  test(`doctor home ${lang} booking list shows phones and browses another day`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await doctor(page, {
+      lang,
+      bookings: [
+        {
+          id: "booking-1",
+          patientId: "child-1",
+          patientName: "Booked child",
+          phone: "01012345678",
+          status: "scheduled",
+          bookingOrder: 1,
+          bookingDay: "2026-10-23",
+          visitType: "exam",
+          dob: "2020-05-17",
+        },
+      ],
+      dashboard: {
+        day: "2026-10-23",
+        serverNow: "2026-10-23T10:30:00Z",
+        nextDayAt: "2026-10-24T09:00:00Z",
+        counts: { waiting: 0, inRoom: 0, appointmentsToday: 1 },
+        queue: [],
+        rooms: [],
+      },
+    });
+    const bookings = page.locator(".doctor-home-bookings");
+    await expect(bookings.locator("thead th").last()).toHaveText(
+      ar ? "الهاتف" : "Phone",
+    );
+    await expect(
+      bookings.locator("tbody .reception-home-phone-column"),
+    ).toHaveText("01012345678");
+    await expect(bookings.locator("thead")).not.toContainText(
+      ar ? "الموعد" : "Appointment",
+    );
+    const date = bookings.getByLabel(ar ? "تاريخ الحجز" : "Booking Date", {
+      exact: true,
+    });
+    // The visible field uses the clinic's localized numeric date format.
+    const shown = (iso: string) =>
+      ar ? iso.replaceAll("-", "/") : iso.split("-").reverse().join("/");
+    await expect(date).toHaveValue(shown("2026-10-23"));
+    const calendar = bookings.locator(".numeric-date-control > button");
+    await expect(calendar).toBeVisible();
+    // The list icon stays at the header end and the date sits in its centre.
+    await expect(bookings.locator("header > svg")).toBeVisible();
+    const offCentre = await bookings.locator("header").evaluate((header) => {
+      const box = header.getBoundingClientRect();
+      const control = header
+        .querySelector(".numeric-date-control")!
+        .getBoundingClientRect();
+      return Math.abs(
+        (control.left + control.right) / 2 - (box.left + box.right) / 2,
+      );
+    });
+    expect(offCentre).toBeLessThanOrEqual(1);
+    expect((await calendar.boundingBox())!.height).toBeLessThanOrEqual(32);
+    await date.fill(shown("2026-10-27"));
+    const queried = (key: string, value: string) =>
+      f.bookingQueries.some((query) => {
+        const params = new URLSearchParams(query);
+        return params.get("day") === "2026-10-27" && params.get(key) === value;
+      });
+    await expect.poll(() => queried("status", "scheduled")).toBe(true);
+    await expect.poll(() => queried("countsOnly", "true")).toBe(true);
+    await expect(date).toHaveValue(shown("2026-10-27"));
     expect(f.writes).toHaveLength(0);
   });
 }
@@ -610,11 +745,11 @@ for (const lang of ["ar", "en"] as const) {
       page.locator(".sidebar, .mobile-overlay, .menu-button"),
     ).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      lang === "ar" ? "مساحة الطبيب" : "Doctor workspace",
+      lang === "ar" ? "مساحة الطبيب" : "Doctor Workspace",
     );
     await nav
       .getByRole("button", {
-        name: lang === "ar" ? "الكشف على المرضى" : "Clinical workspace",
+        name: lang === "ar" ? "الكشف على المرضى" : "Clinical Workspace",
         exact: true,
       })
       .click();
@@ -624,7 +759,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "فتح مساحة الإدارة" : "Open administration workspace",
+          lang === "ar" ? "فتح مساحة الإدارة" : "Open Administration Workspace",
         exact: true,
       })
       .click();
@@ -632,7 +767,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "العودة إلى مساحة عملي" : "Return to my workspace",
+          lang === "ar" ? "العودة إلى مساحة عملي" : "Return to My Workspace",
         exact: true,
       })
       .click();
@@ -679,14 +814,14 @@ for (const lang of ["ar", "en"] as const) {
       page
         .locator(".doctor-app-cards")
         .getByRole("button", {
-          name: lang === "ar" ? "ملفات المرضى" : "Patient files",
+          name: lang === "ar" ? "ملفات المرضى" : "Patient Files",
           exact: true,
         })
         .click();
     await openFile();
     await expect(page).toHaveURL(/\/staff\/patient-file$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      lang === "ar" ? "ملفات المرضى" : "Patient files",
+      lang === "ar" ? "ملفات المرضى" : "Patient Files",
     );
     await page.screenshot({
       path: test.info().outputPath(`patient-file-${lang}.png`),
@@ -695,7 +830,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".doctor-app-cards, .sidebar")).toHaveCount(0);
     await page
       .getByRole("combobox", {
-        name: lang === "ar" ? "ابحث عن المريض أولًا" : "Find the patient first",
+        name: lang === "ar" ? "ابحث عن المريض أولًا" : "Find the Patient First",
       })
       .fill(child.name);
     await page.getByRole("option").filter({ hasText: child.name }).click();
@@ -710,7 +845,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await page
       .getByRole("tab", {
-        name: lang === "ar" ? "تفاصيل الزيارات" : "Visit details",
+        name: lang === "ar" ? "تفاصيل الزيارات" : "Visit Details",
         exact: true,
       })
       .click();
@@ -737,18 +872,18 @@ test("doctor patient files expose only granted sections", async ({ page }) => {
   await page
     .locator(".doctor-app-cards")
     .getByRole("button", {
-      name: "Patient files",
+      name: "Patient Files",
       exact: true,
     })
     .click();
   await page
     .getByRole("combobox", {
-      name: "Find the patient first",
+      name: "Find the Patient First",
     })
     .fill(child.name);
   await page.getByRole("option").filter({ hasText: child.name }).click();
-  await expect(page.getByRole("tab")).toHaveText(["Patient details"]);
-  await page.getByRole("tab", { name: "Patient details", exact: true }).click();
+  await expect(page.getByRole("tab")).toHaveText(["Patient Details"]);
+  await page.getByRole("tab", { name: "Patient Details", exact: true }).click();
   await expect(page.getByRole("tabpanel")).toContainText(child.phone);
   expect(
     reads.some((path) =>
@@ -769,7 +904,7 @@ test("write-only doctor cannot open patient files without a file grant", async (
   await expect(page.locator(".doctor-app-cards button")).toHaveCount(1);
   await expect(
     page.locator(".doctor-app-cards").getByRole("button", {
-      name: "Patient files",
+      name: "Patient Files",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -874,13 +1009,13 @@ test("a doctor can reselect a room patient and retain an unsaved examination aft
   await doctor(page, { visit: designVisit });
   const nav = page.locator(".doctor-app-cards");
   await nav
-    .getByRole("button", { name: "Clinical workspace", exact: true })
+    .getByRole("button", { name: "Clinical Workspace", exact: true })
     .click();
   await page
     .locator('.clinical-room-list [data-visit-id="design-visit"]')
     .click();
   await page
-    .getByRole("button", { name: "Medical examination", exact: true })
+    .getByRole("button", { name: "Medical Examination", exact: true })
     .click();
   const history = page.getByRole("textbox", {
     name: "General condition",
@@ -892,13 +1027,13 @@ test("a doctor can reselect a room patient and retain an unsaved examination aft
     .locator("header.system-header .system-header-workspace-home")
     .click();
   await nav
-    .getByRole("button", { name: "Clinical workspace", exact: true })
+    .getByRole("button", { name: "Clinical Workspace", exact: true })
     .click();
   await page
     .locator('.clinical-room-list [data-visit-id="design-visit"]')
     .click();
   await page
-    .getByRole("button", { name: "Medical examination", exact: true })
+    .getByRole("button", { name: "Medical Examination", exact: true })
     .click();
   await expect(history).toHaveValue("Unsaved note retained");
 });
@@ -923,7 +1058,7 @@ test("removed doctor messages deep link returns home without chat requests", asy
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(
     page.getByRole("heading", {
-      name: "Doctor workspace",
+      name: "Doctor Workspace",
       exact: true,
     }),
   ).toBeVisible();
@@ -1021,7 +1156,7 @@ for (const lang of ["ar", "en"] as const) {
     ).not.toContainText(roomVisits[1].chiefComplaint);
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "الكشف على المرضى" : "Clinical workspace",
+        name: lang === "ar" ? "الكشف على المرضى" : "Clinical Workspace",
         exact: true,
       })
       .click();
@@ -1111,7 +1246,7 @@ for (const lang of ["ar", "en"] as const) {
       },
     });
     const metric = page.locator(".staff-home-stats > div").filter({
-      hasText: lang === "ar" ? "بالغرفة" : "Patients in the room",
+      hasText: lang === "ar" ? "بالغرفة" : "Patients in the Room",
     });
     await expect(metric).toBeVisible();
     await expect(metric.locator("strong")).toHaveText("7");
@@ -1125,7 +1260,7 @@ for (const lang of ["ar", "en"] as const) {
 async function openDesignExamination(page: Page, lang: "ar" | "en") {
   await page
     .getByRole("button", {
-      name: lang === "ar" ? "الكشف على المرضى" : "Clinical workspace",
+      name: lang === "ar" ? "الكشف على المرضى" : "Clinical Workspace",
       exact: true,
     })
     .click();
@@ -1134,7 +1269,7 @@ async function openDesignExamination(page: Page, lang: "ar" | "en") {
     .click();
   await page
     .getByRole("button", {
-      name: lang === "ar" ? "الفحص الطبى" : "Medical examination",
+      name: lang === "ar" ? "الفحص الطبى" : "Medical Examination",
       exact: true,
     })
     .click();

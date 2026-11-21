@@ -9,6 +9,10 @@ import {
   VaccinationFields,
 } from "./vaccination-documentation";
 import { configuredVaccinationFields } from "./vaccination-model";
+import {
+  activeExaminationFields,
+  visibleExaminationFields,
+} from "./examination-values";
 import { requestBookingDay } from "./reception-model";
 import { PatientRecordBody } from "./patient-record-card";
 type VaccinationMode = "history" | "recommendation";
@@ -119,7 +123,7 @@ export function VaccinationEncounter({
               aria-label={
                 ar
                   ? "التطعيمات المسجلة لهذه الزيارة"
-                  : "Vaccinations recorded for this visit"
+                  : "Vaccinations Recorded for This Visit"
               }
             >
               {histories.map((record) => (
@@ -130,11 +134,11 @@ export function VaccinationEncounter({
                   onClick={() => setSelected(record.id)}
                 >
                   {parse(record.body)?.vaccineName ||
-                    (ar ? "تطعيم مسجل" : "Recorded vaccination")}
+                    (ar ? "تطعيم مسجل" : "Recorded Vaccination")}
                 </button>
               ))}
               <button type="button" onClick={() => setSelected(null)}>
-                {ar ? "تسجيل تطعيم آخر" : "Record another vaccination"}
+                {ar ? "تسجيل تطعيم آخر" : "Record Another Vaccination"}
               </button>
             </div>
           )}
@@ -153,7 +157,7 @@ export function VaccinationEncounter({
               <h3>
                 {ar
                   ? "سجلات تطعيمات سابقة محفوظة"
-                  : "Saved historical vaccinations"}
+                  : "Saved Historical Vaccinations"}
               </h3>
               {historical.map((record) => (
                 <button
@@ -163,8 +167,8 @@ export function VaccinationEncounter({
                 >
                   <Eye size={16} aria-hidden="true" />
                   {parse(record.body)?.vaccineName ||
-                    (ar ? "تطعيم سابق" : "Historical vaccination")}{" "}
-                  · {ar ? "عرض التفاصيل" : "View details"}
+                    (ar ? "تطعيم سابق" : "Historical Vaccination")}{" "}
+                  · {ar ? "عرض التفاصيل" : "View Details"}
                 </button>
               ))}
             </section>
@@ -175,13 +179,13 @@ export function VaccinationEncounter({
               aria-label={
                 ar
                   ? "تطعيمات قادمة مسجلة سابقًا"
-                  : "Previously recorded next vaccinations"
+                  : "Previously Recorded Next Vaccinations"
               }
             >
               <h3>
                 {ar
                   ? "تطعيمات قادمة مسجلة سابقًا"
-                  : "Previously recorded next vaccinations"}
+                  : "Previously Recorded Next Vaccinations"}
               </h3>
               {standalone.map((record) => (
                 <button
@@ -191,7 +195,7 @@ export function VaccinationEncounter({
                 >
                   <Eye size={16} aria-hidden="true" />
                   {parse(record.body)?.vaccineName || "—"} ·{" "}
-                  {ar ? "عرض التفاصيل" : "View details"}
+                  {ar ? "عرض التفاصيل" : "View Details"}
                 </button>
               ))}
             </section>
@@ -204,10 +208,10 @@ export function VaccinationEncounter({
             legacy.kind === "vaccination_history"
               ? ar
                 ? "تفاصيل تطعيم سابق"
-                : "Historical vaccination details"
+                : "Historical Vaccination Details"
               : ar
                 ? "التطعيم القادم المسجل سابقًا"
-                : "Previously recorded next vaccination"
+                : "Previously Recorded Next Vaccination"
           }
           titleIcon={<Syringe size={22} aria-hidden="true" />}
           className="clinical-details-dialog"
@@ -267,10 +271,12 @@ function VaccinationEncounterEditor({
   const fields = (mode: VaccinationMode): Row[] =>
     (Array.isArray(body(mode).fields)
       ? body(mode).fields
-      : configuredVaccinationFields(
-          catalog.value || {},
-          mode === "history" ? "administration" : mode,
-        ).filter((f: Row) => f.enabled)
+      : activeExaminationFields(
+          configuredVaccinationFields(
+            catalog.value || {},
+            mode === "history" ? "administration" : mode,
+          ),
+        )
     ).map((f: Row) =>
       mode === "recommendation" ? { ...f, required: false } : f,
     );
@@ -331,8 +337,9 @@ function VaccinationEncounterEditor({
       : answers[mode];
   const clean = (mode: VaccinationMode) => {
     const result: Row = {};
-    for (const field of fields(mode)) {
-      const value = displayedAnswers(mode)[field.id];
+    const shown = displayedAnswers(mode);
+    for (const field of visibleExaminationFields(fields(mode), shown)) {
+      const value = shown[field.id];
       const empty =
         value == null ||
         value === "" ||
@@ -378,7 +385,7 @@ function VaccinationEncounterEditor({
           >
             {ar
               ? "تحميل أحدث بيانات التطعيم"
-              : "Load latest vaccination details"}
+              : "Load Latest Vaccination Details"}
           </button>
         </div>
       )}
@@ -465,10 +472,10 @@ function VaccinationEncounterEditor({
             mode === "history"
               ? ar
                 ? "التطعيم المعطى"
-                : "Given vaccination"
+                : "Given Vaccination"
               : ar
                 ? "التطعيم القادم"
-                : "Next vaccination";
+                : "Next Vaccination";
           return (
             <section
               className="wide vaccination-form-section"

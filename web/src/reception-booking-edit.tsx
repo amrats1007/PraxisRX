@@ -28,7 +28,7 @@ export function ReceptionBookingEditFields({
       <section className="reception-visit-edit-section wide">
         <h3 className="reception-visit-edit-section-title">
           <ClipboardList size={18} aria-hidden="true" />
-          {ar ? "بيانات الزيارة" : "Visit details"}
+          {ar ? "بيانات الزيارة" : "Visit Details"}
         </h3>
         <div className="reception-visit-edit-fields">
           <label className="field">
@@ -99,7 +99,7 @@ export function ReceptionBookingEditFields({
       <section className="reception-visit-edit-section wide">
         <h3 className="reception-visit-edit-section-title">
           <CreditCard size={18} aria-hidden="true" />
-          {ar ? "بيانات الدفع" : "Payment details"}
+          {ar ? "بيانات الدفع" : "Payment Details"}
         </h3>
         <VisitPaymentChoice
           mode={values.paymentMode || "later"}
@@ -112,7 +112,7 @@ export function ReceptionBookingEditFields({
       </section>
       <section
         className="reception-visit-edit-section reception-visit-edit-notes-grid wide"
-        aria-label={ar ? "ملاحظات الزيارة" : "Visit notes"}
+        aria-label={ar ? "ملاحظات الزيارة" : "Visit Notes"}
       >
         <div className="reception-visit-edit-notes">
           <label className="field">
@@ -130,13 +130,13 @@ export function ReceptionBookingEditFields({
         </div>
         <div className="reception-visit-edit-notes">
           <label className="field">
-            <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+            <span>{ar ? "ملاحظة للطبيب" : "Note to Doctor"}</span>
             <textarea
               placeholder={fieldPlaceholder(
                 ar ? "ملاحظة للطبيب" : "Note to doctor",
                 "textarea",
               )}
-              aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+              aria-label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
               rows={1}
               value={values.doctorNote || ""}
               onChange={(event) => onChange({ doctorNote: event.target.value })}

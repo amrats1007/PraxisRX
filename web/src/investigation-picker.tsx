@@ -369,7 +369,7 @@ export function InvestigationPicker({
         <button
           type="button"
           tabIndex={-1}
-          aria-label={ar ? "عرض قائمة الفحوصات" : "Show test catalog"}
+          aria-label={ar ? "عرض قائمة الفحوصات" : "Show Test Catalog"}
           aria-expanded={open}
           aria-controls={`${id}-results`}
           onPointerDown={(event) => event.preventDefault()}
@@ -391,7 +391,7 @@ export function InvestigationPicker({
           aria-multiselectable={multiple || undefined}
           aria-busy={catalog.loading || catalog.fetching || undefined}
           dir={ar ? "rtl" : "ltr"}
-          aria-label={ar ? "الفحوصات المتاحة" : "Available tests"}
+          aria-label={ar ? "الفحوصات المتاحة" : "Available Tests"}
         >
           {groups.map((group) => (
             <div
@@ -469,7 +469,7 @@ export function InvestigationPicker({
               onPointerDown={(event) => event.preventDefault()}
               onClick={addManual}
             >
-              {ar ? "إضافة الفحص: " : "Add test: "}
+              {ar ? "إضافة الفحص: " : "Add Test: "}
               <bdi dir="auto">{query.trim()}</bdi>
             </button>
           )}

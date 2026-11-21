@@ -36,7 +36,7 @@ for (const lang of ["ar", "en"] as const)
                 {
                   id: "followup",
                   nameAr: "متابعة",
-                  nameEn: "Follow-up",
+                  nameEn: "Follow-Up",
                   enabled: true,
                 },
               ],
@@ -80,24 +80,24 @@ for (const lang of ["ar", "en"] as const)
         const menu = page.locator(".reception-action-menu-items");
         await expect(
           menu.getByRole("button", {
-            name: ar ? "طريقة الدفع" : "Payment method",
+            name: ar ? "طريقة الدفع" : "Payment Method",
             exact: true,
           }),
         ).toHaveCount(0);
         await expect(
           menu.getByRole("button", {
-            name: ar ? "ملف المريض" : "Patient file",
+            name: ar ? "ملف المريض" : "Patient File",
             exact: true,
           }),
         ).toHaveCount(0);
         await menu
           .getByRole("button", {
-            name: ar ? "تعديل الزيارة" : "Edit visit",
+            name: ar ? "تعديل الزيارة" : "Edit Visit",
             exact: true,
           })
           .click();
         return page.getByRole("dialog", {
-          name: ar ? "تعديل الزيارة" : "Edit visit",
+          name: ar ? "تعديل الزيارة" : "Edit Visit",
           exact: true,
         });
       };
@@ -148,12 +148,12 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();
       const paymentMethod = dialog.getByRole("combobox", {
-        name: ar ? "طريقة الدفع" : "Payment method",
+        name: ar ? "طريقة الدفع" : "Payment Method",
         exact: true,
       });
       await paymentMethod.selectOption("transfer");
       const paymentOption = dialog.getByRole("combobox", {
-        name: ar ? "وسيلة الدفع" : "Payment option",
+        name: ar ? "وسيلة الدفع" : "Payment Option",
         exact: true,
       });
       await expect(paymentOption).toHaveValue("");

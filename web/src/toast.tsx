@@ -4,24 +4,30 @@ import { AlertCircle, Check, X } from "lucide-react";
 import { useApp } from "./ui";
 import "./toast.css";
 
-// Latin words, URLs and codes (with the spaces between them) embedded in an
-// Arabic message. Isolating them keeps their own left-to-right order, so
-// "https://" is not reordered to "//:https" at the end of an RTL sentence.
+// Latin words, URLs, codes, numbers and measurement units (with the spaces
+// between them) embedded in an Arabic message. Isolating them keeps their own
+// left-to-right order, so "https://" is not reordered to "//:https" and
+// "300 kg" is not reordered to "kg 300" inside an RTL sentence.
 const latinRun =
-  /[A-Za-z][\w.:/?#=&%+@-]*(?:[ \t]+[A-Za-z0-9][\w.:/?#=&%+@-]*)*/g;
+  /[A-Za-z0-9][\w.:/?#=&%+@°-]*(?:[ \t]+[A-Za-z0-9°%][\w.:/?#=&%+@°-]*)*/g;
+// Sentence punctuation after a run belongs to the Arabic sentence, so it
+// stays outside the isolate and lands at the sentence end in RTL.
+const trailingPunctuation = /[.:,?!-]+$/;
 
 export function isolateLatinRuns(message: string): ReactNode[] {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of message.matchAll(latinRun)) {
     const start = match.index ?? 0;
+    const run = match[0].replace(trailingPunctuation, "");
+    if (!run) continue;
     if (start > last) parts.push(message.slice(last, start));
     parts.push(
       <bdi key={start} dir="ltr">
-        {match[0]}
+        {run}
       </bdi>,
     );
-    last = start + match[0].length;
+    last = start + run.length;
   }
   if (last < message.length) parts.push(message.slice(last));
   return parts;
@@ -86,7 +92,7 @@ export function Toast({
         <button
           type="button"
           className="toast-close"
-          aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss notification"}
+          aria-label={lang === "ar" ? "إغلاق الرسالة" : "Dismiss Notification"}
           onClick={onClose}
         >
           <X size={18} aria-hidden="true" />

@@ -297,6 +297,10 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.Name != nil {
 		*b.Name = strings.TrimSpace(*b.Name)
+		// A name in either language is enough; the primary name is never blank.
+		if *b.Name == "" && b.NameEn != nil {
+			*b.Name = strings.TrimSpace(*b.NameEn)
+		}
 		if *b.Name == "" {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return

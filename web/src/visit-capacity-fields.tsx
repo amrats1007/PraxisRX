@@ -146,10 +146,10 @@ export function WeeklyVisitCapacityEditor({
         {priority === "normal"
           ? lang === "ar"
             ? "زيارات عادية / يوم"
-            : "Normal visits / day"
+            : "Normal Visits / Day"
           : lang === "ar"
             ? "زيارات عاجلة / يوم"
-            : "Urgent visits / day"}
+            : "Urgent Visits / Day"}
       </span>
       <input
         type="number"
@@ -170,9 +170,9 @@ export function WeeklyVisitCapacityEditor({
     <div
       className="wide visit-capacity-editor"
       role="group"
-      aria-label={lang === "ar" ? "حدود الحجز اليومية" : "Daily booking limits"}
+      aria-label={lang === "ar" ? "حدود الحجز اليومية" : "Daily Booking Limits"}
     >
-      <h3>{lang === "ar" ? "حدود الحجز اليومية" : "Daily booking limits"}</h3>
+      <h3>{lang === "ar" ? "حدود الحجز اليومية" : "Daily Booking Limits"}</h3>
       <p className="muted small" id={helpId}>
         {lang === "ar"
           ? "حدود يومية للزيارات العادية والعاجلة، إجمالاً ولكل نوع زيارة. الحقل الفارغ بلا حد؛ الصفر يوقف حجز بوابة المريض لهذه الفئة. يظل الحجز بواسطة الموظفين متاحاً. يُطبّق إجمالي اليوم وحد نوع الزيارة معاً."
@@ -200,7 +200,7 @@ export function WeeklyVisitCapacityEditor({
                 <h4>{name}</h4>
                 <div className="visit-capacity-total">
                   <strong>
-                    {lang === "ar" ? "إجمالي اليوم" : "Daily total"}
+                    {lang === "ar" ? "إجمالي اليوم" : "Daily Total"}
                   </strong>
                   {field(
                     row.day,
@@ -224,7 +224,7 @@ export function WeeklyVisitCapacityEditor({
                   .map((type) => {
                     const typeName = String(
                       (lang === "ar" ? type.nameAr : type.nameEn) ||
-                        (lang === "ar" ? "نوع زيارة جديد" : "New visit type"),
+                        (lang === "ar" ? "نوع زيارة جديد" : "New Visit Type"),
                     );
                     const typeDraft = draft?.visitTypes.find(
                       (limit) => limit.visitType === type.id,

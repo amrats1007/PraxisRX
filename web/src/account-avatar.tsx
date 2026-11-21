@@ -127,7 +127,7 @@ export function AccountAvatar({
         <button
           type="button"
           className="account-avatar-edit"
-          aria-label={ar ? "اختيار صورة الحساب" : "Choose profile photo"}
+          aria-label={ar ? "اختيار صورة الحساب" : "Choose Profile Photo"}
           disabled={disabled}
           onClick={() => input.current?.click()}
         >
@@ -167,7 +167,7 @@ export function AccountAvatar({
           <button
             type="button"
             className="account-avatar-remove"
-            aria-label={ar ? "حذف الصورة" : "Remove photo"}
+            aria-label={ar ? "حذف الصورة" : "Remove Photo"}
             disabled={disabled}
             onClick={() => save("")}
           >

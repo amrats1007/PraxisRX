@@ -171,7 +171,7 @@ for (const [lang, width, ledger] of [
         fullPage: true,
       });
     const restore = row.getByRole("button", {
-      name: lang === "ar" ? "إرجاع إلى آخر دور" : "Restore to end of queue",
+      name: lang === "ar" ? "إرجاع إلى آخر دور" : "Restore to End of Queue",
       exact: true,
     });
     await confirmRestore(page, restore, f.restores, lang === "ar", false);
@@ -207,14 +207,14 @@ test("cancelled visit retry retains the original command key and version after a
     .locator("tbody tr")
     .filter({ hasText: "Cancelled Child" });
   await row
-    .getByRole("button", { name: "Restore to end of queue", exact: true })
+    .getByRole("button", { name: "Restore to End of Queue", exact: true })
     .click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirm restore", exact: true })
+    .getByRole("button", { name: "Confirm Restore", exact: true })
     .click();
   await row
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(f.queue.locator("tbody tr")).toHaveCount(1);
   expect(f.restores).toHaveLength(2);
@@ -228,7 +228,7 @@ test("queue readers can inspect cancellation reasons without a restore action", 
   await expect(f.queue.locator(".reception-visit-cancellation")).toHaveCount(2);
   await expect(
     f.queue.getByRole("button", {
-      name: "Restore to end of queue",
+      name: "Restore to End of Queue",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -259,15 +259,15 @@ test("cancelled visit menu edits metadata without restoring the visit", async ({
   const menu = await cancelledMenu(page, row, false);
   await expect(
     menu.getByRole("button", {
-      name: "Complaint and measurements",
+      name: "Complaint and Measurements",
       exact: true,
     }),
   ).toBeDisabled();
   await expect(
-    menu.getByRole("button", { name: "Test results", exact: true }),
+    menu.getByRole("button", { name: "Test Results", exact: true }),
   ).toBeDisabled();
-  await menu.getByRole("button", { name: "Edit visit", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit visit", exact: true });
+  await menu.getByRole("button", { name: "Edit Visit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Visit", exact: true });
   await dialog.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
     .getByLabel("Notes", { exact: true })
@@ -322,12 +322,12 @@ for (const [lang, width] of [
       const menu = await cancelledMenu(page, row, ar);
       await menu
         .getByRole("button", {
-          name: ar ? "تعديل الزيارة" : "Edit visit",
+          name: ar ? "تعديل الزيارة" : "Edit Visit",
           exact: true,
         })
         .click();
       return page.getByRole("dialog", {
-        name: ar ? "تعديل الزيارة" : "Edit visit",
+        name: ar ? "تعديل الزيارة" : "Edit Visit",
         exact: true,
       });
     };

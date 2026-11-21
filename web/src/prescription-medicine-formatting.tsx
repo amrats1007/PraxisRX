@@ -35,13 +35,13 @@ export function PrescriptionFormatToggle({
 }) {
   const { lang } = useApp(),
     ar = lang === "ar",
-    label = (ar ? "تنسيق النص" : "Text formatting") + " · " + medicineName;
+    label = (ar ? "تنسيق النص" : "Text Formatting") + " · " + medicineName;
   return (
     <button
       type="button"
       className="prescription-format-toggle"
       aria-label={label}
-      data-tooltip={ar ? "تنسيق النص" : "Text formatting"}
+      data-tooltip={ar ? "تنسيق النص" : "Text Formatting"}
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}
@@ -119,14 +119,14 @@ export function PrescriptionFormatPanel({
         <div
           className="prescription-format-target"
           role="group"
-          aria-label={ar ? "تطبيق التنسيق على" : "Apply formatting to"}
+          aria-label={ar ? "تطبيق التنسيق على" : "Apply Formatting to"}
         >
           <button
             type="button"
             aria-pressed={target === "nameFormat"}
             onClick={() => setTarget("nameFormat")}
           >
-            {ar ? "الدواء" : "Medicine name"}
+            {ar ? "الدواء" : "Medicine Name"}
           </button>
           <button
             type="button"
@@ -160,9 +160,9 @@ export function PrescriptionFormatPanel({
         <button
           type="button"
           className="prescription-format-icon"
-          aria-label={ar ? "تصغير حجم الخط" : "Decrease font size"}
+          aria-label={ar ? "تصغير حجم الخط" : "Decrease Font Size"}
           data-tooltip={
-            (ar ? "تصغير حجم الخط" : "Decrease font size") + ` (${fontSize} pt)`
+            (ar ? "تصغير حجم الخط" : "Decrease Font Size") + ` (${fontSize} pt)`
           }
           disabled={fontSize <= MIN_FONT_SIZE}
           onClick={() => stepFontSize(-1)}
@@ -172,9 +172,9 @@ export function PrescriptionFormatPanel({
         <button
           type="button"
           className="prescription-format-icon"
-          aria-label={ar ? "تكبير حجم الخط" : "Increase font size"}
+          aria-label={ar ? "تكبير حجم الخط" : "Increase Font Size"}
           data-tooltip={
-            (ar ? "تكبير حجم الخط" : "Increase font size") + ` (${fontSize} pt)`
+            (ar ? "تكبير حجم الخط" : "Increase Font Size") + ` (${fontSize} pt)`
           }
           disabled={fontSize >= MAX_FONT_SIZE}
           onClick={() => stepFontSize(1)}
@@ -207,8 +207,8 @@ export function PrescriptionFormatPanel({
         <button
           type="button"
           className="prescription-format-icon"
-          aria-label={ar ? "إعادة التنسيق الافتراضي" : "Reset formatting"}
-          data-tooltip={ar ? "إعادة التنسيق الافتراضي" : "Reset formatting"}
+          aria-label={ar ? "إعادة التنسيق الافتراضي" : "Reset Formatting"}
+          data-tooltip={ar ? "إعادة التنسيق الافتراضي" : "Reset Formatting"}
           onClick={() => onChange(target, undefined)}
         >
           <RotateCcw size={16} aria-hidden="true" />

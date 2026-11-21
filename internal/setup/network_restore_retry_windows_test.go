@@ -146,7 +146,7 @@ func TestNetworkNativeRestoreRetryMissingLeaseWaitsWithoutNetworkWrites(t *testi
 }catch{$global:RestoreFailure=$_.Exception.Message}
 if($global:RestoreFailure -notlike '*restoration could not be verified; DHCP lease or network identification may still be pending*' -or $global:Fixture.NetworkWrites.Count -ne 0 -or $global:Fixture.ProfileCalls -ne 0 -or $global:Fixture.Category -ne 'Private'){throw ('incomplete lease was accepted or original configuration was rewritten: '+$global:RestoreFailure)}
 $elapsed=((Get-FixtureTime)-$global:FixtureEpoch).TotalSeconds
-if($elapsed -lt 90 -or $elapsed -ge 91){throw ('missing lease did not obey the bounded restoration deadline: '+$elapsed)}
+if($elapsed -lt 180 -or $elapsed -ge 181){throw ('missing lease did not obey the bounded restoration deadline: '+$elapsed)}
 'fixture passed'
 `
 			out, err := networkFixtureRun(t, context.Background(), networkPowerShellFixture+networkLeaseGatewayPowerShellFixture+networkRestoreRetryFixture+networkRestoreClockFixture+alter+networkRestoreClockScript(script), raw)

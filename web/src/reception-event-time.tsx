@@ -1,3 +1,4 @@
+import { DATE_TIME_SEPARATOR, formatDateTime } from "./date-time";
 import { fileDate } from "./patient-file-date";
 import { CalendarX2, DoorOpen, LogOut } from "lucide-react";
 import { displayLocale, type Lang } from "./i18n";
@@ -38,21 +39,21 @@ export function ReceptionEventTimeBadge({
       ? {
           kind: "entry",
           at: row.roomEnteredAt,
-          label: ar ? "وقت دخول الغرفة" : "Room entry time",
+          label: ar ? "وقت دخول الغرفة" : "Room Entry Time",
           Icon: DoorOpen,
         }
       : status === "post_consultation"
         ? {
             kind: "exit",
             at: row.roomExitedAt,
-            label: ar ? "وقت الخروج من الغرفة" : "Room exit time",
+            label: ar ? "وقت الخروج من الغرفة" : "Room Exit Time",
             Icon: LogOut,
           }
         : status === "cancelled"
           ? {
               kind: "cancellation",
               at: row.cancelledAt,
-              label: ar ? "وقت الالغاء" : "Cancellation time",
+              label: ar ? "وقت الالغاء" : "Cancellation Time",
               Icon: CalendarX2,
             }
           : null;
@@ -60,14 +61,10 @@ export function ReceptionEventTimeBadge({
   const valid = !!event.at && Number.isFinite(Date.parse(event.at));
   const timestamp = valid ? new Date(event.at!) : null;
   const fullTime = timestamp
-    ? new Intl.DateTimeFormat(displayLocale(lang), {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "Africa/Cairo",
-      }).format(timestamp)
+    ? formatDateTime(timestamp, displayLocale(lang))
     : ar
       ? "غير مسجل"
-      : "Not recorded";
+      : "Not Recorded";
   return (
     <ReceptionFact
       className={`reception-event-time-badge reception-event-time-${event.kind}`}
@@ -77,7 +74,7 @@ export function ReceptionEventTimeBadge({
       {timestamp ? (
         <time dateTime={event.at}>
           <bdi dir="ltr">{fileDate(event.at!, lang)}</bdi>
-          {" · "}
+          {DATE_TIME_SEPARATOR}
           <bdi>
             {new Intl.DateTimeFormat(displayLocale(lang), {
               hour: "2-digit",

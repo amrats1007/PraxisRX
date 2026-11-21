@@ -327,7 +327,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
     const tab = page.locator(".clinical-workflow-tabs").getByRole("button", {
-      name: ar ? "خطة العلاج" : "Treatment plan",
+      name: ar ? "خطة العلاج" : "Treatment Plan",
       exact: true,
     });
     await tab.click();
@@ -462,7 +462,12 @@ for (const lang of ["ar", "en"] as const)
       if (failReads)
         return route.fulfill({
           status: 503,
-          json: { error: { message: "Historical test results unavailable" } },
+          json: {
+            error: {
+              code: "unavailable",
+              message: "Historical test results unavailable",
+            },
+          },
         });
       const query = new URL(route.request().url()).searchParams;
       const selected = rows.filter(
@@ -507,21 +512,21 @@ for (const lang of ["ar", "en"] as const)
     await testsTab.press("Enter");
     await expect(testsTab).toHaveAttribute("aria-pressed", "true");
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       exact: true,
     });
     const show = (visitId: string) =>
       history
         .locator(`[data-visit-id="${visitId}"]`)
         .getByRole("button", {
-          name: ar ? "عرض التفاصيل" : "View details",
+          name: ar ? "عرض التفاصيل" : "View Details",
           exact: true,
         })
         .click();
     await show("capture-visit");
     const dialog = page.getByRole("dialog");
     const results = dialog.getByRole("region", {
-      name: ar ? "نتائج الفحوصات المطلوبة" : "Requested test results",
+      name: ar ? "نتائج الفحوصات المطلوبة" : "Requested Test Results",
       exact: true,
     });
     await expect(results).toBeVisible();
@@ -529,7 +534,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(results).toContainText(source.name);
     await expect(results).toContainText(source.instructions);
     await expect(results).toContainText(
-      ar ? "زيارة 18/09/2026" : "Visit 18/09/2026",
+      ar ? "زيارة 2026/09/18" : "Visit 18/09/2026",
     );
     await results.locator("summary").click();
     await expect(
@@ -542,7 +547,7 @@ for (const lang of ["ar", "en"] as const)
     expect(offsets.has(6)).toBe(true);
     await expect(
       dialog.getByRole("region", {
-        name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+        name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
         exact: true,
       }),
     ).toContainText("Same visit request");
@@ -568,7 +573,10 @@ for (const lang of ["ar", "en"] as const)
     await expect(results.getByText(emptyText, { exact: true })).toBeVisible();
     await expect(results.locator("[data-order-id]")).toHaveCount(0);
     await page.keyboard.press("Escape");
+    // Test orders are read once per patient; a live result change makes the
+    // next read happen, and that read is the one that fails.
     failReads = true;
+    f.emit("test.result");
     await show("capture-visit");
     await expect(results.getByRole("alert")).toContainText(
       "Historical test results unavailable",
@@ -647,7 +655,7 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("navigation", {
-        name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+        name: ar ? "أقسام رعاية المريض" : "Patient Care Sections",
       })
       .getByRole("button", {
         name: ar ? "الروشتة" : "Prescription",
@@ -656,18 +664,18 @@ for (const lang of ["ar", "en"] as const)
       .click();
     await page
       .getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
         exact: true,
       })
       .locator('[data-visit-id="prescription-previous"]')
       .getByRole("button", {
-        name: ar ? "عرض التفاصيل" : "View details",
+        name: ar ? "عرض التفاصيل" : "View Details",
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog");
     const section = dialog.getByRole("region", {
-      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
       exact: true,
     });
     await expect(section.getByRole("listitem")).toHaveCount(1);
@@ -705,20 +713,20 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("navigation", {
-        name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+        name: ar ? "أقسام رعاية المريض" : "Patient Care Sections",
       })
       .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
       .click();
     const strip = page
       .getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
         exact: true,
       })
       .locator('[data-visit-id="after-midnight-history"]');
     await expect(strip.locator("time")).toHaveText("01/11/2026");
     await strip
       .getByRole("button", {
-        name: ar ? "عرض التفاصيل" : "View details",
+        name: ar ? "عرض التفاصيل" : "View Details",
         exact: true,
       })
       .click();
@@ -763,7 +771,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(viewMeasurements).toBeVisible({ timeout: 15000 });
     const standingLabel = ar
       ? "وضع قياس الطول: واقف"
-      : "Height measurement position: Standing";
+      : "Height Posture: Standing";
     await expect(summary.getByRole("img", { name: standingLabel })).toHaveCount(
       1,
     );
@@ -772,7 +780,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName(
-      ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs",
+      ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs",
     );
     await expect(dialog.getByRole("img", { name: standingLabel })).toHaveCount(
       1,
@@ -803,7 +811,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(viewMeasurements).toBeVisible({ timeout: 15000 });
       const label = ar
         ? "وضع قياس الطول: مستلقي"
-        : "Height measurement position: Lying";
+        : "Height Posture: Recumbent";
       await expect(summary.getByRole("img", { name: label })).toHaveCount(
         posture ? 1 : 0,
       );
@@ -849,15 +857,15 @@ test("create-only clinicians can complete untouched history sections without edi
   ).toHaveCount(0, { timeout: 15000 });
   await page
     .locator(".clinical-workflow-tabs")
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .press("Enter");
   const allergies = panel.getByRole("form", { name: "Allergies", exact: true });
   const conditions = panel.getByRole("form", {
-    name: "Chronic conditions",
+    name: "Chronic Conditions",
     exact: true,
   });
   const history = panel.getByRole("form", {
-    name: "Medical history",
+    name: "Medical History",
     exact: true,
   });
   await allergies
@@ -912,7 +920,7 @@ test("new history sections save without validating unfinished sibling sections",
         id: "conditions",
         type: "chronic_conditions",
         nameAr: "الأمراض المزمنة",
-        nameEn: "Chronic conditions",
+        nameEn: "Chronic Conditions",
         enabled: true,
       },
       {
@@ -933,15 +941,15 @@ test("new history sections save without validating unfinished sibling sections",
   ).toHaveCount(0, { timeout: 15000 });
   await page
     .locator(".clinical-workflow-tabs")
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .press("Enter");
   const allergies = panel.getByRole("form", { name: "Allergies", exact: true });
   const conditions = panel.getByRole("form", {
-    name: "Chronic conditions",
+    name: "Chronic Conditions",
     exact: true,
   });
   const history = panel.getByRole("form", {
-    name: "Medical history",
+    name: "Medical History",
     exact: true,
   });
   await conditions.getByLabel("Status", { exact: true }).selectOption("active");
@@ -989,7 +997,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".clinical-workflow-tabs")
         .getByRole("button", {
-          name: ar ? "التاريخ المرضى" : "Medical history",
+          name: ar ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .click();
@@ -1130,7 +1138,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".clinical-workflow-tabs")
         .getByRole("button", {
-          name: ar ? "التاريخ المرضى" : "Medical history",
+          name: ar ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .press("Enter");
@@ -1139,11 +1147,11 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       });
       const conditions = panel.getByRole("form", {
-        name: ar ? "الأمراض المزمنة" : "Chronic conditions",
+        name: ar ? "الأمراض المزمنة" : "Chronic Conditions",
         exact: true,
       });
       const history = panel.getByRole("form", {
-        name: ar ? "التاريخ المرضي" : "Medical history",
+        name: ar ? "التاريخ المرضي" : "Medical History",
         exact: true,
       });
       await expect(allergies).toBeVisible({ timeout: 15000 });
@@ -1292,11 +1300,11 @@ for (const lang of ["ar", "en"] as const)
     await testsTab.click();
     await expect(testsTab).toHaveAttribute("aria-pressed", "true");
     const results = panel.getByRole("region", {
-      name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+      name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results",
       exact: true,
     });
     const current = panel.getByRole("region", {
-      name: ar ? "طلبات فحوصات الزيارة" : "Visit test requests",
+      name: ar ? "طلبات فحوصات الزيارة" : "Visit Test Requests",
       exact: true,
     });
     for (const name of ["Current pending test", "Current saved test"])
@@ -1325,7 +1333,7 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
     const request = panel.locator(".card").filter({
       has: page.getByRole("heading", {
-        name: ar ? "طلب فحص جديد" : "Order a new test",
+        name: ar ? "طلب فحص جديد" : "Order a New Test",
         exact: true,
       }),
     });
@@ -1364,7 +1372,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(savedRequest).toBeVisible();
     await expect(savedRequest).toContainText(ar ? "أخرى" : "Other");
     await expect(savedRequest).not.toContainText(
-      ar ? "بانتظار النتيجة" : "Awaiting result",
+      ar ? "بانتظار النتيجة" : "Awaiting Result",
     );
     await expect(savedRequest.getByText(notes, { exact: true })).toBeVisible();
     await expect(
@@ -1391,7 +1399,7 @@ for (const lang of ["ar", "en"] as const)
     await testsTab.click();
     await expect(savedRequest.getByText(notes, { exact: true })).toBeVisible();
     await expect(savedRequest).not.toContainText(
-      ar ? "بانتظار النتيجة" : "Awaiting result",
+      ar ? "بانتظار النتيجة" : "Awaiting Result",
     );
     expect(f.writes).toHaveLength(1);
     expect(f.runtimeErrors).toEqual([]);
@@ -1484,7 +1492,7 @@ for (const lang of ["ar", "en"] as const)
         "Synthetic secretary-entered CBC result",
       );
       const orderedResults = panel.getByRole("region", {
-        name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+        name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results",
         exact: true,
       });
       await expect(orderedResults.locator("details")).toHaveCount(1);
@@ -1539,7 +1547,7 @@ for (const lang of ["ar", "en"] as const)
       });
       await externalCard.locator("summary").click();
       await externalCard
-        .getByLabel(ar ? "ملف النتيجة" : "Result document", { exact: true })
+        .getByLabel(ar ? "ملف النتيجة" : "Result Document", { exact: true })
         .setInputFiles({
           name: "test-report.pdf",
           mimeType: "application/pdf",
@@ -1589,16 +1597,16 @@ for (const lang of ["ar", "en"] as const)
         path: test.info().outputPath("investigations-empty.png"),
       });
       const results = panel.getByRole("region", {
-        name: ar ? "نتائج الفحوصات الخارجية" : "External test results",
+        name: ar ? "نتائج الفحوصات الخارجية" : "External Test Results",
         exact: true,
       });
       await results
         .getByRole("button", {
-          name: ar ? "تسجيل نتيجة" : "Capture external result",
+          name: ar ? "تسجيل نتيجة" : "Capture External Result",
           exact: true,
         })
         .click();
-      const name = results.getByLabel(ar ? "اسم الفحص" : "Test name", {
+      const name = results.getByLabel(ar ? "اسم الفحص" : "Test Name", {
         exact: true,
       });
       await name.fill(ar ? "فحص خارجي" : "External test");
@@ -1634,7 +1642,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(name).toHaveCount(0);
       await expect(
         results.getByRole("button", {
-          name: ar ? "تسجيل نتيجة" : "Capture external result",
+          name: ar ? "تسجيل نتيجة" : "Capture External Result",
           exact: true,
         }),
       ).toBeFocused();
@@ -1729,12 +1737,12 @@ async function externalCaptureFixture(
     })
     .click();
   const section = page.locator("#clinical-tab-panel").getByRole("region", {
-    name: lang === "ar" ? "نتائج الفحوصات الخارجية" : "External test results",
+    name: lang === "ar" ? "نتائج الفحوصات الخارجية" : "External Test Results",
     exact: true,
   });
   await section
     .getByRole("button", {
-      name: lang === "ar" ? "تسجيل نتيجة" : "Capture external result",
+      name: lang === "ar" ? "تسجيل نتيجة" : "Capture External Result",
       exact: true,
     })
     .click();
@@ -1750,7 +1758,7 @@ for (const lang of ["ar", "en"] as const)
     const f = await externalCaptureFixture(page, lang);
     const form = f.section.locator(".clinical-external-capture");
     await form
-      .getByLabel(ar ? "اسم الفحص" : "Test name", { exact: true })
+      .getByLabel(ar ? "اسم الفحص" : "Test Name", { exact: true })
       .fill("External document result");
     const attachments = form.getByLabel(ar ? "مرفقات" : "Attachments", {
       exact: true,
@@ -1842,7 +1850,7 @@ test("doctor external result retries a failed attachment without creating anothe
   const f = await externalCaptureFixture(page, "en", true, true),
     form = f.section.locator(".clinical-external-capture");
   await form
-    .getByLabel("Test name", { exact: true })
+    .getByLabel("Test Name", { exact: true })
     .fill("Retained external result");
   await form.locator('input[type="file"]').setInputFiles({
     name: "retained.pdf",
@@ -1857,7 +1865,7 @@ test("doctor external result retries a failed attachment without creating anothe
   await expect(form.getByRole("status")).toHaveCount(0);
   expect(f.creates).toHaveLength(1);
   await form
-    .getByRole("button", { name: "Retry same upload", exact: true })
+    .getByRole("button", { name: "Retry Same Upload", exact: true })
     .click();
   await expect(form).toHaveCount(0);
   expect(f.creates).toHaveLength(1);
@@ -1894,7 +1902,7 @@ test("doctor external result resumes remaining attachments without repeating a s
   });
   const form = f.section.locator(".clinical-external-capture");
   await form
-    .getByLabel("Test name", { exact: true })
+    .getByLabel("Test Name", { exact: true })
     .fill("Multiple document result");
   await form.getByLabel("Attachments", { exact: true }).setInputFiles([
     {
@@ -1924,7 +1932,7 @@ test("doctor external result resumes remaining attachments without repeating a s
     "second.png",
   ]);
   await form
-    .getByRole("button", { name: "Retry same upload", exact: true })
+    .getByRole("button", { name: "Retry Same Upload", exact: true })
     .click();
   await expect(form).toHaveCount(0);
   expect(f.creates).toHaveLength(1);
@@ -1958,7 +1966,7 @@ test("doctor external result upload stays bound to its patient when the selected
   });
   const form = f.section.locator(".clinical-external-capture");
   await form
-    .getByLabel("Test name", { exact: true })
+    .getByLabel("Test Name", { exact: true })
     .fill("First patient result");
   await form.locator('input[type="file"]').setInputFiles([
     {
@@ -1990,11 +1998,11 @@ test("doctor external result upload stays bound to its patient when the selected
       .getByRole("button", { name: "Tests", exact: true })
       .click();
     const capture = f.section.getByRole("button", {
-      name: "Capture external result",
+      name: "Capture External Result",
       exact: true,
     });
     if (await capture.isVisible()) await capture.click();
-    const nextName = form.getByLabel("Test name", { exact: true });
+    const nextName = form.getByLabel("Test Name", { exact: true });
     await expect(nextName).toHaveValue("");
     await nextName.fill("Second patient's unsaved result");
     const uploaded = page.waitForResponse(
@@ -2026,13 +2034,13 @@ test("doctor external result can save text without attachment permission and can
 }) => {
   const f = await externalCaptureFixture(page, "en", false);
   const form = f.section.locator(".clinical-external-capture"),
-    name = form.getByLabel("Test name", { exact: true });
+    name = form.getByLabel("Test Name", { exact: true });
   await expect(form.locator('input[type="file"]')).toHaveCount(0);
   await name.fill("Discard this result");
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(f.creates).toHaveLength(0);
   await f.section
-    .getByRole("button", { name: "Capture external result", exact: true })
+    .getByRole("button", { name: "Capture External Result", exact: true })
     .click();
   await expect(name).toHaveValue("");
   await name.fill("Text-only external result");
@@ -2371,7 +2379,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       const request = page.locator("#clinical-tab-panel .card").filter({
         has: page.getByRole("heading", {
-          name: ar ? "طلب فحص جديد" : "Order a new test",
+          name: ar ? "طلب فحص جديد" : "Order a New Test",
           exact: true,
         }),
       });
@@ -2392,7 +2400,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(name).not.toHaveAttribute("list");
       await name.focus();
       const menu = page.getByRole("listbox", {
-        name: ar ? "الفحوصات المتاحة" : "Available tests",
+        name: ar ? "الفحوصات المتاحة" : "Available Tests",
         exact: true,
       });
       await expect(menu.getByRole("option")).toHaveCount(14);
@@ -2618,7 +2626,7 @@ for (const lang of ["ar", "en"] as const)
             },
           ],
         });
-        const compareName = ar ? "مقارنة القياسات" : "Compare measurements";
+        const compareName = ar ? "مقارنة القياسات" : "Compare Measurements";
         await expect(
           page.getByRole("button", { name: compareName, exact: true }),
         ).toHaveCount(0);
@@ -2641,7 +2649,7 @@ for (const lang of ["ar", "en"] as const)
           await expect(panel).toHaveAccessibleName(
             ar
               ? "مقارنة القياسات والعلامات الحيوية"
-              : "Measurement and vital sign comparison",
+              : "Measurement and Vital Sign Comparison",
           );
         } else {
           await expect(panel.locator("h3")).toHaveCount(0);
@@ -2661,7 +2669,7 @@ for (const lang of ["ar", "en"] as const)
                 .click()
             : panel
                 .getByRole("button", {
-                  name: ar ? "إغلاق المقارنة" : "Close comparison",
+                  name: ar ? "إغلاق المقارنة" : "Close Comparison",
                   exact: true,
                 })
                 .click();
@@ -2719,17 +2727,17 @@ for (const lang of ["ar", "en"] as const)
         await expect(weight).toHaveValue("20");
         if (lang === "en" && width === 1793) {
           await page
-            .getByRole("button", { name: "Compare measurements", exact: true })
+            .getByRole("button", { name: "Compare Measurements", exact: true })
             .click();
           await page
-            .getByRole("button", { name: "Medical history", exact: true })
+            .getByRole("button", { name: "Medical History", exact: true })
             .click();
           await expect(
             page.locator(".measurement-comparison-panel"),
           ).toHaveCount(0);
           await page
             .getByRole("button", {
-              name: "Measurements and vital signs",
+              name: "Measurements and Vital Signs",
               exact: true,
             })
             .click();
@@ -2782,7 +2790,7 @@ test("failed clinical measurement save keeps comparison at its saved version", a
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   await page
-    .getByRole("button", { name: "Compare measurements", exact: true })
+    .getByRole("button", { name: "Compare Measurements", exact: true })
     .click();
   await expect(
     page.locator('tr[data-visit-id="v1"] td').filter({ hasText: "18 kg" }),
@@ -2845,7 +2853,7 @@ for (const lang of ["ar", "en"] as const)
         id: "external-here",
         visitId: "v1",
         status: "captured",
-        result: { text: "External result" },
+        result: { text: "External Result" },
       },
       { id: "superseded-here", visitId: "v1", status: "superseded" },
       {
@@ -2992,11 +3000,15 @@ for (const lang of ["ar", "en"] as const)
     await expect(badges).toHaveText(
       ar
         ? ["3 نتيجة فحص مطلوب", "2 نتيجة فحص خارجي"]
-        : ["3 Ordered test results", "2 External test results"],
+        : ["3 Ordered Test Results", "2 External Test Results"],
     );
     await expect(summary.locator(".clinical-overview-result-counts")).toHaveCSS(
       "justify-content",
-      "center",
+      "safe center",
+    );
+    await expect(summary.locator(".clinical-overview-result-counts")).toHaveCSS(
+      "flex-wrap",
+      "nowrap",
     );
     await expect(
       page.locator(".clinical-measurements .clinical-summary-preview"),
@@ -3017,7 +3029,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(resultsDialog).toBeVisible();
     await expect(resultsDialog).toHaveClass(/clinical-history-test-dialog/);
     const requested = resultsDialog.getByRole("region", {
-      name: ar ? "نتائج الفحوصات المطلوبة" : "Requested test results",
+      name: ar ? "نتائج الفحوصات المطلوبة" : "Requested Test Results",
       exact: true,
     });
     await expect(
@@ -3065,7 +3077,7 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
     await expect(resultsDialog.locator(".external-result-card")).toHaveCount(2);
     const externalSection = resultsDialog.getByRole("region", {
-      name: ar ? "نتائج الفحوصات الخارجية" : "External test results",
+      name: ar ? "نتائج الفحوصات الخارجية" : "External Test Results",
       exact: true,
     });
     await expect(externalSection.locator(".visit-result-name > h4")).toHaveText(
@@ -3077,7 +3089,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(externalSection).not.toContainText("superseded-here");
     await expect(
       externalSection.getByRole("button", {
-        name: ar ? "تحميل بقية السجلات" : "Load remaining records",
+        name: ar ? "تحميل بقية السجلات" : "Load Remaining Records",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -3096,7 +3108,7 @@ for (const lang of ["ar", "en"] as const)
       .first()
       .click();
     await expect(
-      resultsDialog.getByText("External result", { exact: true }),
+      resultsDialog.getByText("External Result", { exact: true }),
     ).toBeVisible();
     await expect(
       resultsDialog.getByRole("button", {
@@ -3172,10 +3184,10 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect(badges.first()).toHaveText(
-      ar ? "4 نتيجة فحص مطلوب" : "4 Ordered test results",
+      ar ? "4 نتيجة فحص مطلوب" : "4 Ordered Test Results",
     );
     await expect(badges.last()).toHaveText(
-      ar ? "2 نتيجة فحص خارجي" : "2 External test results",
+      ar ? "2 نتيجة فحص خارجي" : "2 External Test Results",
     );
     await view.click();
     await expect(resultsDialog).toBeVisible();
@@ -3193,7 +3205,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(badges).toHaveText(
       ar
         ? ["0 نتيجة فحص مطلوب", "0 نتيجة فحص خارجي"]
-        : ["0 Ordered test results", "0 External test results"],
+        : ["0 Ordered Test Results", "0 External Test Results"],
     );
     await expect(view).toHaveCount(0);
     await expect(resultsDialog).toHaveCount(0);
@@ -3245,7 +3257,7 @@ test("single recorded tests and vaccines have no all-history button", async ({
   ).toHaveText("Only vaccine · — · — · 24/10/2026 · — · —");
   await expect(
     page.locator(".clinical-overview-tests .reception-pill"),
-  ).toHaveText(["0 Ordered test results", "0 External test results"]);
+  ).toHaveText(["0 Ordered Test Results", "0 External Test Results"]);
   for (const section of [
     ".clinical-overview-tests",
     ".clinical-overview-vaccines",
@@ -3305,7 +3317,7 @@ for (const permission of ["results.read", "results.create"])
       name: `External test ${n}`,
       status: "captured",
       version: 1,
-      result: { text: `Recorded result ${n}` },
+      result: { text: `Recorded Result ${n}` },
     }));
     await page.route("**/api/v1/staff/external-results**", (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -3320,7 +3332,7 @@ for (const permission of ["results.read", "results.create"])
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await expect(
       page.locator(".clinical-overview-tests .reception-pill"),
-    ).toHaveText(["0 Ordered test results", "0 External test results"]);
+    ).toHaveText(["0 Ordered Test Results", "0 External Test Results"]);
     expect(f.writes).toEqual([]);
     expect(f.runtimeErrors).toEqual([]);
   });
@@ -3334,22 +3346,22 @@ test("doctor tests tab keeps external and ordered results read only without muta
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("navigation", { name: "Patient care sections" })
+    .getByRole("navigation", { name: "Patient Care Sections" })
     .getByRole("button", { name: "Tests", exact: true })
     .click();
   const panel = page.locator("#clinical-tab-panel");
   await expect(
-    panel.getByRole("region", { name: "External test results", exact: true }),
+    panel.getByRole("region", { name: "External Test Results", exact: true }),
   ).toBeVisible();
   await expect(panel).toContainText("Synthetic secretary-entered CBC result");
   await expect(panel.locator("form")).toHaveCount(0);
   await expect(
-    panel.getByRole("button", { name: "Capture external result", exact: true }),
+    panel.getByRole("button", { name: "Capture External Result", exact: true }),
   ).toHaveCount(0);
 });
 
 for (const lang of ["ar", "en"] as const)
-  for (const width of [390, 1440])
+  for (const width of [390, 1100, 1440])
     test(`${lang} latest recorded vaccine and current visit result badges retain test access at ${width}px`, async ({
       page,
     }) => {
@@ -3404,10 +3416,25 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         }),
       ).toBeVisible();
+      const testBounds = (await tests.boundingBox())!;
+      const vaccineBounds = (await vaccines.boundingBox())!;
+      const complaintBounds = (await page
+        .locator(".clinical-complaint")
+        .boundingBox())!;
+      const measurementBounds = (await page
+        .locator(".clinical-measurements")
+        .boundingBox())!;
+      expect(testBounds.x).toBeCloseTo(complaintBounds.x);
+      expect(testBounds.width).toBeCloseTo(complaintBounds.width);
+      expect(vaccineBounds.x).toBeCloseTo(measurementBounds.x);
+      expect(vaccineBounds.width).toBeCloseTo(measurementBounds.width);
+      expect(testBounds.y === vaccineBounds.y).toBe(
+        complaintBounds.y === measurementBounds.y,
+      );
       await expect(tests.locator(".reception-pill")).toHaveText(
         ar
           ? ["0 نتيجة فحص مطلوب", "0 نتيجة فحص خارجي"]
-          : ["0 Ordered test results", "0 External test results"],
+          : ["0 Ordered Test Results", "0 External Test Results"],
       );
       await expect(vaccines.locator(".clinical-summary-preview")).toContainText(
         "MMR",
@@ -3442,7 +3469,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(page.getByRole("dialog")).toHaveAccessibleName(
         ar
           ? "آخر تطعيم مسجل للمريض"
-          : "Latest recorded vaccination for this patient",
+          : "Latest Recorded Vaccination for This Patient",
       );
       await expect(page.getByRole("dialog")).toContainText("MMR");
       await expect(
@@ -3468,14 +3495,14 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
         .click();
       await expect(page.locator("#clinical-tab-panel")).toContainText(
-        ar ? "طلب فحص جديد" : "Order a new test",
+        ar ? "طلب فحص جديد" : "Order a New Test",
       );
       const currentOrder = page.locator(
         '#clinical-tab-panel .clinical-investigation-order[data-order-id="current-only"]',
       );
       await expect(currentOrder).toContainText("Current visit test");
       await expect(
-        currentOrder.getByText(ar ? "بانتظار النتيجة" : "Awaiting result", {
+        currentOrder.getByText(ar ? "بانتظار النتيجة" : "Awaiting Result", {
           exact: true,
         }),
       ).toHaveCount(0);
@@ -3515,8 +3542,8 @@ test("current visit result badges exclude results recorded in older visits", asy
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   const summary = page.locator(".clinical-overview-tests");
   await expect(summary.locator(".reception-pill")).toHaveText([
-    "0 Ordered test results",
-    "0 External test results",
+    "0 Ordered Test Results",
+    "0 External Test Results",
   ]);
   await expect(summary.locator(".clinical-summary-preview")).toHaveCount(0);
 });
@@ -3573,7 +3600,7 @@ for (const hasExternalText of [true, false])
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
-      .getByRole("navigation", { name: "Patient care sections" })
+      .getByRole("navigation", { name: "Patient Care Sections" })
       .getByRole("button", { name: "Tests", exact: true })
       .click();
     const panel = page.locator("#clinical-tab-panel");
@@ -3591,7 +3618,7 @@ for (const hasExternalText of [true, false])
     await externalCard.locator("summary").click();
     await externalCard
       .getByRole("button", {
-        name: hasExternalText ? "Correct external result" : "Enter result",
+        name: hasExternalText ? "Correct External Result" : "Enter result",
         exact: true,
       })
       .click();
@@ -3602,10 +3629,10 @@ for (const hasExternalText of [true, false])
       .getByLabel("Result", { exact: true })
       .fill("Doctor corrected external result");
     await externalCard
-      .getByLabel("Correction reason", { exact: true })
+      .getByLabel("Correction Reason", { exact: true })
       .fill("Reviewed source report");
     await externalCard
-      .getByRole("button", { name: "Save correction", exact: true })
+      .getByRole("button", { name: "Save Correction", exact: true })
       .click();
     await expect.poll(() => f.writes.length).toBe(1);
     expect(f.writes[0]).toMatchObject({
@@ -3640,7 +3667,7 @@ for (const hasExternalText of [true, false])
       .locator(".card")
       .filter({
         has: page.getByRole("heading", {
-          name: "Order a new test",
+          name: "Order a New Test",
           exact: true,
         }),
       })
@@ -3717,7 +3744,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "خطة العلاج" : "Treatment plan",
+        name: lang === "ar" ? "خطة العلاج" : "Treatment Plan",
         exact: true,
       })
       .click();
@@ -3803,7 +3830,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(page).toHaveURL(/\/staff\/dashboard$/);
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "الكشف على المرضى" : "Clinical workspace",
+        name: lang === "ar" ? "الكشف على المرضى" : "Clinical Workspace",
         exact: true,
       })
       .click();
@@ -3993,7 +4020,7 @@ for (const lang of ["ar", "en"] as const)
           {
             id: "review",
             nameAr: "متابعة",
-            nameEn: "Follow-up",
+            nameEn: "Follow-Up",
             enabled: true,
             doctorFollowup: true,
           },
@@ -4290,7 +4317,7 @@ test("medical history saves to the chosen visit and does not edit another visit'
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   const form = page.locator(".medical-history-section-history");
   const history = form.locator('[name="birthHistory"]');
@@ -4306,7 +4333,7 @@ test("medical history saves to the chosen visit and does not edit another visit'
   await expect(history).toBeEditable();
   await expect(
     page
-      .getByRole("region", { name: "Previous visits data", exact: true })
+      .getByRole("region", { name: "Data from Previous Visits", exact: true })
       .locator(".clinical-history-strip"),
   ).toHaveCount(1);
   await history.fill("Second visit history");
@@ -4378,12 +4405,12 @@ test("a details window shows loading while its attachments load and remains usab
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("navigation", { name: "Patient care sections", exact: true })
+    .getByRole("navigation", { name: "Patient Care Sections", exact: true })
     .getByRole("button", { name: "Diagnosis", exact: true })
     .click();
   await page
-    .getByRole("region", { name: "Previous visits data", exact: true })
-    .getByRole("button", { name: "View details", exact: true })
+    .getByRole("region", { name: "Data from Previous Visits", exact: true })
+    .getByRole("button", { name: "View Details", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".dialog-data-loading")).toBeVisible();
@@ -4405,8 +4432,8 @@ test("a details window shows loading while its attachments load and remains usab
   await expect(dialog).toHaveCount(0);
   release = undefined;
   await page
-    .getByRole("region", { name: "Previous visits data", exact: true })
-    .getByRole("button", { name: "View details", exact: true })
+    .getByRole("region", { name: "Data from Previous Visits", exact: true })
+    .getByRole("button", { name: "View Details", exact: true })
     .click();
   await expect(dialog.locator(".dialog-data-loading")).toBeVisible();
   await expect.poll(() => !!release).toBe(true);
@@ -4427,7 +4454,7 @@ test("medical history reviews changed settings without losing incompatible enter
       {
         id: "birthHistory",
         nameAr: "تاريخ الولادة",
-        nameEn: "Birth history",
+        nameEn: "Birth History",
         type: "textarea",
         enabled: true,
       },
@@ -4457,11 +4484,11 @@ test("medical history reviews changed settings without losing incompatible enter
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   const form = page.locator(".medical-history-section-history");
   await form
-    .getByLabel("Birth history", { exact: true })
+    .getByLabel("Birth History", { exact: true })
     .fill("Unsaved birth details");
   await form
     .getByLabel("Details", { exact: true })
@@ -4509,7 +4536,7 @@ test("medical history reviews changed settings without losing incompatible enter
   });
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await form
-    .getByRole("button", { name: "Review current fields", exact: true })
+    .getByRole("button", { name: "Review Current Fields", exact: true })
     .click();
   const retained = form.locator(".medical-history-archive");
   await expect(retained).toContainText("Unsaved birth details");
@@ -4534,7 +4561,7 @@ test("medical history reviews changed settings without losing incompatible enter
   await page.reload();
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   await expect(form.locator(".medical-history-archive")).toContainText(
     "Unsaved birth details",
@@ -4554,7 +4581,7 @@ test("medical history row removal blocks room finish until saved without a signa
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   const card = page.locator(".medical-history-section-allergies");
   await expect(
@@ -4562,7 +4589,7 @@ test("medical history row removal blocks room finish until saved without a signa
   ).toHaveCount(0);
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   await card
-    .getByRole("button", { name: "Add new allergy", exact: true })
+    .getByRole("button", { name: "Add New Allergy", exact: true })
     .click();
   await card.getByRole("button", { name: "Remove: 2", exact: true }).click();
   await expect(
@@ -4574,7 +4601,7 @@ test("medical history row removal blocks room finish until saved without a signa
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("button", { name: "Finish consultation", exact: true }),
+      .getByRole("button", { name: "Finish Consultation", exact: true }),
   ).toBeDisabled();
   await page
     .getByRole("dialog")
@@ -4591,7 +4618,7 @@ test("medical history row removal blocks room finish until saved without a signa
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("button", { name: "Finish consultation", exact: true }),
+      .getByRole("button", { name: "Finish Consultation", exact: true }),
   ).toBeEnabled();
 });
 
@@ -4617,14 +4644,14 @@ for (const lang of ["ar", "en"] as const)
         id: "conditions",
         type: "chronic_conditions",
         nameAr: "الأمراض المزمنة",
-        nameEn: "Chronic conditions",
+        nameEn: "Chronic Conditions",
         enabled: false,
       },
       {
         id: "birthHistory",
         type: "textarea",
         nameAr: "تاريخ الولادة",
-        nameEn: "Birth history",
+        nameEn: "Birth History",
         enabled: true,
       },
       {
@@ -4675,7 +4702,7 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -4687,7 +4714,7 @@ for (const lang of ["ar", "en"] as const)
     ).toBeVisible();
     await expect(
       form.getByRole("heading", {
-        name: ar ? "الأمراض المزمنة" : "Chronic conditions",
+        name: ar ? "الأمراض المزمنة" : "Chronic Conditions",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -4758,7 +4785,7 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -4795,7 +4822,7 @@ test("medical history resumed draft has no signature notice for a writer", async
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   await expect(page.locator(".medical-history-card")).not.toContainText(
     "Draft saved.",
@@ -4813,7 +4840,7 @@ test("finish checks the card patient's draft even when another patient is select
   const f = await fixture(page, { lang: "en" });
   await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
   await page
-    .getByRole("button", { name: "Treatment plan", exact: true })
+    .getByRole("button", { name: "Treatment Plan", exact: true })
     .click();
   await page
     .locator(".clinical-treatment-plan textarea")
@@ -4821,24 +4848,24 @@ test("finish checks the card patient's draft even when another patient is select
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
     .getByRole("button", {
-      name: "Finish consultation: " + f.patients[1].name,
+      name: "Finish Consultation: " + f.patients[1].name,
       exact: true,
     })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("alert")).toContainText("unsaved work");
   await expect(
-    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+    dialog.getByRole("button", { name: "Finish Consultation", exact: true }),
   ).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("button", {
-      name: "Finish consultation: " + f.patients[0].name,
+      name: "Finish Consultation: " + f.patients[0].name,
       exact: true,
     })
     .click();
   await expect(
-    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+    dialog.getByRole("button", { name: "Finish Consultation", exact: true }),
   ).toBeEnabled();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(f.writes).toHaveLength(0);
@@ -4850,7 +4877,7 @@ test("finish requires reviewing a changed visit and keeps the occupant after a f
   const f = await fixture(page, { lang: "en" });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   const finish = page.getByRole("button", {
-    name: "Finish consultation: " + f.patients[0].name,
+    name: "Finish Consultation: " + f.patients[0].name,
     exact: true,
   });
   await finish.click();
@@ -4859,7 +4886,7 @@ test("finish requires reviewing a changed visit and keeps the occupant after a f
   await f.arrival();
   await expect(dialog.getByRole("alert")).toContainText("This visit changed");
   await expect(
-    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+    dialog.getByRole("button", { name: "Finish Consultation", exact: true }),
   ).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.route("**/api/v1/staff/visits/v1/finish", (route) =>
@@ -4875,7 +4902,7 @@ test("finish requires reviewing a changed visit and keeps the occupant after a f
   );
   await finish.click();
   await dialog
-    .getByRole("button", { name: "Finish consultation", exact: true })
+    .getByRole("button", { name: "Finish Consultation", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Complete the saved examination",
@@ -4929,7 +4956,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".clinical-workflow-tabs")
         .getByRole("button", {
-          name: ar ? "خطة العلاج" : "Treatment plan",
+          name: ar ? "خطة العلاج" : "Treatment Plan",
           exact: true,
         })
         .click();
@@ -5000,7 +5027,7 @@ for (const lang of ["ar", "en"] as const)
     const tabs = page.locator(".clinical-workflow-tabs");
     await expect(
       tabs.getByRole("button", {
-        name: ar ? "السجلات الطبية" : "Medical records",
+        name: ar ? "السجلات الطبية" : "Medical Records",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -5018,7 +5045,7 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveCount(0);
     await tabs
       .getByRole("button", {
-        name: ar ? "خطة العلاج" : "Treatment plan",
+        name: ar ? "خطة العلاج" : "Treatment Plan",
         exact: true,
       })
       .click();
@@ -5044,7 +5071,7 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await tabs
       .getByRole("button", {
-        name: ar ? "خطة العلاج" : "Treatment plan",
+        name: ar ? "خطة العلاج" : "Treatment Plan",
         exact: true,
       })
       .click();
@@ -5054,7 +5081,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(plan.getByRole("textbox")).toBeDisabled();
     const finish = page.getByRole("button", {
       name:
-        (ar ? "إنهاء الكشف: " : "Finish consultation: ") + f.patients[1].name,
+        (ar ? "إنهاء الكشف: " : "Finish Consultation: ") + f.patients[1].name,
       exact: true,
     });
     await finish.click();
@@ -5062,7 +5089,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(dialog).toContainText(f.patients[1].name);
     await dialog
       .getByRole("button", {
-        name: ar ? "إنهاء الكشف" : "Finish consultation",
+        name: ar ? "إنهاء الكشف" : "Finish Consultation",
         exact: true,
       })
       .click();
@@ -5084,15 +5111,15 @@ for (const lang of ["ar", "en"] as const)
     await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
     const definitions = [
       ["text", "نص قصير", "Short text"],
-      ["textarea", "نص طويل", "Long text"],
+      ["textarea", "نص طويل", "Long Text"],
       ["number", "درجة الفحص", "Examination score"],
       ["select", "القائمة", "Selection"],
       ["radio", "تقييم الفحص", "Assessment"],
       ["multiselect", "اختيارات الفحص", "Examination choices"],
       ["checkbox", "تم فحص البند", "Item reviewed"],
       ["date", "تاريخ الفحص", "Examination date"],
-      ["time", "وقت الفحص", "Examination time"],
-      ["datetime-local", "تاريخ ووقت", "Date and time"],
+      ["time", "وقت الفحص", "Examination Time"],
+      ["datetime-local", "تاريخ ووقت", "Date and Time"],
       ["email", "البريد", "Email"],
       ["tel", "الهاتف", "Telephone"],
       ["url", "الرابط", "URL"],
@@ -5113,6 +5140,15 @@ for (const lang of ["ar", "en"] as const)
       examinationFields: [
         ...definitions,
         {
+          id: "additional-finding",
+          nameAr: "نتيجة إضافية",
+          nameEn: "Additional finding",
+          type: "text",
+          required: true,
+          enabled: true,
+          showWhen: { fieldId: "radio", values: ["a"] },
+        },
+        {
           id: "hidden",
           nameAr: "بند معطل",
           nameEn: "Disabled field",
@@ -5124,12 +5160,21 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: ar ? "الفحص الطبى" : "Medical examination",
+        name: ar ? "الفحص الطبى" : "Medical Examination",
         exact: true,
       })
       .click();
     const panel = page.locator("#clinical-tab-panel");
     await expect(panel).toHaveAttribute("aria-busy", "false");
+    await expect(
+      panel.getByRole("heading", {
+        name: ar ? "فحص الزيارة الحالية" : "Current Visit Examination",
+      }),
+    ).toHaveCount(0);
+    const progress = panel.locator(".medical-examination-progress");
+    await expect(progress).toContainText(
+      ar ? "تم إدخال 0 من 1" : "0 of 1 filled",
+    );
     const grid = panel.locator(
       ".configured-examination-form .examination-fields-grid",
     );
@@ -5162,7 +5207,7 @@ for (const lang of ["ar", "en"] as const)
     await page.setViewportSize({ width: ar ? 390 : 1440, height: 1000 });
     await expect(
       panel.getByRole("button", {
-        name: ar ? "إضافة بند" : "Add item",
+        name: ar ? "إضافة بند" : "Add Item",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -5188,13 +5233,31 @@ for (const lang of ["ar", "en"] as const)
     await panel
       .getByLabel(ar ? "القائمة" : "Selection", { exact: true })
       .selectOption("a");
-    await panel
-      .getByRole("group", {
-        name: ar ? "تقييم الفحص" : "Assessment",
-        exact: true,
-      })
-      .getByRole("radio", { name: ar ? "اختيار ب" : "Choice B", exact: true })
+    const assessment = panel.getByRole("group", {
+      name: ar ? "تقييم الفحص" : "Assessment",
+      exact: true,
+    });
+    const additional = panel.getByLabel(
+      ar ? "نتيجة إضافية" : "Additional finding",
+    );
+    await expect(additional).toHaveCount(0);
+    await assessment
+      .getByRole("radio", { name: ar ? "اختيار أ" : "Choice A" })
       .check();
+    await expect(progress).toContainText(
+      ar ? "تم إدخال 1 من 2" : "1 of 2 filled",
+    );
+    await additional.fill("Conditional finding");
+    await expect(progress).toContainText(
+      ar ? "تم إدخال 2 من 2" : "2 of 2 filled",
+    );
+    await assessment
+      .getByRole("radio", { name: ar ? "اختيار ب" : "Choice B" })
+      .check();
+    await expect(additional).toHaveCount(0);
+    await expect(progress).toContainText(
+      ar ? "تم إدخال 1 من 1" : "1 of 1 filled",
+    );
     expect(
       await panel
         .getByRole("group", {
@@ -5229,21 +5292,25 @@ for (const lang of ["ar", "en"] as const)
       .check();
     await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
     await expect(
-      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+      panel.getByLabel(ar ? "نص طويل" : "Long Text", { exact: true }),
     ).toHaveValue("");
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await expect(
-      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+      panel.getByLabel(ar ? "نص طويل" : "Long Text", { exact: true }),
     ).toHaveValue(values.textarea);
+    await expect(progress).toContainText(
+      ar ? "تم إدخال 1 من 1" : "1 of 1 filled",
+    );
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect(
       panel.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
     ).toBeEnabled();
-    expect(
-      f.writes.find((w) => w.body.kind === "medical_examination")?.body,
-    ).toMatchObject({
+    const savedExamination = f.writes.find(
+      (w) => w.body.kind === "medical_examination",
+    )?.body;
+    expect(savedExamination).toMatchObject({
       patientId: "p1",
       visitId: "v1",
       body: {
@@ -5257,8 +5324,12 @@ for (const lang of ["ar", "en"] as const)
         },
       },
     });
+    expect(savedExamination.body.answers).not.toHaveProperty(
+      "additional-finding",
+    );
+    await expect(progress).toBeHidden();
     await expect(
-      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+      panel.getByLabel(ar ? "نص طويل" : "Long Text", { exact: true }),
     ).toBeDisabled();
     expect(
       await page.evaluate(
@@ -5274,7 +5345,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await panel
-      .getByLabel(ar ? "نص طويل" : "Long text", { exact: true })
+      .getByLabel(ar ? "نص طويل" : "Long Text", { exact: true })
       .fill("Corrected physician finding");
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -5286,12 +5357,12 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: ar ? "الفحص الطبى" : "Medical examination",
+        name: ar ? "الفحص الطبى" : "Medical Examination",
         exact: true,
       })
       .click();
     await expect(
-      panel.getByLabel(ar ? "نص طويل" : "Long text", { exact: true }),
+      panel.getByLabel(ar ? "نص طويل" : "Long Text", { exact: true }),
     ).toHaveValue("Corrected physician finding");
     expect(f.runtimeErrors).toEqual([]);
   });
@@ -5328,11 +5399,11 @@ for (const lang of ["ar", "en"] as const)
         .click();
       const editor = page.locator("#clinical-tab-panel .encounter-card");
       const description = editor.getByLabel(
-        ar ? "الوصف التفصيلي" : "Detailed description",
+        ar ? "الوصف التفصيلي" : "Detailed Description",
         { exact: true },
       );
       await editor
-        .getByLabel(ar ? "التشخيص" : "Configured diagnosis", {
+        .getByLabel(ar ? "التشخيص" : "Configured Diagnosis", {
           exact: true,
         })
         .selectOption("d1");
@@ -5422,11 +5493,11 @@ for (const lang of ["ar", "en"] as const)
     const panel = page.locator("#clinical-tab-panel");
     const editor = panel.locator(".encounter-card");
     const description = editor.getByLabel(
-      ar ? "الوصف التفصيلي" : "Detailed description",
+      ar ? "الوصف التفصيلي" : "Detailed Description",
       { exact: true },
     );
     const diagnosis = editor.getByLabel(
-      ar ? "التشخيص" : "Configured diagnosis",
+      ar ? "التشخيص" : "Configured Diagnosis",
       { exact: true },
     );
     const save = editor.getByRole("button", {
@@ -5494,7 +5565,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     const editor = page.locator("#clinical-tab-panel .encounter-card");
     const diagnosis = editor.getByLabel(
-      ar ? "التشخيص" : "Configured diagnosis",
+      ar ? "التشخيص" : "Configured Diagnosis",
       { exact: true },
     );
     const options = diagnosis.locator("option:not([data-field-placeholder])");
@@ -5506,23 +5577,23 @@ for (const lang of ["ar", "en"] as const)
     );
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة تشخيص جديد للدليل" : "Add new diagnosis",
+        name: ar ? "إضافة تشخيص جديد للدليل" : "Add New Diagnosis",
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog");
     const typed = ar ? "التهاب البلعوم" : "Pharyngitis";
     await dialog
-      .getByLabel(ar ? "اسم التشخيص" : "Diagnosis name", { exact: true })
+      .getByLabel(ar ? "اسم التشخيص" : "Diagnosis Name", { exact: true })
       .fill(typed);
     await dialog
-      .getByLabel(ar ? "يندرج تحت التشخيص" : "Parent diagnosis", {
+      .getByLabel(ar ? "يندرج تحت التشخيص" : "Parent Diagnosis", {
         exact: true,
       })
       .selectOption("uri");
     await dialog
       .getByRole("button", {
-        name: ar ? "إضافة واختيار" : "Add and select",
+        name: ar ? "إضافة واختيار" : "Add and Select",
         exact: true,
       })
       .click();
@@ -5568,10 +5639,10 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     const tabs = page.locator(".clinical-workflow-tabs");
     await expect(tabs.locator("button").nth(1)).toHaveText(
-      ar ? "التاريخ المرضى" : "Medical history",
+      ar ? "التاريخ المرضى" : "Medical History",
     );
     await expect(tabs.locator("button").nth(2)).toHaveText(
-      ar ? "الفحص الطبى" : "Medical examination",
+      ar ? "الفحص الطبى" : "Medical Examination",
     );
     await expect(tabs.locator("button").nth(3)).toHaveText(
       ar ? "التشخيص" : "Diagnosis",
@@ -5579,52 +5650,52 @@ for (const lang of ["ar", "en"] as const) {
     const panel = page.locator("#clinical-tab-panel");
     await tabs
       .getByRole("button", {
-        name: ar ? "الفحص الطبى" : "Medical examination",
+        name: ar ? "الفحص الطبى" : "Medical Examination",
         exact: true,
       })
       .click();
     await panel
-      .getByLabel(ar ? "نتيجة الفحص" : "Examination finding", { exact: true })
+      .getByLabel(ar ? "نتيجة الفحص" : "Examination Finding", { exact: true })
       .fill("Doctor-entered examination");
     await tabs
       .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
       .click();
     await panel
-      .getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true })
+      .getByLabel(ar ? "نوع التشخيص" : "Diagnosis Type", { exact: true })
       .selectOption("provisional");
     await panel
-      .getByLabel(ar ? "التشخيص" : "Configured diagnosis", {
+      .getByLabel(ar ? "التشخيص" : "Configured Diagnosis", {
         exact: true,
       })
       .selectOption("d1");
     await panel
-      .getByLabel(ar ? "الوصف التفصيلي" : "Detailed description", {
+      .getByLabel(ar ? "الوصف التفصيلي" : "Detailed Description", {
         exact: true,
       })
       .fill("Doctor-entered diagnostic details");
     await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
     await expect(
-      panel.getByLabel(ar ? "الوصف التفصيلي" : "Detailed description", {
+      panel.getByLabel(ar ? "الوصف التفصيلي" : "Detailed Description", {
         exact: true,
       }),
     ).toHaveValue("");
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await expect(
-      panel.getByLabel(ar ? "الوصف التفصيلي" : "Detailed description", {
+      panel.getByLabel(ar ? "الوصف التفصيلي" : "Detailed Description", {
         exact: true,
       }),
     ).toHaveValue("Doctor-entered diagnostic details");
     await page
       .getByRole("button", {
         name:
-          (ar ? "إنهاء الكشف: " : "Finish consultation: ") + f.patients[0].name,
+          (ar ? "إنهاء الكشف: " : "Finish Consultation: ") + f.patients[0].name,
         exact: true,
       })
       .click();
     const finishDialog = page.getByRole("dialog");
     await expect(
       finishDialog.getByRole("button", {
-        name: ar ? "إنهاء الكشف" : "Finish consultation",
+        name: ar ? "إنهاء الكشف" : "Finish Consultation",
         exact: true,
       }),
     ).toBeDisabled();
@@ -5634,12 +5705,12 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes.some((w) => w.path.endsWith("/finish"))).toBe(false);
     await tabs
       .getByRole("button", {
-        name: ar ? "الفحص الطبى" : "Medical examination",
+        name: ar ? "الفحص الطبى" : "Medical Examination",
         exact: true,
       })
       .click();
     await expect(
-      panel.getByLabel(ar ? "نتيجة الفحص" : "Examination finding", {
+      panel.getByLabel(ar ? "نتيجة الفحص" : "Examination Finding", {
         exact: true,
       }),
     ).toHaveValue("Doctor-entered examination");
@@ -5647,7 +5718,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect(
-      panel.getByLabel(ar ? "نتيجة الفحص" : "Examination finding", {
+      panel.getByLabel(ar ? "نتيجة الفحص" : "Examination Finding", {
         exact: true,
       }),
     ).toBeDisabled();
@@ -5667,7 +5738,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
     await expect(
-      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true }),
+      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis Type", { exact: true }),
     ).toBeDisabled();
     await expect(page.locator(".clinical-diagnosis-summary")).toContainText(
       "Doctor-entered diagnostic details",
@@ -5689,7 +5760,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await expect(
-      panel.getByLabel(ar ? "التشخيص" : "Configured diagnosis", {
+      panel.getByLabel(ar ? "التشخيص" : "Configured Diagnosis", {
         exact: true,
       }),
     ).toHaveValue("d1");
@@ -5697,7 +5768,7 @@ for (const lang of ["ar", "en"] as const) {
       panel.getByRole("option", { name: /Second diagnosis|تشخيص ثان/ }),
     ).toHaveCount(1);
     await panel
-      .getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true })
+      .getByLabel(ar ? "نوع التشخيص" : "Diagnosis Type", { exact: true })
       .selectOption("final");
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -5709,7 +5780,7 @@ for (const lang of ["ar", "en"] as const) {
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
     ).toBeEnabled();
     await expect(
-      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true }),
+      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis Type", { exact: true }),
     ).toBeDisabled();
     await page.reload();
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
@@ -5717,7 +5788,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
       .click();
     await expect(
-      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis type", { exact: true }),
+      panel.getByLabel(ar ? "نوع التشخيص" : "Diagnosis Type", { exact: true }),
     ).toHaveValue("final");
     await expect(
       panel.getByRole("heading", {
@@ -5761,16 +5832,16 @@ for (const lang of ["ar", "en"] as const)
             "متابعة",
           ]
         : [
-            "Measurements and vital signs",
-            "Medical history",
-            "Medical examination",
+            "Measurements and Vital Signs",
+            "Medical History",
+            "Medical Examination",
             "Diagnosis",
-            "Treatment plan",
+            "Treatment Plan",
             "Growth",
             "Vaccination",
             "Tests",
             "Prescription",
-            "Follow-up",
+            "Follow-Up",
           ],
     );
     for (let i = 0; i < (await tabs.count()); i++) {
@@ -5782,10 +5853,10 @@ for (const lang of ["ar", "en"] as const)
           "التشخيص",
           "خطة العلاج",
           "متابعة",
-          "Medical examination",
+          "Medical Examination",
           "Diagnosis",
-          "Treatment plan",
-          "Follow-up",
+          "Treatment Plan",
+          "Follow-Up",
         ].includes(label)
       )
         await expect(
@@ -5850,7 +5921,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.getByRole("timer")).toHaveCount(1);
     await expect(cards.getByRole("timer")).toHaveCount(0);
     await expect(timer).toHaveAccessibleName(
-      ar ? "الوقت بالغرفة" : "Time in room",
+      ar ? "الوقت بالغرفة" : "Time in Room",
     );
     await expect(patientCard(0)).toHaveAttribute("aria-pressed", "true");
     await expect(timer).toHaveText("00:06:02");
@@ -5958,14 +6029,14 @@ for (const lang of ["ar", "en"] as const) {
         nameEn: "Special consultation",
         enabled: false,
       },
-      { id: fallbackId, nameAr: "", nameEn: "Follow-up", enabled: true },
+      { id: fallbackId, nameAr: "", nameEn: "Follow-Up", enabled: true },
     ]);
     await expect(badges.first()).toHaveText(
       lang === "ar" ? "كشف خاص" : "Special consultation",
     );
-    await expect(badges.nth(1)).toHaveText("Follow-up");
+    await expect(badges.nth(1)).toHaveText("Follow-Up");
     await expect(badges.nth(2)).toHaveText(
-      lang === "ar" ? "نوع زيارة غير متاح" : "Visit type unavailable",
+      lang === "ar" ? "نوع زيارة غير متاح" : "Visit Type Unavailable",
     );
     for (const id of [typeId, fallbackId, missingId])
       await expect(page.locator(".clinical-room-list")).not.toContainText(id);
@@ -5982,7 +6053,7 @@ for (const lang of ["ar", "en"] as const) {
       roomDetails: true,
       visitTypes: [
         { id: "consultation", nameAr: "كشف", nameEn: "Consultation" },
-        { id: "review", nameAr: "متابعة", nameEn: "Follow-up" },
+        { id: "review", nameAr: "متابعة", nameEn: "Follow-Up" },
       ],
     });
     const cards = page.locator(".clinical-room-option");
@@ -5999,10 +6070,10 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(badges.locator(".room-patient-visit-type")).toHaveAttribute(
       "data-tooltip",
-      ar ? "نوع الزيارة" : "Visit type",
+      ar ? "نوع الزيارة" : "Visit Type",
     );
     await expect(tiles.nth(1).locator(".room-patient-visit-type")).toHaveText(
-      ar ? "متابعة" : "Follow-up",
+      ar ? "متابعة" : "Follow-Up",
     );
     await expect(badges.locator(".room-patient-file")).toHaveText("2046");
     await expect(badges.locator(".room-patient-dob time")).toHaveAttribute(
@@ -6017,7 +6088,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(badges.locator(".room-patient-time")).toHaveAttribute(
       "data-tooltip",
-      ar ? "وقت التسجيل" : "Registration time",
+      ar ? "وقت التسجيل" : "Registration Time",
     );
     await expect(badges.locator(".room-patient-time time")).toHaveAttribute(
       "datetime",
@@ -6025,7 +6096,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(tiles.nth(1).locator(".room-patient-time")).toHaveAttribute(
       "data-tooltip",
-      ar ? "وقت الحضور" : "Arrival time",
+      ar ? "وقت الحضور" : "Arrival Time",
     );
     await expect(
       tiles.nth(1).locator(".room-patient-time time"),
@@ -6033,7 +6104,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       tiles.nth(2).locator(".room-patient-time time"),
     ).toHaveAttribute("datetime", f.visits[2].arrivedAt);
-    await expect(badges).not.toContainText(ar ? "بالغرفة" : "In room");
+    await expect(badges).not.toContainText(ar ? "بالغرفة" : "In Room");
     await expect(badges).not.toContainText(ar ? "عاجل" : "Urgent");
     await expect(badges.locator('[data-field="nationalId"]')).toHaveCount(0);
     for (const width of [1440, 390, 768]) {
@@ -6297,17 +6368,17 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     const tabs = page.locator(".clinical-workflow-tabs");
     await expect(tabs.locator("button").nth(0)).toHaveText(
-      ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs",
+      ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs",
     );
     await expect(tabs.locator("button").nth(1)).toHaveText(
-      ar ? "التاريخ المرضى" : "Medical history",
+      ar ? "التاريخ المرضى" : "Medical History",
     );
     await expect(tabs.locator("button").nth(4)).toHaveText(
-      ar ? "خطة العلاج" : "Treatment plan",
+      ar ? "خطة العلاج" : "Treatment Plan",
     );
     await tabs
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -6373,7 +6444,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
     await tabs
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -6400,7 +6471,7 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveCount(0);
     await page
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -6409,10 +6480,10 @@ for (const lang of ["ar", "en"] as const)
     const conditions = form.locator('[data-kind="condition"]');
     const rows = (section: ReturnType<Page["locator"]>) =>
       section.locator(".medical-history-entry-row");
-    const addAllergy = ar ? "إضافة حساسية جديدة" : "Add new allergy";
+    const addAllergy = ar ? "إضافة حساسية جديدة" : "Add New Allergy";
     const addCondition = ar
       ? "إضافة مرض مزمن جديد"
-      : "Add new chronic condition";
+      : "Add New Chronic Condition";
     const name = ar ? "المرض" : "Condition";
     const reaction = ar ? "التفاعل" : "Reaction";
     const fillAllergy = async (i: number, value: string) => {
@@ -6599,7 +6670,7 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
       await page
         .getByRole("button", {
-          name: ar ? "التاريخ المرضى" : "Medical history",
+          name: ar ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .click();
@@ -6631,10 +6702,10 @@ for (const lang of ["ar", "en"] as const)
           kind === "allergy"
             ? ar
               ? "إضافة حساسية جديدة"
-              : "Add new allergy"
+              : "Add New Allergy"
             : ar
               ? "إضافة مرض مزمن جديد"
-              : "Add new chronic condition",
+              : "Add New Chronic Condition",
         exact: true,
       });
       const save = form.getByRole("button", {
@@ -6706,7 +6777,7 @@ test("medical history can clear the protected first row and save unknown assessm
   const f = await fixture(page, { lang: "en", savedConditions: true });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   const form = page.locator(".medical-history-card");
   for (const section of ["allergies", "chronic_conditions"])
@@ -6737,7 +6808,7 @@ test("medical history can clear the protected first row and save unknown assessm
     await expect(
       section.getByRole("button", {
         name:
-          kind === "allergy" ? "Add new allergy" : "Add new chronic condition",
+          kind === "allergy" ? "Add New Allergy" : "Add New Chronic Condition",
         exact: true,
       }),
     ).toBeVisible();
@@ -6781,7 +6852,7 @@ test("medical history requires a condition name when only its nondefault status 
   const f = await fixture(page, { lang: "en" });
   await page.locator('.clinical-room-list [data-visit-id="v3"]').click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   const form = page.locator(".medical-history-section-chronic_conditions");
   const condition = form.locator('[data-kind="condition"]');
@@ -7217,7 +7288,7 @@ for (const lang of ["ar", "en"] as const)
       const panel = page.locator(".clinical-tab-content");
       await tabs
         .getByRole("button", {
-          name: lang === "ar" ? "التاريخ المرضى" : "Medical history",
+          name: lang === "ar" ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .press("Enter");
@@ -7508,7 +7579,7 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -7518,7 +7589,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(current).toHaveValue("Current visit history");
     await expect(current).toBeDisabled();
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       exact: true,
     });
     await expect(history.locator(".clinical-history-strip")).toHaveCount(2);
@@ -7551,7 +7622,7 @@ for (const lang of ["ar", "en"] as const)
     ] as const) {
       await strip
         .getByRole("button", {
-          name: ar ? "عرض التفاصيل" : "View details",
+          name: ar ? "عرض التفاصيل" : "View Details",
           exact: true,
         })
         .click();
@@ -7567,7 +7638,7 @@ for (const lang of ["ar", "en"] as const)
       ).toBeVisible();
       await expect(
         dialog.getByRole("heading", {
-          name: ar ? "الأمراض المزمنة" : "Chronic conditions",
+          name: ar ? "الأمراض المزمنة" : "Chronic Conditions",
           exact: true,
         }),
       ).toBeVisible();
@@ -7583,7 +7654,7 @@ for (const lang of ["ar", "en"] as const)
           ar ? /الحساسية:\s*مسجل/ : /Allergies:\s*Recorded/,
         );
         await expect(dialog).not.toContainText(
-          ar ? /الأمراض المزمنة:\s*مسجل/ : /Chronic conditions:\s*Recorded/,
+          ar ? /الأمراض المزمنة:\s*مسجل/ : /Chronic Conditions:\s*Recorded/,
         );
       } else {
         await expect(dialog).toContainText(
@@ -7710,19 +7781,19 @@ for (const lang of ["ar", "en"] as const)
     await page
       .locator(".clinical-workflow-tabs")
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
     });
     await expect(history.locator(".clinical-history-strip")).toHaveCount(1);
     await expect(history).not.toContainText("Latest history detail");
     await expect(history).not.toContainText("Original history detail");
     await expect(history).not.toContainText("Middle history detail");
     const details = history.getByRole("button", {
-      name: ar ? "عرض التفاصيل" : "View details",
+      name: ar ? "عرض التفاصيل" : "View Details",
       exact: true,
     });
     await details.click();
@@ -7799,7 +7870,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
       .click();
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
     });
     const saved = history.locator('[data-visit-id="snapshot"]');
     const legacy = history.locator('[data-visit-id="legacy"]');
@@ -7810,7 +7881,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(legacy).not.toContainText("Current category");
     await expect(legacy).not.toContainText("Renamed diagnosis");
     await saved
-      .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
+      .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
       .click();
     await expect(page.getByRole("dialog")).toContainText(category);
     await expect(page.getByRole("dialog")).toContainText("50581");
@@ -7857,7 +7928,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await page.keyboard.press("Escape");
     await legacy
-      .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
+      .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
       .click();
     await expect(page.getByRole("dialog")).toContainText("Current category");
     await expect(page.getByRole("dialog")).toContainText(
@@ -7937,15 +8008,17 @@ test("previous visit diagnosis strips group visits and open immutable full detai
     .getByRole("button", { name: "Edit", exact: true })
     .click();
   await form
-    .getByRole("textbox", { name: "Detailed description", exact: true })
+    .getByRole("textbox", { name: "Detailed Description", exact: true })
     .fill("Unsaved current diagnosis");
-  const history = page.getByRole("region", { name: "Previous visits data" });
+  const history = page.getByRole("region", {
+    name: "Data from Previous Visits",
+  });
   await expect(history.locator(".clinical-history-strip")).toHaveCount(2);
   await expect(history).toContainText("10/10/2026");
   await expect(history).not.toContainText("Test diagnosis");
   const trigger = history
     .locator('.clinical-history-strip[data-visit-id="previous-1"]')
-    .getByRole("button", { name: "View details", exact: true });
+    .getByRole("button", { name: "View Details", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Full first diagnosis");
@@ -7963,7 +8036,7 @@ test("previous visit diagnosis strips group visits and open immutable full detai
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect(
-    form.getByRole("textbox", { name: "Detailed description", exact: true }),
+    form.getByRole("textbox", { name: "Detailed Description", exact: true }),
   ).toHaveValue("Unsaved current diagnosis");
   expect(f.writes).toEqual([]);
   await page.locator('.clinical-room-list [data-visit-id="v2"]').click();
@@ -8033,7 +8106,7 @@ for (const lang of ["ar", "en"] as const)
         })
         .click();
       const history = page.getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       });
       await history
         .locator('[data-visit-id="previous-diagnosis"]')
@@ -8047,7 +8120,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog.locator("dt")).toHaveText(
         ar
           ? ["نوع التشخيص", "التشخيص", "الوصف التفصيلي"]
-          : ["Diagnosis type", "Recorded diagnosis", "Detailed description"],
+          : ["Diagnosis Type", "Recorded Diagnosis", "Detailed Description"],
       );
       await expect(dialog.locator("dd")).toHaveText([
         ar ? "نهائى" : "Final",
@@ -8151,7 +8224,7 @@ for (const lang of ["ar", "en"] as const)
       const reference = await dialogPresentation();
       await page.keyboard.press("Escape");
       const history = page.getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       });
       const strip = history.locator('[data-visit-id="previous"]');
       await expect(strip.locator("time")).toHaveText("10/09/2026");
@@ -8169,7 +8242,7 @@ for (const lang of ["ar", "en"] as const)
         path: test.info().outputPath("localized-history-strip.png"),
       });
       await strip
-        .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
+        .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator(".clinical-measurement-detail")).toHaveCount(
@@ -8181,7 +8254,7 @@ for (const lang of ["ar", "en"] as const)
         dialog.getByRole("img", {
           name: ar
             ? "وضع قياس الطول: مستلقي"
-            : "Height measurement position: Lying",
+            : "Height Posture: Recumbent",
           exact: true,
         }),
       ).toHaveCount(1);
@@ -8197,7 +8270,7 @@ for (const lang of ["ar", "en"] as const)
         ).size;
       });
       expect(renderedLines).toBeGreaterThanOrEqual(2);
-      await expect(dialog).not.toContainText(ar ? "للعرض فقط" : "Read only");
+      await expect(dialog).not.toContainText(ar ? "للعرض فقط" : "Read Only");
       expect(
         await dialog.evaluate(
           (element) => element.scrollWidth <= element.clientWidth,
@@ -8260,8 +8333,8 @@ for (const lang of ["ar", "en"] as const)
     await page.locator('.clinical-room-list [data-visit-id="v1"]').focus();
     await page.keyboard.press("Enter");
     for (const tab of [
-      ar ? "خطة العلاج" : "Treatment plan",
-      ar ? "متابعة" : "Follow-up",
+      ar ? "خطة العلاج" : "Treatment Plan",
+      ar ? "متابعة" : "Follow-Up",
     ]) {
       await page
         .locator(".clinical-workflow-tabs")
@@ -8269,13 +8342,13 @@ for (const lang of ["ar", "en"] as const)
         .focus();
       await page.keyboard.press("Enter");
       const history = page.getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       });
       await expect(
         history.locator(".clinical-history-date time"),
       ).toHaveAttribute("datetime", "2026-09-10T09:45:00Z");
       await history
-        .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
+        .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
@@ -8285,7 +8358,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(
         dialog.getByText(ar ? "المرفقات" : "Attachments", { exact: true }),
       ).toHaveCount(0);
-      if (tab === (ar ? "خطة العلاج" : "Treatment plan")) {
+      if (tab === (ar ? "خطة العلاج" : "Treatment Plan")) {
         await expect(
           dialog.getByRole("heading", { name: tab, exact: true }),
         ).toBeVisible();
@@ -8378,7 +8451,7 @@ for (const lang of ["ar", "en"] as const)
       .focus();
     await page.keyboard.press("Enter");
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
     });
     const strip = history.locator('[data-visit-id="previous"]');
     await expect(strip.locator("time")).toHaveAttribute(
@@ -8386,7 +8459,7 @@ for (const lang of ["ar", "en"] as const)
       "2026-09-10T08:00:00Z",
     );
     await strip
-      .getByRole("button", { name: ar ? "عرض التفاصيل" : "View details" })
+      .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
@@ -8394,7 +8467,7 @@ for (const lang of ["ar", "en"] as const)
       ar ? "بيانات الزيارة السابقة" : "Previous visit data",
     );
     const requested = dialog.getByRole("region", {
-      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
       exact: true,
     });
     const testStrip = requested.locator(".clinical-history-test-request");
@@ -8517,10 +8590,10 @@ for (const lang of ["ar", "en"] as const)
           .focus();
         await page.keyboard.press("Enter");
         const history = page.getByRole("region", {
-          name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+          name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
         });
         const trigger = history.getByRole("button", {
-          name: ar ? "عرض التفاصيل" : "View details",
+          name: ar ? "عرض التفاصيل" : "View Details",
         });
         await trigger.click();
         const dialog = page.getByRole("dialog");
@@ -8605,7 +8678,7 @@ for (const lang of ["ar", "en"] as const)
             path: test.info().outputPath("prescription-instructions.png"),
           });
         }
-        await expect(dialog).not.toContainText(ar ? "للعرض فقط" : "Read only");
+        await expect(dialog).not.toContainText(ar ? "للعرض فقط" : "Read Only");
         await expect(dialog).not.toContainText(
           ar ? "آخر تسجيل للبيانات" : "Latest recording",
         );
@@ -8635,7 +8708,7 @@ for (const lang of ["ar", "en"] as const)
         ).toBeInViewport();
         if (name === "prescription") {
           const table = dialog.getByRole("region", {
-            name: ar ? "أدوية الروشتة" : "Prescription medicines",
+            name: ar ? "أدوية الروشتة" : "Prescription Medicines",
           });
           await table.focus();
           await expect(table).toBeFocused();
@@ -9126,12 +9199,12 @@ for (const lang of ["ar", "en"] as const)
       await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
       await page
         .getByRole("button", {
-          name: ar ? "التاريخ المرضى" : "Medical history",
+          name: ar ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .click();
       const visits = page.getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
         exact: true,
       });
       await expect(visits.locator(".clinical-history-strip")).toHaveCount(2);
@@ -9156,7 +9229,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(strip).not.toContainText(own);
         await expect(strip).not.toContainText(other);
         const details = strip.getByRole("button", {
-          name: ar ? "عرض التفاصيل" : "View details",
+          name: ar ? "عرض التفاصيل" : "View Details",
           exact: true,
         });
         await details.click();
@@ -9236,10 +9309,12 @@ test("previous visit intake preserves configured labels, linked units, false and
     },
   } as any);
   await page.reload();
-  const history = page.getByRole("region", { name: "Previous visits data" });
+  const history = page.getByRole("region", {
+    name: "Data from Previous Visits",
+  });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await history
-    .getByRole("button", { name: "View details", exact: true })
+    .getByRole("button", { name: "View Details", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Fasting");
@@ -9306,7 +9381,9 @@ test("previous visit history retries failures and automatically reads all strips
     });
   });
   await page.getByRole("button", { name: "Diagnosis", exact: true }).click();
-  const history = page.getByRole("region", { name: "Previous visits data" });
+  const history = page.getByRole("region", {
+    name: "Data from Previous Visits",
+  });
   await expect(history.getByRole("alert")).toContainText("History unavailable");
   await expect(history).not.toContainText(
     "No diagnoses are recorded in previous visits.",
@@ -9382,14 +9459,16 @@ test("previous visit history resolves dates outside the loaded visit page and ex
   await page.reload();
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await page.getByRole("button", { name: "Diagnosis", exact: true }).click();
-  const history = page.getByRole("region", { name: "Previous visits data" });
+  const history = page.getByRole("region", {
+    name: "Data from Previous Visits",
+  });
   await expect(history.locator(".clinical-history-strip")).toHaveCount(1);
   await expect(history).not.toContainText("Late documented diagnosis");
   await expect(history).toContainText("01/08/2026");
   await expect(history).not.toContainText("18/10/2026");
   await expect(history).not.toContainText("Future diagnosis");
   await history
-    .getByRole("button", { name: "View details", exact: true })
+    .getByRole("button", { name: "View Details", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText(
     "Late documented diagnosis",
@@ -9506,7 +9585,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "الفحوصات" : "Tests", exact: true })
       .click();
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
     });
     const previousTests = history.locator(
       '.clinical-history-strip[data-visit-id="old-tests"]',
@@ -9514,14 +9593,14 @@ for (const lang of ["ar", "en"] as const)
     await expect(previousTests).toHaveCount(1);
     await previousTests
       .getByRole("button", {
-        name: ar ? "عرض التفاصيل" : "View details",
+        name: ar ? "عرض التفاصيل" : "View Details",
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Previous test instructions");
     const requested = dialog.getByRole("region", {
-      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
       exact: true,
     });
     await expect(requested.locator("dd")).toHaveText([
@@ -9532,7 +9611,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(requested.locator("details, summary, button")).toHaveCount(0);
     await expect(dialog).not.toContainText("Previous test result");
     const external = dialog.getByRole("region", {
-      name: ar ? "نتائج الفحوصات الخارجية" : "External test results",
+      name: ar ? "نتائج الفحوصات الخارجية" : "External Test Results",
       exact: true,
     });
     const card = external.locator(".external-result-card");
@@ -9613,7 +9692,7 @@ for (const lang of ["ar", "en"] as const)
       });
       await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
       await page
-        .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
+        .getByRole("button", { name: ar ? "متابعة" : "Follow-Up", exact: true })
         .click();
       const field = page.locator("#clinical-tab-panel .holiday-date-field");
       const input = field.locator("input");
@@ -9737,7 +9816,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(visit).toHaveAttribute("aria-pressed", "true");
       await page
         .locator(".clinical-workflow-tabs")
-        .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
+        .getByRole("button", { name: ar ? "متابعة" : "Follow-Up", exact: true })
         .click();
       const panel = page.locator("#clinical-tab-panel");
       const notes = panel.locator('[name="followupNotes"]');
@@ -9851,13 +9930,13 @@ for (const lang of ["ar", "en"] as const)
     const rooms = page.locator(".clinical-room-list");
     await rooms.locator('[data-visit-id="v1"]').click();
     const followup = page.getByRole("button", {
-      name: ar ? "متابعة" : "Follow-up",
+      name: ar ? "متابعة" : "Follow-Up",
       exact: true,
     });
     await followup.click();
     const panel = page.locator("#clinical-tab-panel");
     const type = panel.getByRole("combobox", {
-      name: ar ? "نوع الزيارة" : "Visit type",
+      name: ar ? "نوع الزيارة" : "Visit Type",
       exact: true,
     });
     const notes = panel.getByRole("textbox", {
@@ -9871,7 +9950,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(type.locator("option")).toHaveText(
       ar
         ? ["اختر نوع الزيارة", "كشف جديد", "متابعة"]
-        : ["Choose Visit type", "New consultation", "Review"],
+        : ["Choose visit type", "New consultation", "Review"],
     );
     await expect(
       panel.locator(
@@ -10014,7 +10093,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     const followup = page.getByRole("button", {
-      name: ar ? "متابعة" : "Follow-up",
+      name: ar ? "متابعة" : "Follow-Up",
       exact: true,
     });
     const panel = page.locator("#clinical-tab-panel");
@@ -10096,13 +10175,13 @@ for (const lang of ["ar", "en"] as const)
     });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
-      .getByRole("button", { name: ar ? "متابعة" : "Follow-up", exact: true })
+      .getByRole("button", { name: ar ? "متابعة" : "Follow-Up", exact: true })
       .click();
     const panel = page.locator("#clinical-tab-panel");
     const date = panel.locator('.holiday-date-control input[type="text"]');
     await panel
       .getByRole("combobox", {
-        name: ar ? "نوع الزيارة" : "Visit type",
+        name: ar ? "نوع الزيارة" : "Visit Type",
         exact: true,
       })
       .selectOption("review");
@@ -10183,10 +10262,10 @@ test("follow-up retains entered changes when a saved record cannot be edited", a
     ],
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  const followup = page.getByRole("button", { name: "Follow-up", exact: true });
+  const followup = page.getByRole("button", { name: "Follow-Up", exact: true });
   await followup.click();
   const panel = page.locator("#clinical-tab-panel");
-  const type = panel.getByRole("combobox", { name: "Visit type", exact: true });
+  const type = panel.getByRole("combobox", { name: "Visit Type", exact: true });
   const date = panel.locator('.holiday-date-control input[type="text"]');
   await expect(type).toHaveValue("review");
   await expect(date).toHaveValue("25/10/2026");
@@ -10274,10 +10353,10 @@ test("follow-up explains missing enabled visit types and prevents an empty save"
 }) => {
   const f = await fixture(page, { lang: "en", visitTypes: [] });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  await page.getByRole("button", { name: "Follow-up", exact: true }).click();
+  await page.getByRole("button", { name: "Follow-Up", exact: true }).click();
   const panel = page.locator("#clinical-tab-panel");
   await expect(panel).toContainText(
-    "No visit types are available for doctor follow-up. Enable “Available for doctor follow-up” in “Visit types”.",
+    "No visit types are available for doctor follow-up. Enable “Available for Doctor Follow-Up” in “Visit Types”.",
   );
   await expect(
     panel.getByRole("button", { name: "Save", exact: true }),
@@ -10320,9 +10399,9 @@ test("follow-up preserves saved unlinked types for display and requires an eligi
   const visit = page.locator('.clinical-room-list [data-visit-id="v1"]');
   await visit.click();
   await expect(visit).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Follow-up", exact: true }).click();
+  await page.getByRole("button", { name: "Follow-Up", exact: true }).click();
   const panel = page.locator("#clinical-tab-panel");
-  const type = panel.getByRole("combobox", { name: "Visit type", exact: true });
+  const type = panel.getByRole("combobox", { name: "Visit Type", exact: true });
   await expect(type).toHaveValue("general");
   await expect(type.locator("option:checked")).toHaveText("Saved type");
   await expect(type.locator('option[value="general"]')).toBeDisabled();
@@ -10337,7 +10416,7 @@ test("follow-up preserves saved unlinked types for display and requires an eligi
   await diagnosis.click();
   // Complete the tab transition before testing the retained follow-up draft.
   await expect(diagnosis).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Follow-up", exact: true }).click();
+  await page.getByRole("button", { name: "Follow-Up", exact: true }).click();
   await expect(type).toHaveValue("general");
   await expect(type.locator("option:checked")).toHaveText("Saved type");
   await expect(
@@ -10371,9 +10450,9 @@ test("follow-up refreshes linked visit types without losing the entered date", a
     ],
   });
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-  await page.getByRole("button", { name: "Follow-up", exact: true }).click();
+  await page.getByRole("button", { name: "Follow-Up", exact: true }).click();
   const panel = page.locator("#clinical-tab-panel");
-  const type = panel.getByRole("combobox", { name: "Visit type", exact: true });
+  const type = panel.getByRole("combobox", { name: "Visit Type", exact: true });
   await type.selectOption("review");
   await panel
     .locator('.holiday-date-control input[type="text"]')
@@ -10383,9 +10462,9 @@ test("follow-up refreshes linked visit types without losing the entered date", a
   await f.updateFollowupTypes([
     { id: "general", nameAr: "كشف", nameEn: "General", enabled: true },
   ]);
-  await expect(type.locator("option")).toHaveText(["Choose Visit type"]);
+  await expect(type.locator("option")).toHaveText(["Choose visit type"]);
   await expect(panel).toContainText(
-    "No visit types are available for doctor follow-up. Enable “Available for doctor follow-up” in “Visit types”.",
+    "No visit types are available for doctor follow-up. Enable “Available for Doctor Follow-Up” in “Visit Types”.",
   );
   await expect(
     panel.getByRole("button", { name: "Save", exact: true }),
@@ -10400,7 +10479,7 @@ test("follow-up refreshes linked visit types without losing the entered date", a
     },
   ]);
   await expect(type.locator("option")).toHaveText([
-    "Choose Visit type",
+    "Choose visit type",
     "Growth review",
   ]);
   await expect(type).toHaveValue("");
@@ -10533,7 +10612,7 @@ for (const lang of ["ar", "en"] as const)
               : "Allergies 8"
             : ar
               ? "الأمراض المزمنة 8"
-              : "Chronic conditions 8",
+              : "Chronic Conditions 8",
         );
         await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
         await expect(
@@ -10590,7 +10669,7 @@ for (const lang of ["ar", "en"] as const)
           await expect(entries.nth(1).locator("dt")).toHaveText(
             ar
               ? ["المرض:", "الحالة:", "تاريخ البداية:", "ملاحظات:"]
-              : ["Condition:", "Status:", "Start date:", "Notes:"],
+              : ["Condition:", "Status:", "Start Date:", "Notes:"],
           );
           await expect(entries.nth(1).locator("dd")).toHaveText([
             "Condition 2",
@@ -10926,12 +11005,12 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog).toHaveAccessibleName(
         ar
           ? "آخر تشخيص مسجل للمريض"
-          : "Latest recorded diagnosis for this patient",
+          : "Latest Recorded Diagnosis for This Patient",
       );
       await expect(dialog.locator("dt")).toHaveText(
         ar
           ? ["نوع التشخيص", "التشخيص", "الوصف التفصيلي"]
-          : ["Diagnosis type", "Recorded diagnosis", "Detailed description"],
+          : ["Diagnosis Type", "Recorded Diagnosis", "Detailed Description"],
       );
       await expect(dialog.locator("dd")).toHaveText([
         ar ? "نهائى" : "Final",
@@ -11321,7 +11400,7 @@ for (const lang of ["ar", "en"] as const)
       await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
       await page
         .getByRole("navigation", {
-          name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+          name: ar ? "أقسام رعاية المريض" : "Patient Care Sections",
         })
         .getByRole("button", {
           name:
@@ -11331,12 +11410,12 @@ for (const lang of ["ar", "en"] as const)
                 : "Growth"
               : ar
                 ? "القياسات والعلامات الحيوية"
-                : "Measurements and vital signs",
+                : "Measurements and Vital Signs",
           exact: true,
         })
         .click();
       const history = page.getByRole("region", {
-        name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+        name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       });
       if (tab === "growth") {
         await expect(history).toHaveCount(0);
@@ -11353,7 +11432,7 @@ for (const lang of ["ar", "en"] as const)
       await history
         .locator('[data-visit-id="completed-tab-history"]')
         .getByRole("button", {
-          name: ar ? "عرض التفاصيل" : "View details",
+          name: ar ? "عرض التفاصيل" : "View Details",
           exact: true,
         })
         .click();
@@ -11364,13 +11443,13 @@ for (const lang of ["ar", "en"] as const)
         dialog.getByRole("img", {
           name: ar
             ? "وضع قياس الطول: واقف"
-            : "Height measurement position: Standing",
+            : "Height Posture: Standing",
           exact: true,
         }),
       ).toBeVisible();
       await expect(dialog).not.toContainText(old.chiefComplaint);
       await expect(dialog).not.toContainText(
-        ar ? "الشكوى الرئيسية" : "Chief complaint",
+        ar ? "الشكوى الرئيسية" : "Chief Complaint",
       );
       await expect(dialog.getByRole("alert")).toHaveCount(0);
       await expect(dialog.locator("form, input, textarea, select")).toHaveCount(
@@ -11527,11 +11606,11 @@ for (const lang of ["ar", "en"] as const)
     await page.reload();
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     const history = page.getByRole("region", {
-      name: ar ? "بيانات الزيارات السابقة" : "Previous visits data",
+      name: ar ? "بيانات الزيارات السابقة" : "Data from Previous Visits",
       exact: true,
     });
     const navigation = page.getByRole("navigation", {
-      name: ar ? "أقسام رعاية المريض" : "Patient care sections",
+      name: ar ? "أقسام رعاية المريض" : "Patient Care Sections",
     });
     const tabs = ar
       ? [
@@ -11545,14 +11624,14 @@ for (const lang of ["ar", "en"] as const)
           "متابعة",
         ]
       : [
-          "Measurements and vital signs",
-          "Medical history",
-          "Medical examination",
+          "Measurements and Vital Signs",
+          "Medical History",
+          "Medical Examination",
           "Diagnosis",
-          "Treatment plan",
+          "Treatment Plan",
           "Tests",
           "Prescription",
-          "Follow-up",
+          "Follow-Up",
         ];
     for (const name of tabs) {
       const tabButton = navigation.getByRole("button", { name, exact: true });
@@ -11700,7 +11779,7 @@ async function fixture(
     {
       id: "examination",
       nameAr: "نتيجة الفحص",
-      nameEn: "Examination finding",
+      nameEn: "Examination Finding",
       type: "textarea",
       required: true,
       enabled: true,
@@ -11780,7 +11859,7 @@ async function fixture(
     {
       key: "chiefComplaint",
       nameAr: "الشكوى الرئيسية",
-      nameEn: "Chief complaint",
+      nameEn: "Chief Complaint",
     },
     { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
     {
@@ -11804,7 +11883,7 @@ async function fixture(
           {
             key: "oxygenSaturation",
             nameAr: "تشبع الأكسجين",
-            nameEn: "Oxygen saturation",
+            nameEn: "Oxygen Saturation",
             unit: "%",
           },
           {
@@ -11888,7 +11967,7 @@ async function fixture(
         key: "blank",
         type: "text",
         nameAr: "قياس جديد",
-        nameEn: "New measurement",
+        nameEn: "New Measurement",
       },
     );
     Object.assign(visits[0].observations.weight, {
@@ -12597,6 +12676,9 @@ async function fixture(
     visits,
     orders,
     runtimeErrors,
+    emit(action: string, resource = "patients") {
+      socket.send(JSON.stringify({ action, resource }));
+    },
     async updateFollowupTypes(types: any[]) {
       options.visitTypes = types;
       socket.send(
@@ -12759,7 +12841,7 @@ for (const lang of ["ar", "en"] as const)
     await rooms.locator('[data-visit-id="v1"]').click();
     const section = page.locator(".clinical-doctor-note");
     await expect(section).toContainText(
-      lang === "ar" ? "ملاحظة للطبيب" : "Note to doctor",
+      lang === "ar" ? "ملاحظة للطبيب" : "Note to Doctor",
     );
     expect(await section.locator("p").textContent()).toBe(note);
     await expect(
@@ -12923,7 +13005,7 @@ test("clinical delete-only can clear a saved linked field without primary delete
   await expect(panel.locator('[name="weight"]')).toBeDisabled();
   await expect(panel.locator('[name="blank"]')).toBeDisabled();
   await expect(
-    panel.getByRole("button", { name: "Delete chief complaint", exact: true }),
+    panel.getByRole("button", { name: "Delete Chief Complaint", exact: true }),
   ).toHaveCount(0);
   await expect(
     panel.getByRole("button", { name: "Delete · Weight", exact: true }),
@@ -13090,10 +13172,10 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     const tabs = page.locator(".clinical-workflow-tabs button");
     await expect(tabs.nth(0)).toHaveText(
-      ar ? "القياسات والعلامات الحيوية" : "Measurements and vital signs",
+      ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs",
     );
     await expect(tabs.nth(1)).toHaveText(
-      ar ? "التاريخ المرضى" : "Medical history",
+      ar ? "التاريخ المرضى" : "Medical History",
     );
     await tabs.nth(0).click();
     const panel = page.locator(".clinical-intake-card");
@@ -13104,14 +13186,14 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await expect(
       panel.getByRole("heading", {
-        name: ar ? "الشكوى والقياسات" : "Complaint and measurements",
+        name: ar ? "الشكوى والقياسات" : "Complaint and Measurements",
         exact: true,
       }),
     ).toHaveCount(0);
     await expect(panel.locator("details")).toHaveCount(0);
     const weight = panel.locator('[name="weight"]');
     const heightGroup = panel.getByRole("group", {
-      name: ar ? "الطول ووضع القياس" : "Height and measurement posture",
+      name: ar ? "الطول ووضع القياس" : "Height and Posture",
       exact: true,
     });
     const posture = heightGroup.locator('[name="posture"]');
@@ -13155,7 +13237,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", {
         name: ar
           ? "القياسات والعلامات الحيوية"
-          : "Measurements and vital signs",
+          : "Measurements and Vital Signs",
         exact: true,
       })
       .click();
@@ -13200,7 +13282,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(panel.locator("details")).toHaveCount(0);
     await page
       .getByRole("button", {
-        name: ar ? "الفحص الطبى" : "Medical examination",
+        name: ar ? "الفحص الطبى" : "Medical Examination",
         exact: true,
       })
       .click();
@@ -13242,7 +13324,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(
         panel.getByRole("button", {
           name:
-            lang === "ar" ? "إعادة المحاولة بنفس الطلب" : "Retry same request",
+            lang === "ar" ? "إعادة المحاولة بنفس الطلب" : "Retry Same Request",
           exact: true,
         }),
       ).toHaveCount(0);
@@ -13273,7 +13355,7 @@ test("doctor saves intake changes before consultation finish", async ({
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await panel.locator('[name="weight"]').fill("22");
   const finish = page.getByRole("button", {
-    name: "Finish consultation: " + f.patients[0].name,
+    name: "Finish Consultation: " + f.patients[0].name,
     exact: true,
   });
   await finish.click();
@@ -13282,7 +13364,7 @@ test("doctor saves intake changes before consultation finish", async ({
     "This visit has unsaved work. Save it before finishing the consultation.",
   );
   await expect(
-    dialog.getByRole("button", { name: "Finish consultation", exact: true }),
+    dialog.getByRole("button", { name: "Finish Consultation", exact: true }),
   ).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(f.writes.some((w) => w.path.endsWith("/finish"))).toBe(false);
@@ -13290,7 +13372,7 @@ test("doctor saves intake changes before consultation finish", async ({
   await expect(panel.locator('[name="weight"]')).toBeDisabled();
   await finish.click();
   await dialog
-    .getByRole("button", { name: "Finish consultation", exact: true })
+    .getByRole("button", { name: "Finish Consultation", exact: true })
     .click();
   await expect
     .poll(() => f.writes.filter((w) => w.path.endsWith("/finish")).length)
@@ -13313,7 +13395,7 @@ test("read-only doctor sees all intake without an edit action", async ({
   await expect(panel).not.toContainText("سعال وحرارة منذ يومين");
   await expect(panel).toContainText("Pulse");
   await expect(panel).toContainText("90");
-  await expect(panel).toContainText("Oxygen saturation");
+  await expect(panel).toContainText("Oxygen Saturation");
   await expect(panel).toContainText("98");
   await expect(panel).toContainText("retiredMetric");
   await expect(
@@ -13423,7 +13505,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(summary).toContainText(previous);
       await page
         .getByRole("button", {
-          name: ar ? "التاريخ المرضى" : "Medical history",
+          name: ar ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .click();
@@ -13434,7 +13516,7 @@ for (const lang of ["ar", "en"] as const) {
             : "Allergies"
           : ar
             ? "الأمراض المزمنة"
-            : "Chronic conditions",
+            : "Chronic Conditions",
         exact: true,
       });
       await form
@@ -13485,7 +13567,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "التاريخ المرضى" : "Medical history",
+        name: lang === "ar" ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -13673,12 +13755,12 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await page
       .getByRole("button", {
-        name: ar ? "التاريخ المرضى" : "Medical history",
+        name: ar ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
     const form = page.locator("#clinical-tab-panel").getByRole("form", {
-      name: ar ? "الأمراض المزمنة" : "Chronic conditions",
+      name: ar ? "الأمراض المزمنة" : "Chronic Conditions",
       exact: true,
     });
     await expect(form.locator('[name="conditionAssessment"]')).toHaveCount(0);
@@ -13690,7 +13772,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("combobox", { name: ar ? "الحالة" : "Status", exact: true })
       .selectOption("active");
     await form
-      .getByLabel(ar ? "تاريخ البداية" : "Onset date", { exact: true })
+      .getByLabel(ar ? "تاريخ البداية" : "Onset Date", { exact: true })
       .fill("2020-01-02");
     await form
       .getByLabel(ar ? "ملاحظات" : "Notes", { exact: true })
@@ -13789,10 +13871,10 @@ test("finishing a visit preserves saved allergy contents and makes no record cha
     .click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Finish consultation", exact: true })
+    .getByRole("button", { name: "Finish Consultation", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Medical history", exact: true })
+    .getByRole("button", { name: "Medical History", exact: true })
     .click();
   await expect(banner).toContainText("Latex");
   expect(f.writes).toEqual([
@@ -14029,7 +14111,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       await expect(
         order.locator(".clinical-ordered-test-meta"),
-      ).not.toContainText(ar ? "تاريخ الزيارة:" : "Visit date:");
+      ).not.toContainText(ar ? "تاريخ الزيارة:" : "Visit Date:");
       const received = order.getByLabel(ar ? "النتيجة" : "Result", {
         exact: true,
       });
@@ -14095,7 +14177,7 @@ for (const lang of ["ar", "en"] as const)
         const refreshError = page
           .locator("#clinical-tab-panel")
           .getByRole("region", {
-            name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+            name: ar ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results",
             exact: true,
           })
           .getByRole("alert")

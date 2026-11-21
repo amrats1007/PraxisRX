@@ -5,8 +5,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Copy,
-  Layers3,
+  Users,
 } from "lucide-react";
 import { ActionButton } from "./action-button";
 import { api, ApiError, parse, type Actor, type Row } from "./api";
@@ -34,9 +33,12 @@ import { DataLockControl, useDataLock } from "./data-lock";
 import { SystemRolePermissions } from "./system-role-permissions";
 import type { SystemRole } from "./access-roles";
 import { seedApplicationScopes } from "./system-role-permission-groups";
+import { useListPage } from "./list-page";
+import { ReceptionPagination } from "./reception-pagination";
 import {
   AdministrationEditorLayout,
   AdministrationSection,
+  AdministrationSelectionPrompt,
   AdministrationStatus,
   AdministrationSummary,
   AdministrationToolbar,
@@ -72,9 +74,9 @@ function workspaceLabel(role: string, ar: boolean) {
       {
         doctor: ar ? "طبيب" : "Doctor",
         assistant: ar ? "استقبال" : "Reception",
-        admin: ar ? "مدير النظام" : "System administrator",
+        admin: ar ? "مدير النظام" : "System Administrator",
       } as Record<string, string>
-    )[role] || (ar ? "حساب سابق" : "Legacy account")
+    )[role] || (ar ? "حساب سابق" : "Legacy Account")
   );
 }
 const accountRole = (account: Row) =>
@@ -88,12 +90,15 @@ function WorkspaceField({
   group,
   legacyRole,
   roles,
+  hideLabel = false,
 }: {
   value: WorkspaceRole;
   onChange: (role: WorkspaceRole) => void;
   group?: AccountGroup;
   legacyRole?: string;
   roles: AccountRole[];
+  /** The surrounding section heading already names the field. */
+  hideLabel?: boolean;
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
@@ -128,7 +133,9 @@ function WorkspaceField({
     options.unshift({ value: "", label: workspaceLabel(legacyRole, ar) });
   return (
     <label className="field">
-      <span>{ar ? "الدور" : "Role"}</span>
+      <span className={hideLabel ? "visually-hidden" : undefined}>
+        {ar ? "الدور" : "Role"}
+      </span>
       <select
         name="workspaceRole"
         value={value}
@@ -149,14 +156,12 @@ function InheritedRoleAccess({
   account,
   applications,
   roles,
-  showSummary = true,
   toolbarTarget,
 }: {
   workspace: string;
   account?: Row;
   applications: ApplicationDefinition[];
   roles: AccountRole[];
-  showSummary?: boolean;
   toolbarTarget?: HTMLDivElement | null;
 }) {
   const { lang } = useApp();
@@ -169,40 +174,12 @@ function InheritedRoleAccess({
       : undefined);
   return (
     <>
-      {showSummary ? (
-        <div className="wide callout">
-          <strong>
-            {role
-              ? ar
-                ? role.nameAr
-                : role.nameEn || role.nameAr
-              : workspaceLabel(workspace, ar)}
-          </strong>
-          <p>
-            {ar
-              ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
-              : "This role's shared permissions apply automatically to all its current and future accounts."}
-          </p>
-          {!levels && (
-            <p className="muted">
-              {ar
-                ? "لا يمكن معاينة صلاحيات الدور المختار هنا. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
-                : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
-            </p>
-          )}
-          <span className="system-role-permissions-caption">
-            <Layers3 size={17} aria-hidden="true" />
-            {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
-          </span>
-        </div>
-      ) : (
-        !levels && (
-          <p className="wide muted">
-            {ar
-              ? "لا يمكن معاينة صلاحيات الدور المختار هنا. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
-              : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
-          </p>
-        )
+      {!levels && (
+        <p className="wide muted">
+          {ar
+            ? "لا يمكن معاينة صلاحيات الدور المختار هنا. تُطبَّق صلاحيات الدور المشتركة تلقائيًا."
+            : "Permissions for the selected role cannot be previewed here. Its shared permissions apply automatically."}
+        </p>
       )}
       {levels && applications.length && role?.levels ? (
         <div className="wide account-role-permission-preview">
@@ -285,6 +262,10 @@ export function AccountAccess({
       .toLowerCase()
       .includes(search.toLowerCase());
   });
+  const pagination = useListPage(
+    accounts,
+    JSON.stringify([accountGroup, search, status]),
+  );
   const refreshSelected = async (id: string) => {
     const rows = await api<Row[]>("/staff/users");
     setSelected(rows.find((row) => row.id === id) || null);
@@ -296,7 +277,7 @@ export function AccountAccess({
       <Card className="account-access-sidebar">
         <AdministrationToolbar className="account-search">
           <label className="field">
-            <span>{ar ? "بحث الحسابات" : "Search accounts"}</span>
+            <span>{ar ? "بحث الحسابات" : "Search Accounts"}</span>
             <input
               placeholder={fieldPlaceholder(
                 ar ? "بحث الحسابات" : "Search accounts",
@@ -319,7 +300,7 @@ export function AccountAccess({
         <State resource={resource}>
           <Rows
             emptyContext={search || status ? "accountSearch" : "accounts"}
-            rows={accounts}
+            rows={administrative ? pagination.rows : accounts}
             onSelect={setSelected}
             rowLabel={(row) => accountDisplayName(row, ar)}
             selectedId={administrative ? selected?.id : undefined}
@@ -359,7 +340,7 @@ export function AccountAccess({
                       ? [
                           {
                             key: "nameEn",
-                            title: ar ? "الاسم بالإنجليزية" : "Name in English",
+                            title: ar ? "الاسم بالانجليزية" : "Name in English",
                           },
                         ]
                       : []),
@@ -390,21 +371,24 @@ export function AccountAccess({
                     },
                     {
                       key: "lock",
-                      title: ar ? "حالة البيانات" : "Data state",
+                      title: ar ? "حالة البيانات" : "Data State",
                       render: (row) =>
                         !row.lock
                           ? "—"
                           : row.lock.closed
                             ? ar
                               ? "مغلقة للتعديل"
-                              : "Closed for editing"
+                              : "Closed for Editing"
                             : ar
                               ? "مفتوحة للتعديل"
-                              : "Open for editing",
+                              : "Open for Editing",
                     },
                   ]
             }
           />
+          {administrative && pagination.paginated && (
+            <ReceptionPagination {...pagination} />
+          )}
         </State>
       </Card>
     ) : null;
@@ -428,16 +412,23 @@ export function AccountAccess({
       {view !== "new" &&
         (administrative ? (
           <AdministrationEditorLayout
+            compact
             className="account-access-layout"
             navigation={accountNavigation}
           >
             {accountEditor || (
-              <Card title={ar ? "تفاصيل الحساب" : "Account details"}>
-                <p className="muted" role="status">
+              <Card
+                className="account-access-placeholder"
+                title={ar ? "تفاصيل الحساب" : "Account Details"}
+              >
+                <AdministrationSelectionPrompt
+                  icon={Users}
+                  title={ar ? "اختر حسابًا من القائمة" : "Select an Account"}
+                >
                   {ar
-                    ? "اختر حسابًا من القائمة لعرض بياناته وصلاحياته."
-                    : "Select an account from the list to view its details and access."}
-                </p>
+                    ? "تظهر بيانات الحساب وصلاحياته هنا."
+                    : "Account details and access permissions appear here after you select an account from the list."}
+                </AdministrationSelectionPrompt>
               </Card>
             )}
           </AdministrationEditorLayout>
@@ -470,6 +461,10 @@ const usernameRule = (ar: boolean) =>
   ar
     ? "اسم المستخدم يُكتب بأحرف إنجليزية أو أرقام أو الرموز _ . @ + - فقط، من 3 إلى 100 حرف."
     : "Usernames use only English letters, digits or _ . @ + -, from 3 to 100 characters.";
+const nameRule = (ar: boolean) =>
+  ar
+    ? "أدخل الاسم بالعربية أو بالإنجليزية."
+    : "Enter the name in Arabic or in English.";
 const passwordRule = (ar: boolean) =>
   ar
     ? `كلمة المرور يجب ألا تقل عن ${PASSWORD_MIN_LENGTH} حرفًا، أو اتركها فارغة لتوليد كلمة مؤقتة.`
@@ -483,6 +478,8 @@ function detailsRuleMessage(field: HTMLInputElement, ar: boolean) {
     return usernameRule(ar);
   if (field.name === "password" && (v.tooShort || v.tooLong))
     return passwordRule(ar);
+  if ((field.name === "name" || field.name === "nameEn") && v.valueMissing)
+    return nameRule(ar);
   return "";
 }
 function detailsFailure(failure: unknown, ar: boolean): DetailsError | null {
@@ -528,12 +525,11 @@ function NewAccount({
 }) {
   const { t, lang, navigate } = useApp();
   const ar = lang === "ar";
-  const Forward = ar ? ArrowLeft : ArrowRight;
   const Backward = ar ? ArrowRight : ArrowLeft;
   const [step, setStep] = useState<NewAccountStep>(1);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<CreatedAccount | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [named, setNamed] = useState({ name: false, nameEn: false });
   const [detailsError, setDetailsError] = useState<DetailsError | null>(null);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
@@ -588,13 +584,13 @@ function NewAccount({
     moved.current = true;
     setDraft({});
     setCreated(null);
-    setCopied(false);
+    setNamed({ name: false, nameEn: false });
     setDetailsError(null);
     setStep(1);
   };
   const steps = [
-    ar ? "بيانات المستخدم" : "User data",
-    ar ? "الدور والصلاحيات" : "Role and access",
+    ar ? "بيانات المستخدم" : "User Data",
+    ar ? "الدور والصلاحيات" : "Role and Access",
   ];
   if (created)
     return (
@@ -604,7 +600,7 @@ function NewAccount({
             <span className="account-create-result-icon" aria-hidden="true">
               <CheckCircle2 size={28} />
             </span>
-            <h3 tabIndex={-1}>{ar ? "تم إنشاء الحساب" : "Account created"}</h3>
+            <h3 tabIndex={-1}>{ar ? "تم إنشاء الحساب" : "Account Created"}</h3>
             <dl className="account-create-summary">
               <div>
                 <dt>{t("name")}</dt>
@@ -625,7 +621,7 @@ function NewAccount({
           {created.temporaryPassword && (
             <div className="callout account-create-password">
               <strong>
-                {ar ? "كلمة المرور المؤقتة" : "Temporary password"}:{" "}
+                {ar ? "كلمة المرور المؤقتة" : "Temporary Password"}:{" "}
                 <bdi dir="ltr">{created.temporaryPassword}</bdi>
               </strong>
               <p>
@@ -633,28 +629,6 @@ function NewAccount({
                   ? "تُعرض مرة واحدة فقط وصالحة لمدة 24 ساعة. انسخها وسلّمها للمستخدم الآن."
                   : "Shown only once and valid for 24 hours. Copy it and give it to the user now."}
               </p>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(
-                      created.temporaryPassword,
-                    );
-                    setCopied(true);
-                  } catch {
-                    setCopied(false);
-                  }
-                }}
-              >
-                <Copy size={16} aria-hidden="true" />
-                {copied
-                  ? ar
-                    ? "تم النسخ"
-                    : "Copied"
-                  : ar
-                    ? "نسخ كلمة المرور"
-                    : "Copy password"}
-              </button>
             </div>
           )}
           <div className="form-actions admin-form-actions account-create-actions">
@@ -664,7 +638,7 @@ function NewAccount({
               type="button"
               onClick={restart}
             >
-              {ar ? "إنشاء حساب آخر" : "Create another account"}
+              {ar ? "إنشاء حساب آخر" : "Create Another Account"}
             </ActionButton>
             {navigate && (
               <ActionButton
@@ -672,7 +646,7 @@ function NewAccount({
                 type="button"
                 onClick={() => navigate("team?section=accounts")}
               >
-                {ar ? "عرض الحسابات" : "View accounts"}
+                {ar ? "عرض الحسابات" : "View Accounts"}
               </ActionButton>
             )}
           </div>
@@ -685,7 +659,7 @@ function NewAccount({
         <div ref={container}>
           <ol
             className="account-create-steps"
-            aria-label={ar ? "خطوات إنشاء الحساب" : "Account creation steps"}
+            aria-label={ar ? "خطوات إنشاء الحساب" : "Account Creation Steps"}
           >
             {steps.map((label, index) => {
               const number = (index + 1) as NewAccountStep;
@@ -727,6 +701,16 @@ function NewAccount({
               onInput={(event) => {
                 const field = event.target as HTMLInputElement;
                 field.setCustomValidity("");
+                if (field.name === "name" || field.name === "nameEn") {
+                  // Either name satisfies the rule, so both share one message.
+                  const form = event.currentTarget;
+                  const input = (name: string) =>
+                    form.elements.namedItem(name) as HTMLInputElement | null;
+                  input("name")?.setCustomValidity("");
+                  input("nameEn")?.setCustomValidity("");
+                  const filled = (name: string) => !!input(name)?.value.trim();
+                  setNamed({ name: filled("name"), nameEn: filled("nameEn") });
+                }
                 if (
                   detailsError &&
                   (!detailsError.field || detailsError.field === field.name)
@@ -739,6 +723,8 @@ function NewAccount({
                 new FormData(event.currentTarget).forEach((value, key) => {
                   values[key] = String(value);
                 });
+                values.name = values.name?.trim() || "";
+                values.nameEn = values.nameEn?.trim() || "";
                 setDraft(values);
                 setDetailsError(null);
                 go(2);
@@ -753,20 +739,23 @@ function NewAccount({
                   {detailsError.message}
                 </div>
               )}
-              <AdministrationSection
-                className="wide administration-settings-group"
-                title={steps[0]}
-              >
+              <AdministrationSection className="wide administration-settings-group account-create-fields">
                 <Field
                   name="name"
                   label={ar ? "الاسم بالعربية" : "Name in Arabic"}
                   defaultValue={draft.name}
-                  required
+                  required={!named.nameEn}
+                  help={
+                    ar
+                      ? "أدخل الاسم بالعربية أو بالإنجليزية على الأقل"
+                      : "Enter at least the Arabic or the English name"
+                  }
                 />
                 <Field
                   name="nameEn"
                   label={ar ? "الاسم بالانجليزية" : "Name in English"}
                   defaultValue={draft.nameEn}
+                  required={!named.name}
                   maxLength={1000}
                 />
                 <Field
@@ -779,7 +768,7 @@ function NewAccount({
                 />
                 <Field
                   name="phone"
-                  label={ar ? "رقم الهاتف" : "Phone number"}
+                  label={ar ? "رقم الهاتف" : "Phone Number"}
                   defaultValue={draft.phone}
                 />
                 <Field
@@ -814,12 +803,7 @@ function NewAccount({
                 />
               </AdministrationSection>
               <div className="wide form-actions admin-form-actions account-create-actions">
-                <ActionButton
-                  action="continue"
-                  primary
-                  type="submit"
-                  icon={<Forward size={17} aria-hidden="true" />}
-                >
+                <ActionButton action="continue" primary type="submit">
                   {ar ? "التالي" : "Next"}
                 </ActionButton>
               </div>
@@ -828,17 +812,7 @@ function NewAccount({
             <>
               <AdministrationSection
                 className="wide administration-settings-group account-create-review"
-                title={ar ? "مراجعة البيانات" : "Review details"}
-                actions={
-                  <ActionButton
-                    action="edit"
-                    primary={false}
-                    type="button"
-                    onClick={() => go(1)}
-                  >
-                    {ar ? "تعديل" : "Edit"}
-                  </ActionButton>
-                }
+                title={ar ? "مراجعة البيانات" : "Review Details"}
               >
                 <dl className="account-create-summary">
                   {[
@@ -848,7 +822,7 @@ function NewAccount({
                       draft.nameEn,
                     ],
                     [ar ? "البريد الإلكتروني" : "Email", draft.email],
-                    [ar ? "رقم الهاتف" : "Phone number", draft.phone],
+                    [ar ? "رقم الهاتف" : "Phone Number", draft.phone],
                     [t("username"), draft.username],
                     [
                       t("password"),
@@ -858,13 +832,19 @@ function NewAccount({
                           : "Set"
                         : ar
                           ? "مؤقتة لمدة 24 ساعة"
-                          : "Temporary for 24 hours",
+                          : "Temporary for 24 Hours",
                     ],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt>{label}</dt>
-                      <dd>
-                        <bdi>{value || "—"}</bdi>
+                      <dd data-empty={value ? undefined : ""}>
+                        {value ? (
+                          <bdi>{value}</bdi>
+                        ) : ar ? (
+                          "غير مُدخل"
+                        ) : (
+                          "Not Entered"
+                        )}
                       </dd>
                     </div>
                   ))}
@@ -874,7 +854,7 @@ function NewAccount({
                 reset={false}
                 actionsTarget={actionsTarget}
                 submitAction="register"
-                submitLabel={ar ? "إنشاء الحساب" : "Create account"}
+                submitLabel={ar ? "إنشاء الحساب" : "Create Account"}
                 actionControls={
                   <ActionButton
                     action="cancel"
@@ -919,7 +899,11 @@ function NewAccount({
                   onCreated();
                   moved.current = true;
                   setCreated({
-                    name: draft.name || draft.nameEn || draft.username,
+                    name:
+                      (ar ? draft.name : draft.nameEn) ||
+                      draft.name ||
+                      draft.nameEn ||
+                      draft.username,
                     username: draft.username,
                     role: roleLabel,
                     temporaryPassword: result.temporaryPassword || "",
@@ -937,6 +921,7 @@ function NewAccount({
                     value={roleId}
                     onChange={setNewRole}
                     roles={availableRoles}
+                    hideLabel
                   />
                 </AdministrationSection>
               </CommandForm>
@@ -945,7 +930,7 @@ function NewAccount({
                 title={
                   ar
                     ? "الدور ومستويات التطبيقات"
-                    : "Role and application levels"
+                    : "Role and Application Levels"
                 }
                 actions={
                   <div
@@ -1051,7 +1036,7 @@ function AccountDetails({
   return (
     <Card
       className="account-access-details"
-      title={ar ? "تفاصيل الحساب" : "Account details"}
+      title={ar ? "تفاصيل الحساب" : "Account Details"}
     >
       {selected.id === actor?.id && (
         <p className="callout">
@@ -1071,7 +1056,7 @@ function AccountDetails({
               : "Inactive"}
         </AdministrationStatus>
         <span>
-          {ar ? "إصدار الوصول" : "Access version"}:{" "}
+          {ar ? "إصدار الوصول" : "Access Version"}:{" "}
           <strong>{selected.accessVersion ?? saved.version}</strong>
         </span>
       </AdministrationSummary>
@@ -1133,7 +1118,7 @@ function AccountDetails({
           />
           <Field
             name="phone"
-            label={ar ? "رقم الهاتف" : "Phone number"}
+            label={ar ? "رقم الهاتف" : "Phone Number"}
             defaultValue={selected.phone || ""}
           />
           <Field
@@ -1162,7 +1147,7 @@ function AccountDetails({
       </CommandForm>
       <AdministrationSection
         className="wide administration-settings-group account-role-access"
-        title={ar ? "الدور ومستويات التطبيقات" : "Role and application levels"}
+        title={ar ? "الدور ومستويات التطبيقات" : "Role and Application Levels"}
         actions={
           <div
             className="account-role-access-toolbar"
@@ -1175,7 +1160,6 @@ function AccountDetails({
           account={selected}
           applications={applications}
           roles={roles}
-          showSummary={false}
           toolbarTarget={permissionToolbar}
         />
       </AdministrationSection>
@@ -1184,7 +1168,7 @@ function AccountDetails({
         <CommandForm
           submitAction="deactivate"
           disabled={!lock.writable}
-          submitLabel={ar ? "إيقاف الحساب" : "Deactivate account"}
+          submitLabel={ar ? "إيقاف الحساب" : "Deactivate Account"}
           onSubmit={async () => {
             await accessCommand(
               applications,

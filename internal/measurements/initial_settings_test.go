@@ -20,7 +20,7 @@ func TestFirstMeasurementNormalizationRetainsLegacyFieldsAndProtectsSystemKeys(t
 		t.Fatal("initialization added unrequested legacy requirements", settings.Fields)
 	}
 	height := settings.Fields[1]
-	if !height.Protected || !height.Required || height.DefaultPosture != "recumbent" || height.NameEn != "Length / height" {
+	if !height.Protected || !height.Required || height.DefaultPosture != "recumbent" || height.NameEn != "Length / Height" {
 		t.Fatal("initialization lost legacy meaning", height)
 	}
 	custom := settings.Fields[2]

@@ -14,7 +14,7 @@ import { growthMetrics } from "../src/growth-model";
 const fields = [
   { key: "customZ", nameEn: "First custom" },
   { key: "weight", nameEn: "Weight" },
-  { key: "headCircumference", nameEn: "Head circumference" },
+  { key: "headCircumference", nameEn: "Head Circumference" },
   { key: "bmi", nameEn: "BMI" },
   { key: "height", nameEn: "Height" },
   { key: "customA", nameEn: "Second custom" },
@@ -202,7 +202,7 @@ for (const lang of ["ar", "en"] as const) {
         name:
           lang === "ar"
             ? "القياسات والعلامات الحيوية"
-            : "Measurements & vital signs",
+            : "Measurements & Vital Signs",
         exact: true,
       })
       .click();

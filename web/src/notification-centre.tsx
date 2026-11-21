@@ -210,7 +210,7 @@ function NotificationCentre() {
                   close();
                   trigger.current?.focus();
                 }}
-                aria-label={ar ? "إغلاق الإشعارات" : "Close notifications"}
+                aria-label={ar ? "إغلاق الإشعارات" : "Close Notifications"}
               ></ActionButton>
             </div>
             <div className="notification-panel-actions">
@@ -227,7 +227,7 @@ function NotificationCentre() {
                 disabled={!head.unread || !!busy || !online}
                 onClick={() => void markRead()}
               >
-                {ar ? "قراءة الكل" : "Mark all read"}
+                {ar ? "قراءة الكل" : "Mark All as Read"}
               </ActionButton>
             </div>
             {inlineError && (
@@ -240,7 +240,7 @@ function NotificationCentre() {
               ref={list}
               role="region"
               tabIndex={0}
-              aria-label={ar ? "قائمة الإشعارات" : "Notification list"}
+              aria-label={ar ? "قائمة الإشعارات" : "Notification List"}
             >
               <State
                 resource={{
@@ -270,7 +270,7 @@ function NotificationCentre() {
                       {items.map((event) => {
                         const title = notificationTitle(event, lang);
                         const Icon = notificationIcon(event.action);
-                        const readLabel = `${ar ? "تحديد كمقروء" : "Mark read"}: ${title}`;
+                        const readLabel = `${ar ? "تحديد كمقروء" : "Mark as Read"}: ${title}`;
                         return (
                           <article
                             key={event.id}
@@ -337,7 +337,7 @@ function NotificationCentre() {
             {(cursors.length > 1 || feed.hasMore) && (
               <nav
                 className="notification-pagination"
-                aria-label={ar ? "صفحات الإشعارات" : "Notification pages"}
+                aria-label={ar ? "صفحات الإشعارات" : "Notification Pages"}
               >
                 <button
                   type="button"

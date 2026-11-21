@@ -66,7 +66,7 @@ test("page actions retain their workspace actors and request contexts", async ({
   });
   await page.goto("/staff/patients");
   await expect(
-    page.getByRole("button", { name: "Add patient", exact: true }),
+    page.getByRole("button", { name: "Add Patient", exact: true }),
   ).toBeVisible();
   await page.getByRole("cell", { name: patient.name, exact: true }).click();
   await expect(page.locator(".patient-edit-button")).toHaveCount(0);
@@ -94,11 +94,11 @@ test("page actions retain their workspace actors and request contexts", async ({
   await expect(
     page
       .locator(".doctor-app-cards")
-      .getByRole("button", { name: "Patient files", exact: true }),
+      .getByRole("button", { name: "Patient Files", exact: true }),
   ).toHaveCount(0);
   await page
     .locator(".doctor-app-cards")
-    .getByRole("button", { name: "Clinical workspace", exact: true })
+    .getByRole("button", { name: "Clinical Workspace", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/clinical$/);
   await expect

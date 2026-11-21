@@ -202,10 +202,10 @@ for (const lang of ["ar", "en"] as const)
         action === "edit"
           ? lang === "ar"
             ? "تعديل الزيارة"
-            : "Edit visit"
+            : "Edit Visit"
           : lang === "ar"
             ? "إلغاء الزيارة"
-            : "Cancel visit";
+            : "Cancel Visit";
       await page
         .locator(".reception-queue-panel tbody tr")
         .first()

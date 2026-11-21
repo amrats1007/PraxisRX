@@ -35,7 +35,7 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 			return ""
 		}
 		id := fmt.Sprint(value)
-		labels := map[string][2]string{"waiting": {"ينتظر", "Waiting"}, "in_room": {"بالغرفة", "In room"}, "post_consultation": {"تم الكشف", "Consulted"}, "cancelled": {"ملغى", "Cancelled"}, "cash": {"نقدي", "Cash"}, "transfer": {"تحويل إلكتروني", "Transfer"}, "instapay": {"إنستاباي", "InstaPay"}, "wallet": {"محفظة إلكترونية", "E-wallet"}, "later": {"لم يُدفع", "Unpaid"}, "mixed": {"أكثر من طريقة", "Mixed"}, "registration": {"التسجيل في الاستقبال", "Reception registration"}, "ledger": {"السجل المالي", "Financial ledger"}, "unknown": {"غير مسجل", "Not recorded"}, "receipt": {"إيصال", "Receipt"}, "refund": {"استرداد", "Refund"}}
+		labels := map[string][2]string{"waiting": {"ينتظر", "Waiting"}, "in_room": {"بالغرفة", "In Room"}, "post_consultation": {"تم الكشف", "Consulted"}, "cancelled": {"ملغى", "Cancelled"}, "cash": {"نقدي", "Cash"}, "transfer": {"تحويل إلكتروني", "Transfer"}, "instapay": {"إنستاباي", "InstaPay"}, "wallet": {"محفظة إلكترونية", "Electronic Wallet"}, "later": {"لم يُدفع", "Unpaid"}, "mixed": {"أكثر من طريقة", "Mixed"}, "registration": {"التسجيل في الاستقبال", "Reception Registration"}, "ledger": {"السجل المالي", "Financial Ledger"}, "unknown": {"غير مسجل", "Not Recorded"}, "receipt": {"إيصال", "Receipt"}, "refund": {"استرداد", "Refund"}}
 		if pair, ok := labels[id]; ok {
 			return text(pair[0], pair[1])
 		}
@@ -72,7 +72,7 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return raw
 		}
-		return v.In(loc).Format("02/01/2006 15:04")
+		return v.In(loc).Format("02/01/2006" + core.DateTimeSeparator + "15:04")
 	}
 	visits := report["visits"].([]map[string]any)
 	refunds := report["refunds"].([]map[string]any)
@@ -80,26 +80,26 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 	summary := report["summary"].(map[string]any)
 	movement := report["movementSummary"].(map[string]any)
 	sheets := []collectionSheet{{text("الملخص", "Overview"), [][]any{
-		{text("التحصيل والزيارات", "Collections and visits"), report["from"], report["to"]},
-		{text("تاريخ إعداد التقرير", "Report generated at"), report["asOf"]},
+		{text("التحصيل والزيارات", "Collections and Visits"), report["from"], report["to"]},
+		{text("تاريخ إعداد التقرير", "Report Generated at"), report["asOf"]},
 		{text("الفلاتر", "Filters"), r.URL.Query().Get("search"), r.URL.Query().Get("type"), r.URL.Query().Get("status"), r.URL.Query().Get("payment"), r.URL.Query().Get("method")},
 		{text("أعداد الزيارات حسب الحضور، والأرصدة هي الحالة الحالية", "Visits by arrival; balances reflect current state")},
 		{text("الزيارات", "Visits"), summary["visitCount"]}, {text("المرضى", "Patients"), summary["patientCount"]},
-		{text("قيمة الزيارات - ج.م.", "Visit fees - EGP"), collectionAmount(summary["feeMinor"])},
+		{text("قيمة الزيارات - ج.م.", "Visit Fees - EGP"), collectionAmount(summary["feeMinor"])},
 		{text("المدفوع - ج.م.", "Paid - EGP"), collectionAmount(summary["paidMinor"])},
 		{text("غير المدفوع - ج.م.", "Unpaid - EGP"), collectionAmount(summary["unpaidMinor"])},
-		{text("المسترد للزيارات - ج.م.", "Visit refunds - EGP"), collectionAmount(summary["refundedMinor"])},
-		{text("صافي المدفوع للزيارات - ج.م.", "Net visit paid - EGP"), collectionAmount(summary["netMinor"])},
-		{text("إيصالات الفترة - ج.م.", "Period receipts - EGP"), collectionAmount(movement["receiptsMinor"])},
-		{text("استردادات الفترة المنفذة - ج.م.", "Executed period refunds - EGP"), collectionAmount(movement["refundsMinor"])},
-		{text("صافي حركة الفترة - ج.م.", "Net period movements - EGP"), collectionAmount(movement["netMinor"])},
+		{text("المسترد للزيارات - ج.م.", "Visit Refunds - EGP"), collectionAmount(summary["refundedMinor"])},
+		{text("صافي المدفوع للزيارات - ج.م.", "Net Visit Paid - EGP"), collectionAmount(summary["netMinor"])},
+		{text("إيصالات الفترة - ج.م.", "Period Receipts - EGP"), collectionAmount(movement["receiptsMinor"])},
+		{text("استردادات الفترة المنفذة - ج.م.", "Executed Period Refunds - EGP"), collectionAmount(movement["refundsMinor"])},
+		{text("صافي حركة الفترة - ج.م.", "Net Period Movements - EGP"), collectionAmount(movement["netMinor"])},
 		{text("حالة الدفع بالاستقبال ليست إيصالًا ماليًا. تشمل حركة الفترة الإيصالات والاستردادات المنفذة بتاريخها، بما فيها استردادات الاستقبال.", "Registration payment status is not a receipt. Period movements include dated receipts and executed refunds, including reception refunds.")},
 	}}}
-	vs := collectionSheet{Name: text("الزيارات", "Visits"), Rows: [][]any{{text("المريض", "Patient"), text("رقم الملف", "File number"), text("تاريخ الحضور", "Arrived at"), text("نوع الزيارة", "Visit type"), text("الحالة", "Status"), text("القيمة - ج.م.", "Fee - EGP"), text("المدفوع - ج.م.", "Paid - EGP"), text("المسترد - ج.م.", "Refunded - EGP"), text("غير المدفوع - ج.م.", "Unpaid - EGP"), text("الصافي - ج.م.", "Net - EGP"), text("طريقة الدفع", "Payment method"), text("مصدر حالة الدفع", "Payment basis")}}}
+	vs := collectionSheet{Name: text("الزيارات", "Visits"), Rows: [][]any{{text("المريض", "Patient"), text("رقم الملف", "File Number"), text("تاريخ الحضور", "Arrived at"), text("نوع الزيارة", "Visit Type"), text("الحالة", "Status"), text("القيمة - ج.م.", "Fee - EGP"), text("المدفوع - ج.م.", "Paid - EGP"), text("المسترد - ج.م.", "Refunded - EGP"), text("غير المدفوع - ج.م.", "Unpaid - EGP"), text("الصافي - ج.م.", "Net - EGP"), text("طريقة الدفع", "Payment Method"), text("مصدر حالة الدفع", "Payment Basis")}}}
 	for _, v := range visits {
 		fee := any(collectionAmount(v["feeMinor"]))
 		if v["feeKnown"] == false {
-			fee = text("غير مسجل", "Not recorded")
+			fee = text("غير مسجل", "Not Recorded")
 		}
 		vs.Rows = append(vs.Rows, []any{v["patientName"], v["patientNumber"], stamp(v["arrivedAt"]), visitType(v["visitType"]), label(v["status"]), fee, collectionAmount(v["paidMinor"]), collectionAmount(v["refundedMinor"]), collectionAmount(v["unpaidMinor"]), collectionAmount(v["netMinor"]), paymentLabel(v, v["paymentMethod"]), label(v["paymentBasis"])})
 	}
@@ -107,8 +107,8 @@ func (s *Service) collectionsExport(w http.ResponseWriter, r *http.Request) {
 	for _, section := range []struct {
 		name string
 		rows []map[string]any
-	}{{text("استردادات الزيارات", "Visit refunds"), refunds}, {text("حركة التحصيل", "Period movements"), movements}} {
-		sheet := collectionSheet{Name: section.name, Rows: [][]any{{text("التاريخ", "Date"), text("المريض", "Patient"), text("رقم الملف", "File number"), text("المبلغ - ج.م.", "Amount - EGP"), text("الطريقة", "Method"), text("النوع", "Kind"), text("المصدر", "Source"), text("المستخدم", "Recorded by"), text("السبب", "Reason"), text("المرجع", "Reference")}}}
+	}{{text("استردادات الزيارات", "Visit Refunds"), refunds}, {text("حركة التحصيل", "Period Movements"), movements}} {
+		sheet := collectionSheet{Name: section.name, Rows: [][]any{{text("التاريخ", "Date"), text("المريض", "Patient"), text("رقم الملف", "File Number"), text("المبلغ - ج.م.", "Amount - EGP"), text("الطريقة", "Method"), text("النوع", "Kind"), text("المصدر", "Source"), text("المستخدم", "Recorded by"), text("السبب", "Reason"), text("المرجع", "Reference")}}}
 		for _, v := range section.rows {
 			method := v["method"]
 			if transfer, ok := v["transferType"].(string); ok && transfer != "" {

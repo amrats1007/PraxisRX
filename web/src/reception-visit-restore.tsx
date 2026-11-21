@@ -15,7 +15,7 @@ export function ReceptionVisitRestore({
   onSaved?: () => void;
 }) {
   const { lang } = useApp();
-  const label = lang === "ar" ? "إرجاع إلى آخر دور" : "Restore to end of queue";
+  const label = lang === "ar" ? "إرجاع إلى آخر دور" : "Restore to End of Queue";
   const read = async (id: string) => {
     if (id !== row.visitId)
       throw new Error(
@@ -54,12 +54,12 @@ export function ReceptionVisitRestore({
         label={<RotateCcw size={18} aria-hidden="true" />}
         confirmation={{
           title:
-            lang === "ar" ? "تأكيد إرجاع الزيارة" : "Confirm visit restoration",
+            lang === "ar" ? "تأكيد إرجاع الزيارة" : "Confirm Visit Restoration",
           message:
             lang === "ar"
               ? "هل تريد إرجاع الزيارة إلى «منتظر»؟ ستُضاف إلى آخر الدور في قائمة الانتظار."
               : "Restore this visit to Waiting? It will be added at the end of the waiting list.",
-          confirmLabel: lang === "ar" ? "تأكيد الإرجاع" : "Confirm restore",
+          confirmLabel: lang === "ar" ? "تأكيد الإرجاع" : "Confirm Restore",
           subject: <PatientName>{row.patientName}</PatientName>,
           disabled,
         }}

@@ -339,16 +339,16 @@ export function workspaceTitle(
   workRole = staffWorkspaceRole(actor),
 ) {
   if (surface === "guardian")
-    return lang === "ar" ? "مساحة ولي الأمر" : "Guardian workspace";
+    return lang === "ar" ? "مساحة ولي الأمر" : "Guardian Workspace";
   if (surface === "admin")
-    return lang === "ar" ? "مساحة الإدارة" : "Administration workspace";
+    return lang === "ar" ? "مساحة الإدارة" : "Administration Workspace";
   return workRole === "doctor"
     ? lang === "ar"
       ? "مساحة الطبيب"
-      : "Doctor workspace"
+      : "Doctor Workspace"
     : lang === "ar"
       ? "مساحة الاستقبال"
-      : "Reception workspace";
+      : "Reception Workspace";
 }
 export function workspacePageTitle(
   page: string,
@@ -363,9 +363,9 @@ export function workspacePageTitle(
     dashboard: ["الرئيسية", "Home"],
     home: ["الرئيسية", "Home"],
     administration: ["مساحة الإدارة", "Administration"],
-    clinical: ["الكشف على المرضى", "Clinical workspace"],
-    collections: ["التحصيل والزيارات", "Collections and visits"],
-    documents: ["المستندات والتصدير", "Documents and export"],
+    clinical: ["الكشف على المرضى", "Clinical Workspace"],
+    collections: ["التحصيل والزيارات", "Collections and Visits"],
+    documents: ["المستندات والتصدير", "Documents and Export"],
   };
   return titles[page]?.[lang === "ar" ? 0 : 1] || translate(page);
 }

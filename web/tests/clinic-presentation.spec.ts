@@ -161,7 +161,7 @@ test("public clinic preserves entered lines and shows every typed phone and safe
   await expect(page.locator('a[href="https://wa.me/201000000003"]')).toHaveText(
     /Messages.*\+201000000003/,
   );
-  const maps = page.getByRole("link", { name: "View clinic location" });
+  const maps = page.getByRole("link", { name: "View Clinic Location" });
   await expect(maps).toHaveAttribute("href", clinic.mapsUrl);
   await expect(maps).toHaveAttribute("rel", /noopener/);
   await expect(maps).toHaveAttribute("rel", /noreferrer/);
@@ -183,7 +183,7 @@ test("legacy contacts and hours still display while unsafe optional links remain
   });
   await expect(page.locator('a[href="tel:+201000000001"]')).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "View clinic location" }),
+    page.getByRole("link", { name: "View Clinic Location" }),
   ).toHaveCount(0);
   await expect(page.locator(".clinic-weekly-hours")).toContainText("Monday");
   await expect(page.locator(".clinic-weekly-hours bdi")).toHaveText(
@@ -296,7 +296,7 @@ test("Arabic phone digits normalize safely while unknown numbers and non-HTTPS m
   await expect(unrecognized).toContainText("123;ext=456");
   await expect(unrecognized.locator("a")).toHaveCount(0);
   await expect(
-    page.getByRole("link", { name: "View clinic location" }),
+    page.getByRole("link", { name: "View Clinic Location" }),
   ).toHaveCount(0);
 });
 

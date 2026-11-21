@@ -52,7 +52,7 @@ test("cancel restores patient contact rows before the next save", async ({
     .first()
     .fill("Cancelled guardian");
   await page
-    .getByRole("button", { name: "Add contact person", exact: true })
+    .getByRole("button", { name: "Add Contact Person", exact: true })
     .click();
   await expect(page.locator(".registration-contact-card")).toHaveCount(2);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -61,7 +61,7 @@ test("cancel restores patient contact rows before the next save", async ({
     page.locator(".registration-contact-card input").first(),
   ).toHaveValue("Saved guardian");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Save patient", exact: true }).click();
+  await page.getByRole("button", { name: "Save Patient", exact: true }).click();
   await expect(page.getByLabel("Writes", { exact: true })).toContainText(
     '"name":"Saved guardian"',
   );
@@ -88,7 +88,7 @@ test("vaccination actions follow saved and new dose state independently of legac
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Add dose", exact: true }).click();
+  await page.getByRole("button", { name: "Add Dose", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
@@ -99,7 +99,7 @@ test("vaccination actions follow saved and new dose state independently of legac
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Add dose", exact: true }).click();
+  await page.getByRole("button", { name: "Add Dose", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);

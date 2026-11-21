@@ -1,9 +1,3 @@
-@media (min-width: 851px) {
-  .admin-editor-layout.account-access-layout {
-    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
-  }
-}
-
 .account-access-sidebar .account-search.admin-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(90px, 0.65fr);
@@ -15,19 +9,6 @@
 .account-access-sidebar .account-search :is(input, select) {
   min-width: 0;
   width: 100%;
-}
-
-.account-access-sidebar .admin-table :is(th, td):last-child {
-  width: 100px;
-  text-align: center;
-}
-
-.account-access-sidebar .admin-table .row-select {
-  justify-content: flex-start;
-}
-
-.account-access-sidebar .admin-status {
-  white-space: nowrap;
 }
 
 .account-access-details .account-role-access,
@@ -112,39 +93,51 @@
   justify-content: flex-end;
 }
 
-.account-create-summary {
+/* Entered data reads as labelled tiles: the label above its value. */
+.account-access-new dl.account-create-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3, 0.75rem);
   margin: 0;
   min-width: 0;
 }
 
-.account-create-review .account-create-summary {
+.account-create-review dl.account-create-summary {
   grid-column: 1 / -1;
 }
 
-.account-create-review .account-create-summary > div {
-  display: grid;
-  align-content: start;
-  justify-content: stretch;
-  gap: 2px;
+.account-access-new dl.account-create-summary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
   text-align: start;
 }
 
-.account-create-summary div {
-  min-width: 0;
-}
-
-.account-create-summary dt {
+.account-access-new dl.account-create-summary dt {
+  margin: 0;
   color: var(--muted);
   font-size: var(--font-size-small);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.account-create-summary dd {
-  margin: 2px 0 0;
+.account-access-new dl.account-create-summary dd {
+  margin: 0;
+  max-width: 100%;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.account-access-new dl.account-create-summary dd[data-empty] {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .account-create-result {
@@ -173,9 +166,8 @@
   background: var(--teal-soft);
 }
 
-.account-create-result .account-create-summary {
-  inline-size: min(100%, 640px);
-  text-align: start;
+.account-create-result dl.account-create-summary {
+  inline-size: min(100%, 680px);
 }
 
 .account-create-password {

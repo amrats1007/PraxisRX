@@ -68,7 +68,7 @@ test("historical labels prefer bilingual snapshots and retain legacy or readable
       { paymentMode: "transfer", transferType: "wallet" },
       "en",
     ),
-  ).toBe("Electronic wallet");
+  ).toBe("Electronic Wallet");
   expect(
     visitPaymentLabel({ paymentMode: "bank_card", transferType: "visa" }, "en"),
   ).toBe("bank card — visa");

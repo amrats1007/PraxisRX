@@ -160,7 +160,7 @@ export function VitalsSettings({
   const name = (field: Row) =>
     field[ar ? "nameAr" : "nameEn"] ||
     field[ar ? "nameEn" : "nameAr"] ||
-    (ar ? "قياس جديد" : "New measurement");
+    (ar ? "قياس جديد" : "New Measurement");
   const update = (patch: Row) => {
     if (!selected) return;
     setRows((current) =>
@@ -308,11 +308,11 @@ export function VitalsSettings({
   };
   const types = [
     ["number", ar ? "رقم" : "Number"],
-    ["text", ar ? "نص قصير" : "Short text"],
-    ["textarea", ar ? "نص طويل" : "Long text"],
-    ["select", ar ? "قائمة خيارات" : "Select list"],
+    ["text", ar ? "نص قصير" : "Short Text"],
+    ["textarea", ar ? "نص طويل" : "Long Text"],
+    ["select", ar ? "قائمة خيارات" : "Select List"],
     ["date", ar ? "تاريخ" : "Date"],
-    ["boolean", ar ? "نعم / لا" : "Yes / no"],
+    ["boolean", ar ? "نعم / لا" : "Yes / No"],
   ];
   const fixedFieldDetails = (field: Row) => {
     const defaultOption = list(field.options).find(
@@ -332,23 +332,23 @@ export function VitalsSettings({
           : String(field.defaultValue ?? "—");
     const details = [
       [
-        ar ? "الاسم بالعربية" : "Arabic name",
+        ar ? "الاسم بالعربية" : "Arabic Name",
         field.nameAr || "—",
         "rtl",
         "name",
       ],
       [
-        ar ? "الاسم بالإنجليزية" : "English name",
+        ar ? "الاسم بالإنجليزية" : "English Name",
         field.nameEn || "—",
         "ltr",
         "name",
       ],
       [
-        ar ? "نوع الحقل" : "Field type",
+        ar ? "نوع الحقل" : "Field Type",
         types.find(([key]) => key === fieldType(field))?.[1] ||
           fieldType(field),
       ],
-      [ar ? "رمز القياس" : "Measurement key", field.key || "—", "ltr", "code"],
+      [ar ? "رمز القياس" : "Measurement Key", field.key || "—", "ltr", "code"],
       ...(field.unit
         ? [
             [
@@ -370,7 +370,7 @@ export function VitalsSettings({
             : "Optional",
       ],
       ...(field.defaultValue !== undefined && field.defaultValue !== null
-        ? [[ar ? "القيمة الافتراضية" : "Default value", defaultValue]]
+        ? [[ar ? "القيمة الافتراضية" : "Default Value", defaultValue]]
         : []),
     ];
     return (
@@ -387,7 +387,7 @@ export function VitalsSettings({
         </dl>
         {list(field.options).length > 0 && (
           <div className="vitals-system-options">
-            <h4>{ar ? "خيارات الحقل" : "Field options"}</h4>
+            <h4>{ar ? "خيارات الحقل" : "Field Options"}</h4>
             <dl className="vitals-system-details">
               {list(field.options).map((option) => (
                 <div key={option.value}>
@@ -410,32 +410,32 @@ export function VitalsSettings({
     <>
       <section
         className="vitals-system-overview"
-        aria-label={ar ? "بيانات القياس" : "Measurement details"}
+        aria-label={ar ? "بيانات القياس" : "Measurement Details"}
       >
         <header className="vitals-system-section-heading">
           <SlidersHorizontal size={18} aria-hidden="true" />
-          <h3>{ar ? "بيانات القياس" : "Measurement details"}</h3>
+          <h3>{ar ? "بيانات القياس" : "Measurement Details"}</h3>
         </header>
         {fixedFieldDetails(field)}
       </section>
       <section
         className="vitals-system-linked-fields"
-        aria-label={ar ? "الحقول المرتبطة" : "Linked fields"}
+        aria-label={ar ? "الحقول المرتبطة" : "Linked Fields"}
       >
         <header className="vitals-system-section-heading">
           <Link2 size={18} aria-hidden="true" />
-          <h3>{ar ? "الحقول المرتبطة" : "Linked fields"}</h3>
+          <h3>{ar ? "الحقول المرتبطة" : "Linked Fields"}</h3>
         </header>
         {field.key === "height" && (
           <div className="vitals-system-linked-field">
-            <h5>{ar ? "وضع قياس الطول" : "Height posture"}</h5>
+            <h5>{ar ? "وضع قياس الطول" : "Height Posture"}</h5>
             <dl className="vitals-system-details">
               <div>
                 <dt>{ar ? "الخيارات" : "Options"}</dt>
                 <dd>{ar ? "واقف / مستلقي" : "Standing / Recumbent"}</dd>
               </div>
               <div>
-                <dt>{ar ? "الوضع الافتراضي" : "Default posture"}</dt>
+                <dt>{ar ? "الوضع الافتراضي" : "Default Posture"}</dt>
                 <dd>
                   {field.defaultPosture === "recumbent"
                     ? ar
@@ -471,7 +471,7 @@ export function VitalsSettings({
     prefix: string,
   ) => (
     <label className="field">
-      <span>{ar ? "نوع الحقل" : "Field type"}</span>
+      <span>{ar ? "نوع الحقل" : "Field Type"}</span>
       <select
         name={prefix + "type"}
         value={fieldType(field)}
@@ -522,7 +522,7 @@ export function VitalsSettings({
   ) =>
     fieldType(field) === "select" && (
       <div className="vitals-settings-options">
-        <h4>{ar ? "خيارات الحقل" : "Field options"}</h4>
+        <h4>{ar ? "خيارات الحقل" : "Field Options"}</h4>
         {list(field.options).map((option, index) => {
           const persisted = list(originalField?.options).some(
             (item) => item.value === option.value,
@@ -534,11 +534,11 @@ export function VitalsSettings({
             <div className="vitals-settings-choice" key={option.value}>
               <label className="field">
                 <span>
-                  {ar ? "الخيار بالعربية" : "Arabic option"}
+                  {ar ? "الخيار بالعربية" : "Arabic Option"}
                   <RequiredMark />
                 </span>
                 <input
-                  aria-label={ar ? "الخيار بالعربية" : "Arabic option"}
+                  aria-label={ar ? "الخيار بالعربية" : "Arabic Option"}
                   placeholder={fieldPlaceholder(
                     ar ? "الخيار بالعربية" : "Arabic option",
                     "text",
@@ -561,11 +561,11 @@ export function VitalsSettings({
               </label>
               <label className="field">
                 <span>
-                  {ar ? "الخيار بالإنجليزية" : "English option"}
+                  {ar ? "الخيار بالإنجليزية" : "English Option"}
                   <RequiredMark />
                 </span>
                 <input
-                  aria-label={ar ? "الخيار بالإنجليزية" : "English option"}
+                  aria-label={ar ? "الخيار بالإنجليزية" : "English Option"}
                   placeholder={fieldPlaceholder(
                     ar ? "الخيار بالإنجليزية" : "English option",
                     "text",
@@ -591,7 +591,7 @@ export function VitalsSettings({
                   data-action="delete"
                   type="button"
                   disabled={unavailable}
-                  aria-label={ar ? "حذف الخيار" : "Delete option"}
+                  aria-label={ar ? "حذف الخيار" : "Delete Option"}
                   onClick={() =>
                     change({
                       options: list(field.options).filter(
@@ -624,7 +624,7 @@ export function VitalsSettings({
             }
           >
             <Plus size={17} aria-hidden="true" />{" "}
-            {ar ? "إضافة خيار" : "Add option"}
+            {ar ? "إضافة خيار" : "Add Option"}
           </button>
         )}
       </div>
@@ -638,7 +638,7 @@ export function VitalsSettings({
           aria-label={
             ar
               ? "إعدادات الشكوى والقياسات"
-              : "Complaint and measurement settings"
+              : "Complaint and Measurement Settings"
           }
         >
           <button
@@ -661,7 +661,7 @@ export function VitalsSettings({
             onClick={() => setSection("measurements")}
           >
             <HeartPulse size={18} aria-hidden="true" />
-            {ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs"}
+            {ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs"}
           </button>
         </div>
       )}
@@ -702,7 +702,7 @@ export function VitalsSettings({
           )}
           {dirty && (
             <AdministrationStatus tone="warning">
-              {ar ? "تغييرات غير محفوظة" : "Unsaved changes"}
+              {ar ? "تغييرات غير محفوظة" : "Unsaved Changes"}
             </AdministrationStatus>
           )}
         </AdministrationSummary>
@@ -710,11 +710,11 @@ export function VitalsSettings({
           <section
             className="vitals-system-catalog"
             aria-label={
-              ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"
+              ar ? "القياسات الأساسية الثابتة" : "Fixed System Measurements"
             }
           >
             <h2>
-              {ar ? "القياسات الأساسية الثابتة" : "Fixed system measurements"}
+              {ar ? "القياسات الأساسية الثابتة" : "Fixed System Measurements"}
             </h2>
             <p className="muted">
               {ar
@@ -750,7 +750,7 @@ export function VitalsSettings({
                         setFixedDetailKey(entry.field.key);
                       }}
                     >
-                      {ar ? "عرض التفاصيل" : "View details"}
+                      {ar ? "عرض التفاصيل" : "View Details"}
                     </button>
                   </li>
                 );
@@ -764,7 +764,7 @@ export function VitalsSettings({
           title={
             <>
               <DoorOpen size={20} aria-hidden="true" />
-              {ar ? "دخول غرفة الكشف" : "Consultation room entry"}
+              {ar ? "دخول غرفة الكشف" : "Consultation Room Entry"}
             </>
           }
         >
@@ -883,7 +883,7 @@ export function VitalsSettings({
                     }}
                   >
                     <Plus size={20} aria-hidden="true" />{" "}
-                    {ar ? "إضافة قياس" : "Add measurement"}
+                    {ar ? "إضافة قياس" : "Add Measurement"}
                   </button>
                 )}
               </aside>
@@ -893,11 +893,11 @@ export function VitalsSettings({
           <section
             className="vitals-settings-details"
             id="vitals-settings-details"
-            aria-label={ar ? "تفاصيل القياس" : "Measurement details"}
+            aria-label={ar ? "تفاصيل القياس" : "Measurement Details"}
           >
             {section !== "complaint" && (
               <header>
-                <h2>{ar ? "تفاصيل القياس" : "Measurement details"}</h2>
+                <h2>{ar ? "تفاصيل القياس" : "Measurement Details"}</h2>
                 {selected && (isNew ? canAdd : canDelete) && (
                   <button
                     data-action="delete"
@@ -916,10 +916,10 @@ export function VitalsSettings({
               <>
                 <fieldset disabled={!editable}>
                   {[
-                    ["nameAr", ar ? "الاسم بالعربية" : "Arabic name", "rtl"],
+                    ["nameAr", ar ? "الاسم بالعربية" : "Arabic Name", "rtl"],
                     [
                       "nameEn",
-                      ar ? "الاسم بالإنجليزية" : "English name",
+                      ar ? "الاسم بالإنجليزية" : "English Name",
                       "ltr",
                     ],
                   ].map(([key, label, direction]) => (
@@ -966,10 +966,10 @@ export function VitalsSettings({
                     )}
                   {section !== "complaint" && (
                     <label className="field">
-                      <span>{ar ? "رمز القياس" : "Measurement key"}</span>
+                      <span>{ar ? "رمز القياس" : "Measurement Key"}</span>
                       <input
                         name="key"
-                        aria-label={ar ? "رمز القياس" : "Measurement key"}
+                        aria-label={ar ? "رمز القياس" : "Measurement Key"}
                         aria-describedby="vitals-measurement-key-hint"
                         dir="ltr"
                         value={selected.field.key || ""}
@@ -1023,11 +1023,11 @@ export function VitalsSettings({
                 {section !== "complaint" && (
                   <section
                     className="vitals-settings-linked"
-                    aria-label={ar ? "الحقول المرتبطة" : "Linked fields"}
+                    aria-label={ar ? "الحقول المرتبطة" : "Linked Fields"}
                   >
                     <header>
                       <div>
-                        <h3>{ar ? "الحقول المرتبطة" : "Linked fields"}</h3>
+                        <h3>{ar ? "الحقول المرتبطة" : "Linked Fields"}</h3>
                         <p>
                           {ar
                             ? "أضف تفاصيل تُسجل مع هذا القياس في الزيارة."
@@ -1037,19 +1037,19 @@ export function VitalsSettings({
                     </header>
                     {selected.field.key === "height" && (
                       <div className="vitals-settings-height-posture">
-                        <h4>{ar ? "وضع قياس الطول" : "Height posture"}</h4>
+                        <h4>{ar ? "وضع قياس الطول" : "Height Posture"}</h4>
                         <label className="field">
                           <span>
                             {ar
                               ? "وضع قياس الطول الافتراضي"
-                              : "Default height posture"}
+                              : "Default Height Posture"}
                           </span>
                           <select
                             name="defaultPosture"
                             aria-label={
                               ar
                                 ? "وضع قياس الطول الافتراضي"
-                                : "Default height posture"
+                                : "Default Height Posture"
                             }
                             disabled={!editable}
                             value={selected.field.defaultPosture || "standing"}
@@ -1089,10 +1089,10 @@ export function VitalsSettings({
                           <header>
                             <h4>
                               {name(field) ===
-                              (ar ? "قياس جديد" : "New measurement")
+                              (ar ? "قياس جديد" : "New Measurement")
                                 ? ar
                                   ? "حقل مرتبط جديد"
-                                  : "New linked field"
+                                  : "New Linked Field"
                                 : name(field)}
                             </h4>
                             {(!oldField ? canAdd : canDelete) && (
@@ -1104,7 +1104,7 @@ export function VitalsSettings({
                                 aria-label={
                                   (ar
                                     ? "حذف الحقل المرتبط: "
-                                    : "Delete linked field: ") + name(field)
+                                    : "Delete Linked Field: ") + name(field)
                                 }
                                 onClick={() =>
                                   update({
@@ -1123,12 +1123,12 @@ export function VitalsSettings({
                             {[
                               [
                                 "nameAr",
-                                ar ? "الاسم بالعربية" : "Arabic name",
+                                ar ? "الاسم بالعربية" : "Arabic Name",
                                 "rtl",
                               ],
                               [
                                 "nameEn",
-                                ar ? "الاسم بالإنجليزية" : "English name",
+                                ar ? "الاسم بالإنجليزية" : "English Name",
                                 "ltr",
                               ],
                             ].map(([key, label, direction]) => (
@@ -1159,7 +1159,7 @@ export function VitalsSettings({
                               "linked-" + index + "-",
                             )}
                             <label className="field">
-                              <span>{ar ? "رمز الحقل" : "Field key"}</span>
+                              <span>{ar ? "رمز الحقل" : "Field Key"}</span>
                               <input
                                 name={"linked-" + index + "-key"}
                                 dir="ltr"
@@ -1236,7 +1236,7 @@ export function VitalsSettings({
                         }
                       >
                         <Plus size={18} aria-hidden="true" />{" "}
-                        {ar ? "إضافة حقل مرتبط" : "Add linked field"}
+                        {ar ? "إضافة حقل مرتبط" : "Add Linked Field"}
                       </button>
                     )}
                   </section>

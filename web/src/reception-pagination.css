@@ -1,0 +1,30 @@
+/* The pager ships its own styles so every workspace that renders it (doctor
+   home, collections, patient file) matches reception without loading
+   reception.css. */
+.reception-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 14px;
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.reception-pagination button {
+  width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  border-radius: 7px;
+}
+.reception-pagination > span {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding-inline: 5px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}

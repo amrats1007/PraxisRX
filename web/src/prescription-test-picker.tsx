@@ -44,7 +44,7 @@ export function PrescriptionTestPicker({
     >
       <h3 id={headingId}>
         <FlaskConical size={18} aria-hidden="true" />
-        {ar ? "الفحوصات المطلوبة" : "Requested tests"}
+        {ar ? "الفحوصات المطلوبة" : "Requested Tests"}
       </h3>
       {tests.length ? (
         <>
@@ -106,7 +106,7 @@ export function PrescriptionTestPicker({
                         >
                           <select
                             aria-label={
-                              (ar ? "عرض ملاحظات " : "Show notes for ") +
+                              (ar ? "عرض ملاحظات " : "Show Notes for ") +
                               test.name
                             }
                             value={
@@ -127,7 +127,7 @@ export function PrescriptionTestPicker({
                             }}
                           >
                             <option value="">
-                              {ar ? "عرض الملاحظات" : "Show notes"}
+                              {ar ? "عرض الملاحظات" : "Show Notes"}
                             </option>
                             <option value="show">
                               {ar ? "إظهار" : "Show"}

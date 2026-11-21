@@ -147,7 +147,7 @@ for (const width of [1440, 390])
         await page
           .locator(".reception-patient-search")
           .getByRole("button", {
-            name: lang === "ar" ? "مريض جديد" : "New patient",
+            name: lang === "ar" ? "مريض جديد" : "New Patient",
             exact: true,
           })
           .click();

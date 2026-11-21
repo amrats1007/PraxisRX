@@ -101,15 +101,15 @@ export function VisitPreparation({
     />
   );
   const titles: Record<ReceptionVisitAction, [string, string]> = {
-    measurements: ["الشكوى والقياسات", "Complaint and measurements"],
-    results: ["نتائج الفحوصات", "Test results"],
-    payment: ["تعديل طريقة الدفع", "Edit payment method"],
+    measurements: ["الشكوى والقياسات", "Complaint and Measurements"],
+    results: ["نتائج الفحوصات", "Test Results"],
+    payment: ["تعديل طريقة الدفع", "Edit Payment Method"],
     refund: ["استرداد", "Refund"],
-    cancel: ["إلغاء الزيارة", "Cancel visit"],
-    unarrive: ["إلغاء تسجيل الحضور", "Undo attendance"],
-    edit: ["تعديل الزيارة", "Edit visit"],
-    entry: ["دخول الغرفة", "Enter room"],
-    exit: ["خروج من الغرفة", "Exit room"],
+    cancel: ["إلغاء الزيارة", "Cancel Visit"],
+    unarrive: ["إلغاء تسجيل الحضور", "Undo Attendance"],
+    edit: ["تعديل الزيارة", "Edit Visit"],
+    entry: ["دخول الغرفة", "Enter Room"],
+    exit: ["خروج من الغرفة", "Exit Room"],
   };
   const footer = (
     <div className="reception-dialog-footer reception-preparation-footer">
@@ -215,12 +215,12 @@ export function VisitPreparation({
                   className="reception-visit-edit-section-title"
                 >
                   <ClipboardList size={18} aria-hidden="true" />
-                  {ar ? "بيانات الزيارة" : "Visit details"}
+                  {ar ? "بيانات الزيارة" : "Visit Details"}
                 </h3>
                 <div className="reception-visit-edit-fields">
                   <Field
                     name="visitType"
-                    label={ar ? "نوع الزيارة" : "Visit type"}
+                    label={ar ? "نوع الزيارة" : "Visit Type"}
                     required
                     options={list(clinic.visitTypes).map((x) => ({
                       value: x.id,
@@ -256,13 +256,13 @@ export function VisitPreparation({
                   className="reception-visit-edit-section-title"
                 >
                   <CreditCard size={18} aria-hidden="true" />
-                  {ar ? "بيانات الدفع" : "Payment details"}
+                  {ar ? "بيانات الدفع" : "Payment Details"}
                 </h3>
                 <RegistrationPaymentChoice draftKey={key} recorded={current} />
               </section>
               <section
                 className="reception-visit-edit-section reception-visit-edit-notes-grid wide"
-                aria-label={ar ? "ملاحظات الزيارة" : "Visit notes"}
+                aria-label={ar ? "ملاحظات الزيارة" : "Visit Notes"}
               >
                 <div className="reception-visit-edit-notes">
                   <Field
@@ -280,7 +280,7 @@ export function VisitPreparation({
                 <div className="reception-visit-edit-notes">
                   <Field
                     name="doctorNote"
-                    label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                    label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
                     type="textarea"
                     rows={1}
                     defaultValue={current.doctorNote || ""}
@@ -312,7 +312,7 @@ export function VisitPreparation({
                 <div className="wide">
                   <Field
                     name="reason"
-                    label={ar ? "سبب إالغاء الزيارة" : "Cancellation reason"}
+                    label={ar ? "سبب إالغاء الزيارة" : "Cancellation Reason"}
                     required
                   />
                 </div>
@@ -337,7 +337,7 @@ export function VisitPreparation({
               {editOnly && (
                 <h3 className="reception-visit-edit-section-title">
                   <CreditCard size={18} aria-hidden="true" />
-                  {ar ? "بيانات الدفع" : "Payment details"}
+                  {ar ? "بيانات الدفع" : "Payment Details"}
                 </h3>
               )}
               <VisitPaymentMethod
@@ -368,7 +368,7 @@ export function VisitPreparation({
               section="room"
               version={current.version}
               path={"/staff/visits/" + current.visitId + "/room-entry"}
-              label={ar ? "دخول الغرفة" : "Enter room"}
+              label={ar ? "دخول الغرفة" : "Enter Room"}
               body={(v) => ({ version: v.__version })}
               onSaved={(result) => {
                 if (result.entryWarnings?.includes("out_of_turn"))
@@ -384,7 +384,7 @@ export function VisitPreparation({
                 <p>
                   {ar
                     ? "تأكيد دخول المريض إلى غرفة الكشف؟"
-                    : "Confirm that the patient can enter the consultation room?"}
+                    : "Allow the patient to enter the consultation room?"}
                 </p>
                 {r.data?.entryWarnings?.includes("out_of_turn") && (
                   <p>

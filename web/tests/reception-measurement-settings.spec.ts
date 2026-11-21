@@ -12,14 +12,14 @@ const definitions = [
   {
     key: "chiefComplaint",
     nameAr: "الشكوى الرئيسية",
-    nameEn: "Chief complaint",
+    nameEn: "Chief Complaint",
     unit: "",
     required: true,
   },
   {
     key: "headCircumference",
     nameAr: "محيط الرأس",
-    nameEn: "Head circumference",
+    nameEn: "Head Circumference",
     unit: "cm",
     required: true,
   },
@@ -91,11 +91,11 @@ for (const lang of ["ar", "en"] as const) {
       .first()
       .click();
     const height = dialog.getByRole("group", {
-      name: ar ? "الطول ووضع القياس" : "Height and measurement posture",
+      name: ar ? "الطول ووضع القياس" : "Height and Posture",
       exact: true,
     });
     await expect(
-      height.getByLabel(ar ? "وضع قياس الطول" : "Height posture", {
+      height.getByLabel(ar ? "وضع قياس الطول" : "Height Posture", {
         exact: true,
       }),
     ).toHaveValue("recumbent");
@@ -103,7 +103,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByLabel(ar ? "الطول" : "Height", { exact: true })
       .fill("96");
     await height
-      .getByLabel(ar ? "وضع قياس الطول" : "Height posture", { exact: true })
+      .getByLabel(ar ? "وضع قياس الطول" : "Height Posture", { exact: true })
       .selectOption("standing");
     await dialog
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -155,7 +155,7 @@ for (const lang of ["ar", "en"] as const) {
       .locator(".registration-intake-details > summary")
       .first()
       .click();
-    const head = dialog.getByLabel(ar ? "محيط الرأس" : "Head circumference", {
+    const head = dialog.getByLabel(ar ? "محيط الرأس" : "Head Circumference", {
       exact: true,
     });
     const pulse = dialog.getByLabel(ar ? "النبض" : "Pulse", { exact: true });
@@ -168,7 +168,7 @@ for (const lang of ["ar", "en"] as const) {
     for (const label of [
       ar ? "الطول" : "Height",
       ar ? "درجة الحرارة" : "Temperature",
-      ar ? "وضع قياس الطول" : "Height posture",
+      ar ? "وضع قياس الطول" : "Height Posture",
     ])
       await expect(dialog.getByLabel(label, { exact: true })).toHaveCount(0);
     const required = ar ? "مطلوب للدخول" : "Required for entry";
@@ -183,14 +183,14 @@ for (const lang of ["ar", "en"] as const) {
       {
         key: "oxygenSaturation",
         nameAr: "تشبع الأكسجين",
-        nameEn: "Oxygen saturation",
+        nameEn: "Oxygen Saturation",
         unit: "%",
         required: false,
       },
     ];
     f.pushEvent("settings.update");
     await expect(
-      dialog.getByLabel(ar ? "تشبع الأكسجين" : "Oxygen saturation", {
+      dialog.getByLabel(ar ? "تشبع الأكسجين" : "Oxygen Saturation", {
         exact: true,
       }),
     ).toBeVisible();
@@ -271,7 +271,7 @@ for (const lang of ["ar", "en"] as const) {
     await menu.locator(":scope > summary").click();
     await page
       .getByRole("button", {
-        name: ar ? "الشكوى والقياسات" : "Complaint and measurements",
+        name: ar ? "الشكوى والقياسات" : "Complaint and Measurements",
         exact: true,
       })
       .click();
@@ -286,7 +286,7 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toHaveCount(0);
     const head = dialog.getByLabel(
-      ar ? "محيط الرأس · سنتيمتر" : "Head circumference · cm",
+      ar ? "محيط الرأس · سنتيمتر" : "Head Circumference · cm",
       { exact: true },
     );
     const pulse = dialog.getByLabel(ar ? "النبض · نبضة/دقيقة" : "Pulse · bpm", {
@@ -309,7 +309,7 @@ for (const lang of ["ar", "en"] as const) {
       {
         key: "oxygenSaturation",
         nameAr: "تشبع الأكسجين",
-        nameEn: "Oxygen saturation",
+        nameEn: "Oxygen Saturation",
         unit: "%",
         required: false,
       },
@@ -317,7 +317,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.evaluate(() => (window as any).preparationRefresh());
     await expect(
       dialog.getByLabel(
-        ar ? "تشبع الأكسجين · بالمائة" : "Oxygen saturation · %",
+        ar ? "تشبع الأكسجين · بالمائة" : "Oxygen Saturation · %",
         {
           exact: true,
         },
@@ -325,7 +325,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await head.fill("49");
     await dialog
-      .getByLabel(ar ? "الشكوى الرئيسية" : "Chief complaint", { exact: true })
+      .getByLabel(ar ? "الشكوى الرئيسية" : "Chief Complaint", { exact: true })
       .fill(ar ? "شكوى محفوظة للاختبار" : "Saved synthetic complaint");
     await dialog
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -363,7 +363,7 @@ for (const lang of ["ar", "en"] as const) {
     await menu.locator(":scope > summary").click();
     await page
       .getByRole("button", {
-        name: ar ? "الشكوى والقياسات" : "Complaint and measurements",
+        name: ar ? "الشكوى والقياسات" : "Complaint and Measurements",
         exact: true,
       })
       .click();

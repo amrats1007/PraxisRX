@@ -17,7 +17,7 @@ for (const reviewOnly of [false, true])
       }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Review request", exact: true }),
+      page.getByRole("button", { name: "Review Request", exact: true }),
     ).toHaveCount(0);
     expect(
       fixture.reads.filter((request) => request.includes("/booking-requests")),

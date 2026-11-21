@@ -129,7 +129,7 @@ async function checkBadge(
           name:
             lang === "ar"
               ? "إظهار الشارات جهة اليسار"
-              : "Show badges to the right",
+              : "Show Badges to the Right",
         })
         .click();
     }

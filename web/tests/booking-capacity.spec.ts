@@ -107,14 +107,14 @@ async function bookingFixture(
   });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   if (walkin)
-    await page.getByText("Walk-in attendance", { exact: true }).click();
+    await page.getByText("Walk-in Attendance", { exact: true }).click();
   await expect(
     page.locator('.patient-picker option[value="child"]'),
   ).toHaveCount(1);
   await page.locator(".patient-picker select").selectOption("child");
   await page
     .locator(
-      walkin ? 'select[name="visitType"]' : 'select[aria-label="Visit type"]',
+      walkin ? 'select[name="visitType"]' : 'select[aria-label="Visit Type"]',
     )
     .selectOption("examination");
   if (walkin)

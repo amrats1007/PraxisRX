@@ -2,7 +2,7 @@
   {
     "id": "clinic",
     "nameAr": "بيانات العيادة",
-    "nameEn": "Clinic details",
+    "nameEn": "Clinic Details",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "clinic"
@@ -10,7 +10,7 @@
   {
     "id": "hours",
     "nameAr": "ساعات العمل",
-    "nameEn": "Working hours",
+    "nameEn": "Working Hours",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "hours"
@@ -18,7 +18,7 @@
   {
     "id": "visit-types",
     "nameAr": "أنواع الزيارات والأسعار",
-    "nameEn": "Visit types and fees",
+    "nameEn": "Visit Types & Fees",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "visit-types"
@@ -26,7 +26,7 @@
   {
     "id": "registration-policy",
     "nameAr": "قواعد تسجيل وحجز الزيارات",
-    "nameEn": "Registration and booking rules",
+    "nameEn": "Registration & Booking Rules",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "registration-policy"
@@ -34,7 +34,7 @@
   {
     "id": "registration-sources",
     "nameAr": "مصادر التسجيل والحجز",
-    "nameEn": "Registration and booking sources",
+    "nameEn": "Registration & Booking Sources",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "registration-sources"
@@ -42,7 +42,7 @@
   {
     "id": "payment-methods",
     "nameAr": "طرق الدفع",
-    "nameEn": "Payment methods",
+    "nameEn": "Payment Methods",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "payment-methods"
@@ -50,7 +50,7 @@
   {
     "id": "daily-capacity",
     "nameAr": "سعة الحجز اليومية",
-    "nameEn": "Daily capacity",
+    "nameEn": "Daily Capacity",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "booking-capacity"
@@ -58,7 +58,7 @@
   {
     "id": "portal-capacity",
     "nameAr": "حجز بوابة ولي الأمر",
-    "nameEn": "Guardian portal booking",
+    "nameEn": "Guardian Portal Booking",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "booking-capacity"
@@ -66,7 +66,7 @@
   {
     "id": "team",
     "nameAr": "فريق العيادة",
-    "nameEn": "Clinic team",
+    "nameEn": "Clinic Team",
     "edit": "users.manage",
     "delete": "users.delete",
     "administrationId": "team"
@@ -74,7 +74,7 @@
   {
     "id": "administrators",
     "nameAr": "حسابات الإدارة",
-    "nameEn": "Administrator accounts",
+    "nameEn": "Administrator Accounts",
     "edit": "users.manage",
     "delete": "users.delete",
     "administrationId": "team"
@@ -82,7 +82,7 @@
   {
     "id": "roles",
     "nameAr": "إدارة الأدوار",
-    "nameEn": "Access roles",
+    "nameEn": "Role Management",
     "edit": "users.manage",
     "delete": "users.delete",
     "administrationId": "roles"
@@ -90,7 +90,7 @@
   {
     "id": "security",
     "nameAr": "أمان الجلسات والوصول",
-    "nameEn": "Session and access security",
+    "nameEn": "Session & Access Security",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "security"
@@ -98,7 +98,7 @@
   {
     "id": "system-health",
     "nameAr": "حالة النظام والتخزين",
-    "nameEn": "System and storage health",
+    "nameEn": "System & Storage Health",
     "edit": "settings.manage",
     "delete": "",
     "administrationId": "system-health"
@@ -114,7 +114,7 @@
   {
     "id": "vitals",
     "nameAr": "الشكوى والقياسات والعلامات الحيوية",
-    "nameEn": "Complaint, measurements and vital signs",
+    "nameEn": "Complaint, Measurements & Vital Signs",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "vitals"
@@ -122,7 +122,7 @@
   {
     "id": "growth-standards",
     "nameAr": "مراجع ومعايير النمو",
-    "nameEn": "Growth references and standards",
+    "nameEn": "Growth References & Standards",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "growth-standards"
@@ -130,7 +130,7 @@
   {
     "id": "medications",
     "nameAr": "دليل الأدوية",
-    "nameEn": "Medication catalog",
+    "nameEn": "Medicine Catalog",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "medications"
@@ -138,15 +138,23 @@
   {
     "id": "examination",
     "nameAr": "الفحص الطبى",
-    "nameEn": "Medical examination",
+    "nameEn": "Medical Examination",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "examination"
   },
   {
+    "id": "clinical-tabs",
+    "nameAr": "عناصر الكشف على المرضى",
+    "nameEn": "Patient Examination Items",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "clinical-tabs"
+  },
+  {
     "id": "medical-history",
     "nameAr": "التاريخ المرضى",
-    "nameEn": "Medical history",
+    "nameEn": "Medical History",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "medical-history"
@@ -154,7 +162,7 @@
   {
     "id": "vaccinations",
     "nameAr": "جدول التطعيمات",
-    "nameEn": "Vaccination schedule",
+    "nameEn": "Vaccination Schedule",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "vaccinations"
@@ -162,7 +170,7 @@
   {
     "id": "diagnoses",
     "nameAr": "دليل التشخيصات",
-    "nameEn": "Diagnosis catalog",
+    "nameEn": "Diagnosis Catalog",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "diagnoses"
@@ -170,7 +178,7 @@
   {
     "id": "investigations",
     "nameAr": "الفحوصات",
-    "nameEn": "Investigation catalog",
+    "nameEn": "Investigation Catalog",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "investigations"
@@ -178,7 +186,7 @@
   {
     "id": "policies",
     "nameAr": "سياسات العيادة",
-    "nameEn": "Clinic policies",
+    "nameEn": "Clinic Policies",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "policies"
@@ -193,7 +201,7 @@
   {
     "id": "charges",
     "nameAr": "الرسوم والأرصدة",
-    "nameEn": "Charges and balances",
+    "nameEn": "Charges and Balances",
     "edit": "payments.record",
     "delete": "payments.delete"
   },
@@ -207,7 +215,7 @@
   {
     "id": "print-templates",
     "nameAr": "قوالب الطباعة",
-    "nameEn": "Print templates",
+    "nameEn": "Print Templates",
     "edit": "printing.manage",
     "delete": "printing.delete",
     "administrationId": "print-templates"
@@ -215,7 +223,7 @@
   {
     "id": "backups-local",
     "nameAr": "النسخ الاحتياطي المحلي",
-    "nameEn": "Local backups",
+    "nameEn": "Local Backups",
     "edit": "backup.manage",
     "delete": "backup.delete",
     "administrationId": "backups-local"
@@ -223,7 +231,7 @@
   {
     "id": "backups-cloud",
     "nameAr": "النسخ الاحتياطي السحابي",
-    "nameEn": "Cloud backups",
+    "nameEn": "Cloud Backups",
     "edit": "backup.manage",
     "delete": "backup.delete",
     "administrationId": "backups-cloud"
@@ -231,7 +239,7 @@
   {
     "id": "recovery-package",
     "nameAr": "حزمة الاسترداد",
-    "nameEn": "Recovery package",
+    "nameEn": "Recovery Package",
     "edit": "backup.manage",
     "delete": "backup.delete",
     "administrationId": "recovery-package"
@@ -260,28 +268,28 @@
   {
     "id": "visits",
     "nameAr": "الزيارات والانتظار",
-    "nameEn": "Visits and queue",
+    "nameEn": "Visits and Queue",
     "edit": "visits.manage|queue.manage",
     "delete": "visits.delete"
   },
   {
     "id": "intake",
     "nameAr": "قياسات الاستقبال",
-    "nameEn": "Intake measurements",
+    "nameEn": "Intake Measurements",
     "edit": "visits.intake|clinical.write",
     "delete": "visits.intake.delete|clinical.delete"
   },
   {
     "id": "clinical",
     "nameAr": "السجلات السريرية",
-    "nameEn": "Clinical records",
+    "nameEn": "Clinical Records",
     "edit": "clinical.write",
     "delete": "clinical.delete"
   },
   {
     "id": "results",
     "nameAr": "نتائج الفحوص",
-    "nameEn": "Test results",
+    "nameEn": "Test Results",
     "edit": "results.capture|clinical.write",
     "delete": "results.delete"
   },
@@ -295,42 +303,42 @@
   {
     "id": "documents",
     "nameAr": "مستندات السجل",
-    "nameEn": "Record documents",
+    "nameEn": "Record Documents",
     "edit": "records.print",
     "delete": "documents.delete"
   },
   {
     "id": "report-visits",
     "nameAr": "تقارير الزيارات والحضور",
-    "nameEn": "Visits and attendance reports",
+    "nameEn": "Visits & Attendance Reports",
     "readOnly": true,
     "administrationId": "report-visits"
   },
   {
     "id": "report-queue",
     "nameAr": "الانتظار واستخدام الغرفة",
-    "nameEn": "Queue and room reports",
+    "nameEn": "Queue & Room Reports",
     "readOnly": true,
     "administrationId": "report-queue"
   },
   {
     "id": "report-finance",
     "nameAr": "التحصيل والزيارات",
-    "nameEn": "Collections and visits",
+    "nameEn": "Collections and Visits",
     "readOnly": true,
     "administrationId": "collections"
   },
   {
     "id": "report-clinical",
     "nameAr": "التقارير السريرية",
-    "nameEn": "Clinical reports",
+    "nameEn": "Clinical Reports",
     "readOnly": true,
     "administrationId": "report-clinical"
   },
   {
     "id": "backup-export",
     "nameAr": "تصدير النسخ المشفرة",
-    "nameEn": "Encrypted backup export",
+    "nameEn": "Encrypted Backup Export",
     "readOnly": true,
     "administrationId": "backup-export"
   }

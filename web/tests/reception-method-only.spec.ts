@@ -100,13 +100,13 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
       await page.locator("details.reception-action-menu > summary").click();
       const menu = page.locator(".reception-action-menu-items");
       await expect(
-        menu.getByRole("button", { name: "Payment method", exact: true }),
+        menu.getByRole("button", { name: "Payment Method", exact: true }),
       ).toHaveCount(0);
       await expect(
-        menu.getByRole("button", { name: "Patient file", exact: true }),
+        menu.getByRole("button", { name: "Patient File", exact: true }),
       ).toHaveCount(0);
       await menu
-        .getByRole("button", { name: "Edit visit", exact: true })
+        .getByRole("button", { name: "Edit Visit", exact: true })
         .click();
     };
     await expect(
@@ -115,7 +115,7 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     await open();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Edit visit", exact: true }),
+      dialog.getByRole("heading", { name: "Edit Visit", exact: true }),
     ).toBeVisible();
     await expect(
       dialog.locator(".reception-dialog-identity, details, [data-readiness]"),
@@ -127,7 +127,7 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     ).toHaveCount(0);
     const footer = dialog.locator(".reception-preparation-footer");
     await expect(
-      dialog.getByRole("combobox", { name: "Payment method", exact: true }),
+      dialog.getByRole("combobox", { name: "Payment Method", exact: true }),
     ).toBeDisabled();
     await footer.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(
@@ -139,7 +139,7 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     await open();
     await footer.getByRole("button", { name: "Edit", exact: true }).click();
     await dialog
-      .getByRole("combobox", { name: "Payment method", exact: true })
+      .getByRole("combobox", { name: "Payment Method", exact: true })
       .selectOption("cash");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -154,7 +154,7 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     await open();
     await footer.getByRole("button", { name: "Edit", exact: true }).click();
     await dialog
-      .getByRole("combobox", { name: "Payment method", exact: true })
+      .getByRole("combobox", { name: "Payment Method", exact: true })
       .selectOption("cash");
     await expect(
       dialog.getByRole("combobox", { name: "Transfer type", exact: true }),

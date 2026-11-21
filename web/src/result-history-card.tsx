@@ -3,11 +3,11 @@ import { ChevronDown, FileText, FlaskConical } from "lucide-react";
 
 export function resultStatusLabel(status: string, ar: boolean) {
   const labels: Record<string, [string, string]> = {
-    ordered: ["بانتظار النتيجة", "Awaiting result"],
-    resulted: ["نتيجة محفوظة", "Saved result"],
-    captured: ["نتيجة محفوظة", "Saved result"],
+    ordered: ["بانتظار النتيجة", "Awaiting Result"],
+    resulted: ["نتيجة محفوظة", "Saved Result"],
+    captured: ["نتيجة محفوظة", "Saved Result"],
     cancelled: ["ملغى", "Cancelled"],
-    superseded: ["نتيجة سابقة لها تصحيح", "Previous result with a correction"],
+    superseded: ["نتيجة سابقة لها تصحيح", "Previous Result with a Correction"],
   };
   return labels[status]?.[ar ? 0 : 1] || status;
 }

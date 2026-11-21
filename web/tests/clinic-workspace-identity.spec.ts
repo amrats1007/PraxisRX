@@ -112,7 +112,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.route("**/api/v1/staff/auth/me", (route) =>
       route.fulfill({
         status: 401,
-        json: { error: { code: "unauthorized", message: "Sign in" } },
+        json: { error: { code: "unauthorized", message: "Sign In" } },
       }),
     );
     await page.goto("/staff");
@@ -131,7 +131,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator("header.system-header")
       .getByRole("button", {
-        name: lang === "ar" ? "مساحة الاستقبال" : "Reception workspace",
+        name: lang === "ar" ? "مساحة الاستقبال" : "Reception Workspace",
         exact: true,
       })
       .click();
@@ -179,11 +179,11 @@ for (const lang of ["ar", "en"] as const) {
     const intake = dialog.locator(".registration-intake-details");
     await expect(intake).toHaveCount(1);
     await expect(intake.locator(":scope > summary")).toContainText(
-      lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+      lang === "ar" ? "الشكوى والقياسات" : "Complaint and Measurements",
     );
     await intake.locator(":scope > summary").click();
     const complaint = intake.getByLabel(
-      lang === "ar" ? "الشكوى الرئيسية" : "Chief complaint",
+      lang === "ar" ? "الشكوى الرئيسية" : "Chief Complaint",
       { exact: true },
     );
     await complaint.fill("Synthetic complaint");
@@ -196,7 +196,7 @@ for (const lang of ["ar", "en"] as const) {
       });
     await dialog
       .getByRole("button", {
-        name: lang === "ar" ? "حجز زيارة" : "Book visit",
+        name: lang === "ar" ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
@@ -208,7 +208,7 @@ for (const lang of ["ar", "en"] as const) {
       });
     await dialog
       .getByRole("button", {
-        name: lang === "ar" ? "تسجيل زيارة" : "Register visit",
+        name: lang === "ar" ? "تسجيل زيارة" : "Register Visit",
         exact: true,
       })
       .click();

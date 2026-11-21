@@ -105,7 +105,7 @@ export function WorkspaceSwitcher({
         }}
       >
         <ArrowLeftRight size={21} aria-hidden="true" />
-        <span>{ar ? "تبديل المساحة" : "Switch workspace"}</span>
+        <span>{ar ? "تبديل المساحة" : "Switch Workspace"}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <div
@@ -114,7 +114,7 @@ export function WorkspaceSwitcher({
         className="workspace-switch-panel"
         popover="manual"
         role="group"
-        aria-label={ar ? "المساحات المتاحة" : "Available workspaces"}
+        aria-label={ar ? "المساحات المتاحة" : "Available Workspaces"}
         onToggle={(event) => {
           setOpen(event.currentTarget.matches(":popover-open"));
         }}

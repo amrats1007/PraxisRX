@@ -15,6 +15,7 @@ for (const id of [
   "growth-standards",
   "medications",
   "examination",
+  "clinical-tabs",
   "medical-history",
   "vaccinations",
   "diagnoses",

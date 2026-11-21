@@ -22,7 +22,7 @@ export const growthMetrics: Record<
 > = {
   height: {
     ar: "الطول / القامة",
-    en: "Length / height",
+    en: "Length / Height",
     unit: "cm",
     step: 0.1,
   },
@@ -30,7 +30,7 @@ export const growthMetrics: Record<
   bmi: { ar: "مؤشر كتلة الجسم", en: "BMI", unit: "kg/m²", step: 0.01 },
   headCircumference: {
     ar: "محيط الرأس",
-    en: "Head circumference",
+    en: "Head Circumference",
     unit: "cm",
     step: 0.1,
   },

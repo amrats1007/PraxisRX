@@ -1,6 +1,7 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { Plus, Trash2 } from "lucide-react";
+import { AdministrationStatus } from "./administration-design";
 import type { Row } from "./api";
 import { displayLocale, type Lang } from "./i18n";
 import { Field, useApp } from "./ui";
@@ -183,7 +184,7 @@ export function weeklyScheduleValue(rows: WorkingDay[], lang: Lang) {
     throw Error(
       lang === "ar"
         ? "اختر أيام العمل الفعلية للعيادة"
-        : "Choose the clinic's actual working days",
+        : "Choose the clinic's working days",
     );
   const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   for (const row of weeklyHours)
@@ -216,12 +217,12 @@ export function ClinicSloganFields({ current = {} }: { current?: Row }) {
       {[
         {
           name: "sloganAr",
-          label: ar ? "شعار العيادة بالعربية" : "Clinic slogan in Arabic",
+          label: ar ? "شعار العيادة بالعربية" : "Clinic Slogan in Arabic",
           dir: "rtl",
         },
         {
           name: "sloganEn",
-          label: ar ? "شعار العيادة بالإنجليزية" : "Clinic slogan in English",
+          label: ar ? "شعار العيادة بالإنجليزية" : "Clinic Slogan in English",
           dir: "ltr",
         },
       ].map(({ name, label, dir }) => (
@@ -258,7 +259,7 @@ export function ClinicSpecialtyFields({
         label={
           lang === "ar"
             ? "التخصص والمؤهلات بالعربية"
-            : "Specialty and qualifications in Arabic"
+            : "Specialty and Qualifications in Arabic"
         }
         type="textarea"
         required={required}
@@ -274,7 +275,7 @@ export function ClinicSpecialtyFields({
         label={
           lang === "ar"
             ? "التخصص والمؤهلات بالإنجليزية"
-            : "Specialty and qualifications in English"
+            : "Specialty and Qualifications in English"
         }
         type="textarea"
         required={required}
@@ -315,7 +316,7 @@ export function ClinicContactFields({
   return (
     <>
       <div className="wide clinic-contact-heading">
-        <h3>{lang === "ar" ? "عنوان العيادة" : "Clinic address"}</h3>
+        <h3>{lang === "ar" ? "عنوان العيادة" : "Clinic Address"}</h3>
         <p className="muted small">
           {lang === "ar"
             ? "عنوان العيادة بالعربية والإنجليزية ورابط موقع العيادة على الخرائط."
@@ -328,7 +329,7 @@ export function ClinicContactFields({
           label={
             lang === "ar"
               ? "عنوان العيادة بالعربية"
-              : "Clinic address in Arabic"
+              : "Clinic Address in Arabic"
           }
           type="textarea"
           required
@@ -344,7 +345,7 @@ export function ClinicContactFields({
           label={
             lang === "ar"
               ? "عنوان العيادة بالإنجليزية"
-              : "Clinic address in English"
+              : "Clinic Address in English"
           }
           type="textarea"
           required
@@ -362,7 +363,7 @@ export function ClinicContactFields({
           label={
             lang === "ar"
               ? "رابط موقع العيادة على الخرائط (اختياري)"
-              : "Clinic location on Maps (optional)"
+              : "Clinic Location on Maps (Optional)"
           }
           type="url"
           defaultValue={current.mapsUrl}
@@ -378,12 +379,12 @@ export function ClinicContactFields({
         className="wide clinic-phone-editor"
         role="group"
         aria-label={
-          lang === "ar" ? "أرقام اتصال العيادة" : "Clinic contact numbers"
+          lang === "ar" ? "أرقام اتصال العيادة" : "Clinic Contact Numbers"
         }
       >
         <div className="clinic-contact-heading">
           <h3>
-            {lang === "ar" ? "أرقام اتصال العيادة" : "Clinic contact numbers"}
+            {lang === "ar" ? "أرقام اتصال العيادة" : "Clinic Contact Numbers"}
           </h3>
           <p className="muted small">
             {lang === "ar"
@@ -395,7 +396,7 @@ export function ClinicContactFields({
           const title =
             lang === "ar"
               ? `وسيلة الاتصال ${i + 1}`
-              : `Contact method ${i + 1}`;
+              : `Contact Method ${i + 1}`;
           return (
             <div
               className="clinic-phone-row"
@@ -406,7 +407,7 @@ export function ClinicContactFields({
               <div className="clinic-phone-primary-fields">
                 <label className="field">
                   <span>
-                    {lang === "ar" ? "رقم الهاتف" : "Phone number"}
+                    {lang === "ar" ? "رقم الهاتف" : "Phone Number"}
                     <b className="required" aria-hidden="true">
                       {" "}
                       *
@@ -429,7 +430,7 @@ export function ClinicContactFields({
                   <span>
                     {lang === "ar"
                       ? "نوع وسيلة الإتصال"
-                      : "Contact method type"}
+                      : "Contact Method Type"}
                   </span>
                   <select
                     value={phone.kind}
@@ -496,7 +497,7 @@ export function ClinicContactFields({
                 aria-label={
                   lang === "ar"
                     ? `حذف رقم الهاتف ${i + 1}`
-                    : `Remove phone number ${i + 1}`
+                    : `Remove Phone Number ${i + 1}`
                 }
                 onClick={() =>
                   onPhonesChange(phones.filter((_, index) => index !== i))
@@ -516,7 +517,7 @@ export function ClinicContactFields({
           }
         >
           <Plus size={16} aria-hidden="true" />
-          {lang === "ar" ? "إضافة وسيلة إتصال" : "Add contact method"}
+          {lang === "ar" ? "إضافة وسيلة إتصال" : "Add Contact Method"}
         </button>
       </div>
     </>
@@ -542,7 +543,7 @@ export function WeeklyHoursEditor({
       aria-label={
         lang === "ar"
           ? "أيام وساعات عمل العيادة"
-          : "Clinic working days and hours"
+          : "Clinic Working Days and Hours"
       }
     >
       {showHeading && (
@@ -550,7 +551,7 @@ export function WeeklyHoursEditor({
           <h3>
             {lang === "ar"
               ? "أيام وساعات عمل العيادة"
-              : "Clinic working days and hours"}
+              : "Clinic Working Days and Hours"}
             <RequiredMark />
           </h3>
           <p className="muted small">
@@ -562,9 +563,9 @@ export function WeeklyHoursEditor({
       )}
       <div className="clinic-hours-list">
         <div className="clinic-hours-header" aria-hidden="true">
-          <span>{lang === "ar" ? "يوم العمل" : "Working day"}</span>
-          <span>{lang === "ar" ? "وقت الفتح" : "Opening time"}</span>
-          <span>{lang === "ar" ? "وقت الإغلاق" : "Closing time"}</span>
+          <span>{lang === "ar" ? "يوم العمل" : "Working Day"}</span>
+          <span>{lang === "ar" ? "وقت الفتح" : "Opening Time"}</span>
+          <span>{lang === "ar" ? "وقت الإغلاق" : "Closing Time"}</span>
         </div>
         {days.map((row) => {
           const day = weekdayLabel(row.day, lang);
@@ -582,16 +583,21 @@ export function WeeklyHoursEditor({
                     update(row.day, { enabled: event.target.checked })
                   }
                 />
-                <span>{day}</span>
-                <small>
-                  {row.enabled
-                    ? lang === "ar"
-                      ? "يوم عمل"
-                      : "Open"
-                    : lang === "ar"
-                      ? "مغلق"
-                      : "Closed"}
-                </small>
+                <span className="clinic-hours-day">
+                  <span>{day}</span>
+                  <AdministrationStatus
+                    tone={row.enabled ? "success" : "neutral"}
+                    showDot={false}
+                  >
+                    {row.enabled
+                      ? lang === "ar"
+                        ? "يوم عمل"
+                        : "Open"
+                      : lang === "ar"
+                        ? "مغلق"
+                        : "Closed"}
+                  </AdministrationStatus>
+                </span>
               </label>
               <label className="field">
                 <span>

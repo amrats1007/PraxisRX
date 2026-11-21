@@ -3,6 +3,22 @@ import { useState } from "react";
 import { api, parse, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
 import { ExaminationInput, examinationLabel } from "./examination-fields";
+import {
+  activeExaminationFields,
+  visibleExaminationFields,
+} from "./examination-values";
+
+function isEmptyAnswer(value: unknown) {
+  return (
+    value == null ||
+    (typeof value === "string" && !value.trim()) ||
+    (Array.isArray(value) && !value.length)
+  );
+}
+
+function hasRequiredAnswer(field: Row, value: unknown) {
+  return field.type === "checkbox" ? value === true : !isEmptyAnswer(value);
+}
 
 export function ConfiguredExamination({
   patientId,
@@ -12,6 +28,9 @@ export function ConfiguredExamination({
   onSaved,
   actionsTarget,
   disabled = false,
+  kind = "medical_examination",
+  configuredFields,
+  showRequiredProgress = false,
 }: {
   patientId: string;
   visitId?: string;
@@ -20,11 +39,16 @@ export function ConfiguredExamination({
   onSaved: (r: Row) => void;
   actionsTarget?: HTMLElement | null;
   disabled?: boolean;
+  kind?: string;
+  configuredFields?: Row[];
+  showRequiredProgress?: boolean;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
     body = parse(current?.body) || {};
-  const catalog = useResource<Row>("/staff/clinical-master-data");
+  const catalog = useResource<Row>(
+    configuredFields ? null : "/staff/clinical-master-data",
+  );
   const [answers, setAnswers] = useState<Row>(
     () =>
       parse(drafts.current[draftKey]?.fields.examinationAnswers) ||
@@ -33,9 +57,14 @@ export function ConfiguredExamination({
   );
   const fields: Row[] = Array.isArray(body.fields)
     ? body.fields
-    : (catalog.data?.value?.examinationFields || []).filter(
-        (f: Row) => f.enabled,
+    : activeExaminationFields(
+        configuredFields || catalog.data?.value?.examinationFields || [],
       );
+  // Linked fields appear only after the answer that opens them. Answers typed
+  // into a field that closes again are kept while editing but never saved.
+  const shown = visibleExaminationFields(fields, answers);
+  const required = showRequiredProgress ? shown.filter((f) => f.required) : [];
+  const answered = required.filter((f) => hasRequiredAnswer(f, answers[f.id]));
   const update = (id: string, value: any) =>
     setAnswers((previous) => {
       const next = { ...previous, [id]: value };
@@ -61,23 +90,14 @@ export function ConfiguredExamination({
           reset={false}
           onSubmit={async () => {
             const clean: Row = {};
-            for (const field of fields) {
+            for (const field of shown) {
               let value = answers[field.id];
-              const empty =
-                value === undefined ||
-                value === null ||
-                value === "" ||
-                (typeof value === "string" && !value.trim()) ||
-                (Array.isArray(value) && !value.length);
-              if (
-                field.required &&
-                (empty || (field.type === "checkbox" && value !== true))
-              )
+              if (field.required && !hasRequiredAnswer(field, value))
                 throw Error(
                   (ar ? "أكمل البند المطلوب: " : "Complete required field: ") +
                     examinationLabel(field, ar),
                 );
-              if (!empty) {
+              if (!isEmptyAnswer(value)) {
                 if (field.type === "number") value = Number(value);
                 clean[field.id] = value;
               }
@@ -87,22 +107,42 @@ export function ConfiguredExamination({
               ? await api(`/staff/records/${current.id}`, "PUT", {
                   version: current.version,
                   body: nextBody,
-                  reason: ar
-                    ? "تحديث الفحص الطبى"
-                    : "Update medical examination",
+                  reason:
+                    kind === "medical_examination"
+                      ? ar
+                        ? "تحديث الفحص الطبى"
+                        : "Update medical examination"
+                      : ar
+                        ? "تحديث بيانات التابة"
+                        : "Update tab details",
                 })
               : await api("/staff/records", "POST", {
                   patientId,
                   visitId,
-                  kind: "medical_examination",
+                  kind,
                   body: nextBody,
                 });
             delete drafts.current[draftKey];
             onSaved(result);
           }}
         >
+          {required.length > 0 && (
+            <div className="wide medical-examination-progress" role="status">
+              <span>{ar ? "البنود المطلوبة" : "Required fields"}</span>
+              <progress
+                aria-hidden="true"
+                value={answered.length}
+                max={required.length}
+              />
+              <span>
+                {ar
+                  ? `تم إدخال ${answered.length} من ${required.length}`
+                  : `${answered.length} of ${required.length} filled`}
+              </span>
+            </div>
+          )}
           <div className="wide examination-fields-grid">
-            {fields.map((field) => (
+            {shown.map((field) => (
               <ExaminationInput
                 key={field.id}
                 field={field}
@@ -115,7 +155,7 @@ export function ConfiguredExamination({
       )}
     </>
   );
-  return Array.isArray(body.fields) ? (
+  return Array.isArray(body.fields) || configuredFields ? (
     render
   ) : (
     <State resource={catalog}>{render}</State>

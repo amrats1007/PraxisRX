@@ -210,7 +210,7 @@ test("English dismissed pending patient search stays closed when its response ar
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("region", { name: "Selected patient details", exact: true }),
+      .getByRole("region", { name: "Selected Patient Details", exact: true }),
   ).toContainText(f.patient.name);
   expect(f.mutations).toEqual([]);
 });
@@ -301,13 +301,13 @@ for (const [lang, width] of [
     await page
       .locator(".reception-heading-actions")
       .getByRole("button", {
-        name: f.ar ? "مريض جديد" : "New patient",
+        name: f.ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog"),
       birth = dialog.locator(".patient-birth-fields"),
-      dobLabel = f.ar ? "تاريخ الميلاد" : "Date of birth",
+      dobLabel = f.ar ? "تاريخ الميلاد" : "Date of Birth",
       dob = dialog.getByLabel(dobLabel, { exact: true }),
       contacts = dialog.locator(".registration-contact-details"),
       save = dialog.getByRole("button", {
@@ -317,7 +317,7 @@ for (const [lang, width] of [
     // Age is the default; switch to the date entry before checking its label.
     await birth
       .getByRole("radio", {
-        name: f.ar ? "استخدام تاريخ الميلاد" : "Use date of birth",
+        name: f.ar ? "استخدام تاريخ الميلاد" : "Use Date of Birth",
         exact: true,
       })
       .check();
@@ -333,7 +333,7 @@ for (const [lang, width] of [
     await dob.fill(f.ar ? "2023/05/01" : "01/05/2023");
     await birth
       .getByRole("radio", {
-        name: f.ar ? "إدخال السن" : "Enter age",
+        name: f.ar ? "إدخال السن" : "Enter Age",
         exact: true,
       })
       .check();
@@ -345,7 +345,7 @@ for (const [lang, width] of [
     ).toBeVisible();
     await birth
       .getByRole("radio", {
-        name: f.ar ? "استخدام تاريخ الميلاد" : "Use date of birth",
+        name: f.ar ? "استخدام تاريخ الميلاد" : "Use Date of Birth",
         exact: true,
       })
       .check();
@@ -353,7 +353,7 @@ for (const [lang, width] of [
     await expect(contacts).toHaveAttribute("open", "");
     await contacts
       .getByRole("button", {
-        name: f.ar ? "حذف جهة اتصال 1" : "Remove contact person 1",
+        name: f.ar ? "حذف جهة اتصال 1" : "Remove Contact Person 1",
         exact: true,
       })
       .click();
@@ -361,7 +361,7 @@ for (const [lang, width] of [
     const summary = (await contacts.locator(":scope > summary").boundingBox())!,
       add = (await contacts
         .getByRole("button", {
-          name: f.ar ? "إضافة جهة اتصال" : "Add contact person",
+          name: f.ar ? "إضافة جهة اتصال" : "Add Contact Person",
           exact: true,
         })
         .boundingBox())!;
@@ -372,7 +372,7 @@ for (const [lang, width] of [
     await expect(save).toBeVisible();
     await expect(
       dialog.getByRole("button", {
-        name: f.ar ? "حفظ المريض" : "Save patient",
+        name: f.ar ? "حفظ المريض" : "Save Patient",
         exact: true,
       }),
     ).toHaveCount(0);

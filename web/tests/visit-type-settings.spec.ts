@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
+import { expectSelectionPromptCentered } from "./helpers/administration-layout";
 
 test.use({ serviceWorkers: "block" });
 
@@ -12,6 +13,8 @@ async function fixture(
     closedItem?: boolean;
     failure?: number;
     empty?: boolean;
+    select?: boolean;
+    extraTypes?: number;
   } = {},
 ) {
   const lang = options.lang || "en";
@@ -75,6 +78,16 @@ async function fixture(
       ],
     },
   };
+  schedule.visitTypes.push(
+    ...Array.from({ length: options.extraTypes ?? 0 }, (_, index) => ({
+      id: `type-${index}`,
+      nameAr: `زيارة ${index}`,
+      nameEn: `Visit ${index}`,
+      durationMinutes: 15,
+      priceMinor: 20000,
+      enabled: true,
+    })),
+  );
   const settings = { schedule, _versions: { schedule: 7 } };
   const writes: any[] = [];
   let failure = options.failure || 0;
@@ -162,6 +175,8 @@ async function fixture(
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/visit-types");
+  if (!options.empty && options.select !== false)
+    await page.locator(".visit-type-select").first().click();
   return {
     settings,
     writes,
@@ -180,6 +195,97 @@ async function fixture(
 }
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} the visit-type list uses compact pages and keeps the details heading fixed`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 900 });
+    await fixture(page, { lang, select: false, extraTypes: 20 });
+    const sidebar = page.locator(".visit-type-sidebar");
+    const details = page.locator(".visit-type-details");
+    const header = details.locator(".card-title");
+    const prompt = details.getByRole("status");
+    const promptHeading = prompt.getByRole("heading", {
+      name: ar ? "اختر نوع زيارة" : "Select a Visit Type",
+    });
+    await expect(promptHeading).toBeVisible();
+    await expectSelectionPromptCentered(prompt);
+    await expect(promptHeading).toHaveCSS("font-weight", "700");
+    await expect(prompt.locator("p")).toHaveCSS("font-weight", "400");
+    await expect(prompt).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await prompt.locator("svg").innerHTML()).toBe(
+      await page
+        .locator(".administration-app-title .page-heading-icon svg")
+        .innerHTML(),
+    );
+    await expect(sidebar).toHaveCSS("padding", "8px");
+    const add = sidebar.getByRole("button", {
+      name: ar ? "إضافة نوع زيارة" : "Add Visit Type",
+      exact: true,
+    });
+    const tableRegion = sidebar.getByRole("region", {
+      name: ar ? "أنواع الزيارات" : "Visit Types",
+      exact: true,
+    });
+    await expect(add).toBeVisible();
+    const addBounds = (await add.boundingBox())!;
+    const tableBounds = (await tableRegion.boundingBox())!;
+    expect(addBounds.y + addBounds.height).toBeLessThanOrEqual(tableBounds.y);
+    expect(addBounds.x).toBeCloseTo(tableBounds.x);
+    expect(addBounds.width).toBeCloseTo(tableBounds.width);
+    const rows = sidebar.locator("tbody tr");
+    const next = sidebar.getByRole("button", {
+      name: ar ? "الصفحة التالية" : "Next Page",
+    });
+    const previous = sidebar.getByRole("button", {
+      name: ar ? "الصفحة السابقة" : "Previous Page",
+    });
+    await expect(rows).toHaveCount(10);
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect(rows).toHaveCount(10);
+    const type = sidebar.getByRole("button", {
+      name: ar ? "زيارة 7" : "Visit 7",
+      exact: true,
+    });
+    const headerPosition = () =>
+      header.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return [
+          bounds.left + scrollX,
+          bounds.top + scrollY,
+          bounds.width,
+          bounds.height,
+        ];
+      });
+    const before = await headerPosition();
+    await type.click();
+    expect(await headerPosition()).toEqual(before);
+    await expect(type).toHaveAttribute("aria-pressed", "true");
+    await expect(prompt).toHaveCount(0);
+    await next.click();
+    await expect(rows).toHaveCount(3);
+    await expect(next).toBeDisabled();
+    await previous.click();
+    await expect(type).toHaveAttribute("aria-pressed", "true");
+    await sidebar.getByRole("searchbox").fill("Visit 1");
+    await expect(rows).toHaveCount(10);
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect(rows).toHaveCount(1);
+    await sidebar.getByRole("combobox").selectOption("disabled");
+    await expect(rows).toHaveCount(0);
+    await expect(next).toHaveCount(0);
+    await expect(
+      details.getByRole("button", { name: ar ? "تعديل" : "Edit" }),
+    ).toBeEnabled();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+
   test(`${lang} visit types search and independent saves preserve prices and linked settings`, async ({
     page,
   }) => {
@@ -190,7 +296,7 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, { lang });
     const initial = structuredClone(f.settings.schedule);
     const search = page.getByRole("searchbox", {
-      name: lang === "ar" ? "البحث في أنواع الزيارات" : "Search visit types",
+      name: lang === "ar" ? "البحث في أنواع الزيارات" : "Search Visit Types",
     });
     await search.fill("Review");
     await expect(page.locator(".visit-type-select")).toHaveCount(1);
@@ -203,7 +309,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     expect(f.writes).toHaveLength(0);
     await page
-      .getByLabel(lang === "ar" ? "أجر الزيارة (بالجنيه)" : "Visit fee (EGP)", {
+      .getByLabel(lang === "ar" ? "أجر الزيارة (بالجنيه)" : "Visit Fee (EGP)", {
         exact: true,
       })
       .fill("80.55");
@@ -225,7 +331,7 @@ for (const lang of ["ar", "en"] as const) {
       page.getByLabel(
         lang === "ar"
           ? "أجر الزيارة العاجلة (بالجنيه)"
-          : "Urgent visit fee (EGP)",
+          : "Urgent Visit Fee (EGP)",
         { exact: true },
       ),
     ).toHaveValue("0.00");
@@ -255,20 +361,20 @@ test("creating and cancelling visit types keep existing types and capacity setti
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toBeDisabled();
   await page
-    .getByRole("button", { name: "Add visit type", exact: true })
+    .getByRole("button", { name: "Add Visit Type", exact: true })
     .click();
   await page
-    .getByLabel("Visit type name in Arabic", { exact: true })
+    .getByLabel("Visit Type Name in Arabic", { exact: true })
     .fill("تطعيم");
   await page
-    .getByLabel("Visit type name in English", { exact: true })
+    .getByLabel("Visit Type Name in English", { exact: true })
     .fill("Vaccination");
   await page
-    .getByLabel("Normal and urgent visit duration (minutes)", { exact: true })
+    .getByLabel("Normal and Urgent Visit Duration (Minutes)", { exact: true })
     .fill("20");
-  await page.getByLabel("Visit fee (EGP)", { exact: true }).fill("0");
+  await page.getByLabel("Visit Fee (EGP)", { exact: true }).fill("0");
   await page
-    .getByLabel("Urgent visit fee (EGP)", { exact: true })
+    .getByLabel("Urgent Visit Fee (EGP)", { exact: true })
     .fill("25.50");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -283,14 +389,14 @@ test("creating and cancelling visit types keep existing types and capacity setti
   expect(f.writes[0].value.dailyLimits).toEqual(initial.dailyLimits);
   expect(f.writes[0].value.portalLimits).toEqual(initial.portalLimits);
   await page
-    .getByRole("button", { name: "Add visit type", exact: true })
+    .getByRole("button", { name: "Add Visit Type", exact: true })
     .click();
   await page
-    .getByLabel("Visit type name in English", { exact: true })
+    .getByLabel("Visit Type Name in English", { exact: true })
     .fill("Discarded");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
-    page.getByLabel("Visit type name in English", { exact: true }),
+    page.getByLabel("Visit Type Name in English", { exact: true }),
   ).toHaveValue("Vaccination");
   expect(f.writes).toHaveLength(1);
 });
@@ -300,16 +406,16 @@ test("cancelling an edit restores activation, follow-up and fees without a write
 }) => {
   const f = await fixture(page);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Visit fee (EGP)", { exact: true }).fill("999");
+  await page.getByLabel("Visit Fee (EGP)", { exact: true }).fill("999");
   await page.getByRole("checkbox", { name: "Enabled", exact: true }).uncheck();
   await page
     .getByRole("checkbox", {
-      name: "Available for doctor follow-up",
+      name: "Available for Doctor Follow-Up",
       exact: true,
     })
     .check();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByLabel("Visit fee (EGP)", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Visit Fee (EGP)", { exact: true })).toHaveValue(
     "200.00",
   );
   await expect(
@@ -317,7 +423,7 @@ test("cancelling an edit restores activation, follow-up and fees without a write
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", {
-      name: "Available for doctor follow-up",
+      name: "Available for Doctor Follow-Up",
       exact: true,
     }),
   ).not.toBeChecked();
@@ -365,7 +471,7 @@ for (const failure of [503])
   }) => {
     const f = await fixture(page, { failure });
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    const price = page.getByLabel("Visit fee (EGP)", { exact: true });
+    const price = page.getByLabel("Visit Fee (EGP)", { exact: true });
     await price.fill("321.25");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(1);
@@ -382,13 +488,13 @@ test("a 409 reloads the latest schedule while keeping the draft until explicitly
 }) => {
   const f = await fixture(page, { failure: 409 });
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const price = page.getByLabel("Visit fee (EGP)", { exact: true });
+  const price = page.getByLabel("Visit Fee (EGP)", { exact: true });
   await price.fill("333.33");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   await expect(
     page.getByRole("button", {
-      name: "Load latest and discard edit",
+      name: "Load Latest and Discard Edits",
       exact: true,
     }),
   ).toBeVisible();
@@ -397,7 +503,7 @@ test("a 409 reloads the latest schedule while keeping the draft until explicitly
   ).toBeDisabled();
   await expect(price).toHaveValue("333.33");
   await page
-    .getByRole("button", { name: "Load latest and discard edit", exact: true })
+    .getByRole("button", { name: "Load Latest and Discard Edits", exact: true })
     .click();
   await expect(price).toHaveValue("222.22");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -418,7 +524,7 @@ for (const options of [{ level: 1 }, { closedItem: true }])
       page.getByRole("button", { name: "Edit", exact: true }),
     ).toBeDisabled();
     await expect(
-      page.getByLabel("Visit fee (EGP)", { exact: true }),
+      page.getByLabel("Visit Fee (EGP)", { exact: true }),
     ).toBeDisabled();
     expect(f.writes).toEqual([]);
   });
@@ -428,7 +534,7 @@ test("a newer schedule does not discard the active draft or allow a stale overwr
 }) => {
   const f = await fixture(page);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const price = page.getByLabel("Visit fee (EGP)", { exact: true });
+  const price = page.getByLabel("Visit Fee (EGP)", { exact: true });
   await price.fill("333.33");
   f.settings.schedule.visitTypes[0].priceMinor = 44444;
   f.settings._versions.schedule++;
@@ -439,7 +545,7 @@ test("a newer schedule does not discard the active draft or allow a stale overwr
   ).toBeDisabled();
   await expect(price).toHaveValue("333.33");
   await page
-    .getByRole("button", { name: "Load latest and discard edit", exact: true })
+    .getByRole("button", { name: "Load Latest and Discard Edits", exact: true })
     .click();
   await expect(price).toHaveValue("444.44");
   await expect(price).toBeDisabled();
@@ -451,7 +557,7 @@ test("a failed settings refresh preserves an active draft through retry", async 
 }) => {
   const f = await fixture(page);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const price = page.getByLabel("Visit fee (EGP)", { exact: true });
+  const price = page.getByLabel("Visit Fee (EGP)", { exact: true });
   await price.fill("333.33");
   await expect.poll(f.connected).toBe(true);
   f.failReads();
@@ -475,19 +581,29 @@ test("a failed settings refresh preserves an active draft through retry", async 
   expect(f.writes[0].value.visitTypes[0].priceMinor).toBe(33333);
 });
 
-test("offline state blocks saving without losing the visit-type draft", async ({
+test("an unreachable clinic server blocks saving without losing the visit-type draft", async ({
   page,
 }) => {
+  await page.clock.install();
   const f = await fixture(page);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const price = page.getByLabel("Visit fee (EGP)", { exact: true });
+  const price = page.getByLabel("Visit Fee (EGP)", { exact: true });
   await price.fill("123.45");
   await page.context().setOffline(true);
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+  await page.route("**/api/v1/setup", (route) =>
+    route.abort("internetdisconnected"),
+  );
+  await page.clock.fastForward(15_001);
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   expect(f.writes).toEqual([]);
+  await page.unroute("**/api/v1/setup");
   await page.context().setOffline(false);
+  await page.clock.fastForward(15_001);
   await expect(price).toHaveValue("123.45");
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
@@ -500,13 +616,13 @@ test("the empty visit-type catalog offers creation without inventing duration or
   const f = await fixture(page, { empty: true });
   await expect(page.locator(".visit-type-select")).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Add visit type", exact: true })
+    .getByRole("button", { name: "Add Visit Type", exact: true })
     .click();
-  await expect(page.getByLabel("Visit fee (EGP)", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Visit Fee (EGP)", { exact: true })).toHaveValue(
     "",
   );
   await expect(
-    page.getByLabel("Normal and urgent visit duration (minutes)", {
+    page.getByLabel("Normal and Urgent Visit Duration (Minutes)", {
       exact: true,
     }),
   ).toHaveValue("");

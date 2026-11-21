@@ -913,27 +913,6 @@
 }
 
 #reception-registration-dialog.registration-design
-  .registration-booking-notice {
-  --system-message-padding: 12px 16px;
-  height: auto;
-  min-height: 0;
-  margin-block: 16px 0;
-  align-self: start;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-booking-notice
-  > h3 {
-  margin: 0 0 4px;
-}
-
-#reception-registration-dialog.registration-design
-  .registration-booking-notice
-  > p {
-  margin: 0;
-}
-
-#reception-registration-dialog.registration-design
   > .reception-dialog-footer
   > .patient-duplicate-notice {
   flex: 0 0 100%;

@@ -403,7 +403,7 @@ async function listFixture(
 
 async function arrangement(page: Page, value: "split" | "stacked", ar = true) {
   const group = page.getByRole("group", {
-    name: ar ? "ترتيب القائمتين" : "List arrangement",
+    name: ar ? "ترتيب القائمتين" : "List Arrangement",
     exact: true,
   });
   if (!(await group.isVisible()))
@@ -447,7 +447,7 @@ for (const lang of ["ar", "en"] as const) {
         const panel = page.locator(selector);
         const scroller = panel.locator(".reception-table-scroll");
         const controls = panel.getByRole("group", {
-          name: fixture.ar ? "تمرير أعمدة الجدول" : "Scroll table columns",
+          name: fixture.ar ? "تمرير أعمدة الجدول" : "Scroll Table Columns",
           exact: true,
         });
         await expect(controls).toBeVisible();
@@ -467,13 +467,13 @@ for (const lang of ["ar", "en"] as const) {
         const forward = controls.getByRole("button", {
           name: fixture.ar
             ? "عرض الأعمدة جهة اليسار"
-            : "Show columns to the right",
+            : "Show Columns to the Right",
           exact: true,
         });
         const back = controls.getByRole("button", {
           name: fixture.ar
             ? "عرض الأعمدة جهة اليمين"
-            : "Show columns to the left",
+            : "Show Columns to the Left",
           exact: true,
         });
         await expect(forward).toHaveAttribute(
@@ -579,12 +579,12 @@ for (const lang of ["ar", "en"] as const) {
     await page.setViewportSize({ width: 1027, height: 1000 });
     for (const [collapse, shown, layout] of [
       [
-        fixture.ar ? "طي المواعيد" : "Collapse appointments",
+        fixture.ar ? "طي المواعيد" : "Collapse Appointments",
         ".reception-queue-panel",
         "queue",
       ],
       [
-        fixture.ar ? "طي الدور" : "Collapse queue",
+        fixture.ar ? "طي الدور" : "Collapse Queue",
         ".reception-booking-panel",
         "appointments",
       ],
@@ -832,10 +832,10 @@ for (const lang of ["ar", "en"] as const)
             label = linked
               ? f.ar
                 ? "وقت الحضور"
-                : "Arrival time"
+                : "Arrival Time"
               : f.ar
                 ? "وقت التسجيل"
-                : "Registration time";
+                : "Registration Time";
           if (item.registrationOrigin) {
             await expect(badge).toHaveCount(1);
             await expect(badge).not.toContainText(label);
@@ -1168,7 +1168,7 @@ async function readablePatientRow(row: Locator) {
     expect(data.compactViewport.right).toBeLessThanOrEqual(2);
     for (const pill of data.compactViewport.paymentMethods) {
       expect(pill.text).toMatch(
-        /^(غير مدفوع|Unpaid|كاش|Cash|انستاباى|InstaPay|محفظة الكترونية|Electronic wallet)$/,
+        /^(غير مدفوع|Unpaid|كاش|Cash|انستاباى|InstaPay|محفظة الكترونية|Electronic Wallet)$/,
       );
       expect(
         pill.left,
@@ -1213,11 +1213,11 @@ for (const lang of ["ar", "en"] as const)
         strip = row.locator(".reception-badge-strip"),
         source = strip.locator(".reception-record-source"),
         next = strip.getByRole("button", {
-          name: f.ar ? "إظهار الشارات جهة اليسار" : "Show badges to the right",
+          name: f.ar ? "إظهار الشارات جهة اليسار" : "Show Badges to the Right",
           exact: true,
         }),
         previous = strip.getByRole("button", {
-          name: f.ar ? "إظهار الشارات جهة اليمين" : "Show badges to the left",
+          name: f.ar ? "إظهار الشارات جهة اليمين" : "Show Badges to the Left",
           exact: true,
         });
       await expect(strip).toHaveCount(1);
@@ -1310,7 +1310,7 @@ for (const lang of ["ar", "en"] as const)
           f.ar ? "غير محدد" : "Unspecified",
         );
         await expect(second.locator(".reception-patient-phone")).toHaveText(
-          f.ar ? "غير مسجل" : "Not recorded",
+          f.ar ? "غير مسجل" : "Not Recorded",
         );
       }
       await expect(source).toBeVisible();
@@ -1380,11 +1380,11 @@ for (const lang of ["ar", "en"] as const) {
       await page.setViewportSize({ width, height: 1080 });
       await expect(queue.locator('[data-column="status"]')).toHaveCount(0);
       const headers = {
-        identity: f.ar ? "رقم الملف" : "File number",
+        identity: f.ar ? "رقم الملف" : "File Number",
         age: f.ar ? "العمر" : "Age",
         gender: f.ar ? "النوع" : "Gender",
-        phone: f.ar ? "رقم الهاتف" : "Phone number",
-        roomEntry: f.ar ? "وقت دخول الغرفة" : "Room entry time",
+        phone: f.ar ? "رقم الهاتف" : "Phone Number",
+        roomEntry: f.ar ? "وقت دخول الغرفة" : "Room Entry Time",
       };
       expect(
         await queue
@@ -1449,7 +1449,7 @@ for (const lang of ["ar", "en"] as const) {
       ).toHaveText(f.ar ? "غير محدد" : "Unspecified");
       await expect(
         rows.nth(1).locator('td[data-column="phone"] .reception-fact > span'),
-      ).toHaveText(f.ar ? "غير مسجل" : "Not recorded");
+      ).toHaveText(f.ar ? "غير مسجل" : "Not Recorded");
       await expect(rows.nth(1).locator('td[data-column="age"]')).toContainText(
         "≈",
       );
@@ -1907,17 +1907,17 @@ for (const lang of ["ar", "en"] as const)
                 : "Unpaid"
               : f.ar
                 ? "محفظة الكترونية"
-                : "Electronic wallet",
+                : "Electronic Wallet",
           );
           const strip = row.locator(".reception-badge-strip");
           const next = strip.getByRole("button", {
             name: f.ar
               ? "إظهار الشارات جهة اليسار"
-              : "Show badges to the right",
+              : "Show Badges to the Right",
             exact: true,
           });
           const previous = strip.getByRole("button", {
-            name: f.ar ? "إظهار الشارات جهة اليمين" : "Show badges to the left",
+            name: f.ar ? "إظهار الشارات جهة اليمين" : "Show Badges to the Left",
             exact: true,
           });
           for (const selector of [
@@ -1945,7 +1945,7 @@ for (const lang of ["ar", "en"] as const)
           const bookingTime = row.locator(".reception-booking-time-badge");
           await expect(bookingTime).toHaveCount(1);
           await expect(bookingTime).not.toContainText(
-            f.ar ? "وقت الحجز" : "Booking time",
+            f.ar ? "وقت الحجز" : "Booking Time",
           );
           await expect(bookingTime).toHaveText(new RegExp(`09:${35 + index}`));
           await expect(bookingTime.locator("time")).toHaveAttribute(
@@ -2136,7 +2136,7 @@ for (const lang of ["ar", "en"] as const)
               const next = strip.getByRole("button", {
                 name: f.ar
                   ? "إظهار الشارات جهة اليسار"
-                  : "Show badges to the right",
+                  : "Show Badges to the Right",
                 exact: true,
               });
               for (
@@ -2205,9 +2205,9 @@ test("arrangement persists with its version and Both lists restores the remember
     "data-layout",
     "stacked",
   );
-  for (const name of ["Queue only", "Bookings only"]) {
+  for (const name of ["Queue Only", "Bookings Only"]) {
     await page.getByRole("button", { name, exact: true }).click();
-    await page.getByRole("button", { name: "Both lists", exact: true }).click();
+    await page.getByRole("button", { name: "Both Lists", exact: true }).click();
     await expect(page.locator(".reception-desk")).toHaveAttribute(
       "data-layout",
       "stacked",
@@ -2264,7 +2264,7 @@ test("stacked panels keep collapse and filter states independent", async ({
   await openReceptionFilters(page, "queue");
   await page
     .locator(".reception-queue-panel")
-    .getByRole("combobox", { name: "Visit priority", exact: true })
+    .getByRole("combobox", { name: "Visit Priority", exact: true })
     .selectOption("urgent");
   const bookings = page.locator(".reception-booking-panel"),
     queue = page.locator(".reception-queue-panel");
@@ -2272,23 +2272,23 @@ test("stacked panels keep collapse and filter states independent", async ({
     bookings.getByRole("button", { name: "Filters", exact: true }),
   ).toHaveAttribute("aria-expanded", "false");
   await queue
-    .getByRole("button", { name: "Collapse queue", exact: true })
+    .getByRole("button", { name: "Collapse Queue", exact: true })
     .click();
   await expect(queue).toBeHidden();
   await expect(bookings).toBeVisible();
   await openReceptionFilters(page, "appointments");
   await bookings
-    .getByRole("combobox", { name: "Booking source", exact: true })
+    .getByRole("combobox", { name: "Booking Source", exact: true })
     .selectOption("phone");
-  await page.getByRole("button", { name: "Both lists", exact: true }).click();
+  await page.getByRole("button", { name: "Both Lists", exact: true }).click();
   await expect(
     queue.getByRole("combobox", {
-      name: "Visit priority",
+      name: "Visit Priority",
       exact: true,
     }),
   ).toHaveValue("urgent");
   await expect(
-    bookings.getByRole("combobox", { name: "Booking source", exact: true }),
+    bookings.getByRole("combobox", { name: "Booking Source", exact: true }),
   ).toHaveValue("phone");
   await expect
     .poll(() =>
@@ -2320,7 +2320,7 @@ for (const lang of ["ar", "en"] as const)
     const f = await listFixture(page, { lang }),
       labels = f.ar
         ? ["منتظر", "بالغرفة", "تم الكشف", "ملغى"]
-        : ["Waiting", "In room", "Consulted", "Cancelled"];
+        : ["Waiting", "In Room", "Consulted", "Cancelled"];
     await page.route("**/api/v1/staff/reception/day?**", (route) =>
       route.fulfill({
         json: {
@@ -2345,7 +2345,7 @@ for (const lang of ["ar", "en"] as const)
     const queue = page.locator(".reception-queue-panel"),
       header = queue.locator(":scope > header"),
       counts = header.getByRole("group", {
-        name: f.ar ? "حالة الانتظار" : "Queue counts",
+        name: f.ar ? "حالة الانتظار" : "Queue Counts",
         exact: true,
       }),
       badges = counts.getByRole("button");
@@ -2541,11 +2541,11 @@ test("compact actions menu is keyboard accessible without issuing a visit comman
     row = page.locator(".reception-queue-panel tbody tr").first(),
     menu = row.locator(".reception-action-menu"),
     summary = menu.locator(":scope > summary");
-  await expect(summary).toHaveAccessibleName("More actions");
+  await expect(summary).toHaveAccessibleName("More Actions");
   await summary.focus();
   await summary.press("Enter");
   const items = page.locator(".reception-action-menu-items"),
-    edit = items.getByRole("button", { name: "Edit visit", exact: true });
+    edit = items.getByRole("button", { name: "Edit Visit", exact: true });
   await expect(edit).toBeVisible();
   await expect(items.getByRole("button").first()).toBeFocused();
   for (
@@ -2582,11 +2582,11 @@ test("booking entry leaves attendance unchanged until its anchored attendance co
   ).toHaveLength(0);
   await page.getByRole("dialog").press("Escape");
   await row
-    .getByRole("button", { name: "Record attendance", exact: true })
+    .getByRole("button", { name: "Record Attendance", exact: true })
     .click();
   await page
-    .getByRole("dialog", { name: "Confirm attendance", exact: true })
-    .getByRole("button", { name: "Confirm attendance", exact: true })
+    .getByRole("dialog", { name: "Confirm Attendance", exact: true })
+    .getByRole("button", { name: "Confirm Attendance", exact: true })
     .click();
   await expect
     .poll(

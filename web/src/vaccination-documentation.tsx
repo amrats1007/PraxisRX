@@ -6,6 +6,10 @@ import { CommandForm, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
 import { ExaminationInput, examinationLabel } from "./examination-fields";
 import {
+  activeExaminationFields,
+  visibleExaminationFields,
+} from "./examination-values";
+import {
   vaccinationAgeLabel,
   vaccinationFieldKey,
   vaccinationKind,
@@ -71,7 +75,7 @@ export function ConfiguredVaccination({
               aria-label={
                 ar
                   ? "التطعيمات المسجلة لهذه الزيارة"
-                  : "Vaccinations recorded for this visit"
+                  : "Vaccinations Recorded for This Visit"
               }
             >
               {currentRows.map((r) => {
@@ -85,7 +89,7 @@ export function ConfiguredVaccination({
                   >
                     {body.vaccineName ||
                       body.answers?.vaccineName ||
-                      (ar ? "تطعيم مسجل" : "Recorded vaccination")}{" "}
+                      (ar ? "تطعيم مسجل" : "Recorded Vaccination")}{" "}
                     ·{" "}
                     {body.administeredDate ||
                       body.targetDate ||
@@ -101,8 +105,8 @@ export function ConfiguredVaccination({
                     ? "تسجيل تطعيم آخر"
                     : "إضافة تطعيم قادم"
                   : mode === "history"
-                    ? "Record another vaccination"
-                    : "Add next vaccination"}
+                    ? "Record Another Vaccination"
+                    : "Add Next Vaccination"}
               </button>
             </div>
           )}
@@ -146,10 +150,10 @@ function VaccinationEditor({
   const configured = Array.isArray(body.fields);
   const fields: Row[] = configured
     ? body.fields
-    : (
+    : activeExaminationFields(
         catalog.value?.[vaccinationFieldKey(mode)] ??
-        defaultVaccinationFields(mode)
-      ).filter((f: Row) => f.enabled);
+          defaultVaccinationFields(mode),
+      );
   const prior = drafts.current[draftKey]?.fields;
   const [answers, setAnswers] = useState<Row>(
     () =>
@@ -196,7 +200,7 @@ function VaccinationEditor({
       }}
       onSubmit={async (v) => {
         const clean: Row = {};
-        for (const field of fields) {
+        for (const field of visibleExaminationFields(fields, answers)) {
           let value = answers[field.id];
           const empty =
             value === undefined ||
@@ -337,13 +341,13 @@ export function VaccinationFields({
             <span>
               {ar
                 ? "اختر من جدول التطعيمات"
-                : "Choose from vaccination schedule"}
+                : "Choose from Vaccination Schedule"}
             </span>
             <select
               aria-label={
                 ar
                   ? "اختر من جدول التطعيمات"
-                  : "Choose from vaccination schedule"
+                  : "Choose from Vaccination Schedule"
               }
               value={scheduleDoseId}
               disabled={body.scheduleConfirmation === true}
@@ -376,14 +380,14 @@ export function VaccinationFields({
               {mode === "recommendation" && !birthDate
                 ? ar
                   ? " أدخل التاريخ يدويًا لعدم توفر تاريخ الميلاد."
-                  : " Enter the date manually because the birth date is unavailable."
+                  : " Enter the date manually because the date of birth is unavailable."
                 : ""}
             </p>
           )}
         </div>
       )}
       <div className="wide examination-fields-grid">
-        {fields.map((field) => (
+        {visibleExaminationFields(fields, answers).map((field) => (
           <ExaminationInput
             key={field.id}
             field={field}

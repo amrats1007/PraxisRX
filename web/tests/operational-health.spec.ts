@@ -50,7 +50,7 @@ for (const lang of ["ar", "en"] as const) {
     const action = page.getByRole("button", {
       name: ar
         ? "أتولى متابعة هذه الحالة"
-        : "Take responsibility for follow-up",
+        : "Take Responsibility for Follow-Up",
       exact: true,
     });
     await action.click();

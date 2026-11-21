@@ -1,112 +1,35 @@
-import { test, expect, type Page } from "@playwright/test";
-import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
-import { openApplicationStates } from "./helpers/application-access-fixture";
+import { test, expect } from "@playwright/test";
+import { examinationSettingsFixture } from "./helpers/examination-settings-fixture";
 
 test.use({ serviceWorkers: "block" });
-async function fixture(page: Page, lang: string) {
-  await serveRegistrationBuild(page);
-  const permissions = ["settings.manage", "settings.create", "settings.delete"];
-  await page.addInitScript(
-    (value) => localStorage.setItem("praxisrx-language", value),
-    lang,
-  );
-  const writes: any[] = [];
-  const settings: any = {
-    clinicalMasterData: {
-      diagnoses: [
-        {
-          id: "d1",
-          nameAr: "تشخيص اختبار",
-          nameEn: "Test diagnosis",
-          enabled: true,
-        },
-      ],
-      examinationFields: [
-        {
-          id: "general",
-          nameAr: "الحالة العامة",
-          nameEn: "General condition",
-          type: "text",
-          enabled: true,
-          required: false,
-        },
-      ],
-    },
-    _versions: { clinicalMasterData: 2 },
-  };
-  await page.route("**/api/v1/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    let data: any = [];
-    if (path.endsWith("/data-access"))
-      data = { closed: false, version: 0, canClose: false, canOpen: false };
-    else if (path.endsWith("/application-access"))
-      data = openApplicationStates(permissions);
-    else if (path.endsWith("/setup"))
-      data = { required: false, development: true };
-    else if (path.endsWith("/public/clinic"))
-      data = {
-        clinic: { nameAr: "عيادة اختبار", nameEn: "Test clinic" },
-        policies: [],
-      };
-    else if (path.endsWith("/auth/me"))
-      data = {
-        actor: {
-          id: "admin",
-          name: "Test admin",
-          portal: "staff",
-          workspaceRole: "admin",
-          permissions,
-          mustChangePassword: false,
-        },
-        csrf: "test",
-      };
-    else if (path.endsWith("/staff/settings")) data = settings;
-    else if (
-      path.endsWith("/staff/settings/clinicalMasterData") &&
-      route.request().method() === "PUT"
-    ) {
-      const body = route.request().postDataJSON();
-      writes.push(body);
-      settings.clinicalMasterData = body.value;
-      settings._versions.clinicalMasterData++;
-      data = {
-        value: body.value,
-        version: settings._versions.clinicalMasterData,
-      };
-    }
-    return route.fulfill({ json: { data } });
-  });
-  await page.goto("/staff/admin/examination");
-  return { writes, settings };
-}
 for (const lang of ["ar", "en"]) {
   test(`${lang} examination settings configure fixed radio choices and preserve other catalogs`, async ({
     page,
   }) => {
     const ar = lang === "ar",
-      f = await fixture(page, lang),
+      f = await examinationSettingsFixture(page, lang),
       card = page.locator(".examination-settings"),
       editor = card.locator(".examination-definition");
     await expect(
-      editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic field label"),
+      editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic Field Label"),
     ).toBeDisabled();
     await card
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await card
       .getByRole("button", {
-        name: ar ? "إضافة بند" : "Add field",
+        name: ar ? "إضافة بند" : "Add Field",
         exact: true,
       })
       .click();
     await editor
-      .getByLabel(ar ? "اسم البند بالعربية" : "Arabic field label")
+      .getByLabel(ar ? "اسم البند بالعربية" : "Arabic Field Label")
       .fill("فحص الصدر");
     await editor
-      .getByLabel(ar ? "اسم البند بالإنجليزية" : "English field label")
+      .getByLabel(ar ? "اسم البند بالإنجليزية" : "English Field Label")
       .fill("Chest examination");
     await editor
-      .getByLabel(ar ? "نوع الإدخال" : "Input type")
+      .getByLabel(ar ? "نوع الإدخال" : "Input Type")
       .selectOption("radio");
     await editor
       .getByRole("checkbox", { name: ar ? "مطلوب" : "Required", exact: true })
@@ -114,21 +37,21 @@ for (const lang of ["ar", "en"]) {
     for (let i = 1; i <= 2; i++) {
       await editor
         .getByRole("button", {
-          name: ar ? "إضافة اختيار" : "Add choice",
+          name: ar ? "إضافة اختيار" : "Add Choice",
           exact: true,
         })
         .click();
       await editor
-        .getByLabel((ar ? "الاختيار بالعربية " : "Arabic choice ") + i)
+        .getByLabel((ar ? "الاختيار بالعربية " : "Arabic Choice ") + i)
         .fill("اختيار " + i);
       await editor
-        .getByLabel((ar ? "الاختيار بالإنجليزية " : "English choice ") + i)
+        .getByLabel((ar ? "الاختيار بالإنجليزية " : "English Choice ") + i)
         .fill("Choice " + i);
     }
     await card
       .locator(".examination-field-card")
       .filter({ hasText: ar ? "فحص الصدر" : "Chest examination" })
-      .getByRole("button", { name: /لأعلى|Move up/ })
+      .getByRole("button", { name: /لأعلى|Move Up/ })
       .click();
     await card
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -153,17 +76,17 @@ for (const lang of ["ar", "en"]) {
     });
     await page.reload();
     await expect(
-      editor.getByLabel(ar ? "نوع الإدخال" : "Input type"),
+      editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toHaveValue("radio");
     await expect(
-      editor.getByLabel(ar ? "نوع الإدخال" : "Input type"),
+      editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toBeDisabled();
   });
 }
 for (const width of [390, 768, 1440])
   test(`examination settings fit ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await fixture(page, "ar");
+    await examinationSettingsFixture(page, "ar");
     await expect(page.locator(".examination-settings")).toBeVisible();
     expect(
       await page.evaluate(

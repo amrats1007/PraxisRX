@@ -61,13 +61,13 @@ for (const lang of ["ar", "en"] as const) {
       {
         key: "chiefComplaint",
         nameAr: "الشكوى الرئيسية",
-        nameEn: "Chief complaint",
+        nameEn: "Chief Complaint",
         required: true,
       },
       {
         ...height,
         nameAr: "الطول / القامة",
-        nameEn: "Length / height",
+        nameEn: "Length / Height",
         required: false,
       },
       {
@@ -117,7 +117,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     await page
       .getByRole("button", {
-        name: ar ? "الشكوى والقياسات" : "Complaint and measurements",
+        name: ar ? "الشكوى والقياسات" : "Complaint and Measurements",
         exact: true,
       })
       .click();

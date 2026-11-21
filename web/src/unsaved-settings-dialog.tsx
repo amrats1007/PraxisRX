@@ -21,20 +21,20 @@ export function UnsavedSettingsDialog() {
   return (
     <Modal
       className="unsaved-settings-dialog"
-      title={ar ? "تعديلات غير محفوظة" : "Unsaved changes"}
+      title={ar ? "تعديلات غير محفوظة" : "Unsaved Changes"}
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={() => finish(false)}
       footer={
         <div className="form-actions">
           <button type="button" onClick={() => finish(false)}>
-            {ar ? "البقاء في الصفحة" : "Stay on page"}
+            {ar ? "البقاء في الصفحة" : "Stay on Page"}
           </button>
           <button
             type="button"
             data-action="delete"
             onClick={() => finish(true)}
           >
-            {ar ? "تجاهل التعديلات والمغادرة" : "Discard and leave"}
+            {ar ? "تجاهل التعديلات والمغادرة" : "Discard and Leave"}
           </button>
         </div>
       }

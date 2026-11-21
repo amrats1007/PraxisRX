@@ -78,7 +78,7 @@ export function SystemRolePermissions({
       {showCaption && (
         <span className="system-role-permissions-caption">
           <Layers3 size={17} aria-hidden="true" />
-          {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace"}
+          {ar ? "الصلاحيات حسب مساحة العمل" : "Permissions by Workspace"}
         </span>
       )}
       {note && <p className="system-role-permissions-note">{note}</p>}
@@ -89,7 +89,7 @@ export function SystemRolePermissions({
           onClick={() => changeExpansion(true)}
         >
           <ChevronsUpDown size={16} aria-hidden="true" />
-          {ar ? "توسيع الكل" : "Expand all"}
+          {ar ? "توسيع الكل" : "Expand All"}
         </button>
         <button
           type="button"
@@ -97,7 +97,7 @@ export function SystemRolePermissions({
           onClick={() => changeExpansion(false)}
         >
           <ChevronsDownUp size={16} aria-hidden="true" />
-          {ar ? "طي الكل" : "Collapse all"}
+          {ar ? "طي الكل" : "Collapse All"}
         </button>
       </div>
     </div>
@@ -151,10 +151,10 @@ export function SystemRolePermissions({
                     {workspace.applications.length
                       ? ar
                         ? "التطبيقات ومستويات الوصول"
-                        : "Applications and access levels"
+                        : "Applications and Access Levels"
                       : ar
                         ? "الخدمات المتاحة لهذا الدور"
-                        : "Features available to this role"}
+                        : "Features Available to This Role"}
                   </small>
                 </div>
                 <span className="system-role-workspace-count">
@@ -246,7 +246,7 @@ function PermissionRows({
   const ar = lang === "ar";
   const labels = ar
     ? ["الاطلاع فقط", "إدخال", "تعديل", "فتح", "حذف"]
-    : ["Read only", "Create", "Edit", "Reopen", "Delete"];
+    : ["Read Only", "Create", "Edit", "Reopen", "Delete"];
   return (
     <div className="system-role-permission-rows">
       {applications.map((app) => {
@@ -294,7 +294,7 @@ function PermissionRows({
               >
                 {!levels[app.id] && (
                   <option value="" disabled hidden>
-                    {ar ? "اختر الصلاحية" : "Choose permission"}
+                    {ar ? "اختر الصلاحية" : "Choose Permission"}
                   </option>
                 )}
                 {labels.map((label, index) => (

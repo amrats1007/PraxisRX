@@ -28,7 +28,7 @@ export function GrowthOverview({
     <div
       className="growth-overview"
       role="group"
-      aria-label={ar ? "القياسات المحفوظة" : "Saved measurements"}
+      aria-label={ar ? "القياسات المحفوظة" : "Saved Measurements"}
     >
       {growthOverview(visits, dob, visit).map((item) => {
         const measurement = growthMetrics[item.metric];
@@ -59,7 +59,7 @@ export function GrowthOverview({
                       {ar ? "العمر" : "Age"}:{" "}
                       {growthAgeText(item.current.age, lang)}
                       {item.metric === "height"
-                        ? ` · ${item.current.posture === "standing" ? (ar ? "واقف" : "Standing") : item.current.posture === "recumbent" ? (ar ? "مستلقي" : "Lying") : ar ? "الوضعية غير مسجلة" : "Posture not recorded"}`
+                        ? ` · ${item.current.posture === "standing" ? (ar ? "واقف" : "Standing") : item.current.posture === "recumbent" ? (ar ? "مستلقي" : "Recumbent") : ar ? "الوضعية غير مسجلة" : "Posture Not Recorded"}`
                         : ""}
                     </span>
                   </span>
@@ -69,14 +69,14 @@ export function GrowthOverview({
                   {item.unavailable
                     ? ar
                       ? "القياس المسجل غير قابل للعرض"
-                      : "Recorded measurement unavailable"
+                      : "Recorded Measurement Unavailable"
                     : visit
                       ? ar
                         ? "غير مسجل في هذه الزيارة"
-                        : "Not recorded for this visit"
+                        : "Not Recorded for This Visit"
                       : ar
                         ? "لا يوجد قياس محفوظ"
-                        : "No saved measurement"}
+                        : "No Saved Measurement"}
                 </span>
               )}
             </span>
@@ -84,7 +84,7 @@ export function GrowthOverview({
               (item.previous && item.difference !== null ? (
                 <span className="growth-overview-comparison">
                   <span>
-                    {ar ? "التغير عن القياس السابق" : "Change since previous"}
+                    {ar ? "التغير عن القياس السابق" : "Change Since Previous"}
                   </span>{" "}
                   <span>
                     <bdi dir="ltr">{signedValue.format(item.difference)}</bdi>{" "}
@@ -97,7 +97,7 @@ export function GrowthOverview({
                 <span className="growth-overview-empty-comparison">
                   {ar
                     ? "لا يوجد قياس سابق قابل للمقارنة"
-                    : "No earlier comparable measurement"}
+                    : "No Earlier Comparable Measurement"}
                 </span>
               ))}
           </button>

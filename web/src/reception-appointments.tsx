@@ -17,6 +17,7 @@ import { ReceptionEventTimeBadge } from "./reception-event-time";
 import { ReceptionPagination } from "./reception-pagination";
 import { useReceptionListReorder } from "./reception-list-reorder";
 import { displayLocale, westernDigits } from "./i18n";
+import { formatDateTime } from "./date-time";
 import { isPaidVisitChoice, visitPaymentLabel } from "./visit-payment-choice";
 import {
   UserCheck,
@@ -71,6 +72,53 @@ function showBookingStatus(row: Row) {
 }
 export type BookingCounts = { scheduled: number; cancelled: number };
 
+/**
+ * The booking list's reads. The desk owns them so they start with the waiting
+ * list instead of after the saved desk arrangement has loaded.
+ */
+export function useBookingListResources(
+  day: string,
+  source: ReceptionFilters,
+  enabled: boolean,
+) {
+  const filters: ReceptionFilters = {
+    ...source,
+    status: source.status === "cancelled" ? "cancelled" : "scheduled",
+  };
+  delete filters.fromTime;
+  delete filters.toTime;
+  const query = new URLSearchParams({
+    day,
+    limit: "50",
+    ...Object.fromEntries(
+      Object.entries(filters)
+        .filter(
+          ([key, value]) =>
+            value !== "" && !["preparation", "day"].includes(key),
+        )
+        .map(([key, value]) => [key, key === "source" ? value.trim() : value]),
+    ),
+  });
+  const list = useResource<Row[]>(
+    enabled ? "/staff/appointments?" + query : null,
+    "page",
+  );
+  const countsQuery = new URLSearchParams(query);
+  countsQuery.delete("status");
+  countsQuery.delete("sort");
+  countsQuery.set("countsOnly", "true");
+  const counts = useResource<BookingCounts>(
+    enabled ? "/staff/appointments?" + countsQuery : null,
+  );
+  return {
+    filters,
+    query,
+    list,
+    counts: counts.error ? null : counts.data,
+  };
+}
+export type BookingListResources = ReturnType<typeof useBookingListResources>;
+
 export function AppointmentsPanel({
   clinic,
   day,
@@ -78,11 +126,11 @@ export function AppointmentsPanel({
   attendanceAvailable,
   refreshWorkday,
   onSelect,
-  filters: externalFilters,
+  bookings,
   onFiltersChange,
   columns = ["name", "status", "slot", "visitType"],
   density = "comfortable",
-  onCountsChange,
+  paymentFilter = false,
   filtersOpen = false,
   filterId,
   presentation = "compact",
@@ -94,11 +142,11 @@ export function AppointmentsPanel({
   attendanceAvailable: boolean;
   refreshWorkday: () => void;
   onSelect: (appointment: Row) => void;
-  filters?: ReceptionFilters;
-  onFiltersChange?: (filters: ReceptionFilters) => void;
+  bookings: BookingListResources;
+  onFiltersChange: (filters: ReceptionFilters) => void;
   columns?: string[];
   density?: string;
-  onCountsChange?: (counts: BookingCounts | null) => void;
+  paymentFilter?: boolean;
   filtersOpen?: boolean;
   filterId?: string;
   presentation?: ReceptionPresentation;
@@ -166,51 +214,10 @@ export function AppointmentsPanel({
     }
     return false;
   };
-  const [localFilters, setLocalFilters] = useState<ReceptionFilters>({
-    status: "scheduled",
-    priority: "all",
-    visitType: "all",
-    sort: "queue",
-  });
-  const filters: ReceptionFilters = {
-    ...(externalFilters || localFilters),
-    status:
-      (externalFilters || localFilters).status === "cancelled"
-        ? "cancelled"
-        : "scheduled",
-  };
-  delete filters.fromTime;
-  delete filters.toTime;
+  const { filters, query, list: r } = bookings;
   const change = (key: string, value: string) =>
-    (onFiltersChange || setLocalFilters)({ ...filters, [key]: value });
-  const query = new URLSearchParams({
-    day,
-    limit: "50",
-    ...Object.fromEntries(
-      Object.entries(filters)
-        .filter(
-          ([key, value]) =>
-            value !== "" && !["payment", "preparation", "day"].includes(key),
-        )
-        .map(([key, value]) => [key, key === "source" ? value.trim() : value]),
-    ),
-  });
-  const r = useResource<Row[]>(
-    c.booking && !receptionAccessPending
-      ? "/staff/appointments?" + query
-      : null,
-    "page",
-  );
+    onFiltersChange({ ...filters, [key]: value });
   const fetching = resourceTransition.pending || r.fetching;
-  const countsQuery = new URLSearchParams(query);
-  countsQuery.delete("status");
-  countsQuery.delete("sort");
-  countsQuery.set("countsOnly", "true");
-  const counts = useResource<BookingCounts>(
-    c.booking && !receptionAccessPending && onCountsChange
-      ? "/staff/appointments?" + countsQuery
-      : null,
-  );
   const availableBookings = (r.data || []).filter(
     (row) =>
       row.status === "scheduled" &&
@@ -279,26 +286,23 @@ export function AppointmentsPanel({
   const reorderFor = (row: Row) =>
     hasBookingPosition(row) ? orderedReorder : timedReorder;
   useEffect(() => {
-    onCountsChange?.(counts.error ? null : counts.data);
-  }, [counts.data, counts.error, onCountsChange]);
-  useEffect(() => {
     setCancelling(null);
   }, [day, filters.status]);
   const labels: Record<string, [string, string]> = {
     name: ["المريض", "Patient"],
     status: ["الحالة", "Status"],
-    slot: ["دور الحجز / الموعد", "Booking position / time"],
-    arrival: ["وقت الحجز", "Booking time"],
-    visitType: ["نوع الزيارة", "Visit type"],
+    slot: ["دور الحجز / الموعد", "Booking Position / Time"],
+    arrival: ["وقت الحجز", "Booking Time"],
+    visitType: ["نوع الزيارة", "Visit Type"],
     source: ["المصدر", "Source"],
-    queueOrder: ["دور الحجز", "Booking position"],
-    bookingOrder: ["دور الحجز", "Booking position"],
-    identity: ["رقم الملف", "File number"],
+    queueOrder: ["دور الحجز", "Booking Position"],
+    bookingOrder: ["دور الحجز", "Booking Position"],
+    identity: ["رقم الملف", "File Number"],
     age: ["العمر", "Age"],
     gender: ["النوع", "Gender"],
-    phone: ["رقم الهاتف", "Phone number"],
-    payment: ["طريقة الدفع", "Payment method"],
-    cancellation: ["وقت إلغاء الزيارة", "Visit cancellation time"],
+    phone: ["رقم الهاتف", "Phone Number"],
+    payment: ["طريقة الدفع", "Payment Method"],
+    cancellation: ["وقت إلغاء الزيارة", "Visit Cancellation Time"],
   };
   // The cancelled filter gives the cancellation time its own column instead
   // of stacking it under the booking time.
@@ -359,19 +363,15 @@ export function AppointmentsPanel({
         }).format(new Date(value))
       : "—";
   const bookingTimeBadge = (row: Row) => {
-    const label = ar ? "وقت الحجز" : "Booking time";
+    const label = ar ? "وقت الحجز" : "Booking Time";
     const recorded =
       typeof row.createdAt === "string" &&
       Number.isFinite(Date.parse(row.createdAt));
     const fullTime = recorded
-      ? new Intl.DateTimeFormat(displayLocale(lang), {
-          dateStyle: "medium",
-          timeStyle: "short",
-          timeZone: "Africa/Cairo",
-        }).format(new Date(row.createdAt))
+      ? formatDateTime(new Date(row.createdAt), displayLocale(lang))
       : ar
         ? "غير مسجل"
-        : "Not recorded";
+        : "Not Recorded";
     return (
       <ReceptionFact
         className="reception-booking-time-badge"
@@ -393,7 +393,7 @@ export function AppointmentsPanel({
       <ReceptionFact
         className="reception-patient-reference"
         Icon={Folder}
-        title={ar ? "الملف" : "Patient number"}
+        title={ar ? "الملف" : "File Number"}
       >
         <bdi dir="ltr">{receptionPatientReference(row)}</bdi>
       </ReceptionFact>
@@ -443,7 +443,7 @@ export function AppointmentsPanel({
       ) : ar ? (
         "غير مسجل"
       ) : (
-        "Not recorded"
+        "Not Recorded"
       )}
     </ReceptionFact>
   );
@@ -460,7 +460,7 @@ export function AppointmentsPanel({
   const rank = (row: Row) => (
     <span
       className="reception-rank"
-      aria-label={ar ? "دور الحجز" : "Booking position"}
+      aria-label={ar ? "دور الحجز" : "Booking Position"}
       data-booking-order={
         hasBookingPosition(row) ? row.bookingOrder : undefined
       }
@@ -565,7 +565,7 @@ export function AppointmentsPanel({
               version={row.version}
               path="/staff/visits"
               label={<UserCheck size={18} aria-hidden="true" />}
-              submitLabel={ar ? "الحضور" : "Record attendance"}
+              submitLabel={ar ? "الحضور" : "Record Attendance"}
               submitClassName="reception-icon-action reception-attendance-action"
               newAttemptDisabled={
                 attendanceHolidayBlocked ||
@@ -588,12 +588,12 @@ export function AppointmentsPanel({
                 className: "reception-icon-action reception-attendance-action",
               }}
               confirmation={{
-                title: ar ? "تأكيد تسجيل الحضور" : "Confirm attendance",
+                title: ar ? "تأكيد تسجيل الحضور" : "Confirm Attendance",
                 subject: <PatientName>{row.patientName}</PatientName>,
                 message: ar
                   ? "هل تريد تسجيل حضور المريض وإضافته إلى قائمة الانتظار؟"
                   : "Record this patient's attendance and add them to the waiting list?",
-                confirmLabel: ar ? "تسجيل الحضور" : "Confirm attendance",
+                confirmLabel: ar ? "تسجيل الحضور" : "Confirm Attendance",
                 disabled: fetching || !!r.error || receptionAccessPending,
               }}
               body={(v) => ({
@@ -608,7 +608,7 @@ export function AppointmentsPanel({
             </PreparationForm>
           </fieldset>
         )}
-      <ReceptionActionMenu label={ar ? "مزيد من الإجراءات" : "More actions"}>
+      <ReceptionActionMenu label={ar ? "مزيد من الإجراءات" : "More Actions"}>
         <ActionButton
           action="edit"
           type="button"
@@ -618,7 +618,7 @@ export function AppointmentsPanel({
           }
           onClick={() => select(row)}
         >
-          <span>{ar ? "تعديل الزيارة" : "Edit visit"}</span>
+          <span>{ar ? "تعديل الزيارة" : "Edit Visit"}</span>
         </ActionButton>
         {canRefund &&
           ["scheduled", "confirmed", "cancelled"].includes(row.status) && (
@@ -650,7 +650,7 @@ export function AppointmentsPanel({
             }
             onClick={() => setCancelling(row)}
           >
-            <span>{ar ? "إلغاء الزيارة" : "Cancel visit"}</span>
+            <span>{ar ? "إلغاء الزيارة" : "Cancel Visit"}</span>
           </ActionButton>
         )}
       </ReceptionActionMenu>
@@ -678,12 +678,12 @@ export function AppointmentsPanel({
             />
           </label>
           <label>
-            {ar ? "مصدر الحجز" : "Booking source"}
+            {ar ? "مصدر الحجز" : "Booking Source"}
             <select
               className="reception-booking-source"
-              data-tooltip={ar ? "مصدر الحجز" : "Booking source"}
-              aria-description={ar ? "مصدر الحجز" : "Booking source"}
-              aria-label={ar ? "مصدر الحجز" : "Booking source"}
+              data-tooltip={ar ? "مصدر الحجز" : "Booking Source"}
+              aria-description={ar ? "مصدر الحجز" : "Booking Source"}
+              aria-label={ar ? "مصدر الحجز" : "Booking Source"}
               value={filters.source || "all"}
               onChange={(event) =>
                 change(
@@ -692,7 +692,7 @@ export function AppointmentsPanel({
                 )
               }
             >
-              <option value="all">{ar ? "الكل" : "All sources"}</option>
+              <option value="all">{ar ? "الكل" : "All Sources"}</option>
               {Array.from(
                 new Set(
                   [
@@ -712,7 +712,7 @@ export function AppointmentsPanel({
             </select>
           </label>
           <label>
-            {ar ? "أولوية الزيارة" : "Visit priority"}
+            {ar ? "أولوية الزيارة" : "Visit Priority"}
             <select
               value={filters.priority || "all"}
               onChange={(e) => change("priority", e.target.value)}
@@ -725,7 +725,7 @@ export function AppointmentsPanel({
             </select>
           </label>
           <label>
-            {ar ? "نوع الزيارة" : "Visit type"}
+            {ar ? "نوع الزيارة" : "Visit Type"}
             <select
               value={filters.visitType || "all"}
               onChange={(e) => change("visitType", e.target.value)}
@@ -740,6 +740,31 @@ export function AppointmentsPanel({
               ))}
             </select>
           </label>
+          {paymentFilter && (
+            <label>
+              {ar ? "حالة الدفع" : "Payment Status"}
+              <select
+                value={filters.payment || "all"}
+                onChange={(e) => change("payment", e.target.value)}
+              >
+                <option value="all">{t("all")}</option>
+                <option value="paid">{ar ? "تم الدفع" : "Paid"}</option>
+                <option value="unpaid">{ar ? "غير مدفوع" : "Unpaid"}</option>
+              </select>
+            </label>
+          )}
+          <label>
+            {ar ? "ترتيب حسب" : "Sort by"}
+            <select
+              value={filters.sort === "name" ? "name" : "queue"}
+              onChange={(e) => change("sort", e.target.value)}
+            >
+              <option value="queue">
+                {ar ? "دور الحجز" : "Booking Position"}
+              </option>
+              <option value="name">{ar ? "اسم المريض" : "Patient Name"}</option>
+            </select>
+          </label>
         </div>
       </div>
       <State
@@ -752,7 +777,7 @@ export function AppointmentsPanel({
         {r.data?.length ? (
           <ReceptionTableScroll
             lang={lang}
-            label={ar ? "أعمدة قائمة الحجز" : "Booking list columns"}
+            label={ar ? "أعمدة قائمة الحجز" : "Booking List Columns"}
             navigationTarget={tableNavigationTarget}
           >
             <table
@@ -898,9 +923,7 @@ export function AppointmentsPanel({
               ar,
               Object.entries(filters).some(
                 ([key, value]) =>
-                  !["status", "sort", "day", "payment", "preparation"].includes(
-                    key,
-                  ) &&
+                  !["status", "sort", "day", "preparation"].includes(key) &&
                   !!value.trim() &&
                   value !== "all",
               )

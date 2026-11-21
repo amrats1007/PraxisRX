@@ -115,7 +115,7 @@ export function Attachments({
         >
           <Field
             name="file"
-            label={lang === "ar" ? "ملف المرفق" : "Attachment file"}
+            label={lang === "ar" ? "ملف المرفق" : "Attachment File"}
             type="file"
             required
           />
@@ -125,7 +125,7 @@ export function Attachments({
               label={
                 lang === "ar"
                   ? "سبب إضافة أو تصحيح مستند النتيجة"
-                  : "Additional/revised result-document reason"
+                  : "Additional/Revised Result-Document Reason"
               }
               type="textarea"
               help={
@@ -154,7 +154,7 @@ export function GuardianChildren() {
         <State
           resource={r}
           moreLabel={
-            lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+            lang === "ar" ? "تحميل مرضى إضافيين" : "Load More Patients"
           }
         >
           <Rows
@@ -238,7 +238,7 @@ export function GuardianChildren() {
             title={
               lang === "ar"
                 ? "تحديث بيانات التواصل للمريض"
-                : "Update patient contact information"
+                : "Update Patient Contact Information"
             }
           >
             <CommandForm
@@ -308,7 +308,7 @@ export function Profile({
   return (
     <AccountProfile
       workspace={
-        workspace || (lang === "ar" ? "مساحة ولي الأمر" : "Guardian workspace")
+        workspace || (lang === "ar" ? "مساحة ولي الأمر" : "Guardian Workspace")
       }
       onUpdated={onUpdated || (() => {})}
       onAuthUpdated={onAuthUpdated || (() => {})}

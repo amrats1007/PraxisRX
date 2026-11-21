@@ -1,3 +1,4 @@
+import { DATE_TIME_SEPARATOR } from "./date-time";
 import { fileDate, fileTime } from "./patient-file-date";
 import "./localized-date-time.css";
 
@@ -15,7 +16,7 @@ export function LocalizedDateTime({
   return (
     <time className="localized-date-time" dateTime={value} dir={direction}>
       <bdi dir="ltr">{date}</bdi>
-      <span aria-hidden="true">·</span>
+      <span aria-hidden="true">{DATE_TIME_SEPARATOR}</span>
       <bdi dir={direction}>{fileTime(value, lang)}</bdi>
     </time>
   );

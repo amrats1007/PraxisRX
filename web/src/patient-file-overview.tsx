@@ -30,7 +30,7 @@ export function PatientFileOverview({
         "بيانات الهوية والتواصل وجهات الاتصال.",
         "Identity and contacts.",
       ],
-      action: ["البيانات الأساسية", "Basic details"],
+      action: ["البيانات الأساسية", "Basic Details"],
     },
     visits: {
       icon: FileText,
@@ -38,7 +38,7 @@ export function PatientFileOverview({
         "الزيارات السابقة وسجلات الكشف المحفوظة.",
         "Previous visits and saved clinical records.",
       ],
-      action: ["عرض الزيارات", "View visits"],
+      action: ["عرض الزيارات", "View Visits"],
     },
     appointments: {
       icon: CalendarDays,
@@ -46,7 +46,7 @@ export function PatientFileOverview({
         "مواعيد المريض المسجلة وحالة كل موعد.",
         "The patient's appointments and their status.",
       ],
-      action: ["عرض المواعيد", "View appointments"],
+      action: ["عرض المواعيد", "View Appointments"],
     },
     results: {
       icon: FlaskConical,
@@ -54,7 +54,7 @@ export function PatientFileOverview({
         "طلبات الفحوص والنتائج والملفات المرفقة.",
         "Test orders, results and attached files.",
       ],
-      action: ["عرض النتائج والمرفقات", "View results and attachments"],
+      action: ["عرض النتائج والمرفقات", "View Results and Attachments"],
     },
     account: {
       icon: Wallet,
@@ -62,7 +62,7 @@ export function PatientFileOverview({
         "الرسوم والمدفوعات والرصيد المتاح.",
         "Charges, payments and available credit.",
       ],
-      action: ["عرض حساب المريض", "View patient account"],
+      action: ["عرض حساب المريض", "View Patient Account"],
     },
     family: {
       icon: UsersRound,
@@ -70,7 +70,7 @@ export function PatientFileOverview({
         "روابط أولياء الأمر والتحقق وإدارة حساباتهم.",
         "Guardian relationships, verification and account access.",
       ],
-      action: ["روابط الأسرة", "Family links"],
+      action: ["روابط الأسرة", "Family Links"],
     },
   };
   return (

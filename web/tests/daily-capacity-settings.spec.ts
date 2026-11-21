@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
+import { expectSelectionPromptCentered } from "./helpers/administration-layout";
 
 test.use({ serviceWorkers: "block" });
 
@@ -12,6 +13,8 @@ async function fixture(
     closed?: boolean;
     failure?: number;
     empty?: boolean;
+    select?: boolean;
+    extraTypes?: number;
   } = {},
 ) {
   const settings: any = {
@@ -49,6 +52,14 @@ async function fixture(
           durationMinutes: 20,
           priceMinor: 10000,
         },
+        ...Array.from({ length: options.extraTypes ?? 0 }, (_, index) => ({
+          id: `type-${index}`,
+          nameAr: `زيارة ${index}`,
+          nameEn: `Visit ${index}`,
+          enabled: true,
+          durationMinutes: 15,
+          priceMinor: 20000,
+        })),
       ],
       dailyLimits: [
         {
@@ -151,6 +162,8 @@ async function fixture(
     await route.fulfill({ json: { data } });
   });
   await page.goto("/staff/admin/daily-capacity");
+  if (options.select !== false)
+    await page.locator(".daily-capacity-day-select").first().click();
   return {
     settings,
     writes,
@@ -168,6 +181,68 @@ async function fixture(
   };
 }
 
+test("daily capacity starts unselected and preserves edits across pages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const f = await fixture(page, { select: false, extraTypes: 20 });
+  const sidebar = page.locator(".daily-capacity-sidebar");
+  const details = page.locator(".daily-capacity-details");
+  const header = details.locator(".card-title");
+  const prompt = details.getByRole("status");
+  await expect(
+    prompt.getByRole("heading", { name: "Select a Day" }),
+  ).toBeVisible();
+  await expect(prompt.locator("svg")).toBeVisible();
+  await expectSelectionPromptCentered(prompt);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expectSelectionPromptCentered(prompt);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(sidebar.getByRole("row")).toHaveCount(8);
+  await expect(sidebar).toHaveCSS("padding", "8px");
+  await expect(details.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  const titlePosition = await header.boundingBox();
+  await sidebar.getByRole("button", { name: "Sunday" }).click();
+  expect(await header.boundingBox()).toEqual(titlePosition);
+  await expect(prompt).toHaveCount(0);
+  const rows = details.locator(".daily-capacity-type-row");
+  const consult = details.getByLabel("Sunday normal limit: Consultation", {
+    exact: true,
+  });
+  await expect(consult).toBeDisabled();
+  await expect(rows).toHaveCount(10);
+  await details.getByRole("button", { name: "Edit" }).click();
+  await consult.fill("6");
+  await expect(sidebar.getByRole("button", { name: "Tuesday" })).toBeDisabled();
+  await sidebar.getByText("Working Day").last().click();
+  await expect(consult).toHaveValue("6");
+  const next = details.getByRole("button", { name: "Next Page" });
+  const previous = details.getByRole("button", { name: "Previous Page" });
+  await next.click();
+  await expect(rows).toHaveCount(10);
+  await details
+    .getByLabel("Sunday urgent limit: Visit 8", { exact: true })
+    .fill("2");
+  await next.click();
+  await expect(rows).toHaveCount(2);
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await previous.click();
+  await expect(consult).toHaveValue("6");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0].value.dailyLimits[0].visitTypes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ visitType: "consult", normal: 6 }),
+      expect.objectContaining({ visitType: "type-8", urgent: 2 }),
+    ]),
+  );
+  await next.click();
+  await details.getByRole("searchbox").fill("Consultation");
+  await expect(rows).toHaveCount(1);
+  await expect(previous).toHaveCount(0);
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} weekday selection and independent saves preserve other days and hidden type limits`, async ({
     page,
@@ -179,6 +254,12 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, { lang });
     const initial = structuredClone(f.settings.schedule);
     await expect(page.locator(".daily-capacity-day-select")).toHaveCount(7);
+    const workspace = page.locator(".daily-capacity-settings");
+    const sidebar = workspace.locator(".daily-capacity-sidebar");
+    const details = workspace.locator(".daily-capacity-details");
+    await expect(workspace).not.toHaveClass(/\bcard\b/);
+    await expect(sidebar).toHaveClass(/\badmin-panel\b/);
+    await expect(details).toHaveClass(/\badmin-panel\b/);
     const normal = page.getByLabel(
       lang === "ar"
         ? "الحد اليومي للزيارات العادية يوم الأحد"
@@ -256,20 +337,32 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toBeDisabled();
     await page.locator(".daily-capacity-day-select").first().click();
-    expect(
-      await page
-        .locator(".daily-capacity-settings")
-        .evaluate((el) => el.scrollWidth <= el.clientWidth),
-    ).toBeTruthy();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBeTruthy();
-    await page.screenshot({
-      path: testInfo.outputPath(`daily-capacity-${lang}.png`),
-      fullPage: true,
-    });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const rail = (await sidebar.boundingBox())!;
+      const panel = (await details.boundingBox())!;
+      if (width === 390) {
+        expect(panel.x).toBeCloseTo(rail.x);
+        expect(panel.width).toBeCloseTo(rail.width);
+        expect(panel.y).toBeGreaterThan(rail.y + rail.height);
+      } else {
+        expect(panel.y).toBeCloseTo(rail.y);
+        const [left, right] = lang === "ar" ? [panel, rail] : [rail, panel];
+        expect(right.x).toBeGreaterThan(left.x + left.width);
+      }
+      expect(
+        await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBeTruthy();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBeTruthy();
+      await page.screenshot({
+        path: testInfo.outputPath(`daily-capacity-${lang}-${width}.png`),
+        fullPage: true,
+      });
+    }
   });
 }
 
@@ -281,7 +374,7 @@ test("cancel restores totals and disabled-type limits; blank saves unlimited whi
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await total.clear();
   await page
-    .getByLabel("Show visit types", { exact: true })
+    .getByLabel("Show Visit Types", { exact: true })
     .selectOption("disabled");
   await page
     .getByLabel("Sunday normal limit: Retired", { exact: true })
@@ -316,7 +409,7 @@ for (const failure of [503, 409]) {
         page.getByRole("button", { name: "Save", exact: true }),
       ).toBeDisabled();
       await page
-        .getByRole("button", { name: "Load latest and discard edit" })
+        .getByRole("button", { name: "Load Latest and Discard Edits" })
         .click();
       await expect(total).toHaveValue("12");
       await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -370,16 +463,17 @@ test("failed background reads and newer settings retain the edit until explicit 
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await page
-    .getByRole("button", { name: "Load latest and discard edit" })
+    .getByRole("button", { name: "Load Latest and Discard Edits" })
     .click();
   await expect(total).toHaveValue("21");
   expect(f.writes).toHaveLength(0);
 });
 
-test("offline retains the draft and prevents saving", async ({
+test("an unreachable clinic server retains the limit draft and prevents saving", async ({
   page,
   context,
 }) => {
+  await page.clock.install();
   const f = await fixture(page);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
@@ -388,11 +482,20 @@ test("offline retains the draft and prevents saving", async ({
   await context.setOffline(true);
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeEnabled();
+  await page.route("**/api/v1/setup", (route) =>
+    route.abort("internetdisconnected"),
+  );
+  await page.clock.fastForward(15_001);
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(
     page.getByLabel("Sunday daily normal limit", { exact: true }),
   ).toHaveValue("18");
+  await page.unroute("**/api/v1/setup");
   await context.setOffline(false);
+  await page.clock.fastForward(15_001);
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeEnabled();
@@ -407,7 +510,7 @@ test("Enter in visit-type search filters without saving the day", async ({
   await page
     .getByLabel("Sunday daily normal limit", { exact: true })
     .fill("18");
-  const search = page.getByRole("searchbox", { name: "Search visit types" });
+  const search = page.getByRole("searchbox", { name: "Search Visit Types" });
   const form = page.locator(".daily-capacity-details form");
   await form.evaluate((element) => {
     element.setAttribute("data-submitted", "false");

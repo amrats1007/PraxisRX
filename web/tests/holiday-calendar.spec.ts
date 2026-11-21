@@ -54,7 +54,7 @@ async function fixture(page: Page, guardian = false, overnightWorkday = false) {
     `https://holiday.praxisrx.invalid/${guardian ? "?guardian" : ""}`,
   );
   await page.addScriptTag({ content: code });
-  await expect(page.getByLabel("Booking day", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Booking Day", { exact: true })).toBeVisible();
   await expect(page.getByText("Loading data...", { exact: true })).toHaveCount(
     0,
   );
@@ -73,7 +73,7 @@ test("booking calendar keeps Cairo today as its minimum during the previous oper
   page,
 }) => {
   await fixture(page, false, true);
-  const input = page.getByLabel("Booking day", { exact: true });
+  const input = page.getByLabel("Booking Day", { exact: true });
   await expect(input).toHaveAttribute("min", "2030-01-15");
   expect(
     await input.evaluate((node: HTMLInputElement) => node.checkValidity()),
@@ -125,14 +125,14 @@ test("typed forbidden days block form submission while medical documentation rem
   page,
 }) => {
   await fixture(page);
-  await page.getByLabel("Booking day", { exact: true }).fill("15/01/2030");
-  await expect(page.getByLabel("Booking day", { exact: true })).toHaveAttribute(
+  await page.getByLabel("Booking Day", { exact: true }).fill("15/01/2030");
+  await expect(page.getByLabel("Booking Day", { exact: true })).toHaveAttribute(
     "aria-invalid",
     "true",
   );
   await page.getByRole("button", { name: "Save form", exact: true }).click();
   expect(await page.evaluate(() => (window as any).saved)).toBeUndefined();
-  await page.getByLabel("Booking day", { exact: true }).fill("14/01/2030");
+  await page.getByLabel("Booking Day", { exact: true }).fill("14/01/2030");
   await page
     .getByLabel("Documentation day", { exact: true })
     .fill("15/01/2030");
@@ -148,15 +148,15 @@ test("typed forbidden days block form submission while medical documentation rem
 test("native form reset restores date and time together", async ({ page }) => {
   await fixture(page);
   await page
-    .getByLabel("Registration time — date", { exact: true })
+    .getByLabel("Registration Time — date", { exact: true })
     .fill("17/01/2030");
-  await page.getByLabel("Registration time", { exact: true }).fill("12:45");
+  await page.getByLabel("Registration Time", { exact: true }).fill("12:45");
   await page.locator("form").evaluate((form: HTMLFormElement) => form.reset());
   await expect(
-    page.getByLabel("Registration time — date", { exact: true }),
+    page.getByLabel("Registration Time — date", { exact: true }),
   ).toHaveValue("14/01/2030");
   await expect(
-    page.getByLabel("Registration time", { exact: true }),
+    page.getByLabel("Registration Time", { exact: true }),
   ).toHaveValue("10:30");
   await expect(page.locator('input[name="slotAt"]')).toHaveValue(
     "2030-01-14T10:30",
@@ -170,8 +170,8 @@ test("policy invalidation enables newly allowed dates and focus failure preserve
   await page
     .getByLabel("Notes", { exact: true })
     .fill("Unsaved clinical and reception context");
-  await page.getByLabel("Booking day", { exact: true }).fill("15/01/2030");
-  await expect(page.getByLabel("Booking day", { exact: true })).toHaveAttribute(
+  await page.getByLabel("Booking Day", { exact: true }).fill("15/01/2030");
+  await expect(page.getByLabel("Booking Day", { exact: true })).toHaveAttribute(
     "aria-invalid",
     "true",
   );
@@ -180,7 +180,7 @@ test("policy invalidation enables newly allowed dates and focus failure preserve
     .getByRole("button", { name: "Policy changed", exact: true })
     .click();
   await expect(
-    page.getByLabel("Booking day", { exact: true }),
+    page.getByLabel("Booking Day", { exact: true }),
   ).not.toHaveAttribute("aria-invalid", "true");
   api.fail();
   await page
@@ -189,7 +189,7 @@ test("policy invalidation enables newly allowed dates and focus failure preserve
   await expect(
     page.getByText(/Day availability could not be refreshed/).first(),
   ).toBeVisible();
-  await expect(page.getByLabel("Booking day", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Booking Day", { exact: true })).toHaveValue(
     "15/01/2030",
   );
   await expect(page.getByLabel("Notes", { exact: true })).toHaveValue(

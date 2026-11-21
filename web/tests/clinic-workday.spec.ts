@@ -156,7 +156,7 @@ for (const lang of ["ar", "en"] as const) {
     const ar = lang === "ar",
       f = await settingsFixture(page, { lang });
     const starts = page.getByLabel(
-      ar ? "موعد إغلاق الزيارات" : "Visit closure time",
+      ar ? "موعد إغلاق الزيارات" : "Visit Closure Time",
       {
         exact: true,
       },
@@ -178,7 +178,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(1);
     await starts.fill("06:00");
     await page
-      .getByLabel(ar ? "يوم الإغلاق" : "Closure day", { exact: true })
+      .getByLabel(ar ? "يوم الإغلاق" : "Closure Day", { exact: true })
       .selectOption("next");
     await page
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -266,21 +266,21 @@ test("hours administration exposes separate workday and booking hours sections",
   ).toHaveCount(3);
   await page
     .locator(".administration-sections-grid")
-    .getByRole("button", { name: /Automatic visit closure/ })
+    .getByRole("button", { name: /Automatic Visit Closure/ })
     .click();
   await expect(page).toHaveURL(/\/hours\?section=workday$/);
   await expect(
-    page.getByRole("button", { name: "Back to home", exact: true }),
+    page.getByRole("button", { name: "Back to Home", exact: true }),
   ).toBeVisible();
   await page
     .locator(".administration-app-navigation")
-    .getByRole("button", { name: "Working hours", exact: true })
+    .getByRole("button", { name: "Working Hours", exact: true })
     .click();
   await expect(
     page.getByLabel("Sunday opening time", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("Visit closure time", { exact: true }),
+    page.getByLabel("Visit Closure Time", { exact: true }),
   ).toHaveCount(0);
 });
 
@@ -294,7 +294,7 @@ for (const configured of [false, true])
     });
     if (configured)
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByLabel("Visit closure time", { exact: true }).fill("07:00");
+    await page.getByLabel("Visit Closure Time", { exact: true }).fill("07:00");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(1);
     expect(f.writes[0].body.value).toEqual({
@@ -327,9 +327,9 @@ test("legacy workday keeps its actual noon closure until explicitly saved", asyn
     page.locator('.clinic-workday-settings input[type="time"]'),
   ).toHaveCount(1);
   await expect(
-    page.getByLabel("Visit closure time", { exact: true }),
+    page.getByLabel("Visit Closure Time", { exact: true }),
   ).toHaveValue("12:00");
-  await expect(page.getByLabel("Closure day", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Closure Day", { exact: true })).toHaveValue(
     "next",
   );
   expect(f.writes).toHaveLength(0);
@@ -349,7 +349,7 @@ test("cutoff changes explain immediate application to the current day", async ({
   f.settings.schedule.workday = { ...definition, closesAt: "07:00" };
   await page.reload();
   await expect(
-    page.getByLabel("Visit closure time", { exact: true }),
+    page.getByLabel("Visit Closure Time", { exact: true }),
   ).toHaveValue("07:00");
   await expect(page.locator(".clinic-workday-settings")).toContainText(
     "Saving applies the new cutoff to the current visit date",
@@ -365,7 +365,7 @@ test("cutoff cancellation never saves and same-day closure uses one clock", asyn
 }) => {
   const f = await settingsFixture(page, { configured: true });
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Visit closure time", { exact: true }).fill("07:00");
+  await page.getByLabel("Visit Closure Time", { exact: true }).fill("07:00");
   await expect(page.locator(".clinic-workday-settings")).toContainText(
     "saved closure",
   );
@@ -376,11 +376,11 @@ test("cutoff cancellation never saves and same-day closure uses one clock", asyn
   await expect(page).toHaveURL(/\/hours\?section=workday$/);
   expect(f.writes).toEqual([]);
   await expect(
-    page.getByLabel("Visit closure time", { exact: true }),
+    page.getByLabel("Visit Closure Time", { exact: true }),
   ).toHaveValue("06:00");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Closure day", { exact: true }).selectOption("same");
-  await page.getByLabel("Visit closure time", { exact: true }).fill("22:00");
+  await page.getByLabel("Closure Day", { exact: true }).selectOption("same");
+  await page.getByLabel("Visit Closure Time", { exact: true }).fill("22:00");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].body.value.workday).toEqual({
@@ -410,7 +410,7 @@ for (const options of [
   test(`${options.name} keeps workday changes disabled`, async ({ page }) => {
     const f = await settingsFixture(page, options);
     await expect(
-      page.getByLabel("Visit closure time", { exact: true }),
+      page.getByLabel("Visit Closure Time", { exact: true }),
     ).toBeDisabled();
     if (options.configured && !options.closed)
       await expect(
@@ -435,14 +435,14 @@ test("a stale workday save reports a conflict and rereads the current definition
 }) => {
   const f = await settingsFixture(page, { configured: true, conflict: true });
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Visit closure time", { exact: true }).fill("08:00");
+  await page.getByLabel("Visit Closure Time", { exact: true }).fill("08:00");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".toast.error")).toContainText("Settings changed");
   await expect(
-    page.getByLabel("Visit closure time", { exact: true }),
+    page.getByLabel("Visit Closure Time", { exact: true }),
   ).toHaveValue("07:00");
   await expect(
-    page.getByLabel("Visit closure time", { exact: true }),
+    page.getByLabel("Visit Closure Time", { exact: true }),
   ).toBeDisabled();
   expect(f.writes[0].body.version).toBe(11);
   expect(f.writes).toHaveLength(1);
@@ -476,7 +476,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await page.reload();
     await expect(
-      page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking date", {
+      page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking Date", {
         exact: true,
       }),
     ).toHaveValue("2026-10-22");
@@ -659,26 +659,26 @@ for (const lang of ["ar", "en"] as const)
     await expect(page.locator(".doctor-home-room-row")).toHaveCount(0);
     await page.goto("/staff/patient-file");
     const search = page.getByRole("combobox", {
-      name: ar ? "ابحث عن المريض أولًا" : "Find the patient first",
+      name: ar ? "ابحث عن المريض أولًا" : "Find the Patient First",
       exact: true,
     });
     await search.fill("Synthetic");
     await page.getByRole("option").first().click();
     await page
       .getByRole("tab", {
-        name: ar ? "تفاصيل الزيارات" : "Visit details",
+        name: ar ? "تفاصيل الزيارات" : "Visit Details",
         exact: true,
       })
       .click();
     await expect(page.locator(".file-visit-options")).toContainText(
-      ar ? "زيارة مغلقة" : "Closed visit",
+      ar ? "زيارة مغلقة" : "Closed Visit",
     );
     await expect(page.locator(".file-visit-options")).toContainText(
-      ar ? "بالغرفة" : "In room",
+      ar ? "بالغرفة" : "In Room",
     );
     await page
       .getByRole("button", {
-        name: ar ? "فتح الزيارة" : "Open visit",
+        name: ar ? "فتح الزيارة" : "Open Visit",
         exact: true,
       })
       .click();
@@ -691,7 +691,7 @@ for (const lang of ["ar", "en"] as const)
       .click();
     const form = page.locator(".encounter-form"),
       description = form.getByLabel(
-        ar ? "الوصف التفصيلي" : "Detailed description",
+        ar ? "الوصف التفصيلي" : "Detailed Description",
         { exact: true },
       );
     await expect(description).toHaveValue("Prior diagnosis");
@@ -836,7 +836,7 @@ for (const lang of ["ar", "en"] as const)
     await page
       .locator(".clinical-workflow-tabs")
       .getByRole("button", {
-        name: lang === "ar" ? "التاريخ المرضى" : "Medical history",
+        name: lang === "ar" ? "التاريخ المرضى" : "Medical History",
         exact: true,
       })
       .click();
@@ -982,7 +982,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".clinical-workflow-tabs")
         .getByRole("button", {
-          name: lang === "ar" ? "التاريخ المرضى" : "Medical history",
+          name: lang === "ar" ? "التاريخ المرضى" : "Medical History",
           exact: true,
         })
         .click();

@@ -120,6 +120,39 @@ async function settingsFixture(
   };
 }
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} default sources explain themselves and are divided from the source list`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await settingsFixture(page, lang);
+    const defaults = page.locator(".registration-sources-defaults");
+    await expect(defaults.locator(".admin-section-heading h3")).toHaveText(
+      ar ? "المصادر الافتراضية" : "Default Sources",
+    );
+    await expect(defaults.locator(".admin-section-heading p")).toHaveText(
+      ar
+        ? "المصدر الذي يُختار تلقائيًا عند تسجيل زيارة جديدة أو إنشاء حجز جديد، ويمكن تغييره في كل زيارة."
+        : "The source preselected for each new visit registration or booking; it can still be changed per visit.",
+    );
+    const list = page.locator(".registration-sources-list");
+    await expect(list).toHaveCSS("border-top-style", "solid");
+    await expect(list).toHaveCSS("border-top-width", "1px");
+    // The divider sits between the two sections, below the default fields.
+    const defaultsBox = (await defaults.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
+    expect(listBox.y).toBeGreaterThanOrEqual(
+      defaultsBox.y + defaultsBox.height - 1,
+    );
+    await page
+      .locator(".registration-sources-defaults, .registration-sources-list")
+      .first()
+      .evaluate((element) =>
+        element.parentElement!.scrollIntoView({ block: "start" }),
+      );
+    await page.screenshot({ path: test.info().outputPath("sources.png") });
+  });
+
 for (const lang of ["ar", "en"]) {
   test(`${lang} source settings add rename reorder disable defaults and persist after reload`, async ({
     page,
@@ -134,34 +167,34 @@ for (const lang of ["ar", "en"]) {
       .click();
     await page
       .getByRole("button", {
-        name: ar ? "إضافة مصدر" : "Add source",
+        name: ar ? "إضافة مصدر" : "Add Source",
         exact: true,
       })
       .click();
     const rows = page.locator(".registration-source-row"),
       added = rows.last();
     await added
-      .getByLabel(ar ? "الاسم بالعربية" : "Arabic name", { exact: true })
+      .getByLabel(ar ? "الاسم بالعربية" : "Arabic Name", { exact: true })
       .fill("تحويل طبيب");
     await added
-      .getByLabel(ar ? "الاسم بالإنجليزية" : "English name", { exact: true })
+      .getByLabel(ar ? "الاسم بالإنجليزية" : "English Name", { exact: true })
       .fill("Doctor referral");
     await added
-      .getByRole("button", { name: ar ? "نقل لأعلى" : "Move up", exact: true })
+      .getByRole("button", { name: ar ? "نقل لأعلى" : "Move Up", exact: true })
       .click();
     await rows
       .nth(1)
-      .getByLabel(ar ? "الاسم بالعربية" : "Arabic name", { exact: true })
+      .getByLabel(ar ? "الاسم بالعربية" : "Arabic Name", { exact: true })
       .fill("اتصال هاتفي");
     await rows.nth(2).getByRole("checkbox").uncheck();
     await page
       .getByLabel(
-        ar ? "مصدر التسجيل الافتراضي" : "Default registration source",
+        ar ? "مصدر التسجيل الافتراضي" : "Default Registration Source",
         { exact: true },
       )
       .selectOption({ label: ar ? "تحويل طبيب" : "Doctor referral" });
     await page
-      .getByLabel(ar ? "مصدر الحجز الافتراضي" : "Default booking source", {
+      .getByLabel(ar ? "مصدر الحجز الافتراضي" : "Default Booking Source", {
         exact: true,
       })
       .selectOption("phone");
@@ -177,7 +210,7 @@ for (const lang of ["ar", "en"]) {
       page
         .locator(".registration-source-row")
         .nth(1)
-        .getByLabel(ar ? "الاسم بالعربية" : "Arabic name", { exact: true }),
+        .getByLabel(ar ? "الاسم بالعربية" : "Arabic Name", { exact: true }),
     ).toHaveValue("اتصال هاتفي");
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -204,6 +237,30 @@ for (const lang of ["ar", "en"] as const)
       "data-application-id",
       "registration-policy",
     );
+    const shortcuts = page.getByRole("navigation", {
+      name: ar ? "أقسام القواعد" : "Rule Sections",
+    });
+    const bookingWindow = ar
+      ? "مواعيد الحجز والتعارضات"
+      : "Booking Window and Conflicts";
+    const visitManagement = ar
+      ? "إدارة الحجوزات والزيارات"
+      : "Booking and Visit Management";
+    const form = page.getByRole("form", {
+      name: ar ? "قواعد تسجيل وحجز الزيارات" : "Registration & Booking Rules",
+    });
+    const edit = form.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await expect(shortcuts.getByRole("button")).toHaveCount(4);
+    await expect(form.getByRole("checkbox")).toHaveCount(21);
+    await expect(edit).toBeInViewport();
+    await expect(
+      page.getByText(ar ? "الإعدادات محفوظة" : "Settings Saved", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", {
         name: ar
@@ -212,11 +269,22 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       }),
     ).toBeEnabled();
-    await page
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
+    await edit.click();
+    await shortcuts.getByRole("button", { name: bookingWindow }).press("Enter");
+    await expect(
+      page.getByRole("heading", { name: bookingWindow }),
+    ).toBeFocused();
     await page.locator('[name="allowBookingWithUpcoming"]').check();
+    await expect(
+      page.getByText(ar ? "تغييرات غير محفوظة" : "Unsaved Changes", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await shortcuts.getByRole("button", { name: visitManagement }).click();
     await page.locator('[name="disableCancellation"]').check();
+    await expect(
+      page.locator('[name="allowBookingWithUpcoming"]'),
+    ).toBeChecked();
     await page.locator('[name="maxAdvanceDays"]').fill("60");
     await page
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -233,6 +301,13 @@ for (const lang of ["ar", "en"] as const)
       { timeout: 15000 },
     );
     await expect(page.locator('[name="maxAdvanceDays"]')).toHaveValue("60");
+    await edit.click();
+    await page.locator('[name="disableCancellation"]').uncheck();
+    await page
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(page.locator('[name="disableCancellation"]')).toBeChecked();
+    expect(f.writes).toHaveLength(1);
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(
@@ -240,6 +315,13 @@ for (const lang of ["ar", "en"] as const)
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
+      if (width === 390)
+        await page.screenshot({
+          path: test
+            .info()
+            .outputPath(`registration-policy-${lang}-mobile.png`),
+          fullPage: true,
+        });
     }
     await page.screenshot({
       path: test.info().outputPath(`registration-policy-${lang}.png`),
@@ -276,7 +358,7 @@ test("source settings retain edits on a conflict and block stale overwrite", asy
   const name = page
     .locator(".registration-source-row")
     .first()
-    .getByLabel("Arabic name", { exact: true });
+    .getByLabel("Arabic Name", { exact: true });
   await name.fill("تعديل محلي");
   f.conflict();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -286,7 +368,7 @@ test("source settings retain edits on a conflict and block stale overwrite", asy
   await expect(name).toHaveValue("تعديل محلي");
   f.remoteChange();
   await expect(
-    page.getByRole("button", { name: "Load latest version", exact: true }),
+    page.getByRole("button", { name: "Load Latest Version", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
@@ -305,7 +387,7 @@ test("closed source settings remain readable and block changes", async ({
     page.getByRole("button", { name: "Edit", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Add source", exact: true }),
+    page.getByRole("button", { name: "Add Source", exact: true }),
   ).toBeDisabled();
   expect(fixture.writes).toEqual([]);
 });
@@ -383,12 +465,12 @@ test("create-only arrival freezes the dispatched source across uncertain retry a
   await search.fill("Nour");
   await page.getByRole("option").filter({ hasText: f.patient.name }).click();
   const dialog = page.getByRole("dialog"),
-    source = dialog.getByLabel("Registration / booking source", {
+    source = dialog.getByLabel("Registration / Booking Source", {
       exact: true,
     });
   await expect(source).toHaveValue("phone");
   await dialog
-    .getByLabel("Organizational notes", { exact: true })
+    .getByLabel("Organizational Notes", { exact: true })
     .fill("Keep this initial note");
   const requests: any[] = [];
   let secondary = 0;
@@ -427,7 +509,7 @@ test("create-only arrival freezes the dispatched source across uncertain retry a
   });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    dialog.getByRole("button", { name: "Retry same request", exact: true }),
+    dialog.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   value.defaultRegistration = "staff";
   value.sources.find((source) => source.id === "phone")!.enabled = false;
@@ -435,7 +517,7 @@ test("create-only arrival freezes the dispatched source across uncertain retry a
   await expect(source).toHaveValue("phone");
   await expect(source.locator('option[value="phone"]')).toHaveCount(1);
   await dialog
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
   expect(requests[1]).toEqual(requests[0]);

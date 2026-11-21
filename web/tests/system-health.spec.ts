@@ -259,7 +259,7 @@ for (const lang of ["en", "ar"] as const) {
     await expect(health.getByText("40 GiB", { exact: true })).toBeVisible();
     await expect(
       health.getByRole("heading", {
-        name: ar ? "الموارد والانتظار" : "Resources and waits",
+        name: ar ? "الموارد والانتظار" : "Resources and Waits",
         exact: true,
       }),
     ).toBeVisible();
@@ -280,7 +280,7 @@ for (const lang of ["en", "ar"] as const) {
     ).toBeVisible();
     await expect(
       health.getByRole("button", {
-        name: ar ? "إعدادات الأمان" : "Security settings",
+        name: ar ? "إعدادات الأمان" : "Security Settings",
         exact: true,
       }),
     ).toBeVisible();
@@ -334,7 +334,7 @@ test("shows capacity, backup and certificate alerts without treating a running t
   await fixture(page, { health: value });
   const health = page.locator(".system-health");
   await expect(
-    health.getByRole("heading", { name: "Immediate attention required" }),
+    health.getByRole("heading", { name: "Immediate Attention Required" }),
   ).toBeVisible();
   await expect(
     health.getByText("Data storage is critically low on available space."),
@@ -509,7 +509,7 @@ test("development checks cannot claim production storage or TLS protection", asy
     health.getByText("Production protection verified", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    health.getByText("Development certificate", { exact: true }),
+    health.getByText("Development Certificate", { exact: true }),
   ).toBeVisible();
 });
 
@@ -577,7 +577,7 @@ test("automatic refresh is opt-in, skips hidden pages and verifies the origin in
   await page.clock.fastForward(60_001);
   expect(f.reads()).toBe(initial);
   await health
-    .getByRole("checkbox", { name: "Refresh automatically every 60 seconds" })
+    .getByRole("checkbox", { name: "Refresh Automatically Every 60 Seconds" })
     .check();
   await page.evaluate(() =>
     Object.defineProperty(document, "visibilityState", {
@@ -636,7 +636,7 @@ test("automatic and manual refresh cannot overlap an in-flight read", async ({
     await route.fulfill({ json: { data: healthy() } });
   });
   await health
-    .getByRole("checkbox", { name: "Refresh automatically every 60 seconds" })
+    .getByRole("checkbox", { name: "Refresh Automatically Every 60 Seconds" })
     .check();
   await page.clock.fastForward(60_001);
   await expect.poll(() => reads).toBe(1);
@@ -688,10 +688,10 @@ test("application levels restrict shortcuts even with broad underlying permissio
     health.getByRole("heading", { name: "Database", exact: true }),
   ).toBeVisible();
   await expect(
-    health.getByRole("button", { name: "Security settings", exact: true }),
+    health.getByRole("button", { name: "Security Settings", exact: true }),
   ).toHaveCount(0);
   await expect(
-    health.getByRole("button", { name: "Backup settings", exact: true }),
+    health.getByRole("button", { name: "Backup Settings", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -788,12 +788,12 @@ for (const lang of ["en", "ar"] as const) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     const f = await fixture(page, { lang, health: renewableHealth() });
     const trigger = page.getByRole("button", {
-      name: ar ? "تجديد الشهادة" : "Renew certificate",
+      name: ar ? "تجديد الشهادة" : "Renew Certificate",
       exact: true,
     });
     await trigger.click();
     const dialog = page.getByRole("dialog", {
-      name: ar ? "تجديد شهادة الاتصال الآمن" : "Renew TLS certificate",
+      name: ar ? "تجديد شهادة الاتصال الآمن" : "Renew TLS Certificate",
     });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(
@@ -845,14 +845,14 @@ for (const lang of ["en", "ar"] as const) {
     );
     await page
       .getByRole("button", {
-        name: ar ? "تجديد الشهادة" : "Renew certificate",
+        name: ar ? "تجديد الشهادة" : "Renew Certificate",
         exact: true,
       })
       .click();
     await page
       .getByRole("dialog")
       .getByRole("button", {
-        name: ar ? "تأكيد التجديد" : "Confirm renewal",
+        name: ar ? "تأكيد التجديد" : "Confirm Renewal",
         exact: true,
       })
       .click();
@@ -884,7 +884,7 @@ test("certificate renewal is unavailable without backend capability and disabled
     levels: { "system-health": 1, security: 3 },
   });
   const trigger = page.getByRole("button", {
-    name: "Renew certificate",
+    name: "Renew Certificate",
     exact: true,
   });
   await expect(page.locator(".system-health")).toBeVisible();
@@ -909,7 +909,7 @@ test("certificate renewal is unavailable without backend capability and disabled
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("button", { name: "Confirm renewal", exact: true }),
+      .getByRole("button", { name: "Confirm Renewal", exact: true }),
   ).toBeEnabled();
   // Lose verified origin access; the browser hint alone must not disable LAN work.
   await page.route("**/api/v1/setup", (route) =>
@@ -919,7 +919,7 @@ test("certificate renewal is unavailable without backend capability and disabled
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("button", { name: "Confirm renewal", exact: true }),
+      .getByRole("button", { name: "Confirm Renewal", exact: true }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeDisabled();
@@ -944,18 +944,18 @@ test("pending certificate renewal blocks repeated submissions and dismissal", as
     },
   );
   await page
-    .getByRole("button", { name: "Renew certificate", exact: true })
+    .getByRole("button", { name: "Renew Certificate", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("button", { name: "Confirm renewal", exact: true })
+    .getByRole("button", { name: "Confirm Renewal", exact: true })
     .evaluate((button) => {
       (button as HTMLButtonElement).click();
       (button as HTMLButtonElement).click();
     });
   await expect.poll(() => writes).toBe(1);
   await expect(
-    dialog.getByRole("button", { name: "Renewing certificate", exact: true }),
+    dialog.getByRole("button", { name: "Renewing Certificate", exact: true }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -990,17 +990,17 @@ test("failed certificate renewal retains the dialog and reuses its command key o
     },
   );
   await page
-    .getByRole("button", { name: "Renew certificate", exact: true })
+    .getByRole("button", { name: "Renew Certificate", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("button", { name: "Confirm renewal", exact: true })
+    .getByRole("button", { name: "Confirm Renewal", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Could not renew the certificate",
   );
   await expect(dialog).not.toContainText("private fixture detail");
-  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
+  await dialog.getByRole("button", { name: "Try Again", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
@@ -1024,13 +1024,13 @@ test("a changed certificate requires a fresh confirmation after refreshing statu
     },
   );
   const trigger = page.getByRole("button", {
-    name: "Renew certificate",
+    name: "Renew Certificate",
     exact: true,
   });
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("button", { name: "Confirm renewal", exact: true })
+    .getByRole("button", { name: "Confirm Renewal", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText(
     "certificate has changed",
@@ -1043,16 +1043,16 @@ test("a changed certificate requires a fresh confirmation after refreshing statu
     },
   });
   await dialog
-    .getByRole("button", { name: "Refresh status", exact: true })
+    .getByRole("button", { name: "Refresh Status", exact: true })
     .click();
   await expect(
-    dialog.getByRole("button", { name: "Try again", exact: true }),
+    dialog.getByRole("button", { name: "Try Again", exact: true }),
   ).toBeDisabled();
   expect(writes).toBe(1);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await trigger.click();
   await expect(
-    dialog.getByRole("button", { name: "Confirm renewal", exact: true }),
+    dialog.getByRole("button", { name: "Confirm Renewal", exact: true }),
   ).toBeEnabled();
   expect(writes).toBe(1);
 });
@@ -1072,23 +1072,23 @@ test("successful renewal refreshes the certificate card with the completed statu
     },
   );
   await page
-    .getByRole("button", { name: "Renew certificate", exact: true })
+    .getByRole("button", { name: "Renew Certificate", exact: true })
     .click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirm renewal", exact: true })
+    .getByRole("button", { name: "Confirm Renewal", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const card = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "TLS certificate", exact: true }),
+    has: page.getByRole("heading", { name: "TLS Certificate", exact: true }),
   });
   await expect(
-    card.locator(".health-details > div").filter({ hasText: "Days remaining" }),
+    card.locator(".health-details > div").filter({ hasText: "Days Remaining" }),
   ).toContainText("731");
   await expect(
     card
       .locator(".health-details > div")
-      .filter({ hasText: "Renewal required" }),
+      .filter({ hasText: "Renewal Required" }),
   ).toContainText("No");
   await expect(
     card.locator(".health-details > div").filter({ hasText: "Expires at" }),
@@ -1116,17 +1116,17 @@ test("a newer certificate from the post-renewal health read replaces the complet
     },
   );
   await page
-    .getByRole("button", { name: "Renew certificate", exact: true })
+    .getByRole("button", { name: "Renew Certificate", exact: true })
     .click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirm renewal", exact: true })
+    .getByRole("button", { name: "Confirm Renewal", exact: true })
     .click();
   const card = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "TLS certificate", exact: true }),
+    has: page.getByRole("heading", { name: "TLS Certificate", exact: true }),
   });
   await expect(
-    card.locator(".health-details > div").filter({ hasText: "Days remaining" }),
+    card.locator(".health-details > div").filter({ hasText: "Days Remaining" }),
   ).toContainText("800");
   await expect(
     card.locator(".health-details > div").filter({ hasText: "Expires at" }),
@@ -1140,7 +1140,7 @@ test("a superseded health read is aborted and cannot replace a completed renewal
 }) => {
   await fixture(page, { health: renewableHealth() });
   await expect(
-    page.getByRole("button", { name: "Renew certificate", exact: true }),
+    page.getByRole("button", { name: "Renew Certificate", exact: true }),
   ).toBeEnabled();
   let reads = 0;
   let abortedReads = 0;
@@ -1184,19 +1184,19 @@ test("a superseded health read is aborted and cannot replace a completed renewal
   });
   await expect.poll(() => reads).toBe(1);
   await page
-    .getByRole("button", { name: "Renew certificate", exact: true })
+    .getByRole("button", { name: "Renew Certificate", exact: true })
     .click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Confirm renewal", exact: true })
+    .getByRole("button", { name: "Confirm Renewal", exact: true })
     .click();
   await expect.poll(() => reads).toBe(2);
   const card = page.locator(".card").filter({
-    has: page.getByRole("heading", { name: "TLS certificate", exact: true }),
+    has: page.getByRole("heading", { name: "TLS Certificate", exact: true }),
   });
   const days = card
     .locator(".health-details > div")
-    .filter({ hasText: "Days remaining" });
+    .filter({ hasText: "Days Remaining" });
   await expect(days).toContainText("731");
   await expect.poll(() => abortedReads).toBe(1);
   releaseOld();
@@ -1242,7 +1242,7 @@ test("revoked health access removes an open renewal confirmation without a write
     levels: { "system-health": 3, clinic: 1 },
   });
   await page
-    .getByRole("button", { name: "Renew certificate", exact: true })
+    .getByRole("button", { name: "Renew Certificate", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   f.revoke();
@@ -1259,7 +1259,7 @@ for (const lang of ["en", "ar"] as const) {
     await fixture(page, { lang, health: renewableHealth(), theme: "dark" });
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "تجديد الشهادة" : "Renew certificate",
+        name: lang === "ar" ? "تجديد الشهادة" : "Renew Certificate",
         exact: true,
       })
       .click();

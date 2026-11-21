@@ -20,6 +20,7 @@ const applicationIds = [
   "growth-standards",
   "medications",
   "examination",
+  "clinical-tabs",
   "medical-history",
   "vaccinations",
   "diagnoses",
@@ -41,15 +42,15 @@ const applicationIds = [
 const applicationChildren: Record<string, string[]> = {
   hours: [
     "Home",
-    "Automatic visit closure",
-    "Working hours",
-    "Clinic holidays",
+    "Automatic Visit Closure",
+    "Working Hours",
+    "Clinic Holidays",
   ],
-  clinic: ["Home", "Clinic identity", "Clinic services", "Address & delivery"],
-  team: ["Home", "Accounts & access", "New account"],
-  "booking-capacity": ["Home", "Daily capacity", "Guardian portal booking"],
-  vitals: ["Home", "Complaint", "Measurements & vital signs"],
-  policies: ["Home", "Policy versions", "New policy version"],
+  clinic: ["Home", "Clinic Identity", "Clinic Services", "Address & Contacts"],
+  team: ["Home", "Accounts & Access", "New Account"],
+  "booking-capacity": ["Home", "Daily Capacity", "Guardian Portal Booking"],
+  vitals: ["Home", "Complaint", "Measurements & Vital Signs"],
+  policies: ["Home", "Policy Versions", "New Policy Version"],
 };
 
 const applicationSectionIds: Record<string, string[]> = {
@@ -189,7 +190,7 @@ async function administration(
         {
           key: "chiefComplaint",
           nameAr: "الشكوى الرئيسية",
-          nameEn: "Chief complaint",
+          nameEn: "Chief Complaint",
           type: "textarea",
           required: true,
         },
@@ -397,7 +398,7 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     const ar = lang === "ar";
-    const label = ar ? "مواعيد العمل" : "Working hours";
+    const label = ar ? "مواعيد العمل" : "Working Hours";
     await administration(page, { lang, path: "/staff/admin/hours" });
     await expect(
       page.locator(".administration-sections-grid .administration-tool strong"),
@@ -417,16 +418,46 @@ for (const lang of ["ar", "en"] as const) {
     await expect(content.locator(".clinic-hours-row")).toHaveCount(7);
     await expect(content.locator('input[type="checkbox"]')).toHaveCount(7);
     await expect(content.locator('input[type="time"]')).toHaveCount(14);
-    await expect(
-      content.getByRole("button", {
-        name: ar ? "تعديل" : "Edit",
+    const edit = content.getByRole("button", {
+      name: ar ? "تعديل" : "Edit",
+      exact: true,
+    });
+    await expect(edit).toBeEnabled();
+    const openDay = content.locator(".clinic-hours-row.is-open").first();
+    const closedDay = content.locator(".clinic-hours-row").filter({
+      has: page.getByRole("checkbox", {
+        name: ar ? "الأربعاء" : "Wednesday",
         exact: true,
       }),
-    ).toBeEnabled();
-    for (const width of [1440, 390]) {
+    });
+    await expect(openDay.locator(".admin-status")).toHaveText(
+      ar ? "يوم عمل" : "Open",
+    );
+    await expect(closedDay.locator(".admin-status")).toHaveText(
+      ar ? "مغلق" : "Closed",
+    );
+    for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 950 });
       await expectHeadingWithoutBreadcrumb(page);
+      for (const row of [openDay, closedDay]) {
+        const day = (await row
+          .locator(".clinic-hours-day > span")
+          .first()
+          .boundingBox())!;
+        const badge = (await row.locator(".admin-status").boundingBox())!;
+        expect(badge.y + badge.height / 2).toBeCloseTo(day.y + day.height / 2);
+        if (ar) expect(badge.x + badge.width).toBeLessThan(day.x);
+        else expect(badge.x).toBeGreaterThan(day.x + day.width);
+      }
     }
+    await edit.click();
+    await closedDay.getByRole("checkbox").check();
+    await expect(closedDay.locator(".admin-status")).toHaveText(
+      ar ? "يوم عمل" : "Open",
+    );
+    await content
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
   });
 }
 
@@ -443,7 +474,7 @@ for (const lang of ["ar", "en"] as const) {
     const navigation = page.locator(".administration-app-navigation");
     const measurements = ar
       ? "القياسات والعلامات الحيوية"
-      : "Measurements & vital signs";
+      : "Measurements & Vital Signs";
     const complaint = ar ? "الشكوى" : "Complaint";
     await expect(navigation.getByRole("button")).toHaveText([
       ar ? "الرئيسية" : "Home",
@@ -527,7 +558,7 @@ for (const lang of ["ar", "en"] as const) {
     await editor.locator('[name="nameEn"]').fill("Edited chief complaint");
     await navigation
       .getByRole("button", {
-        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & vital signs",
+        name: ar ? "القياسات والعلامات الحيوية" : "Measurements & Vital Signs",
         exact: true,
       })
       .click();
@@ -584,7 +615,7 @@ for (const lang of ["ar", "en"] as const) {
       path: "/staff/admin/security",
     });
     const control = page.getByLabel(
-      lang === "ar" ? "تشغيل بوابة ولي الأمر" : "Enable guardian portal",
+      lang === "ar" ? "تشغيل بوابة ولي الأمر" : "Enable Guardian Portal",
       { exact: true },
     );
     await expect(control).toHaveValue("false");
@@ -671,7 +702,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     const closeAll = actions.getByRole("button", {
-      name: ar ? "إغلاق كل إعدادات الأدوية" : "Close all medication settings",
+      name: ar ? "إغلاق كل إعدادات الأدوية" : "Close all medicine settings",
       exact: true,
     });
     const reopenItem = itemActions.getByRole("button", {
@@ -682,12 +713,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(reopenItem).toBeEnabled();
     await expect(
       card.getByRole("textbox", {
-        name: ar ? "الاسم بالعربية" : "Arabic name",
+        name: ar ? "الاسم بالعربية" : "Arabic Name",
         exact: true,
       }),
     ).toBeDisabled();
     await expect(
-      card.getByText(ar ? "كل إعدادات الأدوية" : "all medication settings", {
+      card.getByText(ar ? "كل إعدادات الأدوية" : "all medicine settings", {
         exact: true,
       }),
     ).not.toBeVisible();
@@ -719,7 +750,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(catalogWrite.itemKey).toBeUndefined();
     await actions
       .getByRole("button", {
-        name: ar ? "فتح كل إعدادات الأدوية" : "Reopen all medication settings",
+        name: ar ? "فتح كل إعدادات الأدوية" : "Reopen all medicine settings",
         exact: true,
       })
       .click();
@@ -784,6 +815,8 @@ for (const scenario of [
       "vitals?section=complaint",
     ]) {
       await page.goto(`/staff/admin/${path}`);
+      if (path === "visit-types")
+        await page.locator(".visit-type-select").first().click();
       const toggle = page.locator('input[type="checkbox"]').first();
       await expect(toggle).toBeVisible({ timeout: 20000 });
       const style = await toggle.evaluate((input: HTMLInputElement) => {
@@ -870,27 +903,27 @@ for (const scenario of [
     );
   });
 
-test("the authorized administration directory contains exactly 30 applications in six groups", async ({
+test("the authorized administration directory contains exactly 31 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(31);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(30);
+  expect(new Set(ids).size).toBe(31);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
-    "Administration workspace",
+    "Administration Workspace",
   );
   await expect(page.locator(".sidebar, .sidebar-overlay")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Menu", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Return to my workspace", exact: true }),
+    page.getByRole("button", { name: "Return to My Workspace", exact: true }),
   ).toHaveCount(0);
   expect(protectedRequests(requests)).toEqual([]);
 });
@@ -936,17 +969,17 @@ test("directory search filters applications and clearing it restores the full di
 }) => {
   await administration(page);
   const search = page.getByRole("searchbox", {
-    name: "Search applications",
+    name: "Search Applications",
     exact: true,
   });
   await search.fill("portal");
   await expect(application(page, "booking-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(30);
+  expect(await cards(page).count()).toBeLessThan(31);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(31);
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -958,7 +991,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator("#administration-group-finance")).toHaveCount(0);
     await expect(application(page, "visit-types")).toBeVisible();
     const search = page.getByRole("searchbox", {
-      name: lang === "ar" ? "البحث في تطبيقات الإدارة" : "Search applications",
+      name: lang === "ar" ? "البحث في تطبيقات الإدارة" : "Search Applications",
       exact: true,
     });
     await search.fill(lang === "ar" ? "الإدارة المالية" : "financial");
@@ -1034,7 +1067,7 @@ for (const lang of ["ar", "en"] as const) {
     const { requests } = await administration(page, { lang });
     await expect(page.locator("#administration-group-stock")).toHaveCount(0);
     const search = page.getByRole("searchbox", {
-      name: lang === "ar" ? "البحث في تطبيقات الإدارة" : "Search applications",
+      name: lang === "ar" ? "البحث في تطبيقات الإدارة" : "Search Applications",
       exact: true,
     });
     await search.fill(lang === "ar" ? "المخزون" : "inventory");
@@ -1074,21 +1107,21 @@ test("clinic navigation exposes only its own children and browser back restores 
   const sections = page.getByRole("navigation", { name: / sections$/ });
   await expect(sections.getByRole("button")).toHaveText([
     "Home",
-    "Clinic identity",
-    "Clinic services",
-    "Address & delivery",
+    "Clinic Identity",
+    "Clinic Services",
+    "Address & Contacts",
   ]);
   await sections
-    .getByRole("button", { name: "Address & delivery", exact: true })
+    .getByRole("button", { name: "Address & Contacts", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/admin\/clinic\?section=contact$/);
   await expect(page.locator('input[name="email"]')).toHaveValue(clinic.email);
   await expect(page.locator('input[name="nameAr"]')).toHaveCount(0);
   await expect(
-    page.getByRole("group", { name: "Daily booking limits" }),
+    page.getByRole("group", { name: "Daily Booking Limits" }),
   ).toHaveCount(0);
   await sections
-    .getByRole("button", { name: "Clinic identity", exact: true })
+    .getByRole("button", { name: "Clinic Identity", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/admin\/clinic\?section=identity$/);
   await expect(page.locator('input[name="nameEn"]')).toHaveValue(clinic.nameEn);
@@ -1166,12 +1199,17 @@ for (const lang of ["ar", "en"] as const)
     await expect(application(page, "portal-capacity")).toHaveCount(0);
     await application(page, "booking-capacity").click();
     const navigation = page.locator(".administration-app-navigation");
+    const sunday = page.locator(".daily-capacity-sidebar").getByRole("button", {
+      name: ar ? "الأحد" : "Sunday",
+      exact: true,
+    });
     await navigation
       .getByRole("button", {
-        name: ar ? "السعة اليومية" : "Daily capacity",
+        name: ar ? "السعة اليومية" : "Daily Capacity",
         exact: true,
       })
       .click();
+    await sunday.click();
     await page
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
@@ -1198,7 +1236,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await navigation
       .getByRole("button", {
-        name: ar ? "حجز بوابة ولي الأمر" : "Guardian portal booking",
+        name: ar ? "حجز بوابة ولي الأمر" : "Guardian Portal Booking",
         exact: true,
       })
       .click();
@@ -1209,7 +1247,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("spinbutton", {
         name: ar
           ? "الحد اليومي لجميع حجوزات البوابة"
-          : "Daily limit for all portal bookings",
+          : "Daily Limit for All Portal Bookings",
         exact: true,
       })
       .fill("0");
@@ -1240,7 +1278,7 @@ for (const lang of ["ar", "en"] as const)
       page.getByRole("spinbutton", {
         name: ar
           ? "الحد اليومي لجميع حجوزات البوابة"
-          : "Daily limit for all portal bookings",
+          : "Daily Limit for All Portal Bookings",
         exact: true,
       }),
     ).toHaveValue("0");
@@ -1254,10 +1292,11 @@ for (const lang of ["ar", "en"] as const)
     }
     await navigation
       .getByRole("button", {
-        name: ar ? "السعة اليومية" : "Daily capacity",
+        name: ar ? "السعة اليومية" : "Daily Capacity",
         exact: true,
       })
       .click();
+    await sunday.click();
     await expect(
       page.getByRole("spinbutton", {
         name: ar
@@ -1273,14 +1312,14 @@ for (const scenario of [
     allowed: "daily",
     denied: "portal",
     levels: { "daily-capacity": 1, "portal-capacity": 0 },
-    label: "Daily capacity",
+    label: "Daily Capacity",
     editor: ".daily-capacity-settings",
   },
   {
     allowed: "portal",
     denied: "daily",
     levels: { "daily-capacity": 0, "portal-capacity": 3 },
-    label: "Guardian portal booking",
+    label: "Guardian Portal Booking",
     editor: ".portal-capacity-editor",
   },
 ])
@@ -1303,13 +1342,15 @@ for (const scenario of [
       .click();
     await expect(page.locator(scenario.editor)).toBeVisible();
     const edit = page.getByRole("button", { name: "Edit", exact: true });
-    if (scenario.allowed === "daily") await expect(edit).toBeDisabled();
-    else {
+    if (scenario.allowed === "daily") {
+      await page.getByRole("button", { name: "Sunday", exact: true }).click();
+      await expect(edit).toBeDisabled();
+    } else {
       await expect(edit).toBeEnabled();
       await edit.click();
       await page
         .getByRole("spinbutton", {
-          name: "Daily limit for all portal bookings",
+          name: "Daily Limit for All Portal Bookings",
           exact: true,
         })
         .fill("4");
@@ -1336,12 +1377,13 @@ test("daily-capacity saves preserve working hours, visit types and portal limits
   await expect(page).toHaveURL(
     /\/staff\/admin\/booking-capacity\?section=daily$/,
   );
+  await page.getByRole("button", { name: "Sunday", exact: true }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "Sunday daily normal limit", exact: true })
     .fill("14");
   await expect(
-    page.getByRole("group", { name: "Patient portal booking limits" }),
+    page.getByRole("group", { name: "Patient Portal Booking Limits" }),
   ).toHaveCount(0);
   await expect(page.locator('input[name="durationMinutes"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1373,12 +1415,12 @@ test("portal-capacity saves preserve daily limits, visit types and weekly hours"
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("spinbutton", {
-      name: "Daily limit for all portal bookings",
+      name: "Daily Limit for All Portal Bookings",
       exact: true,
     })
     .fill("0");
   await expect(
-    page.getByRole("group", { name: "Daily booking limits", exact: true }),
+    page.getByRole("group", { name: "Daily Booking Limits", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
@@ -1576,7 +1618,7 @@ for (const lang of ["ar", "en"] as const) {
       await page
         .getByRole("navigation", { name: /(?: sections| أقسام)$/ })
         .getByRole("button", {
-          name: lang === "ar" ? "العنوان والتوصيل" : "Address & delivery",
+          name: lang === "ar" ? "العنوان والتواصل" : "Address & Contacts",
           exact: true,
         })
         .click();
@@ -1657,13 +1699,13 @@ for (const lang of ["ar", "en"] as const)
     );
     await page
       .getByRole("button", {
-        name: ar ? "إضافة فئة" : "Add category",
+        name: ar ? "إضافة فئة" : "Add Category",
         exact: true,
       })
       .click();
     const dialog = page.getByRole("dialog");
     await dialog
-      .getByLabel(ar ? "اسم الفئة" : "Category name", { exact: true })
+      .getByLabel(ar ? "اسم الفئة" : "Category Name", { exact: true })
       .fill("وظائف القلب");
     await dialog
       .getByRole("button", { name: ar ? "إضافة" : "Add", exact: true })
@@ -1676,12 +1718,12 @@ for (const lang of ["ar", "en"] as const)
     );
     await page
       .getByRole("button", {
-        name: ar ? "إضافة فئة" : "Add category",
+        name: ar ? "إضافة فئة" : "Add Category",
         exact: true,
       })
       .click();
     await dialog
-      .getByLabel(ar ? "اسم الفئة" : "Category name", { exact: true })
+      .getByLabel(ar ? "اسم الفئة" : "Category Name", { exact: true })
       .fill("وظائف القلب");
     await dialog
       .getByRole("button", { name: ar ? "إضافة" : "Add", exact: true })
@@ -1709,7 +1751,7 @@ for (const lang of ["ar", "en"] as const)
       "other",
     );
     const search = page.getByLabel(
-      ar ? "البحث في الفحوصات" : "Search investigations",
+      ar ? "البحث في الفحوصات" : "Search Investigations",
       {
         exact: true,
       },
@@ -1765,7 +1807,7 @@ for (const lang of ["ar", "en"] as const)
     const category = entry.getByLabel(ar ? "الفئة" : "Category", {
       exact: true,
     });
-    const name = entry.getByLabel(ar ? "اسم الفئة" : "Category name", {
+    const name = entry.getByLabel(ar ? "اسم الفئة" : "Category Name", {
       exact: true,
     });
     const edit = page.getByRole("button", {
@@ -1901,20 +1943,20 @@ test("catalog search keeps incomplete entries reachable and retains filtered rec
   await page.goto("/staff/admin/diagnoses");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
-    .getByRole("searchbox", { name: "Search catalog", exact: true })
+    .getByRole("searchbox", { name: "Search Catalog", exact: true })
     .fill("no-matching-diagnosis");
   await expect(
     page.getByText("No entries match your search.", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Add main diagnosis", exact: true })
+    .getByRole("button", { name: "Add Main Diagnosis", exact: true })
     .click();
   const arabicName = page.getByRole("textbox", {
-    name: "Arabic name",
+    name: "Arabic Name",
     exact: true,
   });
   const englishName = page.getByRole("textbox", {
-    name: "English name",
+    name: "English Name",
     exact: true,
   });
   await expect(arabicName).toBeVisible();
@@ -1999,15 +2041,15 @@ test("diagnosis catalog records nested levels and saves each entry under its par
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await nodes
     .nth(1)
-    .getByRole("button", { name: "Add sub-diagnosis", exact: true })
+    .getByRole("button", { name: "Add Sub-Diagnosis", exact: true })
     .click();
   const created = nodes.nth(2);
   await expect(created).toHaveAttribute("data-depth", "2");
   await created
-    .getByRole("textbox", { name: "Arabic name", exact: true })
+    .getByRole("textbox", { name: "Arabic Name", exact: true })
     .fill("التهاب البلعوم");
   await created
-    .getByRole("textbox", { name: "English name", exact: true })
+    .getByRole("textbox", { name: "English Name", exact: true })
     .fill("Pharyngitis");
   await expect(created.locator(".admin-section-heading h3")).toHaveText(
     "1.1.1. Pharyngitis",
@@ -2015,16 +2057,16 @@ test("diagnosis catalog records nested levels and saves each entry under its par
   // A parent cannot be moved under itself or one of its own sub-diagnoses.
   const respParent = nodes
     .nth(0)
-    .getByRole("combobox", { name: "Parent diagnosis", exact: true });
+    .getByRole("combobox", { name: "Parent Diagnosis", exact: true });
   await respParent.focus();
   await expect(respParent.locator("option")).toHaveText([
-    "Main diagnosis (top level)",
+    "Main Diagnosis (Top Level)",
     "2. Digestive diseases",
   ]);
   // Move "Digestive diseases" to the second level under "Respiratory diseases".
   const giParent = nodes
     .nth(3)
-    .getByRole("combobox", { name: "Parent diagnosis", exact: true });
+    .getByRole("combobox", { name: "Parent Diagnosis", exact: true });
   await giParent.focus();
   await giParent.selectOption("resp");
   await expect(headings).toHaveText([
@@ -2065,10 +2107,29 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
   const fixture = await administration(page);
   fixture.settings.clinicalMasterData = {
     diagnoses: [
-      { id: "resp", nameAr: "أمراض تنفسية", nameEn: "Respiratory", code: "J00", enabled: true },
-      { id: "quick", nameAr: "التهاب اللوزتين", nameEn: "التهاب اللوزتين", parentId: "resp", enabled: true },
+      {
+        id: "resp",
+        nameAr: "أمراض تنفسية",
+        nameEn: "Respiratory",
+        code: "J00",
+        enabled: true,
+      },
+      {
+        id: "quick",
+        nameAr: "التهاب اللوزتين",
+        nameEn: "التهاب اللوزتين",
+        parentId: "resp",
+        enabled: true,
+      },
       { id: "old", nameAr: "قديم", nameEn: "Old group", enabled: false },
-      { id: "rash", nameAr: "طفح", nameEn: "Rash", code: "j00", parentId: "old", enabled: true },
+      {
+        id: "rash",
+        nameAr: "طفح",
+        nameEn: "Rash",
+        code: "j00",
+        parentId: "old",
+        enabled: true,
+      },
     ],
   };
   fixture.settings._versions.clinicalMasterData = 5;
@@ -2076,7 +2137,7 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
   const nodes = page.locator(".administration-catalog-tree-node");
   const headings = nodes.locator(".admin-section-heading h3");
   const overview = page.getByRole("group", {
-    name: "Diagnosis catalog overview",
+    name: "Diagnosis Catalog Overview",
   });
   await expect(overview).toContainText("2 main · 2 sub-diagnoses");
   await expect(
@@ -2085,12 +2146,17 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
   await expect(
     overview.getByRole("button", { name: "2 Duplicates" }),
   ).toBeVisible();
-  await expect(nodes.nth(3)).toContainText("Name or code also used by: Respiratory");
+  await expect(nodes.nth(3)).toContainText(
+    "Name or Code Also Used by: Respiratory",
+  );
   await expect(nodes.nth(3)).toContainText(
     "“Old group” is disabled, so clinicians see this entry as a main diagnosis.",
   );
 
-  const show = page.getByRole("combobox", { name: "Show entries", exact: true });
+  const show = page.getByRole("combobox", {
+    name: "Show Entries",
+    exact: true,
+  });
   await show.selectOption("incomplete");
   // The match keeps its parent visible for context.
   await expect(headings.locator("visible=true")).toHaveText([
@@ -2107,19 +2173,19 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
   ]);
   await show.selectOption("all");
 
-  await page.getByRole("button", { name: "Collapse all", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse All", exact: true }).click();
   await expect(headings.locator("visible=true")).toHaveText([
     "1. Respiratory",
     "2. Old group",
   ]);
-  await page.getByRole("button", { name: "Expand all", exact: true }).click();
+  await page.getByRole("button", { name: "Expand All", exact: true }).click();
   await expect(headings.locator("visible=true")).toHaveCount(4);
 
   // Completing the English name clears the flag once saved.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await nodes
     .nth(1)
-    .getByRole("textbox", { name: "English name", exact: true })
+    .getByRole("textbox", { name: "English Name", exact: true })
     .fill("Tonsillitis");
   await expect(nodes.nth(1)).not.toContainText("Needs English name");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -2129,8 +2195,9 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
         fixture.requests.filter((request) => request.method === "PUT").length,
     )
     .toBe(1);
-  const saved = fixture.requests.find((request) => request.method === "PUT")!
-    .body;
+  const saved = fixture.requests.find(
+    (request) => request.method === "PUT",
+  )!.body;
   expect(
     saved.value.diagnoses.find((item: any) => item.id === "quick"),
   ).toMatchObject({ nameEn: "Tonsillitis", parentId: "resp" });

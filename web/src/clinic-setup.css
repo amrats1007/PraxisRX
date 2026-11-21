@@ -179,69 +179,6 @@
 .clinic-service-add {
   justify-self: start;
 }
-.logo-picker {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  padding: 18px;
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  min-width: 0;
-}
-.logo-picker-preview {
-  width: 112px;
-  height: 112px;
-  flex: 0 0 112px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.logo-picker-preview img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  object-fit: cover;
-  object-position: center;
-  padding: 0;
-}
-.logo-picker-content {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.logo-picker-content p {
-  margin-bottom: 4px;
-}
-.logo-picker-actions {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 3px;
-}
-.logo-file-name {
-  overflow-wrap: anywhere;
-}
-.logo-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  opacity: 0;
-  clip-path: inset(50%);
-  padding: 0;
-  overflow: hidden;
-}
-.logo-file-input:focus-visible + .logo-picker-actions {
-  outline: 2px solid var(--teal);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
 @media (max-width: 1000px) {
   .setup-layout {
     grid-template-columns: 1fr;
@@ -259,16 +196,6 @@
     padding: 20px 16px;
     grid-template-columns: 1fr;
     gap: 17px;
-  }
-  .logo-picker {
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px;
-  }
-  .logo-picker-preview {
-    width: 72px;
-    height: 72px;
-    flex-basis: 72px;
   }
   .setup-form .form-actions button {
     width: 100%;

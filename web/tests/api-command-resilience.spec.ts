@@ -186,6 +186,70 @@ test("missing data envelope is a coded error rather than successful empty data",
   expect(result).toBe("invalid_response");
 });
 
+test("bare 5xx from the proxy in front of the clinic is an unreachable server", async ({
+  page,
+}) => {
+  await start(page);
+  await page.route("**/api/v1/staff/patients", (r) =>
+    r.fulfill({ status: 502, contentType: "text/plain", body: "" }),
+  );
+  await page.route("**/api/v1/staff/patients/merge", (r) =>
+    r.fulfill({ status: 504, contentType: "text/html", body: "<h1>504</h1>" }),
+  );
+  const result = await page.evaluate(async () => {
+    const reachability: boolean[] = [];
+    window.addEventListener("praxisrx-connection", (event) =>
+      reachability.push((event as CustomEvent).detail),
+    );
+    const outcome = async (run: () => Promise<unknown>) => {
+      try {
+        await run();
+        return "success";
+      } catch (e) {
+        return [(e as any).code, (e as any).outcome ?? null].join(":");
+      }
+    };
+    const w = window as any;
+    return {
+      read: await outcome(() => w.api("/staff/patients")),
+      command: await outcome(() =>
+        w.api("/staff/patients/merge", "POST", { version: 1 }),
+      ),
+      reachability,
+    };
+  });
+  expect(result).toEqual({
+    read: "disconnected:",
+    command: "disconnected:uncertain",
+    reachability: [false, false],
+  });
+});
+
+test("an enveloped 5xx still comes from a reachable clinic server", async ({
+  page,
+}) => {
+  await start(page);
+  await page.route("**/api/v1/staff/patients", (r) =>
+    r.fulfill({
+      status: 500,
+      json: { error: { code: "internal", message: "Internal failure" } },
+    }),
+  );
+  const result = await page.evaluate(async () => {
+    const reachability: boolean[] = [];
+    window.addEventListener("praxisrx-connection", (event) =>
+      reachability.push((event as CustomEvent).detail),
+    );
+    try {
+      await (window as any).api("/staff/patients");
+      return { code: "success", reachability };
+    } catch (e) {
+      return { code: (e as any).code, reachability };
+    }
+  });
+  expect(result).toEqual({ code: "internal", reachability: [true] });
+});
+
 test("uncertain replay is bounded and never loops automatically", async ({
   page,
 }) => {

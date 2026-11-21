@@ -299,7 +299,7 @@ export function useClinicalTestAttachments({
   const picker = mayUpload && (
     <section
       className="clinical-test-attachments wide"
-      aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+      aria-label={ar ? "مرفقات الفحص" : "Test Attachments"}
     >
       <div className="external-result-attachment wide">
         <label className="field">
@@ -313,7 +313,7 @@ export function useClinicalTestAttachments({
             type="file"
             multiple
             accept={acceptedTypes.join(",")}
-            aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+            aria-label={ar ? "مرفقات الفحص" : "Test Attachments"}
             disabled={busy || uncertain || !online || !writable("attachments")}
             onChange={(event) => {
               const selected = Array.from(event.currentTarget.files || []);

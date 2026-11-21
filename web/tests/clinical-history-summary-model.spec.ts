@@ -47,13 +47,13 @@ for (const kind of ["allergy", "condition"] as const) {
         sourceId: "original",
         createdAt: "2026-10-02T09:00:00Z",
       }),
-      record("copy", "current", profile([{ name: "New entry" }]), {
+      record("copy", "current", profile([{ name: "New Entry" }]), {
         sourceId: "correction",
         createdAt: "2026-10-03T09:00:00Z",
       }),
     ];
     expect(clinicalHistoryAssessment(rows, kind)).toEqual(
-      profile([{ name: "New entry" }, { name: "Corrected entry" }]),
+      profile([{ name: "New Entry" }, { name: "Corrected entry" }]),
     );
   });
 

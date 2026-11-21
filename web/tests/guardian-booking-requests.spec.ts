@@ -16,13 +16,13 @@ test("guardian submits a request and sees unconfirmed wording", async ({
   ).toBeVisible();
   await page.locator(".patient-picker select").selectOption("child");
   await expectFieldHints(page.locator("body"));
-  await page.getByLabel("Visit type", { exact: true }).selectOption("consult");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
   await page.locator(".slots button").first().click();
   await page
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("New parent complaint");
   await page
-    .getByRole("button", { name: "Send booking request", exact: true })
+    .getByRole("button", { name: "Send Booking Request", exact: true })
     .click();
   await expect.poll(() => fixture.posts.length).toBe(1);
   expect(fixture.posts[0].path).toBe("/guardian/booking-requests");
@@ -59,11 +59,11 @@ test("approved legacy booking remains confirmed and cancellable", async ({
   const calendar = page.locator(".guardian-confirmed-bookings");
   await expect(calendar.getByText("نورا محمد", { exact: true })).toBeVisible();
   await calendar
-    .getByRole("button", { name: "Cancel appointment", exact: true })
+    .getByRole("button", { name: "Cancel Appointment", exact: true })
     .click();
   await page.getByLabel("Reason", { exact: true }).fill("Family cancellation");
   await page
-    .getByRole("button", { name: "Confirm cancellation", exact: true })
+    .getByRole("button", { name: "Confirm Cancellation", exact: true })
     .click();
   await expect.poll(() => fixture.posts.length).toBe(1);
   expect(fixture.posts[0].path).toBe("/guardian/appointments/legacy/cancel");
@@ -112,7 +112,7 @@ test("guardian sees a specific no-times state and selected slots expose their st
     }),
   ).toBeVisible();
   await page.locator(".patient-picker select").selectOption("child");
-  await page.getByLabel("Visit type", { exact: true }).selectOption("consult");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
   const slot = page.locator(".slots button").first();
   await expect(slot).toHaveAttribute("aria-pressed", "false");
   await slot.click();
@@ -128,6 +128,6 @@ test("guardian sees a specific no-times state and selected slots expose their st
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Send booking request", exact: true }),
+    page.getByRole("button", { name: "Send Booking Request", exact: true }),
   ).toBeDisabled();
 });

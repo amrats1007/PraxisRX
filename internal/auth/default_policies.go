@@ -18,11 +18,11 @@ var defaultPolicyCatalog = []struct {
 	kind, language, title string
 }{
 	{"terms", "ar", "شروط الاستخدام"},
-	{"terms", "en", "Terms of use"},
+	{"terms", "en", "Terms of Use"},
 	{"privacy", "ar", "الخصوصية"},
-	{"privacy", "en", "Privacy policy"},
+	{"privacy", "en", "Privacy Policy"},
 	{"refund", "ar", "الاسترداد"},
-	{"refund", "en", "Refund policy"},
+	{"refund", "en", "Refund Policy"},
 }
 
 // EnsureDefaultPolicies initializes published bilingual policies for kinds

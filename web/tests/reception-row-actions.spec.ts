@@ -5,10 +5,10 @@ import { preparationFixture, row } from "./reception-preparation-fixture";
 test.use({ serviceWorkers: "block" });
 
 const actions = [
-  ["measurements", "الشكوى والقياسات", "Complaint and measurements"],
-  ["results", "نتائج الفحوصات", "Test results"],
-  ["cancel", "إلغاء الزيارة", "Cancel visit"],
-  ["edit", "تعديل الزيارة", "Edit visit"],
+  ["measurements", "الشكوى والقياسات", "Complaint and Measurements"],
+  ["results", "نتائج الفحوصات", "Test Results"],
+  ["cancel", "إلغاء الزيارة", "Cancel Visit"],
+  ["edit", "تعديل الزيارة", "Edit Visit"],
 ] as const;
 
 async function beginEdit(dialog: Locator, lang: "ar" | "en" = "en") {
@@ -75,12 +75,12 @@ for (const lang of ["ar", "en"] as const) {
       page,
       visit,
       "measurements",
-      lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+      lang === "ar" ? "الشكوى والقياسات" : "Complaint and Measurements",
     );
     await measurements.click();
     await expect(
       page.getByRole("dialog", {
-        name: lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+        name: lang === "ar" ? "الشكوى والقياسات" : "Complaint and Measurements",
         exact: true,
       }),
     ).toBeVisible();
@@ -230,7 +230,7 @@ for (const lang of ["ar", "en"] as const) {
         has: page.locator(".reception-child", { hasText: "Current child" }),
       });
       const button = current.getByRole("button", {
-        name: lang === "ar" ? "دخول الغرفة" : "Enter room",
+        name: lang === "ar" ? "دخول الغرفة" : "Enter Room",
         exact: true,
       });
       if (canEnterRoom) {
@@ -297,7 +297,7 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     await queueFixture(page, lang);
-    const label = lang === "ar" ? "خروج من الغرفة" : "Exit room";
+    const label = lang === "ar" ? "خروج من الغرفة" : "Exit Room";
     const waiting = page.locator("tbody tr").filter({
       has: page.locator(".reception-child", { hasText: "Current child" }),
     });
@@ -383,11 +383,11 @@ for (const lang of ["ar", "en"] as const) {
           action === "measurements"
             ? lang === "ar"
               ? "الشكوى والقياسات"
-              : "Complaint and measurements"
+              : "Complaint and Measurements"
             : action === "edit"
               ? lang === "ar"
                 ? "تعديل الزيارة"
-                : "Edit visit"
+                : "Edit Visit"
               : lang === "ar"
                 ? ar
                 : en,
@@ -411,12 +411,12 @@ for (const lang of ["ar", "en"] as const) {
               "وضع قياس الطول",
             ]
           : [
-              "Chief complaint",
+              "Chief Complaint",
               "Weight · kg",
               "Height · cm",
               "Temperature · °C",
               "Pulse · bpm",
-              "Height posture",
+              "Height Posture",
             ])
           await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
         await expect(dialog.locator(".reception-dialog-identity")).toHaveCount(
@@ -429,7 +429,7 @@ for (const lang of ["ar", "en"] as const) {
         await expect(dialog.locator('input[name="reason"]')).toHaveCount(0);
         await expect(
           dialog.getByText(
-            /مصدر الشكوى وسجل التعديل|Complaint source and amendment history|Synthetic old history entry|معرّف المريض الحالي|Current patient identifier|يوم التشغيل|Operating day|source record after identity merging/,
+            /مصدر الشكوى وسجل التعديل|Complaint Source and Amendment History|Synthetic old history entry|معرّف المريض الحالي|Current patient identifier|يوم التشغيل|Operating Day|source record after identity merging/,
           ),
         ).toHaveCount(0);
       } else if (action === "results") {
@@ -442,20 +442,20 @@ for (const lang of ["ar", "en"] as const) {
         ).toHaveCount(0);
         await expect(
           dialog.getByText(
-            /معرّف المريض الحالي|Current patient identifier|يوم التشغيل|Operating day|نتائج الفحوصات والمرفقات|Test results and attachments/,
+            /معرّف المريض الحالي|Current patient identifier|يوم التشغيل|Operating Day|نتائج الفحوصات والمرفقات|Test results and attachments/,
           ),
         ).toHaveCount(0);
         await expect(
           dialog.getByRole("heading", {
             name:
-              lang === "ar" ? "فحوصات طلبها الطبيب" : "Doctor-ordered tests",
+              lang === "ar" ? "فحوصات طلبها الطبيب" : "Doctor-Ordered Tests",
             exact: true,
           }),
         ).toBeVisible();
       } else if (action === "cancel") {
         await expect(
           dialog.getByLabel(
-            lang === "ar" ? "سبب إالغاء الزيارة" : "Cancellation reason",
+            lang === "ar" ? "سبب إالغاء الزيارة" : "Cancellation Reason",
             { exact: true },
           ),
         ).toBeVisible();
@@ -504,7 +504,7 @@ for (const lang of ["ar", "en"] as const) {
         await expect(
           dialog.getByRole("heading", {
             name:
-              lang === "ar" ? "الشكوى والقياسات" : "Complaint and measurements",
+              lang === "ar" ? "الشكوى والقياسات" : "Complaint and Measurements",
             exact: true,
           }),
         ).toBeHidden();
@@ -512,7 +512,7 @@ for (const lang of ["ar", "en"] as const) {
         await expect(
           dialog.getByRole("heading", {
             name:
-              lang === "ar" ? "فحوصات طلبها الطبيب" : "Doctor-ordered tests",
+              lang === "ar" ? "فحوصات طلبها الطبيب" : "Doctor-Ordered Tests",
             exact: true,
           }),
         ).toBeHidden();
@@ -521,7 +521,7 @@ for (const lang of ["ar", "en"] as const) {
       if (action !== "cancel")
         await expect(
           dialog.getByLabel(
-            lang === "ar" ? "سبب إالغاء الزيارة" : "Cancellation reason",
+            lang === "ar" ? "سبب إالغاء الزيارة" : "Cancellation Reason",
             { exact: true },
           ),
         ).toBeHidden();
@@ -617,16 +617,15 @@ test("room entry opens only its confirmation and requires reviewed retry after a
   });
   await page.evaluate(() => (window as any).preparationRefresh());
   const queue = page.locator(".reception-queue-panel");
-  await queue.getByRole("button", { name: "Enter room", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Enter room", exact: true });
+  await queue.getByRole("button", { name: "Enter Room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Enter Room", exact: true });
   await expect(
     dialog.getByText(row.patientName, { exact: true }),
   ).toBeVisible();
   await expect(
-    dialog.getByText(
-      "Confirm that the patient can enter the consultation room?",
-      { exact: true },
-    ),
+    dialog.getByText("Allow the patient to enter the consultation room?", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     dialog.locator(
@@ -635,7 +634,7 @@ test("room entry opens only its confirmation and requires reviewed retry after a
   ).toHaveCount(0);
   expect(writes).toEqual([]);
   const confirm = dialog.getByRole("button", {
-    name: "Enter room",
+    name: "Enter Room",
     exact: true,
   });
   await expect(dialog).toContainText(
@@ -651,7 +650,7 @@ test("room entry opens only its confirmation and requires reviewed retry after a
   expect(writes[0].key).toBeTruthy();
   await page.evaluate(() => (window as any).preparationRefresh());
   await dialog
-    .getByRole("button", { name: "Use reviewed current version", exact: true })
+    .getByRole("button", { name: "Use Reviewed Current Version", exact: true })
     .click();
   expect(writes).toHaveLength(1);
   await confirm.click();
@@ -728,11 +727,11 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
   await page.evaluate(() => (window as any).preparationRefresh());
   await page
     .locator(".reception-queue-counts")
-    .getByRole("button", { name: /In room/ })
+    .getByRole("button", { name: /In Room/ })
     .click();
   const queue = page.locator(".reception-queue-panel");
-  await queue.getByRole("button", { name: "Exit room", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Exit room", exact: true });
+  await queue.getByRole("button", { name: "Exit Room", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Exit Room", exact: true });
   await expect(
     dialog.getByText("Maya Synthetic", { exact: true }),
   ).toBeVisible();
@@ -745,7 +744,7 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
   await expect(dialog.locator("input, textarea")).toHaveCount(0);
   expect(writes).toEqual([]);
   const confirm = dialog.getByRole("button", {
-    name: "Exit room",
+    name: "Exit Room",
     exact: true,
   });
   await confirm.click();
@@ -757,7 +756,7 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
   expect(writes[0].key).toBeTruthy();
   await page.evaluate(() => (window as any).preparationRefresh());
   const review = dialog.getByRole("button", {
-    name: "Use reviewed current version",
+    name: "Use Reviewed Current Version",
     exact: true,
   });
   await expect(review).toBeVisible();
@@ -767,7 +766,7 @@ test("room exit shortcut confirms the exact visit and requires reviewed retry af
   await confirm.click();
   await expect(dialog).toHaveCount(0);
   await expect(
-    queue.getByRole("button", { name: "Exit room", exact: true }),
+    queue.getByRole("button", { name: "Exit Room", exact: true }),
   ).toHaveCount(0);
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toEqual({ version: 9, status: "post_consultation" });
@@ -786,37 +785,37 @@ test("switching focused patient actions preserves unsaved measurements for the s
   ]);
   const queue = page.locator(".reception-queue-panel");
   await (
-    await rowAction(page, queue, "measurements", "Complaint and measurements")
+    await rowAction(page, queue, "measurements", "Complaint and Measurements")
   ).click();
   const measurements = page.getByRole("dialog", {
-    name: "Complaint and measurements",
+    name: "Complaint and Measurements",
     exact: true,
   });
   await beginEdit(measurements);
   await measurements
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Synthetic draft retained while checking results");
   await measurements.getByLabel("Weight · kg", { exact: true }).fill("19.5");
   await measurements
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  await (await rowAction(page, queue, "results", "Test results")).click();
+  await (await rowAction(page, queue, "results", "Test Results")).click();
   const results = page.getByRole("dialog", {
-    name: "Test results",
+    name: "Test Results",
     exact: true,
   });
   await expect(
     results.getByRole("heading", {
-      name: "Doctor-ordered tests",
+      name: "Doctor-Ordered Tests",
       exact: true,
     }),
   ).toBeVisible();
   await results.getByRole("button", { name: "Close", exact: true }).click();
   await (
-    await rowAction(page, queue, "measurements", "Complaint and measurements")
+    await rowAction(page, queue, "measurements", "Complaint and Measurements")
   ).click();
   await expect(
-    measurements.getByLabel("Chief complaint", { exact: true }),
+    measurements.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Synthetic draft retained while checking results");
   await expect(
     measurements.getByLabel("Weight · kg", { exact: true }),
@@ -836,27 +835,33 @@ test("focused measurements save and cancellation confirmation target the current
   ]);
   const queue = page.locator(".reception-queue-panel");
   await (
-    await rowAction(page, queue, "measurements", "Complaint and measurements")
+    await rowAction(page, queue, "measurements", "Complaint and Measurements")
   ).click();
   const measurements = page.getByRole("dialog", {
-    name: "Complaint and measurements",
+    name: "Complaint and Measurements",
     exact: true,
   });
   await beginEdit(measurements);
   await measurements
-    .getByLabel("Chief complaint", { exact: true })
+    .getByLabel("Chief Complaint", { exact: true })
     .fill("Synthetic saved intake");
   await measurements.getByLabel("Weight · kg", { exact: true }).fill("18.5");
   await measurements.getByLabel("Height · cm", { exact: true }).fill("105");
   await measurements.getByLabel("Temperature · °C", { exact: true }).fill("50");
   await measurements
-    .getByLabel("Height posture", { exact: true })
+    .getByLabel("Height Posture", { exact: true })
     .selectOption("standing");
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
   await measurements.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(measurements.getByRole("alert")).toContainText(
+  // The range failure is handed to the application-wide validation toast and
+  // is never repeated as an inline alert inside the measurements window.
+  await expect(
+    measurements.getByLabel("Temperature · °C", { exact: true }),
+  ).toHaveJSProperty(
+    "validationMessage",
     "Temperature must be between 25 and 45 °C.",
   );
+  await expect(measurements.locator("p[role=alert]")).toHaveCount(0);
   expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
   await measurements
     .getByLabel("Temperature · °C", { exact: true })
@@ -884,13 +889,13 @@ test("focused measurements save and cancellation confirmation target the current
   expect(intake?.key).toBeTruthy();
   await expect(measurements).toHaveCount(0);
   await (
-    await rowAction(page, queue, "measurements", "Complaint and measurements")
+    await rowAction(page, queue, "measurements", "Complaint and Measurements")
   ).click();
   await expect(
-    measurements.getByLabel("Chief complaint", { exact: true }),
+    measurements.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Synthetic saved intake");
   await expect(
-    measurements.getByLabel("Correction reason", { exact: true }),
+    measurements.getByLabel("Correction Reason", { exact: true }),
   ).toHaveCount(0);
   await beginEdit(measurements);
   await measurements.getByLabel("Weight · kg", { exact: true }).fill("19.5");
@@ -924,7 +929,7 @@ test("focused measurements save and cancellation confirmation target the current
   expect(correction.key).not.toBe(intake?.key);
   await expect(measurements).toHaveCount(0);
   await (
-    await rowAction(page, queue, "measurements", "Complaint and measurements")
+    await rowAction(page, queue, "measurements", "Complaint and Measurements")
   ).click();
   await expect(
     measurements.getByLabel("Weight · kg", { exact: true }),
@@ -932,13 +937,13 @@ test("focused measurements save and cancellation confirmation target the current
   await measurements
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  await (await rowAction(page, queue, "cancel", "Cancel visit")).click();
+  await (await rowAction(page, queue, "cancel", "Cancel Visit")).click();
   const cancellation = page.getByRole("dialog", {
-    name: "Cancel visit",
+    name: "Cancel Visit",
     exact: true,
   });
   await cancellation
-    .getByLabel("Cancellation reason", { exact: true })
+    .getByLabel("Cancellation Reason", { exact: true })
     .fill("Synthetic patient left before consultation");
   expect(calls.filter((call) => call.method !== "GET")).toHaveLength(2);
   await cancellation
@@ -1035,7 +1040,7 @@ test("previous waiting patients retain row actions while expected and completed 
   });
   for (const [action, , label] of actions)
     await expect(await rowAction(page, previous, action, label)).toBeVisible();
-  await (await rowAction(page, previous, "edit", "Edit visit")).click();
+  await (await rowAction(page, previous, "edit", "Edit Visit")).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).rowActionCalls.at(-1)))
     .toEqual({
@@ -1056,7 +1061,7 @@ test("previous waiting patients retain row actions while expected and completed 
     has: page.locator(".reception-child", { hasText: "Room child" }),
   });
   await expect(
-    await rowAction(page, room, "cancel", "Cancel visit"),
+    await rowAction(page, room, "cancel", "Cancel Visit"),
   ).toBeDisabled();
   for (const [action, , label] of actions.filter(
     ([action]) => action !== "cancel",
@@ -1082,7 +1087,7 @@ test("row actions follow permissions and disappear while access is being refresh
       page,
       page.locator("tbody tr").first(),
       "measurements",
-      "Complaint and measurements",
+      "Complaint and Measurements",
     ),
   ).toBeVisible();
   for (const [, , label] of actions.filter(
@@ -1099,12 +1104,12 @@ test("row actions follow permissions and disappear while access is being refresh
       page,
       page.locator("tbody tr").first(),
       "results",
-      "Test results",
+      "Test Results",
     ),
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Complaint and measurements",
+      name: "Complaint and Measurements",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -1112,13 +1117,13 @@ test("row actions follow permissions and disappear while access is being refresh
     (window as any).rowActionPermissions(["queue.read", "patients.register"]),
   );
   await expect(
-    page.getByRole("button", { name: "Edit visit", exact: true }),
+    page.getByRole("button", { name: "Edit Visit", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Cancel visit", exact: true }),
+    page.getByRole("button", { name: "Cancel Visit", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Test results", exact: true }),
+    page.getByRole("button", { name: "Test Results", exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.evaluate(() => (window as any).rowActionPermissions(["*"]));
@@ -1127,7 +1132,7 @@ test("row actions follow permissions and disappear while access is being refresh
       page,
       page.locator("tbody tr").first(),
       "edit",
-      "Edit visit",
+      "Edit Visit",
     ),
   ).toBeVisible();
   await page.evaluate(() => (window as any).rowActionPending(true));

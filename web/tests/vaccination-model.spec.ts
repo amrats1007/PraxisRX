@@ -150,7 +150,7 @@ test("vaccination location uses recorded answers and keeps unknown places unspec
     [
       { body: { administrationLocation: "clinic" } },
       "داخل العيادة",
-      "Inside clinic",
+      "Inside Clinic",
     ],
     [
       {
@@ -160,12 +160,12 @@ test("vaccination location uses recorded answers and keeps unknown places unspec
         }),
       },
       "خارج العيادة",
-      "Outside clinic",
+      "Outside Clinic",
     ],
     [
       { kind: "vaccination_administration", body: {} },
       "داخل العيادة",
-      "Inside clinic",
+      "Inside Clinic",
     ],
     [{ kind: "vaccination_history", body: {} }, "—", "—"],
     [

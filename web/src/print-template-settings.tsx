@@ -66,8 +66,8 @@ export function PrintLayouts() {
   const [instructions, setInstructions] = useState("");
   const [selectedTestOrderIds, setSelectedTestOrderIds] = useState<string[]>();
   const testExamples = [
-    ["preview-cbc", "صورة دم كاملة (CBC)", "Complete blood count (CBC)"],
-    ["preview-crp", "بروتين سي التفاعلي (CRP)", "C-reactive protein (CRP)"],
+    ["preview-cbc", "صورة دم كاملة (CBC)", "Complete Blood Count (CBC)"],
+    ["preview-crp", "بروتين سي التفاعلي (CRP)", "C-Reactive Protein (CRP)"],
     ["preview-urine", "تحليل بول", "Urinalysis"],
   ].map(([id, nameAr, nameEn]) => ({
     id,
@@ -140,7 +140,7 @@ export function PrintLayouts() {
       setLayout(null);
       setName("");
       setConfirmDelete(false);
-      notify(ar ? "تم حذف القالب" : "Layout deleted");
+      notify(ar ? "تم حذف القالب" : "Template deleted");
       changed();
     } catch (error) {
       notify((error as Error).message, true);
@@ -187,14 +187,14 @@ export function PrintLayouts() {
     >
       <Card
         className="print-template-library"
-        title={ar ? "قوالب الطباعة" : "Print templates"}
+        title={ar ? "قوالب الطباعة" : "Print Templates"}
       >
         {templates.data && templates.data.length > 0 && (
           <Summary className="print-template-library-summary">
             <span>
               <LayoutTemplate size={16} aria-hidden="true" />
               <strong>{templates.data.length}</strong>
-              {ar ? "قالب" : "layouts"}
+              {ar ? "قالب" : "templates"}
             </span>
             <span>
               <span className="print-template-dot" />
@@ -221,7 +221,7 @@ export function PrintLayouts() {
             rows={templates.data || []}
             onSelect={choose}
             selectedId={selected?.id || ""}
-            scrollLabel={ar ? "قائمة قوالب الطباعة" : "Print template list"}
+            scrollLabel={ar ? "قائمة قوالب الطباعة" : "Print Template List"}
             columns={[
               {
                 key: "name",
@@ -245,19 +245,19 @@ export function PrintLayouts() {
               },
               {
                 key: "testedAt",
-                title: ar ? "اختبار الطباعة" : "Physical test",
+                title: ar ? "اختبار الطباعة" : "Print Test",
                 render: (row) =>
                   row.testedAt ? (
                     <bdi>{date(field(row, "testedAt"), lang)}</bdi>
                   ) : (
                     <span className="muted">
-                      {ar ? "لم يُختبر بعد" : "Not tested yet"}
+                      {ar ? "لم يُختبر بعد" : "Not Tested Yet"}
                     </span>
                   ),
               },
               {
                 key: "testReason",
-                title: ar ? "ملاحظات اختبار الطباعة" : "Print-test notes",
+                title: ar ? "ملاحظات اختبار الطباعة" : "Print-Test Notes",
                 render: (row) => {
                   const notes = field(row, "testReason").trim();
                   return notes ? (
@@ -294,15 +294,18 @@ export function PrintLayouts() {
       </Card>
       {!layout && (templates.data?.length || 0) > 0 && (
         <div className="print-template-selection-prompt">
-          <h2>{ar ? "اختر قالبًا للبدء" : "Choose a layout to get started"}</h2>
+          <span className="print-template-prompt-icon">
+            <FileText size={24} aria-hidden="true" />
+          </span>
+          <h2>{ar ? "اختر قالبًا للبدء" : "Choose a Template to Get Started"}</h2>
           <p>
             {hasOperation(actor, "printing.create")
               ? ar
                 ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته، أو أضف قالبًا جديدًا من أسفل القائمة."
-                : "Open a layout to review its formatting and preview, or add a new layout below the list."
+                : "Open a template to review its formatting and preview, or add a new template below the list."
               : ar
                 ? "افتح أحد القوالب لمراجعة تنسيقه ومعاينته."
-                : "Open a layout to review its formatting and preview."}
+                : "Open a template to review its formatting and preview."}
           </p>
         </div>
       )}
@@ -318,7 +321,7 @@ export function PrintLayouts() {
                   <div className="print-template-editor-title">
                     <h2>
                       {selected?.name ||
-                        (ar ? "قالب طباعة جديد" : "New print layout")}
+                        (ar ? "قالب طباعة جديد" : "New Print Template")}
                     </h2>
                     {selected && (
                       <span className="print-template-editor-revision">
@@ -330,7 +333,7 @@ export function PrintLayouts() {
                     {statusBadge(selected?.status || "draft")}
                     {dirty && (
                       <span className="print-template-unsaved">
-                        {ar ? "تعديلات غير محفوظة" : "Unsaved changes"}
+                        {ar ? "تعديلات غير محفوظة" : "Unsaved Changes"}
                       </span>
                     )}
                   </div>
@@ -353,7 +356,7 @@ export function PrintLayouts() {
                         dirty
                           ? ar
                             ? "احفظ التعديلات قبل اعتماد القالب"
-                            : "Save the changes before publishing"
+                            : "Save the Changes Before Publishing"
                           : undefined
                       }
                       onClick={() => setPublishing(true)}
@@ -371,7 +374,7 @@ export function PrintLayouts() {
                     onClick={() => setConfirmDelete(true)}
                   >
                     <Trash2 size={16} aria-hidden="true" />
-                    {ar ? "حذف القالب" : "Delete layout"}
+                    {ar ? "حذف القالب" : "Delete Template"}
                   </button>
                 )}
               </div>
@@ -380,7 +383,7 @@ export function PrintLayouts() {
               <div
                 className="print-template-delete-confirm"
                 role="alertdialog"
-                aria-label={ar ? "تأكيد حذف القالب" : "Confirm layout deletion"}
+                aria-label={ar ? "تأكيد حذف القالب" : "Confirm Template Deletion"}
               >
                 <p>
                   {selected.status === "published"
@@ -389,7 +392,7 @@ export function PrintLayouts() {
                       : `"${selected.name}" will be deleted and no longer offered for new prescriptions. Prescriptions already printed are unchanged.`
                     : ar
                       ? `سيُحذف القالب "${selected.name}" من قائمة القوالب.`
-                      : `"${selected.name}" will be removed from the layout list.`}
+                      : `"${selected.name}" will be removed from the template list.`}
                 </p>
                 <div className="print-template-delete-actions">
                   <button
@@ -451,7 +454,7 @@ export function PrintLayouts() {
                   <div className="print-template-identity">
                     <h3>
                       <FileText size={19} aria-hidden="true" />
-                      {ar ? "بيانات القالب" : "Layout details"}
+                      {ar ? "بيانات القالب" : "Template Details"}
                     </h3>
                     <Field
                       name="name"
@@ -464,7 +467,7 @@ export function PrintLayouts() {
                   <div className="wide print-reference-upload">
                     <h3>
                       <FileImage size={19} aria-hidden="true" />
-                      {ar ? "ورق الروشتة" : "Prescription paper"}
+                      {ar ? "ورق الروشتة" : "Prescription Paper"}
                     </h3>
                     <label className="field">
                       <span>
@@ -509,7 +512,7 @@ export function PrintLayouts() {
                         <FileImage size={16} aria-hidden="true" />
                         {paperFileName ? (
                           <>
-                            {ar ? "الصورة المرفوعة: " : "Uploaded image: "}
+                            {ar ? "الصورة المرفوعة: " : "Uploaded Image: "}
                             <bdi>{paperFileName}</bdi>
                           </>
                         ) : ar ? (
@@ -533,12 +536,12 @@ export function PrintLayouts() {
                 <section className="print-preview-inputs">
                   <h3>
                     <Eye size={19} aria-hidden="true" />
-                    {ar ? "بيانات المعاينة" : "Preview examples"}
+                    {ar ? "بيانات المعاينة" : "Preview Examples"}
                   </h3>
                   <p className="muted">
                     {ar
                       ? "اختر أدوية وجرعات وفحوصات وتعليمات لتجربة التنسيق. الفحوصات أمثلة وهمية، وهذه البيانات مؤقتة ولا تُحفظ في القالب أو ملف مريض."
-                      : "Choose medicines, doses, requested tests and instructions to try the layout. The tests are sample data. Examples are temporary and are not saved in the template or a patient record."}
+                      : "Choose medicines, doses, requested tests and instructions to try the template. The tests are sample data. Examples are temporary and are not saved in the template or a patient record."}
                   </p>
                   <State resource={catalog}>{null}</State>
                   <fieldset
@@ -561,7 +564,7 @@ export function PrintLayouts() {
                       label={
                         ar
                           ? "تعليمات إضافية للروشتة"
-                          : "Additional prescription instructions"
+                          : "Additional Prescription Instructions"
                       }
                       type="textarea"
                       defaultValue={instructions}
@@ -577,15 +580,15 @@ export function PrintLayouts() {
                 <div className="print-template-preview-heading">
                   <h3>
                     <Eye size={19} aria-hidden="true" />
-                    {ar ? "معاينة الروشتة" : "Prescription preview"}
+                    {ar ? "معاينة الروشتة" : "Prescription Preview"}
                   </h3>
-                  <span>{ar ? "معاينة مباشرة" : "Live preview"}</span>
+                  <span>{ar ? "معاينة مباشرة" : "Live Preview"}</span>
                 </div>
                 <div
                   className="print-template-preview-stage"
                   role="region"
                   aria-label={
-                    ar ? "صفحات معاينة الروشتة" : "Prescription preview pages"
+                    ar ? "صفحات معاينة الروشتة" : "Prescription Preview Pages"
                   }
                   tabIndex={0}
                 >
@@ -636,7 +639,7 @@ export function PrintLayouts() {
                   <Download size={18} aria-hidden="true" />
                   {ar
                     ? "تنزيل نسخة اختبار الطباعة"
-                    : "Download a print-test copy"}
+                    : "Download a Print-Test Copy"}
                 </button>
               </aside>
             </div>
@@ -645,7 +648,7 @@ export function PrintLayouts() {
                 <CheckCircle2 size={18} aria-hidden="true" />
                 {ar
                   ? "هذا القالب متاح للطبيب. أي تعديل يُحفظ في إصدار جديد."
-                  : "This layout is available to the doctor. Changes are saved in a new revision."}
+                  : "This template is available to the doctor. Changes are saved in a new revision."}
               </p>
             )}
             {selected?.status === "draft" && publishing && (
@@ -685,7 +688,7 @@ function PublishTemplateDialog({
   return (
     <Modal
       className="print-template-publish-dialog"
-      title={ar ? "اعتماد القالب للطبيب" : "Publish layout for the doctor"}
+      title={ar ? "اعتماد القالب للطبيب" : "Publish Template for the Doctor"}
       titleIcon={<ClipboardCheck size={20} aria-hidden="true" />}
       subtitle={<bdi>{template.name}</bdi>}
       closeLabel={t("close")}
@@ -702,7 +705,7 @@ function PublishTemplateDialog({
         showCancel
         onCancel={onClose}
         submitIcon={<ClipboardCheck size={17} aria-hidden="true" />}
-        submitLabel={ar ? "اعتماد القالب" : "Publish layout"}
+        submitLabel={ar ? "اعتماد القالب" : "Publish Template"}
         onSubmit={async (v) => {
           let tested = template;
           if (!tested.testedAt) {
@@ -728,12 +731,12 @@ function PublishTemplateDialog({
         <p className="muted wide">
           {ar
             ? "اطبع نسخة الاختبار بالحجم الفعلي وراجعها على ورق الروشتة، ثم اعتمد القالب. سيظهر تلقائيًا في الروشتات الجديدة."
-            : "Print a test at actual size and check it on the prescription paper, then publish the layout. It will be selected automatically for new prescriptions."}
+            : "Print a test at actual size and check it on the prescription paper, then publish the template. It will be selected automatically for new prescriptions."}
         </p>
         {template.testedAt ? (
           <p className="print-template-publish-tested wide">
             <CheckCircle2 size={16} aria-hidden="true" />
-            {ar ? "تم اختبار الطباعة في " : "Print tested on "}
+            {ar ? "تم اختبار الطباعة في " : "Print Tested on "}
             <bdi>{date(field(template, "testedAt"), lang)}</bdi>
           </p>
         ) : (
@@ -758,7 +761,7 @@ function PublishTemplateDialog({
             </label>
             <Field
               name="reason"
-              label={ar ? "ملاحظات اختبار الطباعة" : "Print-test notes"}
+              label={ar ? "ملاحظات اختبار الطباعة" : "Print-Test Notes"}
               required
             />
           </>

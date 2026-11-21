@@ -25,7 +25,7 @@ export function PatientDemographicsDialog({
     <Modal
       id="reception-registration-dialog"
       className="registration-design registration-design--patient-only patient-demographics-dialog"
-      title={lang === "ar" ? "تعديل البيانات الأساسية" : "Edit basic details"}
+      title={lang === "ar" ? "تعديل البيانات الأساسية" : "Edit Basic Details"}
       subtitle={<PatientName>{patient.name}</PatientName>}
       closeLabel={t("close")}
       onClose={onClose}

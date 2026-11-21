@@ -259,7 +259,7 @@ test("failed focus checks block editing and retries cannot use the last confirme
   f.hold();
   f.fail(0);
   await region
-    .getByRole("button", { name: "Refresh state", exact: true })
+    .getByRole("button", { name: "Refresh State", exact: true })
     .click();
   await expect(page.getByLabel("intake fetching")).toHaveText("true");
   await expect(

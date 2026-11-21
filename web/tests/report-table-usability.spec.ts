@@ -49,7 +49,7 @@ for (const lang of ["ar", "en"]) {
     await expect(page.getByRole("table")).toHaveCount(0);
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "مسح البحث" : "Clear search",
+        name: lang === "ar" ? "مسح البحث" : "Clear Search",
         exact: true,
       })
       .click();

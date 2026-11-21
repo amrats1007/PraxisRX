@@ -19,7 +19,7 @@ for (const lang of ["ar", "en"] as const)
         await page
           .locator(".reception-heading-actions")
           .getByRole("button", {
-            name: ar ? "مريض جديد" : "New patient",
+            name: ar ? "مريض جديد" : "New Patient",
             exact: true,
           })
           .click();
@@ -42,7 +42,7 @@ for (const lang of ["ar", "en"] as const)
         const field =
           entry === "patient-only"
             ? dialog.locator('[name="name"]')
-            : dialog.getByLabel(ar ? "ملاحظة للطبيب" : "Note to doctor", {
+            : dialog.getByLabel(ar ? "ملاحظة للطبيب" : "Note to Doctor", {
                 exact: true,
               });
         await field.fill(`Synthetic draft ${attempt + 1}`);

@@ -52,7 +52,7 @@ export function ReceptionBookingRequests({
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const searchLabel = ar
     ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-    : "Patient name, patient number, phone or address";
+    : "Patient name, file number, phone or address";
   const calendarDate = (value: string) =>
     value
       ? new Intl.DateTimeFormat(displayLocale(lang), {
@@ -73,11 +73,11 @@ export function ReceptionBookingRequests({
   return (
     <section
       className="reception-booking-requests"
-      aria-label={ar ? "طلبات حجز الزيارات" : "Visit booking requests"}
+      aria-label={ar ? "طلبات حجز الزيارات" : "Visit Booking Requests"}
     >
       <div className="reception-request-filters">
         <label className="field reception-request-search">
-          <span>{ar ? "البحث عن مريض" : "Find a patient"}</span>
+          <span>{ar ? "البحث عن مريض" : "Find a Patient"}</span>
           <span className="reception-request-search-input">
             <Search size={18} aria-hidden="true" />
             <input
@@ -90,23 +90,23 @@ export function ReceptionBookingRequests({
           </span>
         </label>
         <label className="field">
-          <span>{ar ? "حالة الحجز" : "Booking status"}</span>
+          <span>{ar ? "حالة الحجز" : "Booking Status"}</span>
           <select
-            aria-label={ar ? "حالة الحجز" : "Booking status"}
+            aria-label={ar ? "حالة الحجز" : "Booking Status"}
             value={status}
             onChange={(event) => setStatus(event.target.value)}
           >
             <option value="pending">
-              {ar ? "بانتظار الحجز" : "Awaiting booking"}
+              {ar ? "بانتظار الحجز" : "Awaiting Booking"}
             </option>
             <option value="booked">{ar ? "تم الحجز" : "Booked"}</option>
             <option value="all">{ar ? "الكل" : "All"}</option>
           </select>
         </label>
         <label className="field reception-request-date-filter">
-          <span>{ar ? "تاريخ الزيارة" : "Visit date"}</span>
+          <span>{ar ? "تاريخ الزيارة" : "Visit Date"}</span>
           <NumericDateInput
-            aria-label={ar ? "تاريخ الزيارة" : "Visit date"}
+            aria-label={ar ? "تاريخ الزيارة" : "Visit Date"}
             value={day}
             onValue={(value) => setDay(value)}
           />
@@ -125,8 +125,8 @@ export function ReceptionBookingRequests({
             <div className="reception-request-list-header" aria-hidden="true">
               <span>{ar ? "المريض" : "Patient"}</span>
               <span>{ar ? "المصدر" : "Source"}</span>
-              <span>{ar ? "نوع الزيارة" : "Visit type"}</span>
-              <span>{ar ? "التاريخ المطلوب" : "Requested date"}</span>
+              <span>{ar ? "نوع الزيارة" : "Visit Type"}</span>
+              <span>{ar ? "التاريخ المطلوب" : "Requested Date"}</span>
               <span>{ar ? "الإجراء" : "Action"}</span>
             </div>
           )}
@@ -148,15 +148,15 @@ export function ReceptionBookingRequests({
                     {row.source === "guardian_portal" ? (
                       <>
                         <UsersRound size={15} aria-hidden="true" />
-                        {ar ? "بوابة ولي الأمر" : "Guardian portal"}
+                        {ar ? "بوابة ولي الأمر" : "Guardian Portal"}
                       </>
                     ) : (
-                      <>{ar ? "متابعة الطبيب" : "Doctor follow-up"}</>
+                      <>{ar ? "متابعة الطبيب" : "Doctor Follow-Up"}</>
                     )}
                   </dd>
                 </div>
                 <div className="reception-request-visit-type">
-                  <dt>{ar ? "نوع الزيارة" : "Visit type"}</dt>
+                  <dt>{ar ? "نوع الزيارة" : "Visit Type"}</dt>
                   <dd>{visitType(row)}</dd>
                 </div>
                 <div className="reception-request-date">
@@ -164,10 +164,10 @@ export function ReceptionBookingRequests({
                     {row.source === "guardian_portal"
                       ? ar
                         ? "التاريخ المطلوب"
-                        : "Requested date"
+                        : "Requested Date"
                       : ar
                         ? "تاريخ المتابعة"
-                        : "Follow-up date"}
+                        : "Follow-Up Date"}
                   </dt>
                   <dd>
                     {row.requestedDate ? (
@@ -175,7 +175,7 @@ export function ReceptionBookingRequests({
                         {calendarDate(row.requestedDate)}
                       </time>
                     ) : (
-                      <span>{ar ? "غير محدد" : "Not specified"}</span>
+                      <span>{ar ? "غير محدد" : "Not Specified"}</span>
                     )}
                   </dd>
                 </div>
@@ -193,7 +193,7 @@ export function ReceptionBookingRequests({
                         setSelected(row);
                       }}
                     >
-                      {ar ? "استكمال الحجز" : "Complete booking"}
+                      {ar ? "استكمال الحجز" : "Complete Booking"}
                       <Arrow size={16} aria-hidden="true" />
                     </button>
                   </div>

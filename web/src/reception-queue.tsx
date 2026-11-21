@@ -1,3 +1,4 @@
+import { DATE_TIME_SEPARATOR, formatDateTime } from "./date-time";
 import { fileDate } from "./patient-file-date";
 import { emptyDataText } from "./i18n";
 import { ReceptionTableScroll } from "./reception-table-scroll";
@@ -34,6 +35,7 @@ import {
   Clock3,
   CalendarClock,
   UserCheck,
+  UserX,
   DoorOpen,
   LogOut,
   CreditCard,
@@ -55,45 +57,45 @@ const visitActions = [
   {
     action: "measurements",
     ar: "الشكوى والقياسات",
-    en: "Complaint and measurements",
+    en: "Complaint and Measurements",
     Icon: Ruler,
   },
   {
     action: "results",
     ar: "نتائج الفحوصات",
-    en: "Test results",
+    en: "Test Results",
     Icon: FlaskConical,
   },
-  { action: "edit", ar: "تعديل الزيارة", en: "Edit visit", Icon: Pencil },
+  { action: "edit", ar: "تعديل الزيارة", en: "Edit Visit", Icon: Pencil },
   { action: "refund", ar: "استرداد", en: "Refund", Icon: Undo2 },
   {
     action: "unarrive",
-    ar: "إرجاع إلى قائمة الحجز",
-    en: "Return to bookings",
-    Icon: CalendarClock,
+    ar: "إلغاء تسجيل الحضور",
+    en: "Undo Attendance",
+    Icon: UserX,
   },
   {
     action: "cancel",
     ar: "إلغاء الزيارة",
-    en: "Cancel visit",
+    en: "Cancel Visit",
     Icon: CalendarX2,
   },
 ] as const;
 const labels: Record<string, [string, string]> = {
   name: ["المريض", "Patient"],
   status: ["الحالة", "Status"],
-  slot: ["وقت التسجيل / الحضور", "Registration / arrival time"],
-  roomEntry: ["وقت دخول الغرفة", "Room entry time"],
-  roomExit: ["وقت الخروج من الغرفة", "Room exit time"],
-  visitType: ["نوع الزيارة", "Visit type"],
+  slot: ["وقت التسجيل / الحضور", "Registration / Arrival Time"],
+  roomEntry: ["وقت دخول الغرفة", "Room Entry Time"],
+  roomExit: ["وقت الخروج من الغرفة", "Room Exit Time"],
+  visitType: ["نوع الزيارة", "Visit Type"],
   source: ["المصدر", "Source"],
   queueOrder: ["الدور", "Queue"],
   age: ["العمر", "Age"],
-  identity: ["رقم الملف", "File number"],
+  identity: ["رقم الملف", "File Number"],
   gender: ["النوع", "Gender"],
-  phone: ["رقم الهاتف", "Phone number"],
-  payment: ["طريقة الدفع", "Payment method"],
-  cancellation: ["وقت إلغاء الزيارة", "Visit cancellation time"],
+  phone: ["رقم الهاتف", "Phone Number"],
+  payment: ["طريقة الدفع", "Payment Method"],
+  cancellation: ["وقت إلغاء الزيارة", "Visit Cancellation Time"],
 };
 export function QueuePanel({
   day,
@@ -173,20 +175,16 @@ export function QueuePanel({
     const label = direct
       ? lang === "ar"
         ? "وقت التسجيل"
-        : "Registration time"
+        : "Registration Time"
       : lang === "ar"
         ? "وقت الحضور"
-        : "Arrival time";
+        : "Arrival Time";
     const fullTime =
       at && Number.isFinite(Date.parse(at))
-        ? new Intl.DateTimeFormat(displayLocale(lang), {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: "Africa/Cairo",
-          }).format(new Date(at))
+        ? formatDateTime(new Date(at), displayLocale(lang))
         : lang === "ar"
           ? "غير مسجل"
-          : "Not recorded";
+          : "Not Recorded";
     return (
       <ReceptionFact
         className={`reception-visit-time-badge reception-visit-time-${direct ? "direct" : "arrival"}`}
@@ -196,7 +194,7 @@ export function QueuePanel({
         {calendarDate && (
           <>
             <bdi dir="ltr">{calendarDate}</bdi>
-            {" · "}
+            {DATE_TIME_SEPARATOR}
           </>
         )}
         <bdi>{time(at)}</bdi>
@@ -216,7 +214,7 @@ export function QueuePanel({
   const rank = (row: ReceptionRow) => (
     <span
       className="reception-rank"
-      aria-label={lang === "ar" ? "الدور" : "Queue position"}
+      aria-label={lang === "ar" ? "الدور" : "Queue Position"}
     >
       {row.kind === "visit" && row.status === "waiting"
         ? row.queueOrder || "—"
@@ -247,7 +245,7 @@ export function QueuePanel({
     <ReceptionFact
       className="reception-patient-reference"
       Icon={Folder}
-      title={lang === "ar" ? "الملف" : "Patient number"}
+      title={lang === "ar" ? "الملف" : "File Number"}
     >
       <bdi dir="ltr">{receptionPatientReference(row)}</bdi>
     </ReceptionFact>
@@ -276,7 +274,7 @@ export function QueuePanel({
       ) : lang === "ar" ? (
         "غير مسجل"
       ) : (
-        "Not recorded"
+        "Not Recorded"
       )}
     </ReceptionFact>
   );
@@ -343,7 +341,7 @@ export function QueuePanel({
           {row.kind === "expected"
             ? lang === "ar"
               ? "لم يحضر بعد"
-              : "Not yet arrived"
+              : "Not Yet Arrived"
             : receptionLabel(row.status, lang)}
         </ReceptionPill>
       )
@@ -428,10 +426,10 @@ export function QueuePanel({
     const roomLabel = inRoom
       ? lang === "ar"
         ? "خروج من الغرفة"
-        : "Exit room"
+        : "Exit Room"
       : lang === "ar"
         ? "دخول الغرفة"
-        : "Enter room";
+        : "Enter Room";
     const actionButton = (item: (typeof visitActions)[number]) => {
       const { action, ar, en, Icon } = item;
       const label = lang === "ar" ? ar : en;
@@ -516,7 +514,7 @@ export function QueuePanel({
           )}
         {extra.length > 0 && (
           <ReceptionActionMenu
-            label={lang === "ar" ? "مزيد من الإجراءات" : "More actions"}
+            label={lang === "ar" ? "مزيد من الإجراءات" : "More Actions"}
           >
             {extra.map(actionButton)}
           </ReceptionActionMenu>
@@ -527,7 +525,7 @@ export function QueuePanel({
   const table = (rows: ReceptionRow[]) => (
     <ReceptionTableScroll
       lang={lang}
-      label={lang === "ar" ? "أعمدة قائمة الانتظار" : "Waiting list columns"}
+      label={lang === "ar" ? "أعمدة قائمة الانتظار" : "Waiting List Columns"}
       navigationTarget={tableNavigationTarget}
     >
       <table
@@ -701,7 +699,7 @@ export function QueueCounts({
     <div
       className="reception-counts reception-queue-counts"
       role="group"
-      aria-label={lang === "ar" ? "حالة الانتظار" : "Queue counts"}
+      aria-label={lang === "ar" ? "حالة الانتظار" : "Queue Counts"}
       aria-busy={!day}
     >
       {children}
@@ -714,7 +712,7 @@ export function QueueCounts({
         {
           status: "in_room",
           count: day?.counts.inRoom,
-          label: lang === "ar" ? "بالغرفة" : "In room",
+          label: lang === "ar" ? "بالغرفة" : "In Room",
         },
         {
           status: "post_consultation",

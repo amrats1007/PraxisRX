@@ -28,6 +28,11 @@ import {
   hasExaminationOptions,
 } from "./examination-fields";
 import "./examination-settings.css";
+import { examinationConditionProblem } from "./examination-values";
+import {
+  ExaminationConditionEditor,
+  examinationConditionSummary,
+} from "./examination-condition-editor";
 import {
   defaultMedicalHistoryFields,
   medicalHistoryTypes,
@@ -92,15 +97,15 @@ export function ExaminationSettings({
         ? "بنود تسجيل التطعيم"
         : "بنود التطعيم القادم"
       : vaccinationMode !== "recommendation"
-        ? "Vaccination recording fields"
-        : "Next vaccination fields"
+        ? "Vaccination Recording Fields"
+        : "Next Vaccination Fields"
     : medicalHistory
       ? ar
         ? "بنود التاريخ المرضى"
-        : "Medical history fields"
+        : "Medical History Fields"
       : ar
         ? "بنود الفحص"
-        : "Examination fields";
+        : "Examination Fields";
   const types = medicalHistory
     ? Object.fromEntries(
         Object.entries(medicalHistoryTypes).filter(
@@ -173,6 +178,14 @@ export function ExaminationSettings({
       );
       return;
     }
+    const unlinked = fields.find((f) =>
+      examinationConditionProblem(fields, f, ar),
+    );
+    if (unlinked) {
+      setSelected(unlinked.id);
+      setError(examinationConditionProblem(fields, unlinked, ar));
+      return;
+    }
     submitting.current = true;
     setBusy(true);
     setError("");
@@ -218,7 +231,7 @@ export function ExaminationSettings({
         medicalHistory || vaccinationMode ? undefined : (
           <>
             <Stethoscope size={22} />
-            {ar ? "الفحص الطبى" : "Medical examination"}
+            {ar ? "الفحص الطبى" : "Medical Examination"}
           </>
         )
       }
@@ -277,11 +290,12 @@ export function ExaminationSettings({
                     <span>
                       {index + 1}.{" "}
                       {examinationLabel(f, ar) ||
-                        (ar ? "بند جديد" : "New field")}
+                        (ar ? "بند جديد" : "New Field")}
                     </span>
                     <small>
                       {types[f.type]?.[ar ? 0 : 1]}
                       {!f.enabled ? (ar ? " · غير فعّال" : " · Disabled") : ""}
+                      {f.showWhen ? (ar ? " · مرتبط" : " · Linked") : ""}
                     </small>
                   </button>
                   <div className="examination-field-order">
@@ -289,12 +303,12 @@ export function ExaminationSettings({
                       type="button"
                       disabled={disabled || !canEdit || index === 0}
                       aria-label={
-                        (ar ? "لأعلى: " : "Move up: ") +
+                        (ar ? "لأعلى: " : "Move Up: ") +
                         (examinationLabel(f, ar) ||
-                          (ar ? "بند جديد" : "New field"))
+                          (ar ? "بند جديد" : "New Field"))
                       }
-                      data-tooltip={ar ? "لأعلى" : "Move up"}
-                      aria-description={ar ? "لأعلى" : "Move up"}
+                      data-tooltip={ar ? "لأعلى" : "Move Up"}
+                      aria-description={ar ? "لأعلى" : "Move Up"}
                       onClick={() => move(f.id, -1)}
                     >
                       <ArrowUp size={17} aria-hidden="true" />
@@ -305,12 +319,12 @@ export function ExaminationSettings({
                         disabled || !canEdit || index === fields.length - 1
                       }
                       aria-label={
-                        (ar ? "لأسفل: " : "Move down: ") +
+                        (ar ? "لأسفل: " : "Move Down: ") +
                         (examinationLabel(f, ar) ||
-                          (ar ? "بند جديد" : "New field"))
+                          (ar ? "بند جديد" : "New Field"))
                       }
-                      data-tooltip={ar ? "لأسفل" : "Move down"}
-                      aria-description={ar ? "لأسفل" : "Move down"}
+                      data-tooltip={ar ? "لأسفل" : "Move Down"}
+                      aria-description={ar ? "لأسفل" : "Move Down"}
                       onClick={() => move(f.id, 1)}
                     >
                       <ArrowDown size={17} aria-hidden="true" />
@@ -324,7 +338,7 @@ export function ExaminationSettings({
                 onClick={add}
               >
                 <Plus size={17} />
-                {ar ? "إضافة بند" : "Add field"}
+                {ar ? "إضافة بند" : "Add Field"}
               </button>
             </aside>
           }
@@ -336,7 +350,7 @@ export function ExaminationSettings({
                 title={
                   <span dir="auto">
                     {examinationLabel(field, ar) ||
-                      (ar ? "بند جديد" : "New field")}
+                      (ar ? "بند جديد" : "New Field")}
                   </span>
                 }
                 actions={
@@ -354,11 +368,11 @@ export function ExaminationSettings({
                   {[
                     [
                       "nameAr",
-                      ar ? "اسم البند بالعربية" : "Arabic field label",
+                      ar ? "اسم البند بالعربية" : "Arabic Field Label",
                     ],
                     [
                       "nameEn",
-                      ar ? "اسم البند بالإنجليزية" : "English field label",
+                      ar ? "اسم البند بالإنجليزية" : "English Field Label",
                     ],
                   ].map(([key, label]) => (
                     <label className="field" key={key}>
@@ -377,10 +391,10 @@ export function ExaminationSettings({
                     </label>
                   ))}
                   <label className="field">
-                    <span>{ar ? "نوع الإدخال" : "Input type"}</span>
+                    <span>{ar ? "نوع الإدخال" : "Input Type"}</span>
                     <select
                       disabled={disabled || !mayEditField}
-                      aria-label={ar ? "نوع الإدخال" : "Input type"}
+                      aria-label={ar ? "نوع الإدخال" : "Input Type"}
                       value={field.type}
                       onChange={(e) => update("type", e.target.value)}
                     >
@@ -402,24 +416,24 @@ export function ExaminationSettings({
                     </select>
                   </label>
                   <label className="field">
-                    <span>{ar ? "الوحدة الاختيارية" : "Optional unit"}</span>
+                    <span>{ar ? "الوحدة الاختيارية" : "Optional Unit"}</span>
                     <input
                       placeholder={fieldPlaceholder(
                         ar ? "الوحدة الاختيارية" : "Optional unit",
                         "text",
                       )}
                       disabled={disabled || !mayEditField}
-                      aria-label={ar ? "الوحدة الاختيارية" : "Optional unit"}
+                      aria-label={ar ? "الوحدة الاختيارية" : "Optional Unit"}
 
                       value={field.unit || ""}
                       onChange={(e) => update("unit", e.target.value)}
                     />
                   </label>
                   {[
-                    ["helpAr", ar ? "نص مساعد بالعربية" : "Arabic help text"],
+                    ["helpAr", ar ? "نص مساعد بالعربية" : "Arabic Help Text"],
                     [
                       "helpEn",
-                      ar ? "نص مساعد بالإنجليزية" : "English help text",
+                      ar ? "نص مساعد بالإنجليزية" : "English Help Text",
                     ],
                   ].map(([key, label]) => (
                     <label className="field" key={key}>
@@ -458,11 +472,11 @@ export function ExaminationSettings({
                         {[
                           [
                             "nameAr",
-                            ar ? "الاختيار بالعربية" : "Arabic choice",
+                            ar ? "الاختيار بالعربية" : "Arabic Choice",
                           ],
                           [
                             "nameEn",
-                            ar ? "الاختيار بالإنجليزية" : "English choice",
+                            ar ? "الاختيار بالإنجليزية" : "English Choice",
                           ],
                         ].map(([key, label]) => (
                           <label className="field" key={key}>
@@ -513,7 +527,7 @@ export function ExaminationSettings({
                                 ?.options?.some((o: Row) => o.id === option.id))
                           }
                           aria-label={
-                            (ar ? "حذف الاختيار " : "Remove choice ") +
+                            (ar ? "حذف الاختيار " : "Remove Choice ") +
                             (index + 1)
                           }
                           onClick={() =>
@@ -540,9 +554,18 @@ export function ExaminationSettings({
                       }
                     >
                       <Plus size={17} />
-                      {ar ? "إضافة اختيار" : "Add choice"}
+                      {ar ? "إضافة اختيار" : "Add Choice"}
                     </button>
                   </div>
+                )}
+                {!(medicalHistory && historySection(field)) && (
+                  <ExaminationConditionEditor
+                    fields={fields}
+                    field={field}
+                    ar={ar}
+                    disabled={disabled || !mayEditField}
+                    onChange={(showWhen) => update("showWhen", showWhen)}
+                  />
                 )}
                 <div className="examination-definition-tools">
                   <button
@@ -566,7 +589,7 @@ export function ExaminationSettings({
               </fieldset>
               <AdministrationSection
                 className="examination-field-preview"
-                title={ar ? "معاينة البند" : "Field preview"}
+                title={ar ? "معاينة البند" : "Field Preview"}
               >
                 {medicalHistory && historySection(field) ? (
                   <p className="muted">
@@ -575,13 +598,20 @@ export function ExaminationSettings({
                       : "Structured patient-summary section. Required sections need recorded details or an explicit negative physician assessment."}
                   </p>
                 ) : (
-                  <ExaminationInput
-                    key={field.id + field.type}
-                    field={field}
-                    value={undefined}
-                    disabled
-                    onChange={() => {}}
-                  />
+                  <>
+                    <ExaminationInput
+                      key={field.id + field.type}
+                      field={field}
+                      value={undefined}
+                      disabled
+                      onChange={() => {}}
+                    />
+                    {field.showWhen && (
+                      <small className="examination-condition-note">
+                        {examinationConditionSummary(fields, field, ar)}
+                      </small>
+                    )}
+                  </>
                 )}
               </AdministrationSection>
             </div>

@@ -7,7 +7,7 @@ async function openSearch(page: Page, ar = true) {
   await page
     .locator(".reception-heading-actions")
     .getByRole("button", {
-      name: ar ? "تسجيل/حجز زيارة" : "Register / book visit",
+      name: ar ? "تسجيل/حجز زيارة" : "Register / Book Visit",
       exact: true,
     })
     .click();
@@ -19,7 +19,7 @@ async function openCreation(page: Page, patientOnly: boolean, ar = true) {
     await page
       .locator(".reception-heading-actions")
       .getByRole("button", {
-        name: ar ? "مريض جديد" : "New patient",
+        name: ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();
@@ -28,7 +28,7 @@ async function openCreation(page: Page, patientOnly: boolean, ar = true) {
     await search.getByRole("combobox").fill("No matching patient");
     await search
       .getByRole("option", {
-        name: ar ? "تسجيل مريض جديد" : "Register new patient",
+        name: ar ? "تسجيل مريض جديد" : "Register New Patient",
         exact: true,
       })
       .click();
@@ -37,10 +37,10 @@ async function openCreation(page: Page, patientOnly: boolean, ar = true) {
     name: patientOnly
       ? ar
         ? "تسجيل مريض"
-        : "Register patient"
+        : "Register Patient"
       : ar
         ? "حجز وتسجيل"
-        : "Booking and registration",
+        : "Booking and Registration",
     exact: true,
   });
   await expect(dialog).toBeVisible();
@@ -80,12 +80,12 @@ async function expectNoDialogOverflow(dialog: Locator) {
 
 async function expectPaymentFieldsTogether(dialog: Locator, ar: boolean) {
   const method = dialog.getByRole("combobox", {
-    name: ar ? "طريقة الدفع" : "Payment method",
+    name: ar ? "طريقة الدفع" : "Payment Method",
     exact: true,
   });
   await method.selectOption("transfer");
   const option = dialog.getByRole("combobox", {
-    name: ar ? "وسيلة الدفع" : "Payment option",
+    name: ar ? "وسيلة الدفع" : "Payment Option",
     exact: true,
   });
   await expect(option).toHaveValue("");
@@ -139,7 +139,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(empty).toBeVisible();
     await expect(dialog.locator(".registration-save")).toBeDisabled();
     const search = dialog.getByRole("combobox", {
-      name: ar ? "البحث عن المريض" : "Search patient",
+      name: ar ? "البحث عن المريض" : "Search Patient",
       exact: true,
     });
     await expect(search).toBeVisible();
@@ -158,14 +158,14 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await expect(
       dialog.getByRole("button", {
-        name: ar ? "تعديل بيانات المريض" : "Edit patient details",
+        name: ar ? "تعديل بيانات المريض" : "Edit Patient Details",
         exact: true,
       }),
     ).toHaveCount(0);
     await expect(dialog.locator(".registration-patient-edit")).toHaveCount(0);
     await expect(
       dialog.getByRole("combobox", {
-        name: ar ? "نوع الزيارة" : "Visit type",
+        name: ar ? "نوع الزيارة" : "Visit Type",
         exact: true,
       }),
     ).toBeVisible();
@@ -456,19 +456,19 @@ for (const patientOnly of [false, true]) {
     await registrationDesignFixture(page, { patientOnly, lang: "en" });
     const dialog = await openCreation(page, patientOnly, false);
     await dialog
-      .getByRole("radio", { name: "Use date of birth", exact: true })
+      .getByRole("radio", { name: "Use Date of Birth", exact: true })
       .check();
     await dialog.locator('input[name="dob"]').fill("2023-05-01");
-    await dialog.getByRole("radio", { name: "Enter age", exact: true }).check();
+    await dialog.getByRole("radio", { name: "Enter Age", exact: true }).check();
     await dialog.getByLabel("Years", { exact: true }).fill("3");
     await dialog.getByLabel("Months", { exact: true }).fill("4");
     await dialog.getByLabel("Days", { exact: true }).fill("5");
     await expect(dialog.locator('input[name="dob"]')).toHaveCount(0);
     await dialog
-      .getByRole("radio", { name: "Use date of birth", exact: true })
+      .getByRole("radio", { name: "Use Date of Birth", exact: true })
       .check();
     await expect(dialog.locator('input[name="dob"]')).toHaveValue("2023-05-01");
-    await dialog.getByRole("radio", { name: "Enter age", exact: true }).check();
+    await dialog.getByRole("radio", { name: "Enter Age", exact: true }).check();
     await expect(dialog.getByLabel("Years", { exact: true })).toHaveValue("3");
     await expect(dialog.getByLabel("Months", { exact: true })).toHaveValue("4");
     await expect(dialog.getByLabel("Days", { exact: true })).toHaveValue("5");
@@ -492,7 +492,7 @@ for (const lang of ["ar", "en"] as const) {
       // Age is the default; measure the date layout after choosing it.
       await fields
         .getByRole("radio", {
-          name: ar ? "استخدام تاريخ الميلاد" : "Use date of birth",
+          name: ar ? "استخدام تاريخ الميلاد" : "Use Date of Birth",
           exact: true,
         })
         .check();
@@ -517,7 +517,7 @@ for (const lang of ["ar", "en"] as const) {
       });
       await fields
         .getByRole("radio", {
-          name: ar ? "إدخال السن" : "Enter age",
+          name: ar ? "إدخال السن" : "Enter Age",
           exact: true,
         })
         .check();
@@ -568,7 +568,7 @@ for (const lang of ["ar", "en"] as const) {
         .getByRole("radiogroup", {
           name: ar
             ? "إدخال السن أو تاريخ الميلاد"
-            : "Enter age or date of birth",
+            : "Enter Age or Date of Birth",
           exact: true,
         })
         .boundingBox();
@@ -591,7 +591,7 @@ for (const lang of ["ar", "en"] as const) {
       ).toHaveAccessibleDescription(
         ar
           ? "يُحسب تاريخ ميلاد تقريبي من السن المُدخل."
-          : "An estimated birth date is calculated from the entered age.",
+          : "An estimated date of birth is calculated from the entered age.",
       );
       await expectReachable(dialog.locator(".registration-save"));
       await expectNoDialogOverflow(dialog);
@@ -640,7 +640,7 @@ test("compact age booking retains patient age and family contact payloads", asyn
   await fields
     .locator('input[name="name"]')
     .fill("Synthetic age booking patient");
-  await fields.getByRole("radio", { name: "Enter age", exact: true }).check();
+  await fields.getByRole("radio", { name: "Enter Age", exact: true }).check();
   await fields
     .getByRole("spinbutton", { name: "Years", exact: true })
     .fill("3");
@@ -660,7 +660,7 @@ test("compact age booking retains patient age and family contact payloads", asyn
   await contacts
     .getByLabel("Address 1", { exact: true })
     .fill("Synthetic contact address");
-  await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Book Visit", exact: true }).click();
   await dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(2);

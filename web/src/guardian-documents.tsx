@@ -47,7 +47,7 @@ function IssuedDocument({ document }: { document: Row }) {
         <h3>{lang === "ar" ? "نسخة PDF صادرة" : "Issued PDF"}</h3>
         <p>{date(document.createdAt, lang)}</p>
         <span className="muted">
-          {lang === "ar" ? "إصدار السجل" : "Record revision"} ·{" "}
+          {lang === "ar" ? "إصدار السجل" : "Record Revision"} ·{" "}
           <bdi>{document.recordVersion ?? "—"}</bdi>
         </span>
       </div>
@@ -56,7 +56,7 @@ function IssuedDocument({ document }: { document: Row }) {
         disabled={busy || !online}
         aria-busy={busy || undefined}
         onClick={() => void save()}
-        aria-label={`${lang === "ar" ? "تنزيل نسخة PDF صادرة" : "Download issued PDF"} · ${date(document.createdAt, lang)} · ${document.recordVersion}`}
+        aria-label={`${lang === "ar" ? "تنزيل نسخة PDF صادرة" : "Download Issued PDF"} · ${date(document.createdAt, lang)} · ${document.recordVersion}`}
       >
         {busy ? (
           <LoaderCircle size={18} className="spin" aria-hidden="true" />
@@ -69,7 +69,7 @@ function IssuedDocument({ document }: { document: Row }) {
             : "Downloading…"
           : lang === "ar"
             ? "تنزيل نسخة PDF صادرة"
-            : "Download issued PDF"}
+            : "Download Issued PDF"}
       </button>
     </li>
   );
@@ -105,7 +105,7 @@ export function GuardianDocuments() {
             id: patientId,
             name:
               workflowContext?.patientName ||
-              (lang === "ar" ? "المريض المختار" : "Selected patient"),
+              (lang === "ar" ? "المريض المختار" : "Selected Patient"),
           },
         ]
       : patientOptions;
@@ -113,7 +113,7 @@ export function GuardianDocuments() {
     <div className="guardian-documents">
       <State
         resource={patients}
-        moreLabel={lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"}
+        moreLabel={lang === "ar" ? "تحميل مرضى إضافيين" : "Load More Patients"}
       >
         <div className="toolbar guardian-service-selector">
           <SelectPatient
@@ -136,12 +136,12 @@ export function GuardianDocuments() {
           <>
             <GuardianPatientSummary patient={patient} />
             <Card
-              title={lang === "ar" ? "المستندات الصادرة" : "Issued documents"}
+              title={lang === "ar" ? "المستندات الصادرة" : "Issued Documents"}
             >
               <State
                 resource={issued}
                 moreLabel={
-                  lang === "ar" ? "تحميل مستندات أقدم" : "Load older documents"
+                  lang === "ar" ? "تحميل مستندات أقدم" : "Load Older Documents"
                 }
               >
                 {!issued.data?.length && (
@@ -175,7 +175,7 @@ export function GuardianDocuments() {
                 : "The selected patient is unavailable in your current links. Choose a linked patient or reload the list."}
             {!patients.hasMore && !patients.fetching && (
               <button type="button" onClick={patients.reload}>
-                {lang === "ar" ? "إعادة تحميل المرضى" : "Reload patients"}
+                {lang === "ar" ? "إعادة تحميل المرضى" : "Reload Patients"}
               </button>
             )}
           </p>

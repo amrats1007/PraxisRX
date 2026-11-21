@@ -213,7 +213,7 @@ test("combined registration keeps a long duplicate list scrollable and supports 
     .fill("Unmatched synthetic patient");
   await page
     .getByRole("option")
-    .filter({ hasText: "Register new patient" })
+    .filter({ hasText: "Register New Patient" })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog
@@ -283,7 +283,7 @@ test("duplicate warning without patient-read access reveals no records and still
           },
         });
   });
-  await page.getByRole("button", { name: "New patient", exact: true }).click();
+  await page.getByRole("button", { name: "New Patient", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .locator('input[name="name"]')
@@ -325,7 +325,7 @@ test("visit fee follows visit type and priority including an explicitly free urg
             {
               id: "follow",
               nameAr: "متابعة",
-              nameEn: "Follow-up",
+              nameEn: "Follow-Up",
               enabled: true,
               priceMinor: 10000,
               urgentPriceMinor: 0,

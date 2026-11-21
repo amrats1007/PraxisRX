@@ -69,7 +69,7 @@ export function AccountProfile({
         id="account-profile-title"
         className="account-profile-heading"
         Icon={UserRound}
-        title={ar ? "الملف الشخصي" : "My profile"}
+        title={ar ? "الملف الشخصي" : "My Profile"}
         description={
           ar
             ? "إدارة بياناتك وإعدادات حسابك."
@@ -79,7 +79,7 @@ export function AccountProfile({
       <div className="account-profile-layout">
         <aside
           className="account-identity"
-          aria-label={ar ? "هوية الحساب" : "Account identity"}
+          aria-label={ar ? "هوية الحساب" : "Account Identity"}
         >
           <AccountAvatar
             avatar={profile.data?.avatar || ""}
@@ -107,7 +107,7 @@ export function AccountProfile({
           <div
             className="account-profile-tabs"
             role="tablist"
-            aria-label={ar ? "إعدادات الحساب" : "Account settings"}
+            aria-label={ar ? "إعدادات الحساب" : "Account Settings"}
             onKeyDown={(event) => {
               if (
                 !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
@@ -129,10 +129,10 @@ export function AccountProfile({
             }}
           >
             {[
-              ["personal", ar ? "البيانات الشخصية" : "Personal details"],
+              ["personal", ar ? "البيانات الشخصية" : "Personal Details"],
               [
                 "security",
-                ar ? "الأمان وكلمة المرور" : "Security and password",
+                ar ? "الأمان وكلمة المرور" : "Security and Password",
               ],
             ].map(([id, label]) => (
               <button
@@ -155,7 +155,7 @@ export function AccountProfile({
             aria-labelledby="account-tab-personal"
             hidden={tab !== "personal"}
           >
-            <h2>{ar ? "البيانات الشخصية" : "Personal details"}</h2>
+            <h2>{ar ? "البيانات الشخصية" : "Personal Details"}</h2>
             <p className="account-profile-description">
               {ar
                 ? "حدّث بياناتك الشخصية وبيانات التواصل الخاصة بحسابك."
@@ -190,7 +190,7 @@ export function AccountProfile({
             aria-labelledby="account-tab-security"
             hidden={tab !== "security"}
           >
-            <h2>{ar ? "الأمان وكلمة المرور" : "Security and password"}</h2>
+            <h2>{ar ? "الأمان وكلمة المرور" : "Security and Password"}</h2>
             <p className="account-profile-description">
               {ar
                 ? "استخدم كلمة مرور خاصة بحسابك للحفاظ على أمانه."
@@ -278,13 +278,13 @@ function AccountPreferences({ path }: { path: string }) {
     <div
       className="account-preferences"
       role="group"
-      aria-label={ar ? "تفضيلات العرض" : "Display preferences"}
+      aria-label={ar ? "تفضيلات العرض" : "Display Preferences"}
       aria-busy={busy}
     >
       <div className="account-preference">
         <label htmlFor="account-preference-language">
           <Languages size={17} aria-hidden="true" />
-          {ar ? "لغة النظام" : "System language"}
+          {ar ? "لغة النظام" : "System Language"}
         </label>
         <select
           id="account-preference-language"
@@ -303,7 +303,7 @@ function AccountPreferences({ path }: { path: string }) {
           ) : (
             <Sun size={17} aria-hidden="true" />
           )}
-          {ar ? "مظهر النظام" : "System theme"}
+          {ar ? "مظهر النظام" : "System Theme"}
         </label>
         <select
           id="account-preference-theme"
@@ -516,7 +516,7 @@ function PersonalDetails({
         </label>
         <label className="field">
           <span>
-            {ar ? "رقم الهاتف" : "Phone number"}
+            {ar ? "رقم الهاتف" : "Phone Number"}
             <b className="required" aria-hidden="true">
               {" "}
               *
@@ -572,7 +572,7 @@ function PersonalDetails({
             {guardian
               ? ar
                 ? "نوع الحساب"
-                : "Account type"
+                : "Account Type"
               : ar
                 ? "الدور"
                 : "Role"}

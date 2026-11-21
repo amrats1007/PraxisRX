@@ -259,7 +259,7 @@ const editor = (page: Page) => page.locator(".investigation-settings");
 const action = (page: Page, name: string) =>
   editor(page).getByRole("button", { name, exact: true });
 const englishName = (page: Page) =>
-  editor(page).getByLabel("English investigation name", { exact: true });
+  editor(page).getByLabel("English Investigation Name", { exact: true });
 
 async function unavailable(control: Locator) {
   await expect
@@ -281,13 +281,13 @@ for (const lang of ["ar", "en"] as const)
       ".investigation-list .investigation-select",
     );
     const search = page.getByRole("searchbox", {
-      name: ar ? "البحث في الفحوصات" : "Search investigations",
+      name: ar ? "البحث في الفحوصات" : "Search Investigations",
     });
     const categoryFilter = page.getByLabel(
-      ar ? "تصفية بالفئة" : "Filter by category",
+      ar ? "تصفية بالفئة" : "Filter by Category",
       { exact: true },
     );
-    const status = page.getByLabel(ar ? "تصفية بالحالة" : "Filter by status", {
+    const status = page.getByLabel(ar ? "تصفية بالحالة" : "Filter by Status", {
       exact: true,
     });
     await expect(rows).toHaveCount(4);
@@ -318,12 +318,12 @@ for (const lang of ["ar", "en"] as const)
     await rows.click();
     await expect(
       page.getByRole("form", {
-        name: ar ? "بيانات الفحص" : "Investigation details",
+        name: ar ? "بيانات الفحص" : "Investigation Details",
       }),
     ).toBeVisible();
     await action(page, ar ? "تعديل" : "Edit").click();
     const en = page.getByLabel(
-      ar ? "اسم الفحص بالإنجليزية" : "English investigation name",
+      ar ? "اسم الفحص بالإنجليزية" : "English Investigation Name",
       { exact: true },
     );
     await en.fill("Complete blood count — retained clinic label");
@@ -402,19 +402,19 @@ test("adding a category stays pending until the new investigation is saved, and 
 }) => {
   const f = await fixture(page);
   const initial = structuredClone(f.settings.clinicalMasterData);
-  await action(page, "Add investigation").click();
+  await action(page, "Add Investigation").click();
   await expect(englishName(page)).toHaveValue("");
   await page
-    .getByLabel("Arabic investigation name", { exact: true })
+    .getByLabel("Arabic Investigation Name", { exact: true })
     .fill("اسم فحص محفوظ");
   await englishName(page).fill("New retained investigation");
-  await action(page, "Add category").click();
+  await action(page, "Add Category").click();
   const dialog = page.getByRole("dialog", {
-    name: "Add category",
+    name: "Add Category",
     exact: true,
   });
   await dialog
-    .getByLabel("Category name", { exact: true })
+    .getByLabel("Category Name", { exact: true })
     .fill("Clinic category");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -438,11 +438,11 @@ test("adding a category stays pending until the new investigation is saved, and 
     enabled: true,
   });
   await expect(englishName(page)).toBeDisabled();
-  await action(page, "Add investigation").click();
+  await action(page, "Add Investigation").click();
   await englishName(page).fill("Discarded investigation");
-  await action(page, "Add category").click();
+  await action(page, "Add Category").click();
   await dialog
-    .getByLabel("Category name", { exact: true })
+    .getByLabel("Category Name", { exact: true })
     .fill("Discarded category");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await action(page, "Cancel").click();
@@ -462,7 +462,7 @@ test("Other supports a custom category name and cancellation without changing si
   await action(page, "Edit").click();
   await category.selectOption("other");
   await page
-    .getByLabel("Category name", { exact: true })
+    .getByLabel("Category Name", { exact: true })
     .fill("Unsaved category");
   await action(page, "Cancel").click();
   await expect(category).toHaveValue("laboratory");
@@ -470,7 +470,7 @@ test("Other supports a custom category name and cancellation without changing si
   await action(page, "Edit").click();
   await category.selectOption("other");
   await page
-    .getByLabel("Category name", { exact: true })
+    .getByLabel("Category Name", { exact: true })
     .fill("Clinic custom category");
   await action(page, "Save").click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -494,7 +494,7 @@ test("deletion requires confirmation and preserves all other catalog data", asyn
     .click();
   await action(page, "Delete").click();
   const dialog = page.getByRole("dialog", {
-    name: "Delete investigation",
+    name: "Delete Investigation",
     exact: true,
   });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -539,12 +539,12 @@ test("an HTTP 200 response without a confirmed save result retains the draft and
   await englishName(page).fill("Draft with an uncertain save result");
   await action(page, "Save").click();
   await expect.poll(() => f.writes.length).toBe(1);
-  await expect(action(page, "Load latest version")).toBeVisible();
+  await expect(action(page, "Load Latest Version")).toBeVisible();
   await expect(action(page, "Save")).toBeDisabled();
   await expect(englishName(page)).toHaveValue(
     "Draft with an uncertain save result",
   );
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(englishName(page)).toBeDisabled();
   await expect(englishName(page)).toHaveValue(
     "Draft with an uncertain save result",
@@ -565,15 +565,15 @@ test("malformed latest responses never discard an entered draft", async ({
   f.settings._versions.clinicalMasterData++;
   await expect.poll(f.connected).toBe(true);
   f.publish();
-  await expect(action(page, "Load latest version")).toBeVisible();
+  await expect(action(page, "Load Latest Version")).toBeVisible();
   for (const kind of ["null", "catalog"] as const) {
     f.malformReads(kind);
     const response = page.waitForResponse((candidate) =>
       candidate.url().endsWith("/api/v1/staff/settings"),
     );
-    await action(page, "Load latest version").click();
+    await action(page, "Load Latest Version").click();
     await response;
-    await expect(action(page, "Load latest version")).toBeEnabled();
+    await expect(action(page, "Load Latest Version")).toBeEnabled();
     await expect(englishName(page)).toHaveValue(
       "Retained while latest is malformed",
     );
@@ -581,7 +581,7 @@ test("malformed latest responses never discard an entered draft", async ({
     expect(f.writes).toEqual([]);
   }
   f.recoverReads();
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(englishName(page)).toHaveValue(names.en);
   await expect(englishName(page)).toBeDisabled();
 });
@@ -590,24 +590,24 @@ test("an absent unsaved catalog can recover from a failed read and create its fi
   page,
 }) => {
   const f = await fixture(page, { absent: true });
-  await action(page, "Add investigation").click();
+  await action(page, "Add Investigation").click();
   await page
-    .getByLabel("Arabic investigation name", { exact: true })
+    .getByLabel("Arabic Investigation Name", { exact: true })
     .fill("مسودة أول فحص");
   await englishName(page).fill("Unsaved first investigation");
   await expect.poll(f.connected).toBe(true);
   f.failReads();
   f.publish();
-  await expect(action(page, "Load latest version")).toBeVisible();
+  await expect(action(page, "Load Latest Version")).toBeVisible();
   await expect(englishName(page)).toHaveValue("Unsaved first investigation");
   f.recoverReads();
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(englishName(page)).toHaveCount(0);
   await expect(editor(page).locator(".investigation-select")).toHaveCount(0);
   expect(f.writes).toEqual([]);
-  await action(page, "Add investigation").click();
+  await action(page, "Add Investigation").click();
   await page
-    .getByLabel("Arabic investigation name", { exact: true })
+    .getByLabel("Arabic Investigation Name", { exact: true })
     .fill("أول فحص محفوظ");
   await englishName(page).fill("First saved investigation");
   await action(page, "Save").click();
@@ -628,16 +628,16 @@ test("a 409 blocks stale saving and only a successful explicit latest read disca
   await englishName(page).fill("Retained conflict draft");
   await action(page, "Save").click();
   await expect.poll(() => f.writes.length).toBe(1);
-  await expect(action(page, "Load latest version")).toBeVisible();
+  await expect(action(page, "Load Latest Version")).toBeVisible();
   await expect(action(page, "Save")).toBeDisabled();
   await expect(englishName(page)).toHaveValue("Retained conflict draft");
   f.failReads();
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(page.locator(".toast")).toContainText("Refresh unavailable");
   await expect(englishName(page)).toHaveValue("Retained conflict draft");
   await expect(action(page, "Save")).toBeDisabled();
   f.recoverReads();
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(englishName(page)).toHaveValue("Latest blood count label");
   await expect(englishName(page)).toBeDisabled();
   await action(page, "Edit").click();
@@ -663,7 +663,7 @@ test("a background catalog update retains the existing draft and blocks stale ov
   f.publish();
   await expect(action(page, "Save")).toBeDisabled();
   await expect(englishName(page)).toHaveValue("Retained live draft");
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(englishName(page)).toHaveValue("Background catalog label");
   expect(f.writes).toEqual([]);
 });
@@ -672,18 +672,18 @@ test("a background catalog update preserves a new investigation and its pending 
   page,
 }) => {
   const f = await fixture(page);
-  await action(page, "Add investigation").click();
+  await action(page, "Add Investigation").click();
   await page
-    .getByLabel("Arabic investigation name", { exact: true })
+    .getByLabel("Arabic Investigation Name", { exact: true })
     .fill("مسودة فحص محفوظة");
   await englishName(page).fill("Retained new investigation draft");
-  await action(page, "Add category").click();
+  await action(page, "Add Category").click();
   const dialog = page.getByRole("dialog", {
-    name: "Add category",
+    name: "Add Category",
     exact: true,
   });
   await dialog
-    .getByLabel("Category name", { exact: true })
+    .getByLabel("Category Name", { exact: true })
     .fill("Pending category");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   const before = f.reads();
@@ -695,7 +695,7 @@ test("a background catalog update preserves a new investigation and its pending 
     "Retained new investigation draft",
   );
   await expect(
-    page.getByLabel("Arabic investigation name", { exact: true }),
+    page.getByLabel("Arabic Investigation Name", { exact: true }),
   ).toHaveValue("مسودة فحص محفوظة");
   await expect(page.getByLabel("Category", { exact: true })).toHaveValue(
     "Pending category",
@@ -712,11 +712,11 @@ test("a failed background read retains the draft until an explicit successful re
   await expect.poll(f.connected).toBe(true);
   f.failReads();
   f.publish();
-  await expect(action(page, "Load latest version")).toBeVisible();
+  await expect(action(page, "Load Latest Version")).toBeVisible();
   await expect(englishName(page)).toHaveValue("Retained during read failure");
   await expect(action(page, "Save")).toBeDisabled();
   f.recoverReads();
-  await action(page, "Load latest version").click();
+  await action(page, "Load Latest Version").click();
   await expect(englishName(page)).toHaveValue(names.en);
   await expect(englishName(page)).toBeDisabled();
   expect(f.writes).toEqual([]);
@@ -733,9 +733,9 @@ for (const empty of [false, true])
     });
     await unavailable(action(page, "Edit"));
     await unavailable(action(page, "Delete"));
-    await action(page, "Add investigation").click();
+    await action(page, "Add Investigation").click();
     await page
-      .getByLabel("Arabic investigation name", { exact: true })
+      .getByLabel("Arabic Investigation Name", { exact: true })
       .fill("فحص جديد محفوظ");
     await englishName(page).fill("Created investigation");
     await action(page, "Save").click();
@@ -754,9 +754,9 @@ test("read-only authority keeps search and details available without mutation co
   await expect(englishName(page)).toBeDisabled();
   await unavailable(action(page, "Edit"));
   await unavailable(action(page, "Delete"));
-  await unavailable(action(page, "Add investigation"));
+  await unavailable(action(page, "Add Investigation"));
   await page
-    .getByRole("searchbox", { name: "Search investigations" })
+    .getByRole("searchbox", { name: "Search Investigations" })
     .fill("Chest");
   await editor(page)
     .getByRole("button", { name: "Chest X-ray", exact: true })
@@ -773,11 +773,11 @@ test("separate delete-only authority can confirm removal without create or edit 
     permissions: ["settings.read", "settings.delete"],
   });
   await unavailable(action(page, "Edit"));
-  await unavailable(action(page, "Add investigation"));
+  await unavailable(action(page, "Add Investigation"));
   await expect(englishName(page)).toBeDisabled();
   await action(page, "Delete").click();
   await page
-    .getByRole("dialog", { name: "Delete investigation", exact: true })
+    .getByRole("dialog", { name: "Delete Investigation", exact: true })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -812,7 +812,7 @@ test("a closed investigation application keeps the catalog visible and blocks al
   await expect(editor(page).locator(".investigation-select")).toHaveCount(4);
   await unavailable(action(page, "Edit"));
   await unavailable(action(page, "Delete"));
-  await unavailable(action(page, "Add investigation"));
+  await unavailable(action(page, "Add Investigation"));
   await expect(englishName(page)).toBeDisabled();
   expect(f.writes).toEqual([]);
 });

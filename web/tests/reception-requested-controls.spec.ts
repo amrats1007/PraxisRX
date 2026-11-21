@@ -72,7 +72,7 @@ for (const width of [1920, 901, 390, 320])
       bookings.locator(
         ".reception-booking-tools .reception-filter-fields > label",
       ),
-    ).toHaveCount(4);
+    ).toHaveCount(6);
     await expect(
       bookings.getByRole("searchbox", { name: "بحث", exact: true }),
     ).toBeVisible();

@@ -83,8 +83,8 @@ import {
 } from "./reception-model";
 function newRegistrationVisitSections(): ReceptionDraft["sections"] {
   return {
-    arrival: { paymentMode: "cash" },
-    booking: { paymentMode: "cash" },
+    arrival: { paymentMode: "later" },
+    booking: { paymentMode: "later" },
   };
 }
 type RegistrationDialogProps = {
@@ -273,13 +273,15 @@ function RegularRegistrationDialog({
     ),
     [editing, setEditing] = useState<Row | null>(null),
     [editReview, setEditReview] = useState<Row | null>(null),
-    [error, setError, reportError, inlineError] = useOperationFeedback(),
+    // The dialog announces every error as a toast; `error` only gates commands.
+    [error, setError, reportError] = useOperationFeedback({ toastOnly: true }),
     [busy, setBusy] = useState(false),
     [revision, setRevision] = useState(0),
     [review, setReview] = useState<Row | null>(null),
     [bookingConflict, setBookingConflict] = useState<{
       patientId: string;
       mode: "arrival" | "booking";
+      seq: number;
     } | null>(null),
     [recoveryStage, setRecoveryStage] = useState<ReceptionCommandStage | null>(
       null,
@@ -287,18 +289,18 @@ function RegularRegistrationDialog({
     [recoveryRows, setRecoveryRows] = useState<Row[] | null>(null),
     [recoveryHasMore, setRecoveryHasMore] = useState(false);
   const flow = useRef(false);
-  const feedback = useRef<HTMLParagraphElement>(null);
   const invalidField = useRef<HTMLInputElement | HTMLSelectElement | null>(
     null,
   );
+  // A rejected field may be disabled while the command is busy; focus it once
+  // the form is editable again.
   useEffect(() => {
-    if (!inlineError || busy) return;
-    const target = invalidField.current?.isConnected
-      ? invalidField.current
-      : feedback.current;
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "nearest" });
-  }, [inlineError, busy]);
+    if (!error || busy) return;
+    const target = invalidField.current;
+    if (!target?.isConnected) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "nearest" });
+  }, [error, busy]);
   const patientFields = draft.sections.patient || {};
   const duplicate = usePatientDuplicateReview();
   const patientContacts =
@@ -518,7 +520,7 @@ function RegularRegistrationDialog({
   }, [mode, fields.day, bookingPosition.data?.day]);
   const bookingDescription = (row: Row) =>
     row.bookingDay
-      ? `${fileDate(row.bookingDay, lang)} · ${ar ? "الدور" : "Booking position"} ${row.bookingOrder}`
+      ? `${fileDate(row.bookingDay, lang)} · ${ar ? "الدور" : "Booking Position"} ${row.bookingOrder}`
       : date(row.startAt || row.slotAt, lang);
   const queueDay = useResource<Row>(
     !patientOnly &&
@@ -1224,7 +1226,12 @@ function RegularRegistrationDialog({
           ) &&
           ["visit.arrive", "appointment.book"].includes(stage)
         ) {
-          setBookingConflict({ patientId: draft.context.patientId, mode });
+          // A new sequence re-announces the conflict toast on every rejection.
+          setBookingConflict((current) => ({
+            patientId: draft.context.patientId,
+            mode,
+            seq: (current?.seq ?? 0) + 1,
+          }));
           if (c.booking) setError("");
           else
             reportError(
@@ -1313,17 +1320,10 @@ function RegularRegistrationDialog({
       setError(failure.message);
     } else reportError(failure);
   };
+  // The validation toast names the field and the browser's actual reason
+  // (missing, out of range, ...), so no second, vaguer message is set here.
   const reportInvalid = (input: HTMLInputElement | HTMLSelectElement) => {
     revealInvalidField(input);
-    const label =
-      input.getAttribute("aria-label") ||
-      input.labels?.[0]?.querySelector("span")?.textContent ||
-      input.name;
-    setError(
-      ar
-        ? `يرجى مراجعة حقل «${label}» وإدخال قيمة صحيحة.`
-        : `Please review "${label}" and enter a valid value.`,
-    );
     input.reportValidity();
   };
   const save = async () => {
@@ -1828,22 +1828,11 @@ function RegularRegistrationDialog({
   const needsPatientSelection = showPatientLookup && !draft.context.patientId;
   const errorFeedback = duplicate.review ? (
     <PatientDuplicateNotice matches={duplicate.review.matches} />
-  ) : (
-    inlineError && (
-      <p
-        ref={feedback}
-        className="registration-feedback"
-        role="alert"
-        tabIndex={-1}
-      >
-        {inlineError}
-      </p>
-    )
-  );
+  ) : null;
   const patientIdentity = draft.context.patientId ? (
     <section
       className={`reception-registration-identity${showPatientLookup ? " registration-identity-compact" : ""}`}
-      aria-label={ar ? "بيانات المريض المختار" : "Selected patient details"}
+      aria-label={ar ? "بيانات المريض المختار" : "Selected Patient Details"}
     >
       <div className="registration-patient-heading">
         {identity && c.registryRead && !editing ? (
@@ -1857,7 +1846,7 @@ function RegularRegistrationDialog({
             </span>
             <div>
               <span className="registration-patient-caption">
-                {ar ? "بيانات المريض" : "Patient details"}
+                {ar ? "بيانات المريض" : "Patient Details"}
               </span>
               <h3>
                 <PatientName>{draft.context.patientName}</PatientName>
@@ -1881,7 +1870,7 @@ function RegularRegistrationDialog({
                 setError("");
               }}
             >
-              {ar ? "إلغاء التعديل" : "Cancel edit"}
+              {ar ? "إلغاء التعديل" : "Cancel Edit"}
             </ActionButton>
           ) : (
             <ActionButton
@@ -1889,7 +1878,7 @@ function RegularRegistrationDialog({
               type="button"
               onClick={() => void loadEdit()}
             >
-              {ar ? "تعديل بيانات المريض" : "Edit patient details"}
+              {ar ? "تعديل بيانات المريض" : "Edit Patient Details"}
             </ActionButton>
           ))}
       </div>
@@ -1916,7 +1905,7 @@ function RegularRegistrationDialog({
           {editing && c.registryWrite && c.registryRead && (
             <PatientDemographics
               hideIdentityStatus
-              submitLabel={ar ? "حفظ التعديلات" : "Save changes"}
+              submitLabel={ar ? "حفظ التعديلات" : "Save Changes"}
               key={editing.id + "|" + editing.version}
               patient={editing}
               draft={draft.sections.patientEdit?.fields}
@@ -2034,7 +2023,7 @@ function RegularRegistrationDialog({
             disabled={busy || !!uncertain || receptionAccessPending}
             onClick={startAnother}
           >
-            {ar ? "تسجيل زيارة / حجز آخر" : "Register another visit / booking"}
+            {ar ? "تسجيل زيارة / حجز آخر" : "Register Another Visit / Booking"}
           </button>
         )}
         {bookingEdit.locked ? (
@@ -2090,7 +2079,7 @@ function RegularRegistrationDialog({
               : registered
                 ? ar
                   ? "استكمال التسجيل"
-                  : "Continue registration"
+                  : "Continue Registration"
                 : mode === "booking"
                   ? editingBooking
                     ? ar
@@ -2102,7 +2091,7 @@ function RegularRegistrationDialog({
                   : pinned
                     ? ar
                       ? "إثبات الحضور وتحديد الدور"
-                      : "Confirm arrival and queue"
+                      : "Confirm Arrival and Queue"
                     : ar
                       ? "حفظ"
                       : "Save"}
@@ -2152,26 +2141,26 @@ function RegularRegistrationDialog({
         patientOnly
           ? ar
             ? "تسجيل مريض"
-            : "Register patient"
+            : "Register Patient"
           : creating
             ? ar
               ? "حجز وتسجيل"
-              : "Booking and registration"
+              : "Booking and Registration"
             : editingBooking
               ? ar
                 ? "تعديل الزيارة"
-                : "Edit visit"
+                : "Edit Visit"
               : pinned
                 ? ar
                   ? "إثبات الحضور ومراجعة الحجز"
-                  : "Confirm arrival and review booking"
+                  : "Confirm Arrival and Review Booking"
                 : visit
                   ? ar
                     ? "هوية المريض والتسجيل"
-                    : "Patient identity and registration"
+                    : "Patient Identity and Registration"
                   : ar
                     ? "تسجيل/حجز زيارة"
-                    : "Register / book visit"
+                    : "Register / Book Visit"
       }
       closeLabel={t("close")}
       onClose={onClose}
@@ -2195,24 +2184,24 @@ function RegularRegistrationDialog({
       {recoveryNeeded && (
         <section
           aria-label={
-            ar ? "مراجعة نتيجة الحفظ السابقة" : "Review previous save outcome"
+            ar ? "مراجعة نتيجة الحفظ السابقة" : "Review Previous Save Outcome"
           }
         >
           <p>
             {ar
               ? "سُحبت بيانات المحاولة السابقة مع تغير الصلاحيات. راجع السجل الحالي؛ لا تعود بيانات الطلب أو مفتاحه."
-              : "The previous command payload was removed after permissions changed. Review current records; its body and key cannot be restored."}
+              : "The previous request details were removed after permissions changed. Review the current records; the original request cannot be restored."}
           </p>
           <button
             disabled={busy || receptionAccessPending}
             onClick={() => void reviewRecords()}
           >
-            {ar ? "مراجعة السجلات الحالية" : "Review current records"}
+            {ar ? "مراجعة السجلات الحالية" : "Review Current Records"}
           </button>
         </section>
       )}
       {recoveryStage && recoveryRows && (
-        <section aria-label={ar ? "السجلات الحالية" : "Current records"}>
+        <section aria-label={ar ? "السجلات الحالية" : "Current Records"}>
           {recoveryRows.map((row) => {
             const reference = recoveryStage.startsWith("patient.")
               ? receptionPatientReference(row)
@@ -2229,7 +2218,7 @@ function RegularRegistrationDialog({
                   {receptionLabel(row.status, lang)}
                 </span>
                 <button onClick={() => adoptRecord(row)}>
-                  {(ar ? "استخدام السجل الحالي " : "Use existing record ") +
+                  {(ar ? "استخدام السجل الحالي " : "Use Existing Record ") +
                     reference}
                 </button>
               </div>
@@ -2240,7 +2229,7 @@ function RegularRegistrationDialog({
               value=""
               onSelect={adoptRecord}
               onNew={beginNewPatient}
-              label={ar ? "البحث عن المريض" : "Search patient"}
+              label={ar ? "البحث عن المريض" : "Search Patient"}
               maxResults={10}
               resultPresentation="reception"
               showNew={false}
@@ -2249,14 +2238,14 @@ function RegularRegistrationDialog({
           <p>
             {ar
               ? "النتيجة غير المحسومة تظل محمية حتى تحديد السجل المحفوظ. غياب صف من قائمة اليوم لا يثبت عدم الحفظ."
-              : "An unresolved outcome remains guarded until a saved record is identified. Absence from today's projection does not prove it was unsaved."}
+              : "An unresolved outcome remains guarded until a saved record is identified. Its absence from today's list does not prove it was not saved."}
           </p>
           {recoveryHasMore && (
             <button
               disabled={busy || receptionAccessPending}
               onClick={() => void reviewRecords(true)}
             >
-              {ar ? "تحميل سجلات أقدم للمراجعة" : "Load older current records"}
+              {ar ? "تحميل سجلات أقدم للمراجعة" : "Load Older Current Records"}
             </button>
           )}
           {recoveryStage === "visit.arrive" && !c.registryRead && (
@@ -2274,7 +2263,7 @@ function RegularRegistrationDialog({
           <p>
             {ar
               ? "لم تتأكد نتيجة الحفظ. أعد نفس الطلب قبل تغيير البيانات."
-              : "The save outcome is uncertain. Replay the same request before editing."}
+              : "The save outcome is uncertain. Retry the same request before editing."}
           </p>
           <button
             disabled={
@@ -2295,7 +2284,7 @@ function RegularRegistrationDialog({
               )
             }
           >
-            {ar ? "إعادة نفس الطلب" : "Retry same request"}
+            {ar ? "إعادة نفس الطلب" : "Retry Same Request"}
           </button>
         </div>
       )}
@@ -2326,14 +2315,14 @@ function RegularRegistrationDialog({
                   value=""
                   onSelect={choose}
                   onNew={beginNewPatient}
-                  label={ar ? "البحث عن المريض" : "Search patient"}
+                  label={ar ? "البحث عن المريض" : "Search Patient"}
                   maxResults={10}
                   resultPresentation="reception"
                   showNew={false}
                   placeholder={
                     ar
                       ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-                      : "Patient name, patient number, phone or address"
+                      : "Patient name, file number, phone or address"
                   }
                 />
               </>
@@ -2357,7 +2346,7 @@ function RegularRegistrationDialog({
             id="registration-new-patient-fields"
             disabled={!applicationWritable("patients")}
             className="registration-new-fields"
-            aria-label={ar ? "بيانات المريض" : "Patient details"}
+            aria-label={ar ? "بيانات المريض" : "Patient Details"}
           >
             <PatientRegistrationFields
               values={patientFields}
@@ -2376,7 +2365,7 @@ function RegularRegistrationDialog({
           c.booking &&
           !receptionAccessPending && (
             <RegistrationBookingConflict
-              key={bookingConflict.patientId + mode}
+              key={bookingConflict.patientId + mode + bookingConflict.seq}
               patientId={bookingConflict.patientId}
               mode={mode}
             />
@@ -2404,7 +2393,7 @@ function RegularRegistrationDialog({
                 <div className="registration-section-heading">
                   <h3>
                     <CalendarDays size={20} aria-hidden="true" />
-                    {ar ? "تفاصيل الزيارة" : "Visit details"}
+                    {ar ? "تفاصيل الزيارة" : "Visit Details"}
                   </h3>
                 </div>
               )}
@@ -2417,7 +2406,7 @@ function RegularRegistrationDialog({
                     onClick={() => setMode("arrival")}
                   >
                     <CalendarDays size={17} aria-hidden="true" />
-                    {ar ? "تسجيل زيارة" : "Register visit"}
+                    {ar ? "تسجيل زيارة" : "Register Visit"}
                   </button>
                 )}
                 {c.bookingCreate && (
@@ -2433,7 +2422,7 @@ function RegularRegistrationDialog({
                     onClick={() => setMode("booking")}
                   >
                     <CalendarClock size={17} aria-hidden="true" />
-                    {ar ? "حجز زيارة" : "Book visit"}
+                    {ar ? "حجز زيارة" : "Book Visit"}
                   </button>
                 )}
               </div>
@@ -2507,7 +2496,7 @@ function RegularRegistrationDialog({
                     <span>
                       {ar
                         ? "مصدر التسجيل / الحجز"
-                        : "Registration / booking source"}
+                        : "Registration / Booking Source"}
                       <RequiredMark />
                     </span>
                     <RegistrationSourceSelect
@@ -2515,7 +2504,7 @@ function RegularRegistrationDialog({
                       label={
                         ar
                           ? "مصدر التسجيل / الحجز"
-                          : "Registration / booking source"
+                          : "Registration / Booking Source"
                       }
                       value={registrationSource}
                       current={attemptedSource || pinned?.source}
@@ -2523,9 +2512,9 @@ function RegularRegistrationDialog({
                     />
                   </label>
                   <label className="field wide registration-notes-field">
-                    <span>{ar ? "ملاحظات" : "Organizational notes"}</span>
+                    <span>{ar ? "ملاحظات" : "Organizational Notes"}</span>
                     <textarea
-                      aria-label={ar ? "ملاحظات" : "Organizational notes"}
+                      aria-label={ar ? "ملاحظات" : "Organizational Notes"}
                       rows={2}
                       placeholder={
                         ar
@@ -2537,13 +2526,13 @@ function RegularRegistrationDialog({
                     />
                   </label>
                   <label className="field wide registration-doctor-note-field">
-                    <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+                    <span>{ar ? "ملاحظة للطبيب" : "Note to Doctor"}</span>
                     <textarea
                       placeholder={fieldPlaceholder(
                         ar ? "ملاحظة للطبيب" : "Note to doctor",
                         "textarea",
                       )}
-                      aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                      aria-label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
                       rows={1}
                       value={fields.doctorNote ?? pinned?.doctorNote ?? ""}
                       onChange={(e) => edited({ doctorNote: e.target.value })}
@@ -2553,9 +2542,9 @@ function RegularRegistrationDialog({
                     <div
                       className="registration-visit-price"
                       role="status"
-                      aria-label={ar ? "سعر الكشف" : "Consultation fee"}
+                      aria-label={ar ? "سعر الكشف" : "Consultation Fee"}
                     >
-                      <span>{ar ? "سعر الكشف" : "Consultation fee"}</span>
+                      <span>{ar ? "سعر الكشف" : "Consultation Fee"}</span>
                       <strong>
                         {typeof feeMinor === "number" &&
                         Number.isFinite(feeMinor)
@@ -2586,10 +2575,10 @@ function RegularRegistrationDialog({
               {mode === "booking"
                 ? ar
                   ? "الشكوى الرئيسية"
-                  : "Chief complaint"
+                  : "Chief Complaint"
                 : ar
                   ? "الشكوى والقياسات"
-                  : "Complaint and measurements"}
+                  : "Complaint and Measurements"}
               <span className="reception-dialog-pill pending">
                 {ar ? "يمكن استكمالها لاحقًا" : "Can be completed later"}
               </span>
@@ -2601,7 +2590,7 @@ function RegularRegistrationDialog({
               >
                 <label className="field wide registration-complaint-field">
                   <span>
-                    {ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                    {ar ? "الشكوى الرئيسية" : "Chief Complaint"}
                     <RequiredMark
                       required={
                         mode === "arrival" &&
@@ -2611,7 +2600,7 @@ function RegularRegistrationDialog({
                   </span>
                   <textarea
                     rows={3}
-                    aria-label={ar ? "الشكوى الرئيسية" : "Chief complaint"}
+                    aria-label={ar ? "الشكوى الرئيسية" : "Chief Complaint"}
                     aria-required={
                       (mode === "arrival" &&
                         requiredMeasurements.has("chiefComplaint")) ||
@@ -2630,7 +2619,7 @@ function RegularRegistrationDialog({
                   {requiredMeasurements.has("chiefComplaint") &&
                     mode === "arrival" && (
                       <small>
-                        {ar ? "مطلوب للدخول" : "Required for entry"}
+                        {ar ? "مطلوب للدخول" : "Required for Entry"}
                       </small>
                     )}
                 </label>
@@ -2705,7 +2694,7 @@ function RegularRegistrationDialog({
           !pinned && (
             <details className="registration-arrival-time wide">
               <summary>
-                {ar ? "تحديد وقت التسجيل" : "Choose registration time"}
+                {ar ? "تحديد وقت التسجيل" : "Choose Registration Time"}
               </summary>
               <HolidayDateTimeField
                 action="directVisit"
@@ -2728,7 +2717,7 @@ function RegularRegistrationDialog({
       {registered && mode === "arrival" && (c.intakeRead || c.clinicalRead) && (
         <details className="registration-intake-details">
           <summary>
-            {ar ? "الشكوى والقياسات" : "Complaint and measurements"}
+            {ar ? "الشكوى والقياسات" : "Complaint and Measurements"}
           </summary>
           <VisitIntake visitId={draft.context.visitId} draftKey={key} />
         </details>
@@ -2742,7 +2731,7 @@ function RegularRegistrationDialog({
             disabled={busy || receptionAccessPending}
             onClick={() => void reviewAppointment()}
           >
-            {ar ? "مراجعة آخر بيانات الموعد" : "Review latest appointment"}
+            {ar ? "مراجعة آخر بيانات الموعد" : "Review Latest Appointment"}
           </button>
         )}
       {review &&
@@ -2757,7 +2746,7 @@ function RegularRegistrationDialog({
             </p>
             {review.doctorNote?.trim() && (
               <p className="registration-reviewed-doctor-note">
-                {ar ? "ملاحظة للطبيب" : "Note to doctor"}: {review.doctorNote}
+                {ar ? "ملاحظة للطبيب" : "Note to Doctor"}: {review.doctorNote}
               </p>
             )}
             <button
@@ -2792,7 +2781,7 @@ function RegularRegistrationDialog({
                 setRevision(revision + 1);
               }}
             >
-              {ar ? "راجعت بيانات الموعد" : "Use reviewed appointment"}
+              {ar ? "راجعت بيانات الموعد" : "Use Reviewed Appointment"}
             </button>
           </div>
         )}

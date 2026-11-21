@@ -153,19 +153,19 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: "Open arrival", exact: true })
       .click();
     const payment = page.getByRole("combobox", {
-      name: lang === "ar" ? "طريقة الدفع" : "Payment method",
+      name: lang === "ar" ? "طريقة الدفع" : "Payment Method",
       exact: true,
     });
-    await expect(payment).toHaveValue("cash");
+    await expect(payment).toHaveValue("later");
     await expect(
-      page.getByText(lang === "ar" ? "رسوم الكشف" : "Visit fee", {
+      page.getByText(lang === "ar" ? "رسوم الكشف" : "Visit Fee", {
         exact: true,
       }),
     ).toHaveCount(0);
     await expect(payment.locator("option")).toHaveCount(3);
     await expect(payment.locator('option[value="transfer"]')).toHaveCount(1);
     const transfer = page.getByRole("combobox", {
-      name: lang === "ar" ? "وسيلة الدفع" : "Payment option",
+      name: lang === "ar" ? "وسيلة الدفع" : "Payment Option",
       exact: true,
     });
     await expect(transfer).toHaveCount(0);
@@ -198,10 +198,10 @@ for (const mode of ["arrival", "booking"] as const)
       })
       .click();
     await expect(
-      page.getByRole("combobox", { name: "Payment method", exact: true }),
-    ).toHaveValue("cash");
+      page.getByRole("combobox", { name: "Payment Method", exact: true }),
+    ).toHaveValue("later");
     await page
-      .getByRole("combobox", { name: "Payment method", exact: true })
+      .getByRole("combobox", { name: "Payment Method", exact: true })
       .selectOption("later");
     await page
       .getByRole("button", {
@@ -237,7 +237,7 @@ for (const mode of ["arrival", "booking"] as const)
         })
         .click();
       await page
-        .getByRole("combobox", { name: "Payment method", exact: true })
+        .getByRole("combobox", { name: "Payment Method", exact: true })
         .selectOption(method);
       await expect(
         page.getByRole("combobox", { name: "Payment channel", exact: true }),
@@ -269,8 +269,8 @@ for (const mode of ["arrival", "booking"] as const)
         page.getByRole("button", { name: "Save", exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByRole("combobox", { name: "Payment method", exact: true }),
-      ).toHaveValue("cash");
+        page.getByRole("combobox", { name: "Payment Method", exact: true }),
+      ).toHaveValue("later");
       await expect(
         page.getByRole("heading", {
           name: "Payments and settlement",
@@ -291,13 +291,13 @@ for (const mode of ["arrival", "booking"] as const)
       })
       .click();
     const payment = page.getByRole("combobox", {
-      name: "Payment method",
+      name: "Payment Method",
       exact: true,
     });
     await expect(payment).toBeEnabled();
     await payment.selectOption("card");
     await page
-      .getByRole("combobox", { name: "Payment option", exact: true })
+      .getByRole("combobox", { name: "Payment Option", exact: true })
       .selectOption("visa");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -18,21 +18,29 @@ export function VisitDetailBody({
   prefix,
   heading,
   singleColumnBelow = 0,
+  rowPerGroup = false,
 }: {
   groups: VisitDetail[][];
   prefix: string;
   heading?: string;
   singleColumnBelow?: number;
+  /** Start every group on its own row so related pairs stay side by side. */
+  rowPerGroup?: boolean;
 }) {
   const body = useRef<HTMLTableSectionElement>(null);
   const [wide, setWide] = useState<Set<number>>(() => new Set());
   const [singleColumn, setSingleColumn] = useState(false);
   const measured = useRef(new Map<number, { key: string; wide: boolean }>());
   let next = 0;
-  const populated = groups.flatMap((group) =>
+  const populated = groups.flatMap((group, groupIndex) =>
     group
       .filter(([, value]) => hasVisitDetail(value))
-      .map(([label, value]) => ({ label, value, index: next++ })),
+      .map(([label, value]) => ({
+        label,
+        value,
+        index: next++,
+        group: groupIndex,
+      })),
   );
   useLayoutEffect(() => {
     const node = body.current,
@@ -156,6 +164,10 @@ export function VisitDetailBody({
   const rows: (typeof populated)[] = [];
   let pending: typeof populated = [];
   for (const entry of populated) {
+    if (rowPerGroup && pending.length && pending[0].group !== entry.group) {
+      rows.push(pending);
+      pending = [];
+    }
     if (wide.has(entry.index)) {
       if (pending.length) rows.push(pending);
       pending = [];

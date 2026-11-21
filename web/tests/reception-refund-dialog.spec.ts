@@ -164,7 +164,7 @@ for (const lang of ["ar", "en"]) {
       const menu = page.locator(".reception-action-menu-items:visible");
       const labels = await menu.getByRole("button").allTextContents();
       const refund = lang === "ar" ? "استرداد" : "Refund",
-        cancel = lang === "ar" ? "إلغاء الزيارة" : "Cancel visit";
+        cancel = lang === "ar" ? "إلغاء الزيارة" : "Cancel Visit";
       expect(labels.indexOf(refund)).toBeGreaterThanOrEqual(0);
       if (labels.includes(cancel))
         expect(labels.indexOf(refund)).toBe(labels.indexOf(cancel) - 1);
@@ -371,11 +371,11 @@ for (const [lang, width] of [
       exact: true,
     });
     await dialog
-      .getByLabel(lang === "ar" ? "نوع الاسترداد" : "Refund type")
+      .getByLabel(lang === "ar" ? "نوع الاسترداد" : "Refund Type")
       .selectOption("partial");
     await dialog
       .getByLabel(
-        lang === "ar" ? "مبلغ الاسترداد بالجنيه" : "Refund amount (EGP)",
+        lang === "ar" ? "مبلغ الاسترداد بالجنيه" : "Refund Amount (EGP)",
       )
       .fill("30");
     const bounds = await dialog.boundingBox();
@@ -391,7 +391,7 @@ for (const [lang, width] of [
     expect(reason!.width).toBeGreaterThan(bounds!.width * 0.8);
     await expect(
       dialog.getByRole("button", {
-        name: lang === "ar" ? "تسجيل الاسترداد" : "Record refund",
+        name: lang === "ar" ? "تسجيل الاسترداد" : "Record Refund",
         exact: true,
       }),
     ).toBeInViewport();

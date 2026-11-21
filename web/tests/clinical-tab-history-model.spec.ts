@@ -476,7 +476,7 @@ test("diagnosis history includes its type and complete saved identity, with a le
   emptyDescription.records[0].body.description = "  ";
   expect(
     clinicalHistorySummary(emptyDescription, "diagnosis", false),
-  ).not.toContain("Detailed description:");
+  ).not.toContain("Detailed Description:");
   const legacyWithoutName = {
     ...entry,
     records: [

@@ -61,7 +61,7 @@ async function fixture(
     panel,
     reads,
     date: page.getByLabel(
-      options.lang === "ar" ? "تاريخ الحجز" : "Booking date",
+      options.lang === "ar" ? "تاريخ الحجز" : "Booking Date",
       { exact: true },
     ),
   };
@@ -87,7 +87,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".reception-action-menu-items")
         .getByRole("button", {
-          name: lang === "ar" ? "تعديل الزيارة" : "Edit visit",
+          name: lang === "ar" ? "تعديل الزيارة" : "Edit Visit",
           exact: true,
         })
         .click();
@@ -117,7 +117,7 @@ for (const lang of ["ar", "en"] as const)
       await page
         .locator(".reception-action-menu-items")
         .getByRole("button", {
-          name: lang === "ar" ? "تعديل الزيارة" : "Edit visit",
+          name: lang === "ar" ? "تعديل الزيارة" : "Edit Visit",
           exact: true,
         })
         .click();
@@ -127,7 +127,7 @@ for (const lang of ["ar", "en"] as const)
       );
       await expect(
         f.panel.getByRole("button", {
-          name: lang === "ar" ? "الحضور" : "Record attendance",
+          name: lang === "ar" ? "الحضور" : "Record Attendance",
           exact: true,
         }),
       ).toHaveCount(1);
@@ -167,18 +167,18 @@ for (const lang of ["ar", "en"] as const)
       });
       await f.panel
         .getByRole("button", {
-          name: lang === "ar" ? "الحضور" : "Record attendance",
+          name: lang === "ar" ? "الحضور" : "Record Attendance",
           exact: true,
         })
         .first()
         .click();
       await page
         .getByRole("dialog", {
-          name: lang === "ar" ? "تأكيد تسجيل الحضور" : "Confirm attendance",
+          name: lang === "ar" ? "تأكيد تسجيل الحضور" : "Confirm Attendance",
           exact: true,
         })
         .getByRole("button", {
-          name: lang === "ar" ? "تسجيل الحضور" : "Confirm attendance",
+          name: lang === "ar" ? "تسجيل الحضور" : "Confirm Attendance",
           exact: true,
         })
         .click();
@@ -218,19 +218,19 @@ for (const status of [400, 503])
       });
     });
     await f.panel
-      .getByRole("button", { name: "Record attendance", exact: true })
+      .getByRole("button", { name: "Record Attendance", exact: true })
       .first()
       .click();
     await page
-      .getByRole("dialog", { name: "Confirm attendance", exact: true })
-      .getByRole("button", { name: "Confirm attendance", exact: true })
+      .getByRole("dialog", { name: "Confirm Attendance", exact: true })
+      .getByRole("button", { name: "Confirm Attendance", exact: true })
       .click();
     await expect(f.panel.getByRole("alert")).toHaveText(message);
     await expect(page.locator(".toast")).toHaveCount(0);
     expect(writes).toHaveLength(1);
     if (status === 503) {
       await f.panel
-        .getByRole("button", { name: "Retry same request", exact: true })
+        .getByRole("button", { name: "Retry Same Request", exact: true })
         .click();
       await expect.poll(() => writes.length).toBe(2);
       expect(writes[1]).toEqual(writes[0]);
@@ -359,7 +359,7 @@ for (const lang of ["ar", "en"] as const)
       lang === "ar" ? "متوقع" : "Expected",
     );
     await expect(counts).toContainText(lang === "ar" ? "منتظر" : "Waiting");
-    await expect(counts).toContainText(lang === "ar" ? "بالغرفة" : "In room");
+    await expect(counts).toContainText(lang === "ar" ? "بالغرفة" : "In Room");
     expect(f.mutations).toHaveLength(0);
   });
 
@@ -387,7 +387,7 @@ for (const lang of ["ar", "en"] as const)
     await page
       .locator(".reception-action-menu-items")
       .getByRole("button", {
-        name: lang === "ar" ? "تعديل الزيارة" : "Edit visit",
+        name: lang === "ar" ? "تعديل الزيارة" : "Edit Visit",
         exact: true,
       })
       .click();
@@ -405,7 +405,7 @@ for (const lang of ["ar", "en"] as const)
     await page
       .locator(".reception-action-menu-items")
       .getByRole("button", {
-        name: lang === "ar" ? "إلغاء الزيارة" : "Cancel visit",
+        name: lang === "ar" ? "إلغاء الزيارة" : "Cancel Visit",
         exact: true,
       })
       .click();
@@ -423,7 +423,7 @@ test("today remains editable when selected explicitly", async ({ page }) => {
   await f.panel.locator(".reception-action-menu > summary").first().click();
   await page
     .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "Edit visit", exact: true })
+    .getByRole("button", { name: "Edit Visit", exact: true })
     .click();
   await expect(page.locator("#reception-registration-dialog")).toBeVisible();
   await expect(page.locator("#reception-booking-history-dialog")).toHaveCount(
@@ -433,7 +433,7 @@ test("today remains editable when selected explicitly", async ({ page }) => {
   await f.panel.locator(".reception-action-menu > summary").first().click();
   await page
     .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "Cancel visit", exact: true })
+    .getByRole("button", { name: "Cancel Visit", exact: true })
     .click();
   await expect(page.locator("#reception-cancel-booking-dialog")).toBeVisible();
   expect(f.mutations).toHaveLength(0);
@@ -509,7 +509,7 @@ test("server rollover retains an open cancellation for its selected booking day"
   await f.panel.locator(".reception-action-menu > summary").first().click();
   await page
     .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "Cancel visit", exact: true })
+    .getByRole("button", { name: "Cancel Visit", exact: true })
     .click();
   await expect(page.locator("#reception-cancel-booking-dialog")).toBeVisible();
   f.setDay({

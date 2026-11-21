@@ -46,7 +46,7 @@ for (const lang of ["ar", "en"] as const) {
     });
     await page
       .getByRole("button", {
-        name: ar ? "مريض جديد" : "New patient",
+        name: ar ? "مريض جديد" : "New Patient",
         exact: true,
       })
       .click();

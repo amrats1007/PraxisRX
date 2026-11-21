@@ -74,7 +74,7 @@ func TestManagedInitialHistorySettingsSavePreservesImplicitSiblingDefaults(t *te
 	fields[0].(map[string]any)["required"] = true
 	wantStatus(t, f.request(client, "PUT", "/api/v1/staff/settings/clinicalMasterData", "initial", core.JSON(map[string]any{"version": 1, "value": masters})), 200)
 	var raw string
-	if err := f.db.QueryRow(`SELECT value FROM settings WHERE key='clinicalMasterData'`).Scan(&raw); err != nil || !strings.Contains(raw, "Allergies") || !strings.Contains(raw, "Chronic conditions") {
+	if err := f.db.QueryRow(`SELECT value FROM settings WHERE key='clinicalMasterData'`).Scan(&raw); err != nil || !strings.Contains(raw, "Allergies") || !strings.Contains(raw, "Chronic Conditions") {
 		t.Fatal("implicit assessment defaults lost", raw, err)
 	}
 }

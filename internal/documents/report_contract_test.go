@@ -38,7 +38,7 @@ func TestReportQueueExportKeepsUnavailableDistinctFromZero(t *testing.T) {
 		t.Fatal("metric export lacks unit, denominator, sample and unknown columns", heads)
 	}
 	for _, row := range data {
-		if strings.Contains(row[0], "Average wait") {
+		if strings.Contains(row[0], "Average Wait") {
 			if row[1] != "N/A" || row[3] != "0" || row[4] != "0" {
 				t.Fatal("empty average exported as measured zero", row)
 			}

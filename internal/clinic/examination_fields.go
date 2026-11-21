@@ -93,8 +93,16 @@ func validConfiguredExamination(body map[string]any) bool {
 		return false
 	}
 	known := map[string]bool{}
+	visible := config.VisibleExaminationFields(fields, answers)
 	for _, field := range fields {
 		known[field.ID] = true
+		// Hidden conditional fields are never required and never answered.
+		if !visible[field.ID] {
+			if historyValuePresent(answers[field.ID]) {
+				return false
+			}
+			continue
+		}
 		if !validExaminationAnswer(field, answers[field.ID]) {
 			return false
 		}
@@ -135,13 +143,12 @@ func normalizeExamination(ctx context.Context, tx *sql.Tx, body map[string]any, 
 		if raw != "" && (json.Unmarshal([]byte(raw), &catalog) != nil || !catalog.Valid()) {
 			return nil, core.E("invalid_configuration", 409)
 		}
-		for _, field := range catalog.ExaminationFields {
-			if field.Enabled {
-				fields = append(fields, field)
-			}
-		}
+		fields = config.ActiveExaminationFields(catalog.ExaminationFields)
 	}
 	body["fields"] = fields
+	if answers, ok := body["answers"].(map[string]any); ok {
+		config.RemoveHiddenExaminationAnswers(fields, answers)
+	}
 	// Validate against the canonical/saved definitions, never the caller's labels.
 	encoded := core.JSON(body)
 	var normalized map[string]any

@@ -39,7 +39,7 @@ const workspaces: WorkspaceDefinition[] = [
   {
     id: "doctor",
     nameAr: "مساحة الطبيب",
-    nameEn: "Doctor workspace",
+    nameEn: "Doctor Workspace",
     applications: [
       {
         id: "clinical",
@@ -62,7 +62,7 @@ const workspaces: WorkspaceDefinition[] = [
   {
     id: "reception",
     nameAr: "مساحة الاستقبال",
-    nameEn: "Reception workspace",
+    nameEn: "Reception Workspace",
     applications: [
       {
         id: "reception",
@@ -108,9 +108,9 @@ const workspaces: WorkspaceDefinition[] = [
   {
     id: "administration",
     nameAr: "مساحة الإدارة",
-    nameEn: "Administration workspace",
+    nameEn: "Administration Workspace",
   },
-  { id: "family", nameAr: "مساحة ولي الأمر", nameEn: "Guardian workspace" },
+  { id: "family", nameAr: "مساحة ولي الأمر", nameEn: "Guardian Workspace" },
 ];
 
 export const operationalPermissions = new Set(

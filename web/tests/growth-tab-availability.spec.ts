@@ -96,7 +96,7 @@ for (const lang of ["ar", "en"] as const)
     const panel = page.locator("#clinical-tab-panel");
     await expect(panel).toBeVisible();
     await expect(panel.locator(".growth-panel")).toBeVisible();
-    await expect(panel.locator(".growth-toolbar select")).toHaveCount(2);
+    await expect(panel.locator(".growth-toolbar select")).toHaveCount(3);
     expect(growthRequests).toEqual([]);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({

@@ -215,11 +215,11 @@ export function PatientFileVisits({
     <div className="file-visits-layout" aria-busy={awaitingTarget || undefined}>
       <aside
         className="file-visits-list file-panel"
-        aria-label={ar ? "تفاصيل الزيارات" : "Visit details"}
+        aria-label={ar ? "تفاصيل الزيارات" : "Visit Details"}
       >
         {!listed && selected && (
           <p className="file-muted">
-            {ar ? "الزيارة المختارة" : "Selected visit"}
+            {ar ? "الزيارة المختارة" : "Selected Visit"}
           </p>
         )}
         <State resource={{ ...exact, hasMore: false }}>{null}</State>
@@ -236,7 +236,7 @@ export function PatientFileVisits({
                     ? visit.id === current?.appointmentId
                     : visit.id === current?.visitId
                 }
-                aria-label={`${visit.kind === "appointment" ? (ar ? "عرض حجز" : "View booking") : ar ? "عرض زيارة" : "View visit"} ${fileVisitDate(visit, lang)}، ${optionLabels[index]}`}
+                aria-label={`${visit.kind === "appointment" ? (ar ? "عرض حجز" : "View Booking") : ar ? "عرض زيارة" : "View Visit"} ${fileVisitDate(visit, lang)}${ar ? "، " : ", "}${optionLabels[index]}`}
                 data-history-kind={visit.kind}
                 data-history-id={visit.id}
                 onClick={() => onVisit(visit)}
@@ -268,14 +268,14 @@ export function PatientFileVisits({
               onClick={visits.loadMore}
             >
               <ArrowDown size={17} aria-hidden="true" />
-              {ar ? "تحميل زيارات أقدم" : "Load older visits"}
+              {ar ? "تحميل زيارات أقدم" : "Load Older Visits"}
             </button>
           )}
         </State>
       </aside>
       <section
         className="file-visit-records file-panel"
-        aria-label={ar ? "سجلات الزيارة المختارة" : "Selected visit records"}
+        aria-label={ar ? "سجلات الزيارة المختارة" : "Selected Visit Records"}
       >
         {target ? (
           <>

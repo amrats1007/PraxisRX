@@ -89,17 +89,17 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       ? [
           {
             id: "bindings",
-            label: ar ? "الحسابات والربط" : "Accounts & links",
+            label: ar ? "الحسابات والربط" : "Accounts & Links",
           },
           {
             id: "requests",
-            label: ar ? "طلبات الأطفال" : "Child requests",
+            label: ar ? "طلبات الأطفال" : "Child Requests",
           },
         ]
       : []),
     {
       id: "bookings",
-      label: ar ? "طلبات الحجز" : "Booking requests",
+      label: ar ? "طلبات الحجز" : "Booking Requests",
     },
   ];
   const selectedTab = tabs.some((tab) => tab.id === activeTab)
@@ -108,11 +108,11 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   const renderGuardianSearch = () => (
     <Card className="portal-guardian-directory">
       <label className="field">
-        <span>{ar ? "البحث عن ولي أمر" : "Search guardians"}</span>
+        <span>{ar ? "البحث عن ولي أمر" : "Search Guardians"}</span>
         <input
           type="search"
           value={search}
-          aria-label={ar ? "البحث عن ولي أمر" : "Search guardians"}
+          aria-label={ar ? "البحث عن ولي أمر" : "Search Guardians"}
           placeholder={
             ar ? "الاسم أو الهاتف أو اسم المستخدم" : "Name, phone or username"
           }
@@ -121,7 +121,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       </label>
       {search && (
         <button type="button" onClick={() => setSearch("")}>
-          {ar ? "مسح البحث" : "Clear search"}
+          {ar ? "مسح البحث" : "Clear Search"}
         </button>
       )}
       {canCreate && (
@@ -132,7 +132,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           onClick={() => setCreateOpen(true)}
         >
           <UserPlus size={16} aria-hidden="true" />
-          {ar ? "إنشاء حساب جديد" : "Create a new account"}
+          {ar ? "إنشاء حساب جديد" : "Create a New Account"}
         </button>
       )}
       <State
@@ -147,7 +147,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           ref={resultsRef}
           className="portal-directory-results"
           role="region"
-          aria-label={ar ? "نتائج البحث عن ولي أمر" : "Guardian search results"}
+          aria-label={ar ? "نتائج البحث عن ولي أمر" : "Guardian Search Results"}
           tabIndex={0}
           aria-live="polite"
           aria-busy={search.trim() !== query || guardians.fetching}
@@ -224,12 +224,12 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   return (
     <section
       className="reception-guardian-portal"
-      aria-label={ar ? "بوابة ولي الأمر" : "Guardian portal"}
+      aria-label={ar ? "بوابة ولي الأمر" : "Guardian Portal"}
     >
       <nav
         className="reception-guardian-portal-tabs"
         role="tablist"
-        aria-label={ar ? "وظائف بوابة ولي الأمر" : "Guardian portal functions"}
+        aria-label={ar ? "وظائف بوابة ولي الأمر" : "Guardian Portal Functions"}
       >
         {tabs.map((tab, at) => (
           <button
@@ -284,7 +284,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           {selected && selectedTab === "bindings" && (
             <div
               className="portal-account-summary"
-              aria-label={ar ? "الحساب المختار" : "Selected account"}
+              aria-label={ar ? "الحساب المختار" : "Selected Account"}
             >
               <div className="portal-account-heading">
                 <span>
@@ -294,7 +294,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                     : "Selected account for this action"}
                 </span>
                 <button type="button" onClick={() => setSelection(null)}>
-                  {ar ? "تغيير الاختيار" : "Change selection"}
+                  {ar ? "تغيير الاختيار" : "Change Selection"}
                 </button>
               </div>
               <h2 dir="auto">{selected.name}</h2>
@@ -320,7 +320,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                   {selected.active
                     ? ar
                       ? "حساب نشط"
-                      : "Active account"
+                      : "Active Account"
                     : ar
                       ? "الحساب معطّل؛ الربط غير متاح."
                       : "Inactive account; linking is unavailable."}
@@ -331,12 +331,12 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                 onToggle={(e) => setShowLinks(e.currentTarget.open)}
               >
                 <summary>
-                  {ar ? "الأطفال المرتبطون" : "Linked children"}
+                  {ar ? "الأطفال المرتبطون" : "Linked Children"}
                 </summary>
                 {showLinks && (
                   <State
                     resource={links}
-                    moreLabel={ar ? "تحميل روابط إضافية" : "More links"}
+                    moreLabel={ar ? "تحميل روابط إضافية" : "More Links"}
                   >
                     {(links.data || [])
                       .filter((row) => !row.revokedAt)
@@ -372,13 +372,13 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                 title={
                   ar
                     ? "ربط ولي الأمر بعد التحقق الحضوري"
-                    : "Link guardian after in-person verification"
+                    : "Link Guardian After In-Person Verification"
                 }
               >
                 <p className="callout">
                   {ar
                     ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
-                    : "Linking requires the child's actual attendance and in-person review of guardian identity and relationship."}
+                    : "Linking requires the child's attendance at the clinic and in-person review of guardian identity and relationship."}
                 </p>
                 {selected &&
                 canCreate &&
@@ -459,7 +459,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           title={
             ar
               ? "إنشاء حساب ولي أمر في العيادة"
-              : "Create guardian account at the clinic"
+              : "Create Guardian Account at the Clinic"
           }
           subtitle={
             ar

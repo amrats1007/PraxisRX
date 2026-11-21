@@ -226,7 +226,7 @@ async function showFixtureBookingDay(page: Page) {
   await openReceptionFilters(page, "appointments");
   await page
     .locator(".reception-booking-panel")
-    .getByLabel("Booking date", { exact: true })
+    .getByLabel("Booking Date", { exact: true })
     .fill("2026-10-14");
 }
 
@@ -436,7 +436,7 @@ test("grip click and Escape do not mutate; patient action remains usable", async
   await panel
     .locator("tbody tr")
     .filter({ hasText: "Nour" })
-    .getByRole("button", { name: "Enter room", exact: true })
+    .getByRole("button", { name: "Enter Room", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(f.writes).toHaveLength(0);
@@ -536,7 +536,7 @@ test("sort changes and live row changes cancel the active gesture", async ({
       },
       {
         id: "queue-sort",
-        name: "Queue order",
+        name: "Queue Order",
         panel: "queue",
         sort: "queue",
         filters: {},
@@ -551,7 +551,7 @@ test("sort changes and live row changes cancel the active gesture", async ({
   await page.getByRole("button", { name: "Sort by name", exact: true }).click();
   await expect(grip).toBeDisabled();
   await expect(grip).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Queue order", exact: true }).click();
+  await page.getByRole("button", { name: "Queue Order", exact: true }).click();
   await expect(grip).toBeEnabled();
   await grip.press("Space");
   f.setDay({
@@ -610,7 +610,7 @@ test("an uncertain move replays exactly its frozen command and idempotency key",
     "ArrowDown",
   );
   const retry = panel.getByRole("button", {
-    name: "Retry same move",
+    name: "Retry Same Move",
     exact: true,
   });
   await expect(retry).toBeVisible();
@@ -765,7 +765,7 @@ test("revocation drops the old move and regrant requires a completed fresh-list 
     .getByRole("button", { name: "Regrant reorder", exact: true })
     .click();
   const review = page.getByRole("button", {
-      name: "Review current list",
+      name: "Review Current List",
       exact: true,
     }),
     grip = page.getByRole("button", { name: "Reorder Nour", exact: true });

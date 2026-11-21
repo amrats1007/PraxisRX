@@ -113,7 +113,7 @@ export function DoctorCollections({
   const statusName = (value: string) =>
     ({
       waiting: text("ينتظر", "Waiting"),
-      in_room: text("بالغرفة", "In room"),
+      in_room: text("بالغرفة", "In Room"),
       post_consultation: text("تم الكشف", "Consulted"),
       cancelled: text("ملغى", "Cancelled"),
     })[value] ||
@@ -137,19 +137,19 @@ export function DoctorCollections({
         cash: text("نقدي", "Cash"),
         transfer: text("تحويل إلكتروني", "Transfer"),
         instapay: text("إنستاباي", "InstaPay"),
-        wallet: text("محفظة إلكترونية", "E-wallet"),
+        wallet: text("محفظة إلكترونية", "Electronic Wallet"),
         later: text("لم يُدفع", "Unpaid"),
         mixed: text("أكثر من طريقة", "Mixed"),
       }[value] ||
       value ||
-      text("غير مسجل", "Not recorded")
+      text("غير مسجل", "Not Recorded")
     );
   };
   const basisName = (value: string) =>
     ({
-      registration: text("التسجيل في الاستقبال", "Reception registration"),
-      ledger: text("السجل المالي", "Financial ledger"),
-      unknown: text("غير مسجل", "Not recorded"),
+      registration: text("التسجيل في الاستقبال", "Reception Registration"),
+      ledger: text("السجل المالي", "Financial Ledger"),
+      unknown: text("غير مسجل", "Not Recorded"),
     })[value] || value;
   const typeName = (id: string) => {
     const v = list(report?.visitTypes || clinic.visitTypes).find(
@@ -161,7 +161,7 @@ export function DoctorCollections({
         consultation: text("كشف", "Consultation"),
         consult: text("كشف", "Consultation"),
         exam: text("كشف", "Examination"),
-        followup: text("متابعة", "Follow-up"),
+        followup: text("متابعة", "Follow-Up"),
         review: text("متابعة", "Review"),
       }[id] ||
       id
@@ -224,9 +224,9 @@ export function DoctorCollections({
   };
   const visitHeads = [
     text("المريض", "Patient"),
-    text("رقم الملف", "File"),
+    text("رقم الملف", "File Number"),
     text("الحضور", "Arrival"),
-    text("نوع الزيارة", "Visit type"),
+    text("نوع الزيارة", "Visit Type"),
     text("الحالة", "Status"),
     text("القيمة", "Fee"),
     text("المدفوع", "Paid"),
@@ -241,7 +241,7 @@ export function DoctorCollections({
     text("الطريقة", "Method"),
     text("المصدر", "Source"),
     text("المستخدم", "Recorded by"),
-    text("السبب / المرجع", "Reason / reference"),
+    text("السبب / المرجع", "Reason / Reference"),
   ];
   const printReport = () => {
     const values =
@@ -279,30 +279,30 @@ export function DoctorCollections({
     const summary =
       tab === "movements"
         ? {
-            [text("عدد الحركات", "Movement count")]: movements.length,
-            [text("إيصالات الفترة", "Period receipts")]: money(
+            [text("عدد الحركات", "Movement Count")]: movements.length,
+            [text("إيصالات الفترة", "Period Receipts")]: money(
               collectionSum(
                 movements.filter((r) => r.amountMinor > 0),
                 "amountMinor",
               ),
               lang,
             ),
-            [text("استردادات الفترة", "Period refunds")]: money(
+            [text("استردادات الفترة", "Period Refunds")]: money(
               -collectionSum(
                 movements.filter((r) => r.amountMinor < 0),
                 "amountMinor",
               ),
               lang,
             ),
-            [text("صافي حركة الفترة", "Net period movements")]: money(
+            [text("صافي حركة الفترة", "Net Period Movements")]: money(
               collectionSum(movements, "amountMinor"),
               lang,
             ),
           }
         : tab === "refunds"
           ? {
-              [text("عدد الاستردادات", "Refund count")]: refunds.length,
-              [text("إجمالي المسترد", "Total refunded")]: money(
+              [text("عدد الاستردادات", "Refund Count")]: refunds.length,
+              [text("إجمالي المسترد", "Total Refunded")]: money(
                 collectionSum(refunds, "amountMinor"),
                 lang,
               ),
@@ -322,7 +322,7 @@ export function DoctorCollections({
             };
     if (
       !printCollections(
-        text("التحصيل والزيارات", "Collections and visits"),
+        text("التحصيل والزيارات", "Collections and Visits"),
         periodLabel +
           " · " +
           (report ? date(report.asOf, lang) : "") +
@@ -344,11 +344,11 @@ export function DoctorCollections({
   };
   const tabLabel = (value: string) =>
     ({
-      all: text("تفاصيل الزيارات", "Visit details"),
+      all: text("تفاصيل الزيارات", "Visit Details"),
       paid: text("المدفوع", "Paid"),
       unpaid: text("غير المدفوع", "Unpaid"),
       refunds: text("الاستردادات", "Refunds"),
-      movements: text("حركة التحصيل", "Collection movements"),
+      movements: text("حركة التحصيل", "Collection Movements"),
     })[value] || value;
   const groups = [...new Set(visits.map((v) => v.visitType))]
     .map((id) => ({ id, rows: visits.filter((v) => v.visitType === id) }))
@@ -387,14 +387,14 @@ export function DoctorCollections({
       className="collections-report"
       aria-label={text(
         "تقرير التحصيل والزيارات",
-        "Collections and visits report",
+        "Collections and Visits Report",
       )}
     >
       {showHeading && (
         <PageHeading
           className="collections-heading"
           Icon={ChartNoAxesCombined}
-          title={text("التحصيل والزيارات", "Collections and visits")}
+          title={text("التحصيل والزيارات", "Collections and Visits")}
           description={text(
             "نظرة شاملة على زيارات العيادة والمدفوعات والمبالغ المستردة.",
             "A clear overview of clinic visits, payments and refunds.",
@@ -404,7 +404,7 @@ export function DoctorCollections({
       <div className="collections-actions">
         <button disabled={!ready} onClick={printReport}>
           <Printer size={17} />
-          {text("طباعة التقرير", "Print report")}
+          {text("طباعة التقرير", "Print Report")}
         </button>
         <button disabled={!ready || exporting} onClick={exportReport}>
           <Download size={17} />
@@ -418,9 +418,9 @@ export function DoctorCollections({
           {[
             ["today", text("اليوم", "Today")],
             ["yesterday", text("أمس", "Yesterday")],
-            ["week", text("آخر 7 أيام", "Last 7 days")],
-            ["month", text("هذا الشهر", "This month")],
-            ["custom", text("فترة مخصصة", "Custom period")],
+            ["week", text("آخر 7 أيام", "Last 7 Days")],
+            ["month", text("هذا الشهر", "This Month")],
+            ["custom", text("فترة مخصصة", "Custom Period")],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -460,7 +460,7 @@ export function DoctorCollections({
               }}
             />
           </label>
-          <button type="submit">{text("تطبيق الفترة", "Apply period")}</button>
+          <button type="submit">{text("تطبيق الفترة", "Apply Period")}</button>
         </form>
       </div>
       {periodError && (
@@ -475,7 +475,7 @@ export function DoctorCollections({
               <span>
                 <CalendarDays size={15} />
                 <strong>{periodLabel}</strong>
-                <span>{text("حسب تاريخ الحضور", "By arrival date")}</span>
+                <span>{text("حسب تاريخ الحضور", "By Arrival Date")}</span>
               </span>
               <span>
                 {text("آخر تحديث: ", "Updated: ")}
@@ -486,16 +486,16 @@ export function DoctorCollections({
               {[
                 {
                   id: "net",
-                  label: text("صافي المدفوع", "Net paid"),
+                  label: text("صافي المدفوع", "Net Paid"),
                   value: totals.netMinor,
                   icon: Wallet,
-                  help: text("المدفوع − المسترد", "Paid − refunded"),
+                  help: text("المدفوع − المسترد", "Paid − Refunded"),
                   tab: "all",
                   hero: true,
                 },
                 {
                   id: "visits",
-                  label: text("إجمالي الزيارات", "Total visits"),
+                  label: text("إجمالي الزيارات", "Total Visits"),
                   value: totals.visitCount,
                   icon: Stethoscope,
                   help: text(
@@ -507,7 +507,7 @@ export function DoctorCollections({
                 },
                 {
                   id: "fee",
-                  label: text("إجمالي قيمة الزيارات", "Total visit fees"),
+                  label: text("إجمالي قيمة الزيارات", "Total Visit Fees"),
                   value: totals.feeMinor,
                   icon: FileText,
                   help: text(
@@ -585,7 +585,7 @@ export function DoctorCollections({
             <div className="collections-overview">
               <div className="collections-panel">
                 <div className="collections-panel-heading">
-                  <h2>{text("الزيارات حسب النوع", "Visits by type")}</h2>
+                  <h2>{text("الزيارات حسب النوع", "Visits by Type")}</h2>
                   <small>
                     {text(
                       "الأعداد والقيمة المالية في مكان واحد",
@@ -598,7 +598,7 @@ export function DoctorCollections({
                     <thead>
                       <tr>
                         {[
-                          text("نوع الزيارة", "Visit type"),
+                          text("نوع الزيارة", "Visit Type"),
                           text("العدد", "Count"),
                           text("القيمة", "Fees"),
                           text("المدفوع", "Paid"),
@@ -654,7 +654,7 @@ export function DoctorCollections({
               </div>
               <div className="collections-panel">
                 <div className="collections-panel-heading">
-                  <h2>{text("توزيع المدفوع حسب الطريقة", "Paid by method")}</h2>
+                  <h2>{text("توزيع المدفوع حسب الطريقة", "Paid by Method")}</h2>
                 </div>
                 <div className="collections-methods">
                   {methods.map((m) => (
@@ -701,7 +701,7 @@ export function DoctorCollections({
                     )}
                   </span>
                   <button className="link" onClick={() => setTab("movements")}>
-                    {text("عرض حركة التحصيل", "View movements")}
+                    {text("عرض حركة التحصيل", "View Movements")}
                   </button>
                 </div>
               </div>
@@ -711,7 +711,7 @@ export function DoctorCollections({
                 <div
                   className="collections-tabs"
                   role="tablist"
-                  aria-label={text("تفاصيل التقرير", "Report details")}
+                  aria-label={text("تفاصيل التقرير", "Report Details")}
                 >
                   {["all", "paid", "unpaid", "refunds", "movements"].map(
                     (value) => (
@@ -742,22 +742,22 @@ export function DoctorCollections({
                     <Search size={15} />
                     <input
                       type="search"
-                      aria-label={text("البحث في التقرير", "Search report")}
+                      aria-label={text("البحث في التقرير", "Search Report")}
                       placeholder={text(
                         "ابحث بالاسم أو رقم الملف",
-                        "Patient name or file number",
+                        "Patient Name or File Number",
                       )}
                       value={filters.search}
                       onChange={(e) => setFilter("search", e.target.value)}
                     />
                   </label>
                   <select
-                    aria-label={text("نوع الزيارة", "Visit type")}
+                    aria-label={text("نوع الزيارة", "Visit Type")}
                     value={filters.type}
                     onChange={(e) => setFilter("type", e.target.value)}
                   >
                     <option value="">
-                      {text("كل أنواع الزيارات", "All visit types")}
+                      {text("كل أنواع الزيارات", "All Visit Types")}
                     </option>
                     {allTypes.map((id) => (
                       <option key={id} value={id}>
@@ -766,12 +766,12 @@ export function DoctorCollections({
                     ))}
                   </select>
                   <select
-                    aria-label={text("حالة الزيارة", "Visit status")}
+                    aria-label={text("حالة الزيارة", "Visit Status")}
                     value={filters.status}
                     onChange={(e) => setFilter("status", e.target.value)}
                   >
                     <option value="">
-                      {text("كل الحالات", "All statuses")}
+                      {text("كل الحالات", "All Statuses")}
                     </option>
                     {[
                       "waiting",
@@ -785,12 +785,12 @@ export function DoctorCollections({
                     ))}
                   </select>
                   <select
-                    aria-label={text("طريقة الدفع", "Payment method")}
+                    aria-label={text("طريقة الدفع", "Payment Method")}
                     value={filters.method}
                     onChange={(e) => setFilter("method", e.target.value)}
                   >
                     <option value="">
-                      {text("كل طرق الدفع", "All methods")}
+                      {text("كل طرق الدفع", "All Methods")}
                     </option>
                     {allMethods.map((id) => (
                       <option key={id} value={id}>
@@ -809,7 +809,7 @@ export function DoctorCollections({
                         })
                       }
                     >
-                      {text("مسح الفلاتر", "Clear filters")}
+                      {text("مسح الفلاتر", "Clear Filters")}
                     </button>
                   )}
                 </div>
@@ -817,7 +817,7 @@ export function DoctorCollections({
               {tab === "movements" && (
                 <div className="collections-movement-summary">
                   <span>
-                    {text("إيصالات الفترة", "Period receipts")}:{" "}
+                    {text("إيصالات الفترة", "Period Receipts")}:{" "}
                     <strong>
                       {money(
                         collectionSum(
@@ -831,7 +831,7 @@ export function DoctorCollections({
                   <span>
                     {text(
                       "استردادات الفترة المنفذة",
-                      "Executed period refunds",
+                      "Executed Period Refunds",
                     )}
                     :{" "}
                     <strong>
@@ -845,7 +845,7 @@ export function DoctorCollections({
                     </strong>
                   </span>
                   <span>
-                    {text("صافي حركة الفترة", "Net period movements")}:{" "}
+                    {text("صافي حركة الفترة", "Net Period Movements")}:{" "}
                     <strong>
                       {money(collectionSum(movements, "amountMinor"), lang)}
                     </strong>
@@ -867,7 +867,7 @@ export function DoctorCollections({
                         : [
                             ...visitHeads.filter(
                               (h) =>
-                                h !== text("رقم الملف", "File") &&
+                                h !== text("رقم الملف", "File Number") &&
                                 h !== text("الحضور", "Arrival"),
                             ),
                             "",
@@ -943,7 +943,7 @@ export function DoctorCollections({
                           <td>
                             {r.feeKnown
                               ? money(r.feeMinor, lang)
-                              : text("غير مسجل", "Not recorded")}
+                              : text("غير مسجل", "Not Recorded")}
                           </td>
                           <td>{money(r.paidMinor, lang)}</td>
                           <td
@@ -1021,7 +1021,7 @@ export function DoctorCollections({
       </State>
       {selected && ready && (
         <Modal
-          title={text("تفاصيل الزيارة والتحصيل", "Visit and payment details")}
+          title={text("تفاصيل الزيارة والتحصيل", "Visit and Payment Details")}
           subtitle={<PatientName>{selected.patientName}</PatientName>}
           closeLabel={text("إغلاق", "Close")}
           onClose={() => setSelected(null)}
@@ -1029,16 +1029,16 @@ export function DoctorCollections({
         >
           <dl className="collections-identity">
             {[
-              [text("رقم الملف", "File number"), selected.patientNumber],
-              [text("نوع الزيارة", "Visit type"), typeName(selected.visitType)],
+              [text("رقم الملف", "File Number"), selected.patientNumber],
+              [text("نوع الزيارة", "Visit Type"), typeName(selected.visitType)],
               [text("الحضور", "Arrival"), date(selected.arrivedAt, lang)],
               [text("الحالة", "Status"), statusName(selected.status)],
               [
-                text("طريقة الدفع", "Payment method"),
+                text("طريقة الدفع", "Payment Method"),
                 methodName(selected.paymentMethod, selected),
               ],
               [
-                text("مصدر حالة الدفع", "Payment basis"),
+                text("مصدر حالة الدفع", "Payment Basis"),
                 basisName(selected.paymentBasis),
               ],
             ].map(([k, v]) => (
@@ -1051,7 +1051,7 @@ export function DoctorCollections({
           <div className="collections-money-details">
             {[
               [
-                text("قيمة الزيارة", "Visit fee"),
+                text("قيمة الزيارة", "Visit Fee"),
                 selected.feeKnown ? money(selected.feeMinor, lang) : "—",
               ],
               [text("المدفوع", "Paid"), money(selected.paidMinor, lang)],
@@ -1064,7 +1064,7 @@ export function DoctorCollections({
                 money(selected.unpaidMinor, lang),
               ],
               [
-                text("صافي المدفوع", "Net paid"),
+                text("صافي المدفوع", "Net Paid"),
                 money(selected.netMinor, lang),
               ],
             ].map(([k, v]) => (
@@ -1074,7 +1074,7 @@ export function DoctorCollections({
               </div>
             ))}
           </div>
-          <h3>{text("سجل الاستردادات", "Refund history")}</h3>
+          <h3>{text("سجل الاستردادات", "Refund History")}</h3>
           {(report?.refunds || [])
             .filter((r) => r.scopeId === selected.scopeId)
             .map((r) => (

@@ -137,11 +137,11 @@ for (const lang of ["ar", "en"] as const) {
     const dialog = page.getByRole("dialog");
     await dialog
       .getByRole("button", {
-        name: f.ar ? "حجز زيارة" : "Book visit",
+        name: f.ar ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
-    const notes = dialog.getByLabel(f.ar ? "ملاحظات" : "Organizational notes", {
+    const notes = dialog.getByLabel(f.ar ? "ملاحظات" : "Organizational Notes", {
       exact: true,
     });
     await notes.fill("Unsaved draft must stay here");

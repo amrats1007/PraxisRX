@@ -1,5 +1,7 @@
+import type { ChangeEvent } from "react";
 import { RequiredMark } from "./required-mark";
 import type { Row } from "./api";
+import { ContactPhoneInput } from "./contact-phone-input";
 import { Plus, Trash2, UserRound, UsersRound } from "lucide-react";
 import { useApp } from "./ui";
 import { PatientNationalIdField } from "./patient-national-id";
@@ -67,10 +69,9 @@ export function PatientRegistrationFields({
           <span>
             {t("phone")} <RequiredMark required={requiredIdentity} />
           </span>
-          <input
+          <ContactPhoneInput
             name="phone"
-            aria-label={t("phone")}
-            type="tel"
+            label={t("phone")}
             lang="en"
             placeholder={ar ? "أدخل رقم الهاتف" : "Enter the phone number"}
             required={requiredIdentity}
@@ -136,7 +137,7 @@ export function PatientRegistrationFields({
               onChange={(e) => onChange({ gender: e.target.value })}
             >
               <option value="" data-field-placeholder="true" disabled>
-                {ar ? "اختر النوع" : "Select gender"}
+                {ar ? "اختر النوع" : "Select Gender"}
               </option>
               {["male", "female"].map((value) => (
                 <option key={value} value={value}>
@@ -151,7 +152,7 @@ export function PatientRegistrationFields({
         <summary>
           <UsersRound size={18} aria-hidden="true" />
           <span>
-            {ar ? "جهات الاتصال" : "Contact persons"}
+            {ar ? "جهات الاتصال" : "Contact Persons"}
           </span>
           <small className="registration-disclosure-hint">
             {ar ? "اختياري" : "Optional"}
@@ -165,7 +166,7 @@ export function PatientRegistrationFields({
                   <UserRound size={16} aria-hidden="true" />
                   {ar
                     ? `جهة اتصال ${index + 1}`
-                    : `Contact person ${index + 1}`}
+                    : `Contact Person ${index + 1}`}
                 </span>
                 <button
                   data-action="delete"
@@ -174,7 +175,7 @@ export function PatientRegistrationFields({
                   aria-label={
                     ar
                       ? `حذف جهة اتصال ${index + 1}`
-                      : `Remove contact person ${index + 1}`
+                      : `Remove Contact Person ${index + 1}`
                   }
                   onClick={() =>
                     onChange({
@@ -187,52 +188,55 @@ export function PatientRegistrationFields({
                 </button>
               </div>
               <div className="reception-dialog-fields registration-contact-fields">
-                {["name", "phone", "relationship", "address"].map((name) => (
-                  <label className="field" key={name}>
-                    <span>
-                      {t(name)}
-                      <RequiredMark
-                        required={
-                          (name === "name" || name === "relationship") &&
-                          contactHasDetails(contact)
-                        }
-                      />
-                    </span>
-                    <input
-                      required={
-                        (name === "name" || name === "relationship") &&
-                        contactHasDetails(contact)
-                      }
-                      aria-label={`${t(name)} ${index + 1}`}
-                      type={name === "phone" ? "tel" : "text"}
-                      placeholder={
-                        ar
-                          ? {
-                              name: "اسم جهة الاتصال",
-                              phone: "رقم الهاتف",
-                              relationship: "مثل: الأب أو الأم",
-                              address: "عنوان جهة الاتصال",
-                            }[name]
-                          : {
-                              name: "Contact person's name",
-                              phone: "Phone number",
-                              relationship: "For example, father or mother",
-                              address: "Contact address",
-                            }[name]
-                      }
-                      value={contact[name] || ""}
-                      onChange={(e) =>
-                        onChange({
-                          contacts: contacts.map((item, i) =>
-                            i === index
-                              ? { ...item, [name]: e.target.value }
-                              : item,
-                          ),
-                        })
-                      }
-                    />
-                  </label>
-                ))}
+                {["name", "phone", "relationship", "address"].map((name) => {
+                  const inputProps = {
+                    required:
+                      (name === "name" || name === "relationship") &&
+                      contactHasDetails(contact),
+                    placeholder: ar
+                      ? {
+                          name: "اسم جهة الاتصال",
+                          phone: "رقم الهاتف",
+                          relationship: "مثل: الأب أو الأم",
+                          address: "عنوان جهة الاتصال",
+                        }[name]
+                      : {
+                          name: "Contact Person's Name",
+                          phone: "Phone Number",
+                          relationship: "For example, father or mother",
+                          address: "Contact Address",
+                        }[name],
+                    value: String(contact[name] || ""),
+                    onChange: (e: ChangeEvent<HTMLInputElement>) =>
+                      onChange({
+                        contacts: contacts.map((item, i) =>
+                          i === index
+                            ? { ...item, [name]: e.target.value }
+                            : item,
+                        ),
+                      }),
+                  };
+                  return (
+                    <label className="field" key={name}>
+                      <span>
+                        {t(name)}
+                        <RequiredMark required={inputProps.required} />
+                      </span>
+                      {name === "phone" ? (
+                        <ContactPhoneInput
+                          {...inputProps}
+                          label={`${t(name)} ${index + 1}`}
+                        />
+                      ) : (
+                        <input
+                          {...inputProps}
+                          aria-label={`${t(name)} ${index + 1}`}
+                          type="text"
+                        />
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -250,7 +254,7 @@ export function PatientRegistrationFields({
           }
         >
           <Plus size={16} aria-hidden="true" />
-          {ar ? "إضافة جهة اتصال" : "Add contact person"}
+          {ar ? "إضافة جهة اتصال" : "Add Contact Person"}
         </button>
       </details>
     </>

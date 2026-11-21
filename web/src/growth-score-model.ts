@@ -207,7 +207,7 @@ export function growthScoreReason(reason: Reason, ar: boolean): string {
     ],
     estimatedDob: [
       "تاريخ الميلاد تقديري؛ يلزم تاريخ موثوق لحساب المئين والدرجة المعيارية.",
-      "Birth date is estimated; a reliable date is required for percentile and Z-score.",
+      "Date of birth is estimated; a reliable date is required for percentile and Z-score.",
     ],
     custom: [
       "المرجع الخاص يحتوي على خطوط مئينية فقط؛ لا تتوفر معاملات LMS لحساب نتيجة دقيقة.",

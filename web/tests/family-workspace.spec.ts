@@ -18,7 +18,7 @@ test("Back restores an empty records patient selection", async ({ page }) => {
   await expect(patient).toHaveValue("");
   await page
     .locator(".sidebar nav")
-    .getByRole("button", { name: "Medical records", exact: true })
+    .getByRole("button", { name: "Medical Records", exact: true })
     .click();
   await patient.selectOption(child.id);
   await expect(patient).toHaveValue(child.id);
@@ -186,7 +186,7 @@ test("family test results preserve zero values and display structured fields wit
   );
   await page
     .getByRole("button", {
-      name: `Medical records for ${child.name}`,
+      name: `Medical Records for ${child.name}`,
       exact: true,
     })
     .click();

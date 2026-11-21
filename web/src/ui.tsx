@@ -33,9 +33,11 @@ import {
   LoaderCircle,
   RefreshCw,
   Search,
+  ServerOff,
 } from "lucide-react";
-import { api, type Actor, type Row, field } from "./api";
+import { api, ApiError, type Actor, type Row, field } from "./api";
 import { displayLocale, type Lang, type T } from "./i18n";
+import { formatDateTime } from "./date-time";
 import { resourceScope } from "./event-scopes";
 import {
   ResourceLoadingText,
@@ -183,6 +185,7 @@ export function useResource<T = any>(
     epochs,
     accessRevision,
     applicationScope: contextScope,
+    online,
   } = useApp();
   const applicationScope =
     requestOptions?.applicationScope === undefined
@@ -191,6 +194,7 @@ export function useResource<T = any>(
   const transitionCache = useContext(ResourceTransitionCache);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
@@ -248,6 +252,7 @@ export function useResource<T = any>(
     }
     previous.current = path;
     setError("");
+    setErrorCode("");
     if (!path) return;
     setSettledRequest(null);
     setLoadingMore(pages > 1 && !background);
@@ -258,7 +263,8 @@ export function useResource<T = any>(
           : undefined;
       if (prepared) {
         const page = await prepared;
-        if (page.error) throw new Error(page.error);
+        if (page.error)
+          throw new ApiError(page.errorCode || "request_failed", page.error);
         return { ...page, data: page.data as T };
       }
       let more = false;
@@ -336,7 +342,11 @@ export function useResource<T = any>(
       }
     };
     void fetchPages()
-      .catch((error) => active && setError(error.message))
+      .catch((error) => {
+        if (!active) return;
+        setError(error.message);
+        setErrorCode(error instanceof ApiError ? error.code || "" : "");
+      })
       .finally(() => {
         if (active) {
           setSettledRequest(requestKey);
@@ -388,9 +398,19 @@ export function useResource<T = any>(
       : undefined;
   const snapshot = prepared ? use(prepared) : undefined;
   useResourceLoading(snapshot ? false : initialLoading);
+  const shownError = snapshot ? snapshot.error || "" : error;
+  // A read that failed while the clinic server was away recovers by itself
+  // once the connection check reaches the server again.
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    const reconnected = online && !wasOnline.current;
+    wasOnline.current = online;
+    if (reconnected && shownError && path) setReload((value) => value + 1);
+  }, [online]);
   return {
     data: snapshot ? ((snapshot.data as T) ?? null) : current ? data : null,
-    error: snapshot ? snapshot.error || "" : error,
+    error: shownError,
+    errorCode: snapshot ? snapshot.errorCode || "" : errorCode,
     loading: snapshot ? false : initialLoading,
     // Opt-in request freshness; prior data and default loading/display are preserved.
     fetching: snapshot ? false : !!path && settledRequest !== requestKey,
@@ -443,7 +463,7 @@ export function More({
         aria-busy={resource.loadingMore || undefined}
         onClick={resource.loadMore}
       >
-        {label || (lang === "ar" ? "تحميل المزيد" : "Load more")}
+        {label || (lang === "ar" ? "تحميل المزيد" : "Load More")}
       </button>
     </div>
   ) : null;
@@ -455,6 +475,7 @@ export function State({
 }: {
   resource: {
     error: string;
+    errorCode?: string;
     loading: boolean;
     reload: () => void;
     hasMore?: boolean;
@@ -491,17 +512,37 @@ export function State({
         )}
       </div>
     );
-  if (resource.error)
+  if (resource.error) {
+    const unreachable = resource.errorCode === "disconnected";
     return (
-      <div className="state error" role="alert">
-        <AlertCircle />
-        <span>{resource.error}</span>
-        <button onClick={resource.reload}>
-          <RefreshCw size={16} />
+      <div
+        className={"state error" + (unreachable ? " state-unreachable" : "")}
+        role="alert"
+      >
+        {unreachable ? (
+          <ServerOff aria-hidden="true" />
+        ) : (
+          <AlertCircle aria-hidden="true" />
+        )}
+        <div className="state-error-copy">
+          <strong>
+            {t(
+              unreachable
+                ? "dataUnavailableTitle"
+                : resource.errorCode === "invalid_response"
+                  ? "dataUnreadableTitle"
+                  : "loadFailedTitle",
+            )}
+          </strong>
+          <span>{resource.error}</span>
+        </div>
+        <button type="button" onClick={resource.reload}>
+          <RefreshCw size={16} aria-hidden="true" />
           {t("retry")}
         </button>
       </div>
     );
+  }
   return (
     <>
       {children}
@@ -544,11 +585,17 @@ export function State({
     </>
   );
 }
-export function Empty({ context }: { context: EmptyMessageContext }) {
+export function Empty({
+  context,
+  icon = true,
+}: {
+  context: EmptyMessageContext;
+  icon?: boolean;
+}) {
   const { lang } = useApp();
   return (
     <div data-empty-state="true" className="empty">
-      <Inbox size={28} aria-hidden="true" />
+      {icon && <Inbox size={28} aria-hidden="true" />}
       <span>{emptyDataText(lang === "ar", context)}</span>
     </div>
   );
@@ -1236,16 +1283,16 @@ export function SelectPatient({
     <div className="patient-picker">
       {actor?.portal === "staff" && searchable && (
         <label className="field">
-          <span>{lang === "ar" ? "بحث عن مريض" : "Find a patient"}</span>
+          <span>{lang === "ar" ? "بحث عن مريض" : "Find a Patient"}</span>
           <input
-            aria-label={lang === "ar" ? "بحث عن مريض" : "Find a patient"}
+            aria-label={lang === "ar" ? "بحث عن مريض" : "Find a Patient"}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             autoComplete="off"
             placeholder={
               lang === "ar"
                 ? "الاسم أو الهاتف أو رقم الملف"
-                : "Name, phone or record ID"
+                : "Name, phone or file number"
             }
           />
           {clinical && (
@@ -1263,7 +1310,7 @@ export function SelectPatient({
           {clinical
             ? lang === "ar"
               ? "اختر مريض"
-              : "Select a patient"
+              : "Select a Patient"
             : t("patient")}
           <RequiredMark required={required} />
         </span>
@@ -1300,7 +1347,7 @@ export function SelectPatient({
           label={
             lang === "ar"
               ? "تحميل نتائج بحث إضافية"
-              : "Load more search results"
+              : "Load More Search Results"
           }
         />
       )}
@@ -1315,6 +1362,8 @@ export function Rows({
   rowLabel,
   scrollLabel,
   emptyContext,
+  selectionDisabled = false,
+  rowSelectClassName,
 }: {
   rows: Row[];
   columns: { key: string; title: string; render?: (r: Row) => ReactNode }[];
@@ -1323,13 +1372,15 @@ export function Rows({
   rowLabel?: (row: Row) => string;
   scrollLabel?: string;
   emptyContext: EmptyMessageContext;
+  selectionDisabled?: boolean;
+  rowSelectClassName?: string;
 }) {
   const administrative = useAdministrationDesign();
   const { lang } = useApp();
   scrollLabel ??= administrative
     ? lang === "ar"
       ? "جدول البيانات"
-      : "Data table"
+      : "Data Table"
     : undefined;
   if (!rows.length) return <Empty context={emptyContext} />;
   const cell = (row: Row, column: (typeof columns)[number]) => {
@@ -1362,6 +1413,7 @@ export function Rows({
               key={r.id || i}
               onClick={(event) => {
                 if (
+                  selectionDisabled ||
                   (event.target as HTMLElement).closest(
                     "button, input, textarea, select, summary, a, form",
                   )
@@ -1369,13 +1421,18 @@ export function Rows({
                   return;
                 onSelect?.(r);
               }}
-              className={onSelect ? "selectable" : ""}
+              className={onSelect && !selectionDisabled ? "selectable" : ""}
             >
               {columns.map((c, index) => (
                 <td key={c.key}>
                   {onSelect && index === 0 ? (
                     <button
-                      className="row-select"
+                      className={
+                        rowSelectClassName
+                          ? `row-select ${rowSelectClassName}`
+                          : "row-select"
+                      }
+                      disabled={selectionDisabled}
                       aria-pressed={
                         selectedId === undefined
                           ? undefined
@@ -1425,11 +1482,7 @@ export function date(value: any, lang: Lang) {
   const d = new Date(value);
   return isNaN(d.getTime())
     ? String(value)
-    : new Intl.DateTimeFormat(displayLocale(lang), {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "Africa/Cairo",
-      }).format(d);
+    : formatDateTime(d, displayLocale(lang));
 }
 export const day = () =>
   new Intl.DateTimeFormat("en-CA", {

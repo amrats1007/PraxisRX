@@ -41,7 +41,7 @@ func (a *App) managedApplicationEventWithApplications(ctx context.Context, user 
 			case "schedule":
 				applications = []string{"hours", "visit-types", "daily-capacity", "portal-capacity"}
 			case "clinicalMasterData":
-				applications = []string{"medications", "diagnoses", "investigations", "examination", "medical-history", "vaccinations"}
+				applications = []string{"medications", "diagnoses", "investigations", "examination", "clinical-tabs", "medical-history", "vaccinations"}
 			default:
 				applications = core.SettingsApplications(event.Resource, nil, map[string]any{"__owner_probe": true})
 			}

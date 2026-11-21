@@ -8,9 +8,11 @@ import {
   DoorOpen,
   FilePenLine,
   FileText,
+  FlaskConical,
   ListOrdered,
   LockKeyhole,
   LogIn,
+  Printer,
   RotateCcw,
   Ruler,
   X,
@@ -27,7 +29,8 @@ import {
   PatientExternalResult,
   PatientRecordBody,
 } from "./patient-record-card";
-import { fileDate, fileTime } from "./patient-file-date";
+import { fileDate } from "./patient-file-date";
+import { investigationCategoryLabel } from "./investigation-categories";
 import { receptionLabel } from "./reception-model";
 import { RegistrationSourceName } from "./registration-sources";
 import {
@@ -40,8 +43,10 @@ import { More, State, useApp, useResource } from "./ui";
 import {
   visitTimelineActor,
   visitTimelineDetails,
+  visitTimelineEventTitle,
   visitTimelineFieldLabel,
-  visitTimelineTitle,
+  visitTimelineSnapshotField,
+  visitTimelineSubjectField,
   type VisitTimelineEvent,
 } from "./patient-visit-event-timeline-model";
 import "./patient-visit-event-timeline.css";
@@ -51,17 +56,17 @@ import "./clinical-details-modal.css";
 const kindNames: Record<string, [string, string]> = {
   note: ["ملاحظة سريرية", "Clinical note"],
   diagnosis: ["التشخيص", "Diagnosis"],
-  medical_examination: ["الفحص الطبي", "Medical examination"],
-  treatment_plan: ["خطة العلاج", "Treatment plan"],
+  medical_examination: ["الفحص الطبي", "Medical Examination"],
+  treatment_plan: ["خطة العلاج", "Treatment Plan"],
   prescription: ["الروشتة", "Prescription"],
-  longitudinal_history: ["التاريخ المرضي", "Medical history"],
-  followup: ["المتابعة", "Follow-up"],
-  test_result: ["نتيجة فحص", "Test result"],
-  external_test_result: ["نتيجة فحص خارجي", "External test result"],
+  longitudinal_history: ["التاريخ المرضي", "Medical History"],
+  followup: ["المتابعة", "Follow-Up"],
+  test_result: ["نتيجة فحص", "Test Result"],
+  external_test_result: ["نتيجة فحص خارجي", "External Test Result"],
   vaccination: ["تطعيم", "Vaccination"],
-  vaccination_administration: ["إعطاء تطعيم", "Vaccination administered"],
-  vaccination_history: ["تطعيم سابق", "Historical vaccination"],
-  vaccination_recommendation: ["توصية بتطعيم", "Vaccination recommendation"],
+  vaccination_administration: ["إعطاء تطعيم", "Vaccination Administered"],
+  vaccination_history: ["تطعيم سابق", "Historical Vaccination"],
+  vaccination_recommendation: ["توصية بتطعيم", "Vaccination Recommendation"],
 };
 
 const creationActions = new Set([
@@ -69,6 +74,7 @@ const creationActions = new Set([
   "booking_request.approve",
   "visit.arrive",
   "record.create",
+  "test.create",
 ]);
 
 const updateActions = new Set([
@@ -83,7 +89,14 @@ const updateActions = new Set([
   "visit.queue",
   "visit.queue_reorder",
   "record.amend",
+  "test.update",
 ]);
+
+const testOrderStatuses: Record<string, [string, string]> = {
+  ordered: ["مطلوب", "Ordered"],
+  resulted: ["تم تسجيل النتيجة", "Result Recorded"],
+  cancelled: ["ملغي", "Cancelled"],
+};
 
 function EventMeasurementValue({
   definition,
@@ -116,7 +129,7 @@ function EventMeasurementValue({
       <bdi dir="auto">{[formatted, ...linked].join(" · ")}</bdi>
       {posture && (
         <span className="visit-event-measurement-meta">
-          {ar ? "وضع القياس: " : "Measurement position: "}
+          {ar ? "وضع القياس: " : "Height Posture: "}
           <bdi dir="auto">{posture}</bdi>
         </span>
       )}
@@ -132,6 +145,8 @@ function EventMeasurementValue({
 }
 
 function eventIcon(action: string) {
+  if (action === "record.print") return Printer;
+  if (action.startsWith("test.")) return FlaskConical;
   if (action.includes("room_entry")) return DoorOpen;
   if (action.includes("room_exit")) return DoorClosed;
   if (action.includes("finish")) return CheckCheck;
@@ -253,7 +268,7 @@ function EventValue({
     );
   if (typeof content === "object") {
     if (depth > 3)
-      return <span>{ar ? "بيانات مسجلة" : "Recorded details"}</span>;
+      return <span>{ar ? "بيانات مسجلة" : "Recorded Details"}</span>;
     const entries = Object.entries(content as Row).filter(([key]) =>
       visitTimelineFieldLabel(key, lang, intakeFields),
     );
@@ -281,7 +296,7 @@ function EventValue({
                 .join(" · ")
             : ar
               ? "بيانات مسجلة"
-              : "Recorded details"}
+              : "Recorded Details"}
         </span>
       );
     }
@@ -319,13 +334,21 @@ function EventValue({
     return (
       <span>
         {kindNames[String(content)]?.[ar ? 0 : 1] ||
-          (ar ? "سجل سريري" : "Clinical record")}
+          (ar ? "سجل سريري" : "Clinical Record")}
       </span>
     );
   if (["bookingDay", "operatingDay", "fromDay", "toDay"].includes(field))
     return <bdi dir="ltr">{fileDate(`${content}T12:00:00Z`, lang)}</bdi>;
   if (field.endsWith("At") && Number.isFinite(Date.parse(String(content))))
     return <LocalizedDateTime value={String(content)} lang={lang} />;
+  if (field === "testCategory")
+    return <span>{investigationCategoryLabel(String(content), ar)}</span>;
+  if (field === "testStatus")
+    return (
+      <span>
+        {testOrderStatuses[String(content)]?.[ar ? 0 : 1] || String(content)}
+      </span>
+    );
   if (["priority", "status"].includes(field))
     return <span>{receptionLabel(String(content), lang)}</span>;
   if (field === "closeReason" && content === "workday_rollover")
@@ -333,12 +356,12 @@ function EventValue({
   const terms: Record<string, [string, string]> = {
     open: ["مفتوحة", "Open"],
     closed: ["مغلقة", "Closed"],
-    direct: ["تسجيل مباشر", "Direct registration"],
-    booking: ["حجز مسبق", "Booked registration"],
+    direct: ["تسجيل مباشر", "Direct Registration"],
+    booking: ["حجز مسبق", "Booked Registration"],
     cash: ["كاش", "Cash"],
     later: ["غير مدفوع", "Unpaid"],
     transfer: ["تحويل", "Transfer"],
-    wallet: ["محفظة إلكترونية", "Wallet"],
+    wallet: ["محفظة إلكترونية", "Electronic Wallet"],
     instapay: ["إنستاباي", "InstaPay"],
     standing: ["واقف", "Standing"],
     recumbent: ["مستلقي", "Recumbent"],
@@ -414,18 +437,22 @@ function EventSnapshotTable({
     }
     fields.push([title, value]);
   };
-  add("visitType", ar ? "نوع الزيارة" : "Visit type");
-  add("status", ar ? "حالة الزيارة" : "Visit status");
-  add("priority", ar ? "أولوية الزيارة" : "Visit priority");
+  add("visitType", ar ? "نوع الزيارة" : "Visit Type");
+  add("status", ar ? "حالة الزيارة" : "Visit Status");
+  add("priority", ar ? "أولوية الزيارة" : "Visit Priority");
   add("source", ar ? "المصدر" : "Source");
-  if (values.has("bookingDay")) {
-    add("bookingDay", ar ? "موعد الزيارة" : "Visit date");
+  if (!booking) {
+    // A walk-in's visit time is its registration time, shown below.
+    for (const field of ["bookingDay", "slotAt", "startAt", "endAt"])
+      used.add(field);
+  } else if (values.has("bookingDay")) {
+    add("bookingDay", ar ? "موعد الزيارة" : "Visit Date");
     used.add("startAt");
     used.add("endAt");
   } else {
     add(
       values.has("slotAt") ? "slotAt" : "startAt",
-      ar ? "موعد الزيارة" : "Visit date",
+      ar ? "موعد الزيارة" : "Visit Date",
     );
   }
   add(booking ? "bookingOrder" : "queueOrder", ar ? "الدور" : "Position");
@@ -434,20 +461,20 @@ function EventSnapshotTable({
     booking
       ? ar
         ? "وقت الحجز"
-        : "Booking time"
+        : "Booking Time"
       : ar
         ? "وقت التسجيل"
-        : "Registration time",
+        : "Registration Time",
   );
-  add("paymentMode", ar ? "طريقة الدفع" : "Payment method");
+  add("paymentMode", ar ? "طريقة الدفع" : "Payment Method");
   add("chiefComplaint", ar ? "الشكوى" : "Complaint");
-  add("notes", ar ? "ملاحظات الزيارة" : "Visit notes");
-  add("doctorNote", ar ? "ملاحظة للطبيب" : "Note for the doctor");
+  add("notes", ar ? "ملاحظات الزيارة" : "Visit Notes");
+  add("doctorNote", ar ? "ملاحظة للطبيب" : "Note to Doctor");
   for (const [field] of details) if (!used.has(field)) add(field);
   return (
     <table
       className="patient-visit-details visit-event-snapshot"
-      aria-label={ar ? "بيانات الزيارة" : "Visit details"}
+      aria-label={ar ? "بيانات الزيارة" : "Visit Details"}
     >
       <colgroup>
         <col className="visit-detail-label" />
@@ -544,7 +571,7 @@ export function PatientVisitEventTimeline({
   return (
     <section
       className="visit-event-timeline"
-      aria-label={ar ? "السجل الزمني للزيارة" : "Visit timeline"}
+      aria-label={ar ? "السجل الزمني للزيارة" : "Visit Timeline"}
     >
       <State resource={{ ...events, hasMore: false }}>
         {events.data?.length === 0 && (
@@ -561,6 +588,7 @@ export function PatientVisitEventTimeline({
             const details = visitTimelineDetails(event.details).filter(
               ([field, value]) =>
                 (!isRecord || !["kind", "recordKind"].includes(field)) &&
+                visitTimelineSnapshotField(event, field) &&
                 hasVisitDetail(value) &&
                 (typeof value !== "object" ||
                   (value !== null && Object.keys(value).length > 0)),
@@ -569,12 +597,18 @@ export function PatientVisitEventTimeline({
               kindNames[event.details?.kind || event.details?.recordKind]?.[
                 ar ? 0 : 1
               ];
+            const verb = (
+              {
+                "record.amend": ["تعديل", "amended"],
+                "record.print": ["طباعة", "printed"],
+              } as Record<string, [string, string]>
+            )[event.action] || ["حفظ", "saved"];
             const title =
               kind && event.action.startsWith("record.")
                 ? ar
-                  ? `${event.action === "record.amend" ? "تعديل" : "حفظ"} ${kind}`
-                  : `${kind} ${event.action === "record.amend" ? "amended" : "saved"}`
-                : visitTimelineTitle(event.action, lang);
+                  ? `${verb[0]} ${kind}`
+                  : `${kind} ${verb[1]}`
+                : visitTimelineEventTitle(event, lang);
             const changes = (event.changes || []).filter(
               (change) =>
                 (!isRecord || !["kind", "recordKind"].includes(change.field)) &&
@@ -616,18 +650,10 @@ export function PatientVisitEventTimeline({
                             : ar
                               ? "الوقت: "
                               : "Time: "}
-                        <time
-                          className="localized-date-time"
-                          dateTime={event.occurredAt}
-                          dir={ar ? "rtl" : "ltr"}
-                        >
-                          <bdi dir="ltr">
-                            {fileDate(event.occurredAt, lang)}
-                          </bdi>{" "}
-                          <bdi dir={ar ? "rtl" : "ltr"}>
-                            {fileTime(event.occurredAt, lang)}
-                          </bdi>
-                        </time>
+                        <LocalizedDateTime
+                          value={event.occurredAt}
+                          lang={lang}
+                        />
                         {ar ? "، بواسطة: " : ", by: "}
                         <bdi dir="auto">{visitTimelineActor(event, lang)}</bdi>.
                       </span>
@@ -654,14 +680,23 @@ export function PatientVisitEventTimeline({
                             className="visit-event-change"
                             data-change-field={change.field}
                             key={`${change.field}-${index}`}
+                            aria-label={visitTimelineFieldLabel(
+                              change.field,
+                              lang,
+                              intakeFields,
+                            )}
                           >
-                            <h5>
-                              {visitTimelineFieldLabel(
-                                change.field,
-                                lang,
-                                intakeFields,
-                              )}
-                            </h5>
+                            {/* The step title already names its subject. */}
+                            {change.field !==
+                              visitTimelineSubjectField(event) && (
+                              <h5>
+                                {visitTimelineFieldLabel(
+                                  change.field,
+                                  lang,
+                                  intakeFields,
+                                )}
+                              </h5>
+                            )}
                             <dl>
                               {(["before", "after"] as const).map((side) => (
                                 <div key={side}>
@@ -740,7 +775,7 @@ export function PatientVisitEventTimeline({
         </ol>
         <More
           resource={events}
-          label={ar ? "تحميل أحداث أخرى" : "Load more events"}
+          label={ar ? "تحميل أحداث أخرى" : "Load More Events"}
         />
       </State>
     </section>

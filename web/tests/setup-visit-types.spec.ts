@@ -94,7 +94,7 @@ async function addVisit(
 ) {
   await page
     .getByRole("button", {
-      name: language === "ar" ? "إضافة نوع زيارة" : "Add visit type",
+      name: language === "ar" ? "إضافة نوع زيارة" : "Add Visit Type",
       exact: true,
     })
     .click();
@@ -132,13 +132,13 @@ for (const language of ["ar", "en"] as const) {
     const width = language === "ar" ? 390 : 1366;
     await page.setViewportSize({ width, height: 900 });
     const { requests } = await settingsFixture(page, language);
-    await addVisit(page, language, "متابعة", "Follow-up");
+    await addVisit(page, language, "متابعة", "Follow-Up");
     const added = await save(page, requests, language);
     expect(added.visitTypes).toHaveLength(2);
     expect(added.visitTypes[0]).toEqual(consultation);
     expect(added.visitTypes[1]).toMatchObject({
       nameAr: "متابعة",
-      nameEn: "Follow-up",
+      nameEn: "Follow-Up",
       durationMinutes: 10,
       urgentDurationMinutes: 10,
       priceMinor: 0,
@@ -150,6 +150,12 @@ for (const language of ["ar", "en"] as const) {
     await page.goto("/staff/admin/daily-capacity");
     await page
       .getByRole("button", {
+        name: language === "ar" ? "الأحد" : "Sunday",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
         name: language === "ar" ? "تعديل" : "Edit",
         exact: true,
       })
@@ -158,7 +164,7 @@ for (const language of ["ar", "en"] as const) {
       .getByLabel(
         language === "ar"
           ? "الحد اليومي للزيارات العادية لنوع الزيارة متابعة يوم الأحد"
-          : "Sunday normal limit: Follow-up",
+          : "Sunday normal limit: Follow-Up",
         { exact: true },
       )
       .fill("4");
@@ -166,7 +172,7 @@ for (const language of ["ar", "en"] as const) {
       .getByLabel(
         language === "ar"
           ? "الحد اليومي للزيارات العاجلة لنوع الزيارة متابعة يوم الأحد"
-          : "Sunday urgent limit: Follow-up",
+          : "Sunday urgent limit: Follow-Up",
         { exact: true },
       )
       .fill("2");
@@ -182,7 +188,7 @@ for (const language of ["ar", "en"] as const) {
       .getByLabel(
         language === "ar"
           ? "الحد اليومي لحجوزات البوابة لنوع الزيارة متابعة"
-          : "Daily portal limit for visit type Follow-up",
+          : "Daily portal limit for visit type Follow-Up",
         { exact: true },
       )
       .fill("0");
@@ -190,7 +196,7 @@ for (const language of ["ar", "en"] as const) {
     await page.goto("/staff/admin/visit-types");
     await page
       .getByRole("button", {
-        name: language === "ar" ? "متابعة" : "Follow-up",
+        name: language === "ar" ? "متابعة" : "Follow-Up",
         exact: true,
       })
       .click();
@@ -251,12 +257,12 @@ test("cancelling an unsaved visit type retains the saved types and limits", asyn
   });
   await addVisit(page, "en", "تطعيم", "Vaccination");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await addVisit(page, "en", "متابعة", "Follow-up");
+  await addVisit(page, "en", "متابعة", "Follow-Up");
   const saved = await save(page, requests, "en");
   expect(saved.visitTypes[0]).toEqual(consultation);
   expect(saved.visitTypes.map((row: any) => row.nameEn)).toEqual([
     "Consultation",
-    "Follow-up",
+    "Follow-Up",
   ]);
   expect(saved).toMatchObject(initialLimits);
 });
@@ -266,7 +272,7 @@ test("an incomplete added visit type prevents Settings from saving", async ({
 }) => {
   const { requests } = await settingsFixture(page);
   await page
-    .getByRole("button", { name: "Add visit type", exact: true })
+    .getByRole("button", { name: "Add Visit Type", exact: true })
     .click();
   const row = page.locator(".visit-type-details");
   await row.locator('input[type="text"]').nth(0).fill("متابعة");

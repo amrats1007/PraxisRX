@@ -36,12 +36,12 @@ export function AdministrationHome() {
           <div>
             <span className="workspace-eyebrow">
               <ShieldCheck size={16} aria-hidden="true" />
-              {ar ? "إدارة العيادة" : "Clinic administration"}
+              {ar ? "إدارة العيادة" : "Clinic Administration"}
             </span>
             <h2>
               {ar
                 ? "كل أدوات الإدارة، في مساحة واحدة"
-                : "Every management tool, in one workspace"}
+                : "Every Management Tool, in One Workspace"}
             </h2>
             <p>
               {ar
@@ -51,7 +51,7 @@ export function AdministrationHome() {
           </div>
           <div className="administration-identity">
             <ShieldCheck size={34} aria-hidden="true" />
-            <strong>{ar ? "مساحة الإدارة" : "Administration workspace"}</strong>
+            <strong>{ar ? "مساحة الإدارة" : "Administration Workspace"}</strong>
             <span>
               {formatQuantity(visible.length, "administrativeTool", lang)}
             </span>
@@ -65,7 +65,7 @@ export function AdministrationHome() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               aria-label={
-                ar ? "البحث في تطبيقات الإدارة" : "Search applications"
+                ar ? "البحث في تطبيقات الإدارة" : "Search Applications"
               }
               placeholder={
                 ar

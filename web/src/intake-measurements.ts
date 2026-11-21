@@ -276,7 +276,7 @@ export function registrationMeasurements(
           throw Error(
             lang === "ar"
               ? "حدد وضع قياس الطول الفعلي."
-              : "Choose the actual height measurement posture.",
+              : "Choose the posture used to measure height.",
           );
         serializedLinkedValues(field, values, old, lang);
         return [

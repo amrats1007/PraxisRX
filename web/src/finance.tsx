@@ -60,7 +60,7 @@ function GuardianFinancialRows({
               {kind === "charges"
                 ? row.description
                 : row.reference ||
-                  (lang === "ar" ? "دفعة مؤكدة" : "Settled payment")}
+                  (lang === "ar" ? "دفعة مؤكدة" : "Settled Payment")}
             </strong>
             <strong>
               <bdi>{money(field(row, "amountMinor"), lang)}</bdi>
@@ -81,7 +81,7 @@ function GuardianFinancialRows({
             ) : (
               <div>
                 <dt>
-                  {lang === "ar" ? "رسوم غير مسددة" : "Outstanding charge"}
+                  {lang === "ar" ? "رسوم غير مسددة" : "Outstanding Charge"}
                 </dt>
                 <dd>
                   <bdi>
@@ -108,13 +108,13 @@ function PaymentAllocations({
   return (
     <Card
       title={
-        lang === "ar" ? "تخصيص الإيصال للرسوم" : "Allocate receipt to charges"
+        lang === "ar" ? "تخصيص الإيصال للرسوم" : "Allocate Receipt to Charges"
       }
     >
       <State resource={r}>
         <p className="callout">
           {payment.reference || payment.id} ·{" "}
-          {lang === "ar" ? "رصيد متاح" : "Available credit"}:{" "}
+          {lang === "ar" ? "رصيد متاح" : "Available Credit"}:{" "}
           {money(r.data?.unallocatedMinor, lang)}
         </p>
         <Rows
@@ -123,7 +123,7 @@ function PaymentAllocations({
           columns={[
             {
               key: "chargeId",
-              title: lang === "ar" ? "الرسوم الأصلية" : "Original charge",
+              title: lang === "ar" ? "الرسوم الأصلية" : "Original Charge",
               render: (row) =>
                 charges.find((c) => c.id === row.chargeId)?.description ||
                 row.chargeId,
@@ -152,7 +152,7 @@ function PaymentAllocations({
         >
           <Field
             name="chargeId"
-            label={lang === "ar" ? "الرسوم الأصلية" : "Original charge"}
+            label={lang === "ar" ? "الرسوم الأصلية" : "Original Charge"}
             required
             options={charges
               .filter((c) => !c.originalId)
@@ -351,7 +351,7 @@ export function Finance({
             <State
               resource={patients}
               moreLabel={
-                lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+                lang === "ar" ? "تحميل مرضى إضافيين" : "Load More Patients"
               }
             >
               <div className="toolbar finance-toolbar guardian-service-selector">
@@ -384,7 +384,7 @@ export function Finance({
                       : "The selected patient is unavailable in your current links. Choose a linked patient or reload the list."}
                   {!patients.hasMore && !patients.fetching && (
                     <button type="button" onClick={patients.reload}>
-                      {lang === "ar" ? "إعادة تحميل المرضى" : "Reload patients"}
+                      {lang === "ar" ? "إعادة تحميل المرضى" : "Reload Patients"}
                     </button>
                   )}
                 </p>
@@ -445,36 +445,36 @@ export function Finance({
                           [
                             "accountBalanceMinor",
                             "رصيد الحساب",
-                            "Account balance",
+                            "Account Balance",
                           ],
                         ]
                       : []),
-                    ["chargesMinor", "رسوم مسجلة", "Posted charges"],
-                    ["receiptsMinor", "مقبوضات مؤكدة", "Confirmed receipts"],
+                    ["chargesMinor", "رسوم مسجلة", "Posted Charges"],
+                    ["receiptsMinor", "مقبوضات مؤكدة", "Confirmed Receipts"],
                     ...(!guardian
                       ? [
                           [
                             "accountBalanceMinor",
                             "رصيد الحساب",
-                            "Account balance",
+                            "Account Balance",
                           ],
                         ]
                       : [
                           [
                             "refundsMinor",
                             "استردادات منفذة",
-                            "Executed refunds",
+                            "Executed Refunds",
                           ],
                         ]),
                     [
                       "chargeOutstandingMinor",
                       "رسوم غير مسددة",
-                      "Outstanding charges",
+                      "Outstanding Charges",
                     ],
                     [
                       "unallocatedCreditMinor",
                       "رصيد مقدم غير مخصص",
-                      "Unallocated advance credit",
+                      "Unallocated Advance Credit",
                     ],
                   ].map(([key, ar, en]) => (
                     <Card
@@ -523,7 +523,7 @@ export function Finance({
                           payments: lang === "ar" ? "المدفوعات" : "Payments",
                           charges: lang === "ar" ? "الرسوم" : "Charges",
                           refunds: lang === "ar" ? "الاسترداد" : "Refunds",
-                          register: lang === "ar" ? "الخزنة" : "Cash register",
+                          register: lang === "ar" ? "الخزنة" : "Cash Register",
                         } as Row
                       )[k]
                     }
@@ -535,7 +535,7 @@ export function Finance({
               <>
                 <Panel
                   title={
-                    lang === "ar" ? "المدفوعات المؤكدة" : "Settled payments"
+                    lang === "ar" ? "المدفوعات المؤكدة" : "Settled Payments"
                   }
                 >
                   <State
@@ -544,7 +544,7 @@ export function Finance({
                       guardian
                         ? lang === "ar"
                           ? "تحميل مدفوعات أقدم"
-                          : "Load older payments"
+                          : "Load Older Payments"
                         : undefined
                     }
                   >
@@ -605,7 +605,7 @@ export function Finance({
                                   title:
                                     lang === "ar"
                                       ? "رصيد مقدم"
-                                      : "Advance credit",
+                                      : "Advance Credit",
                                   render: (r: Row) =>
                                     money(r.unallocatedMinor, lang),
                                 },
@@ -631,7 +631,7 @@ export function Finance({
                   !administrative &&
                   can("payments.create") && (
                     <Panel
-                      title={lang === "ar" ? "إيصال نقدي" : "Cash receipt"}
+                      title={lang === "ar" ? "إيصال نقدي" : "Cash Receipt"}
                     >
                       <State resource={visits}>
                         <CommandForm
@@ -680,7 +680,7 @@ export function Finance({
                             label={
                               lang === "ar"
                                 ? "مرجع الإيصال"
-                                : "Receipt reference"
+                                : "Receipt Reference"
                             }
                           />
                         </CommandForm>
@@ -719,7 +719,7 @@ export function Finance({
                           title:
                             lang === "ar"
                               ? "رسوم غير مسددة"
-                              : "Outstanding charge",
+                              : "Outstanding Charge",
                           render: (r) =>
                             r.originalId
                               ? "—"
@@ -743,7 +743,7 @@ export function Finance({
                                       <summary>
                                         {lang === "ar"
                                           ? "تسوية الرسوم"
-                                          : "Adjust charge"}
+                                          : "Adjust Charge"}
                                       </summary>
                                       <CommandForm
                                         onSubmit={(v) =>
@@ -766,7 +766,7 @@ export function Finance({
                                           label={
                                             lang === "ar"
                                               ? "الفرق بالجنيه (موجب أو سالب)"
-                                              : "Difference in EGP (positive or negative)"
+                                              : "Difference in EGP (Positive or Negative)"
                                           }
                                           type="number"
                                           step="0.01"
@@ -792,7 +792,7 @@ export function Finance({
             {tab === "refunds" && (
               <>
                 <Panel
-                  title={lang === "ar" ? "طلبات الاسترداد" : "Refund requests"}
+                  title={lang === "ar" ? "طلبات الاسترداد" : "Refund Requests"}
                 >
                   <State resource={refunds}>
                     {(guardian || administrationDesign) &&
@@ -817,7 +817,7 @@ export function Finance({
                                     requested:
                                       lang === "ar"
                                         ? "بانتظار المراجعة"
-                                        : "Awaiting review",
+                                        : "Awaiting Review",
                                     approved:
                                       lang === "ar" ? "معتمد" : "Approved",
                                     executed:
@@ -889,7 +889,7 @@ export function Finance({
                                             label:
                                               lang === "ar"
                                                 ? "توثيق التنفيذ"
-                                                : "Record execution",
+                                                : "Record Execution",
                                           },
                                         ]
                                       : []),
@@ -905,7 +905,7 @@ export function Finance({
                                   label={
                                     lang === "ar"
                                       ? "مرجع التنفيذ"
-                                      : "Execution reference"
+                                      : "Execution Reference"
                                   }
                                 />
                               </CommandForm>
@@ -919,7 +919,7 @@ export function Finance({
                   ? !!patientId
                   : !administrative && can("refunds.request")) && (
                   <Panel
-                    title={lang === "ar" ? "طلب استرداد" : "Request refund"}
+                    title={lang === "ar" ? "طلب استرداد" : "Request Refund"}
                   >
                     <CommandForm
                       disabled={
@@ -939,7 +939,7 @@ export function Finance({
                       <Field
                         name="paymentId"
                         label={
-                          lang === "ar" ? "الإيصال الأصلي" : "Original payment"
+                          lang === "ar" ? "الإيصال الأصلي" : "Original Payment"
                         }
                         required
                         options={(payments.data || []).map((p) => ({
@@ -954,7 +954,7 @@ export function Finance({
                           moreLabel={
                             lang === "ar"
                               ? "تحميل مدفوعات أقدم"
-                              : "Load older payments"
+                              : "Load Older Payments"
                           }
                         >
                           {!payments.data?.length && (
@@ -982,7 +982,7 @@ export function Finance({
             )}
             {tab === "register" && (
               <Panel
-                title={lang === "ar" ? "جلسة الخزنة" : "Cash register shift"}
+                title={lang === "ar" ? "جلسة الخزنة" : "Cash Register Shift"}
               >
                 <State resource={register}>
                   {register.data ? (
@@ -1009,7 +1009,7 @@ export function Finance({
                           label={
                             lang === "ar"
                               ? "المبلغ المعدود بالجنيه"
-                              : "Counted cash (EGP)"
+                              : "Counted Cash (EGP)"
                           }
                           type="number"
                           min={0}
@@ -1021,7 +1021,7 @@ export function Finance({
                           label={
                             lang === "ar"
                               ? "سبب الفرق / ملاحظة الإغلاق"
-                              : "Discrepancy reason / closing note"
+                              : "Discrepancy Reason / Closing Note"
                           }
                           type="textarea"
                         />
@@ -1041,7 +1041,7 @@ export function Finance({
                         label={
                           lang === "ar"
                             ? "رصيد الافتتاح بالجنيه"
-                            : "Opening cash (EGP)"
+                            : "Opening Cash (EGP)"
                         }
                         type="number"
                         min={0}

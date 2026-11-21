@@ -33,17 +33,17 @@ export function PatientGuardianLinks({
           title={
             ar
               ? "روابط الأسرة والتحقق الحضوري"
-              : "Family links and in-person verification"
+              : "Family Links and In-Person Verification"
           }
         >
           <p className="callout">
             {ar
               ? "التحقق من العلاقة يحتاج حضور المريض فعليًا ومراجعة الهوية في العيادة. طلب الحجز أو الموعد المستقبلي وحده لا يُثبت العلاقة."
-              : "Relationship verification requires actual attendance and identity review in the clinic. A booking request or future appointment alone is insufficient."}
+              : "Relationship verification requires in-person attendance and identity review at the clinic. A booking request or future appointment alone is insufficient."}
           </p>
           {visitId && (
             <p>
-              {ar ? "الزيارة المحددة: " : "Selected visit: "}
+              {ar ? "الزيارة المحددة: " : "Selected Visit: "}
               {visitId}
             </p>
           )}

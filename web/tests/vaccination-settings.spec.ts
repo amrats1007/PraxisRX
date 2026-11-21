@@ -110,7 +110,7 @@ async function fixture(
         {
           id: "vaccineName",
           nameAr: "اسم التطعيم",
-          nameEn: "Vaccine name",
+          nameEn: "Vaccine Name",
           type: "text",
           required: true,
           enabled: true,
@@ -118,7 +118,7 @@ async function fixture(
         {
           id: "administeredDate",
           nameAr: "تاريخ التطعيم",
-          nameEn: "Vaccination date",
+          nameEn: "Vaccination Date",
           type: "date",
           required: true,
           enabled: true,
@@ -128,7 +128,7 @@ async function fixture(
         {
           id: "vaccineName",
           nameAr: "اسم التطعيم",
-          nameEn: "Vaccine name",
+          nameEn: "Vaccine Name",
           type: "text",
           required: true,
           enabled: true,
@@ -136,7 +136,7 @@ async function fixture(
         {
           id: "targetDate",
           nameAr: "تاريخ التطعيم القادم",
-          nameEn: "Next vaccination date",
+          nameEn: "Next Vaccination Date",
           type: "date",
           required: true,
           enabled: true,
@@ -227,14 +227,14 @@ async function fixture(
                 {
                   id: "administrationLocation",
                   nameAr: "مكان أخذ التطعيم",
-                  nameEn: "Vaccination location",
+                  nameEn: "Vaccination Location",
                   type: "select",
                   enabled: true,
                   options: [
                     {
                       id: "outside",
                       nameAr: "تم أخذ التطعيم خارج العيادة",
-                      nameEn: "Taken outside the clinic",
+                      nameEn: "Taken Outside the Clinic",
                     },
                     { id: "clinic", nameAr: "بالعيادة", nameEn: "In clinic" },
                   ],
@@ -242,14 +242,14 @@ async function fixture(
                 {
                   id: "vaccineType",
                   nameAr: "نوع التطعيم / الاسم التجاري",
-                  nameEn: "Vaccine type / trade name",
+                  nameEn: "Vaccine Type / Trade Name",
                   type: "text",
                   enabled: true,
                 },
                 {
                   id: "lotNumber",
                   nameAr: "رقم التشغيلة",
-                  nameEn: "Lot number",
+                  nameEn: "Lot Number",
                   type: "text",
                   enabled: true,
                 },
@@ -277,7 +277,7 @@ async function fixture(
               {
                 id: "doseLabel",
                 nameAr: "الجرعة / المرحلة",
-                nameEn: "Dose / stage",
+                nameEn: "Dose / Stage",
                 type: "text",
                 enabled: true,
               },
@@ -302,14 +302,14 @@ async function fixture(
                 {
                   id: "doseAmount",
                   nameAr: "مقدار الجرعة",
-                  nameEn: "Dose amount",
+                  nameEn: "Dose Amount",
                   type: "number",
                   enabled: true,
                 },
                 {
                   id: "doseUnit",
                   nameAr: "وحدة الجرعة",
-                  nameEn: "Dose unit",
+                  nameEn: "Dose Unit",
                   type: "text",
                   enabled: true,
                 },
@@ -514,7 +514,7 @@ for (const lang of ["ar", "en"] as const) {
       },
     });
     await f.openClinical();
-    const locationHeading = ar ? "داخل/خارج العيادة" : "Inside/outside clinic";
+    const locationHeading = ar ? "داخل/خارج العيادة" : "Inside/Outside Clinic";
     await expect(
       page
         .locator(".vaccination-schedule-table")
@@ -527,8 +527,8 @@ for (const lang of ["ar", "en"] as const) {
       }),
     ).toHaveCount(0);
     for (const [doseId, expected] of [
-      ["birth", ar ? "داخل العيادة" : "Inside clinic"],
-      ["six-b", ar ? "خارج العيادة" : "Outside clinic"],
+      ["birth", ar ? "داخل العيادة" : "Inside Clinic"],
+      ["six-b", ar ? "خارج العيادة" : "Outside Clinic"],
       ["two", "—"],
     ])
       await expect(
@@ -550,7 +550,7 @@ for (const lang of ["ar", "en"] as const) {
       };
     });
     const button = page.getByRole("button", {
-      name: ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule",
+      name: ar ? "طباعة جدول التطعيمات" : "Print Vaccination Schedule",
       exact: true,
     });
     await expect(button).toBeEnabled();
@@ -570,7 +570,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(
       popup.getByRole("heading", {
-        name: ar ? "جدول التطعيمات" : "Vaccination schedule",
+        name: ar ? "جدول التطعيمات" : "Vaccination Schedule",
         exact: true,
       }),
     ).toBeVisible();
@@ -593,12 +593,12 @@ for (const lang of ["ar", "en"] as const) {
           ]
         : [
             "Vaccine",
-            "Dose / stage",
-            "Dose notes",
-            "Target age",
-            "Target date",
-            "Inside/outside clinic",
-            "Administration details",
+            "Dose / Stage",
+            "Dose Notes",
+            "Target Age",
+            "Target Date",
+            "Inside/Outside Clinic",
+            "Administration Details",
           ],
     );
     await expect(
@@ -606,10 +606,10 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await expect(
       popup.locator('tr[data-dose-id="birth"] td[data-column="location"]'),
-    ).toHaveText(ar ? "داخل العيادة" : "Inside clinic");
+    ).toHaveText(ar ? "داخل العيادة" : "Inside Clinic");
     await expect(
       popup.locator('tr[data-dose-id="six-b"] td[data-column="location"]'),
-    ).toHaveText(ar ? "خارج العيادة" : "Outside clinic");
+    ).toHaveText(ar ? "خارج العيادة" : "Outside Clinic");
     await expect(
       popup.locator('tr[data-dose-id="two"] td[data-column="location"]'),
     ).toHaveText("—");
@@ -631,7 +631,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     const outsideDetails = popup.locator('tr[data-dose-id="six-b"] td').last();
     await expect(outsideDetails).toHaveText(
-      ar ? "تم أخذ التطعيم خارج العيادة" : "Taken outside the clinic",
+      ar ? "تم أخذ التطعيم خارج العيادة" : "Taken Outside the Clinic",
     );
     await expect(outsideDetails).not.toContainText(
       ar ? "تاريخ الإعطاء" : "Given on",
@@ -736,13 +736,13 @@ for (const lang of ["ar", "en"] as const) {
               id: "lotNumber",
               type: "text",
               nameAr: "رقم التشغيلة",
-              nameEn: "Lot number",
+              nameEn: "Lot Number",
             },
             {
               id: "administeredDate",
               type: "date",
               nameAr: "تاريخ الإعطاء",
-              nameEn: "Administration date",
+              nameEn: "Administration Date",
             },
             {
               id: "notes",
@@ -789,7 +789,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(details).toHaveAccessibleName(
         ar
           ? "آخر تطعيم مسجل للمريض"
-          : "Latest recorded vaccination for this patient",
+          : "Latest Recorded Vaccination for This Patient",
       );
       await expect(details.locator("dt")).toHaveText(
         ar
@@ -804,12 +804,12 @@ for (const lang of ["ar", "en"] as const) {
             ]
           : [
               "Vaccine",
-              "Dose / stage",
-              "Target age",
-              "Target date",
-              "Dose amount",
-              "Dose site",
-              "Dose notes",
+              "Dose / Stage",
+              "Target Age",
+              "Target Date",
+              "Dose Amount",
+              "Dose Site",
+              "Dose Notes",
             ],
       );
       await expect(details.locator("dd")).toHaveText([
@@ -872,18 +872,18 @@ for (const lang of ["ar", "en"] as const) {
     const dialog = page.getByRole("dialog");
     await dialog
       .getByRole("radio", {
-        name: ar ? "تم أخذ التطعيم داخل العيادة" : "Taken inside the clinic",
+        name: ar ? "تم أخذ التطعيم داخل العيادة" : "Taken Inside the Clinic",
         exact: true,
       })
       .check();
     await dialog
       .getByLabel(
-        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine type / trade name",
+        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine Type / Trade Name",
         { exact: true },
       )
       .fill("New product");
     await dialog
-      .getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true })
+      .getByLabel(ar ? "رقم التشغيلة" : "Lot Number", { exact: true })
       .fill("NEW-LOT");
     await dialog
       .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
@@ -1028,7 +1028,7 @@ for (const lang of ["ar", "en"] as const) {
     const dialog = page.getByRole("dialog");
     await dialog
       .getByRole("radio", {
-        name: ar ? "تم أخذ التطعيم خارج العيادة" : "Taken outside the clinic",
+        name: ar ? "تم أخذ التطعيم خارج العيادة" : "Taken Outside the Clinic",
         exact: true,
       })
       .check();
@@ -1047,7 +1047,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(dialog).toHaveAccessibleName(
       ar
         ? "آخر تطعيم مسجل للمريض"
-        : "Latest recorded vaccination for this patient",
+        : "Latest Recorded Vaccination for This Patient",
     );
     await expect(dialog.locator("dd")).toHaveText([
       ar ? "تطعيم ستة أسابيع أ" : "Six week A",
@@ -1071,11 +1071,11 @@ for (const lang of ["ar", "en"] as const) {
       JSON.stringify(f.settings.clinicalMasterData.vaccinationSchedule.rows),
     );
     const dose = page.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     const toggle = dose.getByRole("switch", {
-      name: ar ? "تفعيل التطعيم" : "Enable vaccine",
+      name: ar ? "تفعيل التطعيم" : "Enable Vaccine",
       exact: true,
     });
     const card = page.locator('[data-dose-id="birth"] .admin-status');
@@ -1128,10 +1128,10 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, lang),
       ar = lang === "ar";
     const form = page.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
-    const site = form.getByLabel(ar ? "مكان الجرعة" : "Dose site", {
+    const site = form.getByLabel(ar ? "مكان الجرعة" : "Dose Site", {
       exact: true,
     });
     const edit = () =>
@@ -1193,11 +1193,11 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, lang),
       ar = lang === "ar";
     const dose = page.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     const unit = dose.getByRole("combobox", {
-      name: ar ? "وحدة الجرعة" : "Dose unit",
+      name: ar ? "وحدة الجرعة" : "Dose Unit",
       exact: true,
     });
     const edit = { name: ar ? "تعديل" : "Edit", exact: true };
@@ -1214,7 +1214,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(unit.locator('option[value="ml"]')).toHaveText(
       ar ? "ملليلتر (ml)" : "Milliliter (ml)",
     );
-    const amount = dose.getByLabel(ar ? "مقدار الجرعة" : "Dose amount", {
+    const amount = dose.getByLabel(ar ? "مقدار الجرعة" : "Dose Amount", {
       exact: true,
     });
     await amount.fill("0.5");
@@ -1252,7 +1252,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await dose.getByRole("button", edit).click();
     await dose
-      .getByLabel(ar ? "ملاحظات الجرعة" : "Dose notes", { exact: true })
+      .getByLabel(ar ? "ملاحظات الجرعة" : "Dose Notes", { exact: true })
       .fill("Preserve the saved unit");
     await dose.getByRole("button", save).click();
     await expect.poll(() => f.writes.length).toBe(2);
@@ -1296,12 +1296,12 @@ for (const lang of ["ar", "en"] as const) {
       path: test.info().outputPath(`schedule-editor-${lang}.png`),
     });
     const dose = editor.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     const edit = { name: ar ? "تعديل" : "Edit", exact: true };
     const save = { name: ar ? "حفظ" : "Save", exact: true };
-    const nameLabel = ar ? "اسم التطعيم بالإنجليزية" : "English vaccine name";
+    const nameLabel = ar ? "اسم التطعيم بالإنجليزية" : "English Vaccine Name";
     await expect(dose.getByLabel(nameLabel, { exact: true })).toBeDisabled();
     await dose.getByRole("button", edit).click();
     await dose
@@ -1382,14 +1382,14 @@ for (const lang of ["ar", "en"] as const) {
       }),
     );
     const editor = page.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     await editor
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     const name = editor.getByLabel(
-      ar ? "اسم التطعيم بالإنجليزية" : "English vaccine name",
+      ar ? "اسم التطعيم بالإنجليزية" : "English Vaccine Name",
       { exact: true },
     );
     await name.fill("Retained schedule name");
@@ -1420,11 +1420,11 @@ for (const lang of ["ar", "en"] as const) {
       ar = lang === "ar";
     const editor = page.locator(".vaccination-schedule-settings");
     const dose = editor.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     const name = dose.getByLabel(
-      ar ? "اسم التطعيم بالإنجليزية" : "English vaccine name",
+      ar ? "اسم التطعيم بالإنجليزية" : "English Vaccine Name",
       { exact: true },
     );
     const edit = { name: ar ? "تعديل" : "Edit", exact: true };
@@ -1476,11 +1476,11 @@ for (const lang of ["ar", "en"] as const) {
     const f = await fixture(page, lang),
       ar = lang === "ar";
     const dose = page.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     const name = dose.getByLabel(
-      ar ? "اسم التطعيم بالإنجليزية" : "English vaccine name",
+      ar ? "اسم التطعيم بالإنجليزية" : "English Vaccine Name",
       { exact: true },
     );
     await dose
@@ -1527,7 +1527,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".administration-app-navigation")).toHaveCount(0);
     await expect(
       page.getByRole("button", {
-        name: ar ? "بنود تسجيل التطعيم" : "Vaccination recording fields",
+        name: ar ? "بنود تسجيل التطعيم" : "Vaccination Recording Fields",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -1536,7 +1536,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     const before = JSON.parse(JSON.stringify(f.settings.clinicalMasterData));
     const doseEditor = editor.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     await doseEditor
@@ -1567,7 +1567,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes).toHaveLength(0);
     await expect(
       doseEditor.getByLabel(
-        ar ? "اسم التطعيم بالإنجليزية" : "English vaccine name",
+        ar ? "اسم التطعيم بالإنجليزية" : "English Vaccine Name",
         { exact: true },
       ),
     ).toHaveValue("Birth vaccine");
@@ -1645,14 +1645,14 @@ for (const lang of ["ar", "en"] as const) {
     await expect(card.locator(".admin-status")).toHaveText(
       ar ? "فعّال" : "Enabled",
     );
-    for (const name of ar ? ["لأعلى", "لأسفل"] : ["Move up", "Move down"]) {
+    for (const name of ar ? ["لأعلى", "لأسفل"] : ["Move Up", "Move Down"]) {
       await expect(
         editor.getByRole("button", { name, exact: true }),
       ).toHaveCount(0);
     }
     await expect(
       editor.getByLabel(
-        ar ? "اسم التطعيم بالإنجليزية" : "English vaccine name",
+        ar ? "اسم التطعيم بالإنجليزية" : "English Vaccine Name",
         { exact: true },
       ),
     ).toHaveValue("Birth vaccine");
@@ -1662,7 +1662,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       editor
         .locator(".examination-definition")
-        .getByRole("button", { name: ar ? "لأسفل" : "Move down", exact: true }),
+        .getByRole("button", { name: ar ? "لأسفل" : "Move Down", exact: true }),
     ).toHaveCount(0);
     expect(
       await editor
@@ -1673,7 +1673,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toEqual(["birth", "disabled", "six-b", "two", "six-a"]);
     expect(f.writes).toHaveLength(0);
     const doseEditor = editor.getByRole("form", {
-      name: ar ? "بيانات التطعيم" : "Vaccine details",
+      name: ar ? "بيانات التطعيم" : "Vaccine Details",
       exact: true,
     });
     await doseEditor
@@ -1698,7 +1698,7 @@ for (const lang of ["ar", "en"] as const) {
       ? "اسم تطعيم طويل لاختبار اختصار الاسم مع بقاء الكارت في سطرين"
       : "A long vaccine name to check truncation while keeping the card within two lines";
     await doseEditor
-      .getByLabel(ar ? "اسم التطعيم بالعربية" : "English vaccine name", {
+      .getByLabel(ar ? "اسم التطعيم بالعربية" : "English Vaccine Name", {
         exact: true,
       })
       .fill(longName);
@@ -1737,11 +1737,11 @@ for (const lang of ["ar", "en"] as const) {
     }
     await page.reload();
     const list = editor.getByRole("complementary", {
-      name: ar ? "جرعات الجدول" : "Schedule doses",
+      name: ar ? "جرعات الجدول" : "Schedule Doses",
       exact: true,
     });
     const addButton = editor.getByRole("button", {
-      name: ar ? "إضافة جرعة" : "Add dose",
+      name: ar ? "إضافة جرعة" : "Add Dose",
       exact: true,
     });
     for (const width of [320, 1440]) {
@@ -1789,7 +1789,7 @@ for (const lang of ["ar", "en"] as const) {
       await list.locator('[data-dose-id="scroll-dose-23"] button').click();
       await expect(
         doseEditor.getByLabel(
-          ar ? "اسم التطعيم بالعربية" : "English vaccine name",
+          ar ? "اسم التطعيم بالعربية" : "English Vaccine Name",
           { exact: true },
         ),
       ).toHaveValue(ar ? "تطعيم 24" : "Vaccine 24");
@@ -1846,10 +1846,10 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName(
-      ar ? "تسجيل التطعيم" : "Register vaccination",
+      ar ? "تسجيل التطعيم" : "Register Vaccination",
     );
     const summary = dialog.getByRole("region", {
-      name: ar ? "بيانات التطعيم" : "Vaccination details",
+      name: ar ? "بيانات التطعيم" : "Vaccination Details",
       exact: true,
     });
     await expect(summary).toContainText(doseNotes);
@@ -1858,13 +1858,13 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await expect(
       dialog.getByLabel(
-        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine type / trade name",
+        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine Type / Trade Name",
         { exact: true },
       ),
     ).toHaveCount(0);
     await dialog
       .getByRole("radio", {
-        name: ar ? "تم أخذ التطعيم داخل العيادة" : "Taken inside the clinic",
+        name: ar ? "تم أخذ التطعيم داخل العيادة" : "Taken Inside the Clinic",
         exact: true,
       })
       .check();
@@ -1877,12 +1877,12 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes).toHaveLength(0);
     await dialog
       .getByLabel(
-        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine type / trade name",
+        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine Type / Trade Name",
         { exact: true },
       )
       .fill("Brand A");
     await dialog
-      .getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true })
+      .getByLabel(ar ? "رقم التشغيلة" : "Lot Number", { exact: true })
       .fill("LOT-2026-A");
     await dialog
       .getByLabel(ar ? "ملاحظات" : "Notes", { exact: true })
@@ -1897,7 +1897,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(row).toHaveAttribute("data-recorded", "true");
     await expect(row).not.toHaveAttribute("data-current");
     await expect(row.locator('td[data-column="location"]')).toHaveText(
-      ar ? "داخل العيادة" : "Inside clinic",
+      ar ? "داخل العيادة" : "Inside Clinic",
     );
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0]).toMatchObject({
@@ -1938,11 +1938,11 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       page
         .getByRole("dialog")
-        .getByText(ar ? "داخل العيادة" : "Inside clinic", { exact: true }),
+        .getByText(ar ? "داخل العيادة" : "Inside Clinic", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("dialog").getByRole("region", {
-        name: ar ? "بيانات الإعطاء" : "Administration details",
+        name: ar ? "بيانات الإعطاء" : "Administration Details",
         exact: true,
       }),
     ).toBeVisible();
@@ -1950,7 +1950,7 @@ for (const lang of ["ar", "en"] as const) {
       "Recorded clinic notes\nSecond notes line",
     );
     const doseDetails = dialog.getByRole("region", {
-      name: ar ? "بيانات الجرعة" : "Dose details",
+      name: ar ? "بيانات الجرعة" : "Dose Details",
       exact: true,
     });
     await expect(
@@ -1963,7 +1963,7 @@ for (const lang of ["ar", "en"] as const) {
       0,
     );
     const administration = dialog.getByRole("region", {
-      name: ar ? "بيانات الإعطاء" : "Administration details",
+      name: ar ? "بيانات الإعطاء" : "Administration Details",
       exact: true,
     });
     await expect(
@@ -2003,8 +2003,8 @@ for (const lang of ["ar", "en"] as const) {
     await expect(footer.locator("p")).toHaveCount(1);
     await expect(footer).toHaveText(
       ar
-        ? "إضافة/تعديل: 17/10/2026 10:31 ص، بواسطة: مسجّل التطعيم."
-        : "Added/updated: 17/10/2026 10:31, by: Vaccination recorder.",
+        ? "إضافة/تعديل: 17/10/2026 · 10:31 ص، بواسطة: مسجّل التطعيم."
+        : "Added/updated: 17/10/2026 · 10:31, by: Vaccination recorder.",
     );
     await expect(timestamp.locator("time")).toHaveAttribute(
       "datetime",
@@ -2041,7 +2041,7 @@ for (const lang of ["ar", "en"] as const) {
       "true",
     );
     await expect(row.locator('td[data-column="location"]')).toHaveText(
-      ar ? "داخل العيادة" : "Inside clinic",
+      ar ? "داخل العيادة" : "Inside Clinic",
     );
     await expect(panel.locator('tr[data-dose-id="six-b"]')).toHaveAttribute(
       "data-current",
@@ -2071,7 +2071,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "تسجيل" : "Register", exact: true })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: ar ? "تسجيل التطعيم" : "Register vaccination",
+      name: ar ? "تسجيل التطعيم" : "Register Vaccination",
       exact: true,
     });
     const register = dialog.getByRole("button", {
@@ -2081,33 +2081,33 @@ for (const lang of ["ar", "en"] as const)
     await register.click();
     expect(f.writes).toHaveLength(0);
     const clinic = dialog.getByRole("radio", {
-      name: ar ? "تم أخذ التطعيم داخل العيادة" : "Taken inside the clinic",
+      name: ar ? "تم أخذ التطعيم داخل العيادة" : "Taken Inside the Clinic",
       exact: true,
     });
     const outside = dialog.getByRole("radio", {
-      name: ar ? "تم أخذ التطعيم خارج العيادة" : "Taken outside the clinic",
+      name: ar ? "تم أخذ التطعيم خارج العيادة" : "Taken Outside the Clinic",
       exact: true,
     });
     await clinic.check();
     await dialog
       .getByLabel(
-        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine type / trade name",
+        ar ? "نوع التطعيم / الاسم التجاري" : "Vaccine Type / Trade Name",
         { exact: true },
       )
       .fill("Clinic draft");
     await dialog
-      .getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true })
+      .getByLabel(ar ? "رقم التشغيلة" : "Lot Number", { exact: true })
       .fill("DRAFT-LOT");
     await dialog
       .getByLabel(ar ? "ملاحظات" : "Notes", { exact: true })
       .fill("Private clinic draft");
     await outside.check();
     await expect(
-      dialog.getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true }),
+      dialog.getByLabel(ar ? "رقم التشغيلة" : "Lot Number", { exact: true }),
     ).toHaveCount(0);
     await clinic.check();
     await expect(
-      dialog.getByLabel(ar ? "رقم التشغيلة" : "Lot number", { exact: true }),
+      dialog.getByLabel(ar ? "رقم التشغيلة" : "Lot Number", { exact: true }),
     ).toHaveValue("DRAFT-LOT");
     await outside.check();
     await dialog
@@ -2134,13 +2134,13 @@ for (const lang of ["ar", "en"] as const)
     });
     await expect(row).toHaveAttribute("data-recorded", "true");
     await expect(row.locator('td[data-column="location"]')).toHaveText(
-      ar ? "خارج العيادة" : "Outside clinic",
+      ar ? "خارج العيادة" : "Outside Clinic",
     );
     await row
       .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
       .click();
     await expect(page.getByRole("dialog")).toContainText(
-      ar ? "خارج العيادة" : "Outside clinic",
+      ar ? "خارج العيادة" : "Outside Clinic",
     );
     await expect(
       page.getByRole("dialog").getByRole("heading", {
@@ -2150,7 +2150,7 @@ for (const lang of ["ar", "en"] as const)
     ).toBeVisible();
     await expect(
       page.getByRole("dialog").getByRole("region", {
-        name: ar ? "بيانات الإعطاء" : "Administration details",
+        name: ar ? "بيانات الإعطاء" : "Administration Details",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -2191,7 +2191,7 @@ for (const lang of ["ar", "en"] as const)
     await f.openClinical();
     await expect(row).toHaveAttribute("data-recorded", "true");
     await expect(row.locator('td[data-column="location"]')).toHaveText(
-      ar ? "خارج العيادة" : "Outside clinic",
+      ar ? "خارج العيادة" : "Outside Clinic",
     );
   });
 
@@ -2303,7 +2303,7 @@ for (const lang of ["ar", "en"] as const)
     await trigger.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName(
-      ar ? "التطعيم المسجّل" : "Recorded vaccination",
+      ar ? "التطعيم المسجّل" : "Recorded Vaccination",
     );
     await expect(dialog.locator(".modal-title-icon")).toBeVisible();
     await expect(dialog.locator(".modal-title-icon svg")).toBeVisible();
@@ -2320,13 +2320,13 @@ for (const lang of ["ar", "en"] as const)
       dialog.getByText(ar ? "مسجّل" : "Recorded", { exact: true }),
     ).toHaveCount(0);
     await expect(dialog.locator('[data-field-id="dose.site"] dt')).toHaveText(
-      ar ? "مكان الجرعة" : "Dose site",
+      ar ? "مكان الجرعة" : "Dose Site",
     );
     await expect(dialog.locator('[data-field-id="dose.site"] dd')).toHaveText(
       ar ? "الفخذ الأيمن" : "Right thigh",
     );
     await expect(dialog.locator('[data-field-id="dose.notes"] dt')).toHaveText(
-      ar ? "ملاحظات الجرعة" : "Dose notes",
+      ar ? "ملاحظات الجرعة" : "Dose Notes",
     );
     await expect(dialog.locator('[data-field-id="dose.notes"] dd')).toHaveText(
       "Saved dose notes\nSecond dose note",
@@ -2374,7 +2374,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await expect(
       dialog.locator('[data-field-id="dose.targetAge"] dd'),
-    ).toHaveText(ar ? "عند الولادة" : "At birth");
+    ).toHaveText(ar ? "عند الولادة" : "At Birth");
     await expect(
       dialog.locator('[data-field-id="dose.targetDate"] dd'),
     ).toHaveText("31/08/2026");
@@ -2404,22 +2404,22 @@ test("failed confirmation retains the product and lot, and closing preserves a d
   await row.getByRole("button", { name: "Register", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("radio", { name: "Taken inside the clinic", exact: true })
+    .getByRole("radio", { name: "Taken Inside the Clinic", exact: true })
     .check();
   await dialog
-    .getByLabel("Vaccine type / trade name", { exact: true })
+    .getByLabel("Vaccine Type / Trade Name", { exact: true })
     .fill("Retained brand");
-  await dialog.getByLabel("Lot number", { exact: true }).fill("Retained lot");
+  await dialog.getByLabel("Lot Number", { exact: true }).fill("Retained lot");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await row.getByRole("button", { name: "Register", exact: true }).click();
-  await expect(dialog.getByLabel("Lot number", { exact: true })).toHaveValue(
+  await expect(dialog.getByLabel("Lot Number", { exact: true })).toHaveValue(
     "Retained lot",
   );
   f.failCombined(true);
   await dialog.getByRole("button", { name: "Register", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Vaccination changed");
   await expect(
-    dialog.getByLabel("Vaccine type / trade name", { exact: true }),
+    dialog.getByLabel("Vaccine Type / Trade Name", { exact: true }),
   ).toHaveValue("Retained brand");
   await expect(row).not.toHaveAttribute("data-recorded");
   f.failCombined(false);
@@ -2434,7 +2434,7 @@ test("cancelling edits restores legacy ages without losing the editor", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await fixture(page, "en");
   const editor = page.getByRole("form", {
-    name: "Vaccine details",
+    name: "Vaccine Details",
     exact: true,
   });
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
@@ -2453,7 +2453,7 @@ test("create-only schedule users append a dose without rewriting retained legacy
   );
   const editor = page.locator(".vaccination-schedule-settings");
   const dose = editor.getByRole("form", {
-    name: "Vaccine details",
+    name: "Vaccine Details",
     exact: true,
   });
   await expect(
@@ -2462,23 +2462,23 @@ test("create-only schedule users append a dose without rewriting retained legacy
   await expect(
     dose.getByRole("button", { name: "Delete", exact: true }),
   ).toBeDisabled();
-  await editor.getByRole("button", { name: "Add dose", exact: true }).click();
+  await editor.getByRole("button", { name: "Add Dose", exact: true }).click();
   // Leave the first new vaccine incomplete, then save only the second one.
-  await editor.getByRole("button", { name: "Add dose", exact: true }).click();
+  await editor.getByRole("button", { name: "Add Dose", exact: true }).click();
   await editor
-    .getByLabel("Arabic vaccine name", { exact: true })
+    .getByLabel("Arabic Vaccine Name", { exact: true })
     .fill("تطعيم جديد");
   await editor
-    .getByLabel("English vaccine name", { exact: true })
-    .fill("New vaccine");
-  await editor.getByLabel("Arabic dose / stage", { exact: true }).fill("أولى");
+    .getByLabel("English Vaccine Name", { exact: true })
+    .fill("New Vaccine");
+  await editor.getByLabel("Arabic Dose / Stage", { exact: true }).fill("أولى");
   await editor
-    .getByLabel("English dose / stage", { exact: true })
+    .getByLabel("English Dose / Stage", { exact: true })
     .fill("First");
   await dose.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   await expect(
-    dose.getByLabel("English vaccine name", { exact: true }),
+    dose.getByLabel("English Vaccine Name", { exact: true }),
   ).toBeDisabled();
   expect(f.writes[0].body.value.vaccinationSchedule.rows).toHaveLength(
     original.length + 1,
@@ -2496,12 +2496,12 @@ test("delete-only users remove a vaccine without edit permission", async ({
 }) => {
   const f = await fixture(page, "en", false, true);
   const before = JSON.parse(JSON.stringify(f.settings.clinicalMasterData));
-  const dose = page.getByRole("form", { name: "Vaccine details", exact: true });
+  const dose = page.getByRole("form", { name: "Vaccine Details", exact: true });
   await expect(
     dose.getByRole("button", { name: "Edit", exact: true }),
   ).toBeDisabled();
   await expect(
-    dose.getByLabel("English vaccine name", { exact: true }),
+    dose.getByLabel("English Vaccine Name", { exact: true }),
   ).toBeDisabled();
   await expect(
     dose.getByRole("button", { name: "Delete", exact: true }),
@@ -2538,18 +2538,18 @@ for (const existingTable of [false, true])
         exact: true,
       }),
     ).toHaveCount(0);
-    await page.getByRole("button", { name: "Add dose", exact: true }).click();
+    await page.getByRole("button", { name: "Add Dose", exact: true }).click();
     const dose = page.getByRole("form", {
-      name: "Vaccine details",
+      name: "Vaccine Details",
       exact: true,
     });
-    await dose.getByLabel("Arabic vaccine name", { exact: true }).fill("تطعيم");
+    await dose.getByLabel("Arabic Vaccine Name", { exact: true }).fill("تطعيم");
     await dose
-      .getByLabel("English vaccine name", { exact: true })
+      .getByLabel("English Vaccine Name", { exact: true })
       .fill("First vaccine");
-    await dose.getByLabel("Arabic dose / stage", { exact: true }).fill("أولى");
+    await dose.getByLabel("Arabic Dose / Stage", { exact: true }).fill("أولى");
     await dose
-      .getByLabel("English dose / stage", { exact: true })
+      .getByLabel("English Dose / Stage", { exact: true })
       .fill("First");
     await dose.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => f.writes.length).toBe(1);
@@ -2561,7 +2561,7 @@ for (const existingTable of [false, true])
       1,
     );
     await expect(
-      dose.getByLabel("English vaccine name", { exact: true }),
+      dose.getByLabel("English Vaccine Name", { exact: true }),
     ).toBeDisabled();
   });
 
@@ -2586,7 +2586,10 @@ test("vaccination visit history and historical review panels are removed without
   await f.openClinical();
   const panel = page.locator("#clinical-tab-panel");
   await expect(
-    panel.getByRole("region", { name: "Previous visits data", exact: true }),
+    panel.getByRole("region", {
+      name: "Data from Previous Visits",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(panel.locator('tr[data-dose-id="disabled"]')).toHaveCount(0);
   await expect(
@@ -2724,12 +2727,12 @@ for (const lang of ["ar", "en"] as const) {
       };
     });
     const trigger = page.getByRole("button", {
-      name: ar ? "طباعة جدول التطعيمات" : "Print vaccination schedule",
+      name: ar ? "طباعة جدول التطعيمات" : "Print Vaccination Schedule",
       exact: true,
     });
     const dialog = page.getByRole("dialog");
-    const clinicOnly = ar ? "داخل العيادة فقط" : "Inside clinic only";
-    const outsideOnly = ar ? "خارج العيادة فقط" : "Outside clinic only";
+    const clinicOnly = ar ? "داخل العيادة فقط" : "Inside Clinic Only";
+    const outsideOnly = ar ? "خارج العيادة فقط" : "Outside Clinic Only";
     for (const [choice, expectedIds] of [
       [clinicOnly, ["birth", "six-a"]],
       [ar ? "الكل" : "All", ["birth", "six-a", "six-b", "two"]],
@@ -2798,7 +2801,7 @@ test("vaccination printing prevents empty location selections", async ({
   });
   await f.openClinical();
   await page
-    .getByRole("button", { name: "Print vaccination schedule", exact: true })
+    .getByRole("button", { name: "Print Vaccination Schedule", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("status")).toContainText(
@@ -2808,7 +2811,7 @@ test("vaccination printing prevents empty location selections", async ({
     dialog.getByRole("button", { name: "Print", exact: true }),
   ).toBeDisabled();
   await dialog
-    .getByRole("radio", { name: "Outside clinic only", exact: true })
+    .getByRole("radio", { name: "Outside Clinic Only", exact: true })
     .check();
   await expect(
     dialog.getByRole("button", { name: "Print", exact: true }),
@@ -2831,7 +2834,7 @@ test("vaccination printing handles blocked popups without changing records", asy
     window.open = () => null;
   });
   await page
-    .getByRole("button", { name: "Print vaccination schedule", exact: true })
+    .getByRole("button", { name: "Print Vaccination Schedule", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: "All", exact: true }).check();
@@ -2851,7 +2854,7 @@ test("vaccination printing requires record print permission", async ({
   await expect(page.locator(".vaccination-schedule-table")).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Print vaccination schedule",
+      name: "Print Vaccination Schedule",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -2866,7 +2869,7 @@ test("vaccination printing is unavailable for an empty schedule", async ({
   await f.openClinical();
   await expect(
     page.getByRole("button", {
-      name: "Print vaccination schedule",
+      name: "Print Vaccination Schedule",
       exact: true,
     }),
   ).toBeDisabled();
@@ -2879,7 +2882,7 @@ test("vaccination printing waits for an in-flight catalog refresh", async ({
   const f = await fixture(page, "en");
   await f.openClinical();
   const button = page.getByRole("button", {
-    name: "Print vaccination schedule",
+    name: "Print Vaccination Schedule",
     exact: true,
   });
   await expect(button).toBeEnabled();
@@ -2915,10 +2918,10 @@ test("schedule changes require reviewing a selected dose again while keeping the
   await row.getByRole("button", { name: "Register", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("radio", { name: "Taken inside the clinic", exact: true })
+    .getByRole("radio", { name: "Taken Inside the Clinic", exact: true })
     .check();
   await dialog
-    .getByLabel("Vaccine type / trade name", { exact: true })
+    .getByLabel("Vaccine Type / Trade Name", { exact: true })
     .fill("Retained brand");
   f.settings._versions.clinicalMasterData++;
   f.settings.clinicalMasterData.vaccinationSchedule.rows[1].nameEn =
@@ -2932,7 +2935,7 @@ test("schedule changes require reviewing a selected dose again while keeping the
   await row.getByRole("button", { name: "Register", exact: true }).click();
   await expect(dialog).toContainText("Reviewed new vaccine name");
   await expect(
-    dialog.getByLabel("Vaccine type / trade name", { exact: true }),
+    dialog.getByLabel("Vaccine Type / Trade Name", { exact: true }),
   ).toHaveValue("Retained brand");
   expect(f.writes).toHaveLength(0);
 });
@@ -3022,7 +3025,7 @@ test("vaccination history scans every page and a failed read never enables confi
   ).toBeEnabled();
   await expect(
     page.getByRole("button", {
-      name: "Print vaccination schedule",
+      name: "Print Vaccination Schedule",
       exact: true,
     }),
   ).toBeEnabled();
@@ -3037,7 +3040,7 @@ test("vaccination history scans every page and a failed read never enables confi
   await expect(page.locator('tr[data-dose-id="six-b"] button')).toHaveCount(0);
   await expect(
     page.getByRole("button", {
-      name: "Print vaccination schedule",
+      name: "Print Vaccination Schedule",
       exact: true,
     }),
   ).toBeDisabled();

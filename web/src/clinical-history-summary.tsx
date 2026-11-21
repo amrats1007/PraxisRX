@@ -29,7 +29,7 @@ export function ClinicalHistorySummary({
       : "Allergies"
     : ar
       ? "الأمراض المزمنة"
-      : "Chronic conditions";
+      : "Chronic Conditions";
   const Icon = allergy ? ShieldAlert : HeartPulse;
   const resource = {
     ...history,
@@ -107,7 +107,7 @@ export function ClinicalHistorySummary({
       className={allergy ? "clinical-allergies" : "clinical-chronic-conditions"}
       data-recorded={names.length > 0}
       aria-label={
-        allergy ? (ar ? "الحساسية المسجلة" : "Recorded allergies") : title
+        allergy ? (ar ? "الحساسية المسجلة" : "Recorded Allergies") : title
       }
     >
       <strong>
@@ -213,7 +213,7 @@ export function ClinicalHistorySummary({
                                   </div>
                                   <div className="clinical-history-detail-date">
                                     <dt>
-                                      {ar ? "تاريخ البداية:" : "Start date:"}
+                                      {ar ? "تاريخ البداية:" : "Start Date:"}
                                     </dt>
                                     <dd>
                                       <bdi dir="ltr">

@@ -60,21 +60,21 @@ export function ClinicWorkdaySettings({
   return (
     <Card
       className="clinic-workday-settings"
-      title={ar ? "الإغلاق التلقائي للزيارات" : "Automatic visit closure"}
+      title={ar ? "الإغلاق التلقائي للزيارات" : "Automatic Visit Closure"}
     >
       <AdministrationSummary>
         <AdministrationStatus tone={stored ? "success" : "warning"}>
           {stored
             ? ar
               ? "موعد الإغلاق فعّال"
-              : "Closure time active"
+              : "Closure Time Active"
             : ar
               ? "موعد الإغلاق غير فعّال"
-              : "Closure time inactive"}
+              : "Closure Time Inactive"}
         </AdministrationStatus>
         {snapshot && (
           <span>
-            {ar ? "يوم الزيارات الجاري" : "Current visit date"}:{" "}
+            {ar ? "يوم الزيارات الجاري" : "Current Visit Date"}:{" "}
             <strong>
               <bdi dir="ltr">{snapshot.day}</bdi>
             </strong>
@@ -95,7 +95,7 @@ export function ClinicWorkdaySettings({
       )}
       {snapshot && (
         <p className="callout">
-          {ar ? "تاريخ يوم الزيارات الجاري: " : "Current visit date: "}
+          {ar ? "تاريخ يوم الزيارات الجاري: " : "Current Visit Date: "}
           <bdi dir="ltr">{snapshot.day}</bdi>
           {ar ? "؛ موعد إغلاق زياراته المحفوظ: " : "; saved closure: "}
           {boundary}.
@@ -143,28 +143,25 @@ export function ClinicWorkdaySettings({
           }
         }}
       >
-        <AdministrationSection
-          className="wide administration-settings-group"
-          title={ar ? "موعد الإغلاق" : "Closure schedule"}
-        >
+        <AdministrationSection className="wide administration-settings-group">
           <Field
             name="closesAt"
             type="time"
-            label={ar ? "موعد إغلاق الزيارات" : "Visit closure time"}
+            label={ar ? "موعد إغلاق الزيارات" : "Visit Closure Time"}
             defaultValue={draft.closesAt}
             onValue={(closesAt) => setDraft({ ...draft, closesAt })}
             required
           />
           <Field
             name="closureDay"
-            label={ar ? "يوم الإغلاق" : "Closure day"}
+            label={ar ? "يوم الإغلاق" : "Closure Day"}
             defaultValue={draft.closesNextDay ? "next" : "same"}
             onValue={(value) =>
               setDraft({ ...draft, closesNextDay: value === "next" })
             }
             options={[
-              { value: "same", label: ar ? "نفس اليوم" : "Same day" },
-              { value: "next", label: ar ? "اليوم التالي" : "Next day" },
+              { value: "same", label: ar ? "نفس اليوم" : "Same Day" },
+              { value: "next", label: ar ? "اليوم التالي" : "Next Day" },
             ]}
           />
         </AdministrationSection>

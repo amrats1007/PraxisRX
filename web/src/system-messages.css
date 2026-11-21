@@ -54,16 +54,46 @@
     --system-message-padding: 0;
   }
 
+  /* Data that failed to load: what happened (title), why (message), retry. */
   .state.error {
+    --system-message-color: var(--text);
     flex-wrap: wrap;
     justify-content: flex-start;
+    align-items: center;
+    gap: 10px 14px;
   }
-  .state.error > span {
-    flex: 1 1 16rem;
-    min-inline-size: 0;
+  /* An unreachable server is temporary and recovers by itself. */
+  .state.error.state-unreachable {
+    --system-message-accent: var(--warning-text);
+    --system-message-background: var(--warning-bg);
   }
   .state.error > svg {
     flex-shrink: 0;
+    box-sizing: content-box;
+    inline-size: 20px;
+    block-size: 20px;
+    padding: 8px;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--system-message-accent);
+  }
+  .state-error-copy {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .state-error-copy > strong {
+    color: var(--system-message-accent);
+    font-weight: 700;
+  }
+  .state-error-copy > span {
+    color: var(--muted);
+  }
+  .state.error > button {
+    flex-shrink: 0;
+    margin-inline-start: auto;
   }
   :is(p[role="alert"], p.callout) > button {
     max-inline-size: 100%;

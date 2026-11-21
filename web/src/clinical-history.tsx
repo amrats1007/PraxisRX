@@ -23,6 +23,10 @@ import {
   examinationAnswer,
 } from "./examination-fields";
 import {
+  activeExaminationFields,
+  visibleExaminationFields,
+} from "./examination-values";
+import {
   defaultMedicalHistoryFields,
   historySection,
   historyAnswers,
@@ -171,7 +175,7 @@ export function ProfileSummary({
         (field: Row) => field.type === type,
       ) || {
         nameAr: type === "allergies" ? "الحساسية" : "الأمراض المزمنة",
-        nameEn: type === "allergies" ? "Allergies" : "Chronic conditions",
+        nameEn: type === "allergies" ? "Allergies" : "Chronic Conditions",
       },
       lang === "ar",
     );
@@ -179,7 +183,7 @@ export function ProfileSummary({
     s === "none"
       ? lang === "ar"
         ? "لا يوجد حسب تقييم الطبيب"
-        : "None assessed"
+        : "None Assessed"
       : s === "recorded"
         ? lang === "ar"
           ? "مسجل"
@@ -187,7 +191,10 @@ export function ProfileSummary({
         : lang === "ar"
           ? "غير معلوم"
           : "Unknown";
-  const historyFields = (p.historyFields || defaultMedicalHistoryFields)
+  const historyFields = visibleExaminationFields(
+    p.historyFields || defaultMedicalHistoryFields,
+    historyAnswers(p),
+  )
     .filter((field: Row) => !historySection(field))
     .map((field: Row) => {
       const label = examinationLabel(field, lang === "ar");
@@ -216,7 +223,7 @@ export function ProfileSummary({
         <ShieldPlus size={22} aria-hidden="true" />
         {lang === "ar"
           ? "الحساسية والأمراض المزمنة"
-          : "Allergies and chronic conditions"}
+          : "Allergies and Chronic Conditions"}
       </h3>
       <h4 className="medical-history-assessment-subheading">
         <ShieldAlert
@@ -262,7 +269,7 @@ export function ProfileSummary({
       <hr className="medical-history-section-divider" />
       <h3 className="medical-history-general-heading">
         <ClipboardList size={22} aria-hidden="true" />
-        {lang === "ar" ? "التاريخ المرضي" : "Medical history"}
+        {lang === "ar" ? "التاريخ المرضي" : "Medical History"}
       </h3>
       {separateHistoryLabels ? (
         <div className="medical-history-summary-fields">{historyFields}</div>
@@ -276,7 +283,7 @@ export function ProfileSummary({
         title={
           lang === "ar"
             ? "مدخلات من بنود سابقة"
-            : "Entries from previous fields"
+            : "Entries from Previous Fields"
         }
       />
     </>
@@ -396,7 +403,7 @@ function ProfileForm({
   const [fields, setFields] = useState<Row[]>(
     () =>
       (dirtySections.current.history && extra?.historyFields) ||
-      definitions.filter((f) => f.enabled),
+      activeExaminationFields(definitions),
   );
   const [configurationVersion, setConfigurationVersion] = useState<number>(
     () =>
@@ -543,7 +550,7 @@ function ProfileForm({
           : k === "sinceDate"
             ? lang === "ar"
               ? "تاريخ البداية"
-              : "Onset date"
+              : "Onset Date"
             : t(k);
   const edit = (rows: Row[], set: (v: Row[]) => void, keys: string[]) => (
     <div
@@ -656,19 +663,19 @@ function ProfileForm({
                   keys.includes("reaction")
                     ? lang === "ar"
                       ? "إضافة حساسية جديدة"
-                      : "Add new allergy"
+                      : "Add New Allergy"
                     : lang === "ar"
                       ? "إضافة مرض مزمن جديد"
-                      : "Add new chronic condition"
+                      : "Add New Chronic Condition"
                 }
                 data-tooltip={
                   keys.includes("reaction")
                     ? lang === "ar"
                       ? "إضافة حساسية جديدة"
-                      : "Add new allergy"
+                      : "Add New Allergy"
                     : lang === "ar"
                       ? "إضافة مرض مزمن جديد"
-                      : "Add new chronic condition"
+                      : "Add New Chronic Condition"
                 }
                 onClick={() =>
                   set([
@@ -706,8 +713,9 @@ function ProfileForm({
       ))}
     </div>
   );
+  // Linked history fields appear only after the answer that opens them.
   const sectionFields = (section: HistoryEditSection) =>
-    fields.filter((field) =>
+    visibleExaminationFields(fields, answers).filter((field) =>
       section === "history" ? !historySection(field) : field.type === section,
     );
   const renderForm = (section: HistoryEditSection) => (
@@ -717,7 +725,7 @@ function ProfileForm({
         section === "history"
           ? lang === "ar"
             ? "التاريخ المرضي"
-            : "Medical history"
+            : "Medical History"
           : examinationLabel(sectionFields(section)[0], lang === "ar")
       }
       editFirst={sectionSaved(section)}
@@ -749,8 +757,7 @@ function ProfileForm({
         } else {
           setAnswers(historyAnswers(savedBody));
           setFields(
-            savedBody.historyFields ||
-              definitions.filter((field) => field.enabled),
+            savedBody.historyFields || activeExaminationFields(definitions),
           );
           setConfigurationVersion(
             savedBody.historySettingsVersion ?? settingsVersion,
@@ -913,7 +920,7 @@ function ProfileForm({
               <summary>
                 {lang === "ar"
                   ? "البيانات المحفوظة حاليًا"
-                  : "Currently saved data"}
+                  : "Currently Saved Data"}
               </summary>
               {section === "history" ? (
                 <HistoryArchive
@@ -921,7 +928,7 @@ function ProfileForm({
                   title={
                     lang === "ar"
                       ? "التاريخ المرضي الحالي"
-                      : "Current medical history"
+                      : "Current Medical History"
                   }
                   entries={(savedBody.historyFields || definitions)
                     .filter((field: Row) => !historySection(field))
@@ -938,10 +945,10 @@ function ProfileForm({
                       : savedBody.conditionAssessment) === "none"
                       ? lang === "ar"
                         ? "لا يوجد حسب تقييم الطبيب"
-                        : "None assessed"
+                        : "None Assessed"
                       : lang === "ar"
                         ? "المدخلات المسجلة حاليًا"
-                        : "Currently recorded entries"}
+                        : "Currently Recorded Entries"}
                   </p>
                   <Rows
                     emptyContext={
@@ -990,7 +997,7 @@ function ProfileForm({
             <strong>
               {lang === "ar"
                 ? "تغيرت إعدادات العيادة"
-                : "Clinic settings changed"}
+                : "Clinic Settings Changed"}
             </strong>
             <p>
               {lang === "ar"
@@ -1003,7 +1010,7 @@ function ProfileForm({
             className="medical-history-settings-review"
             onClick={() => {
               markDirty(section);
-              const nextFields = definitions.filter((f) => f.enabled);
+              const nextFields = activeExaminationFields(definitions);
               const retired = fields.filter(
                 (old) =>
                   !historySection(old) &&
@@ -1050,7 +1057,7 @@ function ProfileForm({
             }}
           >
             <ListChecks size={18} aria-hidden="true" />
-            {lang === "ar" ? "مراجعة البنود الحالية" : "Review current fields"}
+            {lang === "ar" ? "مراجعة البنود الحالية" : "Review Current Fields"}
           </button>
         </div>
       )}
@@ -1206,7 +1213,7 @@ function ProfileForm({
           <ShieldPlus size={22} aria-hidden="true" />
           {lang === "ar"
             ? "الحساسية والأمراض المزمنة"
-            : "Allergies and chronic conditions"}
+            : "Allergies and Chronic Conditions"}
         </h3>
       )}
       <div className="medical-history-assessment-forms">
@@ -1217,7 +1224,7 @@ function ProfileForm({
       <hr className="medical-history-section-divider" />
       <h3 className="medical-history-general-heading">
         <ClipboardList size={22} aria-hidden="true" />
-        {lang === "ar" ? "التاريخ المرضي" : "Medical history"}
+        {lang === "ar" ? "التاريخ المرضي" : "Medical History"}
       </h3>
       {renderForm("history")}
     </>
@@ -1379,7 +1386,7 @@ export function VaccineRevision({ record }: { record: Row }) {
           />
           <Field
             name="lotNumber"
-            label={lang === "ar" ? "رقم التشغيلة" : "Lot number"}
+            label={lang === "ar" ? "رقم التشغيلة" : "Lot Number"}
             defaultValue={b.lotNumber}
           />
         </>

@@ -339,11 +339,11 @@ for (const lang of ["ar", "en"] as const) {
     const score = panel.locator(".growth-score");
     await expect(score).toContainText("WHO 2006");
     await expect(score.locator(".growth-score-values")).toContainText(
-      lang === "ar" ? "الدرجة المعيارية" : "Z-score",
+      lang === "ar" ? "الدرجة المعيارية" : "Z-Score",
     );
     await expect(score).toHaveAttribute(
       "aria-label",
-      lang === "ar" ? "المئين والدرجة المعيارية" : "Percentile and Z-score",
+      lang === "ar" ? "المئين والدرجة المعيارية" : "Percentile and Z-Score",
     );
     await score.locator("summary").click();
     const lms = score.locator(".growth-score-lms");
@@ -375,8 +375,36 @@ for (const lang of ["ar", "en"] as const) {
     await expect(score.locator(".growth-score-values")).toHaveText(saved);
     await panel.locator('[name="growthValue"]').fill("14");
     await expect(score).toContainText(
-      lang === "ar" ? "معاينة غير محفوظة" : "Unsaved preview",
+      lang === "ar" ? "معاينة غير محفوظة" : "Unsaved Preview",
     );
+    await expect(
+      panel.locator(".growth-editor-heading .growth-preview-label"),
+    ).toHaveText(lang === "ar" ? "معاينة غير محفوظة" : "Unsaved Preview");
+    // Visit measurement comes first, then its score: side by side on wide
+    // screens, stacked on phones; the chart stays below both.
+    const measureLayout = () =>
+      panel.evaluate((root) => {
+        const box = (selector: string) =>
+          root.querySelector(selector)!.getBoundingClientRect();
+        const editor = box(".growth-encounter-editor");
+        const score = box(".growth-score");
+        const rtl = getComputedStyle(root).direction === "rtl";
+        return {
+          order: [box(".growth-toolbar").top, editor.top, box(".growth-chart").top],
+          sameRow: Math.abs(editor.top - score.top) < 1,
+          stacked: editor.bottom <= score.top,
+          editorFirst: rtl ? editor.left > score.left : editor.left < score.left,
+        };
+      });
+    const narrow = await measureLayout();
+    expect([...narrow.order].sort((a, b) => a - b)).toEqual(narrow.order);
+    expect(narrow.stacked).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await expect.poll(async () => (await measureLayout()).sameRow).toBe(true);
+    const wide = await measureLayout();
+    expect([...wide.order].sort((a, b) => a - b)).toEqual(wide.order);
+    expect(wide.editorFirst).toBe(true);
+    await page.setViewportSize({ width: 390, height: 1000 });
     await expect(score.locator(".growth-score-values")).not.toHaveText(saved);
     expect(f.saved).toHaveLength(0);
     await panel
@@ -389,7 +417,7 @@ for (const lang of ["ar", "en"] as const) {
     await panel.locator('[data-growth-history-visit="growth-before"]').click();
     await expect(score).toContainText("366");
     await expect(panel.locator(".growth-history thead")).toContainText(
-      lang === "ar" ? "الدرجة المعيارية" : "Z-score",
+      lang === "ar" ? "الدرجة المعيارية" : "Z-Score",
     );
     const dimensions = await panel.evaluate((e) => ({
       width: e.getBoundingClientRect().width,
@@ -408,7 +436,7 @@ test("estimated birth dates show a reason instead of scores", async ({
     dobEstimated: true,
   });
   await expect(page.locator(".growth-score")).toContainText(
-    "Birth date is estimated",
+    "Date of birth is estimated",
   );
   await expect(page.locator(".growth-score-values")).toHaveCount(0);
 });
@@ -543,7 +571,7 @@ for (const lang of ["ar", "en"] as const) {
     const panel = page.locator(".growth-panel");
     const weight = panel.locator('[data-growth-metric="weight"]');
     await expect(weight).toContainText(
-      /Not recorded|No measurement|غير مسجل|لم يُسجل/,
+      /Not Recorded|No measurement|غير مسجل|لم يُسجل/,
     );
     await expect(weight).not.toContainText(/10\s*kg/);
     await expect(panel.locator('input[name="growthValue"]')).toHaveValue("");
@@ -559,7 +587,7 @@ for (const lang of ["ar", "en"] as const) {
     const f = await growthFixture(page, lang);
     const panel = page.locator(".growth-panel");
     const mode = panel.getByRole("button", {
-      name: lang === "ar" ? "تعديل على المنحنى" : "Edit on chart",
+      name: lang === "ar" ? "تعديل على المنحنى" : "Edit on Chart",
       exact: true,
     });
     const svg = panel.locator(".growth-chart svg");
@@ -915,10 +943,10 @@ for (const lang of ["ar", "en"])
           ]
         : [
             "Measured at",
-            "Age at measurement",
+            "Age at Measurement",
             "Value",
             "Percentile",
-            "Z-score",
+            "Z-Score",
           ];
     await expect(currentRow.locator("td").nth(2)).toHaveText(
       lang === "ar" ? "12 كيلوجرام" : "12 kg",
@@ -1134,11 +1162,11 @@ for (const lang of ["ar", "en"] as const)
         has: page.locator(`button[data-growth-history-visit="${visitId}"]`),
       });
       await expect(row).toContainText(
-        lang === "ar" ? "غير مسجلة" : "Not recorded",
+        lang === "ar" ? "غير مسجلة" : "Not Recorded",
       );
       await historyButton.click();
       await expect(panel.locator(".growth-point-details")).toContainText(
-        lang === "ar" ? "الوضعية غير مسجلة" : "Posture not recorded",
+        lang === "ar" ? "الوضعية غير مسجلة" : "Posture Not Recorded",
       );
     }
     await expect(panel.locator('input[name="growthValue"]')).toHaveValue("83");
@@ -1314,7 +1342,7 @@ test("a read-only doctor can inspect growth but cannot change observations", asy
     panel.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await expect(
-    panel.getByRole("button", { name: "Edit on chart", exact: true }),
+    panel.getByRole("button", { name: "Edit on Chart", exact: true }),
   ).toBeDisabled();
   await panel.locator('select[name="growthRange"]').selectOption("all");
   await panel
@@ -1419,7 +1447,7 @@ for (const lang of ["ar", "en"] as const) {
         metric === "height" ? "83" : "17.4",
       );
       const edit = panel.getByRole("button", {
-        name: lang === "ar" ? "تعديل على المنحنى" : "Edit on chart",
+        name: lang === "ar" ? "تعديل على المنحنى" : "Edit on Chart",
         exact: true,
       });
       await edit.click();
@@ -1568,7 +1596,7 @@ for (const lang of ["ar", "en"] as const) {
       });
       expect(position).toBeCloseTo(metric === "height" ? 24 / 240 : 0, 6);
       const edit = panel.getByRole("button", {
-        name: lang === "ar" ? "تعديل على المنحنى" : "Edit on chart",
+        name: lang === "ar" ? "تعديل على المنحنى" : "Edit on Chart",
         exact: true,
       });
       await edit.click();

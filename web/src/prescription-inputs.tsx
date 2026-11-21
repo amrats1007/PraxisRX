@@ -202,7 +202,7 @@ export function MedicineDosePicker({
       </div>
       <div
         className="wide prescription-selected"
-        aria-label={ar ? "الأدوية المختارة" : "Selected medicines"}
+        aria-label={ar ? "الأدوية المختارة" : "Selected Medicines"}
       >
         {medicines.map((m, i) => (
           <SelectedMedicineRow

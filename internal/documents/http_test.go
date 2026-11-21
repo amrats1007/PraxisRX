@@ -305,7 +305,7 @@ func TestPrescriptionPaperUsesCairoDateWithoutRewritingSignature(t *testing.T) {
 	}
 	id := dataID(t, h.call("staff", "POST", "records/cairo-rx/print", map[string]any{"templateId": template, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+id, nil)
-	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("2026-10-07 00:31"))) {
+	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("2026-10-07"+core.DateTimeSeparator+"00:31"))) {
 		t.Fatal("paper date is not Cairo civil time")
 	}
 	var signed string

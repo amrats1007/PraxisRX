@@ -91,11 +91,11 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
   const metrics = [
     [
       "appointmentsToday",
-      ar ? "إجمالي مواعيد اليوم" : "Today's appointments",
+      ar ? "إجمالي مواعيد اليوم" : "Today's Appointments",
       CalendarClock,
     ],
     ["waiting", ar ? "منتظر" : "Waiting", Users],
-    ["inRoom", ar ? "بالغرفة" : "Patients in the room", DoorOpen],
+    ["inRoom", ar ? "بالغرفة" : "Patients in the Room", DoorOpen],
     ["completedToday", ar ? "تم الكشف" : "Consulted", ClipboardCheck],
   ] as const;
   return (
@@ -103,7 +103,7 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
       <PageHeading
         className="staff-home-intro"
         Icon={Stethoscope}
-        title={ar ? "مساحة الطبيب" : "Doctor workspace"}
+        title={ar ? "مساحة الطبيب" : "Doctor Workspace"}
         description={
           ar
             ? "كل ما تحتاجه لمتابعة مرضاك اليوم"

@@ -85,7 +85,7 @@ async function fixture(
       visitDate: "2026-10-20T08:00:00Z",
       name: "Saved test",
       status: "resulted",
-      result: { text: access.emptySavedResult ? "" : "Recorded result" },
+      result: { text: access.emptySavedResult ? "" : "Recorded Result" },
     },
     {
       ...base,
@@ -317,7 +317,7 @@ for (const lang of ["ar", "en"])
       ],
     });
     const results = page.getByRole("region", {
-      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results",
       exact: true,
     });
     for (const [id, day] of [
@@ -434,7 +434,7 @@ for (const lang of ["ar", "en"])
   }) => {
     const f = await fixture(page, lang);
     const section = page.getByRole("region", {
-      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results",
       exact: true,
     });
     const groups = section.locator("[data-result-visit-id]");
@@ -458,7 +458,7 @@ for (const lang of ["ar", "en"])
       lang === "ar" ? "1 بانتظار النتيجة" : "1 Awaiting result",
     );
     await groups.first().locator("summary").click();
-    await expect(groups.first()).toContainText("Recorded result");
+    await expect(groups.first()).toContainText("Recorded Result");
     await expect(
       groups.first().locator(".clinical-ordered-test-meta"),
     ).toHaveCount(2);
@@ -473,7 +473,7 @@ for (const lang of ["ar", "en"])
     ).toHaveCount(0);
     await expect(
       page.getByRole("region", {
-        name: lang === "ar" ? "طلبات فحوصات الزيارة" : "Visit test requests",
+        name: lang === "ar" ? "طلبات فحوصات الزيارة" : "Visit Test Requests",
       }),
     ).toContainText("Current request");
     const pending = groups.first().locator('[data-order-id="pending"]');
@@ -523,7 +523,7 @@ for (const lang of ["ar", "en"])
     });
     await page.evaluate(() => (window as any).reloadTestOrders());
     const section = page.getByRole("region", {
-      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered test results",
+      name: lang === "ar" ? "نتائج الفحوصات المطلوبة" : "Ordered Test Results",
       exact: true,
     });
     const groups = section.locator("[data-result-visit-id]");
@@ -653,7 +653,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(
         saved.locator(".clinical-ordered-test-preview"),
       ).toBeHidden();
-      await expect(result).toHaveValue("Recorded result");
+      await expect(result).toHaveValue("Recorded Result");
       await expect(files).toBeVisible();
       await expect(files).toBeEnabled();
       await expect(saved.locator('[name="reason"]')).toHaveCount(0);
@@ -667,14 +667,14 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
         .click();
       await expect(saved.locator(".clinical-ordered-test-preview")).toHaveText(
-        /Recorded result/,
+        /Recorded Result/,
       );
       await expect(files).toBeHidden();
       expect(f.writes).toHaveLength(0);
       await saved
         .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
         .click();
-      await expect(result).toHaveValue("Recorded result");
+      await expect(result).toHaveValue("Recorded Result");
       await expect(files).toHaveValue("");
       await result.fill("Corrected saved result");
       await files.setInputFiles({
@@ -740,7 +740,7 @@ test("saved test attachments can be removed only during editing and cancellation
   await group.locator("summary").click();
   const saved = group.locator('[data-order-id="saved"]');
   const remove = saved.getByRole("button", {
-    name: "Delete attachment",
+    name: "Delete Attachment",
     exact: true,
   });
   await expect(remove).toHaveCount(0);
@@ -793,12 +793,12 @@ test("report-only result deletion can retry a text save without requiring new te
   const saved = group.locator('[data-order-id="saved"]');
   await saved.getByRole("button", { name: "Edit", exact: true }).click();
   await saved
-    .getByRole("button", { name: "Delete attachment", exact: true })
+    .getByRole("button", { name: "Delete Attachment", exact: true })
     .click();
   await saved.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".toast")).toContainText("Result save interrupted");
   await expect(
-    saved.getByRole("button", { name: "Delete attachment", exact: true }),
+    saved.getByRole("button", { name: "Delete Attachment", exact: true }),
   ).toHaveCount(0);
   await saved.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
@@ -825,7 +825,7 @@ test("a text-only requested test result hides the empty attachments field", asyn
   await group.locator("summary").click();
   const saved = group.locator('[data-order-id="saved"]');
   await expect(saved.locator(".clinical-ordered-test-preview")).toContainText(
-    "Recorded result",
+    "Recorded Result",
   );
   await expect(saved.locator(".clinical-saved-test-attachments")).toHaveCount(
     0,
@@ -854,7 +854,7 @@ test("read only clinicians can expand visit results without editing controls", a
   await fixture(page, "en", true);
   const group = page.locator('[data-result-visit-id="recent"]');
   await group.locator("summary").click();
-  await expect(group).toContainText("Recorded result");
+  await expect(group).toContainText("Recorded Result");
   await expect(group.locator("form,input[type=file]")).toHaveCount(0);
 });
 
@@ -869,7 +869,7 @@ for (const lang of ["ar", "en"])
       "clinical.delete",
     ]);
     const current = page.getByRole("region", {
-      name: ar ? "طلبات فحوصات الزيارة" : "Visit test requests",
+      name: ar ? "طلبات فحوصات الزيارة" : "Visit Test Requests",
       exact: true,
     });
     const row = current.locator('[data-order-id="current-order"]');

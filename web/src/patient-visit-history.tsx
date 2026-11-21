@@ -41,7 +41,7 @@ export function PatientVisitHistory({
             onClick={() => onVisit(visit)}
             disabled={receptionAccessPending}
           >
-            {ar ? "فتح الزيارة" : "Open visit"}
+            {ar ? "فتح الزيارة" : "Open Visit"}
           </ActionButton>
         </Card>
       ))}
@@ -52,7 +52,7 @@ export function PatientVisitHistory({
       )}
       {visits.hasMore && (
         <button disabled={visits.loadingMore} onClick={visits.loadMore}>
-          {ar ? "تحميل زيارات أقدم" : "Load older visits"}
+          {ar ? "تحميل زيارات أقدم" : "Load Older Visits"}
         </button>
       )}
     </State>

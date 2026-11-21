@@ -1,7 +1,8 @@
 import { ClipboardList, FileText, MapPin, Syringe } from "lucide-react";
 import { parse, type Row } from "./api";
 import { examinationAnswer, examinationLabel } from "./examination-values";
-import { fileDate, fileTime } from "./patient-file-date";
+import { LocalizedDateTime } from "./localized-date-time";
+import { fileDate } from "./patient-file-date";
 import { PatientRecordBody } from "./patient-record-card";
 import { useApp } from "./ui";
 import { ClinicalVaccinationDetails } from "./clinical-vaccination-details";
@@ -88,7 +89,7 @@ export function VaccinationRecordDetails({
   const notes = notesField
     ? examinationAnswer(notesField, value("notes"), ar)
     : value("notes");
-  const detailsLabel = ar ? "بيانات الإعطاء" : "Administration details";
+  const detailsLabel = ar ? "بيانات الإعطاء" : "Administration Details";
   const notesLabel = notesField
     ? examinationLabel(notesField, ar)
     : ar
@@ -99,7 +100,7 @@ export function VaccinationRecordDetails({
     <div className="vaccination-record-details">
       <section
         className="vaccination-record-summary"
-        aria-label={ar ? "بيانات التطعيم" : "Vaccination details"}
+        aria-label={ar ? "بيانات التطعيم" : "Vaccination Details"}
       >
         <div className="vaccination-record-identity">
           <span className="vaccination-record-icon">
@@ -170,13 +171,10 @@ export function VaccinationRecordFooter({ record }: { record: Row }) {
   return (
     <footer className="vaccination-record-footer">
       <p>
-        {ar ? "إضافة/تعديل: " : "Added/updated: "}
+        {ar ? "إضافة/تعديل: " : "Added/Updated: "}
         <span className="vaccination-record-timestamp">
           {record.createdAt && fileDate(record.createdAt, lang) !== "—" ? (
-            <time dateTime={record.createdAt}>
-              <bdi dir="ltr">{fileDate(record.createdAt, lang)}</bdi>{" "}
-              <bdi dir="auto">{fileTime(record.createdAt, lang)}</bdi>
-            </time>
+            <LocalizedDateTime value={record.createdAt} lang={lang} />
           ) : (
             "—"
           )}
@@ -208,37 +206,37 @@ function VaccinationDoseDetails({
   const hasTargetAge =
     !!dose.targetAge ||
     (dose.age != null && !!vaccinationAgeUnits[dose.ageUnit]);
-  const title = ar ? "بيانات الجرعة" : "Dose details";
+  const title = ar ? "بيانات الجرعة" : "Dose Details";
   const fields = [
     {
       id: "doseLabel",
-      label: ar ? "الجرعة / المرحلة" : "Dose / stage",
+      label: ar ? "الجرعة / المرحلة" : "Dose / Stage",
       value: stage || "—",
     },
     {
       id: "doseAmount",
-      label: ar ? "مقدار الجرعة" : "Dose amount",
+      label: ar ? "مقدار الجرعة" : "Dose Amount",
       value: amount,
     },
     {
       id: "site",
-      label: ar ? "مكان الجرعة" : "Dose site",
+      label: ar ? "مكان الجرعة" : "Dose Site",
       value: dose.site || "—",
     },
     {
       id: "targetAge",
-      label: ar ? "العمر المستهدف" : "Target age",
+      label: ar ? "العمر المستهدف" : "Target Age",
       value: hasTargetAge ? vaccinationAgeLabel(dose, ar, true) : "—",
     },
     {
       id: "targetDate",
-      label: ar ? "التاريخ المستهدف" : "Target date",
+      label: ar ? "التاريخ المستهدف" : "Target Date",
       value: fileDate(vaccinationTargetDate(birthDate, dose), lang),
       date: true,
     },
     {
       id: "notes",
-      label: ar ? "ملاحظات الجرعة" : "Dose notes",
+      label: ar ? "ملاحظات الجرعة" : "Dose Notes",
       value: dose.notes || "—",
     },
   ];

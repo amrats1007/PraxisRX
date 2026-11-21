@@ -60,10 +60,10 @@ export function VisitPaymentChoice({
   return (
     <div className="visit-payment-choice">
       <label className="field">
-        <span>{ar ? "طريقة الدفع" : "Payment method"}</span>
+        <span>{ar ? "طريقة الدفع" : "Payment Method"}</span>
         <select
           name="paymentMode"
-          aria-label={ar ? "طريقة الدفع" : "Payment method"}
+          aria-label={ar ? "طريقة الدفع" : "Payment Method"}
           value={mode}
           disabled={disabled || !methods.ready}
           onChange={(event) => onModeChange(event.target.value, "")}
@@ -82,16 +82,16 @@ export function VisitPaymentChoice({
       </label>
       {children.length > 0 && (
         <label className="field">
-          <span>{ar ? "وسيلة الدفع" : "Payment option"}</span>
+          <span>{ar ? "وسيلة الدفع" : "Payment Option"}</span>
           <select
             name="transferType"
-            aria-label={ar ? "وسيلة الدفع" : "Payment option"}
+            aria-label={ar ? "وسيلة الدفع" : "Payment Option"}
             value={transferType || ""}
             disabled={disabled || !methods.ready || !active}
             onChange={(event) => onModeChange(mode, event.target.value)}
           >
             <option value="" hidden disabled>
-              {ar ? "اختر وسيلة الدفع" : "Choose a payment option"}
+              {ar ? "اختر وسيلة الدفع" : "Choose a Payment Option"}
             </option>
             {children.map((child) => (
               <option key={child.id} value={child.id} disabled={!child.enabled}>

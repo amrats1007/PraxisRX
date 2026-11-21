@@ -1,6 +1,8 @@
+import { isCustomClinicalTabKind } from "./clinical-tabs-model";
 import { parse, type Row } from "./api";
 import { Rows, useApp, useResource } from "./ui";
 import { examinationAnswer, examinationLabel } from "./examination-fields";
+import { visibleExaminationFields } from "./examination-values";
 import { emptyValueProps } from "./empty-value";
 import {
   diagnosisDisplayValues,
@@ -53,11 +55,11 @@ export function EncounterRecordBody({
     return (
       <dl className="clinical-summary-diagnosis-details">
         <div>
-          <dt>{ar ? "نوع التشخيص" : "Diagnosis type"}</dt>
+          <dt>{ar ? "نوع التشخيص" : "Diagnosis Type"}</dt>
           <dd dir="auto">{diagnosisTypeLabel(body.diagnosisType, ar)}</dd>
         </div>
         <div>
-          <dt>{ar ? "التشخيص" : "Recorded diagnosis"}</dt>
+          <dt>{ar ? "التشخيص" : "Recorded Diagnosis"}</dt>
           <dd
             dir={ar ? "rtl" : "ltr"}
             {...emptyValueProps(diagnosisParts.length ? "recorded" : "—", lang)}
@@ -66,16 +68,18 @@ export function EncounterRecordBody({
           </dd>
         </div>
         <div>
-          <dt>{ar ? "الوصف التفصيلي" : "Detailed description"}</dt>
+          <dt>{ar ? "الوصف التفصيلي" : "Detailed Description"}</dt>
           <dd dir="auto" {...emptyValueProps(body.description, lang)}>
             {body.description || "—"}
           </dd>
         </div>
       </dl>
     );
-  return record.kind === "medical_examination" && Array.isArray(body.fields) ? (
+  return (record.kind === "medical_examination" ||
+    isCustomClinicalTabKind(record.kind)) &&
+    Array.isArray(body.fields) ? (
     <div className="examination-saved-fields">
-      {body.fields.map((field: Row) => {
+      {visibleExaminationFields(body.fields, body.answers).map((field: Row) => {
         const answer = examinationAnswer(field, body.answers?.[field.id], ar);
         return (
           <div key={field.id} data-field-type={field.type}>
@@ -93,14 +97,14 @@ export function EncounterRecordBody({
       rows={Array.isArray(body.findings) ? body.findings : []}
       columns={[
         { key: "item", title: ar ? "البند" : "Item" },
-        { key: "finding", title: ar ? "نتيجة الفحص" : "Examination finding" },
+        { key: "finding", title: ar ? "نتيجة الفحص" : "Examination Finding" },
       ]}
     />
   ) : (
     <div className="encounter-diagnosis-read">
       <dl>
         <div>
-          <dt>{ar ? "نوع التشخيص" : "Diagnosis type"}</dt>
+          <dt>{ar ? "نوع التشخيص" : "Diagnosis Type"}</dt>
           <dd>{diagnosisTypeLabel(body.diagnosisType, ar)}</dd>
         </div>
         <div>
@@ -113,7 +117,7 @@ export function EncounterRecordBody({
         </div>
       </dl>
       <div className="encounter-diagnosis-description">
-        <strong>{ar ? "الوصف التفصيلي" : "Detailed description"}</strong>
+        <strong>{ar ? "الوصف التفصيلي" : "Detailed Description"}</strong>
         <p
           className="preserve-lines"
           {...emptyValueProps(body.description, lang)}

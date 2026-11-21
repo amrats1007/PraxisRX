@@ -130,7 +130,7 @@ for (const lang of ["ar", "en"] as const) {
     const first = results.getByRole("option").first(),
       missing = results.getByRole("option").nth(1),
       newAction = results.getByRole("option", {
-        name: ar ? "تسجيل مريض جديد" : "Register new patient",
+        name: ar ? "تسجيل مريض جديد" : "Register New Patient",
         exact: true,
       });
     await expect(first.locator(".patient-search-result-name")).toHaveText(
@@ -191,7 +191,7 @@ for (const lang of ["ar", "en"] as const) {
       ).toHaveCount(1);
     await expect(first.locator('[data-field="dob"]')).toHaveAttribute(
       "data-tooltip",
-      ar ? /^تاريخ الميلاد:/ : /^Birth date:/,
+      ar ? /^تاريخ الميلاد:/ : /^Date of Birth:/,
     );
     await expect(first.locator('[data-field="dob"]')).toContainText(
       "01/05/2023",
@@ -209,7 +209,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(
       results.getByRole("option").nth(2).locator('[data-field="gender"]'),
-    ).toContainText(ar ? "غير مسجل" : "Not recorded");
+    ).toContainText(ar ? "غير مسجل" : "Not Recorded");
     await expect(
       first.locator('[data-field="file"] bdi[dir="ltr"]'),
     ).toHaveText("2046");
@@ -263,7 +263,7 @@ for (const lang of ["ar", "en"] as const) {
     const selected = page.getByRole("dialog");
     await expect(
       selected.getByRole("combobox", {
-        name: ar ? "البحث عن المريض" : "Search patient",
+        name: ar ? "البحث عن المريض" : "Search Patient",
         exact: true,
       }),
     ).toHaveCount(0);

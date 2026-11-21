@@ -195,7 +195,7 @@ export function Landing({ clinic }: { clinic: Row }) {
               <HeartPulse size={76} strokeWidth={1.6} />
             </span>
             <span className="landing-care-caption">
-              {arabic ? "رعاية تبدأ بالاهتمام" : "Care begins with attention"}
+              {arabic ? "رعاية تبدأ بالاهتمام" : "Care Begins with Attention"}
             </span>
             <span className="landing-care-line" />
           </div>
@@ -216,7 +216,7 @@ export function Landing({ clinic }: { clinic: Row }) {
                 </span>
                 <div>
                   <h2 id="landing-contact-title">
-                    {arabic ? "التواصل وزيارة العيادة" : "Contact & location"}
+                    {arabic ? "التواصل وزيارة العيادة" : "Contact & Location"}
                   </h2>
                   <p>
                     {arabic
@@ -259,7 +259,7 @@ export function Landing({ clinic }: { clinic: Row }) {
             </span>
             <div>
               <h2 id="landing-services-title">
-                {arabic ? "خدمات العيادة" : "Clinic services"}
+                {arabic ? "خدمات العيادة" : "Clinic Services"}
               </h2>
               <p>
                 {arabic
@@ -285,12 +285,12 @@ export function Landing({ clinic }: { clinic: Row }) {
       >
         <div className="landing-section-heading">
           <span className="landing-kicker">
-            {arabic ? "بوابة ولي الأمر" : "The guardian portal"}
+            {arabic ? "بوابة ولي الأمر" : "The Guardian Portal"}
           </span>
           <h2 id="landing-benefits-title">
             {arabic
               ? "رعاية المريض، بخطوات أسهل"
-              : "A simpler way to follow the patient’s care"}
+              : "A Simpler Way to Follow the Patient’s Care"}
           </h2>
           <p>
             {arabic
@@ -312,21 +312,21 @@ export function Landing({ clinic }: { clinic: Row }) {
           {[
             {
               icon: CalendarDays,
-              title: arabic ? "مواعيد واضحة" : "Clear appointments",
+              title: arabic ? "مواعيد واضحة" : "Clear Scheduling",
               body: arabic
                 ? "اختر من المواعيد المتاحة للعيادة وتابع حجوزاتك من حسابك."
                 : "Choose from the clinic’s available time slots and follow your bookings in your account.",
             },
             {
               icon: Stethoscope,
-              title: arabic ? "سجل طبي منظم" : "Organized medical records",
+              title: arabic ? "سجل طبي منظم" : "Organized Medical Records",
               body: arabic
                 ? "اطّلع على السجلات المحفوظة ونتائج الفحوص في مكان واحد."
                 : "View saved records and test results in one place.",
             },
             {
               icon: ShieldCheck,
-              title: arabic ? "التواصل بأمان" : "Secure communication",
+              title: arabic ? "التواصل بأمان" : "Secure Communication",
               body: arabic
                 ? "تواصل مع فريق العيادة بأمان من حسابك."
                 : "Contact the clinic team securely from your account.",

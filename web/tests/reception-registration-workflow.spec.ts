@@ -49,12 +49,12 @@ for (const lang of ["ar", "en"] as const) {
         return page.getByRole("dialog");
       };
       const dialog = await open();
-      const label = f.ar ? "ملاحظة للطبيب" : "Note to doctor";
+      const label = f.ar ? "ملاحظة للطبيب" : "Note to Doctor";
       const note = "ملاحظة مستقلة للطبيب\nSecond line for this visit";
       if (mode === "booking") {
         await dialog
           .getByRole("button", {
-            name: f.ar ? "حجز زيارة" : "Book visit",
+            name: f.ar ? "حجز زيارة" : "Book Visit",
             exact: true,
           })
           .click();
@@ -64,14 +64,14 @@ for (const lang of ["ar", "en"] as const) {
       }
       await dialog.getByLabel(label, { exact: true }).fill(note);
       await dialog
-        .getByLabel(f.ar ? "ملاحظات" : "Organizational notes", { exact: true })
+        .getByLabel(f.ar ? "ملاحظات" : "Organizational Notes", { exact: true })
         .fill("Organizational only");
       await dialog.press("Escape");
       await open();
       if (mode === "booking")
         await dialog
           .getByRole("button", {
-            name: f.ar ? "حجز زيارة" : "Book visit",
+            name: f.ar ? "حجز زيارة" : "Book Visit",
             exact: true,
           })
           .click();
@@ -136,14 +136,14 @@ for (const lang of ["ar", "en"] as const) {
         .click();
       await dialog
         .getByRole("button", {
-          name: f.ar ? "إعادة نفس الطلب" : "Retry same request",
+          name: f.ar ? "إعادة نفس الطلب" : "Retry Same Request",
           exact: true,
         })
         .click();
       if (mode === "arrival")
         await dialog
           .getByRole("button", {
-            name: f.ar ? "استكمال التسجيل" : "Continue registration",
+            name: f.ar ? "استكمال التسجيل" : "Continue Registration",
             exact: true,
           })
           .click();
@@ -167,10 +167,10 @@ test("patient-only registration does not expose a visit doctor note", async ({
   await registrationDesignFixture(page, { lang: "en", patientOnly: true });
   await page
     .locator(".reception-heading-actions")
-    .getByRole("button", { name: "New patient", exact: true })
+    .getByRole("button", { name: "New Patient", exact: true })
     .click();
   await expect(
-    page.getByRole("dialog").getByLabel("Note to doctor", { exact: true }),
+    page.getByRole("dialog").getByLabel("Note to Doctor", { exact: true }),
   ).toHaveCount(0);
 });
 
@@ -183,11 +183,11 @@ for (const lang of ["ar", "en"] as const) {
       "placeholder",
       f.ar
         ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-        : "Patient name, patient number, phone or address",
+        : "Patient Name, file number, phone or address",
     );
     await expect(
       f.dialog.getByRole("button", {
-        name: f.ar ? "مريض جديد" : "New patient",
+        name: f.ar ? "مريض جديد" : "New Patient",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -199,7 +199,7 @@ for (const lang of ["ar", "en"] as const) {
       f.dialog.getByText(
         f.ar
           ? "بيانات المريض وتفاصيل الزيارة والحجز"
-          : "Patient details, visit registration and booking",
+          : "Patient Details, visit registration and booking",
         { exact: true },
       ),
     ).toBeVisible();
@@ -226,7 +226,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "حجز زيارة" : "Book visit",
+        name: f.ar ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
@@ -255,7 +255,7 @@ for (const lang of ["ar", "en"] as const) {
       complaint = f.dialog.locator(".registration-intake-details"),
       measurements = f.dialog.locator(".registration-intake-details"),
       complaintInput = f.dialog.getByLabel(
-        f.ar ? "الشكوى الرئيسية" : "Chief complaint",
+        f.ar ? "الشكوى الرئيسية" : "Chief Complaint",
         { exact: true },
       );
     await openSection(complaint);
@@ -273,7 +273,7 @@ for (const lang of ["ar", "en"] as const) {
       }),
       height = f.dialog.getByLabel(f.ar ? "الطول" : "Height", { exact: true }),
       posture = f.dialog.getByLabel(
-        f.ar ? "وضع قياس الطول" : "Height posture",
+        f.ar ? "وضع قياس الطول" : "Height Posture",
         { exact: true },
       );
     await weight.fill("15");
@@ -295,22 +295,22 @@ for (const lang of ["ar", "en"] as const) {
             "درجة الحرارة",
           ]
         : [
-            "Chief complaint",
+            "Chief Complaint",
             "Height",
-            "Height posture",
+            "Height Posture",
             "Weight",
             "Temperature",
           ],
     );
     await expect(complaint.locator("input[type=number]")).toHaveCount(3);
     await expect(
-      measurements.getByLabel(f.ar ? "الشكوى الرئيسية" : "Chief complaint", {
+      measurements.getByLabel(f.ar ? "الشكوى الرئيسية" : "Chief Complaint", {
         exact: true,
       }),
     ).toHaveCount(1);
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "حجز زيارة" : "Book visit",
+        name: f.ar ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
@@ -321,7 +321,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(complaintInput).toHaveValue(complaintText);
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "تسجيل زيارة" : "Register visit",
+        name: f.ar ? "تسجيل زيارة" : "Register Visit",
         exact: true,
       })
       .click();
@@ -332,7 +332,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(posture).toHaveValue("recumbent");
     await f.dialog
       .getByRole("button", {
-        name: f.ar ? "حجز زيارة" : "Book visit",
+        name: f.ar ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
@@ -340,7 +340,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByLabel(f.ar ? "التاريخ" : "Date", { exact: true })
       .fill(f.day().day);
     await expect(
-      f.dialog.getByLabel(f.ar ? "الدور" : "Booking position", { exact: true }),
+      f.dialog.getByLabel(f.ar ? "الدور" : "Booking Position", { exact: true }),
     ).toHaveCount(0);
     const bookings: { body: any; key?: string }[] = [];
     await page.route("**/api/v1/staff/appointments", (route) => {

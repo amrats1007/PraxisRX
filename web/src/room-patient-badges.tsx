@@ -34,7 +34,7 @@ export function roomPatientDetailBadges(visit: Row, lang: Lang) {
       key="file"
       className="room-patient-file"
       Icon={Folder}
-      title={ar ? "رقم الملف" : "Patient number"}
+      title={ar ? "رقم الملف" : "File Number"}
     >
       {visit.patientNumber || "—"}
     </ReceptionPill>,
@@ -57,7 +57,7 @@ export function roomPatientDetailBadges(visit: Row, lang: Lang) {
       key="dob"
       className="room-patient-dob"
       Icon={CalendarDays}
-      title={ar ? "تاريخ الميلاد" : "Date of birth"}
+      title={ar ? "تاريخ الميلاد" : "Date of Birth"}
     >
       {validDOB ? (
         <>
@@ -108,10 +108,10 @@ export function roomPatientDetailBadges(visit: Row, lang: Lang) {
         direct
           ? ar
             ? "وقت التسجيل"
-            : "Registration time"
+            : "Registration Time"
           : ar
             ? "وقت الحضور"
-            : "Arrival time"
+            : "Arrival Time"
       }
     >
       {validTime ? (
@@ -161,7 +161,7 @@ export function RoomPatientBadges({
         </ReceptionPill>
       )}
       <ReceptionPill Icon={DoorOpen}>
-        {ar ? "بالغرفة" : "In room"}
+        {ar ? "بالغرفة" : "In Room"}
       </ReceptionPill>
       {valid && (
         <ReceptionPill Icon={Clock3}>

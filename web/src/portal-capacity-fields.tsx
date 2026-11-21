@@ -123,13 +123,13 @@ export function PortalCapacityEditor({
       aria-label={
         lang === "ar"
           ? "حدود الحجز عبر بوابة المرضى"
-          : "Patient portal booking limits"
+          : "Patient Portal Booking Limits"
       }
     >
       <h3>
         {lang === "ar"
           ? "حدود الحجز عبر بوابة المرضى"
-          : "Patient portal booking limits"}
+          : "Patient Portal Booking Limits"}
       </h3>
       <p className="muted small" id={helpId}>
         {lang === "ar"
@@ -140,7 +140,7 @@ export function PortalCapacityEditor({
         {field(
           lang === "ar"
             ? "الحد اليومي لجميع حجوزات البوابة"
-            : "Daily limit for all portal bookings",
+            : "Daily Limit for All Portal Bookings",
           draft.daily,
           (daily) => onChange({ ...draft, daily }),
           lang === "ar"
@@ -150,7 +150,7 @@ export function PortalCapacityEditor({
         {field(
           lang === "ar"
             ? "الحد الإجمالي لحجوزات البوابة القادمة"
-            : "Total limit for upcoming portal bookings",
+            : "Total Limit for Upcoming Portal Bookings",
           draft.total,
           (total) => onChange({ ...draft, total }),
           lang === "ar"
@@ -163,7 +163,7 @@ export function PortalCapacityEditor({
           <h4>
             {lang === "ar"
               ? "حد يومي للحجز عبر البوابة حسب نوع الزيارة"
-              : "Daily portal limit by visit type"}
+              : "Daily Portal Limit by Visit Type"}
           </h4>
           <div className="portal-capacity-type-grid">
             {visitTypes
@@ -171,7 +171,7 @@ export function PortalCapacityEditor({
               .map((type) => {
                 const typeName = String(
                   (lang === "ar" ? type.nameAr : type.nameEn) ||
-                    (lang === "ar" ? "نوع زيارة جديد" : "New visit type"),
+                    (lang === "ar" ? "نوع زيارة جديد" : "New Visit Type"),
                 );
                 return (
                   <div className="portal-capacity-type" key={type.id}>

@@ -378,6 +378,12 @@
   color: var(--muted);
   font-size: var(--font-size-small);
 }
+/* Role details: the caption sits opposite the expand/collapse actions. */
+.system-role-details
+  .system-role-permissions-toolbar
+  > .system-role-permissions-caption {
+  grid-column: 1;
+}
 .system-role-permissions-note {
   grid-column: 1;
   max-width: 62ch;
@@ -634,4 +640,15 @@
   .system-role-permissions-caption {
     flex-basis: 100%;
   }
+}
+
+/* Explains, above the role's permissions, that every account inherits them. */
+.system-role-shared-note {
+  display: grid;
+  gap: 4px;
+  margin-block-end: var(--space-3, 0.75rem);
+}
+
+.system-role-shared-note p {
+  margin: 0;
 }

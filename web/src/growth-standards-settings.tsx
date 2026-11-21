@@ -143,7 +143,7 @@ export function GrowthStandardsSettings({
   const label = (reference: Pick<GrowthCustomReference, "nameAr" | "nameEn">) =>
     reference[ar ? "nameAr" : "nameEn"] ||
     reference[ar ? "nameEn" : "nameAr"] ||
-    (ar ? "مرجع جديد" : "New reference");
+    (ar ? "مرجع جديد" : "New Reference");
   const updateReference = (value: GrowthCustomReference) => {
     setDraft((current) => ({
       ...current,
@@ -241,7 +241,7 @@ export function GrowthStandardsSettings({
       notify(
         ar
           ? "تم حفظ مراجع ومعايير النمو"
-          : "Growth references and standards saved",
+          : "Growth references & standards saved",
       );
       changed();
     } catch (caught) {
@@ -315,16 +315,16 @@ export function GrowthStandardsSettings({
           </AdministrationStatus>
           {dirty && (
             <AdministrationStatus tone="warning">
-              {ar ? "تغييرات غير محفوظة" : "Unsaved changes"}
+              {ar ? "تغييرات غير محفوظة" : "Unsaved Changes"}
             </AdministrationStatus>
           )}
         </AdministrationSummary>
         <AdministrationSection
-          title={ar ? "إعدادات العرض" : "Display defaults"}
+          title={ar ? "إعدادات العرض" : "Display Defaults"}
         >
           <div className="form-grid growth-standards-defaults">
             <label className="field">
-              <span>{ar ? "المرجع الافتراضي" : "Default reference"}</span>
+              <span>{ar ? "المرجع الافتراضي" : "Default Reference"}</span>
               <select
                 value={draft.defaultReference}
                 disabled={!maySetDefaults}
@@ -341,7 +341,7 @@ export function GrowthStandardsSettings({
               </select>
             </label>
             <label className="field">
-              <span>{ar ? "القياس الافتراضي" : "Default measurement"}</span>
+              <span>{ar ? "القياس الافتراضي" : "Default Measurement"}</span>
               <select
                 value={draft.defaultMetric}
                 disabled={!maySetDefaults}
@@ -366,7 +366,7 @@ export function GrowthStandardsSettings({
           navigation={
             <aside
               className="growth-standards-reference-list"
-              aria-label={ar ? "مراجع النمو" : "Growth references"}
+              aria-label={ar ? "مراجع النمو" : "Growth References"}
             >
               {canAdd && writable && (
                 <button
@@ -376,7 +376,7 @@ export function GrowthStandardsSettings({
                   onClick={() => addReference()}
                 >
                   <Plus size={17} />
-                  {ar ? "إضافة مرجع" : "Add reference"}
+                  {ar ? "إضافة مرجع" : "Add Reference"}
                 </button>
               )}
               {references.map((reference) => (
@@ -395,11 +395,11 @@ export function GrowthStandardsSettings({
                     {reference.id === "who" || reference.id === "cdc"
                       ? ar
                         ? "مرجع رسمي"
-                        : "Official reference"
+                        : "Official Reference"
                       : (reference as GrowthCustomReference).enabled
                         ? ar
                           ? "مرجع خاص"
-                          : "Custom reference"
+                          : "Custom Reference"
                         : ar
                           ? "غير فعّال"
                           : "Disabled"}
@@ -411,7 +411,7 @@ export function GrowthStandardsSettings({
         >
           <section
             className="growth-standards-details"
-            aria-label={ar ? "تفاصيل المرجع" : "Reference details"}
+            aria-label={ar ? "تفاصيل المرجع" : "Reference Details"}
           >
             <div className="growth-standards-reference-heading">
               <h3>
@@ -426,7 +426,7 @@ export function GrowthStandardsSettings({
                   onClick={() => addReference(cloneGrowthReference(selectedId))}
                 >
                   <Copy size={16} />
-                  {ar ? "نسخ كمرجع خاص" : "Copy as custom reference"}
+                  {ar ? "نسخ كمرجع خاص" : "Copy as Custom Reference"}
                 </button>
               )}
               {custom &&
@@ -456,7 +456,7 @@ export function GrowthStandardsSettings({
                     }}
                   >
                     <Trash2 size={16} />
-                    {ar ? "حذف المرجع" : "Delete reference"}
+                    {ar ? "حذف المرجع" : "Delete Reference"}
                   </button>
                 )}
             </div>
@@ -483,7 +483,7 @@ export function GrowthStandardsSettings({
                 <div className="form-grid">
                   <label className="field">
                     <span>
-                      {ar ? "اسم المرجع بالعربية" : "Arabic reference name"}
+                      {ar ? "اسم المرجع بالعربية" : "Arabic Reference Name"}
                     </span>
                     <input
                       placeholder={fieldPlaceholder(
@@ -500,7 +500,7 @@ export function GrowthStandardsSettings({
                   </label>
                   <label className="field">
                     <span>
-                      {ar ? "اسم المرجع بالإنجليزية" : "English reference name"}
+                      {ar ? "اسم المرجع بالإنجليزية" : "English Reference Name"}
                     </span>
                     <input
                       placeholder={fieldPlaceholder(
@@ -519,7 +519,7 @@ export function GrowthStandardsSettings({
                   </label>
                   <label className="field">
                     <span>
-                      {ar ? "المصدر أو الملاحظات" : "Source or notes"}
+                      {ar ? "المصدر أو الملاحظات" : "Source or Notes"}
                     </span>
                     <input
                       placeholder={fieldPlaceholder(
@@ -559,7 +559,7 @@ export function GrowthStandardsSettings({
                       updateReference({ ...custom, enabled: e.target.checked })
                     }
                   />
-                  {ar ? "متاح في تابة النمو" : "Available in the Growth tab"}
+                  {ar ? "متاح في تابة النمو" : "Available in the Growth Tab"}
                 </label>
               </>
             )}
@@ -597,7 +597,7 @@ export function GrowthStandardsSettings({
                   }}
                 >
                   <Plus size={16} />
-                  {ar ? "إضافة جدول" : "Add table"}
+                  {ar ? "إضافة جدول" : "Add Table"}
                 </button>
               )}
               {custom &&
@@ -619,7 +619,7 @@ export function GrowthStandardsSettings({
                     }}
                   >
                     <Trash2 size={16} />
-                    {ar ? "حذف الجدول" : "Delete table"}
+                    {ar ? "حذف الجدول" : "Delete Table"}
                   </button>
                 )}
             </AdministrationToolbar>
@@ -637,7 +637,7 @@ export function GrowthStandardsSettings({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {ar ? "ملف المصدر الرسمي" : "Official source data file"}
+                      {ar ? "ملف المصدر الرسمي" : "Official Source Data File"}
                     </a>
                   </p>
                 )}
@@ -671,7 +671,7 @@ export function GrowthStandardsSettings({
             )}
             {previewTables.length > 0 && table && (
               <details className="growth-standards-preview">
-                <summary>{ar ? "معاينة المنحنى" : "Preview chart"}</summary>
+                <summary>{ar ? "معاينة المنحنى" : "Preview Chart"}</summary>
                 <GrowthPlot
                   tables={previewTables}
                   points={[]}
@@ -695,7 +695,7 @@ export function GrowthStandardsSettings({
                 disabled={busy || refreshing || !online}
                 onClick={readError ? reload : reloadCurrent}
               >
-                {ar ? "تحميل الإعدادات الحالية" : "Reload current settings"}
+                {ar ? "تحميل الإعدادات الحالية" : "Reload Current Settings"}
               </button>
             )}
           </div>

@@ -79,7 +79,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
         <div>
           <span className="guardian-kicker">
             <ShieldCheck size={17} aria-hidden="true" />
-            {arabic ? "رعاية متصلة بعيادتك" : "Connected to your clinic"}
+            {arabic ? "رعاية متصلة بعيادتك" : "Connected to Your Clinic"}
           </span>
           <h2 id="guardian-welcome-title">
             {arabic ? "أهلًا، " : "Welcome, "}
@@ -94,14 +94,14 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
             {canBook && (
               <button className="primary" onClick={() => go("appointments")}>
                 <CalendarDays size={19} aria-hidden="true" />
-                {arabic ? "حجز موعد" : "Book an appointment"}
+                {arabic ? "حجز موعد" : "Book an Appointment"}
                 <Arrow size={17} aria-hidden="true" />
               </button>
             )}
             {canManageChildren && (
               <button onClick={() => go("children")}>
                 <Users size={18} aria-hidden="true" />
-                {arabic ? "المرضى وطلبات الإضافة" : "Patients and requests"}
+                {arabic ? "المرضى وطلبات الإضافة" : "Patients and Requests"}
               </button>
             )}
           </div>
@@ -124,20 +124,20 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
           {canManageChildren && (
             <Card
               className="guardian-children-panel"
-              title={arabic ? "المرضى المرتبطون بحسابك" : "Linked patients"}
+              title={arabic ? "المرضى المرتبطون بحسابك" : "Linked Patients"}
               aside={
                 <button
                   className="guardian-text-action"
                   onClick={() => go("children")}
                 >
-                  {arabic ? "إدارة المرضى" : "Manage patients"}
+                  {arabic ? "إدارة المرضى" : "Manage Patients"}
                   <Arrow size={15} aria-hidden="true" />
                 </button>
               }
             >
               <State
                 resource={childResource}
-                moreLabel={arabic ? "تحميل مرضى إضافيين" : "Load more patients"}
+                moreLabel={arabic ? "تحميل مرضى إضافيين" : "Load More Patients"}
               >
                 {linked.length > 0 ? (
                   <div className="guardian-child-grid">
@@ -152,7 +152,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               <CircleCheck size={13} aria-hidden="true" />
                               {arabic
                                 ? "مرتبط بحسابك"
-                                : "Linked to your account"}
+                                : "Linked to Your Account"}
                             </span>
                           </div>
                         </div>
@@ -169,12 +169,12 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               aria-label={
                                 arabic
                                   ? `السجل الطبي للمريض ${child.name}`
-                                  : `Medical records for ${child.name}`
+                                  : `Medical Records for ${child.name}`
                               }
                               onClick={() => go("records", child)}
                             >
                               <FileHeart size={17} aria-hidden="true" />
-                              {arabic ? "السجل الطبي" : "Medical records"}
+                              {arabic ? "السجل الطبي" : "Medical Records"}
                             </button>
                           )}
                           {canUsePayments && (
@@ -182,12 +182,12 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               aria-label={
                                 arabic
                                   ? `الحسابات للمريض ${child.name}`
-                                  : `Patient account for ${child.name}`
+                                  : `Patient Account for ${child.name}`
                               }
                               onClick={() => go("finance", child)}
                             >
                               <Wallet size={17} aria-hidden="true" />
-                              {arabic ? "الحسابات" : "Patient account"}
+                              {arabic ? "الحسابات" : "Patient Account"}
                             </button>
                           )}
                           {canReadDocuments && (
@@ -208,7 +208,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               aria-label={
                                 arabic
                                   ? `حجز موعد للمريض ${child.name}`
-                                  : `Book an appointment for ${child.name}`
+                                  : `Book an Appointment for ${child.name}`
                               }
                               onClick={() => go("appointments", child)}
                             >
@@ -245,7 +245,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                       <Clock3 size={17} aria-hidden="true" />
                       {arabic
                         ? "طلبات إضافة المرضى"
-                        : "Patient registration requests"}
+                        : "Patient Registration Requests"}
                     </h3>
                     {requests.map((request) => (
                       <div key={request.id}>
@@ -269,7 +269,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
           {canBook && (
             <Card
               className="guardian-appointments-panel"
-              title={arabic ? "مواعيد اليوم" : "Today’s appointments"}
+              title={arabic ? "مواعيد اليوم" : "Today’s Appointments"}
               aside={
                 <CalendarDays
                   size={22}
@@ -281,7 +281,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
               <State
                 resource={appointments}
                 moreLabel={
-                  arabic ? "تحميل مواعيد إضافية" : "Load more appointments"
+                  arabic ? "تحميل مواعيد إضافية" : "Load More Appointments"
                 }
               >
                 {today.length ? (
@@ -349,7 +349,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                 >
                   {arabic
                     ? "كل المواعيد والحجوزات"
-                    : "All appointments and bookings"}
+                    : "All Appointments and Bookings"}
                   <Arrow size={16} aria-hidden="true" />
                 </button>
               </State>
@@ -363,7 +363,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
           title={
             arabic
               ? "طلبات حجز بانتظار المراجعة"
-              : "Booking requests awaiting review"
+              : "Booking Requests Awaiting Review"
           }
         >
           <State resource={bookingRequests}>
@@ -381,7 +381,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
               </p>
             )}
             <button onClick={() => go("appointments")}>
-              {arabic ? "مراجعة طلبات المواعيد" : "Review appointment requests"}
+              {arabic ? "مراجعة طلبات المواعيد" : "Review Appointment Requests"}
             </button>
           </State>
         </Card>
@@ -389,13 +389,13 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
       {(canReadRecords || canReadDocuments || canUsePayments) && (
         <section
           className="guardian-shortcuts"
-          aria-label={arabic ? "خدمات حسابك" : "Your account services"}
+          aria-label={arabic ? "خدمات حسابك" : "Your Account Services"}
         >
           {[
             {
               page: "records",
               icon: FileHeart,
-              title: arabic ? "السجلات الطبية" : "Medical records",
+              title: arabic ? "السجلات الطبية" : "Medical Records",
               body: arabic
                 ? "السجلات المحفوظة ونتائج الفحوصات."
                 : "Saved records and test results.",
@@ -403,7 +403,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
             {
               page: "documents",
               icon: FileText,
-              title: arabic ? "المستندات والتصدير" : "Documents and export",
+              title: arabic ? "المستندات والتصدير" : "Documents and Export",
               body: arabic
                 ? "تنزيل المستندات الصادرة وتصدير السجل الزمني."
                 : "Download issued documents and export the clinical timeline.",
@@ -411,7 +411,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
             {
               page: "finance",
               icon: Wallet,
-              title: arabic ? "حسابات المرضى" : "Patient accounts",
+              title: arabic ? "حسابات المرضى" : "Patient Accounts",
               body: arabic
                 ? "الرسوم والمدفوعات المؤكدة."
                 : "Charges and confirmed payments.",

@@ -378,7 +378,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "قراءة الكل" : "Mark all read",
+        name: lang === "ar" ? "قراءة الكل" : "Mark All as Read",
         exact: true,
       })
       .click();
@@ -401,7 +401,7 @@ test("sound-only notifications request local audio activation without entering t
   const first = await f.emit({ bell: false, popup: false, sound: true });
   await expect(page.locator(".notification-audio-help")).toBeVisible();
   await expect(page.locator(".notification-popup")).toHaveCount(0);
-  await page.getByRole("button", { name: "Enable notification sound" }).click();
+  await page.getByRole("button", { name: "Enable Notification Sound" }).click();
   await expect(page.locator(".notification-audio-help")).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => (window as any).__notificationAudio.played))
@@ -518,7 +518,7 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         });
         const close = panel.getByRole("button", {
-          name: ar ? "إغلاق الإشعارات" : "Close notifications",
+          name: ar ? "إغلاق الإشعارات" : "Close Notifications",
         });
         await expect(close).toBeFocused();
         await expect(panel.locator("article")).toHaveCount(30);
@@ -538,7 +538,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(firstUnread.getByRole("button")).toHaveAccessibleName(
           ar
             ? "تحديد كمقروء: إشعار اختبار 29"
-            : "Mark read: Synthetic notification 29",
+            : "Mark as Read: Synthetic notification 29",
         );
         await firstUnread.getByRole("button").click();
         await expect(
@@ -564,7 +564,7 @@ for (const lang of ["ar", "en"] as const)
         ).toBe(headerTop);
         await expect(
           panel.getByRole("button", {
-            name: ar ? "قراءة الكل" : "Mark all read",
+            name: ar ? "قراءة الكل" : "Mark All as Read",
             exact: true,
           }),
         ).toBeInViewport();
@@ -601,7 +601,7 @@ for (const lang of ["ar", "en"] as const)
         await trigger.click();
         await panel
           .getByRole("button", {
-            name: ar ? "قراءة الكل" : "Mark all read",
+            name: ar ? "قراءة الكل" : "Mark All as Read",
             exact: true,
           })
           .click();
@@ -613,7 +613,7 @@ for (const lang of ["ar", "en"] as const)
         ).toHaveCount(0);
         await expect(
           panel.getByRole("button", {
-            name: ar ? "قراءة الكل" : "Mark all read",
+            name: ar ? "قراءة الكل" : "Mark All as Read",
             exact: true,
           }),
         ).toBeDisabled();
@@ -636,7 +636,7 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     const action = panel.getByRole("button", {
-      name: ar ? /^تحديد كمقروء:/ : /^Mark read:/,
+      name: ar ? /^تحديد كمقروء:/ : /^Mark as Read:/,
     });
     // Enter keyboard modality: focus transferred after a mouse click deliberately
     // does not show a hint until the user starts navigating with the keyboard.
@@ -678,13 +678,13 @@ for (const lang of ["ar", "en"] as const)
     await page.context().setOffline(true);
     await expect(
       panel.getByRole("button", {
-        name: ar ? "قراءة الكل" : "Mark all read",
+        name: ar ? "قراءة الكل" : "Mark All as Read",
         exact: true,
       }),
     ).toBeDisabled();
     await expect(
       panel.getByRole("button", {
-        name: ar ? /^تحديد كمقروء:/ : /^Mark read:/,
+        name: ar ? /^تحديد كمقروء:/ : /^Mark as Read:/,
       }),
     ).toBeDisabled();
     await expect(
@@ -699,7 +699,7 @@ for (const lang of ["ar", "en"] as const)
     );
     await expect(
       panel.getByRole("button", {
-        name: ar ? "إغلاق الإشعارات" : "Close notifications",
+        name: ar ? "إغلاق الإشعارات" : "Close Notifications",
       }),
     ).toBeEnabled();
     expect(f.reads).toEqual([]);

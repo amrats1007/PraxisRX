@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Search } from "lucide-react";
+import { Search, Users } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { ActionButton } from "./action-button";
 import {
   AdministrationEditorLayout,
+  AdministrationSelectionPrompt,
   AdministrationStatus,
 } from "./administration-design";
 import {
@@ -12,14 +13,15 @@ import {
 } from "./application-access";
 import { weekdayLabel, workingDays } from "./clinic-setup-fields";
 import { FormActionControls } from "./form-action-controls";
+import { useListPage } from "./list-page";
 import { useOperationFeedback } from "./operation-feedback";
-import { Card, useApp } from "./ui";
+import { ReceptionPagination } from "./reception-pagination";
+import { Card, Rows, useApp } from "./ui";
 import { scheduleWithDailyCapacity } from "./daily-capacity-settings-model";
 import {
   visitCapacityDrafts,
   type VisitCapacityDraft,
 } from "./visit-capacity-fields";
-import "./visit-type-settings.css";
 import "./daily-capacity-settings.css";
 
 function CapacityField({
@@ -42,10 +44,10 @@ function CapacityField({
         {priority === "normal"
           ? ar
             ? "زيارات عادية / يوم"
-            : "Normal visits / day"
+            : "Normal Visits / Day"
           : ar
             ? "زيارات عاجلة / يوم"
-            : "Urgent visits / day"}
+            : "Urgent Visits / Day"}
       </span>
       <input
         type="number"
@@ -63,14 +65,14 @@ function CapacityField({
         {!value.trim()
           ? ar
             ? "بلا حد لهذه الفئة"
-            : "No limit for this category"
+            : "No Limit for This Category"
           : Number(value) === 0
             ? ar
               ? "الحجز بواسطة الموظفين فقط"
-              : "Staff booking only"
+              : "Staff Booking Only"
             : ar
               ? "يُطبّق مع باقي حدود اليوم"
-              : "Other daily limits also apply"}
+              : "Other Daily Limits Also Apply"}
       </span>
     </label>
   );
@@ -99,9 +101,7 @@ export function DailyCapacitySettings({
   });
   const days = workingDays(snapshot.value);
   const types: Row[] = snapshot.value.visitTypes || [];
-  const [selectedDay, setSelectedDay] = useState(
-    () => days.find((day) => day.enabled)?.day ?? 0,
-  );
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [draft, setDraft] = useState<VisitCapacityDraft | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("enabled");
@@ -119,15 +119,15 @@ export function DailyCapacitySettings({
     refreshing ||
     !!readError ||
     stale;
-  const selected = days.find((day) => day.day === selectedDay)!;
+  const selected = days.find((day) => day.day === selectedDay);
   const editing = !!draft;
   const capacities = visitCapacityDrafts(snapshot.value);
-  const current = draft || capacities[selectedDay];
+  const current = draft || (selected ? capacities[selected.day] : null);
   const name = (type: Row) =>
     String(
       type[ar ? "nameAr" : "nameEn"] ||
         type[ar ? "nameEn" : "nameAr"] ||
-        (ar ? "نوع زيارة" : "Visit type"),
+        (ar ? "نوع زيارة" : "Visit Type"),
     );
   const query = search.trim().toLocaleLowerCase();
   const visible = types.filter(
@@ -140,6 +140,10 @@ export function DailyCapacitySettings({
             .toLocaleLowerCase()
             .includes(query),
         )),
+  );
+  const pagination = useListPage(
+    visible,
+    JSON.stringify([selectedDay, query, filter]),
   );
 
   useEffect(() => {
@@ -185,7 +189,7 @@ export function DailyCapacitySettings({
   }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!draft || blocked || !selected.enabled || submitting.current) return;
+    if (!draft || blocked || !selected?.enabled || submitting.current) return;
     setError("");
     let value: Row;
     try {
@@ -225,10 +229,11 @@ export function DailyCapacitySettings({
     }
   }
   function field(priority: "normal" | "urgent", type?: Row) {
+    if (!selected || !current) return null;
     const typeDraft = type
       ? current.visitTypes.find((row) => row.visitType === type.id)
       : current;
-    const dayName = weekdayLabel(selectedDay, lang);
+    const dayName = weekdayLabel(selected.day, lang);
     const label = type
       ? ar
         ? `الحد اليومي للزيارات ${priority === "normal" ? "العادية" : "العاجلة"} لنوع الزيارة ${name(type)} يوم ${dayName}`
@@ -247,7 +252,7 @@ export function DailyCapacitySettings({
   }
 
   return (
-    <Card className="daily-capacity-settings">
+    <div className="daily-capacity-settings">
       {(stale || readError) && (
         <div className="callout" role="alert">
           <p>
@@ -272,7 +277,7 @@ export function DailyCapacitySettings({
             {stale && !readError
               ? ar
                 ? "تحميل النسخة الأحدث وإلغاء التعديل"
-                : "Load latest and discard edit"
+                : "Load Latest and Discard Edits"
               : ar
                 ? "إعادة المحاولة"
                 : "Retry"}
@@ -292,213 +297,241 @@ export function DailyCapacitySettings({
         </p>
       )}
       <AdministrationEditorLayout
-        className="daily-capacity-builder"
+        compact
         navigation={
           <Card className="daily-capacity-sidebar">
-            <nav
-              className="daily-capacity-day-list"
-              aria-label={ar ? "اختر يوم الحجز" : "Choose booking day"}
-            >
-              {days.map((day) => (
-                <button
-                  type="button"
-                  className="daily-capacity-day-select visit-type-select"
-                  key={day.day}
-                  aria-label={weekdayLabel(day.day, lang)}
-                  aria-pressed={selectedDay === day.day}
-                  disabled={editing || busy}
-                  onClick={() => {
-                    setSelectedDay(day.day);
-                    setError("");
-                  }}
-                >
-                  <span className="daily-capacity-day-title visit-type-list-title">
+            <Rows
+              rows={days.map((day) => ({ ...day, id: String(day.day) }))}
+              columns={[
+                {
+                  key: "day",
+                  title: ar ? "اليوم" : "Day",
+                  render: (day) => (
                     <strong>{weekdayLabel(day.day, lang)}</strong>
+                  ),
+                },
+                {
+                  key: "enabled",
+                  title: ar ? "الحالة" : "Status",
+                  render: (day) => (
                     <AdministrationStatus
                       tone={day.enabled ? "success" : "neutral"}
                     >
                       {day.enabled
                         ? ar
                           ? "يوم عمل"
-                          : "Working day"
+                          : "Working Day"
                         : ar
                           ? "مغلق"
                           : "Closed"}
                     </AdministrationStatus>
-                  </span>
-                </button>
-              ))}
-            </nav>
+                  ),
+                },
+              ]}
+              emptyContext="records"
+              rowLabel={(day) => weekdayLabel(day.day, lang)}
+              rowSelectClassName="daily-capacity-day-select"
+              scrollLabel={ar ? "أيام الأسبوع" : "Days of the Week"}
+              selectedId={String(selectedDay ?? "")}
+              selectionDisabled={editing || busy}
+              onSelect={(day) => {
+                setSelectedDay(day.day);
+                setError("");
+              }}
+            />
           </Card>
         }
       >
-        <Card className="daily-capacity-details">
-          <header className="admin-section-heading">
-            <div>
-              <h3>{weekdayLabel(selectedDay, lang)}</h3>
-              <p>
-                {selected.enabled ? (
-                  <bdi dir="ltr">
-                    {selected.opens} – {selected.closes}
-                  </bdi>
-                ) : ar ? (
-                  "يوم إغلاق؛ الحدود المحفوظة تُستخدم عند إعادة تفعيله."
-                ) : (
-                  "Closed day; saved limits apply when the day is enabled again."
-                )}
-              </p>
-            </div>
-          </header>
-          <p className="daily-capacity-help muted small">
-            {ar
-              ? "الفارغ بلا حد. الصفر يوقف حجز بوابة المريض لهذه الفئة. يظل الحجز بواسطة الموظفين متاحاً. إجمالي اليوم وحد نوع الزيارة يُطبّقان معاً."
-              : "Blank means no limit. Zero stops patient-portal booking for this category. Staff booking remains available. Daily totals and visit-type limits both apply."}
-          </p>
-          <form onSubmit={save}>
-            <fieldset
-              className="daily-capacity-totals"
-              ref={totals}
-              disabled={!editing || blocked || !selected.enabled}
-            >
-              <legend>{ar ? "إجمالي اليوم" : "Daily total"}</legend>
-              <div className="daily-capacity-inputs">
-                {field("normal")}
-                {field("urgent")}
-              </div>
-            </fieldset>
-            <section
-              className="daily-capacity-types"
-              aria-label={ar ? "حدود أنواع الزيارات" : "Visit-type limits"}
-            >
-              <header className="daily-capacity-types-heading">
-                <h3>{ar ? "حدود أنواع الزيارات" : "Visit-type limits"}</h3>
-                <span className="muted small">
-                  <bdi dir="ltr">
-                    {visible.length} / {types.length}
-                  </bdi>
-                </span>
+        <Card
+          className="daily-capacity-details"
+          title={ar ? "تفاصيل السعة اليومية" : "Daily Capacity Details"}
+        >
+          {selected && current ? (
+            <>
+              <header className="admin-section-heading">
+                <div>
+                  <h3>{weekdayLabel(selected.day, lang)}</h3>
+                  <p>
+                    {selected.enabled ? (
+                      <bdi dir="ltr">
+                        {selected.opens} – {selected.closes}
+                      </bdi>
+                    ) : ar ? (
+                      "يوم إغلاق؛ الحدود المحفوظة تُستخدم عند إعادة تفعيله."
+                    ) : (
+                      "Closed day; saved limits apply when the day is enabled again."
+                    )}
+                  </p>
+                </div>
               </header>
-              <div className="daily-capacity-type-tools">
-                <label className="daily-capacity-search">
-                  <Search size={18} aria-hidden="true" />
-                  <input
-                    type="search"
-                    value={search}
-                    aria-label={
-                      ar ? "البحث في أنواع الزيارات" : "Search visit types"
-                    }
-                    placeholder={
-                      ar ? "ابحث عن نوع زيارة…" : "Search visit types…"
-                    }
-                    onChange={(event) => setSearch(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.nativeEvent.isComposing
-                      )
-                        event.preventDefault();
-                    }}
-                  />
-                </label>
-                <label className="field">
-                  <span>{ar ? "عرض أنواع الزيارات" : "Show visit types"}</span>
-                  <select
-                    value={filter}
-                    aria-label={ar ? "عرض أنواع الزيارات" : "Show visit types"}
-                    onChange={(event) => setFilter(event.target.value)}
-                  >
-                    <option value="enabled">
-                      {ar ? "الفعّالة" : "Enabled"}
-                    </option>
-                    <option value="all">
-                      {ar ? "كل الأنواع" : "All types"}
-                    </option>
-                    <option value="disabled">
-                      {ar ? "غير الفعّالة" : "Disabled"}
-                    </option>
-                  </select>
-                </label>
-              </div>
-              <fieldset
-                className="daily-capacity-type-fields"
-                disabled={!editing || blocked || !selected.enabled}
-              >
-                {visible.map((type) => (
-                  <section
-                    className="daily-capacity-type-row"
-                    key={type.id}
-                    aria-label={name(type)}
-                  >
-                    <div className="daily-capacity-type-title">
-                      <strong dir="auto">{name(type)}</strong>
-                      {type.enabled === false && (
-                        <AdministrationStatus>
-                          {ar ? "غير فعّال" : "Disabled"}
-                        </AdministrationStatus>
-                      )}
-                    </div>
-                    <div className="daily-capacity-inputs">
-                      {field("normal", type)}
-                      {field("urgent", type)}
-                    </div>
-                  </section>
-                ))}
-              </fieldset>
-              {!visible.length && (
-                <p className="empty" data-empty-state="true">
-                  {types.length
-                    ? ar
-                      ? "لا توجد أنواع مطابقة للبحث أو التصفية."
-                      : "No visit types match this search or filter."
-                    : ar
-                      ? "أضف أنواع الزيارات لتحديد حدود منفصلة لها. يمكنك ضبط إجمالي اليوم الآن."
-                      : "Add visit types to set separate limits. You can set daily totals now."}
-                </p>
-              )}
-            </section>
-            <div className="daily-capacity-actions">
-              {editing ? (
-                <>
-                  <ActionButton
-                    key="save"
-                    action="save"
-                    type="submit"
-                    busy={busy}
-                    disabled={blocked || !selected.enabled}
-                  >
-                    {ar ? "حفظ" : "Save"}
-                  </ActionButton>
-                  <ActionButton
-                    key="cancel"
-                    action="cancel"
-                    type="button"
-                    disabled={busy}
-                    onClick={cancel}
-                  >
-                    {ar ? "إلغاء" : "Cancel"}
-                  </ActionButton>
-                </>
-              ) : (
-                <ActionButton
-                  key="edit"
-                  action="edit"
-                  type="button"
-                  disabled={blocked || !selected.enabled}
-                  onClick={() => {
-                    if (!blocked && selected.enabled) {
-                      setDraft(structuredClone(current));
-                      setError("");
-                    }
-                  }}
+              <p className="daily-capacity-help muted small">
+                {ar
+                  ? "الفارغ بلا حد. الصفر يوقف حجز بوابة المريض لهذه الفئة. يظل الحجز بواسطة الموظفين متاحاً. إجمالي اليوم وحد نوع الزيارة يُطبّقان معاً."
+                  : "Blank means no limit. Zero stops patient-portal booking for this category. Staff booking remains available. Daily totals and visit-type limits both apply."}
+              </p>
+              <form onSubmit={save}>
+                <fieldset
+                  className="daily-capacity-totals"
+                  ref={totals}
+                  disabled={!editing || blocked || !selected.enabled}
                 >
-                  {ar ? "تعديل" : "Edit"}
-                </ActionButton>
-              )}
-              <FormActionControls editing={editing} />
-            </div>
-          </form>
+                  <legend>{ar ? "إجمالي اليوم" : "Daily Total"}</legend>
+                  <div className="daily-capacity-inputs">
+                    {field("normal")}
+                    {field("urgent")}
+                  </div>
+                </fieldset>
+                <section
+                  className="daily-capacity-types"
+                  aria-label={ar ? "حدود أنواع الزيارات" : "Visit-Type Limits"}
+                >
+                  <header className="daily-capacity-types-heading">
+                    <h3>{ar ? "حدود أنواع الزيارات" : "Visit-Type Limits"}</h3>
+                    <span className="muted small">
+                      <bdi dir="ltr">
+                        {visible.length} / {types.length}
+                      </bdi>
+                    </span>
+                  </header>
+                  <div className="daily-capacity-type-tools">
+                    <label className="daily-capacity-search">
+                      <Search size={18} aria-hidden="true" />
+                      <input
+                        type="search"
+                        value={search}
+                        aria-label={
+                          ar ? "البحث في أنواع الزيارات" : "Search Visit Types"
+                        }
+                        placeholder={
+                          ar ? "ابحث عن نوع زيارة…" : "Search visit types…"
+                        }
+                        onChange={(event) => setSearch(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "Enter" &&
+                            !event.nativeEvent.isComposing
+                          )
+                            event.preventDefault();
+                        }}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>
+                        {ar ? "عرض أنواع الزيارات" : "Show Visit Types"}
+                      </span>
+                      <select
+                        value={filter}
+                        aria-label={
+                          ar ? "عرض أنواع الزيارات" : "Show Visit Types"
+                        }
+                        onChange={(event) => setFilter(event.target.value)}
+                      >
+                        <option value="enabled">
+                          {ar ? "الفعّالة" : "Enabled"}
+                        </option>
+                        <option value="all">
+                          {ar ? "كل الأنواع" : "All Types"}
+                        </option>
+                        <option value="disabled">
+                          {ar ? "غير الفعّالة" : "Disabled"}
+                        </option>
+                      </select>
+                    </label>
+                  </div>
+                  <fieldset
+                    className="daily-capacity-type-fields"
+                    disabled={!editing || blocked || !selected.enabled}
+                  >
+                    {pagination.rows.map((type) => (
+                      <section
+                        className="daily-capacity-type-row"
+                        key={type.id}
+                        aria-label={name(type)}
+                      >
+                        <div className="daily-capacity-type-title">
+                          <strong dir="auto">{name(type)}</strong>
+                          {type.enabled === false && (
+                            <AdministrationStatus>
+                              {ar ? "غير فعّال" : "Disabled"}
+                            </AdministrationStatus>
+                          )}
+                        </div>
+                        <div className="daily-capacity-inputs">
+                          {field("normal", type)}
+                          {field("urgent", type)}
+                        </div>
+                      </section>
+                    ))}
+                  </fieldset>
+                  {pagination.paginated && (
+                    <ReceptionPagination {...pagination} />
+                  )}
+                  {!visible.length && (
+                    <p className="empty" data-empty-state="true">
+                      {types.length
+                        ? ar
+                          ? "لا توجد أنواع مطابقة للبحث أو التصفية."
+                          : "No visit types match this search or filter."
+                        : ar
+                          ? "أضف أنواع الزيارات لتحديد حدود منفصلة لها. يمكنك ضبط إجمالي اليوم الآن."
+                          : "Add visit types to set separate limits. You can set daily totals now."}
+                    </p>
+                  )}
+                </section>
+                <div className="daily-capacity-actions">
+                  {editing ? (
+                    <>
+                      <ActionButton
+                        key="save"
+                        action="save"
+                        type="submit"
+                        busy={busy}
+                        disabled={blocked || !selected.enabled}
+                      >
+                        {ar ? "حفظ" : "Save"}
+                      </ActionButton>
+                      <ActionButton
+                        key="cancel"
+                        action="cancel"
+                        type="button"
+                        disabled={busy}
+                        onClick={cancel}
+                      >
+                        {ar ? "إلغاء" : "Cancel"}
+                      </ActionButton>
+                    </>
+                  ) : (
+                    <ActionButton
+                      key="edit"
+                      action="edit"
+                      type="button"
+                      disabled={blocked || !selected.enabled}
+                      onClick={() => {
+                        if (!blocked && selected.enabled) {
+                          setDraft(structuredClone(current));
+                          setError("");
+                        }
+                      }}
+                    >
+                      {ar ? "تعديل" : "Edit"}
+                    </ActionButton>
+                  )}
+                  <FormActionControls editing={editing} />
+                </div>
+              </form>
+            </>
+          ) : (
+            <AdministrationSelectionPrompt
+              icon={Users}
+              title={ar ? "اختر يومًا" : "Select a Day"}
+            >
+              {ar
+                ? "اختر يومًا من القائمة لعرض سعة الحجز وحدود كل نوع زيارة فيه."
+                : "Choose a day from the list to view its booking capacity and limits by visit type."}
+            </AdministrationSelectionPrompt>
+          )}
         </Card>
       </AdministrationEditorLayout>
-    </Card>
+    </div>
   );
 }

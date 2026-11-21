@@ -75,13 +75,13 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
   await page
     .locator(".reception-heading-actions")
     .getByRole("button", {
-      name: lang === "ar" ? "تسجيل/حجز زيارة" : "Register / book visit",
+      name: lang === "ar" ? "تسجيل/حجز زيارة" : "Register / Book Visit",
       exact: true,
     })
     .click();
   const dialog = page.getByRole("dialog"),
     search = dialog.getByRole("combobox", {
-      name: lang === "ar" ? "البحث عن المريض" : "Search patient",
+      name: lang === "ar" ? "البحث عن المريض" : "Search Patient",
       exact: true,
     }),
     identity = dialog.locator(".reception-registration-identity");
@@ -99,7 +99,7 @@ async function fixture(page: Page, lang: "ar" | "en" = "en") {
 async function addClinicalDetails(dialog: Locator, ar: boolean) {
   await dialog.locator(".registration-intake-details > summary").click();
   await dialog
-    .getByLabel(ar ? "الشكوى الرئيسية" : "Chief complaint", { exact: true })
+    .getByLabel(ar ? "الشكوى الرئيسية" : "Chief Complaint", { exact: true })
     .fill("Synthetic complaint for patient A");
 
   await dialog.getByLabel(ar ? "الوزن" : "Weight", { exact: true }).fill("12");
@@ -111,17 +111,17 @@ test("clean patient selection can change while neutral booking options stay inta
   const f = await fixture(page);
   await f.choose(0);
   await f.dialog
-    .getByRole("button", { name: "Book visit", exact: true })
+    .getByRole("button", { name: "Book Visit", exact: true })
     .click();
   await f.dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
   await f.dialog
-    .getByLabel("Organizational notes", { exact: true })
+    .getByLabel("Organizational Notes", { exact: true })
     .fill("Neutral booking options");
   await f.choose(1);
   await expect(f.identity).toContainText(f.patients[1].name);
   await expect(f.dialog.getByRole("alert")).toHaveCount(0);
   await expect(
-    f.dialog.getByLabel("Organizational notes", { exact: true }),
+    f.dialog.getByLabel("Organizational Notes", { exact: true }),
   ).toHaveValue("Neutral booking options");
   await f.dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(f.dialog).toHaveCount(0);
@@ -164,7 +164,7 @@ test("removed new-child action cannot discard an existing patient's clinical dra
   await addClinicalDetails(f.dialog, false);
   await expect(
     f.dialog.getByRole("button", {
-      name: "New patient",
+      name: "New Patient",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -172,7 +172,7 @@ test("removed new-child action cannot discard an existing patient's clinical dra
   await page
     .locator(".reception-heading-actions")
     .getByRole("button", {
-      name: "Register / book visit",
+      name: "Register / Book Visit",
       exact: true,
     })
     .click();
@@ -184,7 +184,7 @@ test("removed new-child action cannot discard an existing patient's clinical dra
   if (!(await intake.evaluate((node: HTMLDetailsElement) => node.open)))
     await intake.locator("summary").click();
   await expect(
-    f.dialog.getByLabel("Chief complaint", { exact: true }),
+    f.dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toHaveValue("Synthetic complaint for patient A");
 
   await expect(f.dialog.getByLabel("Weight", { exact: true })).toHaveValue(
@@ -246,19 +246,19 @@ test("confirmed patient creation followed by rejected booking cannot change pati
   await search.getByRole("combobox").fill(created.name);
   await search
     .getByRole("option", {
-      name: "Register new patient",
+      name: "Register New Patient",
       exact: true,
     })
     .click();
   const fields = f.dialog.locator("#registration-new-patient-fields");
   await fields.getByLabel("Name", { exact: true }).fill(created.name);
-  await fields.getByLabel("Date of birth", { exact: true }).fill(created.dob);
+  await fields.getByLabel("Date of Birth", { exact: true }).fill(created.dob);
   await fields.getByLabel("Phone", { exact: true }).fill(created.phone);
   await fields
     .locator(`input[name="gender"][value="${created.gender}"]`)
     .check();
   await f.dialog
-    .getByRole("button", { name: "Book visit", exact: true })
+    .getByRole("button", { name: "Book Visit", exact: true })
     .click();
   await f.dialog.getByLabel("Date", { exact: true }).fill("2026-10-20");
   await f.dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -272,7 +272,7 @@ test("confirmed patient creation followed by rejected booking cannot change pati
   );
   await expect(
     f.dialog.getByRole("button", {
-      name: "New patient",
+      name: "New Patient",
       exact: true,
     }),
   ).toHaveCount(0);

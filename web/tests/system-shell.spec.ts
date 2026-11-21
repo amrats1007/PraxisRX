@@ -59,7 +59,7 @@ async function shell(
   await page.route("**/api/v1/guardian/auth/me", (route) =>
     route.fulfill({
       status: 401,
-      json: { error: { code: "unauthorized", message: "Sign in" } },
+      json: { error: { code: "unauthorized", message: "Sign In" } },
     }),
   );
   await page.goto(options.path || "/");
@@ -179,7 +179,7 @@ for (const lang of ["ar", "en"] as const) {
         }),
       ).toHaveAttribute("href", "https://misktech.vercel.app/");
       for (const [kind, label] of [
-        ["terms", lang === "ar" ? "شروط الاستخدام" : "Terms of use"],
+        ["terms", lang === "ar" ? "شروط الاستخدام" : "Terms of Use"],
         ["privacy", lang === "ar" ? "الخصوصية" : "Privacy"],
         ["refund", lang === "ar" ? "الاسترداد" : "Refund"],
       ]) {
@@ -210,7 +210,7 @@ for (const lang of ["ar", "en"] as const) {
           await page.evaluate(() => document.documentElement.scrollHeight),
         ).toBe(pageHeight);
         const close = dialog.getByRole("button", {
-          name: lang === "ar" ? "إغلاق السياسة" : "Close policy",
+          name: lang === "ar" ? "إغلاق السياسة" : "Close Policy",
           exact: true,
         });
         await expect(close).toBeFocused();
@@ -305,7 +305,7 @@ test("long published policies scroll inside the modal and close by button or bac
   expect(
     await content.evaluate((element) => element.scrollTop),
   ).toBeGreaterThan(0);
-  await dialog.getByRole("button", { name: "Close policy" }).click();
+  await dialog.getByRole("button", { name: "Close Policy" }).click();
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.click();

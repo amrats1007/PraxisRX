@@ -224,7 +224,7 @@ async function fixture(
       .click();
     const dialog = page.getByRole("dialog");
     const bookingMode = dialog.getByRole("button", {
-      name: f.ar ? "حجز زيارة" : "Book visit",
+      name: f.ar ? "حجز زيارة" : "Book Visit",
       exact: true,
     });
     if (
@@ -238,7 +238,7 @@ async function fixture(
     const panel = page.locator(".reception-booking-panel");
     await openReceptionFilters(page, "appointments", lang);
     await panel
-      .getByLabel(f.ar ? "تاريخ الحجز" : "Booking date", { exact: true })
+      .getByLabel(f.ar ? "تاريخ الحجز" : "Booking Date", { exact: true })
       .fill(numericDate(day, lang));
     return panel;
   };
@@ -284,17 +284,17 @@ for (const lang of ["ar", "en"] as const)
       dialog = await f.open(false),
       date = dialog.getByLabel(f.ar ? "التاريخ" : "Date", { exact: true });
     await expect(
-      dialog.getByLabel(f.ar ? "الدور" : "Queue position", { exact: true }),
+      dialog.getByLabel(f.ar ? "الدور" : "Queue Position", { exact: true }),
     ).toHaveCount(0);
     await dialog
       .getByRole("button", {
-        name: f.ar ? "حجز زيارة" : "Book visit",
+        name: f.ar ? "حجز زيارة" : "Book Visit",
         exact: true,
       })
       .click();
     await expect(date).toHaveValue(f.serverDay);
     await expect(
-      dialog.getByLabel(f.ar ? "الدور" : "Booking position", { exact: true }),
+      dialog.getByLabel(f.ar ? "الدور" : "Booking Position", { exact: true }),
     ).toHaveCount(0);
     await expect(dialog.locator('input[type="time"]')).toHaveCount(0);
     expect(f.summaryReads).toContain("server-default");
@@ -361,17 +361,17 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveCount(0);
     await row
       .getByRole("button", {
-        name: f.ar ? "الحضور" : "Record attendance",
+        name: f.ar ? "الحضور" : "Record Attendance",
         exact: true,
       })
       .click();
     await page
       .getByRole("dialog", {
-        name: f.ar ? "تأكيد تسجيل الحضور" : "Confirm attendance",
+        name: f.ar ? "تأكيد تسجيل الحضور" : "Confirm Attendance",
         exact: true,
       })
       .getByRole("button", {
-        name: f.ar ? "تسجيل الحضور" : "Confirm attendance",
+        name: f.ar ? "تسجيل الحضور" : "Confirm Attendance",
         exact: true,
       })
       .click();
@@ -428,22 +428,22 @@ test("uncertain day-position booking takes precedence over a rejected arrival an
   ).toBeVisible();
   expect(f.writes).toHaveLength(1);
   expect(f.writes[0].path).toBe("/api/v1/staff/visits");
-  await dialog.getByRole("button", { name: "Book visit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Book Visit", exact: true }).click();
   await expect(date).toHaveValue(f.serverDay);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    dialog.getByRole("button", { name: "Retry same request", exact: true }),
+    dialog.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   await expect(date).toBeDisabled();
   await dialog.press("Escape");
   await f.open(false);
   await expect(
-    dialog.getByRole("button", { name: "Book visit", exact: true }),
+    dialog.getByRole("button", { name: "Book Visit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(date).toHaveValue(f.serverDay);
   await expect(date).toBeDisabled();
   await dialog
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
   expect(f.writes).toHaveLength(3);
@@ -480,7 +480,7 @@ for (const changeDay of [false, true])
     await bookings.locator(".reception-action-menu > summary").first().click();
     await page
       .locator(".reception-action-menu-items")
-      .getByRole("button", { name: "Edit visit", exact: true })
+      .getByRole("button", { name: "Edit Visit", exact: true })
       .click();
     const dialog = page.getByRole("dialog"),
       date = dialog.getByLabel("Date", { exact: true });
@@ -489,7 +489,7 @@ for (const changeDay of [false, true])
     await dialog.getByRole("button", { name: "Edit", exact: true }).click();
     if (changeDay) await date.fill("2026-10-31");
     await expect(
-      dialog.getByLabel("Booking position", { exact: true }),
+      dialog.getByLabel("Booking Position", { exact: true }),
     ).toHaveCount(0);
     await expect(
       dialog.getByLabel("Booking change reason", { exact: true }),
@@ -551,7 +551,7 @@ for (const lang of ["ar", "en"] as const)
         await page
           .locator(".reception-action-menu-items")
           .getByRole("button", {
-            name: f.ar ? "تعديل الزيارة" : "Edit visit",
+            name: f.ar ? "تعديل الزيارة" : "Edit Visit",
             exact: true,
           })
           .click();
@@ -565,7 +565,7 @@ for (const lang of ["ar", "en"] as const)
         .getByLabel(f.ar ? "ملاحظات" : "Notes", { exact: true })
         .fill("Saved booking edit");
       await dialog
-        .getByLabel(f.ar ? "طريقة الدفع" : "Payment method", { exact: true })
+        .getByLabel(f.ar ? "طريقة الدفع" : "Payment Method", { exact: true })
         .selectOption("cash");
       const attempts: any[] = [];
       await page.route(
@@ -596,7 +596,7 @@ for (const lang of ["ar", "en"] as const)
       );
       const removedButton = () =>
         dialog.getByRole("button", {
-          name: f.ar ? "مراجعة آخر بيانات الموعد" : "Review latest appointment",
+          name: f.ar ? "مراجعة آخر بيانات الموعد" : "Review Latest Appointment",
           exact: true,
         });
       await expect(removedButton()).toHaveCount(0);
@@ -604,7 +604,7 @@ for (const lang of ["ar", "en"] as const)
       if (conflict) {
         const reviewedName = f.ar
           ? "راجعت بيانات الموعد"
-          : "Use reviewed appointment";
+          : "Use Reviewed Appointment";
         await expect(
           dialog.getByRole("button", { name: reviewedName, exact: true }),
         ).toBeVisible();
@@ -760,7 +760,7 @@ test("mixed booking lists reorder positioned rows through their own command with
     "2026-10-30T10:00:00Z",
   );
   await page
-    .getByRole("group", { name: "List arrangement", exact: true })
+    .getByRole("group", { name: "List Arrangement", exact: true })
     .getByRole("button", { name: "Vertical", exact: true })
     .click();
   const positionedRow = panel

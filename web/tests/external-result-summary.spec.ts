@@ -259,10 +259,10 @@ for (const lang of ["ar", "en"] as const)
         status === "captured"
           ? lang === "ar"
             ? "نتيجة محفوظة"
-            : "Saved result"
+            : "Saved Result"
           : lang === "ar"
             ? "نتيجة سابقة لها تصحيح"
-            : "Previous result with a correction";
+            : "Previous Result with a Correction";
       const card = page.locator("article.card");
       await expect(card).toContainText(label);
       await expect(card).not.toContainText(status);
@@ -498,7 +498,7 @@ test("a rejected correction keeps the post-removal version when its text is chan
   await card.locator("summary").click();
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   await card
-    .getByRole("button", { name: "Delete attachment", exact: true })
+    .getByRole("button", { name: "Delete Attachment", exact: true })
     .first()
     .click();
   await card.getByRole("button", { name: "Save", exact: true }).click();

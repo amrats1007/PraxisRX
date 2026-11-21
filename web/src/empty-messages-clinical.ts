@@ -93,11 +93,11 @@ export const clinicalEmptyMessages = {
   ],
   clinicalDiagnosisCatalogue: [
     "لا توجد تشخيصات فعّالة في قائمة التشخيصات.",
-    "No diagnoses are enabled in the diagnosis catalogue.",
+    "No diagnoses are enabled in the diagnosis catalog.",
   ],
   clinicalMedicationCatalogue: [
     "لا توجد أدوية فعّالة في قائمة الأدوية.",
-    "No medicines are enabled in the medicine catalogue.",
+    "No medicines are enabled in the medicine catalog.",
   ],
   clinicalMedicineDoses: [
     "لم تُحدد جرعات لهذا الدواء.",

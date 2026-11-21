@@ -237,7 +237,7 @@ export function useReceptionListReorder(options: Options) {
       setMessage(
         ar
           ? "تم تحديث القائمة؛ يمكنك النقل باستخدام بياناتها الحالية."
-          : "The current list is refreshed. New moves use its current versions.",
+          : "The list has been refreshed. New moves will use the latest version.",
       );
       render((value) => value + 1);
     }
@@ -440,10 +440,10 @@ export function useReceptionListReorder(options: Options) {
         : bookingOrder
           ? ar
             ? `إعادة ترتيب حجز ${row.name}`
-            : `Reorder booking for ${row.name}`
+            : `Reorder Booking for ${row.name}`
           : ar
             ? `تبديل موعد ${row.name}`
-            : `Swap appointment time for ${row.name}`;
+            : `Swap Appointment Time for ${row.name}`;
       return (
         <button
           type="button"
@@ -632,7 +632,7 @@ export function useReceptionListReorder(options: Options) {
                   onClick={() => attempt && void execute(attempt)}
                 >
                   <RefreshCw size={14} aria-hidden="true" />
-                  {ar ? "إعادة نفس طلب النقل" : "Retry same move"}
+                  {ar ? "إعادة نفس طلب النقل" : "Retry Same Move"}
                 </button>
               )}
               {recovery && (
@@ -648,7 +648,7 @@ export function useReceptionListReorder(options: Options) {
                     options.onReload();
                   }}
                 >
-                  {ar ? "مراجعة القائمة الحالية" : "Review current list"}
+                  {ar ? "مراجعة القائمة الحالية" : "Review Current List"}
                 </button>
               )}
             </div>

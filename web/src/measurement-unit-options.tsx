@@ -12,7 +12,7 @@ export function MeasurementUnitOptions({
 }) {
   return (
     <>
-      <option value="">{lang === "ar" ? "بدون وحدة" : "No unit"}</option>
+      <option value="">{lang === "ar" ? "بدون وحدة" : "No Unit"}</option>
       {measurementUnitOptions(current).map((unit) => (
         <option key={unit} value={unit}>
           {measurementUnitOptionLabel(unit, lang)}

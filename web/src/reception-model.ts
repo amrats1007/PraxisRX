@@ -297,11 +297,11 @@ export const receptionAliases: Record<
   finance: { page: "reception" },
 };
 export const receptionTitles: Record<string, [string, string]> = {
-  reception: ["مكتب حجز وتسجيل", "Booking and registration desk"],
-  "booking-requests": ["طلبات حجز المتابعة", "Follow-up booking requests"],
-  "guardian-portal": ["بوابة ولي الأمر", "Guardian portal"],
-  "patient-file": ["ملفات المرضى", "Patient files"],
-  "patient-merge": ["دمج المرضى", "Merge patient files"],
+  reception: ["مكتب حجز وتسجيل", "Booking and Registration Desk"],
+  "booking-requests": ["طلبات حجز المتابعة", "Follow-Up Booking Requests"],
+  "guardian-portal": ["بوابة ولي الأمر", "Guardian Portal"],
+  "patient-file": ["ملفات المرضى", "Patient Files"],
+  "patient-merge": ["دمج المرضى", "Merge Patient Files"],
 };
 export function receptionLabel(value: string, lang: string) {
   const labels: Record<string, [string, string]> = {
@@ -310,25 +310,25 @@ export function receptionLabel(value: string, lang: string) {
     arrived: ["حضروا", "Arrived"],
     scheduled: ["محجوز", "Scheduled"],
     waiting: ["منتظر", "Waiting"],
-    in_room: ["بالغرفة", "In room"],
-    post_consultation: ["بعد الكشف", "After consultation"],
+    in_room: ["بالغرفة", "In Room"],
+    post_consultation: ["بعد الكشف", "After Consultation"],
     previous: ["سابق", "Previous"],
     normal: ["عادية", "Normal"],
     urgent: ["عاجلة", "Urgent"],
     staff: ["الاستقبال", "Reception"],
     phone: ["الهاتف", "Phone"],
-    "doctor-followup": ["إعادة الطبيب", "Doctor follow-up"],
+    "doctor-followup": ["إعادة الطبيب", "Doctor Follow-Up"],
     guardian: ["ولي الأمر", "Guardian"],
     "walk-in": ["حضور بدون موعد", "Walk-in"],
     portal: ["البوابة", "Portal"],
     confirmed: ["مؤكد", "Confirmed"],
     completed: ["مكتمل", "Completed"],
-    pending: ["بانتظار المراجعة", "Awaiting review"],
-    approved: ["موافقة مسجلة", "Approval recorded"],
+    pending: ["بانتظار المراجعة", "Awaiting Review"],
+    approved: ["موافقة مسجلة", "Approval Recorded"],
     rejected: ["مرفوض", "Rejected"],
     expired: ["منتهي", "Expired"],
     cancelled: ["ملغي", "Cancelled"],
-    no_show: ["لم يحضر", "No show"],
+    no_show: ["لم يحضر", "No-Show"],
   };
   return labels[value]?.[lang === "ar" ? 0 : 1] || value || "—";
 }
@@ -425,7 +425,7 @@ export function receptionAge(
 ) {
   const ar = lang === "ar";
   if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob))
-    return ar ? "تاريخ الميلاد غير مسجل" : "Birth date not recorded";
+    return ar ? "تاريخ الميلاد غير مسجل" : "Date of Birth Not Recorded";
   const [year, month, date] = dob.split("-").map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, date));
   if (
@@ -434,7 +434,7 @@ export function receptionAge(
     parsed.getUTCDate() !== date ||
     dob > day
   )
-    return ar ? "راجع تاريخ الميلاد" : "Review birth date";
+    return ar ? "راجع تاريخ الميلاد" : "Review Date of Birth";
   const [todayYear, todayMonth, todayDate] = day.split("-").map(Number);
   const total =
     (todayYear - year) * 12 + todayMonth - month - (todayDate < date ? 1 : 0);

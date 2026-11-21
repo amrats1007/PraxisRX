@@ -105,11 +105,11 @@ test("late arrival keeps the original appointment and version without requesting
   ).toHaveCount(0);
   await expect(
     page
-      .getByRole("button", { name: "Confirm arrival and queue", exact: true })
+      .getByRole("button", { name: "Confirm Arrival and Queue", exact: true })
       .locator("svg.lucide-user-check"),
   ).toHaveCount(1);
   await page
-    .getByRole("button", { name: "Confirm arrival and queue", exact: true })
+    .getByRole("button", { name: "Confirm Arrival and Queue", exact: true })
     .click();
   await expect
     .poll(
@@ -143,7 +143,7 @@ test("review fix result-only staff can inspect the exact uploaded report", async
   const calls = await fixture(page, "external");
   await page
     .getByRole("button", {
-      name: "View / download original document",
+      name: "View / Download Original Document",
       exact: false,
     })
     .click();
@@ -179,7 +179,7 @@ test("review fix queue fee remains visible without preparation badges across liv
     page.getByLabel("Preparation incomplete", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Enter room", exact: true }),
+    page.getByRole("button", { name: "Enter Room", exact: true }),
   ).toBeDisabled();
   await page.evaluate(() => (window as any).reviewReady());
   await expect(page.getByLabel("Fees settled", { exact: true })).toBeVisible();
@@ -187,7 +187,7 @@ test("review fix queue fee remains visible without preparation badges across liv
     page.getByLabel("Preparation complete", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Enter room", exact: true }),
+    page.getByRole("button", { name: "Enter Room", exact: true }),
   ).toBeEnabled();
   await expect(page.getByLabel("Outstanding fee", { exact: true })).toHaveCount(
     0,
@@ -215,7 +215,7 @@ for (const permission of ["none", "payments.record", "visits.intake"])
       exact: true,
     });
     const preparation = page.getByRole("combobox", {
-      name: "Preparation status",
+      name: "Preparation Status",
       exact: true,
     });
     await expect(payment).toHaveCount(permission === "payments.record" ? 1 : 0);
@@ -259,7 +259,7 @@ for (const permission of ["none", "payments.record", "visits.intake"])
     ).toBe(false);
     const queue = page.locator(".reception-queue-table");
     await expect(
-      queue.getByRole("columnheader", { name: "Visit fee", exact: true }),
+      queue.getByRole("columnheader", { name: "Visit Fee", exact: true }),
     ).toHaveCount(permission === "payments.record" ? 1 : 0);
     await expect(
       queue.getByRole("columnheader", { name: "Preparation", exact: true }),
@@ -301,13 +301,13 @@ test("review fix stored authorized readiness view restores its protected filters
     .getByRole("button", { name: "Financial readiness", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Payment status", exact: true }),
+    page.getByRole("combobox", { name: "Payment Status", exact: true }),
   ).toHaveValue("unpaid");
   await expect(
-    page.getByRole("combobox", { name: "Preparation status", exact: true }),
+    page.getByRole("combobox", { name: "Preparation Status", exact: true }),
   ).toHaveValue("needs_preparation");
   await expect(
-    page.getByRole("combobox", { name: "Registration source", exact: true }),
+    page.getByRole("combobox", { name: "Registration Source", exact: true }),
   ).toHaveValue("Custom source");
   await expect
     .poll(() =>
@@ -326,7 +326,7 @@ test("review fix stored authorized readiness view restores its protected filters
   await expect(
     page
       .locator(".reception-queue-table")
-      .getByRole("columnheader", { name: "Payment method", exact: true }),
+      .getByRole("columnheader", { name: "Payment Method", exact: true }),
   ).toBeVisible();
   await expect(
     page
@@ -369,12 +369,12 @@ test("review fix old protected preferences omit revoked data while retaining per
     .getByRole("button", { name: "Preserved view", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Visit priority", exact: true }),
+    page.getByRole("combobox", { name: "Visit Priority", exact: true }),
   ).toHaveValue("urgent");
   await expect(
     page
       .locator(".reception-queue-table")
-      .getByRole("columnheader", { name: "Visit fee", exact: true }),
+      .getByRole("columnheader", { name: "Visit Fee", exact: true }),
   ).toHaveCount(0);
   await expect(
     page
@@ -392,7 +392,7 @@ test("review fix old protected preferences omit revoked data while retaining per
     .getByRole("button", { name: "Preserved view", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Visit priority", exact: true }),
+    page.getByRole("combobox", { name: "Visit Priority", exact: true }),
   ).toHaveValue("urgent");
   expect(f.mutations).toHaveLength(0);
   expect(

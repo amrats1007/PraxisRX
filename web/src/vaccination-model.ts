@@ -6,7 +6,7 @@ export const vaccinationDoseUnits = [
   ["ml", "ملليلتر (ml)", "Milliliter (ml)"],
   ["mg", "مليجرام (mg)", "Milligram (mg)"],
   ["mcg", "ميكروجرام (mcg)", "Microgram (mcg)"],
-  ["IU", "وحدة دولية (IU)", "International unit (IU)"],
+  ["IU", "وحدة دولية (IU)", "International Unit (IU)"],
   ["unit", "وحدة", "Unit"],
   ["drop", "نقطة", "Drop"],
   ["dose", "جرعة", "Dose"],
@@ -108,7 +108,7 @@ export function vaccinationAgeLabel(
             : english + (value === 1 ? "" : "s");
           return [`${value} ${label}`];
         })
-        .join(ar ? " و" : " · ") || (ar ? "عند الولادة" : "At birth")
+        .join(ar ? " و" : " · ") || (ar ? "عند الولادة" : "At Birth")
     );
   }
   return `${age.years} ${ar ? "سنة" : "years"} · ${age.months} ${ar ? "شهر" : "months"} · ${age.days} ${ar ? "يوم" : "days"}`;
@@ -125,7 +125,7 @@ export function vaccinationStatusLabel(
   ar: boolean,
 ): string {
   if (entry.record) return ar ? "مسجل" : "Recorded";
-  if (entry.current) return ar ? "مناسب للعمر الحالي" : "Current age stage";
+  if (entry.current) return ar ? "مناسب للعمر الحالي" : "Current Age Stage";
   if (entry.targetDate && today && entry.targetDate > today)
     return ar ? "قادمة" : "Upcoming";
   return ar ? "غير مسجل" : "Unrecorded";
@@ -150,8 +150,8 @@ export function vaccinationLocationLabel(
   ar: boolean,
 ): string {
   const location = vaccinationLocation(record);
-  if (location === "clinic") return ar ? "داخل العيادة" : "Inside clinic";
-  if (location === "outside") return ar ? "خارج العيادة" : "Outside clinic";
+  if (location === "clinic") return ar ? "داخل العيادة" : "Inside Clinic";
+  if (location === "outside") return ar ? "خارج العيادة" : "Outside Clinic";
   return "—";
 }
 export function vaccinationScheduleRows(
@@ -320,7 +320,7 @@ export function defaultVaccinationFields(mode: VaccinationMode): Row[] {
       .filter((field) => !["source", "evidenceNote"].includes(field.id))
       .map((field) =>
         field.id === "administeredDate"
-          ? { ...field, nameAr: "تاريخ الإعطاء", nameEn: "Administration date" }
+          ? { ...field, nameAr: "تاريخ الإعطاء", nameEn: "Administration Date" }
           : field,
       );
   const field = (
@@ -331,12 +331,12 @@ export function defaultVaccinationFields(mode: VaccinationMode): Row[] {
     required = false,
   ): Row => ({ id, nameAr, nameEn, type, required, enabled: true });
   const common = [
-    field("vaccineName", "اسم التطعيم", "Vaccine name", "text", true),
+    field("vaccineName", "اسم التطعيم", "Vaccine Name", "text", true),
   ];
   const doses = [
-    field("doseLabel", "الجرعة / المرحلة", "Dose / stage"),
-    field("doseAmount", "مقدار الجرعة", "Dose amount", "number"),
-    field("doseUnit", "وحدة الجرعة", "Dose unit"),
+    field("doseLabel", "الجرعة / المرحلة", "Dose / Stage"),
+    field("doseAmount", "مقدار الجرعة", "Dose Amount", "number"),
+    field("doseUnit", "وحدة الجرعة", "Dose Unit"),
   ];
   return mode === "history"
     ? [
@@ -344,35 +344,35 @@ export function defaultVaccinationFields(mode: VaccinationMode): Row[] {
         field(
           "administeredDate",
           "تاريخ التطعيم",
-          "Vaccination date",
+          "Vaccination Date",
           "date",
           true,
         ),
         ...doses,
         {
-          ...field("source", "مصدر المعلومة", "Information source", "select"),
+          ...field("source", "مصدر المعلومة", "Information Source", "select"),
           options: [
             {
               id: "guardian_report",
               nameAr: "ولي الأمر",
-              nameEn: "Guardian report",
+              nameEn: "Guardian Report",
             },
             { id: "document", nameAr: "وثيقة", nameEn: "Document" },
             {
               id: "other_clinic",
               nameAr: "عيادة أخرى",
-              nameEn: "Other clinic",
+              nameEn: "Other Clinic",
             },
           ],
         },
         field(
           "evidenceNote",
           "تفاصيل المصدر والتحقق",
-          "Source and verification note",
+          "Source and Verification Note",
           "textarea",
         ),
-        field("site", "موضع التطعيم", "Vaccination site"),
-        field("lotNumber", "رقم التشغيلة", "Lot number"),
+        field("site", "موضع التطعيم", "Vaccination Site"),
+        field("lotNumber", "رقم التشغيلة", "Lot Number"),
         field("notes", "ملاحظات", "Notes", "textarea"),
       ]
     : [
@@ -380,7 +380,7 @@ export function defaultVaccinationFields(mode: VaccinationMode): Row[] {
         field(
           "targetDate",
           "تاريخ التطعيم القادم",
-          "Next vaccination date",
+          "Next Vaccination Date",
           "date",
           true,
         ),

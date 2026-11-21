@@ -142,7 +142,7 @@ for (const lang of ["ar", "en"])
       await expect(trigger).toBeFocused();
       await expectScreenPosition();
       const dismissName =
-        lang === "ar" ? "إغلاق الرسالة" : "Dismiss notification";
+        lang === "ar" ? "إغلاق الرسالة" : "Dismiss Notification";
       await toast
         .getByRole("button", { name: dismissName, exact: true })
         .click();

@@ -84,13 +84,13 @@ export function AdministrationApplication({
                 actions={
                   <button
                     className="administration-back page-heading-home"
-                    aria-label={ar ? "العودة إلى الرئيسية" : "Back to home"}
-                    data-tooltip={ar ? "العودة إلى الرئيسية" : "Back to home"}
+                    aria-label={ar ? "العودة إلى الرئيسية" : "Back to Home"}
+                    data-tooltip={ar ? "العودة إلى الرئيسية" : "Back to Home"}
                     onClick={() => navigate?.("administration")}
                   >
                     <Back size={19} aria-hidden="true" />
                     <span className="page-heading-home-label">
-                      {ar ? "العودة إلى الرئيسية" : "Back to home"}
+                      {ar ? "العودة إلى الرئيسية" : "Back to Home"}
                     </span>
                   </button>
                 }
@@ -142,7 +142,7 @@ export function AdministrationApplication({
                 <application.icon size={64} aria-hidden="true" />
               </section>
               <section className="administration-group">
-                <h2>{ar ? "أقسام التطبيق" : "Application sections"}</h2>
+                <h2>{ar ? "أقسام التطبيق" : "Application Sections"}</h2>
                 <div className="administration-grid administration-sections-grid">
                   {sections.map((item) => {
                     const Icon = item.icon || application.icon;

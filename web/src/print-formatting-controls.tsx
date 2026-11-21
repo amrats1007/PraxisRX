@@ -162,7 +162,7 @@ export function PrintFormattingControls({
         <header className="print-format-section-head">
           <h3>
             <Pill size={19} aria-hidden="true" />
-            {ar ? "تنسيق الأدوية" : "Medicine formatting"}
+            {ar ? "تنسيق الأدوية" : "Medicine Formatting"}
           </h3>
           <p className="muted">
             {ar
@@ -172,57 +172,57 @@ export function PrintFormattingControls({
         </header>
         <div className="print-format-grid">
           {select(
-            ar ? "لغة اسم الدواء" : "Medicine name language",
+            ar ? "لغة اسم الدواء" : "Medicine Name Language",
             style.medicineLanguage || "",
             [
-              ["", ar ? "لغة العرض" : "Display language"],
+              ["", ar ? "لغة العرض" : "Display Language"],
               ["ar", ar ? "العربية" : "Arabic"],
               ["en", ar ? "الإنجليزية" : "English"],
             ],
             (v) => updateStyle("medicineLanguage", v),
           )}
           {select(
-            ar ? "لغة الجرعة" : "Dose language",
+            ar ? "لغة الجرعة" : "Dose Language",
             style.doseLanguage || "",
             [
-              ["", ar ? "لغة العرض" : "Display language"],
+              ["", ar ? "لغة العرض" : "Display Language"],
               ["ar", ar ? "العربية" : "Arabic"],
               ["en", ar ? "الإنجليزية" : "English"],
             ],
             (v) => updateStyle("doseLanguage", v),
           )}
           {select(
-            ar ? "عدد الأدوية في الصف" : "Medicines per row",
+            ar ? "عدد الأدوية في الصف" : "Medicines per Row",
             String(flow.medicinesPerRow),
             [
-              ["1", ar ? "دواء واحد" : "One medicine"],
-              ["2", ar ? "دواءان" : "Two medicines"],
+              ["1", ar ? "دواء واحد" : "One Medicine"],
+              ["2", ar ? "دواءان" : "Two Medicines"],
             ],
             (v) => updateFlow({ medicinesPerRow: Number(v) }),
           )}
           {number(
-            ar ? "حجم خط الأدوية" : "Medicine font size",
+            ar ? "حجم خط الأدوية" : "Medicine Font Size",
             content("medicines").fontSize,
             6,
             40,
             (v) => updateField("medicines", { fontSize: v }),
           )}
           {number(
-            ar ? "تباعد سطور الأدوية (مم)" : "Medicine line spacing (mm)",
+            ar ? "تباعد سطور الأدوية (مم)" : "Medicine Line Spacing (mm)",
             content("medicines").lineSpacing || 0,
             0,
             12,
             (v) => updateField("medicines", { lineSpacing: v }),
           )}
           {number(
-            ar ? "المسافة بين الأدوية (مم)" : "Space between medicines (mm)",
+            ar ? "المسافة بين الأدوية (مم)" : "Space Between Medicines (mm)",
             style.medicineSpacing,
             style.separator && style.separator !== "none" ? 1 : 0,
             25,
             (v) => updateStyle("medicineSpacing", v),
           )}
           {select(
-            ar ? "علامة بداية الدواء" : "Medicine marker",
+            ar ? "علامة بداية الدواء" : "Medicine Marker",
             style.marker || "none",
             [
               ["none", ar ? "بدون علامة" : "None"],
@@ -234,12 +234,12 @@ export function PrintFormattingControls({
             (v) => updateStyle("marker", v),
           )}
           {select(
-            ar ? "الفاصل بين الأدوية" : "Medicine separator",
+            ar ? "الفاصل بين الأدوية" : "Medicine Separator",
             style.separator || "none",
             [
               ["none", ar ? "بدون فاصل" : "None"],
-              ["solid", ar ? "خط متصل" : "Solid line"],
-              ["dashed", ar ? "خط متقطع" : "Dashed line"],
+              ["solid", ar ? "خط متصل" : "Solid Line"],
+              ["dashed", ar ? "خط متقطع" : "Dashed Line"],
             ],
             (v) =>
               onChange({
@@ -255,7 +255,7 @@ export function PrintFormattingControls({
               }),
           )}
           {select(
-            ar ? "خط الأدوية" : "Medicine font",
+            ar ? "خط الأدوية" : "Medicine Font",
             content("medicines").font,
             prescriptionFontOptions.map((font): [string, string] => [
               font.value,
@@ -264,13 +264,13 @@ export function PrintFormattingControls({
             (v) => updateField("medicines", { font: v }),
           )}
           {select(
-            ar ? "ثقل خط الأدوية" : "Medicine font weight",
+            ar ? "ثقل خط الأدوية" : "Medicine Font Weight",
             content("medicines").fontWeight || "normal",
             fontWeightOptions(ar),
             (v) => updateField("medicines", { fontWeight: v }),
           )}
           {select(
-            ar ? "محاذاة الأدوية" : "Medicine alignment",
+            ar ? "محاذاة الأدوية" : "Medicine Alignment",
             content("medicines").alignment,
             [
               ["left", ar ? "يسار" : "Left"],
@@ -289,7 +289,7 @@ export function PrintFormattingControls({
                 updateStyle("detailsOnNewLine", e.target.checked)
               }
             />
-            {ar ? "الجرعة في سطر مستقل" : "Dose on a separate line"}
+            {ar ? "الجرعة في سطر مستقل" : "Dose on a Separate Line"}
           </label>
           <label className="check system-toggle">
             <input
@@ -301,7 +301,7 @@ export function PrintFormattingControls({
             />
             {ar
               ? "اتجاه الأدوية من اليمين إلى اليسار"
-              : "Right-to-left medicine text"}
+              : "Right-to-Left Medicine Text"}
           </label>
         </div>
       </section>
@@ -311,7 +311,7 @@ export function PrintFormattingControls({
         <header className="print-format-section-head">
           <h3>
             <FileText size={19} aria-hidden="true" />
-            {ar ? "تنسيق التعليمات" : "Instruction formatting"}
+            {ar ? "تنسيق التعليمات" : "Instruction Formatting"}
           </h3>
           <p className="muted">
             {ar
@@ -321,37 +321,37 @@ export function PrintFormattingControls({
         </header>
         <div className="print-format-grid">
           {select(
-            ar ? "الفاصل قبل التعليمات" : "Divider before instructions",
+            ar ? "الفاصل قبل التعليمات" : "Divider Before Instructions",
             flow.instructionSeparator,
             [
               ["none", ar ? "بدون فاصل" : "None"],
-              ["solid", ar ? "خط متصل" : "Solid line"],
-              ["dashed", ar ? "خط متقطع" : "Dashed line"],
+              ["solid", ar ? "خط متصل" : "Solid Line"],
+              ["dashed", ar ? "خط متقطع" : "Dashed Line"],
             ],
             (v) => updateFlow({ instructionSeparator: v }),
           )}
           {number(
-            ar ? "حجم خط التعليمات" : "Instruction font size",
+            ar ? "حجم خط التعليمات" : "Instruction Font Size",
             content("instructions").fontSize,
             6,
             40,
             (v) => updateField("instructions", { fontSize: v }),
           )}
           {select(
-            ar ? "ثقل خط التعليمات" : "Instruction font weight",
+            ar ? "ثقل خط التعليمات" : "Instruction Font Weight",
             content("instructions").fontWeight || "normal",
             fontWeightOptions(ar),
             (v) => updateField("instructions", { fontWeight: v }),
           )}
           {number(
-            ar ? "تباعد سطور التعليمات (مم)" : "Instruction line spacing (mm)",
+            ar ? "تباعد سطور التعليمات (مم)" : "Instruction Line Spacing (mm)",
             content("instructions").lineSpacing || 0,
             0,
             12,
             (v) => updateField("instructions", { lineSpacing: v }),
           )}
           {select(
-            ar ? "محاذاة التعليمات" : "Instruction alignment",
+            ar ? "محاذاة التعليمات" : "Instruction Alignment",
             content("instructions").alignment,
             [
               ["right", ar ? "يمين" : "Right"],
@@ -368,20 +368,20 @@ export function PrintFormattingControls({
             <Move size={18} aria-hidden="true" />
             {ar
               ? "بداية الطباعة وهوامش الورق"
-              : "Print start and paper margins"}
+              : "Print Start and Paper Margins"}
           </summary>
           <div className="print-format-grid">
             {number(
               ar
                 ? "بداية الطباعة من اليسار (مم)"
-                : "Print start from left (mm)",
+                : "Print Start from Left (mm)",
               flow.startX,
               layout.margins.left,
               layout.widthMm - layout.margins.right,
               (v) => updateFlow({ startX: v }),
             )}
             {number(
-              ar ? "بداية الطباعة من أعلى (مم)" : "Print start from top (mm)",
+              ar ? "بداية الطباعة من أعلى (مم)" : "Print Start from Top (mm)",
               flow.startY,
               layout.margins.top,
               layout.heightMm - layout.margins.bottom,
@@ -391,22 +391,22 @@ export function PrintFormattingControls({
               [
                 [
                   "top",
-                  ar ? "هامش الورق العلوي (مم)" : "Top paper margin (mm)",
+                  ar ? "هامش الورق العلوي (مم)" : "Top Paper Margin (mm)",
                   layout.heightMm,
                 ],
                 [
                   "right",
-                  ar ? "هامش الورق الأيمن (مم)" : "Right paper margin (mm)",
+                  ar ? "هامش الورق الأيمن (مم)" : "Right Paper Margin (mm)",
                   layout.widthMm,
                 ],
                 [
                   "bottom",
-                  ar ? "هامش الورق السفلي (مم)" : "Bottom paper margin (mm)",
+                  ar ? "هامش الورق السفلي (مم)" : "Bottom Paper Margin (mm)",
                   layout.heightMm,
                 ],
                 [
                   "left",
-                  ar ? "هامش الورق الأيسر (مم)" : "Left paper margin (mm)",
+                  ar ? "هامش الورق الأيسر (مم)" : "Left Paper Margin (mm)",
                   layout.widthMm,
                 ],
               ] as const
@@ -425,11 +425,11 @@ export function PrintFormattingControls({
         <details>
           <summary>
             <Ruler size={18} aria-hidden="true" />
-            {ar ? "مقاس ورق الروشتة" : "Prescription paper size"}
+            {ar ? "مقاس ورق الروشتة" : "Prescription Paper Size"}
           </summary>
           <div className="print-format-grid">
             {number(
-              ar ? "عرض الورق (مم)" : "Paper width (mm)",
+              ar ? "عرض الورق (مم)" : "Paper Width (mm)",
               layout.widthMm,
               50,
               500,
@@ -441,7 +441,7 @@ export function PrintFormattingControls({
                 }),
             )}
             {number(
-              ar ? "ارتفاع الورق (مم)" : "Paper height (mm)",
+              ar ? "ارتفاع الورق (مم)" : "Paper Height (mm)",
               layout.heightMm,
               50,
               500,

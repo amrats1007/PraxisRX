@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { readFile } from "node:fs/promises";
 
 const keyResponse = {
   version: 1,
@@ -21,7 +22,7 @@ const root=createRoot(document.getElementById("root"));
 const actor={id:"owner",name:"Synthetic",portal:"staff",permissions:["*"],mustChangePassword:false};
 setCSRF("synthetic-session");setLanguage("en");
 Object.assign(window,{...store,clinical,reception,actor,runReceptionAttempt,
-notices:[],renderRecovery:(value=actor,lang="en")=>root.render(React.createElement(AppContext.Provider,{value:{lang,t:k=>k,actor:value,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:clinical,receptionDrafts:reception,changed:()=>{},notify:()=>{}}},React.createElement(DraftRecovery,{actor:value,lang,clinical,reception,notify:(...args)=>window.notices.push(args)})))});
+notices:[],renderRecovery:(value=actor,lang="en",onOpen)=>root.render(React.createElement(AppContext.Provider,{value:{lang,t:k=>k,actor:value,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:clinical,receptionDrafts:reception,changed:()=>{},notify:()=>{}}},React.createElement(DraftRecovery,{actor:value,lang,clinical,reception,onOpen,notify:(...args)=>window.notices.push(args)})))});
 `,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -47,9 +48,9 @@ async function start(page: Page) {
   await page.goto("http://127.0.0.1:39872/");
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
 }
-async function seed(page: Page, reception = false) {
+async function seed(page: Page, reception = false, id = "previous-window") {
   await page.evaluate(
-    async ({ response, reception }) => {
+    async ({ response, reception, id }) => {
       const w = window as any,
         key = await w.importDraftKey(response, "owner");
       const attempt = {
@@ -83,7 +84,7 @@ async function seed(page: Page, reception = false) {
         await w.encryptDraft(
           key,
           {
-            id: "previous-window",
+            id,
             ownerId: "owner",
             keyId: response.keyId,
             updatedAt: Date.now(),
@@ -92,7 +93,7 @@ async function seed(page: Page, reception = false) {
         ),
       );
     },
-    { response: keyResponse, reception },
+    { response: keyResponse, reception, id },
   );
 }
 
@@ -103,7 +104,7 @@ test("an earlier real draft stays behind a compact review control across reload"
   await seed(page);
   await page.evaluate(() => (window as any).renderRecovery());
   const review = page.getByRole("button", {
-    name: "Review local drafts",
+    name: "Unsaved Work",
     exact: true,
   });
   await expect(review).toBeVisible();
@@ -111,7 +112,7 @@ test("an earlier real draft stays behind a compact review control across reload"
   await review.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Restore for review", exact: true }),
+    page.getByRole("button", { name: "Continue", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -148,7 +149,7 @@ test.describe("recovery date and time display", () => {
       await expect(notice).not.toContainText(/[٠-٩۰-۹]/);
       await page
         .getByRole("button", {
-          name: lang === "ar" ? "استعادة للمراجعة" : "Restore for review",
+          name: lang === "ar" ? "أكمل" : "Continue",
           exact: true,
         })
         .click();
@@ -175,12 +176,104 @@ async function reloadRecovery(page: Page) {
 async function openRecovery(page: Page, lang = "en") {
   await page
     .getByRole("button", {
-      name: lang === "ar" ? "مراجعة المسودات المحلية" : "Review local drafts",
+      name: lang === "ar" ? "عمل غير محفوظ" : "Unsaved Work",
       exact: true,
     })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
 }
+
+test("recovery cards separate the uncertain save from the actions in both layouts", async ({
+  page,
+}, testInfo) => {
+  await start(page);
+  await seed(page);
+  await seed(page, true, "unconfirmed-window");
+  await page.route("**/api/v1/staff/command-receipts/*", (route) =>
+    route.fulfill({ json: { data: { status: "unresolved" } } }),
+  );
+  await page.route("**/api/v1/staff/patients/patient", (route) =>
+    route.fulfill({
+      json: { data: { name: "ليلى أحمد محمد عبد الرحمن · Layla Ahmed" } },
+    }),
+  );
+  const css = await Promise.all(
+    [
+      "design-system.css",
+      "style.css",
+      "modal.css",
+      "action-button.css",
+      "draft-recovery.css",
+    ].map((file) =>
+      readFile(new URL(`../src/${file}`, import.meta.url), "utf8"),
+    ),
+  );
+  await page.addStyleTag({ content: css.join("\n") });
+  const dialog = page.getByRole("dialog");
+  const cards = dialog.locator(".draft-recovery-item");
+
+  for (const { lang, width, height, theme } of [
+    { lang: "ar", width: 1200, height: 850, theme: "light" },
+    { lang: "ar", width: 360, height: 480, theme: "dark" },
+    { lang: "en", width: 390, height: 600, theme: "light" },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(
+      ({ lang, theme }) => {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.documentElement.dataset.theme = theme;
+        const w = window as any;
+        w.renderRecovery(w.actor, lang);
+      },
+      { lang, theme },
+    );
+    await openRecovery(page, lang);
+    await expect(dialog.locator(".modal-subtitle")).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await expect(dialog.locator(".draft-recovery-warning")).toHaveCount(1);
+
+    const uncertain = cards.filter({
+      has: page.locator(".draft-recovery-warning"),
+    });
+    await expect(uncertain).toContainText("Layla Ahmed");
+    const continueButton = uncertain.getByRole("button", {
+      name: lang === "ar" ? "أكمل" : "Continue",
+      exact: true,
+    });
+    await expect(continueButton).toHaveAccessibleDescription(
+      lang === "ar" ? /راجع سجل المريض/ : /Check the patient's record/,
+    );
+    const warning = (await uncertain
+      .locator(".draft-recovery-warning")
+      .boundingBox())!;
+    const actions = (await uncertain
+      .locator(".draft-recovery-actions")
+      .boundingBox())!;
+    expect(actions.y).toBeGreaterThanOrEqual(warning.y + warning.height);
+    expect(
+      await dialog
+        .locator(".modal-content")
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
+    await dialog.screenshot({
+      path: testInfo.outputPath(`draft-recovery-${lang}-${width}-${theme}.png`),
+    });
+    await continueButton.scrollIntoViewIfNeeded();
+    await expect(continueButton).toBeInViewport();
+    await expect(
+      dialog.getByRole("button", { name: lang === "ar" ? "إغلاق" : "Close" }),
+    ).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: lang === "ar" ? "عمل غير محفوظ" : "Unsaved Work",
+        exact: true,
+      }),
+    ).toBeFocused();
+  }
+});
 
 async function idleWorkspace(page: Page) {
   await page.evaluate(() => {
@@ -223,8 +316,8 @@ async function idleWorkspace(page: Page) {
       }),
       "patient-merge:": draft("patient-merge:", { mergeFields: {} }),
       "registration:new": draft("registration:new", {
-        arrival: { paymentMode: "cash" },
-        booking: { paymentMode: "cash" },
+        arrival: { paymentMode: "later" },
+        booking: { paymentMode: "later" },
       }),
       "preparation:patient": draft(
         "preparation:patient",
@@ -325,7 +418,7 @@ test("real edits are encrypted quietly and remain available after reload", async
   await reloadRecovery(page);
   await openRecovery(page);
   await expect(
-    page.getByRole("button", { name: "Restore for review", exact: true }),
+    page.getByRole("button", { name: "Continue", exact: true }),
   ).toBeVisible();
 });
 
@@ -359,9 +452,7 @@ test("deleting an earlier draft also removes duplicate copies and stays deleted 
     w.renderRecovery();
   }, keyResponse);
   await openRecovery(page);
-  await page
-    .getByRole("button", { name: "Delete earlier draft", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
   await expect
     .poll(() =>
       page.evaluate(
@@ -382,9 +473,7 @@ test("restoring real input replaces an untouched form cache for the same patient
   await idleWorkspace(page);
   await page.evaluate(() => (window as any).renderRecovery());
   await openRecovery(page);
-  await page
-    .getByRole("button", { name: "Restore for review", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   expect(
     await page.evaluate(
       () =>
@@ -448,11 +537,9 @@ for (const kind of [
     await reloadRecovery(page);
     await openRecovery(page);
     await expect(
-      page.getByRole("button", { name: "Restore for review", exact: true }),
+      page.getByRole("button", { name: "Continue", exact: true }),
     ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Restore for review", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.locator(".draft-recovery-notice")).toHaveCount(0);
     const work = await page.evaluate(() => ({
       clinical: (window as any).clinical.current,
@@ -472,7 +559,7 @@ test("a failed deletion keeps the recovery action available until storage succee
   await page.evaluate(() => (window as any).renderRecovery());
   await openRecovery(page);
   const remove = page.getByRole("button", {
-    name: "Delete earlier draft",
+    name: "Discard",
     exact: true,
   });
   await expect(remove).toBeVisible();
@@ -655,25 +742,123 @@ for (const outcome of ["committed", "unresolved", "unavailable"] as const) {
     });
     await page.evaluate(() => (window as any).renderRecovery());
     await openRecovery(page);
-    await page
-      .getByRole("button", { name: "Check earlier command 1", exact: true })
-      .click();
-    const text =
-      outcome === "committed"
-        ? "A previous commit was confirmed for this command. Review the current record; this check did not execute the action again."
-        : outcome === "unresolved"
-          ? "The outcome is unresolved. An absent receipt does not prove the save did not happen. Review the record before any new command."
-          : "The outcome could not be checked with current access and resource state. Keep the draft and contact the administrator; the outcome remains unresolved.";
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    // The check runs by itself, once, before the prompt is offered.
     expect(checks).toBe(1);
+    const warning = page.locator(".draft-recovery-warning");
+    if (outcome === "committed") await expect(warning).toHaveCount(0);
+    else await expect(warning).toBeVisible();
+    // The receipt check alone restores nothing and replays nothing.
     expect(
       await page.evaluate(() => Object.keys((window as any).reception.current)),
     ).toEqual([]);
-    await expect(
-      page.getByRole("button", { name: "Restore for review", exact: true }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.locator(".draft-recovery-notice")).toHaveCount(0);
+    const restored = await page.evaluate(
+      () => (window as any).reception.current,
+    );
+    if (outcome === "committed")
+      // The merge was recorded; only the clinical note still needs the user.
+      expect(Object.keys(restored)).toEqual([]);
+    else
+      expect(restored["patient|visit"].attempts["patient.merge"].status).toBe(
+        "uncertain",
+      );
+    expect(checks).toBe(1);
   });
 }
+
+test("a copy whose only work was a recorded command is retired without a prompt", async ({
+  page,
+}) => {
+  await start(page);
+  await page.route("**/api/v1/staff/command-receipts/*", (route) =>
+    route.fulfill({ json: { data: { status: "committed" } } }),
+  );
+  await page.evaluate(async (response) => {
+    const w = window as any,
+      key = await w.importDraftKey(response, "owner");
+    await w.storeDraft(
+      await w.encryptDraft(
+        key,
+        {
+          id: "committed-only",
+          ownerId: "owner",
+          keyId: response.keyId,
+          updatedAt: Date.now(),
+        },
+        {
+          clinical: {},
+          reception: {
+            "patient|visit": {
+              key: "patient|visit",
+              context: { patientId: "patient", visitId: "visit" },
+              completedStages: [],
+              versions: {},
+              sections: { mergeFields: { reason: "Original" } },
+              attempts: {
+                "patient.merge": {
+                  path: "/staff/patients/source/merge",
+                  method: "POST",
+                  idempotencyKey: "recorded-attempt",
+                  body: {},
+                  status: "pending",
+                },
+              },
+            },
+          },
+        },
+      ),
+    );
+    w.renderRecovery();
+  }, keyResponse);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () => (await (window as any).storedDrafts("owner")).length,
+      ),
+    )
+    .toBe(0);
+  await expect(
+    page.getByRole("button", { name: "Unsaved Work", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("the prompt names the patient and screen and opens the patient on continue", async ({
+  page,
+}) => {
+  await start(page);
+  await seed(page);
+  await page.route("**/api/v1/staff/patients/patient", (route) =>
+    route.fulfill({
+      json: { data: { id: "patient", name: "Synthetic Child" } },
+    }),
+  );
+  await page.evaluate(() => {
+    const w = window as any;
+    w.opened = [];
+    w.renderRecovery(w.actor, "en", (...args: unknown[]) =>
+      w.opened.push(args),
+    );
+  });
+  await openRecovery(page);
+  const notice = page.locator(".draft-recovery-notice");
+  await expect(notice).toContainText("Synthetic Child");
+  await expect(notice).toContainText("Visit Notes");
+  await expect(notice).not.toContainText("Synthetic private draft");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).opened)).toEqual([
+    [
+      ["clinical", "patient-file"],
+      {
+        patientId: "patient",
+        patientName: "Synthetic Child",
+        visitId: "visit",
+        appointmentId: "",
+      },
+    ],
+  ]);
+});
 
 test("an earlier copy with an obsolete key is visibly unavailable and never treated as an empty successful recovery", async ({
   page,
@@ -689,12 +874,12 @@ test("an earlier copy with an obsolete key is visibly unavailable and never trea
   await openRecovery(page);
   await expect(
     page.getByText(
-      "An earlier encrypted draft could not be opened with current access. It was not restored. Review the server's saved record; current edits are separate.",
+      "An earlier copy could not be opened with your current access, so it was not restored. Your current work is not affected.",
       { exact: true },
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Restore for review", exact: true }),
+    page.getByRole("button", { name: "Continue", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByText("Synthetic private draft", { exact: true }),
@@ -753,13 +938,11 @@ test("encrypted draft reload offers explicit recovery and never sends a clinical
   });
   await page.evaluate(() => (window as any).renderRecovery());
   await openRecovery(page);
-  await expect(
-    page.getByRole("button", { name: "Restore for review" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   expect(
     await page.evaluate(() => Object.keys((window as any).clinical.current)),
   ).toEqual([]);
-  await page.getByRole("button", { name: "Restore for review" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   expect(
     await page.evaluate(
       () =>
@@ -782,7 +965,7 @@ test("restored unresolved commands cannot acquire a new session and silently rep
   });
   await page.evaluate(() => (window as any).renderRecovery());
   await openRecovery(page);
-  await page.getByRole("button", { name: "Restore for review" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   const result = await page.evaluate(async () => {
     const w = window as any,
       attempt = w.reception.current["patient|visit"].attempts["patient.merge"];
@@ -804,16 +987,12 @@ test("revoked permissions remove the recovery prompt and prevent restoring clini
   await seed(page);
   await page.evaluate(() => (window as any).renderRecovery());
   await openRecovery(page);
-  await expect(
-    page.getByRole("button", { name: "Restore for review" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   await page.evaluate(() => {
     const w = window as any;
     w.renderRecovery({ ...w.actor, permissions: [] });
   });
-  await expect(
-    page.getByRole("button", { name: "Restore for review" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).clinical.current)).toEqual(
     {},
   );
@@ -827,7 +1006,7 @@ test("revoked permissions remove the recovery prompt and prevent restoring clini
   await page.evaluate(() => (window as any).renderRecovery());
   await openRecovery(page);
   await expect(
-    page.getByRole("button", { name: "Restore for review", exact: true }),
+    page.getByRole("button", { name: "Continue", exact: true }),
   ).toBeVisible();
 });
 
@@ -858,9 +1037,7 @@ test("logout during encryption cannot recreate a deleted window snapshot", async
   });
   await page.waitForFunction(() => (window as any).encryptionHeld);
   await page.evaluate(() => (window as any).renderRecovery(null));
-  await expect(
-    page.getByRole("button", { name: "Restore for review" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
   await page.evaluate(() => (window as any).releaseEncryption());
   await expect
     .poll(() =>
@@ -975,7 +1152,7 @@ test("restoring an earlier snapshot preserves a newer draft already open for the
     w.renderRecovery();
   });
   await openRecovery(page);
-  await page.getByRole("button", { name: "Restore for review" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   expect(
     await page.evaluate(
       () =>

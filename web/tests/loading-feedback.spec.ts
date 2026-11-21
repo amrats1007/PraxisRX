@@ -253,7 +253,7 @@ test("refreshing already loaded pages keeps the load-more label and displayed ro
   page,
 }) => {
   await fixture(page, true);
-  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  await page.getByRole("button", { name: "Load More", exact: true }).click();
   await expect(page.locator("output")).toHaveText(
     "Original record, Second record",
   );
@@ -264,10 +264,10 @@ test("refreshing already loaded pages keeps the load-more label and displayed ro
   await refresh.started();
   await page.clock.runFor(300);
   await expect(
-    page.getByRole("button", { name: "Load more", exact: true }),
+    page.getByRole("button", { name: "Load More", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Load more", exact: true }),
+    page.getByRole("button", { name: "Load More", exact: true }),
   ).toBeDisabled();
   await expect(page.getByText("Loading data...", { exact: true })).toHaveCount(
     0,
@@ -277,7 +277,7 @@ test("refreshing already loaded pages keeps the load-more label and displayed ro
   );
   await refresh.resume();
   await expect(
-    page.getByRole("button", { name: "Load more", exact: true }),
+    page.getByRole("button", { name: "Load More", exact: true }),
   ).toBeEnabled();
   await expect(page.locator("output")).toHaveText(
     "Original record, Second record",

@@ -1,0 +1,155 @@
+.registration-policy-layout,
+.registration-policy-editor,
+.registration-policy-groups {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.registration-policy-intro {
+  margin: 0;
+  color: var(--muted);
+}
+
+.registration-policy-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.registration-policy-alert p {
+  flex: 1 1 30ch;
+  margin: 0;
+}
+
+.registration-policy-navigation,
+.registration-policy-link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+}
+
+.registration-policy-navigation > button,
+.registration-policy-link-grid > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--action-height);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.registration-policy-navigation > button {
+  padding: var(--space-3);
+  background: var(--admin-soft, var(--bg));
+}
+
+.registration-policy-navigation > button span,
+.registration-policy-link-grid > button span {
+  flex: 1;
+}
+
+.registration-policy-navigation svg,
+.registration-policy-link-grid svg {
+  flex: none;
+  color: var(--teal);
+}
+
+.registration-policy-link-grid:dir(rtl) svg {
+  transform: rotate(180deg);
+}
+
+.registration-policy-group {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}
+
+.registration-policy-group h2,
+.registration-policy-integrity h2 {
+  margin: 0;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+}
+
+.registration-policy-group h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+  scroll-margin-block-start: var(--space-4);
+}
+
+.registration-policy-group h2 svg,
+.registration-policy-integrity > svg {
+  flex: none;
+  color: var(--teal);
+}
+
+.registration-policy-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.registration-policy-days {
+  padding-block-end: var(--space-4);
+  margin-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.registration-policy-days .field {
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.registration-policy-days input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.registration-policy-fields > .registration-policy-toggle {
+  inline-size: 100%;
+  justify-content: space-between;
+  padding-inline: var(--space-3);
+}
+
+.registration-policy-integrity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--admin-soft, var(--bg));
+}
+
+.registration-policy-integrity p {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.registration-policy-form {
+  margin: 0;
+}
+
+.registration-policy-form .form-actions {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin: 0;
+  padding-block: var(--space-3);
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  .registration-policy-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

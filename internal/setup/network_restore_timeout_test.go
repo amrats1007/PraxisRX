@@ -17,7 +17,7 @@ func TestNetworkRequestGivesRestoreTimeForDHCPAndProfileConvergence(t *testing.T
 				remaining := time.Until(deadline)
 				want := 45 * time.Second
 				if action == "restore" {
-					want = 2 * time.Minute
+					want = 4 * time.Minute
 				}
 				if remaining > want || remaining < want-time.Second {
 					t.Errorf("%s request deadline leaves %s, want approximately %s", action, remaining, want)

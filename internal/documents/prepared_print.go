@@ -88,7 +88,7 @@ func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput, now time
 	if err != nil {
 		return nil, err
 	}
-	values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": recordTime.In(zone).Format("2006-01-02 15:04"), "physician": physician}
+	values := map[string]string{"patientName": name, "dob": patientDOBText(dob, dobEstimated), "recordDate": recordTime.In(zone).Format("2006-01-02" + core.DateTimeSeparator + "15:04"), "physician": physician}
 	if t.Body.Preprinted {
 		values = map[string]string{}
 	}

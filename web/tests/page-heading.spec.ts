@@ -80,7 +80,7 @@ test("an unauthorized patient-file route returns to one workspace heading", asyn
     path: "/staff/patient-file",
   });
   await expect(page.locator("main h1")).toHaveCount(1);
-  await expect(page.locator("main h1")).toHaveText("Reception workspace");
+  await expect(page.locator("main h1")).toHaveText("Reception Workspace");
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
 });
 
@@ -125,15 +125,15 @@ test("guardian profile keeps one correct heading while policy acknowledgement is
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Review current clinic policies",
+    "Review Current Clinic Policies",
   );
   await page
     .locator(".system-header")
-    .getByRole("button", { name: "My profile", exact: true })
+    .getByRole("button", { name: "My Profile", exact: true })
     .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "My profile",
+    "My Profile",
   );
 });
 
@@ -310,7 +310,7 @@ for (const lang of ["ar", "en"] as const)
         await page
           .locator(".system-header")
           .getByRole("button", {
-            name: lang === "ar" ? "الملف الشخصي" : "My profile",
+            name: lang === "ar" ? "الملف الشخصي" : "My Profile",
             exact: true,
           })
           .click();
@@ -435,7 +435,7 @@ for (const lang of ["ar", "en"] as const)
           expect(presentation.gradient, path).toContain("linear-gradient");
           expect(presentation.fillsParent, path).toBe(true);
           const home = heading.getByRole("button", {
-            name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+            name: lang === "ar" ? "العودة إلى الرئيسية" : "Back to Home",
             exact: true,
           });
           await expect(home).toHaveCount(
@@ -461,7 +461,7 @@ for (const lang of ["ar", "en"] as const)
             expect(buttonBox.width).toBeGreaterThanOrEqual(44);
             expect(buttonBox.height).toBeGreaterThanOrEqual(44);
             await expect(home).toHaveAccessibleName(
-              lang === "ar" ? "العودة إلى الرئيسية" : "Back to home",
+              lang === "ar" ? "العودة إلى الرئيسية" : "Back to Home",
             );
           }
           expect(
@@ -538,10 +538,10 @@ for (const lang of ["ar", "en"] as const)
               surface.role === "doctor"
                 ? lang === "ar"
                   ? "مساحة الطبيب"
-                  : "Doctor workspace"
+                  : "Doctor Workspace"
                 : lang === "ar"
                   ? "مساحة الاستقبال"
-                  : "Reception workspace",
+                  : "Reception Workspace",
             );
           }
         }

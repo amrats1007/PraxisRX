@@ -57,6 +57,7 @@ type ClinicalMasters struct {
 	VaccinationAdministrationFields []ExaminationField   `json:"vaccinationAdministrationFields"`
 	VaccinationRecommendationFields []ExaminationField   `json:"vaccinationRecommendationFields"`
 	VaccinationSchedule             *VaccinationSchedule `json:"vaccinationSchedule,omitempty"`
+	ClinicalTabs                    *ClinicalTabs        `json:"clinicalTabs,omitempty"`
 }
 
 func (m ClinicalMasters) Valid() bool {
@@ -89,5 +90,5 @@ func (m ClinicalMasters) Valid() bool {
 			return false
 		}
 	}
-	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && ValidExaminationFields(m.VaccinationRecommendationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid())
+	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && ValidExaminationFields(m.VaccinationRecommendationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid()) && m.ClinicalTabs.Valid()
 }

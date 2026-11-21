@@ -33,7 +33,7 @@ for (const lang of ["ar", "en"] as const)
         route.fulfill({ json: { data: patient } }),
       );
       const nav = page.getByRole("navigation", {
-        name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications",
+        name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception Applications",
         exact: true,
       });
       await nav
@@ -81,7 +81,7 @@ for (const lang of ["ar", "en"] as const)
       ).toHaveCount(0);
       await expect(
         profile.getByRole("button", {
-          name: lang === "ar" ? "البيانات الأساسية" : "Basic details",
+          name: lang === "ar" ? "البيانات الأساسية" : "Basic Details",
           exact: true,
         }),
       ).toBeVisible();

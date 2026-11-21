@@ -19,6 +19,7 @@ import {
   Globe,
   HeartPulse,
   KeyRound,
+  LayoutPanelTop,
   Pill,
   Printer,
   SlidersHorizontal,
@@ -50,17 +51,17 @@ export type AdministrationApplication = {
 };
 export const administrationGroups: { id: string; title: AdministrationText }[] =
   [
-    { id: "clinic", title: ["العيادة والحجز", "Clinic & booking"] },
-    { id: "team", title: ["الفريق والأمان", "Team & security"] },
+    { id: "clinic", title: ["العيادة والحجز", "Clinic & Booking"] },
+    { id: "team", title: ["الفريق والأمان", "Team & Security"] },
     {
       id: "clinical",
-      title: ["الإعداد الطبي", "Clinical setup"],
+      title: ["الإعداد الطبي", "Clinical Setup"],
     },
-    { id: "workflow", title: ["سير العمل والسياسات", "Workflow & policies"] },
+    { id: "workflow", title: ["سير العمل والسياسات", "Workflow & Policies"] },
     { id: "reports", title: ["التقارير", "Reports"] },
     {
       id: "system",
-      title: ["المستندات وحماية البيانات", "Documents & data protection"],
+      title: ["المستندات وحماية البيانات", "Documents & Data Protection"],
     },
   ];
 const section = (
@@ -73,7 +74,7 @@ const section = (
 const accounts = [
   section(
     "accounts",
-    ["الحسابات والصلاحيات", "Accounts & access"],
+    ["الحسابات والصلاحيات", "Accounts & Access"],
     [
       "راجع الحسابات والصلاحيات واستعد الوصول عند الحاجة.",
       "Review accounts, access and password recovery.",
@@ -81,7 +82,7 @@ const accounts = [
   ),
   section(
     "new",
-    ["حساب جديد", "New account"],
+    ["حساب جديد", "New Account"],
     [
       "أنشئ حسابًا مستقلاً بالصلاحيات المناسبة.",
       "Create an individual account with appropriate access.",
@@ -98,7 +99,7 @@ const app = (
   sections: AdministrationSection[] = [],
   homeTitle: AdministrationText = [
     "إدارة منظمة لعيادتك",
-    "Organize your clinic",
+    "Organize Your Clinic",
   ],
 ): AdministrationApplication => ({
   id,
@@ -114,26 +115,26 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "clinic",
     "clinic",
-    ["بيانات العيادة", "Clinic details"],
+    ["بيانات العيادة", "Clinic Details"],
     ["البيانات والخدمات والتواصل", "Details, services and contact information"],
     Building2,
     undefined,
     [
       section(
         "identity",
-        ["هوية العيادة", "Clinic identity"],
+        ["هوية العيادة", "Clinic Identity"],
         ["اسم العيادة والتخصص والشعار", "Clinic name, specialty and branding"],
         Building2,
       ),
       section(
         "services",
-        ["خدمات العيادة", "Clinic services"],
+        ["خدمات العيادة", "Clinic Services"],
         ["الخدمات المنشورة في بوابة العيادة", "Published clinic services"],
         SlidersHorizontal,
       ),
       section(
         "contact",
-        ["العنوان والتوصيل", "Address & delivery"],
+        ["العنوان والتواصل", "Address & Contacts"],
         [
           "أرقام الاتصال والعنوان ووسائل التواصل",
           "Phone numbers, address and contact details",
@@ -146,14 +147,14 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "hours",
     "clinic",
-    ["ساعات العمل", "Working hours"],
+    ["ساعات العمل", "Working Hours"],
     ["يوم تشغيل العيادة ومواعيد الحجز", "Clinic workday and booking hours"],
     Clock,
     undefined,
     [
       section(
         "workday",
-        ["الإغلاق التلقائي للزيارات", "Automatic visit closure"],
+        ["الإغلاق التلقائي للزيارات", "Automatic Visit Closure"],
         [
           "موعد إغلاق الزيارات وإتاحة تسجيل الحضور حتى موعد الإغلاق",
           "Visit closure time and attendance until the cutoff",
@@ -162,7 +163,7 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
       section(
         "booking-hours",
-        ["مواعيد العمل", "Working hours"],
+        ["مواعيد العمل", "Working Hours"],
         [
           "المواعيد الأسبوعية المتاحة للحجز",
           "Weekly hours available for booking",
@@ -171,7 +172,7 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
       section(
         "holidays",
-        ["أجازات العيادة", "Clinic holidays"],
+        ["أجازات العيادة", "Clinic Holidays"],
         [
           "أيام الأجازة وقواعد التسجيل والحجز خلالها",
           "Holiday dates and the registration and booking rules that apply",
@@ -184,14 +185,14 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "visit-types",
     "clinic",
-    ["أنواع الزيارات والأسعار", "Visit types & fees"],
+    ["أنواع الزيارات والأسعار", "Visit Types & Fees"],
     ["المدد والأجور", "Visit duration and fees"],
     CalendarDays,
   ),
   app(
     "booking-capacity",
     "clinic",
-    ["سعة الحجز", "Booking capacity"],
+    ["سعة الحجز", "Booking Capacity"],
     [
       "السعة اليومية وحدود حجز بوابة ولي الأمر",
       "Daily capacity and guardian portal booking limits",
@@ -201,7 +202,7 @@ export const administrationApplications: AdministrationApplication[] = [
     [
       section(
         "daily",
-        ["السعة اليومية", "Daily capacity"],
+        ["السعة اليومية", "Daily Capacity"],
         [
           "حدود الحجز حسب اليوم ونوع الزيارة",
           "Booking limits by day and visit type",
@@ -211,7 +212,7 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
       section(
         "portal",
-        ["حجز بوابة ولي الأمر", "Guardian portal booking"],
+        ["حجز بوابة ولي الأمر", "Guardian Portal Booking"],
         [
           "الحدود اليومية والإجمالية للحجز الإلكتروني",
           "Daily and total online booking limits",
@@ -228,7 +229,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "registration-policy",
     "clinic",
-    ["قواعد تسجيل وحجز الزيارات", "Registration & booking rules"],
+    ["قواعد تسجيل وحجز الزيارات", "Registration & Booking Rules"],
     [
       "قواعد الحجز والتسجيل والتعارضات والتعديل والإلغاء",
       "Booking and registration rules, conflicts, edits and cancellation",
@@ -238,7 +239,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "registration-sources",
     "clinic",
-    ["مصادر التسجيل والحجز", "Registration & booking sources"],
+    ["مصادر التسجيل والحجز", "Registration & Booking Sources"],
     [
       "الخيارات والترتيب والمصادر الافتراضية",
       "Choices, order and default sources",
@@ -248,7 +249,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "payment-methods",
     "clinic",
-    ["طرق الدفع", "Payment methods"],
+    ["طرق الدفع", "Payment Methods"],
     [
       "الطرق الرئيسية والطرق الفرعية الاختيارية",
       "Main methods and optional submethods",
@@ -258,7 +259,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "roles",
     "team",
-    ["إدارة الأدوار", "Role management"],
+    ["إدارة الأدوار", "Role Management"],
     [
       "الأدوار وصلاحيات الحسابات المرتبطة بها",
       "Roles and shared account permissions",
@@ -269,7 +270,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "team",
     "team",
-    ["فريق العيادة", "Clinic team"],
+    ["فريق العيادة", "Clinic Team"],
     [
       "حسابات الأطباء والاستقبال والإدارة وصلاحياتها",
       "Doctor, reception and administrator accounts and access",
@@ -282,7 +283,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "security",
     "team",
-    ["أمان الجلسات والوصول", "Session & access security"],
+    ["أمان الجلسات والوصول", "Session & Access Security"],
     [
       "تشغيل بوابة ولي الأمر والجلسات والوصول الخارجي",
       "Guardian portal, sessions and remote access",
@@ -294,7 +295,7 @@ export const administrationApplications: AdministrationApplication[] = [
     "clinical",
     [
       "الشكوى والقياسات والعلامات الحيوية",
-      "Complaint, measurements & vital signs",
+      "Complaint, Measurements & Vital Signs",
     ],
     ["الحقول والوحدات", "Measurement fields and units"],
     HeartPulse,
@@ -311,7 +312,7 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
       section(
         "measurements",
-        ["القياسات والعلامات الحيوية", "Measurements & vital signs"],
+        ["القياسات والعلامات الحيوية", "Measurements & Vital Signs"],
         [
           "إدارة القياسات والوحدات والحقول المرتبطة",
           "Manage measurements, units and linked fields",
@@ -327,7 +328,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "growth-standards",
     "clinical",
-    ["مراجع ومعايير النمو", "Growth references & standards"],
+    ["مراجع ومعايير النمو", "Growth References & Standards"],
     [
       "المراجع الرسمية والخاصة وجداول النمو",
       "Official and custom references and growth tables",
@@ -337,21 +338,31 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "medications",
     "clinical",
-    ["دليل الأدوية", "Medication catalog"],
-    ["القائمة السريرية المحلية", "Clinic medication catalog"],
+    ["دليل الأدوية", "Medicine Catalog"],
+    ["القائمة السريرية المحلية", "Clinic medicine catalog"],
     Pill,
   ),
   app(
     "examination",
     "clinical",
-    ["الفحص الطبى", "Medical examination"],
+    ["الفحص الطبى", "Medical Examination"],
     ["البنود وأنواع الإدخال والاختيارات", "Fields, input types and choices"],
     Stethoscope,
   ),
   app(
+    "clinical-tabs",
+    "clinical",
+    ["عناصر الكشف على المرضى", "Patient Examination Items"],
+    [
+      "إظهار وإخفاء وترتيب وتسمية تابات الكشف وإضافة تابات جديدة",
+      "Show, hide, order and rename examination tabs, and add new ones",
+    ],
+    LayoutPanelTop,
+  ),
+  app(
     "medical-history",
     "clinical",
-    ["التاريخ المرضى", "Medical history"],
+    ["التاريخ المرضى", "Medical History"],
     [
       "بنود التاريخ العام والعائلي والجراحي",
       "General, family and surgical history fields",
@@ -361,7 +372,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "vaccinations",
     "clinical",
-    ["جدول التطعيمات", "Vaccination schedule"],
+    ["جدول التطعيمات", "Vaccination Schedule"],
     [
       "أسماء التطعيمات والجرعات والأعمار المستهدفة",
       "Vaccine names, doses and target ages",
@@ -369,19 +380,19 @@ export const administrationApplications: AdministrationApplication[] = [
     Syringe,
     undefined,
     [],
-    ["جدول التطعيمات", "Vaccination schedule"],
+    ["جدول التطعيمات", "Vaccination Schedule"],
   ),
   app(
     "diagnoses",
     "clinical",
-    ["دليل التشخيصات", "Diagnosis catalog"],
+    ["دليل التشخيصات", "Diagnosis Catalog"],
     ["أسماء ورموز التشخيصات", "Diagnosis names and codes"],
     FileText,
   ),
   app(
     "investigations",
     "clinical",
-    ["الفحوصات", "Investigation catalog"],
+    ["الفحوصات", "Investigation Catalog"],
     ["دليل أسماء الفحوص", "Investigation names"],
     FlaskConical,
   ),
@@ -398,19 +409,19 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "policies",
     "workflow",
-    ["سياسات العيادة", "Clinic policies"],
+    ["سياسات العيادة", "Clinic Policies"],
     ["الخصوصية والشروط والاسترداد", "Privacy, terms and refund policies"],
     FileText,
     undefined,
     [
       section(
         "versions",
-        ["السياسات المنشورة", "Policy versions"],
+        ["السياسات المنشورة", "Policy Versions"],
         ["راجع السياسات وإصداراتها.", "Review policies and their versions."],
       ),
       section(
         "new",
-        ["إصدار سياسة جديد", "New policy version"],
+        ["إصدار سياسة جديد", "New Policy Version"],
         [
           "جهّز إصدارًا جديدًا واعتمده للنشر.",
           "Prepare and publish a new policy version.",
@@ -422,7 +433,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "collections",
     "reports",
-    ["التحصيل والزيارات", "Collections and visits"],
+    ["التحصيل والزيارات", "Collections and Visits"],
     [
       "ملخص الزيارات والمدفوعات والاستردادات",
       "Visits, payments and refunds at a glance",
@@ -433,15 +444,15 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "report-visits",
     "reports",
-    ["تقارير الزيارات والحضور", "Visits & attendance reports"],
-    ["الزيارات وعدم الحضور", "Visits and no shows"],
+    ["تقارير الزيارات والحضور", "Visits & Attendance Reports"],
+    ["الزيارات وعدم الحضور", "Visits and no-shows"],
     FileBarChart,
     ["reports.read"],
   ),
   app(
     "report-queue",
     "reports",
-    ["الانتظار واستخدام الغرفة", "Queue & room reports"],
+    ["الانتظار واستخدام الغرفة", "Queue & Room Reports"],
     ["الانتظار والإشغال", "Waiting and room occupancy"],
     Clock,
     ["reports.read"],
@@ -449,7 +460,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "report-clinical",
     "reports",
-    ["التقارير السريرية", "Clinical reports"],
+    ["التقارير السريرية", "Clinical Reports"],
     ["الأطباء والتشخيصات والتطعيمات", "Clinicians, diagnoses and vaccinations"],
     Stethoscope,
     ["reports.read"],
@@ -457,7 +468,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "print-templates",
     "clinical",
-    ["قوالب الطباعة", "Print templates"],
+    ["قوالب الطباعة", "Print Templates"],
     ["التصميم والمعاينة والاعتماد", "Design, preview and publish"],
     Printer,
     ["printing.manage"],
@@ -465,7 +476,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "backups-local",
     "system",
-    ["النسخ الاحتياطي المحلي", "Local backups"],
+    ["النسخ الاحتياطي المحلي", "Local Backups"],
     ["سجل النسخ وإنشاء نسخة", "Backup history and snapshots"],
     DatabaseBackup,
     ["backup.manage"],
@@ -473,7 +484,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "backups-cloud",
     "system",
-    ["النسخ الاحتياطي السحابي", "Cloud backups"],
+    ["النسخ الاحتياطي السحابي", "Cloud Backups"],
     ["التهيئة والرفع المشفر", "Configuration and encrypted upload"],
     UploadCloud,
     ["backup.manage"],
@@ -481,7 +492,7 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "recovery-package",
     "system",
-    ["حزمة الاسترداد", "Recovery package"],
+    ["حزمة الاسترداد", "Recovery Package"],
     ["تجهيز وتنزيل الحزمة", "Prepare and download recovery material"],
     Archive,
     ["backup.manage"],
@@ -489,15 +500,15 @@ export const administrationApplications: AdministrationApplication[] = [
   app(
     "backup-export",
     "system",
-    ["تصدير النسخ المشفرة", "Encrypted backup export"],
-    ["تنزيل النسخ الفعلية", "Download actual encrypted backups"],
+    ["تصدير النسخ المشفرة", "Encrypted Backup Export"],
+    ["تنزيل النسخ الفعلية", "Download encrypted backup files"],
     Download,
     ["backup.manage"],
   ),
   app(
     "system-health",
     "system",
-    ["حالة النظام والتخزين", "System & storage health"],
+    ["حالة النظام والتخزين", "System & Storage Health"],
     ["متابعة صحة النظام", "Monitor system health"],
     Database,
   ),

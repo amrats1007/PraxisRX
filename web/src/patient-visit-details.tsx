@@ -87,16 +87,16 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
   const timeLabel = directRegistration
     ? lang === "ar"
       ? "وقت التسجيل"
-      : "Registration time"
+      : "Registration Time"
     : lang === "ar"
       ? "وقت الحضور"
-      : "Arrival time";
+      : "Arrival Time";
   const visitDate = fileDate(visitDateValue(visit), lang);
   const stage =
     visit.status === "post_consultation"
       ? lang === "ar"
         ? "تم الكشف"
-        : "Examined"
+        : "Consulted"
       : visit.status === "cancelled" && lang === "ar"
         ? "ملغى"
         : receptionLabel(visit.status, lang);
@@ -106,48 +106,88 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     hasVisitDetail(value) ? (
       <time dateTime={value!}>{date(value, lang)}</time>
     ) : null;
-  const fields: VisitDetail[] = [
+  // Every visit is given a queue position when it is registered.
+  const position = [visit.queueOrder, visit.bookingOrder].find(
+    (value) => Number.isInteger(value) && value > 0,
+  );
+  // Rows read in the order the visit happened: what it is, where it stands
+  // and how it was registered; then its times from booking to the end of the
+  // consultation; then the registration notes and the intake complaint, which
+  // the measurements below complete. Each inner list is one row.
+  const summary: VisitDetail[][] = [
     [
-      lang === "ar" ? "نوع الزيارة" : "Visit type",
-      (clinic.visitTypes || []).find(
-        (type: Row) => type.id === visit.visitType,
-      )?.[lang === "ar" ? "nameAr" : "nameEn"] ||
-        visit.visitType ||
-        "—",
+      [
+        lang === "ar" ? "نوع الزيارة" : "Visit Type",
+        (clinic.visitTypes || []).find(
+          (type: Row) => type.id === visit.visitType,
+        )?.[lang === "ar" ? "nameAr" : "nameEn"] ||
+          visit.visitType ||
+          "—",
+      ],
+      [
+        lang === "ar" ? "أولوية الزيارة" : "Visit Priority",
+        receptionLabel(visit.priority, lang),
+      ],
     ],
     [
-      lang === "ar" ? "حالة الزيارة" : "Visit status",
-      visit.lifecycle === "closed"
-        ? lang === "ar"
-          ? "مغلقة"
-          : "Closed"
-        : `${lang === "ar" ? "مفتوحة" : "Open"} (${stage})`,
+      [
+        lang === "ar" ? "حالة الزيارة" : "Visit Status",
+        visit.lifecycle === "closed"
+          ? lang === "ar"
+            ? "مغلقة"
+            : "Closed"
+          : `${lang === "ar" ? "مفتوحة" : "Open"} (${stage})`,
+      ],
+      [
+        lang === "ar" ? "الدور" : "Position",
+        position === undefined ? null : (
+          <bdi dir="ltr" data-queue-order={position}>
+            {position}
+          </bdi>
+        ),
+      ],
     ],
     [
-      lang === "ar" ? "أولوية الزيارة" : "Visit priority",
-      receptionLabel(visit.priority, lang),
-    ],
-    [
-      lang === "ar" ? "المصدر" : "Source",
-      hasVisitDetail(visit.source) ? (
-        <RegistrationSourceName value={visit.source} />
-      ) : null,
+      [
+        lang === "ar" ? "المصدر" : "Source",
+        hasVisitDetail(visit.source) ? (
+          <RegistrationSourceName value={visit.source} />
+        ) : null,
+      ],
+      [
+        lang === "ar" ? "طريقة الدفع" : "Payment Method",
+        visit.paymentMode ? visitPaymentLabel(visit, lang) : null,
+      ],
     ],
   ];
-  if (visit.registrationOrigin === "booking")
-    fields.push([
-      lang === "ar" ? "وقت الحجز" : "Booking time",
-      timestamp(visit.bookingCreatedAt),
-    ]);
-  fields.push([timeLabel, timestamp(visitAt)]);
-  const roomFields: VisitDetail[] = (visit.roomSessions || []).flatMap(
+  const visitTime: VisitDetail = [timeLabel, timestamp(visitAt)];
+  const waiting: VisitDetail = [
+    lang === "ar" ? "وقت الانتظار" : "Waiting Time",
+    waitingDuration === "—" ? null : <bdi dir="ltr">{waitingDuration}</bdi>,
+  ];
+  // A booking pairs its booking and arrival times; a direct registration
+  // pairs its registration time with the wait before the room.
+  const timing: VisitDetail[][] =
+    visit.registrationOrigin === "booking"
+      ? [
+          [
+            [
+              lang === "ar" ? "وقت الحجز" : "Booking Time",
+              timestamp(visit.bookingCreatedAt),
+            ],
+            visitTime,
+          ],
+          [waiting],
+        ]
+      : [[visitTime, waiting]];
+  const roomFields: VisitDetail[][] = (visit.roomSessions || []).map(
     (session: Row): VisitDetail[] => [
       [
-        lang === "ar" ? "دخول الغرفة" : "Room entry",
+        lang === "ar" ? "دخول الغرفة" : "Room Entry",
         timestamp(session.enteredAt),
       ],
       [
-        lang === "ar" ? "الخروج من الغرفة" : "Room exit",
+        lang === "ar" ? "الخروج من الغرفة" : "Room Exit",
         timestamp(roomSessionExit(visit, session)),
       ],
     ],
@@ -216,7 +256,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
   return (
     <table
       className="patient-visit-details"
-      aria-label={`${lang === "ar" ? "بيانات الزيارة" : "Visit details"} · ${visitDate}`}
+      aria-label={`${lang === "ar" ? "بيانات الزيارة" : "Visit Details"} · ${visitDate}`}
     >
       <colgroup>
         <col className="visit-detail-label" />
@@ -227,29 +267,20 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
       <VisitDetailBody
         singleColumnBelow={singleColumnBelow}
         prefix={`${tableId}-${visit.id}-details`}
+        rowPerGroup
         groups={[
-          fields,
-          roomFields,
+          ...summary,
+          ...timing,
+          ...roomFields,
           [
             [
-              lang === "ar" ? "وقت الانتظار" : "Waiting time",
-              waitingDuration === "—" ? null : (
-                <bdi dir="ltr">{waitingDuration}</bdi>
-              ),
-            ],
-            [
-              lang === "ar" ? "وقت الكشف" : "Examination time",
+              lang === "ar" ? "وقت الكشف" : "Examination Time",
               duration === "—" ? null : <bdi dir="ltr">{duration}</bdi>,
             ],
           ],
           [
             [
-              lang === "ar" ? "طريقة الدفع" : "Payment method",
-              visit.paymentMode ? visitPaymentLabel(visit, lang) : "—",
-            ],
-            [lang === "ar" ? "الشكوى" : "Complaint", visit.chiefComplaint],
-            [
-              lang === "ar" ? "ملاحظات الزيارة" : "Visit notes",
+              lang === "ar" ? "ملاحظات الزيارة" : "Visit Notes",
               hasVisitDetail(visit.notes) ? (
                 <span className="patient-directory-visit-notes">
                   {visit.notes}
@@ -257,13 +288,14 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
               ) : null,
             ],
             [
-              lang === "ar" ? "ملاحظة للطبيب" : "Note for the doctor",
+              lang === "ar" ? "ملاحظة للطبيب" : "Note to Doctor",
               hasVisitDetail(visit.doctorNote) ? (
                 <span className="patient-directory-visit-notes">
                   {visit.doctorNote}
                 </span>
               ) : null,
             ],
+            [lang === "ar" ? "الشكوى" : "Complaint", visit.chiefComplaint],
           ],
         ]}
       />
@@ -274,7 +306,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
           heading={
             lang === "ar"
               ? "القياسات والعلامات الحيوية"
-              : "Measurements and vital signs"
+              : "Measurements and Vital Signs"
           }
           groups={[measurements]}
         />

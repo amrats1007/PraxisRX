@@ -32,13 +32,13 @@ test("clinical navigation shows its heading and tabs while the initial clinical 
   try {
     await page
       .locator(".home-app-cards")
-      .getByRole("button", { name: "Clinical workspace", exact: true })
+      .getByRole("button", { name: "Clinical Workspace", exact: true })
       .click();
     await expect.poll(() => requested).toBe(true);
     await expect(page.locator(".clinical-workspace")).toBeVisible();
     await expect(page.locator(".clinical-page-heading")).toBeVisible();
     await expect(
-      page.getByRole("navigation", { name: "Patient care sections" }),
+      page.getByRole("navigation", { name: "Patient Care Sections" }),
     ).toBeVisible();
   } finally {
     release();
@@ -51,7 +51,7 @@ test("clinical navigation shows its heading and tabs while the initial clinical 
   expect(f.mutations).toHaveLength(0);
 });
 
-for (const label of ["Patients", "Follow-up booking requests"]) {
+for (const label of ["Patients", "Follow-Up Booking Requests"]) {
   test(`reception ${label} keeps its page heading stable from its first visible frame`, async ({
     page,
   }, info) => {

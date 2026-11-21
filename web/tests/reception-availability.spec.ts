@@ -71,7 +71,7 @@ for (const [lang, width] of [
       path: "/staff/dashboard",
     });
     const nav = page.getByRole("navigation", {
-      name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception applications",
+      name: lang === "ar" ? "تطبيقات الاستقبال" : "Reception Applications",
     });
     await expect(nav.getByRole("button")).toHaveCount(5);
     for (const name of lang === "ar"

@@ -42,7 +42,7 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
     clinicName,
   } = data;
   const text = (arabic: string, english: string) => (ar ? arabic : english);
-  const title = text("جدول التطعيمات", "Vaccination schedule");
+  const title = text("جدول التطعيمات", "Vaccination Schedule");
   const heads = ar
     ? [
         "التطعيم",
@@ -55,12 +55,12 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
       ]
     : [
         "Vaccine",
-        "Dose / stage",
-        "Dose notes",
-        "Target age",
-        "Target date",
-        "Inside/outside clinic",
-        "Administration details",
+        "Dose / Stage",
+        "Dose Notes",
+        "Target Age",
+        "Target Date",
+        "Inside/Outside Clinic",
+        "Administration Details",
       ];
   const rows = entries
     .map((entry) => {
@@ -81,7 +81,7 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
       const administration = entry.record
         ? [
             location === "outside"
-              ? text("تم أخذ التطعيم خارج العيادة", "Taken outside the clinic")
+              ? text("تم أخذ التطعيم خارج العيادة", "Taken Outside the Clinic")
               : "",
             location === "outside"
               ? ""
@@ -118,9 +118,9 @@ export function printVaccinationSchedule(data: VaccinationPrintData): boolean {
     td.target-date{white-space:nowrap;font-size:12px}footer{margin-top:14px;color:#50697a;font-size:12px}@media print{body{padding:0}}
   </style></head><body><main class="paper"><header><div class="clinic">${escape(clinicName || "PraxisRX")}</div><h1>${escape(title)}</h1><div class="patient">
     <p><strong>${text("المريض", "Patient")}:</strong> ${escape(patientName)}</p>
-    ${patientNumber ? `<p><strong>${text("رقم الملف", "Record number")}:</strong> <bdi>${escape(patientNumber)}</bdi></p>` : ""}
-    <p><strong>${text("تاريخ الميلاد", "Birth date")}:</strong> <bdi dir="ltr">${escape(fileDate(birthDate, ar ? "ar" : "en"))}</bdi></p>
-  </div></header>${ageUnavailable ? `<p class="notice">${text("تعذّر تحديد مواعيد التطعيمات؛ راجع تاريخ ميلاد المريض.", "Vaccination dates could not be determined; review the patient's birth date.")}</p>` : ""}
+    ${patientNumber ? `<p><strong>${text("رقم الملف", "File Number")}:</strong> <bdi>${escape(patientNumber)}</bdi></p>` : ""}
+    <p><strong>${text("تاريخ الميلاد", "Date of Birth")}:</strong> <bdi dir="ltr">${escape(fileDate(birthDate, ar ? "ar" : "en"))}</bdi></p>
+  </div></header>${ageUnavailable ? `<p class="notice">${text("تعذّر تحديد مواعيد التطعيمات؛ راجع تاريخ ميلاد المريض.", "Vaccination dates could not be determined; review the patient's date of birth.")}</p>` : ""}
   <table><colgroup><col style="width:16%"><col style="width:10%"><col style="width:18%"><col style="width:10%"><col style="width:14%"><col style="width:12%"><col style="width:20%"></colgroup><thead><tr>${heads.map((head) => `<th scope="col">${escape(head)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
   <footer>${text("تاريخ الطباعة", "Printed on")}: <bdi dir="ltr">${escape(fileDate(today, ar ? "ar" : "en"))}</bdi></footer></main></body></html>`;
   try {

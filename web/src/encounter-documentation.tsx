@@ -13,6 +13,7 @@ import { useDataLock, DataLockControl } from "./data-lock";
 import { FormActionControlsProvider } from "./form-action-controls";
 import { FormRecordStateProvider } from "./form-record-state";
 import "./examination-settings.css";
+import "./medical-examination.css";
 import Modal from "./modal";
 import { ActionButton } from "./action-button";
 import { notifyOperationError } from "./operation-errors";
@@ -75,7 +76,7 @@ export function EncounterDocumentation({
         : "Diagnosis"
       : ar
         ? "الفحص الطبى"
-        : "Medical examination";
+        : "Medical Examination";
   const lock = useDataLock(
     current
       ? {
@@ -86,10 +87,11 @@ export function EncounterDocumentation({
       : null,
   );
   const Icon = kind === "diagnosis" ? ClipboardList : Stethoscope;
+  const currentExamination = kind === "medical_examination" && sectionHeading;
   const key = `${patientId}|${visitId || "history"}|${kind}|${source?.id || "encounter"}`;
   return (
     <Card
-      className="encounter-card"
+      className={`encounter-card${currentExamination ? " medical-examination-card" : ""}`}
       title={
         showTitle &&
         !sectionHeading && (
@@ -133,6 +135,7 @@ export function EncounterDocumentation({
                   current={current}
                   draftKey={key}
                   onSaved={setSaved}
+                  showRequiredProgress={currentExamination}
                 />
               ) : (current ? mayWrite : mayCreate) ? (
                 <EncounterEditor
@@ -370,7 +373,7 @@ function EncounterEditor({
                 </label>
                 <label className="field">
                   <span>
-                    {ar ? "نتيجة الفحص" : "Examination finding"}
+                    {ar ? "نتيجة الفحص" : "Examination Finding"}
                     <RequiredMark />
                   </span>
                   <textarea
@@ -379,7 +382,7 @@ function EncounterEditor({
                       "textarea",
                     )}
                     name={`finding-${index}`}
-                    aria-label={ar ? "نتيجة الفحص" : "Examination finding"}
+                    aria-label={ar ? "نتيجة الفحص" : "Examination Finding"}
                     value={finding.finding || ""}
                     required
                     rows={3}
@@ -396,7 +399,7 @@ function EncounterEditor({
                   data-action="delete"
                   type="button"
                   className="encounter-remove"
-                  aria-label={`${ar ? "حذف البند" : "Remove item"} ${index + 1}`}
+                  aria-label={`${ar ? "حذف البند" : "Remove Item"} ${index + 1}`}
                   onClick={() =>
                     updateFindings(
                       findingsRef.current.filter((_, i) => i !== index),
@@ -417,14 +420,14 @@ function EncounterEditor({
               }
             >
               <CirclePlus size={17} />
-              {ar ? "إضافة بند" : "Add item"}
+              {ar ? "إضافة بند" : "Add Item"}
             </button>
           </div>
         ) : (
           <>
             <Field
               name="diagnosisType"
-              label={ar ? "نوع التشخيص" : "Diagnosis type"}
+              label={ar ? "نوع التشخيص" : "Diagnosis Type"}
               defaultValue={fields.diagnosisType}
               required
               options={[
@@ -434,7 +437,7 @@ function EncounterEditor({
             />
             <Field
               name="diagnosisId"
-              label={ar ? "التشخيص" : "Configured diagnosis"}
+              label={ar ? "التشخيص" : "Configured Diagnosis"}
               defaultValue={fields.diagnosisId}
               hidePlaceholderOption
               required
@@ -461,7 +464,7 @@ function EncounterEditor({
                   onClick={() => setAddingDiagnosis(true)}
                 >
                   <CirclePlus size={17} aria-hidden="true" />
-                  {ar ? "إضافة تشخيص جديد للدليل" : "Add new diagnosis"}
+                  {ar ? "إضافة تشخيص جديد للدليل" : "Add New Diagnosis"}
                 </button>
               </div>
             )}
@@ -472,7 +475,7 @@ function EncounterEditor({
             )}
             <Field
               name="description"
-              label={ar ? "الوصف التفصيلي" : "Detailed description"}
+              label={ar ? "الوصف التفصيلي" : "Detailed Description"}
               type="textarea"
               defaultValue={fields.description}
             />
@@ -524,11 +527,11 @@ function AddDiagnosisDialog({
   const [parentId, setParentId] = useState("");
   const [busy, setBusy] = useState(false);
   const commandKey = useRef(crypto.randomUUID());
-  const nameLabel = ar ? "اسم التشخيص" : "Diagnosis name";
-  const parentLabel = ar ? "يندرج تحت التشخيص" : "Parent diagnosis";
+  const nameLabel = ar ? "اسم التشخيص" : "Diagnosis Name";
+  const parentLabel = ar ? "يندرج تحت التشخيص" : "Parent Diagnosis";
   return (
     <Modal
-      title={ar ? "إضافة تشخيص جديد" : "Add new diagnosis"}
+      title={ar ? "إضافة تشخيص جديد" : "Add New Diagnosis"}
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={() => !busy && onClose()}
     >
@@ -585,7 +588,7 @@ function AddDiagnosisDialog({
             <option value="">
               {ar
                 ? "تشخيص رئيسى (المستوى الأول)"
-                : "Main diagnosis (top level)"}
+                : "Main Diagnosis (Top Level)"}
             </option>
             {parents.map((entry) => (
               <option key={entry.item.id} value={entry.item.id}>
@@ -606,7 +609,7 @@ function AddDiagnosisDialog({
             busy={busy}
             disabled={busy || !online || !name.trim()}
           >
-            {ar ? "إضافة واختيار" : "Add and select"}
+            {ar ? "إضافة واختيار" : "Add and Select"}
           </ActionButton>
           <ActionButton
             action="cancel"

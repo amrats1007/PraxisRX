@@ -35,7 +35,7 @@ func DefaultPaymentMethods() PaymentMethods {
 		{ID: "cash", NameAr: "كاش", NameEn: "Cash", Enabled: true, Children: []PaymentSubmethod{}},
 		{ID: "transfer", NameAr: "تحويل", NameEn: "Transfer", Enabled: true, Children: []PaymentSubmethod{
 			{ID: "instapay", NameAr: "انستاباى", NameEn: "InstaPay", Enabled: true},
-			{ID: "wallet", NameAr: "محفظة الكترونية", NameEn: "Electronic wallet", Enabled: true},
+			{ID: "wallet", NameAr: "محفظة الكترونية", NameEn: "Electronic Wallet", Enabled: true},
 		}},
 	}}
 }

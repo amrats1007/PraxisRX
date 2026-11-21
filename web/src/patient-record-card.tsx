@@ -1,3 +1,4 @@
+import { isCustomClinicalTabKind } from "./clinical-tabs-model";
 import { parse, download, type Row } from "./api";
 import { emptyValueProps } from "./empty-value";
 import { resultText } from "./result-content";
@@ -33,7 +34,11 @@ export function PatientRecordBody({
   ensureFields?: readonly string[];
 }) {
   const { t, lang } = useApp();
-  if (record.kind === "diagnosis" || record.kind === "medical_examination")
+  if (
+    record.kind === "diagnosis" ||
+    record.kind === "medical_examination" ||
+    isCustomClinicalTabKind(record.kind)
+  )
     return <EncounterRecordBody record={record} />;
   const parsed = parse(record.body) || {},
     body = { ...parsed },
@@ -78,7 +83,7 @@ export function PatientRecordBody({
         <Rows
           emptyContext="patientPrescriptionMedicines"
           scrollLabel={
-            lang === "ar" ? "أدوية الروشتة" : "Prescription medicines"
+            lang === "ar" ? "أدوية الروشتة" : "Prescription Medicines"
           }
           rows={body.medicines || []}
           columns={[
@@ -174,7 +179,7 @@ export function PatientRecordBody({
                       key === "medicines" && k === "amount"
                         ? lang === "ar"
                           ? "مقدار الجرعة"
-                          : "Dose amount"
+                          : "Dose Amount"
                         : t(k),
                   }))}
                 />
@@ -303,7 +308,7 @@ export function PatientRecordCard({
                   ).catch((e) => notify(e.message, true))
                 }
               >
-                {ar ? "تنزيل نسخة PDF صادرة" : "Download issued PDF"} ·{" "}
+                {ar ? "تنزيل نسخة PDF صادرة" : "Download Issued PDF"} ·{" "}
                 {date(item.createdAt, lang)}
               </button>
             ))}
@@ -349,10 +354,10 @@ export function PatientExternalResult({
               <p>
                 {(
                   {
-                    captured: ar ? "نتيجة محفوظة" : "Saved result",
+                    captured: ar ? "نتيجة محفوظة" : "Saved Result",
                     superseded: ar
                       ? "نتيجة سابقة لها تصحيح"
-                      : "Earlier corrected result",
+                      : "Earlier Corrected Result",
                   } as Record<string, string>
                 )[x.status] || x.status}{" "}
                 · {x.testDate || "—"} · {x.provider || x.source}
@@ -372,7 +377,7 @@ export function PatientExternalResult({
                     ).catch((e) => notify(e.message, true))
                   }
                 >
-                  {ar ? "تنزيل الفحص المرفوع" : "Download uploaded result"}
+                  {ar ? "تنزيل الفحص المرفوع" : "Download Uploaded Result"}
                 </button>
               ))}
             </div>

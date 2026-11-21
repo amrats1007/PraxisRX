@@ -13,6 +13,7 @@ import type { PrescriptionTestPrintOverrides } from "./prescription-print-option
 import "./prescription.css";
 import { withDataLoading } from "./data-loading";
 import { useDataLock, DataLockControl } from "./data-lock";
+import { ActionButton } from "./action-button";
 
 export function PrescriptionComposer({
   patientId,
@@ -32,6 +33,9 @@ export function PrescriptionComposer({
       : null,
   );
   const [saved, setSaved] = useState<Row | null>(null);
+  // "Save and print" names the exact saved version to print once the
+  // re-mounted editor has its preview ready.
+  const [printRequest, setPrintRequest] = useState("");
   const listed = source || records.data?.find((r) => r.status !== "superseded");
   const current = !saved
     ? listed
@@ -56,7 +60,14 @@ export function PrescriptionComposer({
           patientId={patientId}
           visitId={visitId}
           current={current}
-          onSaved={setSaved}
+          onSaved={(record, print) => {
+            setSaved(record);
+            setPrintRequest(print ? `${record.id}:${record.version}` : "");
+          }}
+          printRequested={
+            !!current && printRequest === `${current.id}:${current.version}`
+          }
+          onPrintRequestHandled={() => setPrintRequest("")}
         />
       </State>
     </Card>
@@ -67,11 +78,15 @@ function PrescriptionEditor({
   visitId,
   current,
   onSaved,
+  printRequested = false,
+  onPrintRequestHandled,
 }: {
   patientId: string;
   visitId?: string;
   current?: Row;
-  onSaved: (r: Row) => void;
+  onSaved: (r: Row, print: boolean) => void;
+  printRequested?: boolean;
+  onPrintRequestHandled?: () => void;
 }) {
   const { actor, lang, online, drafts, changed, notify } = useApp(),
     ar = lang === "ar";
@@ -164,6 +179,19 @@ function PrescriptionEditor({
     [printURL, setPrintURL] = useState("");
   const [editing, setEditing] = useState<boolean>(!current || !!cached),
     printing = useRef(false);
+  const [formEditable, setFormEditable] = useState(false);
+  // Which button submitted the form: only "Save and print" prints afterwards.
+  const printAfterSave = useRef(false);
+  useEffect(() => {
+    const form = document.getElementById(formId);
+    if (!form) return;
+    const remember = (event: Event) => {
+      const submitter = (event as SubmitEvent).submitter;
+      printAfterSave.current = submitter?.dataset.printAfterSave === "true";
+    };
+    form.addEventListener("submit", remember, true);
+    return () => form.removeEventListener("submit", remember, true);
+  }, [formId]);
   useEffect(
     () => () => {
       if (printURL) URL.revokeObjectURL(printURL);
@@ -269,6 +297,26 @@ function PrescriptionEditor({
       setBusy(false);
     }
   }
+  // Print the version "Save and print" just stored once its preview is ready.
+  // If it never becomes printable, stop waiting rather than print later.
+  useEffect(() => {
+    if (!printRequested) return;
+    if (canIssue) {
+      onPrintRequestHandled?.();
+      void issue();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      onPrintRequestHandled?.();
+      notify(
+        ar
+          ? "حُفظت الروشتة، لكن تعذر تجهيز الطباعة؛ راجع المعاينة ثم اضغط «طباعة»."
+          : "The prescription was saved, but printing could not be prepared; review the preview, then press Print.",
+        true,
+      );
+    }, 20000);
+    return () => window.clearTimeout(timer);
+  }, [printRequested, canIssue]);
   return (
     <div className="prescription-workspace">
       <div className="prescription-editor">
@@ -280,6 +328,7 @@ function PrescriptionEditor({
         <State resource={catalog}>{null}</State>
         <State resource={orders}>{null}</State>
         <CommandForm
+          errorMode="toast"
           submitDisabled={draftConflict}
           actionControls={current && <DataLockControl lock={lock} />}
           recordClosed={lock.state?.closed}
@@ -302,6 +351,7 @@ function PrescriptionEditor({
           }}
           formId={formId}
           actionsTarget={actionsTarget}
+          onEditingChange={setFormEditable}
           editFirst={!!current}
           editKey={`${key}:${current?.version}`}
           reset={false}
@@ -324,6 +374,8 @@ function PrescriptionEditor({
             retain(medicineRef.current, v);
           }}
           onSubmit={async (v) => {
+            const printAfter = printAfterSave.current;
+            printAfterSave.current = false;
             if (draftConflict)
               throw new Error(
                 ar
@@ -367,7 +419,7 @@ function PrescriptionEditor({
             );
             delete drafts.current[key];
             setEditing(false);
-            onSaved(result);
+            onSaved(result, printAfter);
             changed();
           }}
         >
@@ -382,22 +434,22 @@ function PrescriptionEditor({
                 <summary>
                   {ar
                     ? "مقارنة الروشتة والمسودة"
-                    : "Compare prescription and draft"}
+                    : "Compare Prescription and Draft"}
                 </summary>
                 <div
                   className="draft-comparison-scroll"
                   tabIndex={0}
                   role="region"
-                  aria-label={ar ? "فروق الروشتة" : "Prescription differences"}
+                  aria-label={ar ? "فروق الروشتة" : "Prescription Differences"}
                 >
                   <table>
                     <thead>
                       <tr>
                         <th>{ar ? "البند" : "Field"}</th>
                         <th>
-                          {ar ? "الروشتة الحالية" : "Current prescription"}
+                          {ar ? "الروشتة الحالية" : "Current Prescription"}
                         </th>
-                        <th>{ar ? "مسودتك" : "Your draft"}</th>
+                        <th>{ar ? "مسودتك" : "Your Draft"}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -417,7 +469,7 @@ function PrescriptionEditor({
                       </tr>
                       <tr>
                         <th scope="row">
-                          {ar ? "الفحوص المختارة" : "Selected tests"}
+                          {ar ? "الفحوص المختارة" : "Selected Tests"}
                         </th>
                         <td dir="auto">
                           {visitTests
@@ -427,7 +479,7 @@ function PrescriptionEditor({
                               ),
                             )
                             .map((test) => test.name)
-                            .join("، ") || "—"}
+                            .join(ar ? "، " : ", ") || "—"}
                         </td>
                         <td dir="auto">
                           {visitTests
@@ -435,7 +487,7 @@ function PrescriptionEditor({
                               (selectedTestOrderIds || []).includes(test.id),
                             )
                             .map((test) => test.name)
-                            .join("، ") || "—"}
+                            .join(ar ? "، " : ", ") || "—"}
                         </td>
                       </tr>
                     </tbody>
@@ -486,7 +538,7 @@ function PrescriptionEditor({
             label={
               ar
                 ? "تعليمات إضافية للروشتة"
-                : "Additional prescription instructions"
+                : "Additional Prescription Instructions"
             }
             type="textarea"
             defaultValue={instructions}
@@ -497,6 +549,23 @@ function PrescriptionEditor({
           />
         </CommandForm>
         <div className="prescription-actions">
+          {mayPrint && formEditable && (
+            <ActionButton
+              action="print"
+              primary
+              type="submit"
+              form={formId}
+              data-print-after-save="true"
+              disabled={
+                !template ||
+                draftConflict ||
+                !mayRead ||
+                !applicationWritable("documents")
+              }
+            >
+              {ar ? "حفظ وطباعة" : "Save and Print"}
+            </ActionButton>
+          )}
           <div ref={setActionsTarget} className="prescription-save-actions" />
           {mayPrint && (
             <>
@@ -519,12 +588,17 @@ function PrescriptionEditor({
                     ).catch((e) => notify(e.message, true))
                   }
                 >
-                  {ar ? "تنزيل نسخة الطباعة" : "Download print copy"}
+                  {ar ? "تنزيل نسخة الطباعة" : "Download Print Copy"}
                 </button>
               )}
               {printURL && (
-                <a href={printURL} target="_blank" rel="noopener">
-                  {ar ? "فتح ملف الطباعة" : "Open print output"}
+                <a
+                  className="button"
+                  href={printURL}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {ar ? "فتح ملف الطباعة" : "Open Print Output"}
                 </a>
               )}
             </>
@@ -543,7 +617,7 @@ function PrescriptionEditor({
                 aria-label={
                   ar
                     ? "قالب ورق الروشتة الجاهز"
-                    : "Published preprinted prescription layout"
+                    : "Published Preprinted Prescription Template"
                 }
                 value={templateId}
                 disabled={busy || !online}
@@ -601,7 +675,7 @@ function PrescriptionEditor({
             />
             {printURL && (
               <iframe
-                title={ar ? "ملف طباعة الروشتة" : "Prescription print output"}
+                title={ar ? "ملف طباعة الروشتة" : "Prescription Print Output"}
                 className="prescription-print-frame"
                 src={printURL}
                 onLoad={(e) => {

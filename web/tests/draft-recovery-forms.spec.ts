@@ -136,7 +136,7 @@ test("clearing a booked arrival note is retained as a real draft", async ({
   page,
 }) => {
   await openForm(page, "arrival");
-  await page.getByLabel("Note to doctor", { exact: true }).fill("");
+  await page.getByLabel("Note to Doctor", { exact: true }).fill("");
   await expect
     .poll(() =>
       page.evaluate(

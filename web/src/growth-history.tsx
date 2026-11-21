@@ -39,10 +39,10 @@ export function GrowthHistory({
   return (
     <section
       className="growth-history"
-      aria-label={ar ? "سجل قياسات النمو" : "Growth measurement history"}
+      aria-label={ar ? "سجل قياسات النمو" : "Growth Measurement History"}
     >
       <div className="growth-history-heading">
-        <h3>{ar ? "سجل القياسات" : "Measurement history"}</h3>
+        <h3>{ar ? "سجل القياسات" : "Measurement History"}</h3>
         <span>
           {measurement[lang]} · {ar ? "عدد القياسات" : "Measurements"}:{" "}
           <bdi>{rows.length}</bdi>
@@ -63,16 +63,16 @@ export function GrowthHistory({
             ar ? "جدول القياسات، قابل للتمرير" : "Measurement table, scrollable"
           }
         >
-          <table aria-label={ar ? "القياسات المسجلة" : "Recorded measurements"}>
+          <table aria-label={ar ? "القياسات المسجلة" : "Recorded Measurements"}>
             <thead>
               <tr>
                 <th scope="col">{ar ? "تاريخ القياس" : "Measured at"}</th>
                 <th scope="col">
-                  {ar ? "العمر وقت القياس" : "Age at measurement"}
+                  {ar ? "العمر وقت القياس" : "Age at Measurement"}
                 </th>
                 <th scope="col">{ar ? "القيمة" : "Value"}</th>
                 <th scope="col">{ar ? "المئين" : "Percentile"}</th>
-                <th scope="col">{ar ? "الدرجة المعيارية" : "Z-score"}</th>
+                <th scope="col">{ar ? "الدرجة المعيارية" : "Z-Score"}</th>
                 {metric === "height" && (
                   <th scope="col">{ar ? "الوضعية" : "Posture"}</th>
                 )}
@@ -99,7 +99,7 @@ export function GrowthHistory({
                       </button>
                       {point.visitId === draftVisitId && (
                         <span className="growth-preview-label">
-                          {ar ? "معاينة غير محفوظة" : "Unsaved preview"}
+                          {ar ? "معاينة غير محفوظة" : "Unsaved Preview"}
                         </span>
                       )}
                     </td>
@@ -138,7 +138,7 @@ export function GrowthHistory({
                           </bdi>
                           {score.status === "available" && score.review && (
                             <small className="growth-score-reference">
-                              {ar ? "راجع القياس" : "Review measurement"}
+                              {ar ? "راجع القياس" : "Review Measurement"}
                             </small>
                           )}
                         </td>
@@ -149,14 +149,14 @@ export function GrowthHistory({
                         {point.posture === "recumbent"
                           ? ar
                             ? "مستلقي"
-                            : "Lying"
+                            : "Recumbent"
                           : point.posture === "standing"
                             ? ar
                               ? "واقف"
                               : "Standing"
                             : ar
                               ? "غير مسجلة"
-                              : "Not recorded"}
+                              : "Not Recorded"}
                       </td>
                     )}
                   </tr>

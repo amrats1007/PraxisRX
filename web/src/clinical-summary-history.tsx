@@ -60,7 +60,7 @@ export function ClinicalSummaryHistory({
           aria-description={resource.error}
           onClick={resource.reload}
         >
-          {ar ? "إعادة تحميل السجل" : "Retry history"}
+          {ar ? "إعادة تحميل السجل" : "Retry History"}
         </button>
       ) : (
         <button
@@ -90,7 +90,7 @@ export function ClinicalSummaryHistory({
         >
           <State
             resource={resource}
-            moreLabel={ar ? "تحميل سجلات أقدم" : "Load older records"}
+            moreLabel={ar ? "تحميل سجلات أقدم" : "Load Older Records"}
           >
             <div className="clinical-summary-history-list">
               {entries.map((entry) => (

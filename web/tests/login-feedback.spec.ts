@@ -206,14 +206,14 @@ for (const lang of ["ar", "en"] as const)
       if (portal === "staff") {
         await page
           .getByRole("button", {
-            name: lang === "ar" ? "الملف الشخصي" : "My profile",
+            name: lang === "ar" ? "الملف الشخصي" : "My Profile",
             exact: true,
           })
           .click();
         await page
           .getByRole("tab", {
             name:
-              lang === "ar" ? "الأمان وكلمة المرور" : "Security and password",
+              lang === "ar" ? "الأمان وكلمة المرور" : "Security and Password",
             exact: true,
           })
           .click();

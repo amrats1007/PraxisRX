@@ -120,10 +120,10 @@ for (const lang of ["ar", "en"] as const) {
     await fillInitialSetup(page);
     const section = page.locator("#setup-services");
     await expect(section).toContainText(
-      lang === "ar" ? "خدمات العيادة" : "Clinic services",
+      lang === "ar" ? "خدمات العيادة" : "Clinic Services",
     );
     const add = section.getByRole("button", {
-      name: lang === "ar" ? "إضافة خدمة" : "Add service",
+      name: lang === "ar" ? "إضافة خدمة" : "Add Service",
       exact: true,
     });
     await add.click();
@@ -176,7 +176,7 @@ for (const lang of ["ar", "en"] as const) {
       .fill(" Reception ");
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "إضافة وسيلة إتصال" : "Add contact method",
+        name: lang === "ar" ? "إضافة وسيلة إتصال" : "Add Contact Method",
         exact: true,
       })
       .click();
@@ -381,10 +381,10 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
   });
   await page.goto("/staff/admin/clinic?section=identity");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const arabicSlogan = page.getByLabel("Clinic slogan in Arabic", {
+  const arabicSlogan = page.getByLabel("Clinic Slogan in Arabic", {
     exact: true,
   });
-  const englishSlogan = page.getByLabel("Clinic slogan in English", {
+  const englishSlogan = page.getByLabel("Clinic Slogan in English", {
     exact: true,
   });
   await expect(arabicSlogan).toHaveValue("رعاية طفلك تبدأ هنا");
@@ -419,6 +419,40 @@ test("clinic slogans retain saved values on unrelated edits and can be edited or
   await expect(arabicSlogan).toHaveValue("");
   await expect(englishSlogan).toHaveValue("Growing together");
 });
+
+for (const width of [1440, 900, 390])
+  test(`setup logo preview keeps its place and size after choosing an image at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await initialSetupFixture(page);
+    const preview = page.locator(".logo-picker-preview");
+    await preview.scrollIntoViewIfNeeded();
+    const box = () =>
+      preview.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const picker = element.closest(".logo-picker")!.getBoundingClientRect();
+        // Relative to the picker so page scrolling cannot hide a shift.
+        return {
+          x: Math.round(rect.left - picker.left),
+          y: Math.round(rect.top - picker.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      });
+    const before = await box();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles("public/brand/praxisrx-symbol-light.png");
+    await expect(preview.locator("img")).toHaveAttribute("src", /^blob:/);
+    await expect(page.locator(".logo-file-name")).toBeVisible();
+    expect(await box()).toEqual(before);
+    await page
+      .getByRole("button", { name: "إلغاء اختيار الصورة", exact: true })
+      .click();
+    await expect(preview.locator("img")).toHaveCount(0);
+    expect(await box()).toEqual(before);
+  });
 
 test("setup previews the selected logo and uploads it only when saving the complete form", async ({
   page,
@@ -658,7 +692,7 @@ for (const lang of ["ar", "en"] as const) {
     await fillInitialSetup(page);
     const administrator = page.locator("#setup-admin");
     const administratorPhone = administrator.getByRole("textbox", {
-      name: lang === "ar" ? "رقم الهاتف" : "Phone number",
+      name: lang === "ar" ? "رقم الهاتف" : "Phone Number",
       exact: true,
     });
     const administratorEmail = administrator.getByRole("textbox", {
@@ -680,7 +714,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await email.fill("reception@example.test");
     const add = page.getByRole("button", {
-      name: lang === "ar" ? "إضافة بريد إلكتروني" : "Add email address",
+      name: lang === "ar" ? "إضافة بريد إلكتروني" : "Add Email Address",
       exact: true,
     });
     await add.click();
@@ -690,7 +724,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "حذف البريد الإلكتروني 3" : "Remove email address 3",
+          lang === "ar" ? "حذف البريد الإلكتروني 3" : "Remove Email Address 3",
         exact: true,
       })
       .click();

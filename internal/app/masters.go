@@ -51,29 +51,22 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 	// Allergy sources are free text; retain legacy settings only in storage.
 	m.Allergens = nil
 	m.Investigations = filter(m.Investigations)
-	fields := []config.ExaminationField{}
-	for _, field := range m.ExaminationFields {
-		if field.Enabled {
-			fields = append(fields, field)
-		}
-	}
-	m.ExaminationFields = fields
-	history := []config.ExaminationField{}
-	for _, field := range config.MedicalHistoryDefinitions(m.MedicalHistoryFields) {
-		if field.Enabled {
-			history = append(history, field)
-		}
-	}
-	m.MedicalHistoryFields = history
-	activeFields := func(definitions []config.ExaminationField) []config.ExaminationField {
-		out := []config.ExaminationField{}
-		for _, field := range definitions {
-			if field.Enabled {
-				out = append(out, field)
+	m.ExaminationFields = config.ActiveExaminationFields(m.ExaminationFields)
+	if m.ClinicalTabs != nil {
+		tabs := *m.ClinicalTabs
+		tabs.Tabs = make([]config.ClinicalTab, len(m.ClinicalTabs.Tabs))
+		for i, tab := range m.ClinicalTabs.Tabs {
+			active := config.ActiveExaminationFields(tab.Fields)
+			if tab.Custom && len(active) == 0 {
+				tab.Enabled = false
 			}
+			tab.Fields = active
+			tabs.Tabs[i] = tab
 		}
-		return out
+		m.ClinicalTabs = &tabs
 	}
+	m.MedicalHistoryFields = config.ActiveExaminationFields(config.MedicalHistoryDefinitions(m.MedicalHistoryFields))
+	activeFields := config.ActiveExaminationFields
 	m.VaccinationAdministrationFields = activeFields(config.VaccinationDefinitions("vaccination_administration", m.VaccinationFields("vaccination_administration")))
 	m.VaccinationHistoryFields = activeFields(config.VaccinationDefinitions("vaccination_history", m.VaccinationHistoryFields))
 	m.VaccinationRecommendationFields = activeFields(config.VaccinationDefinitions("vaccination_recommendation", m.VaccinationRecommendationFields))

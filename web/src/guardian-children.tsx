@@ -61,14 +61,14 @@ export function GuardianChildren(): ReactElement {
     ));
   return (
     <div className="guardian-children">
-      <Card title={ar ? "المرضى المرتبطون" : "Linked patients"}>
+      <Card title={ar ? "المرضى المرتبطون" : "Linked Patients"}>
         <State
           resource={{
             ...patients,
             hasMore:
               patients.hasMore && patients.data?.patientsHasMore !== false,
           }}
-          moreLabel={ar ? "تحميل مرضى إضافيين" : "Load more patients"}
+          moreLabel={ar ? "تحميل مرضى إضافيين" : "Load More Patients"}
         >
           {linked.length ? (
             <div className="guardian-child-grid">
@@ -82,7 +82,7 @@ export function GuardianChildren(): ReactElement {
                   </div>
                   <span className="guardian-child-verified">
                     <ShieldCheck size={16} aria-hidden="true" />
-                    {ar ? "ارتباط موثّق بالعيادة" : "Verified clinic link"}
+                    {ar ? "ارتباط موثّق بالعيادة" : "Verified Clinic Link"}
                   </span>
                   <dl>
                     <div>
@@ -148,12 +148,12 @@ export function GuardianChildren(): ReactElement {
                       aria-label={
                         ar
                           ? `تعديل بيانات التواصل للمريض ${row.name}`
-                          : `Edit contact information for ${row.name}`
+                          : `Edit Contact Information for ${row.name}`
                       }
                       onClick={() => setEditing(row.id)}
                     >
                       <Pencil size={16} aria-hidden="true" />
-                      {ar ? "تعديل بيانات التواصل" : "Edit contact information"}
+                      {ar ? "تعديل بيانات التواصل" : "Edit Contact Information"}
                     </button>
                   </div>
                 </article>
@@ -168,16 +168,16 @@ export function GuardianChildren(): ReactElement {
           )}
         </State>
       </Card>
-      <Card title={ar ? "طلبات الإضافة" : "Patient addition requests"}>
+      <Card title={ar ? "طلبات الإضافة" : "Patient Addition Requests"}>
         <State
           resource={{
             ...requests,
             hasMore:
               requests.hasMore && requests.data?.requestsHasMore !== false,
           }}
-          moreLabel={ar ? "تحميل طلبات إضافية" : "Load more requests"}
+          moreLabel={ar ? "تحميل طلبات إضافية" : "Load More Requests"}
         >
-          <h3>{ar ? "بانتظار مراجعة العيادة" : "Awaiting clinic review"}</h3>
+          <h3>{ar ? "بانتظار مراجعة العيادة" : "Awaiting Clinic Review"}</h3>
           {pending.length ? (
             <div className="guardian-child-requests">
               {renderRequests(pending)}
@@ -195,7 +195,7 @@ export function GuardianChildren(): ReactElement {
           )}
           <details className="guardian-child-request-history">
             <summary>
-              {ar ? "سجل الطلبات المكتملة" : "Completed request history"}
+              {ar ? "سجل الطلبات المكتملة" : "Completed Request History"}
             </summary>
             <div className="guardian-child-requests">
               {history.length ? (
@@ -251,7 +251,7 @@ export function GuardianChildren(): ReactElement {
           title={
             ar
               ? "تحديث بيانات التواصل للمريض"
-              : "Update patient contact information"
+              : "Update Patient Contact Information"
           }
           onClose={() => setEditing(null)}
           closeLabel={t("close")}

@@ -189,7 +189,7 @@ export function MeasurementInputGroup({
         height
           ? ar
             ? "الطول ووضع القياس"
-            : "Height and measurement posture"
+            : "Height and Posture"
           : linkedFields.length
             ? measurementLabel(measurement, lang)
             : undefined
@@ -199,12 +199,12 @@ export function MeasurementInputGroup({
       {height && (
         <label className="field height-posture-field">
           <span>
-            {ar ? "وضع قياس الطول" : "Height posture"}
+            {ar ? "وضع قياس الطول" : "Height Posture"}
             <RequiredMark required={postureRequired} />
           </span>
           <select
             name="posture"
-            aria-label={ar ? "وضع قياس الطول" : "Height posture"}
+            aria-label={ar ? "وضع قياس الطول" : "Height Posture"}
             required={postureRequired}
             disabled={postureDisabled}
             {...(onPostureChange

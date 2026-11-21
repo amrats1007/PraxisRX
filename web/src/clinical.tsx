@@ -62,6 +62,16 @@ import { GrowthPanel } from "./growth";
 import "./clinical-intake.css";
 import { ClinicalNoteField } from "./clinical-note-field";
 import { EncounterDocumentation } from "./encounter-documentation";
+import { CustomTabDocumentation } from "./custom-tab-documentation";
+import {
+  builtinClinicalTabs,
+  customClinicalTabKind,
+  customTabRecordTitle,
+  initialClinicalTab,
+  isCustomClinicalTabKind,
+  resolveClinicalTabs,
+  type ClinicalTabsSetting,
+} from "./clinical-tabs-model";
 import { PrescriptionComposer } from "./prescription-composer";
 import { ClinicalDatalists } from "./clinical-master";
 import { Attachments } from "./communication";
@@ -240,8 +250,34 @@ function ClinicalWorkspace({
     ...(mayWriteClinical ? ["prescription"] : []),
     ...(mayWriteClinical ? ["followup"] : []),
   ];
-  const availableTabs = [...readTabs, ...documentationTabs, ...followupTabs];
-  const [tab, setTab] = useState(availableTabs[0] || "records");
+  const baseTabs = [...readTabs, ...documentationTabs, ...followupTabs];
+  const mayUseCustomTabs = !guardian && (mayReadClinical || mayWriteClinical);
+  // The administrator's layout orders, renames and hides tabs for every user;
+  // permissions still decide which built-in tabs this user may open.
+  const tabCatalog = useResource<Row>(
+    mayUseCustomTabs ? "/staff/clinical-master-data" : null,
+  );
+  const [tabLayout, setTabLayout] = useState<{
+    value?: ClinicalTabsSetting;
+  } | null>(null);
+  useEffect(() => {
+    if (tabCatalog.data)
+      setTabLayout({ value: tabCatalog.data.value?.clinicalTabs });
+  }, [tabCatalog.data]);
+  const tabsReady = !mayUseCustomTabs || !!tabLayout || !!tabCatalog.error;
+  const resolvedTabs = mayUseCustomTabs
+    ? resolveClinicalTabs(tabLayout?.value, baseTabs, true)
+    : [];
+  const availableTabs = !mayUseCustomTabs
+    ? baseTabs
+    : tabsReady
+      ? resolvedTabs.map((item) => item.id)
+      : [];
+  const preferredTab = mayUseCustomTabs
+    ? initialClinicalTab(tabLayout?.value, resolvedTabs)
+    : availableTabs[0];
+  const [tab, setTab] = useState(preferredTab || "records");
+  const customTab = resolvedTabs.find((item) => item.custom && item.id === tab);
   const tabNavigation = useRef<HTMLElement>(null);
   const tabPanel = useRef<HTMLDivElement>(null);
   const patientPanels = useRef<HTMLDivElement>(null);
@@ -283,9 +319,18 @@ function ClinicalWorkspace({
     });
   };
   const [, setDraftRevision] = useState(0);
+  const appliedDefaultTab = useRef(!mayUseCustomTabs);
   useEffect(() => {
-    if (!availableTabs.includes(tab)) setTab(availableTabs[0] || "records");
-  }, [availableTabs.join("|"), tab]);
+    if (!tabsReady) return;
+    if (!appliedDefaultTab.current) {
+      // Open the administrator's default tab once the layout first arrives.
+      appliedDefaultTab.current = true;
+      if (preferredTab && preferredTab !== tab) setTab(preferredTab);
+      return;
+    }
+    if (!availableTabs.includes(tab))
+      setTab(preferredTab || availableTabs[0] || "records");
+  }, [tabsReady, availableTabs.join("|"), preferredTab, tab]);
   useEffect(() => {
     const nav = tabNavigation.current;
     const active = nav?.querySelector<HTMLButtonElement>(
@@ -637,7 +682,15 @@ function ClinicalWorkspace({
   const navigationButtons = (
     guardian ? ["records", "clinicalProfile", "test"] : availableTabs
   ).map((key) => {
-    const Icon = tabIcons[key as keyof typeof tabIcons];
+    const configured = guardian
+      ? undefined
+      : resolvedTabs.find(
+          (item) =>
+            item.id === key &&
+            (item.custom ||
+              builtinClinicalTabs.some((builtin) => builtin.id === key)),
+        );
+    const Icon = configured?.icon || tabIcons[key as keyof typeof tabIcons];
     return (
       <button
         type="button"
@@ -649,35 +702,39 @@ function ClinicalWorkspace({
       >
         <Icon size={18} aria-hidden="true" />
         <span>
-          {key === "visitIntake"
+          {configured
             ? lang === "ar"
-              ? "القياسات والعلامات الحيوية"
-              : "Measurements and vital signs"
-            : key === "clinicalProfile"
+              ? configured.nameAr
+              : configured.nameEn
+            : key === "visitIntake"
               ? lang === "ar"
-                ? "التاريخ المرضى"
-                : "Medical history"
-              : key === "medicalExamination"
+                ? "القياسات والعلامات الحيوية"
+                : "Measurements and Vital Signs"
+              : key === "clinicalProfile"
                 ? lang === "ar"
-                  ? "الفحص الطبى"
-                  : "Medical examination"
-                : key === "growth"
+                  ? "التاريخ المرضى"
+                  : "Medical History"
+                : key === "medicalExamination"
                   ? lang === "ar"
-                    ? "النمو"
-                    : "Growth"
-                  : key === "treatmentPlan"
+                    ? "الفحص الطبى"
+                    : "Medical Examination"
+                  : key === "growth"
                     ? lang === "ar"
-                      ? "خطة العلاج"
-                      : "Treatment plan"
-                    : key === "prescription"
+                      ? "النمو"
+                      : "Growth"
+                    : key === "treatmentPlan"
                       ? lang === "ar"
-                        ? "الروشتة"
-                        : "Prescription"
-                      : key === "test"
+                        ? "خطة العلاج"
+                        : "Treatment Plan"
+                      : key === "prescription"
                         ? lang === "ar"
-                          ? "الفحوصات"
-                          : "Tests"
-                        : t(key)}
+                          ? "الروشتة"
+                          : "Prescription"
+                        : key === "test"
+                          ? lang === "ar"
+                            ? "الفحوصات"
+                            : "Tests"
+                          : t(key)}
         </span>
       </button>
     );
@@ -749,7 +806,7 @@ function ClinicalWorkspace({
         )}
         {doctor && activeVisit?.lifecycle === "closed" && (
           <div className="callout clinical-context" aria-live="polite">
-            <strong>{lang === "ar" ? "زيارة مغلقة" : "Closed visit"}</strong>
+            <strong>{lang === "ar" ? "زيارة مغلقة" : "Closed Visit"}</strong>
             <span>{field(activeVisit, "patientName")}</span>
             <span>{fileDate(visitDateValue(activeVisit), lang)}</span>
             <Badge>{activeVisit.status}</Badge>
@@ -805,7 +862,7 @@ function ClinicalWorkspace({
                   }}
                 >
                   <option value="">
-                    {lang === "ar" ? "سجل بدون زيارة" : "Record without visit"}
+                    {lang === "ar" ? "سجل بدون زيارة" : "Record Without Visit"}
                   </option>
                   {visits.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -820,7 +877,7 @@ function ClinicalWorkspace({
               <More
                 resource={visitHistory}
                 label={
-                  lang === "ar" ? "تحميل زيارات أقدم" : "Load older visits"
+                  lang === "ar" ? "تحميل زيارات أقدم" : "Load Older Visits"
                 }
               />
             )}
@@ -828,7 +885,7 @@ function ClinicalWorkspace({
               <More
                 resource={patients}
                 label={
-                  lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+                  lang === "ar" ? "تحميل مرضى إضافيين" : "Load More Patients"
                 }
               />
             )}
@@ -836,7 +893,7 @@ function ClinicalWorkspace({
               <More
                 resource={patients}
                 label={
-                  lang === "ar" ? "تحميل مرضى إضافيين" : "Load more patients"
+                  lang === "ar" ? "تحميل مرضى إضافيين" : "Load More Patients"
                 }
               />
             )}
@@ -859,7 +916,7 @@ function ClinicalWorkspace({
                   ? fileDate(visitDateValue(activeVisit), lang)
                   : lang === "ar"
                     ? "الزيارة المحددة"
-                    : "Selected visit"
+                    : "Selected Visit"
                 : lang === "ar"
                   ? "سجل تاريخي دون زيارة"
                   : "Historical record without a visit"}
@@ -876,10 +933,10 @@ function ClinicalWorkspace({
                   {activeVisit.lifecycle === "closed"
                     ? lang === "ar"
                       ? "زيارة مغلقة"
-                      : "Closed visit"
+                      : "Closed Visit"
                     : lang === "ar"
                       ? "زيارة مفتوحة"
-                      : "Open visit"}
+                      : "Open Visit"}
                 </span>
               </span>
             )}
@@ -924,7 +981,7 @@ function ClinicalWorkspace({
               ref={tabNavigation}
               className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
               aria-label={
-                lang === "ar" ? "أقسام رعاية المريض" : "Patient care sections"
+                lang === "ar" ? "أقسام رعاية المريض" : "Patient Care Sections"
               }
             >
               {guardian ? (
@@ -956,7 +1013,7 @@ function ClinicalWorkspace({
               >
                 {!patientId ? (
                   <div className="clinical-empty-tab-panel">
-                    <Empty context="clinicalRoomPatientSelection" />
+                    <Empty context="clinicalRoomPatientSelection" icon={false} />
                   </div>
                 ) : (
                   <>
@@ -1009,7 +1066,7 @@ function ClinicalWorkspace({
                         moreLabel={
                           lang === "ar"
                             ? "تحميل سجلات أقدم"
-                            : "Load older records"
+                            : "Load Older Records"
                         }
                       >
                         <div className="timeline">
@@ -1097,6 +1154,26 @@ function ClinicalWorkspace({
                             : "Select a visit to document examination and diagnosis"}
                         </p>
                       ))}
+                    {customTab &&
+                      (visitId ? (
+                        <CustomTabDocumentation
+                          key={patientId + "|" + visitId + "|" + tab}
+                          kind={customClinicalTabKind(customTab.id)}
+                          title={
+                            lang === "ar" ? customTab.nameAr : customTab.nameEn
+                          }
+                          icon={customTab.icon}
+                          fields={customTab.fields}
+                          patientId={patientId}
+                          visitId={visitId}
+                        />
+                      ) : (
+                        <p className="empty">
+                          {lang === "ar"
+                            ? "اختر زيارة لتسجيل بيانات هذه التابة"
+                            : "Select a visit to document this tab"}
+                        </p>
+                      ))}
                     {mayReadTests && tab === "test" && (
                       <Tests
                         guardian={guardian}
@@ -1168,6 +1245,13 @@ function ClinicalWorkspace({
                           patientId={patientId}
                           currentVisit={activeVisit || { id: visitId }}
                           tab={tab}
+                          tabTitle={
+                            customTab
+                              ? lang === "ar"
+                                ? customTab.nameAr
+                                : customTab.nameEn
+                              : undefined
+                          }
                           visits={visits}
                           visitResource={visitHistory}
                           ordersResource={tests}
@@ -1467,28 +1551,28 @@ function RecordComposer({
             <summary>
               {lang === "ar"
                 ? "مقارنة النسخة الحالية والمسودة"
-                : "Compare current record and draft"}
+                : "Compare Current Record and Draft"}
             </summary>
             <div
               className="draft-comparison-scroll"
               tabIndex={0}
               role="region"
-              aria-label={lang === "ar" ? "فروق المسودة" : "Draft differences"}
+              aria-label={lang === "ar" ? "فروق المسودة" : "Draft Differences"}
             >
               <table>
                 <thead>
                   <tr>
                     <th>{lang === "ar" ? "البند" : "Field"}</th>
                     <th>
-                      {lang === "ar" ? "النسخة الحالية" : "Current record"}
+                      {lang === "ar" ? "النسخة الحالية" : "Current Record"}
                     </th>
-                    <th>{lang === "ar" ? "مسودتك" : "Your draft"}</th>
+                    <th>{lang === "ar" ? "مسودتك" : "Your Draft"}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[
                     [
-                      lang === "ar" ? "التاريخ المرضي" : "Medical history",
+                      lang === "ar" ? "التاريخ المرضي" : "Medical History",
                       original.history,
                       saved?.fields.history,
                     ],
@@ -1508,12 +1592,12 @@ function RecordComposer({
                       saved?.fields.instructions,
                     ],
                     [
-                      lang === "ar" ? "تاريخ المتابعة" : "Follow-up date",
+                      lang === "ar" ? "تاريخ المتابعة" : "Follow-Up Date",
                       original.targetDate || original.date,
                       saved?.fields.followupDate,
                     ],
                     [
-                      lang === "ar" ? "ملاحظات المتابعة" : "Follow-up notes",
+                      lang === "ar" ? "ملاحظات المتابعة" : "Follow-Up Notes",
                       original.notes,
                       saved?.fields.followupNotes,
                     ],
@@ -1645,10 +1729,10 @@ function RecordComposer({
                         {
                           name: t("name"),
                           amount:
-                            lang === "ar" ? "الجرعة اليدوية" : "Manual dose",
-                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose unit",
+                            lang === "ar" ? "الجرعة اليدوية" : "Manual Dose",
+                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose Unit",
                           schedule:
-                            lang === "ar" ? "التكرار والجدول" : "Dose schedule",
+                            lang === "ar" ? "التكرار والجدول" : "Dose Schedule",
                           duration: lang === "ar" ? "المدة" : "Duration",
                         } as Row
                       )[k]
@@ -1665,10 +1749,10 @@ function RecordComposer({
                         {
                           name: t("name"),
                           amount:
-                            lang === "ar" ? "الجرعة اليدوية" : "Manual dose",
-                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose unit",
+                            lang === "ar" ? "الجرعة اليدوية" : "Manual Dose",
+                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose Unit",
                           schedule:
-                            lang === "ar" ? "التكرار والجدول" : "Dose schedule",
+                            lang === "ar" ? "التكرار والجدول" : "Dose Schedule",
                           duration: lang === "ar" ? "المدة" : "Duration",
                         } as Row
                       )[k]
@@ -1678,10 +1762,10 @@ function RecordComposer({
                         {
                           name: t("name"),
                           amount:
-                            lang === "ar" ? "الجرعة اليدوية" : "Manual dose",
-                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose unit",
+                            lang === "ar" ? "الجرعة اليدوية" : "Manual Dose",
+                          unit: lang === "ar" ? "وحدة الجرعة" : "Dose Unit",
                           schedule:
-                            lang === "ar" ? "التكرار والجدول" : "Dose schedule",
+                            lang === "ar" ? "التكرار والجدول" : "Dose Schedule",
                           duration: lang === "ar" ? "المدة" : "Duration",
                         } as Row
                       )[k],
@@ -1804,12 +1888,15 @@ function Record({
       <ExternalResultCard id={body.externalResultId} guardian={guardian} />
     ) : (
       <p role="alert">
-        {lang === "ar" ? "النتيجة غير متاحة" : "External result unavailable"}
+        {lang === "ar" ? "النتيجة غير متاحة" : "External Result Unavailable"}
       </p>
     );
   return (
     <Card
-      title={t(r.kind === "note" ? "clinicalNote" : r.kind)}
+      title={
+        customTabRecordTitle(r, lang === "ar") ||
+        t(r.kind === "note" ? "clinicalNote" : r.kind)
+      }
       aside={
         guardian ? (
           <div className="guardian-record-meta">
@@ -1818,7 +1905,7 @@ function Record({
             )}
             {r.version != null && (
               <span>
-                {lang === "ar" ? "إصدار السجل" : "Record revision"} ·{" "}
+                {lang === "ar" ? "إصدار السجل" : "Record Revision"} ·{" "}
                 <bdi>{r.version}</bdi>
               </span>
             )}
@@ -1840,7 +1927,7 @@ function Record({
                 ).catch((error) => notify(error.message, true))
               }
             >
-              {lang === "ar" ? "تنزيل نسخة PDF صادرة" : "Download issued PDF"} ·{" "}
+              {lang === "ar" ? "تنزيل نسخة PDF صادرة" : "Download Issued PDF"} ·{" "}
               {date(item.createdAt, lang)}
             </button>
           ))}
@@ -1877,6 +1964,13 @@ function Record({
           <VaccineRevision record={r} />
         ) : r.kind === "longitudinal_history" ? (
           <ClinicalProfile patientId={field(r, "patientId")} revision={r} />
+        ) : isCustomClinicalTabKind(r.kind) ? (
+          <CustomTabDocumentation
+            source={r}
+            kind={r.kind}
+            patientId={field(r, "patientId")}
+            visitId={field(r, "visitId")}
+          />
         ) : r.kind === "medical_examination" || r.kind === "diagnosis" ? (
           <EncounterDocumentation
             source={r}
@@ -1925,7 +2019,7 @@ function Record({
             <Field
               name="templateId"
               label={
-                lang === "ar" ? "قالب الطباعة المنشور" : "Published template"
+                lang === "ar" ? "قالب الطباعة المنشور" : "Published Template"
               }
               required
               options={(templates.data || [])
@@ -1970,14 +2064,14 @@ function Tests({
       <State
         resource={resource}
         moreLabel={
-          lang === "ar" ? "تحميل طلبات فحوص أقدم" : "Load older test orders"
+          lang === "ar" ? "تحميل طلبات فحوص أقدم" : "Load Older Test Orders"
         }
       >
         {guardian && !(resource.data || []).length && (
           <div className="guardian-selection-empty" data-empty-state="true">
             <Stethoscope size={30} aria-hidden="true" />
             <h3>
-              {lang === "ar" ? "لا توجد فحوصات مسجلة" : "No tests recorded"}
+              {lang === "ar" ? "لا توجد فحوصات مسجلة" : "No Tests Recorded"}
             </h3>
             <p>
               {lang === "ar"
@@ -2038,7 +2132,7 @@ function Tests({
                       name="text"
                       defaultValue={parse(test.result)?.text || ""}
                       label={
-                        lang === "ar" ? "النتيجة المستلمة" : "Received result"
+                        lang === "ar" ? "النتيجة المستلمة" : "Received Result"
                       }
                       type="textarea"
                       required

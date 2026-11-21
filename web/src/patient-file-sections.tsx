@@ -81,7 +81,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
     ["name", t("name"), patient.name],
     [
       "fileNumber",
-      ar ? "رقم الملف" : "File number",
+      ar ? "رقم الملف" : "File Number",
       receptionPatientReference(patient),
     ],
     [
@@ -100,7 +100,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
   return (
     <div className="file-details-layout">
       <PatientFilePanel
-        title={ar ? "الهوية وبيانات التواصل" : "Identity and contact details"}
+        title={ar ? "الهوية وبيانات التواصل" : "Identity and Contact Details"}
         icon={UserRound}
       >
         <dl className="patient-file-facts file-details-facts">
@@ -134,7 +134,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
           aside={
             <span
               className="file-contact-count"
-              aria-label={ar ? "عدد جهات الاتصال" : "Contact count"}
+              aria-label={ar ? "عدد جهات الاتصال" : "Contact Count"}
             >
               {contacts.length}
             </span>
@@ -144,7 +144,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
             <PatientPeopleTable
               rows={contacts}
               cardLabel={ar ? "جهات الاتصال" : "Contacts"}
-              scrollLabel={ar ? "جدول جهات الاتصال" : "Contacts table"}
+              scrollLabel={ar ? "جدول جهات الاتصال" : "Contacts Table"}
               emptyContext="patientContacts"
             />
           ) : (
@@ -155,12 +155,12 @@ export function PatientDetails({ patient }: { patient: Row }) {
         </PatientFilePanel>
         <PatientFilePanel
           className="file-guardians-section"
-          title={ar ? "أولياء الأمور" : "Guardian details"}
+          title={ar ? "أولياء الأمور" : "Guardian Details"}
           icon={UserRoundCheck}
           aside={
             <span
               className="file-contact-count"
-              aria-label={ar ? "عدد أولياء الأمور" : "Guardian count"}
+              aria-label={ar ? "عدد أولياء الأمور" : "Guardian Count"}
             >
               {guardians.length}
             </span>
@@ -170,7 +170,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
             <PatientPeopleTable
               rows={guardians}
               cardLabel={ar ? "أولياء الأمور" : "Guardians"}
-              scrollLabel={ar ? "جدول أولياء الأمور" : "Guardians table"}
+              scrollLabel={ar ? "جدول أولياء الأمور" : "Guardians Table"}
               emptyContext="patientGuardians"
             />
           ) : (
@@ -341,7 +341,7 @@ export function PatientResultHistory({
               !entry.visitId
                 ? ar
                   ? "سجل غير مرتبط بزيارة"
-                  : "Record without a linked visit"
+                  : "Record Without a Linked Visit"
                 : undefined
             }
           >
@@ -361,11 +361,11 @@ export function PatientResultHistory({
       )}
       <More
         resource={tests}
-        label={ar ? "تحميل فحوصات أقدم" : "Load older tests"}
+        label={ar ? "تحميل فحوصات أقدم" : "Load Older Tests"}
       />
       <More
         resource={external}
-        label={ar ? "تحميل نتائج خارجية أقدم" : "Load older external results"}
+        label={ar ? "تحميل نتائج خارجية أقدم" : "Load Older External Results"}
       />
     </div>
   );
@@ -414,14 +414,14 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                 title={
                   (
                     {
-                      chargesMinor: ar ? "إجمالي الرسوم" : "Total charges",
+                      chargesMinor: ar ? "إجمالي الرسوم" : "Total Charges",
                       receiptsMinor: ar ? "المدفوعات" : "Receipts",
                       chargeOutstandingMinor: ar
                         ? "رسوم غير مسددة"
-                        : "Outstanding charges",
+                        : "Outstanding Charges",
                       unallocatedCreditMinor: ar
                         ? "رصيد غير مخصص"
-                        : "Unallocated credit",
+                        : "Unallocated Credit",
                     } as Row
                   )[key]
                 }
@@ -436,17 +436,17 @@ export function PatientAccount({ patientId }: { patientId: string }) {
       </State>
       <div className="file-account-ledgers">
         <PatientFilePanel
-          title={ar ? "سجل رسوم الزيارات" : "Visit charge history"}
+          title={ar ? "سجل رسوم الزيارات" : "Visit Charge History"}
           icon={FileText}
           className="file-charge-panel"
         >
           <State resource={charges}>
             <PatientFileLedger
-              cardLabel={ar ? "رسوم الزيارات" : "Visit charges"}
+              cardLabel={ar ? "رسوم الزيارات" : "Visit Charges"}
               emptyContext="patientChargeHistory"
               rows={charges.data || []}
               scrollLabel={
-                ar ? "جدول رسوم الزيارات" : "Visit charge history table"
+                ar ? "جدول رسوم الزيارات" : "Visit Charge History Table"
               }
               columns={[
                 {
@@ -505,7 +505,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                 },
                 {
                   key: "visitId",
-                  title: ar ? "الزيارة الأصلية" : "Original visit",
+                  title: ar ? "الزيارة الأصلية" : "Original Visit",
                 },
               ]}
             />
@@ -513,7 +513,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
           </State>
         </PatientFilePanel>
         <PatientFilePanel
-          title={ar ? "سجل المدفوعات" : "Payment history"}
+          title={ar ? "سجل المدفوعات" : "Payment History"}
           icon={Wallet}
           className="file-payment-panel"
         >
@@ -522,7 +522,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
               cardLabel={ar ? "المدفوعات" : "Payments"}
               emptyContext="patientPaymentHistory"
               rows={payments.data || []}
-              scrollLabel={ar ? "جدول المدفوعات" : "Payment history table"}
+              scrollLabel={ar ? "جدول المدفوعات" : "Payment History Table"}
               columns={[
                 {
                   key: "createdAt",
@@ -542,7 +542,7 @@ export function PatientAccount({ patientId }: { patientId: string }) {
                 },
                 {
                   key: "method",
-                  title: ar ? "طريقة الدفع" : "Payment method",
+                  title: ar ? "طريقة الدفع" : "Payment Method",
                   render: (r) =>
                     (
                       ({

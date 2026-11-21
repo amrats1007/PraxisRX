@@ -35,7 +35,7 @@ for (const [lang, width] of [
     );
     await page.reload();
     const ar = lang === "ar";
-    const label = ar ? "دخول الغرفة" : "Enter room";
+    const label = ar ? "دخول الغرفة" : "Enter Room";
     const trigger = page
       .locator(".reception-queue-panel")
       .getByRole("button", { name: label, exact: true });

@@ -45,7 +45,7 @@ for (const lang of ["ar", "en"] as const)
       (window as any).preparationRefresh();
     }, lang);
     const doctor = page.getByRole("tab", {
-      name: lang === "ar" ? /فحوصات الطبيب/ : /Doctor-ordered tests/,
+      name: lang === "ar" ? /فحوصات الطبيب/ : /Doctor-Ordered Tests/,
     });
     await expect(doctor.locator(".visit-results-count")).toHaveText("4");
     const groups = page.locator("[data-result-visit-id]");
@@ -109,12 +109,12 @@ for (const lang of ["ar", "en"] as const)
       (window as any).preparationRefresh();
     }, lang);
     const tab = page.getByRole("tab", {
-      name: lang === "ar" ? /فحوصات خارجية/ : /External test results/,
+      name: lang === "ar" ? /فحوصات خارجية/ : /External Test Results/,
     });
     await expect(tab.locator(".visit-results-count")).toHaveText("1");
     await tab.click();
     const panel = page.getByRole("tabpanel", {
-      name: lang === "ar" ? /فحوصات خارجية/ : /External test results/,
+      name: lang === "ar" ? /فحوصات خارجية/ : /External Test Results/,
     });
     await expect(panel.locator(".external-result-card h4")).toHaveText(
       (lang === "ar" ? "الفحص: " : "Test: ") + "Current external blood test",
@@ -149,8 +149,8 @@ test("switching result tabs and folding an order preserves unsaved text and the 
   page,
 }) => {
   const { writes } = await resultsFixture(page);
-  const doctorTab = page.getByRole("tab", { name: /Doctor-ordered tests/ });
-  const externalTab = page.getByRole("tab", { name: /External test results/ });
+  const doctorTab = page.getByRole("tab", { name: /Doctor-Ordered Tests/ });
+  const externalTab = page.getByRole("tab", { name: /External Test Results/ });
   await expect(doctorTab).toHaveAttribute("aria-selected", "true");
   const order = page.locator('[data-order-id="old-order"]');
   await order.getByLabel("Result", { exact: true }).fill("Draft Hb 12");
@@ -164,10 +164,10 @@ test("switching result tabs and folding an order preserves unsaved text and the 
   await externalTab.click();
   await expect(doctorTab).toHaveAttribute("aria-selected", "false");
   await page
-    .getByRole("button", { name: "Capture external result", exact: true })
+    .getByRole("button", { name: "Capture External Result", exact: true })
     .click();
   await page
-    .getByLabel("Test name", { exact: true })
+    .getByLabel("Test Name", { exact: true })
     .fill("Draft external test");
   await externalTab.focus();
   await externalTab.press("ArrowLeft");
@@ -182,7 +182,7 @@ test("switching result tabs and folding an order preserves unsaved text and the 
       .evaluate((node: HTMLInputElement) => node.files?.[0]?.name),
   ).toBe("unsaved-report.pdf");
   await externalTab.click();
-  await expect(page.getByLabel("Test name", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Test Name", { exact: true })).toHaveValue(
     "Draft external test",
   );
   expect(writes).toEqual([]);
@@ -375,7 +375,7 @@ async function resultsFixture(
     .locator("details.reception-action-menu > summary")
     .first()
     .click();
-  await page.getByRole("button", { name: "Test results", exact: true }).click();
+  await page.getByRole("button", { name: "Test Results", exact: true }).click();
   await page.locator('[data-result-visit-id="previous-visit"] summary').click();
   return {
     orders,
@@ -488,7 +488,7 @@ test("external result creation permits document upload and keeps only this visit
     "results.create",
     "attachments.upload",
   ]);
-  await page.getByRole("tab", { name: /External test results/ }).click();
+  await page.getByRole("tab", { name: /External Test Results/ }).click();
   await expect(
     page.getByRole("heading", {
       name: "Test: Current external blood test",
@@ -499,10 +499,10 @@ test("external result creation permits document upload and keeps only this visit
     page.getByText("Previous external ultrasound", { exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Capture external result", exact: true })
+    .getByRole("button", { name: "Capture External Result", exact: true })
     .click();
   await page
-    .getByLabel("Test name", { exact: true })
+    .getByLabel("Test Name", { exact: true })
     .fill("Outside laboratory report");
   await page
     .getByLabel("Provider", { exact: true })
@@ -545,13 +545,13 @@ test("results readers can inspect pending orders and this visit's external resul
 }) => {
   const { writes } = await resultsFixture(page, ["queue.read", "results.read"]);
   const dialog = page.getByRole("dialog", {
-    name: "Test results",
+    name: "Test Results",
     exact: true,
   });
   await expect(
     dialog.getByRole("heading", { name: "Previous CBC", exact: true }),
   ).toBeVisible();
-  await dialog.getByRole("tab", { name: /External test results/ }).click();
+  await dialog.getByRole("tab", { name: /External Test Results/ }).click();
   await expect(
     dialog.getByRole("heading", {
       name: "Test: Current external blood test",
@@ -561,7 +561,7 @@ test("results readers can inspect pending orders and this visit's external resul
   await dialog.getByRole("article").locator("summary").first().click();
   await expect(
     dialog.getByRole("button", {
-      name: /Save$|Capture external result|Upload result document|Correct external result/,
+      name: /Save$|Capture External Result|Upload Result Document|Correct External Result/,
     }),
   ).toHaveCount(0);
   await expect(

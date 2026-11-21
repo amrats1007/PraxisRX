@@ -32,7 +32,7 @@ export function RoomExitForm({
       version={version}
       initial={{ status: "post_consultation" }}
       path={"/staff/visits/" + visitId + "/room-exit"}
-      label={ar ? "خروج من الغرفة" : "Exit room"}
+      label={ar ? "خروج من الغرفة" : "Exit Room"}
       body={(values) => ({ version: values.__version, status: values.status })}
       onSaved={onSaved}
     >
@@ -45,7 +45,7 @@ export function RoomExitForm({
         <Field
           name="status"
           defaultValue="post_consultation"
-          label={ar ? "حالة الزيارة بعد الخروج" : "Visit status after exit"}
+          label={ar ? "حالة الزيارة بعد الخروج" : "Visit Status After Exit"}
           required
           options={[
             {
@@ -54,7 +54,7 @@ export function RoomExitForm({
             },
             {
               value: "waiting",
-              label: ar ? "إرجاع إلى منتظر" : "Return to waiting",
+              label: ar ? "إرجاع إلى منتظر" : "Return to Waiting",
             },
           ]}
         />
@@ -94,7 +94,7 @@ export function RoomExitAction({
       </button>
       {open && (
         <Modal
-          title={ar ? "خروج من الغرفة" : "Exit room"}
+          title={ar ? "خروج من الغرفة" : "Exit Room"}
           subtitle={patientName && <PatientName>{patientName}</PatientName>}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setOpen(false)}

@@ -1150,10 +1150,13 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
   };
   try {
     await page.goto("/staff/admin/visit-types");
-    await expect(rows).toHaveCount(original.schedule.visitTypes.length);
+    await expect(rows).toHaveCount(
+      Math.min(original.schedule.visitTypes.length, 10),
+    );
     expect(original.schedule.visitTypes.map((type: any) => type.id)).toEqual(
       expect.arrayContaining(["e2e-examination", "e2e-journey"]),
     );
+    await rows.first().click();
     await schedule.getByRole("button", { name: "تعديل", exact: true }).click();
     await details
       .getByLabel("اسم نوع الزيارة بالإنجليزية", { exact: true })
@@ -1203,9 +1206,11 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
       savedTypes.length,
     );
     await page.reload();
-    await expect(rows).toHaveCount(savedTypes.length);
     const renamed = "نوع زيارة تلقائي معدل " + nonce;
-    await rows.nth(original.schedule.visitTypes.length).click();
+    await schedule.getByRole("searchbox").fill(newNames[0]);
+    await schedule
+      .getByRole("button", { name: newNames[0], exact: true })
+      .click();
     await schedule.getByRole("button", { name: "تعديل", exact: true }).click();
     await details
       .getByLabel("اسم نوع الزيارة بالعربية", { exact: true })
@@ -1287,7 +1292,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
   });
   const clinic = page.locator(".card").filter({
     has: page.getByRole("heading", {
-      name: "العنوان والتوصيل",
+      name: "العنوان والتواصل",
       exact: true,
       level: 2,
     }),

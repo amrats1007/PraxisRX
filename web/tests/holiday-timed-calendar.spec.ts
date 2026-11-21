@@ -4,7 +4,7 @@ import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fi
 
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{AppContext,timestamp}from'./src/ui';import{HolidayDateField,HolidayDateTimeField,requireHolidayAvailability}from'./src/holiday-availability';function Fixture(){const[error,setError]=useState('');const context={lang:'en',actor:{id:'staff',portal:'staff',permissions:['*']},epochs:{},refresh:0,accessRevision:0};return <AppContext.Provider value={context}><HolidayDateField action="bookingApproval" label="Approval day" defaultValue="2026-10-07" timed/><form onSubmit={async event=>{event.preventDefault();const value=new FormData(event.currentTarget).get('slotAt');try{await requireHolidayAvailability('directVisit',value.slice(0,10),'en','staff',{startAt:timestamp(value),visitType:'exam',priority:'normal'});window.accepted=(window.accepted||0)+1;setError('')}catch(error){setError(error.message)}}}><HolidayDateTimeField action="directVisit" name="slotAt" label="Visit time" defaultValue="2026-10-07T01:00" required/><button type="submit">Save timed visit</button></form><p role="alert">{error}</p></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{AppContext,timestamp}from'./src/ui';import{HolidayDateField,HolidayDateTimeField,requireHolidayAvailability}from'./src/holiday-availability';function Fixture(){const[error,setError]=useState('');const context={lang:'en',actor:{id:'staff',portal:'staff',permissions:['*']},epochs:{},refresh:0,accessRevision:0};return <AppContext.Provider value={context}><HolidayDateField action="bookingApproval" label="Approval day" defaultValue="2026-10-07" timed/><form onSubmit={async event=>{event.preventDefault();const value=new FormData(event.currentTarget).get('slotAt');try{await requireHolidayAvailability('directVisit',value.slice(0,10),'en','staff',{startAt:timestamp(value),visitType:'exam',priority:'normal'});window.accepted=(window.accepted||0)+1;setError('')}catch(error){setError(error.message)}}}><HolidayDateTimeField action="directVisit" name="slotAt" label="Visit Time" defaultValue="2026-10-07T01:00" required/><button type="submit">Save timed visit</button></form><p role="alert">{error}</p></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -83,7 +83,7 @@ test("timed datepicker retains the allowed early part of a holiday civil day and
   await expect
     .poll(() => page.evaluate(() => (window as any).accepted))
     .toBe(1);
-  await page.getByLabel("Visit time", { exact: true }).fill("13:00");
+  await page.getByLabel("Visit Time", { exact: true }).fill("13:00");
   await page
     .getByRole("button", { name: "Save timed visit", exact: true })
     .click();
@@ -128,7 +128,7 @@ test("timed datepicker retains the allowed early part of a holiday civil day and
     }),
   ).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.getByLabel("Visit time — date", { exact: true }),
+    page.getByLabel("Visit Time — date", { exact: true }),
   ).toBeFocused();
   await page
     .getByRole("button", {
@@ -139,6 +139,6 @@ test("timed datepicker retains the allowed early part of a holiday civil day and
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).toHaveJSProperty("open", true);
   await expect(
-    page.getByLabel("Visit time — date", { exact: true }),
+    page.getByLabel("Visit Time — date", { exact: true }),
   ).toBeFocused();
 });

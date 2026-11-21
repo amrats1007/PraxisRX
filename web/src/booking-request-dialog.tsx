@@ -319,7 +319,7 @@ export function BookingRequestDialog({
     <Modal
       id="reception-booking-request-dialog"
       loading={current.loading || patient.loading}
-      title={ar ? "مراجعة طلب ولي الأمر" : "Review booking request"}
+      title={ar ? "مراجعة طلب ولي الأمر" : "Review Booking Request"}
       subtitle={
         ar
           ? "مراجعة المريض والموعد المطلوب واعتماد الحجز"
@@ -353,19 +353,19 @@ export function BookingRequestDialog({
           {ar ? "ولي الأمر: " : "Guardian: "}
           {snapshot.guardianName}
         </p>
-        <p>{ar ? "مصدر الطلب: بوابة ولي الأمر" : "Source: Guardian portal"}</p>
+        <p>{ar ? "مصدر الطلب: بوابة ولي الأمر" : "Source: Guardian Portal"}</p>
       </div>
       <div className="registration-mode-choice">
         <button type="button" disabled aria-pressed="false">
-          {ar ? "زيارة اليوم" : "Today's visit"}
+          {ar ? "زيارة اليوم" : "Today's Visit"}
         </button>
         <button type="button" disabled aria-pressed="true">
-          {ar ? "حجز موعد" : "Book appointment"}
+          {ar ? "حجز موعد" : "Book Appointment"}
         </button>
       </div>
       <dl className="booking-request-summary">
         <div>
-          <dt>{ar ? "الوقت المطلوب" : "Requested time"}</dt>
+          <dt>{ar ? "الوقت المطلوب" : "Requested Time"}</dt>
           <dd>{date(snapshot.startAt, lang)}</dd>
         </div>
         <div>
@@ -390,7 +390,7 @@ export function BookingRequestDialog({
       <p>{snapshot.notes}</p>
       {snapshot.appointmentId && (
         <p className="callout" role="status">
-          {ar ? "حالة الموعد الحالي: " : "Current appointment state: "}
+          {ar ? "حالة الموعد الحالي: " : "Current Appointment State: "}
           {receptionLabel(snapshot.appointmentStatus || "", lang)} ·{" "}
           <LinkedAppointmentSchedule appointment={snapshot} lang={lang} />
         </p>
@@ -436,7 +436,7 @@ export function BookingRequestDialog({
                 >
                   {ar
                     ? "اعتماد النسخة الحالية بعد مراجعتها"
-                    : "Use reviewed current version"}
+                    : "Use Reviewed Current Version"}
                 </button>
               </>
             )}
@@ -448,7 +448,7 @@ export function BookingRequestDialog({
           <p>
             {ar
               ? "نتيجة الحفظ غير مؤكدة؛ أعد نفس الطلب بالمفتاح نفسه قبل أي تعديل"
-              : "The save outcome is uncertain; replay the same request with the same key before editing"}
+              : "The save outcome is uncertain; retry the same request before editing"}
           </p>
           <button
             disabled={
@@ -464,7 +464,7 @@ export function BookingRequestDialog({
               )
             }
           >
-            {ar ? "إعادة نفس الطلب" : "Replay same request"}
+            {ar ? "إعادة نفس الطلب" : "Retry Same Request"}
           </button>
         </div>
       )}
@@ -498,11 +498,11 @@ export function BookingRequestDialog({
                 }
               />
               <label className="field">
-                <span>{ar ? "وقت الموعد" : "Appointment time"}</span>
+                <span>{ar ? "وقت الموعد" : "Appointment Time"}</span>
                 <input
                   type="time"
                   lang="en"
-                  aria-label={ar ? "وقت الموعد" : "Appointment time"}
+                  aria-label={ar ? "وقت الموعد" : "Appointment Time"}
                   value={selectedTime}
                   onChange={(e) =>
                     patch("requestApproval", {
@@ -527,7 +527,7 @@ export function BookingRequestDialog({
                   />
                   {ar
                     ? "وافق ولي الأمر على هذا البديل"
-                    : "Guardian agreed to this alternative"}
+                    : "Guardian Agreed to This Alternative"}
                 </label>
               )}
             </>
@@ -548,7 +548,7 @@ export function BookingRequestDialog({
               aria-label={
                 ar
                   ? "سبب القرار / الاتفاق مع ولي الأمر"
-                  : "Reason / agreement with the guardian"
+                  : "Reason / Agreement with the Guardian"
               }
               value={disposition.reason || ""}
               onChange={(e) =>
@@ -558,13 +558,13 @@ export function BookingRequestDialog({
           </label>
           {c.review && c.bookingCreate && (
             <label className="field wide">
-              <span>{ar ? "ملاحظة للطبيب" : "Note to doctor"}</span>
+              <span>{ar ? "ملاحظة للطبيب" : "Note to Doctor"}</span>
               <textarea
                 placeholder={fieldPlaceholder(
                   ar ? "ملاحظة للطبيب" : "Note to doctor",
                   "textarea",
                 )}
-                aria-label={ar ? "ملاحظة للطبيب" : "Note to doctor"}
+                aria-label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
                 rows={2}
                 value={fields.doctorNote || ""}
                 onChange={(e) =>
@@ -576,7 +576,7 @@ export function BookingRequestDialog({
           {c.review && c.bookingCreate && (
             <div className="registration-price">
               <div>
-                <small>{ar ? "رسوم الكشف" : "Visit fee"}</small>
+                <small>{ar ? "رسوم الكشف" : "Visit Fee"}</small>
                 <strong>
                   {money(
                     (snapshot.priority === "urgent"
@@ -613,7 +613,7 @@ export function BookingRequestDialog({
                 }
                 onClick={() => void execute("approve")}
               >
-                {ar ? "اعتماد الحجز" : "Confirm appointment"}
+                {ar ? "اعتماد الحجز" : "Confirm Appointment"}
               </button>
             )}
             <button
@@ -624,7 +624,7 @@ export function BookingRequestDialog({
               }
               onClick={() => void execute("reject")}
             >
-              {ar ? "رفض الطلب" : "Reject request"}
+              {ar ? "رفض الطلب" : "Reject Request"}
             </button>
             <ActionButton
               action="cancel"
@@ -635,7 +635,7 @@ export function BookingRequestDialog({
               }
               onClick={() => void execute("cancel")}
             >
-              {ar ? "إلغاء الطلب" : "Cancel request"}
+              {ar ? "إلغاء الطلب" : "Cancel Request"}
             </ActionButton>
           </div>
         </fieldset>

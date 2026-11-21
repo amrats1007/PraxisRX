@@ -50,7 +50,7 @@ async function fixture(page: Page, lang: string, app = "medical-history") {
         {
           id: "condition",
           nameAr: "الأمراض المزمنة",
-          nameEn: "Chronic conditions",
+          nameEn: "Chronic Conditions",
           type: "chronic_conditions",
           enabled: true,
           required: false,
@@ -116,29 +116,29 @@ for (const lang of ["ar", "en"]) {
     await expect(card.locator(".examination-field-card")).toHaveCount(1);
     await expect(
       editor
-        .getByLabel(ar ? "نوع الإدخال" : "Input type")
+        .getByLabel(ar ? "نوع الإدخال" : "Input Type")
         .locator('option[value="allergies"]'),
     ).toHaveCount(0);
     await expect(
-      editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic field label"),
+      editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic Field Label"),
     ).toBeDisabled();
     await card
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await card
       .getByRole("button", {
-        name: ar ? "إضافة بند" : "Add field",
+        name: ar ? "إضافة بند" : "Add Field",
         exact: true,
       })
       .click();
     await editor
-      .getByLabel(ar ? "اسم البند بالعربية" : "Arabic field label")
+      .getByLabel(ar ? "اسم البند بالعربية" : "Arabic Field Label")
       .fill("تاريخ الولادة");
     await editor
-      .getByLabel(ar ? "اسم البند بالإنجليزية" : "English field label")
-      .fill("Birth history");
+      .getByLabel(ar ? "اسم البند بالإنجليزية" : "English Field Label")
+      .fill("Birth History");
     await editor
-      .getByLabel(ar ? "نوع الإدخال" : "Input type")
+      .getByLabel(ar ? "نوع الإدخال" : "Input Type")
       .selectOption("radio");
     await editor
       .getByRole("checkbox", { name: ar ? "مطلوب" : "Required", exact: true })
@@ -146,29 +146,29 @@ for (const lang of ["ar", "en"]) {
     for (let i = 1; i <= 2; i++) {
       await editor
         .getByRole("button", {
-          name: ar ? "إضافة اختيار" : "Add choice",
+          name: ar ? "إضافة اختيار" : "Add Choice",
           exact: true,
         })
         .click();
       await editor
-        .getByLabel((ar ? "الاختيار بالعربية " : "Arabic choice ") + i)
+        .getByLabel((ar ? "الاختيار بالعربية " : "Arabic Choice ") + i)
         .fill("اختيار " + i);
       await editor
-        .getByLabel((ar ? "الاختيار بالإنجليزية " : "English choice ") + i)
+        .getByLabel((ar ? "الاختيار بالإنجليزية " : "English Choice ") + i)
         .fill("Choice " + i);
     }
     const originalCard = card.locator(".examination-field-card").filter({
       hasText: ar ? "الحالة العامة" : "General condition",
     });
-    await originalCard.getByRole("button", { name: /لأسفل|Move down/ }).click();
+    await originalCard.getByRole("button", { name: /لأسفل|Move Down/ }).click();
     await expect(
-      editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic field label"),
+      editor.getByLabel(ar ? "اسم البند بالعربية" : "Arabic Field Label"),
     ).toHaveValue("تاريخ الولادة");
-    await originalCard.getByRole("button", { name: /لأعلى|Move up/ }).click();
+    await originalCard.getByRole("button", { name: /لأعلى|Move Up/ }).click();
     await card
       .locator(".examination-field-card")
-      .filter({ hasText: ar ? "تاريخ الولادة" : "Birth history" })
-      .getByRole("button", { name: /لأعلى|Move up/ })
+      .filter({ hasText: ar ? "تاريخ الولادة" : "Birth History" })
+      .getByRole("button", { name: /لأعلى|Move Up/ })
       .click();
     await card
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
@@ -199,7 +199,7 @@ for (const lang of ["ar", "en"]) {
     ]);
     expect(f.writes[0].value.medicalHistoryFields[0]).toMatchObject({
       nameAr: "تاريخ الولادة",
-      nameEn: "Birth history",
+      nameEn: "Birth History",
       type: "radio",
       required: true,
       enabled: true,
@@ -210,10 +210,10 @@ for (const lang of ["ar", "en"]) {
     });
     await page.reload();
     await expect(
-      editor.getByLabel(ar ? "نوع الإدخال" : "Input type"),
+      editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toHaveValue("radio");
     await expect(
-      editor.getByLabel(ar ? "نوع الإدخال" : "Input type"),
+      editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toBeDisabled();
   });
 }

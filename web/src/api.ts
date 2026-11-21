@@ -115,6 +115,14 @@ export async function api<T = any>(
   });
   if (mutation && !headers.has("Idempotency-Key"))
     headers.set("Idempotency-Key", crypto.randomUUID());
+  const unreachableMessage = () =>
+    language === "ar"
+      ? mutation
+        ? "انقطع الاتصال ولم يمكن تأكيد نتيجة الطلب. راجع السجل بعد عودة الاتصال قبل إعادة المحاولة. الحفظ معطل الآن."
+        : "تعذر الوصول إلى خادم العيادة. الحفظ معطل حتى عودة الاتصال."
+      : mutation
+        ? "Connection lost; the request outcome could not be confirmed. Check the current record after reconnecting before retrying. Saving is disabled now."
+        : "Cannot reach the clinic server. Saving is disabled until reconnected.";
   const load = async () => {
     // Browser link hints do not establish reachability of a local clinic.
     let response: Response;
@@ -127,9 +135,6 @@ export async function api<T = any>(
         headers,
         body: serializedBody,
       });
-      window.dispatchEvent(
-        new CustomEvent("praxisrx-connection", { detail: true }),
-      );
     } catch (error) {
       const interrupted =
         requestOptions?.signal?.aborted ||
@@ -149,17 +154,11 @@ export async function api<T = any>(
         );
       throw new ApiError(
         interrupted ? "request_unconfirmed" : "disconnected",
-        language === "ar"
-          ? interrupted
+        interrupted
+          ? language === "ar"
             ? "توقف انتظار الرد؛ نتيجة الطلب غير مؤكدة. احتفظ بالمسودة وراجع السجل قبل إعادة المحاولة."
-            : mutation
-              ? "انقطع الاتصال ولم يمكن تأكيد نتيجة الطلب. راجع السجل بعد عودة الاتصال قبل إعادة المحاولة. الحفظ معطل الآن."
-              : "تعذر الوصول إلى خادم العيادة. الحفظ معطل حتى عودة الاتصال."
-          : interrupted
-            ? "Waiting for the reply was interrupted; the outcome is unconfirmed. Keep the draft and review the record before retrying."
-            : mutation
-              ? "Connection lost; the request outcome could not be confirmed. Check the current record after reconnecting before retrying. Saving is disabled now."
-              : "Cannot reach the clinic server. Saving is disabled until reconnected.",
+            : "Waiting for the reply was interrupted; the outcome is unconfirmed. Keep the draft and review the record before retrying."
+          : unreachableMessage(),
         undefined,
         undefined,
         undefined,
@@ -168,16 +167,32 @@ export async function api<T = any>(
     }
     observeResponse?.(response);
     const result = parseApiEnvelope(await response.json().catch(() => null));
+    // The clinic server wraps every reply, failures and recovered panics
+    // included, in an envelope. A bare 5xx therefore comes from the proxy or
+    // tunnel in front of it, which could not reach the clinic server.
+    const serverUnreachable = !result && response.status >= 500;
+    window.dispatchEvent(
+      new CustomEvent("praxisrx-connection", { detail: !serverUnreachable }),
+    );
+    if (serverUnreachable)
+      throw new ApiError(
+        "disconnected",
+        unreachableMessage(),
+        response.headers.get("X-Request-ID") || undefined,
+        response.status,
+        undefined,
+        mutation ? "uncertain" : undefined,
+      );
     if (!result)
       throw new ApiError(
         "invalid_response",
         language === "ar"
           ? mutation
             ? "تعذر تأكيد نتيجة الطلب من رد الخادم. احتفظ بالمدخلات وراجع السجل قبل بدء طلب جديد."
-            : "رد الخادم غير متوافق. أعد تحميل البيانات؛ لا تعتبرها فارغة."
+            : "وصل من خادم العيادة رد غير متوقع، فلم تُعرض البيانات حتى لا تظهر ناقصة. أعد المحاولة، وإن تكرر ذلك فحدّث الصفحة."
           : mutation
             ? "The server reply could not confirm the outcome. Keep your inputs and review the record before starting a new command."
-            : "The server response is incompatible. Reload the data; it must not be treated as empty.",
+            : "The clinic server sent an unexpected reply, so nothing was shown rather than incomplete data. Try again; if it keeps happening, reload the page.",
         response.headers.get("X-Request-ID") || undefined,
         response.status,
         undefined,
@@ -217,6 +232,7 @@ export async function api<T = any>(
             "booking_date_policy",
             "patient_open_visit",
             "patient_registered_same_day",
+            "patient_already_arrived",
           ].includes(result.error?.code || "")
             ? language === "ar"
               ? " احتفظ بمدخلاتك وقارن السجل الحالي ونسخته قبل حفظ قرارك من جديد."

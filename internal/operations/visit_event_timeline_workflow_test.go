@@ -111,6 +111,9 @@ func TestVisitEventTimelineRealBookingAttendanceAndRoomWorkflow(t *testing.T) {
 	if events[2]["details"].(map[string]any)["chiefComplaint"] != "Reviewed cough" || events[5]["details"].(map[string]any)["status"] != "post_consultation" {
 		t.Fatal("attendance or room-exit response was projected incorrectly", events)
 	}
+	if events[2]["registrationOrigin"] != "booking" {
+		t.Fatal("booked arrival lost its registration origin", events[2])
+	}
 	if edit["details"].(map[string]any)["createdAt"] != "2026-10-06T09:00:00Z" || events[2]["details"].(map[string]any)["createdAt"] != "2026-10-06T09:10:00Z" || events[3]["details"].(map[string]any)["createdAt"] != "2026-10-06T09:10:00Z" {
 		t.Fatal("real receipts confused booking and registration creation", events)
 	}

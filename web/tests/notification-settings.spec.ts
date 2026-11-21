@@ -251,14 +251,14 @@ test("English notification settings preserve access roles with no English name",
   const editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await editor
-    .getByRole("tab", { name: "Recipients & exceptions", exact: true })
+    .getByRole("tab", { name: "Recipients & Exceptions", exact: true })
     .click();
   const roleHeading = editor
     .locator(".notification-settings-rule-heading strong")
     .filter({ hasText: "دور الاستقبال · All events" });
   await expect(roleHeading).toHaveCount(1);
   await editor
-    .getByLabel("Recipient type", { exact: true })
+    .getByLabel("Recipient Type", { exact: true })
     .selectOption("accessRole");
   await expect(
     editor
@@ -278,7 +278,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(editor).toBeVisible();
     await expect(
       editor.getByLabel(
-        ar ? "الإشعارات التلقائية" : "Automatic notifications",
+        ar ? "الإشعارات التلقائية" : "Automatic Notifications",
         { exact: true },
       ),
     ).toBeDisabled();
@@ -286,11 +286,11 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await editor
-      .getByLabel(ar ? "تنبيه على الشاشة" : "On-screen alert", { exact: true })
+      .getByLabel(ar ? "تنبيه على الشاشة" : "On-Screen Alert", { exact: true })
       .check();
     await editor
       .getByRole("tab", {
-        name: ar ? "أنواع الإشعارات" : "Event rules",
+        name: ar ? "أنواع الإشعارات" : "Event Rules",
         exact: true,
       })
       .click();
@@ -299,12 +299,12 @@ for (const lang of ["ar", "en"] as const)
     );
     await editor
       .getByRole("tab", {
-        name: ar ? "الإعدادات العامة" : "General settings",
+        name: ar ? "الإعدادات العامة" : "General Settings",
         exact: true,
       })
       .click();
     await expect(
-      editor.getByLabel(ar ? "تنبيه على الشاشة" : "On-screen alert", {
+      editor.getByLabel(ar ? "تنبيه على الشاشة" : "On-Screen Alert", {
         exact: true,
       }),
     ).toBeChecked();
@@ -345,25 +345,25 @@ test("notification conflict and remote refresh preserve the unsaved draft", asyn
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await editor.getByLabel("On-screen alert", { exact: true }).check();
+  await editor.getByLabel("On-Screen Alert", { exact: true }).check();
   f.reject(409);
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   f.remote();
   await expect(
-    editor.getByRole("button", { name: "Load latest version", exact: true }),
+    editor.getByRole("button", { name: "Load Latest Version", exact: true }),
   ).toBeVisible();
   await expect(
-    editor.getByLabel("On-screen alert", { exact: true }),
+    editor.getByLabel("On-Screen Alert", { exact: true }),
   ).toBeChecked();
   await expect(
     editor.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
   await editor
-    .getByRole("button", { name: "Load latest version", exact: true })
+    .getByRole("button", { name: "Load Latest Version", exact: true })
     .click();
   await expect(
-    editor.getByLabel("On-screen alert", { exact: true }),
+    editor.getByLabel("On-Screen Alert", { exact: true }),
   ).not.toBeChecked();
 });
 
@@ -373,18 +373,18 @@ test("draft simulation and local popup preview never send a test notification", 
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await editor.getByLabel("On-screen alert", { exact: true }).check();
+  await editor.getByLabel("On-Screen Alert", { exact: true }).check();
   await editor
-    .getByRole("tab", { name: "Preview & testing", exact: true })
+    .getByRole("tab", { name: "Preview & Testing", exact: true })
     .click();
   await editor
-    .getByLabel("Preview event", { exact: true })
+    .getByLabel("Preview Event", { exact: true })
     .selectOption("patient.create");
   await editor
-    .getByLabel("Select account", { exact: true })
+    .getByLabel("Select Account", { exact: true })
     .selectOption("recipient-a");
   await editor
-    .getByRole("button", { name: "Evaluate draft", exact: true })
+    .getByRole("button", { name: "Evaluate Draft", exact: true })
     .click();
   await expect.poll(() => f.previews.length).toBe(1);
   expect(f.previews[0]).toMatchObject({
@@ -396,7 +396,7 @@ test("draft simulation and local popup preview never send a test notification", 
     "If this account is entitled to see the event",
   );
   await editor
-    .getByRole("button", { name: "Preview on this screen", exact: true })
+    .getByRole("button", { name: "Preview on This Screen", exact: true })
     .click();
   await expect(
     page.locator(".notification-settings-local-preview"),
@@ -411,40 +411,40 @@ test("bulk event edits and role/account exceptions save independent inherited fi
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await editor.getByRole("tab", { name: "Event rules", exact: true }).click();
+  await editor.getByRole("tab", { name: "Event Rules", exact: true }).click();
   await editor
-    .getByLabel("Search event types", { exact: true })
+    .getByLabel("Search Event Types", { exact: true })
     .fill("Patient");
   await editor
-    .getByRole("button", { name: "Select search results", exact: true })
+    .getByRole("button", { name: "Select Search Results", exact: true })
     .click();
-  await editor.getByLabel("Bulk field", { exact: true }).selectOption("popup");
-  await editor.getByLabel("Bulk value", { exact: true }).selectOption("on");
+  await editor.getByLabel("Bulk Field", { exact: true }).selectOption("popup");
+  await editor.getByLabel("Bulk Value", { exact: true }).selectOption("on");
   await editor
-    .getByRole("button", { name: "Apply to selected", exact: true })
+    .getByRole("button", { name: "Apply to Selected", exact: true })
     .click();
   await editor
-    .getByRole("tab", { name: "Recipients & exceptions", exact: true })
+    .getByRole("tab", { name: "Recipients & Exceptions", exact: true })
     .click();
   await editor.getByLabel("Role", { exact: true }).selectOption("assistant");
   await editor
-    .getByLabel("Reception · All events — Notification centre", { exact: true })
+    .getByLabel("Reception · All Events — Notification Center", { exact: true })
     .selectOption("off");
   await editor
-    .getByLabel("Recipient type", { exact: true })
+    .getByLabel("Recipient Type", { exact: true })
     .selectOption("accessRole");
   await editor
-    .getByLabel("Custom reception · All events — Sound", { exact: true })
+    .getByLabel("Custom reception · All Events — Sound", { exact: true })
     .selectOption("on");
   await editor
-    .getByLabel("Recipient type", { exact: true })
+    .getByLabel("Recipient Type", { exact: true })
     .selectOption("account");
   await editor
-    .getByLabel("Select account", { exact: true })
+    .getByLabel("Select Account", { exact: true })
     .selectOption("recipient-a");
   await editor
     .getByLabel(
-      "Synthetic recipient · synthetic · All events — Recipient's own actions",
+      "Synthetic recipient · synthetic · All Events — Recipient's Own Actions",
       { exact: true },
     )
     .selectOption("off");
@@ -489,25 +489,25 @@ test("decision filters reach server with Cairo date bounds and structured presen
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor
-    .getByRole("tab", { name: "Notification history", exact: true })
+    .getByRole("tab", { name: "Notification History", exact: true })
     .click();
   await editor
-    .getByLabel("History event", { exact: true })
+    .getByLabel("History Event", { exact: true })
     .selectOption("patient.create");
   await editor
     .getByLabel("Decision", { exact: true })
     .selectOption("suppressed");
   await editor
-    .getByLabel("Read status", { exact: true })
+    .getByLabel("Read Status", { exact: true })
     .selectOption("unread");
   await editor
-    .getByLabel("Presentation status", { exact: true })
+    .getByLabel("Presentation Status", { exact: true })
     .selectOption("quiet");
   await editor
-    .getByLabel("From date — Cairo", { exact: true })
+    .getByLabel("From Date — Cairo", { exact: true })
     .fill("20/10/2026");
   await editor
-    .getByLabel("To date — Cairo", { exact: true })
+    .getByLabel("To Date — Cairo", { exact: true })
     .fill("23/10/2026");
   await expect
     .poll(() => {
@@ -551,22 +551,22 @@ test("account event inherited label retains the broad account exception over an 
   const editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await editor
-    .getByRole("tab", { name: "Recipients & exceptions", exact: true })
+    .getByRole("tab", { name: "Recipients & Exceptions", exact: true })
     .click();
   await editor
-    .getByLabel("Recipient type", { exact: true })
+    .getByLabel("Recipient Type", { exact: true })
     .selectOption("account");
   await editor
-    .getByLabel("Select account", { exact: true })
+    .getByLabel("Select Account", { exact: true })
     .selectOption("recipient-a");
   await editor
-    .getByLabel("Exception scope", { exact: true })
+    .getByLabel("Exception Scope", { exact: true })
     .selectOption("event");
   await editor
-    .getByLabel("Event or category", { exact: true })
+    .getByLabel("Event or Category", { exact: true })
     .selectOption("visit.finish");
   const field = editor.getByLabel(
-    "Synthetic recipient · synthetic · Consultation completed — Notification centre",
+    "Synthetic recipient · synthetic · Consultation completed — Notification Center",
     { exact: true },
   );
   await expect(field).toHaveValue("inherit");
@@ -622,7 +622,7 @@ for (const count of [31, 101])
     );
     const editor = page.locator(".notification-settings");
     await editor
-      .getByRole("tab", { name: "Recipients & exceptions", exact: true })
+      .getByRole("tab", { name: "Recipients & Exceptions", exact: true })
       .click();
     await expect(editor).toContainText(
       `Synthetic person ${count} · safe-user-${count}`,
@@ -633,7 +633,7 @@ for (const count of [31, 101])
         (request) => request.ids.length <= 100 && request.limit === 100,
       ),
     ).toBe(true);
-    await expect(editor).not.toContainText("Unavailable account");
+    await expect(editor).not.toContainText("Unavailable Account");
     await expect(editor).not.toContainText(`account-${count}`);
   });
 
@@ -643,19 +643,19 @@ test("cancel discards draft and ends edit mode, and rejected saves retain draft"
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await editor.getByLabel("On-screen alert", { exact: true }).check();
+  await editor.getByLabel("On-Screen Alert", { exact: true }).check();
   f.reject(500);
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   await expect(
-    editor.getByLabel("On-screen alert", { exact: true }),
+    editor.getByLabel("On-Screen Alert", { exact: true }),
   ).toBeChecked();
   await editor.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
-    editor.getByLabel("On-screen alert", { exact: true }),
+    editor.getByLabel("On-Screen Alert", { exact: true }),
   ).not.toBeChecked();
   await expect(
-    editor.getByLabel("On-screen alert", { exact: true }),
+    editor.getByLabel("On-Screen Alert", { exact: true }),
   ).toBeDisabled();
 });
 
@@ -665,25 +665,25 @@ test("account picker and decision history paginate through their dedicated safe 
   const f = await fixture(page, { paginated: true }),
     editor = page.locator(".notification-settings");
   await editor
-    .getByRole("tab", { name: "Preview & testing", exact: true })
+    .getByRole("tab", { name: "Preview & Testing", exact: true })
     .click();
   const picker = editor.locator(".notification-settings-account");
   await picker.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
-    picker.getByLabel("Select account", { exact: true }),
+    picker.getByLabel("Select Account", { exact: true }),
   ).toContainText("Second synthetic recipient");
   expect(new URL(f.recipientRequests.at(-1)!).searchParams.get("offset")).toBe(
     "30",
   );
   await picker
-    .getByLabel("Select account", { exact: true })
+    .getByLabel("Select Account", { exact: true })
     .selectOption("recipient-b");
   await picker.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(
-    picker.getByLabel("Select account", { exact: true }),
+    picker.getByLabel("Select Account", { exact: true }),
   ).toHaveValue("recipient-b");
   await editor
-    .getByRole("tab", { name: "Notification history", exact: true })
+    .getByRole("tab", { name: "Notification History", exact: true })
     .click();
   const history = editor.locator(".notification-settings-history");
   await history
@@ -718,7 +718,7 @@ test("browser audio denial explains local playback failure without sending or sa
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor
-    .getByRole("button", { name: "Preview sound on this device", exact: true })
+    .getByRole("button", { name: "Preview Sound on This Device", exact: true })
     .click();
   await expect(page.locator(".toast")).toContainText(
     "The browser did not allow sound",
@@ -735,9 +735,9 @@ test("all-off preset stays a draft until Save and retains the next-event boundar
   const f = await fixture(page),
     editor = page.locator(".notification-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  await editor.getByRole("button", { name: "All off", exact: true }).click();
+  await editor.getByRole("button", { name: "All Off", exact: true }).click();
   await expect(
-    editor.getByLabel("Automatic notifications", { exact: true }),
+    editor.getByLabel("Automatic Notifications", { exact: true }),
   ).not.toBeChecked();
   expect(f.writes).toHaveLength(0);
   await expect(editor).toContainText("Saved changes apply to future events");
@@ -764,7 +764,7 @@ for (const options of [{ level: 1 }, { closed: true }, { dataClosed: true }])
     if (options.closed || options.dataClosed) await expect(edit).toHaveCount(0);
     else await expect(edit).toBeDisabled();
     await editor
-      .getByRole("tab", { name: "Notification history", exact: true })
+      .getByRole("tab", { name: "Notification History", exact: true })
       .click();
     await expect(editor).toContainText("Account exception");
     expect(f.writes).toHaveLength(0);

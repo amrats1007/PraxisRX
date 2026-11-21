@@ -161,7 +161,7 @@ export const operationsEmptyMessages = {
   ],
   notificationEventTypes: [
     "لا توجد أنواع إشعارات متاحة في الكتالوج.",
-    "No notification event types are available in the catalogue.",
+    "No notification event types are available in the catalog.",
   ],
   notificationEventTypeSearch: [
     "لا توجد أنواع إشعارات مطابقة للبحث.",

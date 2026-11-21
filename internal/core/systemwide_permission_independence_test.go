@@ -81,6 +81,7 @@ func TestSystemwideCommandsKeepIndependentApplicationAuthority(t *testing.T) {
 		{"clinicalMasterData", "diagnoses", "diagnoses"},
 		{"clinicalMasterData", "investigations", "investigations"},
 		{"clinicalMasterData", "examinationFields", "examination"},
+		{"clinicalMasterData", "clinicalTabs", "clinical-tabs"},
 		{"clinicalMasterData", "medicalHistoryFields", "medical-history"},
 		{"clinicalMasterData", "vaccinationSchedule", "vaccinations"},
 	} {

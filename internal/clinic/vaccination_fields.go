@@ -122,18 +122,16 @@ func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json
 			return nil, core.E("conflict", 409)
 		}
 		definitions := catalog.VaccinationFields(kind)
-		fields = []config.ExaminationField{}
-		for _, field := range config.VaccinationDefinitions(kind, definitions) {
-			if field.Enabled {
-				fields = append(fields, field)
-			}
-		}
+		fields = config.ActiveExaminationFields(config.VaccinationDefinitions(kind, definitions))
 	}
 	// Only canonical definitions and their answers enter a configured record.
 	if kind == "vaccination_recommendation" && ctx.Value(optionalVaccinationRecommendation{}) == true {
 		for i := range fields {
 			fields[i].Required = false
 		}
+	}
+	if answers, ok := body["answers"].(map[string]any); ok {
+		config.RemoveHiddenExaminationAnswers(fields, answers)
 	}
 	out := map[string]any{"fields": fields, "answers": body["answers"], "vaccinationSettingsVersion": version}
 	if group := textField(previous, "vaccinationEncounterId"); group != "" {

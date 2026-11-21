@@ -189,31 +189,36 @@ for (const lang of ["ar", "en"] as const)
       f = await fixture(page, { lang });
     const editor = page.locator(".clinic-holiday-settings"),
       entry = editor.locator(".clinic-holiday-entry").first();
-    const name = entry.getByLabel(ar ? "اسم الأجازة" : "Holiday name", {
+    const name = entry.getByLabel(ar ? "اسم الأجازة" : "Holiday Name", {
       exact: true,
     });
+    const intro = editor.locator(".holiday-intro");
+    const policyNote = editor.locator(".holiday-policy-note");
     await expect(name).toBeDisabled();
+    await expect(intro.locator(".admin-status")).toHaveCount(0);
+    await expect(policyNote).toHaveCSS("margin-block-start", "24px");
     await editor
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await name.fill("أجازة مخصصة");
+    await expect(intro.locator(".admin-status")).toHaveCount(0);
     await editor
       .locator(".holiday-default-rules")
       .getByRole("checkbox", {
         name: ar
           ? "السماح بحجز متابعة الطبيب"
-          : "Allow doctor follow-up booking",
+          : "Allow Doctor Follow-Up Booking",
         exact: true,
       })
       .check();
     await entry
       .getByLabel(
-        ar ? "تخصيص قواعد هذه الأجازة" : "Customize this holiday's rules",
+        ar ? "تخصيص قواعد هذه الأجازة" : "Customize This Holiday's Rules",
         { exact: true },
       )
       .check();
     await entry
-      .getByLabel(ar ? "تسجيل حضور حجز سابق" : "Existing booking attendance", {
+      .getByLabel(ar ? "تسجيل حضور حجز سابق" : "Existing Booking Attendance", {
         exact: true,
       })
       .selectOption("allow");
@@ -259,6 +264,9 @@ for (const lang of ["ar", "en"] as const)
       fullPage: true,
     });
     await page.setViewportSize({ width: ar ? 390 : 320, height: 844 });
+    const heading = (await intro.boundingBox())!;
+    const note = (await policyNote.boundingBox())!;
+    expect(note.y - (heading.y + heading.height)).toBeCloseTo(24);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -283,7 +291,7 @@ test("failed saves and a remote schedule version preserve the holiday draft", as
   const f = await fixture(page),
     editor = page.locator(".clinic-holiday-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
-  const name = editor.getByLabel("Holiday name", { exact: true });
+  const name = editor.getByLabel("Holiday Name", { exact: true });
   await name.fill("Local unsaved holiday");
   f.reject(500);
   await editor.getByRole("button", { name: "Save", exact: true }).click();
@@ -294,7 +302,7 @@ test("failed saves and a remote schedule version preserve the holiday draft", as
   await expect.poll(() => f.writes.length).toBe(2);
   f.remote();
   await expect(
-    editor.getByRole("button", { name: "Load latest version", exact: true }),
+    editor.getByRole("button", { name: "Load Latest Version", exact: true }),
   ).toBeVisible();
   await expect(name).toHaveValue("Local unsaved holiday");
   await expect(
@@ -307,7 +315,7 @@ test("preview shows all effective rules and permitted booking details without ch
 }) => {
   const f = await fixture(page),
     preview = page.locator(".clinic-holiday-preview");
-  await preview.getByLabel("Preview date", { exact: true }).fill("10/03/2027");
+  await preview.getByLabel("Preview Date", { exact: true }).fill("10/03/2027");
   await expect(preview).toContainText("أجازة العيد");
   await expect(preview).toContainText("إغلاق أسبوعي");
   await expect(preview.locator(".holiday-preview-rule")).toHaveCount(7);
@@ -330,7 +338,7 @@ test("hours lock prevents holiday changes while preview remains readable", async
   await expect(
     page
       .locator(".clinic-holiday-preview")
-      .getByLabel("Preview date", { exact: true }),
+      .getByLabel("Preview Date", { exact: true }),
   ).toBeEnabled();
   expect(f.writes).toHaveLength(0);
 });
@@ -343,10 +351,10 @@ test("settings-only preview omits affected patients and explains the workday fal
     workday: false,
   });
   const preview = page.locator(".clinic-holiday-preview");
-  await preview.getByLabel("Preview date", { exact: true }).fill("10/03/2027");
+  await preview.getByLabel("Preview Date", { exact: true }).fill("10/03/2027");
   await expect(preview).toContainText("calendar day");
   await expect(preview).not.toContainText("Existing Synthetic");
-  await expect(preview).not.toContainText("Affected bookings: 1");
+  await expect(preview).not.toContainText("Affected Bookings: 1");
 });
 
 test("date range and weekly holiday forms retain stable IDs and use independent presets", async ({
@@ -356,28 +364,28 @@ test("date range and weekly holiday forms retain stable IDs and use independent 
     editor = page.locator(".clinic-holiday-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await editor
-    .getByRole("button", { name: "Add holiday", exact: true })
+    .getByRole("button", { name: "Add Holiday", exact: true })
     .click();
   let added = editor.locator(".clinic-holiday-entry").last();
-  await added.getByLabel("Holiday name", { exact: true }).fill("Range holiday");
-  await added.getByLabel("Holiday type", { exact: true }).selectOption("range");
-  await added.getByLabel("Start date", { exact: true }).fill("11/03/2027");
-  await added.getByLabel("End date", { exact: true }).fill("13/03/2027");
+  await added.getByLabel("Holiday Name", { exact: true }).fill("Range holiday");
+  await added.getByLabel("Holiday Type", { exact: true }).selectOption("range");
+  await added.getByLabel("Start Date", { exact: true }).fill("11/03/2027");
+  await added.getByLabel("End Date", { exact: true }).fill("13/03/2027");
   await added
-    .getByLabel("Customize this holiday's rules", { exact: true })
+    .getByLabel("Customize This Holiday's Rules", { exact: true })
     .check();
   await added
-    .getByLabel("Holiday preset", { exact: true })
+    .getByLabel("Holiday Preset", { exact: true })
     .selectOption("attendance");
   await editor
-    .getByRole("button", { name: "Add holiday", exact: true })
+    .getByRole("button", { name: "Add Holiday", exact: true })
     .click();
   added = editor.locator(".clinic-holiday-entry").last();
   await added
-    .getByLabel("Holiday name", { exact: true })
+    .getByLabel("Holiday Name", { exact: true })
     .fill("Weekly holiday");
   await added
-    .getByLabel("Holiday type", { exact: true })
+    .getByLabel("Holiday Type", { exact: true })
     .selectOption("weekly");
   await added.getByRole("checkbox", { name: "Friday", exact: true }).check();
   await editor.getByRole("button", { name: "Save", exact: true }).click();
@@ -409,7 +417,7 @@ test("cancel discards a deletion and explicit save removes only the selected hol
   let editor = page.locator(".clinic-holiday-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await editor
-    .getByRole("button", { name: "Delete holiday", exact: true })
+    .getByRole("button", { name: "Delete Holiday", exact: true })
     .click();
   await expect(editor.locator(".clinic-holiday-entry")).toHaveCount(0);
   await editor.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -417,12 +425,12 @@ test("cancel discards a deletion and explicit save removes only the selected hol
   expect(f.writes).toHaveLength(0);
   await page.goto("/staff/admin/hours?section=holidays");
   editor = page.locator(".clinic-holiday-settings");
-  await expect(editor.getByLabel("Holiday name", { exact: true })).toHaveValue(
+  await expect(editor.getByLabel("Holiday Name", { exact: true })).toHaveValue(
     "أجازة العيد",
   );
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await editor
-    .getByRole("button", { name: "Delete holiday", exact: true })
+    .getByRole("button", { name: "Delete Holiday", exact: true })
     .click();
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -439,13 +447,13 @@ test("edit authority does not grant adding or deleting holidays", async ({
   const editor = page.locator(".clinic-holiday-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
-    editor.getByLabel("Holiday name", { exact: true }),
+    editor.getByLabel("Holiday Name", { exact: true }),
   ).toBeEnabled();
   await expect(
-    editor.getByRole("button", { name: "Add holiday", exact: true }),
+    editor.getByRole("button", { name: "Add Holiday", exact: true }),
   ).toBeDisabled();
   await expect(
-    editor.getByRole("button", { name: "Delete holiday", exact: true }),
+    editor.getByRole("button", { name: "Delete Holiday", exact: true }),
   ).toBeDisabled();
 });
 
@@ -458,10 +466,10 @@ test("create-only authority cannot initialize a holiday calendar in a saved sche
   });
   const editor = page.locator(".clinic-holiday-settings");
   await expect(
-    editor.getByLabel("Holiday day basis", { exact: true }),
+    editor.getByLabel("Holiday Day Basis", { exact: true }),
   ).toBeDisabled();
   await expect(
-    editor.getByRole("button", { name: "Add holiday", exact: true }),
+    editor.getByRole("button", { name: "Add Holiday", exact: true }),
   ).toBeDisabled();
   await expect(
     editor.getByRole("button", { name: "Save", exact: true }),
@@ -476,21 +484,21 @@ test("create-only authority appends holidays without editing the saved calendar 
   const editor = page.locator(".clinic-holiday-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
-    editor.getByLabel("Holiday day basis", { exact: true }),
+    editor.getByLabel("Holiday Day Basis", { exact: true }),
   ).toBeDisabled();
   await expect(
-    editor.getByLabel("Holiday name", { exact: true }),
+    editor.getByLabel("Holiday Name", { exact: true }),
   ).toBeDisabled();
   await expect(
-    editor.getByRole("button", { name: "Delete holiday", exact: true }),
+    editor.getByRole("button", { name: "Delete Holiday", exact: true }),
   ).toBeDisabled();
   await editor
-    .getByRole("button", { name: "Add holiday", exact: true })
+    .getByRole("button", { name: "Add Holiday", exact: true })
     .click();
   await editor
     .locator(".clinic-holiday-entry")
     .last()
-    .getByLabel("Holiday name", { exact: true })
+    .getByLabel("Holiday Name", { exact: true })
     .fill("Appended holiday");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
@@ -512,16 +520,16 @@ test("adding to a calendar with omitted optional rules preserves its parent poli
   const editor = page.locator(".clinic-holiday-settings");
   await editor.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
-    editor.getByLabel("Holiday day basis", { exact: true }),
+    editor.getByLabel("Holiday Day Basis", { exact: true }),
   ).toHaveValue("workday");
   await expect(
     editor.locator(".holiday-default-rules input:checked"),
   ).toHaveCount(0);
   await editor
-    .getByRole("button", { name: "Add holiday", exact: true })
+    .getByRole("button", { name: "Add Holiday", exact: true })
     .click();
   await editor
-    .getByLabel("Holiday name", { exact: true })
+    .getByLabel("Holiday Name", { exact: true })
     .fill("Minimal policy append");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);

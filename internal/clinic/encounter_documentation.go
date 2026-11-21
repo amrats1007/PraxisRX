@@ -42,6 +42,9 @@ func normalizeEncounter(ctx context.Context, tx *sql.Tx, kind string, raw json.R
 	if kind == "longitudinal_history" {
 		return normalizeMedicalHistory(ctx, tx, raw, source)
 	}
+	if customTabKind(kind) {
+		return normalizeCustomTab(ctx, tx, kind, raw, source)
+	}
 	if kind == "prescription" {
 		return normalizePrescription(ctx, tx, raw, source)
 	}

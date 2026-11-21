@@ -161,6 +161,8 @@ export function registerPWAUpdates(
     let current: ServiceWorkerRegistration;
     try {
       current = await container.register("/sw.js");
+      // Some hosts (e.g. blocked service workers) resolve without a registration.
+      if (!current) throw new Error("service worker registration missing");
     } catch {
       failed();
       return;

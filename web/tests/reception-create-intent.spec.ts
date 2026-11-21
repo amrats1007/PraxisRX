@@ -191,7 +191,7 @@ async function fixture(
 
 async function openRegistration(page: Page) {
   await page
-    .getByRole("button", { name: "Register / book visit", exact: true })
+    .getByRole("button", { name: "Register / Book Visit", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -203,7 +203,7 @@ async function openRegistration(page: Page) {
 async function beginNewChild(dialog: Locator, query: string) {
   const page = dialog.page();
   await expect(
-    dialog.getByRole("button", { name: "New patient", exact: true }),
+    dialog.getByRole("button", { name: "New Patient", exact: true }),
   ).toHaveCount(0);
   await dialog.press("Escape");
   await page.evaluate(() => {
@@ -230,10 +230,10 @@ async function fillIdentity(dialog: Locator, name: string, phone: string) {
 
 async function newChildFromSearch(page: Page, name: string) {
   await page
-    .getByRole("combobox", { name: "Find the patient first", exact: true })
+    .getByRole("combobox", { name: "Find the Patient First", exact: true })
     .fill(name);
   await page
-    .getByRole("option", { name: "Register new patient", exact: true })
+    .getByRole("option", { name: "Register New Patient", exact: true })
     .click();
   return page.getByRole("dialog");
 }
@@ -256,7 +256,7 @@ for (const entry of ["generic", "search"] as const)
     if (entry === "generic") await beginNewChild(first, "First inline child");
     await fillIdentity(first, "First inline child", "01000000003");
     await first
-      .getByLabel("Payment method", { exact: true })
+      .getByLabel("Payment Method", { exact: true })
       .selectOption("cash");
     await first.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
@@ -268,7 +268,7 @@ for (const entry of ["generic", "search"] as const)
     await expect(first.locator("input[type=file]")).toHaveCount(0);
     await first
       .getByRole("button", {
-        name: "Register another visit / booking",
+        name: "Register Another Visit / Booking",
         exact: true,
       })
       .click();
@@ -276,7 +276,7 @@ for (const entry of ["generic", "search"] as const)
       0,
     );
     await expect(
-      first.getByRole("combobox", { name: "Search patient", exact: true }),
+      first.getByRole("combobox", { name: "Search Patient", exact: true }),
     ).toBeVisible();
     await expect(first.locator("input[type=file]")).toHaveCount(0);
     await expect(
@@ -287,7 +287,7 @@ for (const entry of ["generic", "search"] as const)
     await beginNewChild(first, "Second inline child");
     await expect(first.locator('[name="name"]')).toHaveValue("");
     await expect(
-      first.getByLabel("Payment method", { exact: true }),
+      first.getByLabel("Payment Method", { exact: true }),
     ).toHaveValue("later");
     await fillIdentity(first, "Second inline child", "01000000004");
     await first.getByRole("button", { name: "Save", exact: true }).click();
@@ -465,7 +465,7 @@ test("an uncertain new-child arrival reopens its exact command without creating 
     .toBe(1);
   await expect(first.getByRole("alert")).toBeVisible();
   await expect(
-    first.getByRole("button", { name: "Retry same request", exact: true }),
+    first.getByRole("button", { name: "Retry Same Request", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   const continuation = await openRegistration(page);
@@ -482,7 +482,7 @@ test("an uncertain new-child arrival reopens its exact command without creating 
     }),
   ).toBeDisabled();
   await continuation
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(continuation).toHaveCount(0);
   expect(
@@ -531,7 +531,7 @@ test("exact patient-create recovery does not silently create a visit until regis
   const continuation = await openRegistration(page);
   await expect(continuation.locator('[name="name"]')).toBeDisabled();
   await continuation
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(
     continuation.getByRole("heading", {

@@ -131,7 +131,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: "Open patient registration" })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: lang === "ar" ? "تسجيل مريض" : "Register patient",
+      name: lang === "ar" ? "تسجيل مريض" : "Register Patient",
       exact: true,
     });
     await expect(dialog).toBeVisible();
@@ -233,7 +233,7 @@ test("uncertain patient creation reopens and retries the same request without a 
   await page.getByRole("button", { name: "Open patient registration" }).click();
   await expect(page.locator('[name="name"]')).toBeDisabled();
   await page
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(f.writes).toHaveLength(2);
@@ -312,7 +312,7 @@ test("combined booking and registration still creates the patient then the visit
     .getByRole("button", { name: "Open combined registration" })
     .click();
   await expect(
-    page.getByRole("dialog", { name: "Booking and registration", exact: true }),
+    page.getByRole("dialog", { name: "Booking and Registration", exact: true }),
   ).toBeVisible();
   await expect(page.locator('[name="temporary"]')).toHaveCount(0);
   await fillPatient(page);

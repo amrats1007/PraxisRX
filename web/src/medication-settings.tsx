@@ -252,8 +252,8 @@ export function MedicationSettings({ values }: { values: Row }) {
     }
   };
   const labels: Record<string, [string, string]> = {
-    nameAr: ["الاسم بالعربية", "Arabic name"],
-    nameEn: ["الاسم بالإنجليزية", "English name"],
+    nameAr: ["الاسم بالعربية", "Arabic Name"],
+    nameEn: ["الاسم بالإنجليزية", "English Name"],
   };
   return (
     <Card className="medication-settings">
@@ -273,7 +273,7 @@ export function MedicationSettings({ values }: { values: Row }) {
         </span>
         {dirty && (
           <AdministrationStatus tone="warning">
-            {ar ? "تغييرات غير محفوظة" : "Unsaved changes"}
+            {ar ? "تغييرات غير محفوظة" : "Unsaved Changes"}
           </AdministrationStatus>
         )}
       </AdministrationSummary>
@@ -298,7 +298,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                   <Search size={18} aria-hidden="true" />
                   <input
                     type="search"
-                    aria-label={ar ? "البحث في الأدوية" : "Search medicines"}
+                    aria-label={ar ? "البحث في الأدوية" : "Search Medicines"}
                     placeholder={
                       ar ? "ابحث باسم الدواء…" : "Search medicine names…"
                     }
@@ -341,12 +341,12 @@ export function MedicationSettings({ values }: { values: Row }) {
                 }}
               >
                 <Plus size={17} />
-                {ar ? "إضافة دواء" : "Add medicine"}
+                {ar ? "إضافة دواء" : "Add Medicine"}
               </button>
               <div className="medication-catalog-list">
                 {visibleMedicines.map((m) => {
                   const index = medicines.indexOf(m),
-                    name = label(m, ar ? "دواء جديد" : "New medicine");
+                    name = label(m, ar ? "دواء جديد" : "New Medicine");
                   return (
                     <div
                       key={m.id}
@@ -419,7 +419,7 @@ export function MedicationSettings({ values }: { values: Row }) {
             <section className="examination-definition medication-definition">
               <header className="admin-section-heading medication-definition-header">
                 <div>
-                  <h3>{ar ? "بيانات الدواء" : "Medicine details"}</h3>
+                  <h3>{ar ? "بيانات الدواء" : "Medicine Details"}</h3>
                 </div>
               </header>
               <fieldset
@@ -461,15 +461,15 @@ export function MedicationSettings({ values }: { values: Row }) {
                   />
                   <span
                     className="system-toggle-state"
-                    data-ghost={ar ? "دواء غير فعّال" : "Medicine disabled"}
+                    data-ghost={ar ? "دواء غير فعّال" : "Medicine Disabled"}
                   >
                     {ar
                       ? medicine.enabled
                         ? "دواء فعّال"
                         : "دواء غير فعّال"
                       : medicine.enabled
-                        ? "Medicine enabled"
-                        : "Medicine disabled"}
+                        ? "Medicine Enabled"
+                        : "Medicine Disabled"}
                   </span>
                 </label>
                 <div className="medication-item-actions">
@@ -484,7 +484,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                           action="save"
                           type="submit"
                           className="primary"
-                          aria-label={ar ? "حفظ الدواء" : "Save medicine"}
+                          aria-label={ar ? "حفظ الدواء" : "Save Medicine"}
                           disabled={disabled}
                         >
                           {ar ? "حفظ" : "Save"}
@@ -493,7 +493,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                           action="cancel"
                           type="button"
                           aria-label={
-                            ar ? "إلغاء تعديل الدواء" : "Cancel medicine edit"
+                            ar ? "إلغاء تعديل الدواء" : "Cancel Medicine Edit"
                           }
                           disabled={busy}
                           onClick={() => {
@@ -510,7 +510,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                       <ActionButton
                         action="edit"
                         type="button"
-                        aria-label={ar ? "تعديل الدواء" : "Edit medicine"}
+                        aria-label={ar ? "تعديل الدواء" : "Edit Medicine"}
                         disabled={
                           busy ||
                           !online ||
@@ -532,7 +532,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                       editing={!edit.locked || individualEditing}
                       scopeLabel={label(
                         medicine,
-                        ar ? "الدواء المحدد" : "Selected medicine",
+                        ar ? "الدواء المحدد" : "Selected Medicine",
                       )}
                     />
                   )}
@@ -561,10 +561,10 @@ export function MedicationSettings({ values }: { values: Row }) {
               >
                 <AdministrationSection
                   className="medication-dose-settings"
-                  title={ar ? "جرعات الدواء" : "Medicine doses"}
+                  title={ar ? "جرعات الدواء" : "Medicine Doses"}
                   description={
                     <>
-                      {ar ? "الجرعات الفعّالة: " : "Enabled doses: "}
+                      {ar ? "الجرعات الفعّالة: " : "Enabled Doses: "}
                       {
                         (medicine.doses || []).filter((d: Row) => d.enabled)
                           .length
@@ -651,7 +651,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                           <span
                             className="system-toggle-state"
                             data-ghost={
-                              ar ? "جرعة غير فعّالة" : "Dose disabled"
+                              ar ? "جرعة غير فعّالة" : "Dose Disabled"
                             }
                           >
                             {ar
@@ -659,8 +659,8 @@ export function MedicationSettings({ values }: { values: Row }) {
                                 ? "جرعة فعّالة"
                                 : "جرعة غير فعّالة"
                               : dose.enabled
-                                ? "Dose enabled"
-                                : "Dose disabled"}
+                                ? "Dose Enabled"
+                                : "Dose Disabled"}
                           </span>
                         </label>
                         <button
@@ -683,7 +683,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                           }
                         >
                           <Trash2 size={17} />
-                          {ar ? "حذف الجرعة" : "Remove dose"}
+                          {ar ? "حذف الجرعة" : "Remove Dose"}
                         </button>
                       </div>
                     </section>
@@ -708,7 +708,7 @@ export function MedicationSettings({ values }: { values: Row }) {
                     }
                   >
                     <Plus size={17} />
-                    {ar ? "إضافة جرعة" : "Add dose"}
+                    {ar ? "إضافة جرعة" : "Add Dose"}
                   </button>
                 </div>
               </fieldset>

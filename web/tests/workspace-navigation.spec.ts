@@ -65,7 +65,7 @@ test("doctor keeps administration separate and returns to the clinical workspace
     nav.getByRole("button", { name: "Settings", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .getByRole("button", { name: "Open Administration Workspace", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/admin$/);
   await page.screenshot({
@@ -75,10 +75,10 @@ test("doctor keeps administration separate and returns to the clinical workspace
   await expect(page.locator(".sidebar")).toHaveCount(0);
   await expect(page.locator(".administration-header")).toBeVisible();
   await expect(
-    nav.getByRole("button", { name: "Clinical workspace", exact: true }),
+    nav.getByRole("button", { name: "Clinical Workspace", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Return to my workspace", exact: true })
+    .getByRole("button", { name: "Return to My Workspace", exact: true })
     .click();
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(page.locator(".sidebar")).toHaveCount(0);
@@ -104,7 +104,7 @@ test("unauthorized administrative deep link canonicalizes without administrative
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(
     page.getByRole("button", {
-      name: "Open administration workspace",
+      name: "Open Administration Workspace",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -131,7 +131,7 @@ test("dedicated administrator lands in administration with no operational naviga
     nav.getByRole("button", { name: "Patients", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Return to my workspace", exact: true }),
+    page.getByRole("button", { name: "Return to My Workspace", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -184,7 +184,7 @@ test("live room entry does not move an administrative workspace into clinical", 
   ]);
   await expect.poll(() => !!socket).toBe(true);
   await page
-    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .getByRole("button", { name: "Open Administration Workspace", exact: true })
     .click();
   const before = requests.filter((path) =>
     path.endsWith("/notifications"),
@@ -214,14 +214,14 @@ test("legacy doctor with administration access keeps clinical workspace and admi
   await expect(page.locator(".doctor-app-cards")).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Open administration workspace",
+      name: "Open Administration Workspace",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     page
       .locator(".doctor-app-cards")
-      .getByRole("button", { name: "Clinical workspace", exact: true }),
+      .getByRole("button", { name: "Clinical Workspace", exact: true }),
   ).toBeVisible();
 });
 
@@ -236,7 +236,7 @@ test("old settings link opens isolated administration and supports refresh", asy
   );
   await expect(page).toHaveURL(/\/staff\/admin\/team$/);
   await expect(
-    page.getByRole("button", { name: "Return to my workspace", exact: true }),
+    page.getByRole("button", { name: "Return to My Workspace", exact: true }),
   ).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/\/staff\/admin\/team$/);

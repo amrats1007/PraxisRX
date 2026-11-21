@@ -84,7 +84,7 @@ async function statusFixture(page: Page, lang: "ar" | "en") {
   await page.reload();
   const queue = page.locator(".reception-queue-panel"),
     counts = queue.getByRole("group", {
-      name: lang === "ar" ? "حالة الانتظار" : "Queue counts",
+      name: lang === "ar" ? "حالة الانتظار" : "Queue Counts",
       exact: true,
     }),
     badge = (status: string) =>
@@ -111,7 +111,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(room).toHaveAttribute("aria-pressed", "false");
     await expect(consulted).toHaveAttribute("aria-pressed", "false");
     await expect(waiting).toContainText(ar ? "منتظر" : "Waiting");
-    await expect(room).toContainText(ar ? "بالغرفة" : "In room");
+    await expect(room).toContainText(ar ? "بالغرفة" : "In Room");
     await expect(consulted).toContainText(ar ? "تم الكشف" : "Consulted");
     await expect(waiting.locator("b")).toHaveText("3");
     await expect(room.locator("b")).toHaveText("1");
@@ -126,7 +126,7 @@ for (const lang of ["ar", "en"] as const)
 
     await f.queue
       .getByRole("button", {
-        name: ar ? "الصفحة التالية للدور" : "Next queue page",
+        name: ar ? "الصفحة التالية للدور" : "Next Queue Page",
         exact: true,
       })
       .click();
@@ -185,7 +185,7 @@ for (const lang of ["ar", "en"] as const)
       }),
     ).toHaveCount(0);
     const priority = f.queue.getByRole("combobox", {
-        name: ar ? "أولوية الزيارة" : "Visit priority",
+        name: ar ? "أولوية الزيارة" : "Visit Priority",
         exact: true,
       }),
       search = f.queue.getByRole("searchbox", {
@@ -193,11 +193,11 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       });
     const preparation = f.queue.getByRole("combobox", {
-      name: ar ? "حالة التجهيز" : "Preparation status",
+      name: ar ? "حالة التجهيز" : "Preparation Status",
       exact: true,
     });
     await expect(preparation.locator("option")).toHaveText(
-      ar ? ["الكل", "جاهز", "غير جاهز"] : ["All", "Ready", "Not ready"],
+      ar ? ["الكل", "جاهز", "غير جاهز"] : ["All", "Ready", "Not Ready"],
     );
     await preparation.selectOption("complete");
     await expect.poll(() => f.latest().get("preparation")).toBe("complete");
@@ -207,7 +207,7 @@ for (const lang of ["ar", "en"] as const)
       .toBe("needs_preparation");
     await preparation.selectOption("all");
     const source = f.queue.getByRole("combobox", {
-      name: ar ? "مصدر التسجيل" : "Registration source",
+      name: ar ? "مصدر التسجيل" : "Registration Source",
       exact: true,
     });
     await source.selectOption("phone");

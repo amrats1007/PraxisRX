@@ -22,7 +22,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(6);
     await expect(
       page.locator(".reception-home .reception-app-cards").getByRole("button", {
-        name: ar ? "طلبات حجز المتابعة" : "Follow-up booking requests",
+        name: ar ? "طلبات حجز المتابعة" : "Follow-Up Booking Requests",
         exact: true,
       }),
     ).toBeVisible();
@@ -69,9 +69,9 @@ for (const lang of ["ar", "en"] as const) {
       ar
         ? ["حجوزات بانتظار الحضور", "منتظر", "بالغرفة", "تم الكشف"]
         : [
-            "Bookings awaiting arrival",
-            "Patients waiting",
-            "In the examination room",
+            "Bookings Awaiting Arrival",
+            "Patients Waiting",
+            "In the Examination Room",
             "Consulted",
           ],
     );
@@ -87,7 +87,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(
       waiting.getByRole("columnheader", {
-        name: ar ? "أولوية الزيارة" : "Visit priority",
+        name: ar ? "أولوية الزيارة" : "Visit Priority",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -106,7 +106,7 @@ for (const lang of ["ar", "en"] as const) {
       room.locator(".reception-home-queue-order, .reception-home-room-status"),
     ).toHaveCount(0);
     await expect(room).not.toContainText(
-      ar ? "داخل غرفة الكشف" : "In the examination room",
+      ar ? "داخل غرفة الكشف" : "In the Examination Room",
     );
     const badges = room.locator(".reception-home-room-badges");
     await expect(badges.locator(".reception-pill")).toHaveCount(7);
@@ -127,7 +127,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(badges.locator(".room-patient-time")).toHaveAttribute(
       "data-tooltip",
-      ar ? "وقت الحضور" : "Arrival time",
+      ar ? "وقت الحضور" : "Arrival Time",
     );
     await expect(badges.locator(".room-patient-time time")).toHaveAttribute(
       "datetime",
@@ -149,7 +149,7 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator(".reception-home .reception-app-cards")
       .getByRole("button", {
-        name: ar ? "مكتب حجز وتسجيل" : "Booking and registration desk",
+        name: ar ? "مكتب حجز وتسجيل" : "Booking and Registration Desk",
         exact: true,
       })
       .click();
@@ -157,7 +157,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".reception-desk")).toBeVisible();
     await page
       .getByRole("button", {
-        name: ar ? "مساحة الاستقبال" : "Reception workspace",
+        name: ar ? "مساحة الاستقبال" : "Reception Workspace",
         exact: true,
       })
       .click();
@@ -201,11 +201,11 @@ for (const lang of ["ar", "en"] as const) {
     );
     await expect(badges.locator(".room-patient-visit-type")).toHaveAttribute(
       "data-tooltip",
-      ar ? "نوع الزيارة" : "Visit type",
+      ar ? "نوع الزيارة" : "Visit Type",
     );
     await expect(badges.locator(".room-patient-time")).toHaveAttribute(
       "data-tooltip",
-      ar ? "وقت التسجيل" : "Registration time",
+      ar ? "وقت التسجيل" : "Registration Time",
     );
     await expect(badges.locator(".room-patient-time time")).toHaveAttribute(
       "datetime",
@@ -220,7 +220,7 @@ for (const lang of ["ar", "en"] as const) {
     });
     fixture.pushEvent("reception.queue.changed");
     await expect(badges.locator(".room-patient-visit-type")).toHaveText(
-      ar ? "نوع زيارة غير متاح" : "Visit type unavailable",
+      ar ? "نوع زيارة غير متاح" : "Visit Type Unavailable",
     );
     expect(fixture.mutations).toHaveLength(0);
   });
@@ -310,7 +310,7 @@ test("home waiting duration follows the server clock and preserves every occupie
     rooms: [firstRoom, secondRoom],
   });
   fixture.pushEvent("reception.queue.changed");
-  const table = page.getByRole("table", { name: "Waiting list" });
+  const table = page.getByRole("table", { name: "Waiting List" });
   await expect(table).toContainText("12 minutes");
   await expect(table).toContainText("Examination");
   await expect(table).not.toContainText("Not a clinical complaint");
@@ -321,7 +321,7 @@ test("home waiting duration follows the server clock and preserves every occupie
     "Second room patient",
   );
   await expect(page.locator(".reception-home-room")).not.toContainText(
-    "Room available",
+    "Room Available",
   );
   await expect(page.locator(".reception-home-room-patient h3")).toHaveText([
     "First room patient",
@@ -573,6 +573,37 @@ test("home refreshes at server midnight and coalesces wake events", async ({
           .length,
     )
     .toBe(4);
+});
+
+// The clinic closes its workday the next morning, so after Cairo midnight the
+// home booking list keeps showing the still-open workday's bookings.
+test("home bookings follow the open workday after Cairo midnight", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-10-13T21:30:00Z") });
+  const fixture = await receptionFixture(page, {
+    permissions: ["*"],
+    path: "/staff",
+    prepareDay: (day) => ({
+      ...day,
+      day: "2026-10-13",
+      serverNow: "2026-10-13T21:30:00Z",
+      nextDayAt: "2026-10-14T21:00:00Z",
+    }),
+  });
+  await expect(page.locator(".reception-home-bookings")).toBeVisible();
+  const bookingDays = () =>
+    fixture.requests
+      .filter((path) => path.startsWith("/api/v1/staff/appointments?"))
+      .map((path) => new URLSearchParams(path.split("?")[1]).get("day"));
+  await expect.poll(bookingDays).toContain("2026-10-13");
+  expect(bookingDays()).not.toContain("2026-10-14");
+  // The heading still names today's calendar date in Cairo.
+  await expect(page.locator(".reception-home time")).toHaveAttribute(
+    "datetime",
+    "2026-10-14",
+  );
+  expect(fixture.mutations).toHaveLength(0);
 });
 
 for (const lang of ["ar", "en"] as const)

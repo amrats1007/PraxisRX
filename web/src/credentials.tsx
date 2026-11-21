@@ -27,7 +27,7 @@ export function CredentialCopy({
           }
         }}
       >
-        {lang === "ar" ? "نسخ بيانات الدخول" : "Copy credentials"}
+        {lang === "ar" ? "نسخ بيانات الدخول" : "Copy Credentials"}
       </button>
       <span role="status">{message}</span>
     </>
@@ -55,7 +55,7 @@ export function CredentialReissue({
       <summary>
         {lang === "ar"
           ? "إعادة إصدار كلمة مرور مؤقتة"
-          : "Reissue temporary password"}
+          : "Reissue Temporary Password"}
       </summary>
       <p className="muted">
         {lang === "ar"

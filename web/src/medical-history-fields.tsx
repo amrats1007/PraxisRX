@@ -2,8 +2,8 @@ import type { Row } from "./api";
 import { examinationAnswer, examinationTypes } from "./examination-fields";
 
 export const medicalHistoryTypes: Record<string, [string, string]> = {
-  allergies: ["قسم الحساسية", "Allergy section"],
-  chronic_conditions: ["قسم الأمراض المزمنة", "Chronic-condition section"],
+  allergies: ["قسم الحساسية", "Allergy Section"],
+  chronic_conditions: ["قسم الأمراض المزمنة", "Chronic-Condition Section"],
   ...examinationTypes,
 };
 export const defaultMedicalHistoryFields: Row[] = [
@@ -18,7 +18,7 @@ export const defaultMedicalHistoryFields: Row[] = [
   {
     id: "chronicConditionHistory",
     nameAr: "الأمراض المزمنة",
-    nameEn: "Chronic conditions",
+    nameEn: "Chronic Conditions",
     type: "chronic_conditions",
     enabled: true,
     required: false,
@@ -26,7 +26,7 @@ export const defaultMedicalHistoryFields: Row[] = [
   {
     id: "birthHistory",
     nameAr: "تاريخ الولادة",
-    nameEn: "Birth history",
+    nameEn: "Birth History",
     type: "textarea",
     enabled: true,
     required: false,
@@ -34,7 +34,7 @@ export const defaultMedicalHistoryFields: Row[] = [
   {
     id: "medicalHistory",
     nameAr: "التاريخ المرضي",
-    nameEn: "Medical history",
+    nameEn: "Medical History",
     type: "textarea",
     enabled: true,
     required: false,
@@ -42,7 +42,7 @@ export const defaultMedicalHistoryFields: Row[] = [
   {
     id: "surgicalHistory",
     nameAr: "التاريخ الجراحي",
-    nameEn: "Surgical history",
+    nameEn: "Surgical History",
     type: "textarea",
     enabled: true,
     required: false,
@@ -50,7 +50,7 @@ export const defaultMedicalHistoryFields: Row[] = [
   {
     id: "familyHistory",
     nameAr: "التاريخ العائلي",
-    nameEn: "Family history",
+    nameEn: "Family History",
     type: "textarea",
     enabled: true,
     required: false,
@@ -102,7 +102,7 @@ export function HistoryArchive({
         {title ||
           (ar
             ? "بيانات محفوظة من بنود سابقة"
-            : "Saved data from previous fields")}
+            : "Saved Data from Previous Fields")}
       </h3>
       <dl>
         {entries.map((entry, i) => (

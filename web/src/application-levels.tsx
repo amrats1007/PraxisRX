@@ -71,7 +71,7 @@ export function useAccessCatalog() {
 export const accessLevelLabel = (level: number, ar: boolean) =>
   (ar
     ? ["غير مسموح", "اطلاع فقط", "إدخال", "تعديل", "فتح", "حذف"]
-    : ["Not allowed", "Read only", "Create", "Edit", "Reopen", "Delete"])[
+    : ["Not Allowed", "Read Only", "Create", "Edit", "Reopen", "Delete"])[
     level
   ];
 
@@ -90,14 +90,14 @@ export function AccessRoleField({
   const ar = lang === "ar";
   return (
     <label className="field">
-      <span>{ar ? "الدور المرتبط" : "Access role"}</span>
+      <span>{ar ? "الدور المرتبط" : "Access Role"}</span>
       <select
         name="accessRole"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
       >
-        <option value="">{ar ? "بدون دور" : "No role"}</option>
+        <option value="">{ar ? "بدون دور" : "No Role"}</option>
         {roles.map((role) => (
           <option key={role.id} value={role.id}>
             {ar ? role.nameAr : role.nameEn || role.nameAr}
@@ -132,7 +132,7 @@ export function ApplicationLevelMatrix({
   return (
     <div className="wide application-level-matrix">
       <label className="field">
-        <span>{ar ? "بحث التطبيقات" : "Search applications"}</span>
+        <span>{ar ? "بحث التطبيقات" : "Search Applications"}</span>
         <input
           placeholder={fieldPlaceholder(
             ar ? "بحث التطبيقات" : "Search applications",
@@ -181,7 +181,7 @@ export function ApplicationLevelMatrix({
                   >
                     {inherited && (
                       <option value="inherit">
-                        {ar ? "اتباع الدور" : "Follow role"} —{" "}
+                        {ar ? "اتباع الدور" : "Follow Role"} —{" "}
                         {accessLevelLabel(inherited[app.id] || 0, ar)}
                       </option>
                     )}
@@ -203,7 +203,7 @@ export function ApplicationLevelMatrix({
                   {(effective[app.id] || 0) >= 3 && !app.readOnly
                     ? ar
                       ? " · إغلاق البيانات"
-                      : " · Close data"
+                      : " · Close Data"
                     : ""}
                 </small>
               </div>

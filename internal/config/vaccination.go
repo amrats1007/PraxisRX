@@ -94,15 +94,15 @@ func VaccinationDefinitions(kind string, fields []ExaminationField) []Examinatio
 	if fields != nil {
 		return fields
 	}
-	name := ExaminationField{ID: "vaccineName", NameAr: "اسم التطعيم", NameEn: "Vaccine name", Type: "text", Required: true, Enabled: true}
-	amount := ExaminationField{ID: "doseAmount", NameAr: "مقدار الجرعة", NameEn: "Dose amount", Type: "number", Enabled: true}
-	unit := ExaminationField{ID: "doseUnit", NameAr: "وحدة الجرعة", NameEn: "Dose unit", Type: "text", Enabled: true}
-	stage := ExaminationField{ID: "doseLabel", NameAr: "الجرعة / المرحلة", NameEn: "Dose / stage", Type: "text", Enabled: true}
+	name := ExaminationField{ID: "vaccineName", NameAr: "اسم التطعيم", NameEn: "Vaccine Name", Type: "text", Required: true, Enabled: true}
+	amount := ExaminationField{ID: "doseAmount", NameAr: "مقدار الجرعة", NameEn: "Dose Amount", Type: "number", Enabled: true}
+	unit := ExaminationField{ID: "doseUnit", NameAr: "وحدة الجرعة", NameEn: "Dose Unit", Type: "text", Enabled: true}
+	stage := ExaminationField{ID: "doseLabel", NameAr: "الجرعة / المرحلة", NameEn: "Dose / Stage", Type: "text", Enabled: true}
 	if kind == "vaccination_recommendation" {
-		return []ExaminationField{name, {ID: "targetDate", NameAr: "تاريخ التطعيم القادم", NameEn: "Next vaccination date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "instructions", NameAr: "التعليمات", NameEn: "Instructions", Type: "textarea", Enabled: true}}
+		return []ExaminationField{name, {ID: "targetDate", NameAr: "تاريخ التطعيم القادم", NameEn: "Next Vaccination Date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "instructions", NameAr: "التعليمات", NameEn: "Instructions", Type: "textarea", Enabled: true}}
 	}
 	if kind == "vaccination_administration" {
-		return []ExaminationField{name, {ID: "administeredDate", NameAr: "تاريخ الإعطاء", NameEn: "Administration date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "site", NameAr: "موضع التطعيم", NameEn: "Vaccination site", Type: "text", Enabled: true}, {ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot number", Type: "text", Enabled: true}, {ID: "notes", NameAr: "ملاحظات", NameEn: "Notes", Type: "textarea", Enabled: true}}
+		return []ExaminationField{name, {ID: "administeredDate", NameAr: "تاريخ الإعطاء", NameEn: "Administration Date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "site", NameAr: "موضع التطعيم", NameEn: "Vaccination Site", Type: "text", Enabled: true}, {ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot Number", Type: "text", Enabled: true}, {ID: "notes", NameAr: "ملاحظات", NameEn: "Notes", Type: "textarea", Enabled: true}}
 	}
-	return []ExaminationField{name, {ID: "administeredDate", NameAr: "تاريخ التطعيم", NameEn: "Vaccination date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "source", NameAr: "مصدر المعلومة", NameEn: "Information source", Type: "select", Enabled: true, Options: []ExaminationOption{{ID: "guardian_report", NameAr: "ولي الأمر", NameEn: "Guardian report"}, {ID: "document", NameAr: "وثيقة", NameEn: "Document"}, {ID: "other_clinic", NameAr: "عيادة أخرى", NameEn: "Other clinic"}}}, {ID: "evidenceNote", NameAr: "تفاصيل المصدر والتحقق", NameEn: "Source and verification note", Type: "textarea", Enabled: true}, {ID: "site", NameAr: "موضع التطعيم", NameEn: "Vaccination site", Type: "text", Enabled: true}, {ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot number", Type: "text", Enabled: true}, {ID: "notes", NameAr: "ملاحظات", NameEn: "Notes", Type: "textarea", Enabled: true}}
+	return []ExaminationField{name, {ID: "administeredDate", NameAr: "تاريخ التطعيم", NameEn: "Vaccination Date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "source", NameAr: "مصدر المعلومة", NameEn: "Information Source", Type: "select", Enabled: true, Options: []ExaminationOption{{ID: "guardian_report", NameAr: "ولي الأمر", NameEn: "Guardian Report"}, {ID: "document", NameAr: "وثيقة", NameEn: "Document"}, {ID: "other_clinic", NameAr: "عيادة أخرى", NameEn: "Other Clinic"}}}, {ID: "evidenceNote", NameAr: "تفاصيل المصدر والتحقق", NameEn: "Source and Verification Note", Type: "textarea", Enabled: true}, {ID: "site", NameAr: "موضع التطعيم", NameEn: "Vaccination Site", Type: "text", Enabled: true}, {ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot Number", Type: "text", Enabled: true}, {ID: "notes", NameAr: "ملاحظات", NameEn: "Notes", Type: "textarea", Enabled: true}}
 }

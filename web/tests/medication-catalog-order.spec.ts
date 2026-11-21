@@ -177,7 +177,7 @@ for (const lang of ["ar", "en"]) {
     const original = structuredClone(f.settings.clinicalMasterData);
     const actions = page.locator(".medication-item-actions");
     const englishName = page.getByLabel(
-      ar ? "الاسم بالإنجليزية" : "English name",
+      ar ? "الاسم بالإنجليزية" : "English Name",
       {
         exact: true,
       },
@@ -185,13 +185,13 @@ for (const lang of ["ar", "en"]) {
     await expect(englishName).toBeDisabled();
     await actions
       .getByRole("button", {
-        name: ar ? "تعديل الدواء" : "Edit medicine",
+        name: ar ? "تعديل الدواء" : "Edit Medicine",
         exact: true,
       })
       .click();
     await englishName.fill("Updated Alpha");
     await page
-      .getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+      .getByLabel((ar ? "الاسم بالإنجليزية" : "English Name") + " 1", {
         exact: true,
       })
       .fill("Updated dose");
@@ -207,7 +207,7 @@ for (const lang of ["ar", "en"]) {
     });
     await actions
       .getByRole("button", {
-        name: ar ? "حفظ الدواء" : "Save medicine",
+        name: ar ? "حفظ الدواء" : "Save Medicine",
         exact: true,
       })
       .click();
@@ -226,14 +226,14 @@ for (const lang of ["ar", "en"]) {
     await page.locator(".medication-select").nth(1).click();
     await actions
       .getByRole("button", {
-        name: ar ? "تعديل الدواء" : "Edit medicine",
+        name: ar ? "تعديل الدواء" : "Edit Medicine",
         exact: true,
       })
       .click();
     await englishName.fill("Updated Beta");
     await actions
       .getByRole("button", {
-        name: ar ? "حفظ الدواء" : "Save medicine",
+        name: ar ? "حفظ الدواء" : "Save Medicine",
         exact: true,
       })
       .click();
@@ -260,19 +260,19 @@ for (const lang of ["ar", "en"]) {
     const actions = page.locator(".medication-item-actions");
     await actions
       .getByRole("button", {
-        name: ar ? "تعديل الدواء" : "Edit medicine",
+        name: ar ? "تعديل الدواء" : "Edit Medicine",
         exact: true,
       })
       .click();
     const englishName = page.getByLabel(
-      ar ? "الاسم بالإنجليزية" : "English name",
+      ar ? "الاسم بالإنجليزية" : "English Name",
       {
         exact: true,
       },
     );
     await englishName.fill("Unsaved medicine");
     await page
-      .getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+      .getByLabel((ar ? "الاسم بالإنجليزية" : "English Name") + " 1", {
         exact: true,
       })
       .fill("Unsaved dose");
@@ -286,14 +286,14 @@ for (const lang of ["ar", "en"]) {
     });
     await actions
       .getByRole("button", {
-        name: ar ? "إلغاء تعديل الدواء" : "Cancel medicine edit",
+        name: ar ? "إلغاء تعديل الدواء" : "Cancel Medicine Edit",
         exact: true,
       })
       .click();
     await expect(englishName).toHaveValue("Alpha medicine");
     await expect(englishName).toBeDisabled();
     await expect(
-      page.getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+      page.getByLabel((ar ? "الاسم بالإنجليزية" : "English Name") + " 1", {
         exact: true,
       }),
     ).toHaveValue("First dose");
@@ -308,18 +308,18 @@ test("an individual medicine save failure retains its draft for retry", async ({
   const f = await fixture(page, { failSave: true });
   const actions = page.locator(".medication-item-actions");
   await actions
-    .getByRole("button", { name: "Edit medicine", exact: true })
+    .getByRole("button", { name: "Edit Medicine", exact: true })
     .click();
-  const name = page.getByLabel("English name", { exact: true });
+  const name = page.getByLabel("English Name", { exact: true });
   await name.fill("Retry Alpha");
   await actions
-    .getByRole("button", { name: "Save medicine", exact: true })
+    .getByRole("button", { name: "Save Medicine", exact: true })
     .click();
   await expect(page.locator(".toast")).toContainText("Save unavailable");
   await expect(name).toHaveValue("Retry Alpha");
   await expect(name).toBeEnabled();
   await actions
-    .getByRole("button", { name: "Save medicine", exact: true })
+    .getByRole("button", { name: "Save Medicine", exact: true })
     .click();
   await expect.poll(() => f.writes.length).toBe(2);
   expect(f.writes[1].value.medications[0].nameEn).toBe("Retry Alpha");
@@ -336,11 +336,11 @@ for (const lang of ["ar", "en"]) {
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     const englishName = page.getByLabel(
-      ar ? "الاسم بالإنجليزية" : "English name",
+      ar ? "الاسم بالإنجليزية" : "English Name",
       { exact: true },
     );
     const englishDose = page.getByLabel(
-      (ar ? "الاسم بالإنجليزية" : "English name") + " 1",
+      (ar ? "الاسم بالإنجليزية" : "English Name") + " 1",
       { exact: true },
     );
     await englishName.fill("Broncopro 500m.g");
@@ -400,7 +400,7 @@ for (const lang of ["ar", "en"]) {
       beta,
     );
     await expect(
-      page.getByLabel(ar ? "الاسم بالإنجليزية" : "English name", {
+      page.getByLabel(ar ? "الاسم بالإنجليزية" : "English Name", {
         exact: true,
       }),
     ).toHaveValue("Alpha medicine");
@@ -427,7 +427,7 @@ for (const lang of ["ar", "en"]) {
       { amount: 2, unit: "ml", schedule: "Daily" },
     );
     expect(f.settings.clinicalMasterData.diagnoses[0].id).toBe("diag");
-    await page.getByRole("button", { name: "Switch workspace" }).click();
+    await page.getByRole("button", { name: "Switch Workspace" }).click();
     await expect(
       page.locator(".prescription-list").first().getByRole("button"),
     ).toHaveText([beta, alpha]);
@@ -439,7 +439,7 @@ for (const lang of ["ar", "en"]) {
     await expect(page.locator(".prescription-selected-row")).toContainText(
       second,
     );
-    await page.getByRole("button", { name: "Switch workspace" }).click();
+    await page.getByRole("button", { name: "Switch Workspace" }).click();
     await expect(page.locator(".medication-select").first()).toHaveAttribute(
       "aria-label",
       beta,
@@ -454,7 +454,7 @@ for (const lang of ["ar", "en"]) {
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     const search = page.getByRole("searchbox", {
-      name: ar ? "البحث في الأدوية" : "Search medicines",
+      name: ar ? "البحث في الأدوية" : "Search Medicines",
     });
     await search.fill("  bEtA  ");
     await expect(page.locator(".medication-select")).toHaveCount(1);
@@ -480,7 +480,7 @@ for (const lang of ["ar", "en"]) {
       alpha,
     );
     await expect(
-      page.getByLabel((ar ? "الاسم بالإنجليزية" : "English name") + " 1", {
+      page.getByLabel((ar ? "الاسم بالإنجليزية" : "English Name") + " 1", {
         exact: true,
       }),
     ).toHaveValue("First dose");
@@ -530,7 +530,7 @@ for (const config of [
       .all())
       await expect(button).toBeDisabled();
     const individualEdit = page.getByRole("button", {
-      name: "Edit medicine",
+      name: "Edit Medicine",
       exact: true,
     });
     if ("online" in config) await expect(individualEdit).toBeDisabled();
@@ -557,7 +557,7 @@ for (const lang of ["ar", "en"])
     await expect(page.locator(".medication-select")).toHaveCount(0);
     await expect(
       page.getByRole("button", {
-        name: lang === "ar" ? "إضافة دواء" : "Add medicine",
+        name: lang === "ar" ? "إضافة دواء" : "Add Medicine",
         exact: true,
       }),
     ).toBeEnabled();

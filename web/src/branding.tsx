@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Image, X } from "lucide-react";
 import { api } from "./api";
 import { useApp } from "./ui";
+import "./branding.css";
 
 export async function uploadClinicLogo(file: File, setup = false, token = "") {
   const form = new FormData();
@@ -52,7 +53,7 @@ export function LogoPicker({
         )}
       </div>
       <div className="logo-picker-content">
-        <strong>{lang === "ar" ? "شعار العيادة" : "Clinic logo"}</strong>
+        <strong>{lang === "ar" ? "شعار العيادة" : "Clinic Logo"}</strong>
         <p className="muted small">
           {lang === "ar"
             ? settings
@@ -69,7 +70,7 @@ export function LogoPicker({
           aria-label={
             lang === "ar"
               ? "اختيار صورة شعار العيادة"
-              : "Choose clinic logo image"
+              : "Choose Clinic Logo Image"
           }
           accept="image/png,image/jpeg,image/webp"
           disabled={!online}
@@ -105,17 +106,17 @@ export function LogoPicker({
             {file || current
               ? lang === "ar"
                 ? "تغيير الصورة"
-                : "Change image"
+                : "Change Image"
               : lang === "ar"
                 ? "اختيار صورة"
-                : "Choose image"}
+                : "Choose Image"}
           </button>
           {file && (
             <button
               type="button"
               disabled={!online}
               aria-label={
-                lang === "ar" ? "إلغاء اختيار الصورة" : "Clear selected image"
+                lang === "ar" ? "إلغاء اختيار الصورة" : "Clear Selected Image"
               }
               onClick={() => {
                 if (input.current) input.current.value = "";

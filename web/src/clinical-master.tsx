@@ -75,7 +75,7 @@ function ParentDiagnosisSelect({
   onChange: (parentId: string) => void;
 }) {
   const [engaged, setEngaged] = useState(false);
-  const label = ar ? "يندرج تحت التشخيص" : "Parent diagnosis";
+  const label = ar ? "يندرج تحت التشخيص" : "Parent Diagnosis";
   const id = entry.item.id;
   // An entry cannot move under itself or under one of its own sub-diagnoses.
   const options = entries.filter((other) =>
@@ -99,14 +99,14 @@ function ParentDiagnosisSelect({
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="">
-          {ar ? "تشخيص رئيسى (المستوى الأول)" : "Main diagnosis (top level)"}
+          {ar ? "تشخيص رئيسى (المستوى الأول)" : "Main Diagnosis (Top Level)"}
         </option>
         {options.map((other) => (
           <option key={other.item.id} value={other.item.id}>
             {diagnosisOptionLabel(
               other,
               `${other.number}. ${
-                diagnosisName(other.item, ar) || (ar ? "بند جديد" : "New entry")
+                diagnosisName(other.item, ar) || (ar ? "بند جديد" : "New Entry")
               }`,
             )}
           </option>
@@ -148,7 +148,7 @@ export function MasterDataSettings({
       : "medications",
   );
   const names: Row = {
-    medications: ["الأدوية", "Medications"],
+    medications: ["الأدوية", "Medicines"],
     diagnoses: ["التشخيصات", "Diagnoses"],
     investigations: ["الفحوصات", "Investigations"],
   };
@@ -189,7 +189,7 @@ export function MasterDataSettings({
     setPinnedIds((current) => new Set(current).add(id));
   const summary = hierarchical ? diagnosisCatalogSummary(items) : null;
   const itemName = (item: Row) =>
-    diagnosisName(item, ar) || (ar ? "بند جديد" : "New entry");
+    diagnosisName(item, ar) || (ar ? "بند جديد" : "New Entry");
   const entries: DiagnosisTreeEntry[] = hierarchical
     ? diagnosisTree(items)
     : items.map((item, index) => ({
@@ -267,7 +267,7 @@ export function MasterDataSettings({
           ? names[activeCategory][lang === "ar" ? 0 : 1]
           : lang === "ar"
             ? "القوائم السريرية المحلية"
-            : "Clinic clinical catalogs"
+            : "Clinic Clinical Catalogs"
       }
     >
       {hierarchical && (
@@ -311,18 +311,18 @@ export function MasterDataSettings({
         <div
           className="administration-catalog-insights"
           role="group"
-          aria-label={ar ? "ملخص دليل التشخيصات" : "Diagnosis catalog overview"}
+          aria-label={ar ? "ملخص دليل التشخيصات" : "Diagnosis Catalog Overview"}
         >
           {(
             [
-              ["all", summary.total, ["إجمالى التشخيصات", "All diagnoses"]],
+              ["all", summary.total, ["إجمالى التشخيصات", "All Diagnoses"]],
               ["enabled", summary.enabled, ["فعّالة", "Enabled"]],
               [
                 "incomplete",
                 summary.incomplete,
                 ["تحتاج اسمًا بالإنجليزية", "Need an English name"],
               ],
-              ["uncoded", summary.uncoded, ["بدون رمز", "Without a code"]],
+              ["uncoded", summary.uncoded, ["بدون رمز", "Without a Code"]],
               ["duplicates", summary.duplicates, ["مكررة", "Duplicates"]],
             ] as [DiagnosisStatusFilter, number, [string, string]][]
           ).map(([value, count, label]) => (
@@ -350,15 +350,15 @@ export function MasterDataSettings({
       <AdministrationToolbar>
         {hierarchical && (
           <label className="field administration-catalog-status-filter">
-            <span>{ar ? "عرض البنود" : "Show entries"}</span>
+            <span>{ar ? "عرض البنود" : "Show Entries"}</span>
             <select
-              aria-label={ar ? "عرض البنود" : "Show entries"}
+              aria-label={ar ? "عرض البنود" : "Show Entries"}
               value={status}
               onChange={(event) =>
                 setStatus(event.target.value as DiagnosisStatusFilter)
               }
             >
-              <option value="all">{ar ? "كل البنود" : "All entries"}</option>
+              <option value="all">{ar ? "كل البنود" : "All Entries"}</option>
               <option value="enabled">{ar ? "الفعّالة" : "Enabled"}</option>
               <option value="disabled">
                 {ar ? "غير الفعّالة" : "Disabled"}
@@ -366,7 +366,7 @@ export function MasterDataSettings({
               <option value="incomplete">
                 {ar ? "تحتاج اسمًا بالإنجليزية" : "Needs English name"}
               </option>
-              <option value="uncoded">{ar ? "بدون رمز" : "Without code"}</option>
+              <option value="uncoded">{ar ? "بدون رمز" : "Without Code"}</option>
               <option value="duplicates">
                 {ar ? "المكررة" : "Duplicates"}
               </option>
@@ -374,7 +374,7 @@ export function MasterDataSettings({
           </label>
         )}
         <label className="field administration-catalog-search">
-          <span>{lang === "ar" ? "البحث في القائمة" : "Search catalog"}</span>
+          <span>{lang === "ar" ? "البحث في القائمة" : "Search Catalog"}</span>
           <input
             type="search"
             value={search}
@@ -400,7 +400,7 @@ export function MasterDataSettings({
               disabled={filtering || collapsedIds.size === 0}
               onClick={() => setCollapsedIds(new Set())}
             >
-              {ar ? "توسيع الكل" : "Expand all"}
+              {ar ? "توسيع الكل" : "Expand All"}
             </button>
             <button
               type="button"
@@ -409,7 +409,7 @@ export function MasterDataSettings({
               }
               onClick={() => setCollapsedIds(new Set(parentIds))}
             >
-              {ar ? "طى الكل" : "Collapse all"}
+              {ar ? "طى الكل" : "Collapse All"}
             </button>
           </span>
         )}
@@ -502,7 +502,7 @@ export function MasterDataSettings({
               duplicateNames.length
                 ? (ar
                     ? "الاسم أو الرمز مستخدم أيضًا فى: "
-                    : "Name or code also used by: ") +
+                    : "Name or Code Also Used by: ") +
                   duplicateNames.join(ar ? "، " : ", ")
                 : "",
               hiddenBy && item.enabled
@@ -545,7 +545,7 @@ export function MasterDataSettings({
                       {entry.number}.{" "}
                       {item[lang === "ar" ? "nameAr" : "nameEn"] ||
                         item[lang === "ar" ? "nameEn" : "nameAr"] ||
-                        (lang === "ar" ? "بند جديد" : "New entry")}
+                        (lang === "ar" ? "بند جديد" : "New Entry")}
                     </span>
                   }
                   actions={
@@ -605,18 +605,18 @@ export function MasterDataSettings({
                           {key === "nameAr"
                             ? lang === "ar"
                               ? "الاسم بالعربية"
-                              : "Arabic name"
+                              : "Arabic Name"
                             : key === "nameEn"
                               ? lang === "ar"
                                 ? "الاسم بالإنجليزية"
-                                : "English name"
+                                : "English Name"
                               : key === "code"
                                 ? lang === "ar"
                                   ? "الرمز الاختياري"
-                                  : "Optional code"
+                                  : "Optional Code"
                                 : lang === "ar"
                                   ? "التصنيف الاختياري"
-                                  : "Optional category"}
+                                  : "Optional Category"}
                           <RequiredMark
                             required={key === "nameAr" || key === "nameEn"}
                           />
@@ -626,18 +626,18 @@ export function MasterDataSettings({
                             key === "nameAr"
                               ? lang === "ar"
                                 ? "الاسم بالعربية"
-                                : "Arabic name"
+                                : "Arabic Name"
                               : key === "nameEn"
                                 ? lang === "ar"
                                   ? "الاسم بالإنجليزية"
-                                  : "English name"
+                                  : "English Name"
                                 : key === "code"
                                   ? lang === "ar"
                                     ? "الرمز الاختياري"
-                                    : "Optional code"
+                                    : "Optional Code"
                                   : lang === "ar"
                                     ? "التصنيف الاختياري"
-                                    : "Optional category"
+                                    : "Optional Category"
                           }
                           placeholder={fieldPlaceholder(
                             key === "nameAr"
@@ -710,7 +710,7 @@ export function MasterDataSettings({
                             }
                           >
                             <option value="" data-field-placeholder="true">
-                              {lang === "ar" ? "اختر الفئة" : "Select category"}
+                              {lang === "ar" ? "اختر الفئة" : "Select Category"}
                             </option>
                             {investigationCategories(
                               catalog,
@@ -738,13 +738,13 @@ export function MasterDataSettings({
                               setNewCategoryFor(item.id);
                             }}
                           >
-                            {lang === "ar" ? "إضافة فئة" : "Add category"}
+                            {lang === "ar" ? "إضافة فئة" : "Add Category"}
                           </button>
                         </div>
                         {item.category === "other" && (
                           <label className="field">
                             <span>
-                              {lang === "ar" ? "اسم الفئة" : "Category name"}
+                              {lang === "ar" ? "اسم الفئة" : "Category Name"}
                             </span>
                             <input
                               dir="auto"
@@ -802,7 +802,7 @@ export function MasterDataSettings({
                       >
                         {lang === "ar"
                           ? "إضافة تشخيص فرعى"
-                          : "Add sub-diagnosis"}
+                          : "Add Sub-Diagnosis"}
                       </button>
                     )}
                     <button
@@ -859,14 +859,14 @@ export function MasterDataSettings({
             {hierarchical
               ? lang === "ar"
                 ? "إضافة تشخيص رئيسى"
-                : "Add main diagnosis"
+                : "Add Main Diagnosis"
               : t("new")}
           </button>
         </div>
       </CommandForm>
       {newCategoryFor !== null && (
         <Modal
-          title={lang === "ar" ? "إضافة فئة" : "Add category"}
+          title={lang === "ar" ? "إضافة فئة" : "Add Category"}
           closeLabel={lang === "ar" ? "إغلاق" : "Close"}
           onClose={() => setNewCategoryFor(null)}
         >
@@ -902,7 +902,7 @@ export function MasterDataSettings({
           >
             <Field
               name="categoryName"
-              label={lang === "ar" ? "اسم الفئة" : "Category name"}
+              label={lang === "ar" ? "اسم الفئة" : "Category Name"}
               required
               maxLength={100}
               onValue={setNewCategoryName}

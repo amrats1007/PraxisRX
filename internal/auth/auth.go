@@ -16,6 +16,7 @@ import (
 	"github.com/misktech/praxisrx/internal/measurements"
 	"github.com/misktech/praxisrx/internal/workday"
 	"golang.org/x/crypto/argon2"
+	"math/big"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -65,6 +66,27 @@ func randomToken() string {
 		panic(err)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// Letters and digits that cannot be confused when read aloud or retyped.
+const temporaryPasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+// TemporaryPasswordLength is both the generated length and the minimum
+// accepted by HashPassword, so a temporary password is exactly 12 characters.
+const TemporaryPasswordLength = 12
+
+// temporaryPassword returns a one-time password an administrator hands over.
+func temporaryPassword() string {
+	b := make([]byte, TemporaryPasswordLength)
+	limit := big.NewInt(int64(len(temporaryPasswordAlphabet)))
+	for i := range b {
+		n, err := rand.Int(rand.Reader, limit)
+		if err != nil {
+			panic(err)
+		}
+		b[i] = temporaryPasswordAlphabet[n.Int64()]
+	}
+	return string(b)
 }
 func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
 func HashPassword(password string) (string, error) {
@@ -383,7 +405,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	a := core.Actor{ID: core.ID(), Name: strings.TrimSpace(b.DoctorName), Portal: "staff", WorkspaceRole: "admin", Permissions: append([]string{}, Permissions...)}
+	a := core.Actor{ID: core.ID(), Name: strings.TrimSpace(b.DoctorName), NameEn: strings.TrimSpace(b.Clinic.PhysicianNameEn), Portal: "staff", WorkspaceRole: "admin", Permissions: append([]string{}, Permissions...)}
 	_, err = s.e.Command(r.Context(), a, core.Key(r), "clinic.setup", "", map[string]any{"username": b.Username, "phone": b.Phone, "email": b.Email, "clinic": b.Clinic, "schedule": b.Schedule}, func(tx *sql.Tx) (any, error) {
 		var n int
 		if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='staff'").Scan(&n); err != nil {
@@ -400,7 +422,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("configuration_required", 400)
 			}
 		}
-		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,name_en,phone,email,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, strings.TrimSpace(b.Clinic.PhysicianNameEn), b.Phone, b.Email, hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
+		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,name_en,phone,email,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), a.Name, a.NameEn, b.Phone, b.Email, hash, core.JSON(a.Permissions), core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
 		if err := saveWorkspaceRole(tx, a.ID, a.WorkspaceRole); err != nil {

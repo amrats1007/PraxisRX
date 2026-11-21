@@ -159,7 +159,7 @@ for (const lang of ["ar", "en"] as const) {
         columns.indexOf("roomEntry") + 1,
       );
       await expect(queue.locator('th[data-column="roomExit"]')).toHaveText(
-        lang === "ar" ? "وقت الخروج من الغرفة" : "Room exit time",
+        lang === "ar" ? "وقت الخروج من الغرفة" : "Room Exit Time",
       );
       const rows = queue.locator("tbody tr");
       await expect(rows).toHaveCount(3);
@@ -211,7 +211,7 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     const heading =
-      lang === "ar" ? "وقت إلغاء الزيارة" : "Visit cancellation time";
+      lang === "ar" ? "وقت إلغاء الزيارة" : "Visit Cancellation Time";
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1100 });
       const f = await fixture(page, lang, "ledger", "cancelled");
@@ -313,7 +313,7 @@ for (const [lang, presentation, width] of [
       const queue = page.locator("[data-event-queue]");
       await expect(
         queue.getByRole("columnheader", {
-          name: lang === "ar" ? "وقت دخول الغرفة" : "Room entry time",
+          name: lang === "ar" ? "وقت دخول الغرفة" : "Room Entry Time",
           exact: true,
           includeHidden: true,
         }),
@@ -354,19 +354,19 @@ for (const [lang, presentation, width] of [
       [
         1,
         "entry",
-        lang === "ar" ? "وقت دخول الغرفة" : "Room entry time",
+        lang === "ar" ? "وقت دخول الغرفة" : "Room Entry Time",
         "roomEnteredAt",
       ],
       [
         2,
         "exit",
-        lang === "ar" ? "وقت الخروج من الغرفة" : "Room exit time",
+        lang === "ar" ? "وقت الخروج من الغرفة" : "Room Exit Time",
         "roomExitedAt",
       ],
       [
         3,
         "cancellation",
-        lang === "ar" ? "وقت الالغاء" : "Cancellation time",
+        lang === "ar" ? "وقت الالغاء" : "Cancellation Time",
         "cancelledAt",
       ],
     ] as const) {
@@ -409,7 +409,7 @@ for (const [lang, presentation, width] of [
           name:
             lang === "ar"
               ? "إظهار الشارات جهة اليسار"
-              : "Show badges to the right",
+              : "Show Badges to the Right",
           exact: true,
         });
         const item = event.locator("..");
@@ -465,7 +465,7 @@ for (const [lang, presentation, width] of [
         name:
           lang === "ar"
             ? "إظهار الشارات جهة اليسار"
-            : "Show badges to the right",
+            : "Show Badges to the Right",
         exact: true,
       });
       for (let step = 0; step < 8; step++) {

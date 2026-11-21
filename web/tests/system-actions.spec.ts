@@ -249,11 +249,11 @@ for (const touch of [false, true])
           ).toEqual(editStyle);
           if (touch)
             await expect(
-              page.getByRole("button", { name: "Close menu", exact: true }),
+              page.getByRole("button", { name: "Close Menu", exact: true }),
             ).toBeVisible();
           else
             await expect(
-              page.getByRole("button", { name: "Close menu", exact: true }),
+              page.getByRole("button", { name: "Close Menu", exact: true }),
             ).toBeHidden();
           for (const name of ["Row edit", "Menu edit"])
             expect(

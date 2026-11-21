@@ -157,7 +157,7 @@ for (const lang of ["ar", "en"]) {
       role: "doctor",
       applicationLevels: { clinical: 1, patients: 1, "report-finance": 1 },
     });
-    const name = lang === "ar" ? "التحصيل والزيارات" : "Collections and visits";
+    const name = lang === "ar" ? "التحصيل والزيارات" : "Collections and Visits";
     await expect(page.locator(".doctor-app-cards")).toBeVisible();
     await expect(
       page
@@ -167,7 +167,7 @@ for (const lang of ["ar", "en"]) {
     await page
       .getByRole("button", {
         name:
-          lang === "ar" ? "فتح مساحة الإدارة" : "Open administration workspace",
+          lang === "ar" ? "فتح مساحة الإدارة" : "Open Administration Workspace",
         exact: true,
       })
       .click();
@@ -206,7 +206,7 @@ for (const lang of ["ar", "en"]) {
     await expect(page.locator(".collections-visit-row")).toHaveCount(2);
     await page
       .getByRole("button", {
-        name: lang === "ar" ? "مسح الفلاتر" : "Clear filters",
+        name: lang === "ar" ? "مسح الفلاتر" : "Clear Filters",
         exact: true,
       })
       .click();
@@ -230,13 +230,13 @@ for (const lang of ["ar", "en"]) {
     );
     await page
       .getByRole("tab", {
-        name: lang === "ar" ? /تفاصيل الزيارات/ : /Visit details/,
+        name: lang === "ar" ? /تفاصيل الزيارات/ : /Visit Details/,
       })
       .click();
     await page.locator(".collections-visit-row button").first().click();
     await expect(page.getByRole("dialog")).toContainText("نور أحمد");
     await expect(page.getByRole("dialog")).toContainText(
-      lang === "ar" ? "التسجيل في الاستقبال" : "Reception registration",
+      lang === "ar" ? "التسجيل في الاستقبال" : "Reception Registration",
     );
     expect(f.writes).toHaveLength(0);
     expect(f.requests.some((p) => p.includes("/records"))).toBe(false);
@@ -356,16 +356,16 @@ test("print includes all matching rows and uses the active movement totals", asy
     .locator('.administration-home [data-application-id="collections"]')
     .click();
   const opened = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Print report", exact: true }).click();
+  await page.getByRole("button", { name: "Print Report", exact: true }).click();
   const popup = await opened;
   await expect(popup.locator("tbody tr")).toHaveCount(27);
   await popup.close();
-  await page.getByRole("tab", { name: /Collection movements/ }).click();
+  await page.getByRole("tab", { name: /Collection Movements/ }).click();
   const movementPopup = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Print report", exact: true }).click();
+  await page.getByRole("button", { name: "Print Report", exact: true }).click();
   const movements = await movementPopup;
   await expect(movements.locator(".summary")).toContainText(
-    "Net period movements",
+    "Net Period Movements",
   );
   await expect(movements.locator(".summary")).not.toContainText("3,150");
   await expect(movements.locator("tbody tr")).toHaveCount(1);

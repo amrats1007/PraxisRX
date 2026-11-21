@@ -92,7 +92,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await page
       .getByText(
-        ar ? "مقارنة الروشتة والمسودة" : "Compare prescription and draft",
+        ar ? "مقارنة الروشتة والمسودة" : "Compare Prescription and Draft",
         { exact: true },
       )
       .click();
@@ -535,7 +535,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     const open = async () => {
       const toggle = row.getByRole("button", {
-        name: new RegExp(ar ? "تنسيق النص" : "Text formatting"),
+        name: new RegExp(ar ? "تنسيق النص" : "Text Formatting"),
       });
       if ((await toggle.getAttribute("aria-expanded")) !== "true")
         await toggle.click();
@@ -548,11 +548,11 @@ for (const lang of ["ar", "en"] as const) {
         await toggle.click();
     };
     const smaller = toolbar.getByRole("button", {
-      name: ar ? "تصغير حجم الخط" : "Decrease font size",
+      name: ar ? "تصغير حجم الخط" : "Decrease Font Size",
       exact: true,
     });
     const larger = toolbar.getByRole("button", {
-      name: ar ? "تكبير حجم الخط" : "Increase font size",
+      name: ar ? "تكبير حجم الخط" : "Increase Font Size",
       exact: true,
     });
     await toolbar
@@ -652,7 +652,7 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.records[0].body.medicines[0].doseFormat).toEqual(doseFormat);
     await expect(
       row.getByRole("button", {
-        name: new RegExp(ar ? "تنسيق النص" : "Text formatting"),
+        name: new RegExp(ar ? "تنسيق النص" : "Text Formatting"),
       }),
     ).toBeDisabled();
     await page.screenshot({
@@ -672,7 +672,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     await toolbar
       .getByRole("button", {
-        name: ar ? "إعادة التنسيق الافتراضي" : "Reset formatting",
+        name: ar ? "إعادة التنسيق الافتراضي" : "Reset Formatting",
         exact: true,
       })
       .click();
@@ -695,13 +695,13 @@ for (const lang of ["ar", "en"] as const) {
     await open();
     await toolbar
       .getByRole("button", {
-        name: ar ? "الدواء" : "Medicine name",
+        name: ar ? "الدواء" : "Medicine Name",
         exact: true,
       })
       .click();
     await toolbar
       .getByRole("button", {
-        name: ar ? "إعادة التنسيق الافتراضي" : "Reset formatting",
+        name: ar ? "إعادة التنسيق الافتراضي" : "Reset Formatting",
         exact: true,
       })
       .click();
@@ -1089,7 +1089,7 @@ for (const lang of ["ar", "en"]) {
       .getByLabel(
         ar
           ? "قالب ورق الروشتة الجاهز"
-          : "Published preprinted prescription layout",
+          : "Published Preprinted Prescription Template",
       )
       .selectOption("template");
     await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
@@ -1139,7 +1139,7 @@ for (const lang of ["ar", "en"]) {
       .click();
     await page
       .getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       )
       .fill("Updated saved instructions");
     await expect(print).toBeDisabled();
@@ -1167,7 +1167,7 @@ for (const lang of ["ar", "en"]) {
       "Entered dose instruction",
     );
     const output = page.getByRole("link", {
-      name: ar ? "فتح ملف الطباعة" : "Open print output",
+      name: ar ? "فتح ملف الطباعة" : "Open Print Output",
       exact: true,
     });
     await expect(output).toBeVisible();
@@ -1176,6 +1176,68 @@ for (const lang of ["ar", "en"]) {
       .click();
     await expect(output).toHaveCount(0);
     await expect(print).toBeDisabled();
+  });
+  test(`${lang} save and print stores the prescription then prints that saved version`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar",
+      f = await fixture(page, {
+        lang,
+        permissions: [
+          "clinical.read",
+          "clinical.write",
+          "clinical.create",
+          "records.print",
+        ],
+      });
+    const medicine = (name: string) =>
+      page.getByRole("button", { name, exact: false });
+    await medicine(ar ? "دواء اختبار أ" : "Test medicine A").click();
+    await medicine(ar ? "جرعة أ" : "Dose A").click();
+    await page
+      .getByLabel(
+        ar
+          ? "قالب ورق الروشتة الجاهز"
+          : "Published Preprinted Prescription Template",
+      )
+      .selectOption("template");
+    await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+      "data-ready",
+      "true",
+    );
+    await page.evaluate(() => {
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+        get: () => ({ print: () => {} }),
+        configurable: true,
+      });
+    });
+    const saveAndPrint = page.getByRole("button", {
+      name: ar ? "حفظ وطباعة" : "Save and Print",
+      exact: true,
+    });
+    await expect(saveAndPrint).toBeEnabled();
+    await saveAndPrint.click();
+    await expect
+      .poll(() => f.writes.filter((w) => w.path.endsWith("/print")).length, {
+        timeout: 15000,
+      })
+      .toBe(1);
+    const saves = f.writes.filter((w) => w.path === "/api/v1/staff/records");
+    expect(saves).toHaveLength(1);
+    expect(saves[0].body).toMatchObject({ kind: "prescription" });
+    expect(f.writes.indexOf(saves[0])).toBeLessThan(
+      f.writes.findIndex((w) => w.path.endsWith("/print")),
+    );
+    expect(f.writes.find((w) => w.path.endsWith("/print")).body).toEqual({
+      templateId: "template",
+      version: 1,
+    });
+    await expect(saveAndPrint).toHaveCount(0);
+    const output = page.getByRole("link", {
+      name: ar ? "فتح ملف الطباعة" : "Open Print Output",
+      exact: true,
+    });
+    await expect(output).toHaveClass(/\bbutton\b/);
   });
 }
 for (const lang of ["ar", "en"] as const) {
@@ -1223,7 +1285,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toHaveCount(0);
     await page
       .getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       )
       .fill("Updated saved prescription instructions");
     const print = page.getByRole("button", {
@@ -1293,7 +1355,7 @@ test("manual prescription lock preserves its draft and allows qualified reopenin
     ],
   });
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const input = page.getByLabel("Additional prescription instructions");
+  const input = page.getByLabel("Additional Prescription Instructions");
   await input.fill("Retained correction draft");
   // A different screen can close the record while this editor holds a draft.
   // The local Close action is intentionally hidden during editing.
@@ -1337,6 +1399,83 @@ test("manual prescription lock preserves its draft and allows qualified reopenin
   ).toEqual([true, false]);
 });
 
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} close and reopen data actions use their own colors instead of white`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await fixture(page, {
+      lang,
+      manualLock: true,
+      fullStyles: true,
+      records: [
+        {
+          id: "locked-rx",
+          patientId: "p1",
+          visitId: "v1",
+          kind: "prescription",
+          status: "saved",
+          version: 1,
+          body: {
+            medicines: [
+              { medicineId: "m1", doseId: "d1", name: "Test medicine A" },
+            ],
+          },
+        },
+      ],
+    });
+    const tokens = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      const read = (name: string) => {
+        probe.style.color = `var(${name})`;
+        return getComputedStyle(probe).color;
+      };
+      const values = {
+        warningBg: read("--warning-bg"),
+        warningText: read("--warning-text"),
+        infoBg: read("--info-bg"),
+        infoText: read("--info-text"),
+      };
+      probe.remove();
+      return values;
+    });
+    const colors = (name: string) =>
+      page.getByRole("button", { name, exact: true }).evaluate((button) => {
+        const style = getComputedStyle(button);
+        return {
+          background: style.backgroundColor,
+          border: style.borderTopColor,
+          text: style.color,
+        };
+      });
+    const close = ar ? "إغلاق" : "Close";
+    await expect(
+      page.getByRole("button", { name: close, exact: true }),
+    ).toBeVisible();
+    // Buttons animate background changes, so wait for the settled colors.
+    await expect
+      .poll(() => colors(close))
+      .toEqual({
+        background: tokens.warningBg,
+        border: tokens.warningText,
+        text: tokens.warningText,
+      });
+    await page.getByRole("button", { name: close, exact: true }).click();
+    await page.mouse.move(0, 0);
+    const reopen = ar ? "فتح" : "Reopen";
+    await expect(
+      page.getByRole("button", { name: reopen, exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(() => colors(reopen))
+      .toEqual({
+        background: tokens.infoBg,
+        border: tokens.infoText,
+        text: tokens.infoText,
+      });
+  });
+
 test("closed prescription stays readable without reopen authority", async ({
   page,
 }) => {
@@ -1358,14 +1497,14 @@ test("closed prescription stays readable without reopen authority", async ({
     ],
   });
   await expect(
-    page.getByText("Closed for editing", { exact: true }),
+    page.getByText("Closed for Editing", { exact: true }),
   ).toHaveCount(0);
   await expect(page.locator(".data-lock-state")).toHaveAttribute(
     "data-closed",
     "true",
   );
   await expect(
-    page.getByLabel("Additional prescription instructions"),
+    page.getByLabel("Additional Prescription Instructions"),
   ).toHaveValue("Saved locked instructions");
   await expect(
     page.getByRole("button", { name: "Reopen", exact: true }),
@@ -1408,7 +1547,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.getByRole("button", { name: ar ? "جرعة أ" : "Dose A" }).click();
     await page
       .getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       )
       .fill("Preview instructions under the installed policy");
     await expect
@@ -1435,7 +1574,7 @@ for (const lang of ["ar", "en"] as const) {
       ),
     ).toBe(true);
     const download = page.getByRole("button", {
-      name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy",
+      name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a Print-Test Copy",
       exact: true,
     });
     await expect(download).toBeEnabled();
@@ -1502,7 +1641,7 @@ for (const lang of ["ar", "en"] as const) {
       .getByLabel(ar ? "الاسم" : "Name", { exact: true })
       .fill("Retained unsaved layout");
     await page
-      .getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row")
+      .getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per Row")
       .selectOption("2");
     await page
       .getByRole("button", {
@@ -1513,7 +1652,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.getByRole("button", { name: ar ? "جرعة أ" : "Dose A" }).click();
     await page
       .getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       )
       .fill("Retained preview instructions");
     await expect
@@ -1523,12 +1662,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".print-template-paper-size")).toHaveCount(0);
     await expect(
       page.getByRole("button", {
-        name: ar ? "إعادة تجهيز المعاينة" : "Retry preview",
+        name: ar ? "إعادة تجهيز المعاينة" : "Retry Preview",
         exact: true,
       }),
     ).toHaveCount(0);
     const download = page.getByRole("button", {
-      name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a print-test copy",
+      name: ar ? "تنزيل نسخة اختبار الطباعة" : "Download a Print-Test Copy",
       exact: true,
     });
     await expect(download).toBeDisabled();
@@ -1544,13 +1683,13 @@ for (const lang of ["ar", "en"] as const) {
     const beforeRetry = f.previews.length;
     await page
       .getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       )
       .fill("Retained preview instructions updated");
     await expect.poll(() => f.previews.length).toBeGreaterThan(beforeRetry);
     await expect(
       page.getByRole("button", {
-        name: ar ? "إعادة تجهيز المعاينة" : "Retry preview",
+        name: ar ? "إعادة تجهيز المعاينة" : "Retry Preview",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -1565,11 +1704,11 @@ for (const lang of ["ar", "en"] as const) {
       page.getByLabel(ar ? "الاسم" : "Name", { exact: true }),
     ).toHaveValue("Retained unsaved layout");
     await expect(
-      page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per row"),
+      page.getByLabel(ar ? "عدد الأدوية في الصف" : "Medicines per Row"),
     ).toHaveValue("2");
     await expect(
       page.getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       ),
     ).toHaveValue("Retained preview instructions updated");
     await expect(download).toBeEnabled();
@@ -1604,17 +1743,17 @@ for (const lang of ["ar", "en"]) {
     const enabled = page.getByLabel(
       ar
         ? "إظهار الفحوصات المطلوبة في الروشتة"
-        : "Include requested tests on the prescription",
+        : "Include Requested Tests on the Prescription",
       { exact: true },
     );
     await expect(enabled).not.toBeChecked();
     await enabled.check();
     const testsPerRow = page.getByRole("combobox", {
-      name: ar ? "عدد الفحوصات في الصف" : "Tests per row",
+      name: ar ? "عدد الفحوصات في الصف" : "Tests per Row",
       exact: true,
     });
     const nameLanguage = page.getByRole("combobox", {
-      name: ar ? "لغة اسم الفحص" : "Test name language",
+      name: ar ? "لغة اسم الفحص" : "Test Name Language",
       exact: true,
     });
     await expect(testsPerRow).toHaveValue("1");
@@ -1623,23 +1762,23 @@ for (const lang of ["ar", "en"]) {
     await nameLanguage.selectOption(ar ? "en" : "ar");
     await page
       .getByRole("combobox", {
-        name: ar ? "موضع الفحوصات" : "Tests position",
+        name: ar ? "موضع الفحوصات" : "Tests Position",
         exact: true,
       })
       .selectOption("before_medicines");
     await page
-      .getByLabel(ar ? "عنوان قسم الفحوصات" : "Tests heading", { exact: true })
+      .getByLabel(ar ? "عنوان قسم الفحوصات" : "Tests Heading", { exact: true })
       .fill("Lab requests");
     await page
-      .getByLabel(ar ? "حجم خط الفحوصات" : "Tests font size", { exact: true })
+      .getByLabel(ar ? "حجم خط الفحوصات" : "Tests Font Size", { exact: true })
       .fill("14");
     await page
-      .getByLabel(ar ? "إظهار تعليمات الفحوصات" : "Show test instructions", {
+      .getByLabel(ar ? "إظهار تعليمات الفحوصات" : "Show Test Instructions", {
         exact: true,
       })
       .uncheck();
     const examples = page.getByRole("group", {
-      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
       exact: true,
     });
     await expect(examples.getByRole("checkbox")).toHaveCount(3);
@@ -1667,7 +1806,7 @@ for (const lang of ["ar", "en"]) {
     expect(f.previews.at(-1).tests[0]).toMatchObject({
       name: expect.stringContaining("CBC"),
       nameAr: "صورة دم كاملة (CBC)",
-      nameEn: "Complete blood count (CBC)",
+      nameEn: "Complete Blood Count (CBC)",
       instructions: expect.any(String),
     });
     expect(f.previews.at(-1).body.prescriptionStyle.tests).toMatchObject({
@@ -1704,7 +1843,7 @@ for (const lang of ["ar", "en"]) {
       .getByLabel(
         ar
           ? "إظهار الفحوصات المطلوبة في الروشتة"
-          : "Include requested tests on the prescription",
+          : "Include Requested Tests on the Prescription",
         { exact: true },
       )
       .scrollIntoViewIfNeeded();
@@ -1712,7 +1851,7 @@ for (const lang of ["ar", "en"]) {
       .locator(".print-format-section")
       .filter({
         has: page.getByRole("heading", {
-          name: ar ? "تنسيق الفحوصات" : "Test formatting",
+          name: ar ? "تنسيق الفحوصات" : "Test Formatting",
           exact: true,
         }),
       })
@@ -1809,7 +1948,7 @@ for (const lang of ["ar", "en"]) {
       ],
     });
     const picker = page.getByRole("group", {
-      name: ar ? "الفحوصات المطلوبة" : "Requested tests",
+      name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
     });
     await expect(picker).toBeVisible({ timeout: 15_000 });
     await expect(picker.getByRole("checkbox")).toHaveCount(3);
@@ -2545,9 +2684,21 @@ for (const lang of ["ar", "en"] as const)
         templateRevision: 7,
         permissions: ["printing.manage", "printing.create"],
       });
+      const prompt = page.locator(".print-template-selection-prompt");
+      const icon = prompt.locator(".print-template-prompt-icon svg");
+      const heading = prompt.getByRole("heading", {
+        name: ar ? "اختر قالبًا للبدء" : "Choose a Template to Get Started",
+      });
+      await expect(icon).toBeVisible();
+      await expect(heading).toBeVisible();
+      const iconBounds = (await icon.boundingBox())!;
+      expect(iconBounds.y + iconBounds.height).toBeLessThan(
+        (await heading.boundingBox())!.y,
+      );
       await page
         .getByRole("button", { name: "ورق روشتة الاختبار", exact: true })
         .click();
+      await expect(prompt).toHaveCount(0);
       const editor = page.locator(".print-template-editor");
       const revision = editor.locator(".print-template-editor-revision bdi");
       await expect(revision).toHaveText("7");
@@ -2704,8 +2855,8 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .getByLabel(ar ? "الاسم" : "Name", { exact: true })
       .fill("Language layout");
-    const medicineLabel = ar ? "لغة اسم الدواء" : "Medicine name language";
-    const doseLabel = ar ? "لغة الجرعة" : "Dose language";
+    const medicineLabel = ar ? "لغة اسم الدواء" : "Medicine Name Language";
+    const doseLabel = ar ? "لغة الجرعة" : "Dose Language";
     const medicineLanguage = ar ? "en" : "ar",
       doseLanguage = ar ? "ar" : "en";
     await page
@@ -2775,11 +2926,11 @@ for (const lang of ["ar", "en"] as const) {
       )
       .check();
     await page
-      .getByLabel(ar ? "ملاحظات اختبار الطباعة" : "Print-test notes")
+      .getByLabel(ar ? "ملاحظات اختبار الطباعة" : "Print-Test Notes")
       .fill("Synthetic print test");
     await page
       .getByRole("button", {
-        name: ar ? "اعتماد القالب" : "Publish layout",
+        name: ar ? "اعتماد القالب" : "Publish Template",
         exact: true,
       })
       .click();
@@ -2966,18 +3117,18 @@ for (const [lang, width] of [
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();
     await page
-      .getByLabel(ar ? "علامة بداية الدواء" : "Medicine marker")
+      .getByLabel(ar ? "علامة بداية الدواء" : "Medicine Marker")
       .selectOption("number");
     await page
-      .getByLabel(ar ? "الفاصل بين الأدوية" : "Medicine separator")
+      .getByLabel(ar ? "الفاصل بين الأدوية" : "Medicine Separator")
       .selectOption("solid");
     await page
       .getByLabel(
-        ar ? "المسافة بين الأدوية (مم)" : "Space between medicines (mm)",
+        ar ? "المسافة بين الأدوية (مم)" : "Space Between Medicines (mm)",
       )
       .fill("4");
     await page
-      .getByLabel(ar ? "الجرعة في سطر مستقل" : "Dose on a separate line")
+      .getByLabel(ar ? "الجرعة في سطر مستقل" : "Dose on a Separate Line")
       .check();
     await page
       .getByRole("button", {
@@ -2995,7 +3146,7 @@ for (const [lang, width] of [
     await page.getByRole("button", { name: ar ? /جرعة ج/ : /Dose C/ }).click();
     await page
       .getByLabel(
-        ar ? "تعليمات إضافية للروشتة" : "Additional prescription instructions",
+        ar ? "تعليمات إضافية للروشتة" : "Additional Prescription Instructions",
       )
       .fill(
         ar
@@ -3029,7 +3180,7 @@ for (const [lang, width] of [
     }
     if (width >= 1100) {
       const previewPages = page.getByRole("region", {
-        name: ar ? "صفحات معاينة الروشتة" : "Prescription preview pages",
+        name: ar ? "صفحات معاينة الروشتة" : "Prescription Preview Pages",
         exact: true,
       });
       await expect(previewPages).toBeVisible();

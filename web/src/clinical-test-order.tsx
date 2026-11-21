@@ -237,7 +237,7 @@ export function ClinicalTestOrder({
             type="button"
             onClick={testAttachments.clear}
           >
-            {ar ? "إزالة المرفقات المحددة" : "Remove selected attachments"}
+            {ar ? "إزالة المرفقات المحددة" : "Remove Selected Attachments"}
           </button>
         )}
     </CommandForm>
@@ -284,7 +284,7 @@ export function ClinicalTestOrder({
           <dl className="clinical-ordered-test-meta">
             {showVisitDate && (
               <div>
-                <dt>{ar ? "تاريخ الزيارة:" : "Visit date:"}</dt>
+                <dt>{ar ? "تاريخ الزيارة:" : "Visit Date:"}</dt>
                 <dd>
                   <bdi dir="ltr">{fileDate(visitDate, lang)}</bdi>
                 </dd>
@@ -344,7 +344,7 @@ export function ClinicalTestOrder({
                 incompleteSave) && (
                 <section
                   className="clinical-saved-test-attachments"
-                  aria-label={ar ? "مرفقات الفحص" : "Test attachments"}
+                  aria-label={ar ? "مرفقات الفحص" : "Test Attachments"}
                 >
                   <strong>{ar ? "المرفقات" : "Attachments"}</strong>
                   <div className="clinical-saved-test-attachment-content">

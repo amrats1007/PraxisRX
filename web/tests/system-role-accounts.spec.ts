@@ -31,7 +31,7 @@ async function fixture(
   const reads: string[] = [];
   const applications = [
     { id: "patients", nameAr: "المرضى", nameEn: "Patients" },
-    { id: "team", nameAr: "فريق العيادة", nameEn: "Clinic team" },
+    { id: "team", nameAr: "فريق العيادة", nameEn: "Clinic Team" },
   ];
   const roles = [
     { id: "doctor", nameAr: "طبيب", nameEn: "Doctor", levels: { patients: 3 } },
@@ -44,7 +44,7 @@ async function fixture(
     {
       id: "admin",
       nameAr: "مدير النظام",
-      nameEn: "System administrator",
+      nameEn: "System Administrator",
       levels: { patients: 5, team: 5 },
     },
     { id: "guardian", nameAr: "ولي الأمر", nameEn: "Guardian", levels: {} },
@@ -229,17 +229,17 @@ async function selectedCard(page: Page, _lang: "ar" | "en" = "en") {
 
 async function inheritedPatients(card: Locator, ar = false) {
   const expand = card.getByRole("button", {
-    name: ar ? "توسيع الكل" : "Expand all",
+    name: ar ? "توسيع الكل" : "Expand All",
     exact: true,
   });
   if (await expand.isEnabled()) await expand.click();
   return card
     .getByRole("region", {
-      name: ar ? "مساحة الطبيب" : "Doctor workspace",
+      name: ar ? "مساحة الطبيب" : "Doctor Workspace",
       exact: true,
     })
     .getByRole("combobox", {
-      name: ar ? "الكشف على المرضى" : "Clinical workspace",
+      name: ar ? "الكشف على المرضى" : "Clinical Workspace",
       exact: true,
     });
 }
@@ -275,22 +275,22 @@ for (const lang of ["ar", "en"] as const)
       if (configured) {
         const clinical = card
           .getByRole("region", {
-            name: ar ? "مساحة الطبيب" : "Doctor workspace",
+            name: ar ? "مساحة الطبيب" : "Doctor Workspace",
             exact: true,
           })
           .getByRole("checkbox", {
-            name: ar ? "الكشف على المرضى" : "Clinical workspace",
+            name: ar ? "الكشف على المرضى" : "Clinical Workspace",
             exact: true,
           });
         await expect(clinical).not.toBeChecked();
         await expect(clinical).toBeDisabled();
         await expect(patients.locator("option:checked")).toHaveText(
-          ar ? "اختر الصلاحية" : "Choose permission",
+          ar ? "اختر الصلاحية" : "Choose Permission",
         );
         await expect(
           card
             .getByRole("region", {
-              name: ar ? "مساحة الطبيب" : "Doctor workspace",
+              name: ar ? "مساحة الطبيب" : "Doctor Workspace",
               exact: true,
             })
             .getByRole("combobox", {
@@ -301,7 +301,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(
           card
             .getByRole("region", {
-              name: ar ? "مساحة الاستقبال" : "Reception workspace",
+              name: ar ? "مساحة الاستقبال" : "Reception Workspace",
               exact: true,
             })
             .getByRole("combobox", {
@@ -316,7 +316,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(control).toBeDisabled();
       await card
         .getByRole("button", {
-          name: ar ? "طي الكل" : "Collapse all",
+          name: ar ? "طي الكل" : "Collapse All",
           exact: true,
         })
         .click();
@@ -357,11 +357,11 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       });
       const deactivate = card.getByRole("button", {
-        name: ar ? "إيقاف الحساب" : "Deactivate account",
+        name: ar ? "إيقاف الحساب" : "Deactivate Account",
         exact: true,
       });
       const credential = card.getByText(
-        ar ? "إعادة إصدار كلمة مرور مؤقتة" : "Reissue temporary password",
+        ar ? "إعادة إصدار كلمة مرور مؤقتة" : "Reissue Temporary Password",
         { exact: true },
       );
       if (canManage) {
@@ -410,17 +410,17 @@ test("account role preview shows independently saved workspace and application l
     .getByRole("combobox", { name: "Role", exact: true })
     .selectOption("doctor");
   await expect(card.locator(".system-role-permissions")).toBeVisible();
-  await card.getByRole("button", { name: "Expand all", exact: true }).click();
+  await card.getByRole("button", { name: "Expand All", exact: true }).click();
   const doctor = card.getByRole("region", {
-    name: "Doctor workspace",
+    name: "Doctor Workspace",
     exact: true,
   });
   const reception = card.getByRole("region", {
-    name: "Reception workspace",
+    name: "Reception Workspace",
     exact: true,
   });
   await expect(
-    doctor.getByRole("combobox", { name: "Clinical workspace", exact: true }),
+    doctor.getByRole("combobox", { name: "Clinical Workspace", exact: true }),
   ).toHaveValue("1");
   await expect(
     doctor.getByRole("combobox", { name: "Patients", exact: true }),
@@ -453,7 +453,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(role.locator("option")).toHaveText(
       lang === "ar"
         ? ["طبيب", "استقبال", "مدير النظام"]
-        : ["Doctor", "Reception", "System administrator"],
+        : ["Doctor", "Reception", "System Administrator"],
     );
     await expect(
       card.getByText(
@@ -462,7 +462,7 @@ for (const lang of ["ar", "en"] as const)
           : "This role's shared permissions apply automatically to all its current and future accounts.",
         { exact: true },
       ),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await role.selectOption("doctor");
     const patients = await inheritedPatients(card, lang === "ar");
     await expect(patients).toHaveValue("3");
@@ -470,26 +470,17 @@ for (const lang of ["ar", "en"] as const)
     await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
     await expect(
       card.getByRole("link", {
-        name: lang === "ar" ? "إدارة الأدوار" : "Role management",
+        name: lang === "ar" ? "إدارة الأدوار" : "Role Management",
         exact: true,
       }),
     ).toHaveCount(0);
     const captionText =
-      lang === "ar" ? "الصلاحيات حسب مساحة العمل" : "Permissions by workspace";
-    await expect(card.getByText(captionText, { exact: true })).toHaveCount(1);
-    const caption = card
-      .locator(".callout")
-      .getByText(captionText, { exact: true });
-    await expect(caption).toBeVisible();
-    expect(
-      await caption.evaluate(
-        (element) =>
-          element.closest('a, button, [role="link"], [role="button"]') === null,
-      ),
-    ).toBeTruthy();
+      lang === "ar" ? "الصلاحيات حسب مساحة العمل" : "Permissions by Workspace";
+    // The shared-permission explanation now lives in role management.
+    await expect(card.getByText(captionText, { exact: true })).toHaveCount(0);
     await card
       .getByRole("button", {
-        name: lang === "ar" ? "إنشاء الحساب" : "Create account",
+        name: lang === "ar" ? "إنشاء الحساب" : "Create Account",
         exact: true,
       })
       .click();
@@ -517,7 +508,7 @@ test("legacy administrator creation opens unified role choices", async ({
   await expect(role.locator("option")).toHaveText([
     "Doctor",
     "Reception",
-    "System administrator",
+    "System Administrator",
   ]);
   await expect(role).toHaveValue("assistant");
 });
@@ -550,8 +541,8 @@ for (const lang of ["ar", "en"] as const)
     await card
       .getByRole("combobox", { name, exact: true })
       .selectOption("custom-role");
-    await expect(card.locator(".callout strong")).toHaveText(
-      ar ? "المساعد الطبي" : "Clinical assistant",
+    await expect(card.getByRole("combobox", { name, exact: true })).toHaveValue(
+      "custom-role",
     );
     await expect(
       card.getByRole("combobox", {
@@ -561,7 +552,7 @@ for (const lang of ["ar", "en"] as const)
     ).toHaveCount(0);
     await card
       .getByRole("button", {
-        name: ar ? "إنشاء الحساب" : "Create account",
+        name: ar ? "إنشاء الحساب" : "Create Account",
         exact: true,
       })
       .click();
@@ -667,7 +658,7 @@ test("account managers without role access can create and edit identities while 
   await page.goto("/staff/admin/team?section=new");
   const create = await toRoleStep(page, "Reception person", "reception.person");
   await create
-    .getByRole("button", { name: "Create account", exact: true })
+    .getByRole("button", { name: "Create Account", exact: true })
     .click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).not.toHaveProperty("applicationAccess");
@@ -719,7 +710,7 @@ test("automatically assigned administrator membership stays selected during iden
   target.permissions = ["users.manage", "settings.manage"];
   Object.assign(target.applicationAccess, {
     roleId: "admin",
-    roleName: "System administrator",
+    roleName: "System Administrator",
     levels: { patients: 5, team: 5 },
   });
   await page.goto("/staff/admin/administrators?section=accounts");
@@ -727,7 +718,7 @@ test("automatically assigned administrator membership stays selected during iden
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   const role = card.getByRole("combobox", { name: "Role", exact: true });
   await expect(role).toHaveValue("admin");
-  await expect(role.locator("option")).toHaveText(["System administrator"]);
+  await expect(role.locator("option")).toHaveText(["System Administrator"]);
   await card.locator('input[name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
@@ -754,7 +745,7 @@ test("account effective permissions remain read only when the shared role catalo
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(patients).toBeDisabled();
   await expect(
-    card.getByRole("link", { name: "Role management", exact: true }),
+    card.getByRole("link", { name: "Role Management", exact: true }),
   ).toHaveCount(0);
   expect(
     reads.filter((path) => /\/(system-roles|access-roles)$/.test(path)),
@@ -834,7 +825,7 @@ test("deactivation and temporary password reissue keep their existing account ac
   const { writes } = await fixture(page);
   await page.goto("/staff/admin/team?section=accounts");
   const card = await selectedCard(page);
-  await card.getByText("Reissue temporary password", { exact: true }).click();
+  await card.getByText("Reissue Temporary Password", { exact: true }).click();
   await card.locator('input[name="reason"]').fill("Lost credential");
   await card
     .locator("details")
@@ -846,7 +837,7 @@ test("deactivation and temporary password reissue keep their existing account ac
     body: { reason: "Lost credential" },
   });
   await card
-    .getByRole("button", { name: "Deactivate account", exact: true })
+    .getByRole("button", { name: "Deactivate Account", exact: true })
     .click();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1].body).toEqual({ accessVersion: 3, active: false });

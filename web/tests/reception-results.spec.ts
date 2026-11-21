@@ -38,7 +38,7 @@ test("external result is saved directly without approval controls for reception"
     page.getByText("Original result", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Capture external result", exact: true }),
+    page.getByRole("button", { name: "Capture External Result", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
@@ -66,10 +66,10 @@ test("result edit permission allows correction but does not grant new result cre
   );
   await page.evaluate(() => (window as any).preparationRefresh());
   await expect(
-    page.getByRole("button", { name: "Correct external result", exact: true }),
+    page.getByRole("button", { name: "Correct External Result", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Capture external result", exact: true }),
+    page.getByRole("button", { name: "Capture External Result", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", {
@@ -127,13 +127,13 @@ test("external correction saves immediately using its current version and preser
     page.getByText("Guardian visibility", { exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Correct external result", exact: true })
+    .getByRole("button", { name: "Correct External Result", exact: true })
     .click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Result").fill("Corrected result");
   // Ordinary corrections do not need a formal amendment reason.
   await page
-    .getByRole("button", { name: "Save correction", exact: true })
+    .getByRole("button", { name: "Save Correction", exact: true })
     .click();
   await expect(
     page.getByText("Corrected result", { exact: true }),
@@ -197,16 +197,16 @@ test("external upload lost response reuses file and key and reloads version", as
     return route.fulfill({ json: { data: { id: "file-new" } } });
   });
   await page.evaluate(() => (window as any).preparationRefresh());
-  await page.getByLabel("Result document", { exact: true }).setInputFiles({
+  await page.getByLabel("Result Document", { exact: true }).setInputFiles({
     name: "synthetic.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 synthetic"),
   });
-  await page.getByRole("button", { name: "Upload result document" }).click();
+  await page.getByRole("button", { name: "Upload Result Document" }).click();
   await expect(
-    page.getByRole("button", { name: "Retry same upload" }),
+    page.getByRole("button", { name: "Retry Same Upload" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Retry same upload" }).click();
+  await page.getByRole("button", { name: "Retry Same Upload" }).click();
   await expect.poll(() => uploads.length).toBe(2);
   expect(uploads[1].key).toBe(uploads[0].key);
   expect(uploads[1].body).toContain("external-a");
@@ -287,7 +287,7 @@ test("result reader retains restricted server data and original document access 
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "View / download original document · file-a",
+      name: "View / Download Original Document · file-a",
     }),
   ).toBeVisible();
   await expect(
@@ -391,7 +391,7 @@ for (const category of ["laboratory", "lab"]) {
     });
     await page.evaluate(() => (window as any).preparationRefresh());
     await page
-      .getByRole("button", { name: "Correct external result", exact: true })
+      .getByRole("button", { name: "Correct External Result", exact: true })
       .click();
     await expect(page.getByLabel("Result")).toBeDisabled();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -400,9 +400,9 @@ for (const category of ["laboratory", "lab"]) {
     );
     await page.getByLabel("Result").fill("");
     await page
-      .getByLabel("Correction reason", { exact: true })
+      .getByLabel("Correction Reason", { exact: true })
       .fill("Remove incorrect transcription");
-    await page.getByRole("button", { name: "Save correction" }).click();
+    await page.getByRole("button", { name: "Save Correction" }).click();
     await expect
       .poll(() => posts.filter((p) => p.path.endsWith("/correct")).length)
       .toBe(1);
@@ -539,7 +539,7 @@ for (const [stage, key, id] of recoveryCases) {
     if (orderedRecovery) {
       await expect(page.locator('[data-order-id="order-a"]')).toHaveCount(0);
       await expect(
-        page.getByLabel("Existing record ID", { exact: true }),
+        page.getByLabel("Existing Record ID", { exact: true }),
       ).toHaveCount(0);
       expect(
         JSON.stringify(
@@ -550,11 +550,11 @@ for (const [stage, key, id] of recoveryCases) {
     }
     if (key.startsWith("external:source"))
       await page
-        .getByRole("button", { name: "Capture external result", exact: true })
+        .getByRole("button", { name: "Capture External Result", exact: true })
         .click();
-    await page.getByLabel("Existing record ID", { exact: true }).fill(id);
+    await page.getByLabel("Existing Record ID", { exact: true }).fill(id);
     await page
-      .getByRole("button", { name: "Check existing record", exact: true })
+      .getByRole("button", { name: "Check Existing Record", exact: true })
       .click();
     if (stage.endsWith("upload")) {
       await expect(
@@ -562,23 +562,23 @@ for (const [stage, key, id] of recoveryCases) {
       ).toBeVisible();
       await expect(
         page.getByRole("button", {
-          name: "Use checked existing record",
+          name: "Use Checked Existing Record",
           exact: true,
         }),
       ).toHaveCount(0);
       fileOwner = "synthetic";
       await page
-        .getByRole("button", { name: "Check existing record", exact: true })
+        .getByRole("button", { name: "Check Existing Record", exact: true })
         .click();
     }
     await page
       .getByRole("button", {
-        name: "Use checked existing record",
+        name: "Use Checked Existing Record",
         exact: true,
       })
       .click();
     await expect(
-      page.getByLabel("Existing record ID", { exact: true }),
+      page.getByLabel("Existing Record ID", { exact: true }),
     ).toHaveCount(0);
     expect(
       await page.evaluate(

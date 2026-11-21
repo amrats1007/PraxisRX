@@ -1,11 +1,25 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Files } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
+import { Clock3, Files, TriangleAlert } from "lucide-react";
+import { ActionButton } from "./action-button";
 import Modal from "./modal";
-import { api, ApiError, type Actor } from "./api";
+import { api, ApiError, type Actor, type Row } from "./api";
 import type { ClinicalDraft } from "./ui";
 import { hasOperation } from "./permissions";
-import { CommandReceiptReview } from "./command-receipt-review";
 import { markRecoveredCommandAttempt } from "./command-attempt";
+import {
+  readPatientName,
+  readReceipt,
+  recoveredItems,
+  unresolvedAttempts,
+  withoutCommittedWork,
+  type RecoveredItem,
+} from "./draft-recovery-summary";
 import { fileDateTime } from "./patient-file-date";
 import {
   hasClinicalDraftWork,
@@ -36,18 +50,25 @@ type Props = {
   clinical: MutableRefObject<Record<string, ClinicalDraft>>;
   reception: MutableRefObject<Record<string, ReceptionDraft>>;
   notify: (text: string, error?: boolean) => void;
+  /** Opens the first reachable page with the recovered patient selected. */
+  onOpen?: (pages: string[], context?: Row) => void;
 };
 function RecoveryPrompt({
   ar,
   count = 1,
+  open,
+  setOpen,
+  subtitle,
   children,
 }: {
   ar: boolean;
   count?: number;
-  children: import("react").ReactNode;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  subtitle?: string;
+  children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const label = ar ? "مراجعة المسودات المحلية" : "Review local drafts";
+  const label = ar ? "عمل غير محفوظ" : "Unsaved Work";
   return (
     <>
       <button
@@ -67,8 +88,10 @@ function RecoveryPrompt({
       {open && (
         <Modal
           title={label}
+          subtitle={subtitle}
           closeLabel={ar ? "إغلاق" : "Close"}
           titleIcon={<Files size={20} aria-hidden="true" />}
+          className="draft-recovery-dialog"
           onClose={() => setOpen(false)}
         >
           {children}
@@ -213,19 +236,23 @@ export function DraftRecovery({
   clinical,
   reception,
   notify,
+  onOpen,
 }: Props) {
   type Candidate = {
     envelope: DraftEnvelope;
     snapshot: Snapshot;
     copies: string[];
+    /** A command whose save the server could not confirm either way. */
+    uncertain?: boolean;
   };
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const candidate = candidates[0];
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [unavailableCopy, setUnavailableCopy] = useState(false);
-  const latest = useRef({ actor, notify });
-  latest.current = { actor, notify };
+  const latest = useRef({ actor, notify, onOpen });
+  latest.current = { actor, notify, onOpen };
   const flush = useRef<(() => Promise<boolean>) | null>(null);
   const ar = lang === "ar";
   const authority = authorityFingerprint(actor);
@@ -251,6 +278,8 @@ export function DraftRecovery({
   }, [error, actor?.id, ar]);
   useEffect(() => {
     setCandidates([]);
+    setNames({});
+    setOpen(false);
     setBusy(false);
     setError("");
     setUnavailableCopy(false);
@@ -365,7 +394,55 @@ export function DraftRecovery({
           }
         }
         if (!active()) return;
-        setCandidates([...available.values()]);
+        // Ask the server, read-only, whether each unanswered command was
+        // recorded. A copy whose only work was a recorded command is retired
+        // without a prompt; anything else stays for the user.
+        const settled: Candidate[] = [];
+        for (const item of available.values()) {
+          const keys = unresolvedAttempts(item.snapshot);
+          const receipts = Object.fromEntries(
+            await Promise.all(
+              keys.map(async (key) => [key, await readReceipt(key)] as const),
+            ),
+          );
+          if (!active()) return;
+          const snapshot = withoutCommittedWork(item.snapshot, receipts);
+          if (!nonempty(snapshot)) {
+            await Promise.all(item.copies.map(removeDraft));
+            if (!active()) return;
+            continue;
+          }
+          settled.push({
+            ...item,
+            snapshot,
+            uncertain: unresolvedAttempts(snapshot).some(
+              (key) => receipts[key] !== "committed",
+            ),
+          });
+        }
+        setCandidates(settled);
+        const reader = latest.current.actor!;
+        if (hasOperation(reader, "patients.read")) {
+          const unnamed = new Set(
+            settled.flatMap((item) =>
+              recoveredItems(item.snapshot, false)
+                .filter((row) => row.patientId && !row.patientName)
+                .map((row) => row.patientId!),
+            ),
+          );
+          void Promise.all(
+            [...unnamed].map(
+              async (patientId) =>
+                [patientId, await readPatientName(patientId)] as const,
+            ),
+          ).then((rows) => {
+            if (!active()) return;
+            const found = rows.filter(
+              (row): row is [string, string] => !!row[1],
+            );
+            if (found.length) setNames(Object.fromEntries(found));
+          });
+        }
         initialized = true;
         await save();
         if (active()) timer = window.setInterval(() => void save(), 1000);
@@ -427,145 +504,244 @@ export function DraftRecovery({
 
   if (!actor || actor.portal !== "staff" || actor.mustChangePassword)
     return null;
-  if (candidate && candidate.envelope.ownerId === actor.id)
+  const owned = candidates.filter(
+    (candidate) => candidate.envelope.ownerId === actor.id,
+  );
+  const known: Record<string, string> = {};
+  for (const candidate of owned)
+    for (const item of recoveredItems(candidate.snapshot, ar))
+      if (item.patientId && item.patientName)
+        known[item.patientId] ??= item.patientName;
+  const patientName = (item: RecoveredItem) =>
+    item.patientId
+      ? names[item.patientId] ||
+        known[item.patientId] ||
+        (item.patientNumber
+          ? `${ar ? "مريض رقم" : "Patient no."} ${item.patientNumber}`
+          : ar
+            ? "مريض"
+            : "Patient")
+      : undefined;
+  const rows = (candidate: Candidate) => {
+    const seen = new Set<string>();
+    return recoveredItems(candidate.snapshot, ar).filter((item) => {
+      const id = `${item.patientId || ""}|${item.screen}`;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  };
+  const destination = (candidate: Candidate) => {
+    const items = recoveredItems(candidate.snapshot, ar);
+    const item =
+      items.find((row) => row.clinical && row.patientId) ||
+      items.find((row) => row.patientId) ||
+      items.find((row) => !row.clinical);
+    if (!item) return null;
+    const pages = item.clinical
+      ? ["clinical", "patient-file"]
+      : item.patientId
+        ? ["patient-file", "reception"]
+        : ["reception"];
+    const context = item.patientId
+      ? {
+          patientId: item.patientId,
+          patientName: patientName(item),
+          ...(item.patientNumber ? { patientNumber: item.patientNumber } : {}),
+          visitId: item.visitId || "",
+          appointmentId: item.appointmentId || "",
+        }
+      : undefined;
+    return { pages, context };
+  };
+  const owns = (owner: string, access: string) =>
+    latest.current.actor?.id === owner &&
+    authorityFingerprint(latest.current.actor) === access;
+  const restore = async (candidate: Candidate) => {
+    const current = latest.current.actor;
+    if (
+      !current ||
+      current.id !== candidate.envelope.ownerId ||
+      current.portal !== "staff" ||
+      current.mustChangePassword
+    ) {
+      setCandidates([]);
+      return;
+    }
+    setBusy(true);
+    const owner = current.id,
+      access = authorityFingerprint(current);
+    const target = destination(candidate);
+    const reviewed = reviewableSnapshot(candidate.snapshot, current);
+    for (const draft of Object.values(reviewed.reception))
+      for (const attempt of Object.values(draft.attempts))
+        markRecoveredCommandAttempt(attempt);
+    const currentWork = reviewableSnapshot(
+      { clinical: clinical.current, reception: reception.current },
+      current,
+    );
+    clinical.current = {
+      ...clinical.current,
+      ...reviewed.clinical,
+      ...currentWork.clinical,
+    };
+    reception.current = {
+      ...reception.current,
+      ...reviewed.reception,
+      ...Object.fromEntries(
+        Object.keys(currentWork.reception).map((key) => [
+          key,
+          reception.current[key],
+        ]),
+      ),
+    };
+    // Keep the previous encrypted copy if replacement persistence fails.
+    try {
+      if (!(await flush.current?.())) return;
+      await Promise.all(candidate.copies.map(removeDraft));
+      if (!owns(owner, access)) return;
+      setCandidates((previous) =>
+        previous.filter((item) => item !== candidate),
+      );
+    } catch {
+      if (owns(owner, access)) setError("draft_storage_unavailable");
+      return;
+    } finally {
+      if (owns(owner, access)) setBusy(false);
+    }
+    if (!owns(owner, access)) return;
+    setOpen(false);
+    if (target) latest.current.onOpen?.(target.pages, target.context);
+    latest.current.notify(
+      ar
+        ? "فُتح العمل غير المحفوظ. راجعه ثم احفظ."
+        : "Unsaved work reopened. Review it, then save.",
+    );
+  };
+  const discard = async (candidate: Candidate) => {
+    setBusy(true);
+    const owner = actor.id,
+      access = authorityFingerprint(actor);
+    try {
+      await Promise.all(candidate.copies.map(removeDraft));
+      if (owns(owner, access)) {
+        setCandidates((previous) =>
+          previous.filter((item) => item !== candidate),
+        );
+        setError("");
+      }
+    } catch {
+      if (owns(owner, access)) setError("draft_storage_unavailable");
+    } finally {
+      if (owns(owner, access)) setBusy(false);
+    }
+  };
+  if (owned.length)
     return (
-      <RecoveryPrompt ar={ar} count={candidates.length}>
-        <aside
-          className="draft-recovery-notice"
-          role="status"
-          aria-live="polite"
-        >
-          <p>
-            {ar
-              ? "توجد مسودة مشفرة من جلسة سابقة. استعدها ثم راجع المريض والنسخة الحالية قبل الحفظ؛ الاستعادة لا ترسل أي أمر. الطلبات السابقة غير المحسومة تحتاج مراجعة نتيجتها قبل إجراء جديد."
-              : "An encrypted draft is available from an earlier session. Review the patient and current version before saving. Restoring sends no command; previous unresolved commands require outcome review before a new action."}
-          </p>
-          <CommandReceiptReview
-            key={candidate.envelope.id}
-            ar={ar}
-            attempts={Object.values(candidate.snapshot.reception).flatMap(
-              (draft) => Object.values(draft.attempts),
-            )}
-          />
-          <time dateTime={new Date(candidate.envelope.updatedAt).toISOString()}>
-            {fileDateTime(
-              new Date(candidate.envelope.updatedAt).toISOString(),
-              lang,
-            )}
-          </time>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              const current = latest.current.actor;
-              if (
-                !current ||
-                current.id !== candidate.envelope.ownerId ||
-                current.portal !== "staff" ||
-                current.mustChangePassword
-              ) {
-                setCandidates([]);
-                return;
-              }
-              setBusy(true);
-              const owner = current.id,
-                access = authorityFingerprint(current);
-              const owns = () =>
-                latest.current.actor?.id === owner &&
-                authorityFingerprint(latest.current.actor) === access;
-              const reviewed = reviewableSnapshot(candidate.snapshot, current);
-              for (const draft of Object.values(reviewed.reception))
-                for (const attempt of Object.values(draft.attempts))
-                  markRecoveredCommandAttempt(attempt);
-              const currentWork = reviewableSnapshot(
-                { clinical: clinical.current, reception: reception.current },
-                current,
+      <RecoveryPrompt
+        ar={ar}
+        count={owned.length}
+        open={open}
+        setOpen={setOpen}
+        subtitle={
+          ar
+            ? "مسودات متاحة للاستئناف بعد إغلاق الصفحة أو انقطاع الاتصال."
+            : "Drafts available to resume after the page closed or the connection dropped."
+        }
+      >
+        <div className="draft-recovery-notice">
+          <ul className="draft-recovery-list" aria-busy={busy}>
+            {owned.map((candidate) => {
+              const summary = `draft-recovery-${candidate.envelope.id}`;
+              const updatedAt = new Date(
+                candidate.envelope.updatedAt,
+              ).toISOString();
+              return (
+                <li key={candidate.envelope.id} className="draft-recovery-item">
+                  <div id={summary} className="draft-recovery-summary">
+                    <ul className="draft-recovery-rows">
+                      {rows(candidate).map((item) => {
+                        const name = patientName(item);
+                        return (
+                          <li key={item.key}>
+                            <strong dir="auto">{name || item.screen}</strong>
+                            {name && <span>{item.screen}</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <time dateTime={updatedAt}>
+                      <Clock3 size={15} aria-hidden="true" />
+                      <span>{fileDateTime(updatedAt, lang)}</span>
+                    </time>
+                    {candidate.uncertain && (
+                      <div className="draft-recovery-warning">
+                        <TriangleAlert size={18} aria-hidden="true" />
+                        <div>
+                          <strong>
+                            {ar
+                              ? "حالة الحفظ غير مؤكدة"
+                              : "Save Status Unconfirmed"}
+                          </strong>
+                          <p>
+                            {ar
+                              ? "راجع سجل المريض قبل إعادة الإدخال لتجنّب التكرار."
+                              : "Check the patient's record before entering it again to avoid duplicates."}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="draft-recovery-actions">
+                    <ActionButton
+                      action="continue"
+                      primary
+                      type="button"
+                      disabled={busy}
+                      aria-describedby={summary}
+                      onClick={() => void restore(candidate)}
+                    >
+                      {ar ? "أكمل" : "Continue"}
+                    </ActionButton>
+                    <ActionButton
+                      action="delete"
+                      type="button"
+                      disabled={busy}
+                      aria-describedby={summary}
+                      onClick={() => void discard(candidate)}
+                    >
+                      {ar ? "تجاهل" : "Discard"}
+                    </ActionButton>
+                  </div>
+                </li>
               );
-              clinical.current = {
-                ...clinical.current,
-                ...reviewed.clinical,
-                ...currentWork.clinical,
-              };
-              reception.current = {
-                ...reception.current,
-                ...reviewed.reception,
-                ...Object.fromEntries(
-                  Object.keys(currentWork.reception).map((key) => [
-                    key,
-                    reception.current[key],
-                  ]),
-                ),
-              };
-              // Keep the previous encrypted copy if replacement persistence fails.
-              try {
-                if (!(await flush.current?.())) return;
-                await Promise.all(candidate.copies.map(removeDraft));
-                if (!owns()) return;
-                setCandidates((previous) =>
-                  previous.filter((item) => item !== candidate),
-                );
-              } catch {
-                if (owns()) setError("draft_storage_unavailable");
-                return;
-              } finally {
-                if (owns()) setBusy(false);
-              }
-              if (!owns()) return;
-              latest.current.notify(
-                ar
-                  ? "تمت استعادة المسودة للمراجعة. افتح المريض وراجع البيانات قبل الحفظ."
-                  : "Draft restored for review. Open the patient and review before saving.",
-              );
-            }}
-          >
-            {ar ? "استعادة للمراجعة" : "Restore for review"}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              const owner = actor.id,
-                access = authorityFingerprint(actor);
-              const owns = () =>
-                latest.current.actor?.id === owner &&
-                authorityFingerprint(latest.current.actor) === access;
-              try {
-                await Promise.all(candidate.copies.map(removeDraft));
-                if (owns()) {
-                  setCandidates((previous) =>
-                    previous.filter((item) => item !== candidate),
-                  );
-                  setError("");
-                }
-              } catch {
-                if (owns()) setError("draft_storage_unavailable");
-              } finally {
-                if (owns()) setBusy(false);
-              }
-            }}
-          >
-            {ar ? "حذف المسودة السابقة" : "Delete earlier draft"}
-          </button>
+            })}
+          </ul>
           {error && (
-            <p role="alert">
+            <p className="draft-recovery-error" role="alert">
               {ar
-                ? "تعذر إتمام العملية. ما زالت المسودة متاحة؛ حاول مجددًا."
-                : "The action could not be completed. The draft is still available; try again."}
+                ? "تعذر إتمام العملية. ما زالت البيانات محفوظة هنا؛ حاول مجددًا."
+                : "The action could not be completed. The information is still kept here; try again."}
             </p>
           )}
-        </aside>
+        </div>
       </RecoveryPrompt>
     );
   if (error) return null;
   if (unavailableCopy)
     return (
-      <RecoveryPrompt ar={ar}>
-        <aside className="draft-recovery-notice" role="status">
-          {ar
-            ? "تعذر فتح مسودة مشفرة سابقة بالصلاحيات الحالية، ولم تُستعد. راجع السجل المحفوظ على الخادم؛ تعديلاتك الحالية مستقلة."
-            : "An earlier encrypted draft could not be opened with current access. It was not restored. Review the server's saved record; current edits are separate."}
-        </aside>
+      <RecoveryPrompt ar={ar} open={open} setOpen={setOpen}>
+        <div
+          className="draft-recovery-notice draft-recovery-warning"
+          role="status"
+        >
+          <TriangleAlert size={18} aria-hidden="true" />
+          <p>
+            {ar
+              ? "تعذر فتح نسخة سابقة بصلاحياتك الحالية، فلم تُستعد. عملك الحالي غير متأثر."
+              : "An earlier copy could not be opened with your current access, so it was not restored. Your current work is not affected."}
+          </p>
+        </div>
       </RecoveryPrompt>
     );
   return null;

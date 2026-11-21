@@ -101,13 +101,13 @@ export function AccessRoles() {
                 onClick={() => setCreating(true)}
               >
                 <Plus size={18} aria-hidden="true" />
-                {ar ? "دور جديد" : "New role"}
+                {ar ? "دور جديد" : "New Role"}
               </button>
             )}
             <div
               className="system-role-navigation"
               role="group"
-              aria-label={ar ? "أدوار النظام" : "System roles"}
+              aria-label={ar ? "أدوار النظام" : "System Roles"}
             >
               {roles.map((role) => {
                 const kind = (role.baseRole ||
@@ -170,7 +170,7 @@ export function AccessRoles() {
             <h2>
               {ar
                 ? "اختر دورًا لعرض صلاحياته"
-                : "Select a role to view its permissions"}
+                : "Select a Role to View Its Permissions"}
             </h2>
             <p className="muted">
               {ar
@@ -207,13 +207,11 @@ function RoleDetails({
   const [formKey, setFormKey] = useState(0);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [permissionToolbar, setPermissionToolbar] =
-    useState<HTMLDivElement | null>(null);
   const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
     null,
   );
   const accountsDialogId = useId();
-  const accountsLabel = ar ? "الحسابات المرتبطة" : "Linked accounts";
+  const accountsLabel = ar ? "الحسابات المرتبطة" : "Linked Accounts";
   const mutable = useApplicationMutation("roles");
   const canEdit =
     mutable &&
@@ -242,18 +240,18 @@ function RoleDetails({
     workspace === "doctor"
       ? ar
         ? "مساحة الطبيب"
-        : "Doctor workspace"
+        : "Doctor Workspace"
       : workspace === "assistant"
         ? ar
           ? "مساحة الاستقبال"
-          : "Reception workspace"
+          : "Reception Workspace"
         : workspace === "guardian"
           ? ar
             ? "بوابة ولي الأمر"
-            : "Guardian portal"
+            : "Guardian Portal"
           : ar
             ? "مساحة الإدارة"
-            : "Administration workspace";
+            : "Administration Workspace";
   const inUse = role.inUse ?? role.assignedAccounts.length > 0;
   const canDelete =
     mutable &&
@@ -264,7 +262,7 @@ function RoleDetails({
     <>
       <Field
         name="nameAr"
-        label={ar ? "اسم الدور بالعربية" : "Arabic role name"}
+        label={ar ? "اسم الدور بالعربية" : "Arabic Role Name"}
         defaultValue={role.nameAr}
         readOnly={protectedRole}
         required={!protectedRole}
@@ -272,7 +270,7 @@ function RoleDetails({
       />
       <Field
         name="nameEn"
-        label={ar ? "اسم الدور بالإنجليزية" : "English role name"}
+        label={ar ? "اسم الدور بالإنجليزية" : "English Role Name"}
         defaultValue={role.nameEn}
         readOnly={protectedRole}
         maxLength={250}
@@ -293,6 +291,14 @@ function RoleDetails({
       disabled={fixedRole || !editing || !online || !canEdit || !lock.writable}
     >
       <div className="wide admin-section">
+        {/* Shared role permissions are explained where they are managed. */}
+        <div className="callout system-role-shared-note">
+          <p>
+            {ar
+              ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
+              : "This role's shared permissions apply automatically to all its current and future accounts."}
+          </p>
+        </div>
         <SystemRolePermissions
           applications={role.applications}
           levels={levels}
@@ -301,7 +307,6 @@ function RoleDetails({
           onScopeChange={setApplicationScopes}
           guardian={guardian}
           disabled={fixedRole}
-          toolbarTarget={permissionToolbar}
         />
       </div>
     </fieldset>
@@ -314,7 +319,7 @@ function RoleDetails({
           <span className="system-role-heading-icon" aria-hidden="true">
             <RoleIcon size={24} />
           </span>
-          <span>{`${ar ? "صلاحيات الدور" : "Role permissions"}: ${ar ? role.nameAr : role.nameEn}`}</span>
+          <span>{`${ar ? "صلاحيات الدور" : "Role Permissions"}: ${ar ? role.nameAr : role.nameEn}`}</span>
         </span>
       }
       aside={
@@ -350,14 +355,14 @@ function RoleDetails({
           {fixedRole
             ? ar
               ? "دور ثابت"
-              : "Fixed role"
+              : "Fixed Role"
             : roleOrder.includes(role.id)
               ? ar
                 ? "دور أساسي"
-                : "Built-in role"
+                : "Built-in Role"
               : ar
                 ? "دور مخصص"
-                : "Custom role"}
+                : "Custom Role"}
         </span>
         <p>
           {guardian
@@ -392,12 +397,14 @@ function RoleDetails({
               <table className="system-role-accounts-table">
                 <thead>
                   <tr>
-                    <th scope="col">{ar ? "الاسم بالعربية" : "Name in Arabic"}</th>
+                    <th scope="col">
+                      {ar ? "الاسم بالعربية" : "Name in Arabic"}
+                    </th>
                     <th scope="col">
                       {ar ? "الاسم بالانجليزية" : "Name in English"}
                     </th>
                     <th scope="col">{ar ? "البريد الإلكتروني" : "Email"}</th>
-                    <th scope="col">{ar ? "رقم الهاتف" : "Phone number"}</th>
+                    <th scope="col">{ar ? "رقم الهاتف" : "Phone Number"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -492,7 +499,6 @@ function RoleDetails({
           {identityFields}
         </CommandForm>
       )}
-      <div ref={setPermissionToolbar} />
       {permissions}
       {!protectedRole && canDelete && (
         <CommandForm
@@ -543,7 +549,7 @@ function NewRole({
   const [scopes, setScopes] = useState(() => seedApplicationScopes({}));
   return (
     <Card
-      title={ar ? "دور جديد" : "New role"}
+      title={ar ? "دور جديد" : "New Role"}
       className="system-role-details system-role-new"
       aside={
         <p className="system-role-intro">
@@ -579,13 +585,13 @@ function NewRole({
       >
         <Field
           name="nameAr"
-          label={ar ? "اسم الدور بالعربية" : "Arabic role name"}
+          label={ar ? "اسم الدور بالعربية" : "Arabic Role Name"}
           required
           maxLength={80}
         />
         <Field
           name="nameEn"
-          label={ar ? "اسم الدور بالإنجليزية" : "English role name"}
+          label={ar ? "اسم الدور بالإنجليزية" : "English Role Name"}
           maxLength={250}
         />
         <Field
@@ -596,11 +602,11 @@ function NewRole({
           options={[
             {
               value: "doctor",
-              label: ar ? "مساحة الطبيب" : "Doctor workspace",
+              label: ar ? "مساحة الطبيب" : "Doctor Workspace",
             },
             {
               value: "assistant",
-              label: ar ? "مساحة الاستقبال" : "Reception workspace",
+              label: ar ? "مساحة الاستقبال" : "Reception Workspace",
             },
           ]}
         />
@@ -613,7 +619,7 @@ function NewRole({
             onScopeChange={setScopes}
             note={
               ar
-                ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
+                ? "تُطبَّق صلاحيات هذا الدور المشتركة تلقائيًا على جميع حساباته، الحالية والجديدة."
                 : "This role's shared permissions apply automatically to all its current and future accounts."
             }
           />

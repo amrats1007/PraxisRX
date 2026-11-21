@@ -87,7 +87,7 @@ async function savePatient(dialog: Locator, lang: "ar" | "en" = "en") {
 
 async function chooseAge(dialog: Locator, lang: "ar" | "en" = "en") {
   const choice = dialog.getByRole("radio", {
-    name: lang === "ar" ? "إدخال السن" : "Enter age",
+    name: lang === "ar" ? "إدخال السن" : "Enter Age",
     exact: true,
   });
   await expect(choice).toBeVisible();
@@ -143,12 +143,12 @@ test("switching between age and date preserves entries while submitting only the
   const f = await fixture(page);
   await fillIdentity(f.dialog);
   const useDate = f.dialog.getByRole("radio", {
-    name: "Use date of birth",
+    name: "Use Date of Birth",
     exact: true,
   });
   await expect(useDate).toBeChecked();
   await f.dialog
-    .getByLabel("Date of birth", { exact: true })
+    .getByLabel("Date of Birth", { exact: true })
     .fill("2020-02-29");
   await chooseAge(f.dialog);
   await f.dialog.getByLabel("Years", { exact: true }).fill("4");
@@ -156,7 +156,7 @@ test("switching between age and date preserves entries while submitting only the
   await f.dialog.getByLabel("Days", { exact: true }).fill("6");
   await useDate.check();
   await expect(
-    f.dialog.getByLabel("Date of birth", { exact: true }),
+    f.dialog.getByLabel("Date of Birth", { exact: true }),
   ).toHaveValue("2020-02-29");
   await chooseAge(f.dialog);
   await expect(f.dialog.getByLabel("Years", { exact: true })).toHaveValue("4");
@@ -179,7 +179,7 @@ test("age mode does not submit a previously entered birth date", async ({
   const f = await fixture(page);
   await fillIdentity(f.dialog);
   await f.dialog
-    .getByLabel("Date of birth", { exact: true })
+    .getByLabel("Date of Birth", { exact: true })
     .fill("2020-02-29");
   await chooseAge(f.dialog);
   await f.dialog.getByLabel("Months", { exact: true }).fill("3");
@@ -262,7 +262,7 @@ test("closing and reopening an age registration preserves its mode infant age an
   await page.clock.setFixedTime(new Date("2026-10-15T21:02:00Z"));
   await page.getByRole("button", { name: "Open registration" }).click();
   await expect(
-    f.dialog.getByRole("radio", { name: "Enter age", exact: true }),
+    f.dialog.getByRole("radio", { name: "Enter Age", exact: true }),
   ).toBeChecked();
   await expect(f.dialog.getByLabel("Months", { exact: true })).toHaveValue("2");
   await expect(f.dialog.getByLabel("Days", { exact: true })).toHaveValue("7");
@@ -303,14 +303,14 @@ test("uncertain age registration retries its frozen body and key after Cairo mid
   await page.clock.setFixedTime(new Date("2026-10-15T21:02:00Z"));
   await page.getByRole("button", { name: "Open registration" }).click();
   await expect(
-    f.dialog.getByRole("radio", { name: "Enter age", exact: true }),
+    f.dialog.getByRole("radio", { name: "Enter Age", exact: true }),
   ).toBeDisabled();
   await expect(
-    f.dialog.getByRole("radio", { name: "Use date of birth", exact: true }),
+    f.dialog.getByRole("radio", { name: "Use Date of Birth", exact: true }),
   ).toBeDisabled();
   await expect(f.dialog.getByLabel("Days", { exact: true })).toHaveValue("15");
   await f.dialog
-    .getByRole("button", { name: "Retry same request", exact: true })
+    .getByRole("button", { name: "Retry Same Request", exact: true })
     .click();
   await expect(f.dialog).toHaveCount(0);
   expect(f.writes).toHaveLength(2);
@@ -354,7 +354,7 @@ test("shared patient editor preserves estimated birth dates on unrelated edits a
   const editorCode = buildSync({
     stdin: {
       contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {PatientDemographics} from './src/patient-demographics';import {AppContext} from './src/ui';import {api} from './src/api';import {dictionary} from './src/i18n';
-function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',name:'Synthetic estimated child',dob:'2027-10-11',dobEstimated:true,gender:'female',phone:'01000000001',address:'Synthetic home',version:4,guardians:[],contacts:[],temporary:false});return <AppContext.Provider value={{lang:'en',t:key=>dictionary.en[key]||key,actor:{id:'editor',portal:'staff',permissions:['patients.register']},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:{current:{}},drafts:{current:{}},changed:()=>{},notify:()=>{}}}><PatientDemographics key={patient.version} patient={patient} hideIdentityStatus submitLabel="Save changes" onSubmit={async values=>setPatient(await api('/staff/patients/'+patient.id,'PUT',{...values,version:patient.version}))}/><output aria-label="Saved patient version">{patient.version}</output></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',name:'Synthetic estimated child',dob:'2027-10-11',dobEstimated:true,gender:'female',phone:'01000000001',address:'Synthetic home',version:4,guardians:[],contacts:[],temporary:false});return <AppContext.Provider value={{lang:'en',t:key=>dictionary.en[key]||key,actor:{id:'editor',portal:'staff',permissions:['patients.register']},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:{current:{}},drafts:{current:{}},changed:()=>{},notify:()=>{}}}><PatientDemographics key={patient.version} patient={patient} hideIdentityStatus submitLabel="Save Changes" onSubmit={async values=>setPatient(await api('/staff/patients/'+patient.id,'PUT',{...values,version:patient.version}))}/><output aria-label="Saved patient version">{patient.version}</output></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -366,14 +366,14 @@ function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',nam
     write: false,
   }).outputFiles[0].text;
   await page.addScriptTag({ content: editorCode });
-  await expect(page.getByLabel("Date of birth", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Date of Birth", { exact: true })).toHaveValue(
     "2027-10-11",
   );
   await page.getByLabel("Phone", { exact: true }).fill("01000000002");
   await page
     .getByLabel("Reason", { exact: true })
     .fill("Updated contact number");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(page.getByLabel("Saved patient version")).toHaveText("5");
   expect(writes[0]).toMatchObject({
     path: "/api/v1/staff/patients/estimated-child",
@@ -386,13 +386,13 @@ function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',nam
     },
   });
   expect(writes[0].body).not.toHaveProperty("age");
-  await page.getByRole("radio", { name: "Enter age", exact: true }).check();
+  await page.getByRole("radio", { name: "Enter Age", exact: true }).check();
   await page.getByLabel("Months", { exact: true }).fill("3");
   await page.getByLabel("Days", { exact: true }).fill("2");
   await page
     .getByLabel("Reason", { exact: true })
     .fill("Corrected reported age");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(page.getByLabel("Saved patient version")).toHaveText("6");
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toMatchObject({
@@ -403,7 +403,7 @@ function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',nam
     phone: "01000000002",
     reason: "Corrected reported age",
   });
-  await expect(page.getByLabel("Date of birth", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Date of Birth", { exact: true })).toHaveValue(
     "2029-10-13",
   );
 });

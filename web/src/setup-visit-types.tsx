@@ -90,7 +90,7 @@ export function SetupVisitTypeEditor({
       {types.map((type, index) => {
         const title =
           (ar ? type.nameAr : type.nameEn) ||
-          (ar ? "نوع زيارة جديد" : "New visit type");
+          (ar ? "نوع زيارة جديد" : "New Visit Type");
         const field = (
           key:
             "nameAr" | "nameEn" | "durationMinutes" | "price" | "urgentPrice",
@@ -154,7 +154,7 @@ export function SetupVisitTypeEditor({
                   data-action="delete"
                   type="button"
                   className="setup-visit-type-remove"
-                  aria-label={ar ? "حذف نوع الزيارة" : "Remove visit type"}
+                  aria-label={ar ? "حذف نوع الزيارة" : "Remove Visit Type"}
                   onClick={() =>
                     onChange(types.filter((item) => item.id !== type.id))
                   }
@@ -166,15 +166,15 @@ export function SetupVisitTypeEditor({
             </div>
             {field(
               "nameAr",
-              ar ? "اسم نوع الزيارة بالعربية" : "Visit type name in Arabic",
+              ar ? "اسم نوع الزيارة بالعربية" : "Visit Type Name in Arabic",
             )}
             {field(
               "nameEn",
-              ar ? "اسم نوع الزيارة بالإنجليزية" : "Visit type name in English",
+              ar ? "اسم نوع الزيارة بالإنجليزية" : "Visit Type Name in English",
             )}
             {field(
               "durationMinutes",
-              ar ? "مدة الزيارة (بالدقائق)" : "Visit duration (minutes)",
+              ar ? "مدة الزيارة (بالدقائق)" : "Visit Duration (Minutes)",
               {
                 numeric: true,
                 min: 5,
@@ -187,12 +187,12 @@ export function SetupVisitTypeEditor({
             )}
             {field(
               "price",
-              ar ? "أجر الزيارة العادية (بالجنيه)" : "Normal visit fee (EGP)",
+              ar ? "أجر الزيارة العادية (بالجنيه)" : "Normal Visit Fee (EGP)",
               { numeric: true, min: 0, step: "0.01" },
             )}
             {field(
               "urgentPrice",
-              ar ? "أجر الزيارة العاجلة (بالجنيه)" : "Urgent visit fee (EGP)",
+              ar ? "أجر الزيارة العاجلة (بالجنيه)" : "Urgent Visit Fee (EGP)",
               { numeric: true, min: 0, step: "0.01" },
             )}
           </section>
@@ -204,7 +204,7 @@ export function SetupVisitTypeEditor({
         onClick={() => onChange([...types, newSetupVisitType()])}
       >
         <Plus size={18} aria-hidden="true" />{" "}
-        {ar ? "إضافة نوع زيارة" : "Add visit type"}
+        {ar ? "إضافة نوع زيارة" : "Add Visit Type"}
       </button>
     </div>
   );

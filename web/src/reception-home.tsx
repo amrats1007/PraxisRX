@@ -41,7 +41,11 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
     "all",
   );
   useReceptionDayRefresh(day.data, day.reload);
-  const bookingDay = useReceptionToday(day.data);
+  const calendarDay = useReceptionToday(day.data);
+  // Bookings follow the clinic's open workday, like the reception desk and the
+  // doctor home: it stays open past midnight until it is closed the next day.
+  // The heading still shows today's calendar date.
+  const bookingDay = day.data?.day || calendarDay;
   const snapshot = day.data;
   const waiting =
     snapshot?.rows.filter((row) => row.status === "waiting") || [];
@@ -59,19 +63,19 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
       ? [
           {
             key: "expected" as const,
-            label: ar ? "حجوزات بانتظار الحضور" : "Bookings awaiting arrival",
+            label: ar ? "حجوزات بانتظار الحضور" : "Bookings Awaiting Arrival",
             Icon: CalendarClock,
           },
         ]
       : []),
     {
       key: "waiting" as const,
-      label: ar ? "منتظر" : "Patients waiting",
+      label: ar ? "منتظر" : "Patients Waiting",
       Icon: Users,
     },
     {
       key: "inRoom" as const,
-      label: ar ? "بالغرفة" : "In the examination room",
+      label: ar ? "بالغرفة" : "In the Examination Room",
       Icon: DoorOpen,
     },
     {
@@ -86,19 +90,19 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
         id="reception-home-title"
         className="reception-home-intro"
         Icon={House}
-        title={ar ? "مساحة الاستقبال" : "Reception workspace"}
+        title={ar ? "مساحة الاستقبال" : "Reception Workspace"}
         description={
           ar
             ? "كل ما تحتاجه لبدء يومك"
             : "Everything you need to start your day"
         }
         actions={
-          <time dateTime={bookingDay}>
+          <time dateTime={calendarDay}>
             <CalendarDays size={17} aria-hidden="true" />
             {new Intl.DateTimeFormat(displayLocale(lang), {
               dateStyle: "full",
               timeZone: "Africa/Cairo",
-            }).format(new Date(`${bookingDay}T12:00:00Z`))}
+            }).format(new Date(`${calendarDay}T12:00:00Z`))}
           </time>
         }
       />
@@ -158,7 +162,7 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
       ) : (
         <div className="reception-home-panel reception-home-welcome">
           <ContactRound size={30} aria-hidden="true" />
-          <h2>{ar ? "كل خطوة تبدأ من هنا" : "Start your next step here"}</h2>
+          <h2>{ar ? "كل خطوة تبدأ من هنا" : "Start Your Next Step Here"}</h2>
           <p>
             {ar
               ? "اختر التطبيق المناسب من هذه الصفحة لمتابعة عملك في العيادة."

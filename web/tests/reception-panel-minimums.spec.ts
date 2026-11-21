@@ -13,7 +13,7 @@ for (const lang of ["ar", "en"] as const) {
     const f = await receptionFixture(page, { permissions: ["*"], lang });
     await page.evaluate(() => document.fonts.ready);
     const arrangement = page.getByRole("group", {
-      name: lang === "ar" ? "ترتيب القائمتين" : "List arrangement",
+      name: lang === "ar" ? "ترتيب القائمتين" : "List Arrangement",
       exact: true,
     });
     await arrangement
@@ -61,7 +61,7 @@ for (const lang of ["ar", "en"] as const) {
         }),
       ).toHaveCount(0);
       await expect(
-        page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking date", {
+        page.getByLabel(lang === "ar" ? "تاريخ الحجز" : "Booking Date", {
           exact: true,
         }),
       ).toBeVisible();
@@ -310,7 +310,7 @@ for (const lang of ["ar", "en"]) {
     const middle = booking.locator(".reception-booking-header-controls");
     await expect(
       middle.getByRole("group", {
-        name: lang === "ar" ? "حالة الحجز" : "Booking status",
+        name: lang === "ar" ? "حالة الحجز" : "Booking Status",
       }),
     ).toBeVisible();
     await booking

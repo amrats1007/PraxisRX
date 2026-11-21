@@ -98,7 +98,7 @@ export function PatientNationalIdField({
       value && !nationalIdBirth(value, today)
         ? ar
           ? "راجع الرقم القومي وتاريخ الميلاد المدون به"
-          : "Check the national ID and its encoded birth date"
+          : "Check the national ID and its encoded date of birth"
         : duplicate
           ? duplicateMessage
           : "",

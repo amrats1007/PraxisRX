@@ -34,7 +34,7 @@ for (const lang of ["ar", "en"] as const)
       const dialog = page.getByRole("dialog");
       await dialog
         .getByRole("button", {
-          name: ar ? "حجز زيارة" : "Book visit",
+          name: ar ? "حجز زيارة" : "Book Visit",
           exact: true,
         })
         .click();

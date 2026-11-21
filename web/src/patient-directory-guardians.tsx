@@ -34,7 +34,7 @@ export function PatientDirectoryGuardians({
         <Rows
           rows={list(profile.data?.linkedGuardians)}
           emptyContext="patientGuardians"
-          scrollLabel={ar ? "جدول أولياء الأمور" : "Guardians table"}
+          scrollLabel={ar ? "جدول أولياء الأمور" : "Guardians Table"}
           columns={[
             {
               key: "name",

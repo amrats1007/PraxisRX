@@ -7,11 +7,11 @@ func MedicalHistoryDefinitions(fields []ExaminationField) []ExaminationField {
 	}
 	return []ExaminationField{
 		{ID: "allergyHistory", NameAr: "الحساسية", NameEn: "Allergies", Type: "allergies", Enabled: true},
-		{ID: "chronicConditionHistory", NameAr: "الأمراض المزمنة", NameEn: "Chronic conditions", Type: "chronic_conditions", Enabled: true},
-		{ID: "birthHistory", NameAr: "تاريخ الولادة", NameEn: "Birth history", Type: "textarea", Enabled: true},
-		{ID: "medicalHistory", NameAr: "التاريخ المرضي", NameEn: "Medical history", Type: "textarea", Enabled: true},
-		{ID: "surgicalHistory", NameAr: "التاريخ الجراحي", NameEn: "Surgical history", Type: "textarea", Enabled: true},
-		{ID: "familyHistory", NameAr: "التاريخ العائلي", NameEn: "Family history", Type: "textarea", Enabled: true},
+		{ID: "chronicConditionHistory", NameAr: "الأمراض المزمنة", NameEn: "Chronic Conditions", Type: "chronic_conditions", Enabled: true},
+		{ID: "birthHistory", NameAr: "تاريخ الولادة", NameEn: "Birth History", Type: "textarea", Enabled: true},
+		{ID: "medicalHistory", NameAr: "التاريخ المرضي", NameEn: "Medical History", Type: "textarea", Enabled: true},
+		{ID: "surgicalHistory", NameAr: "التاريخ الجراحي", NameEn: "Surgical History", Type: "textarea", Enabled: true},
+		{ID: "familyHistory", NameAr: "التاريخ العائلي", NameEn: "Family History", Type: "textarea", Enabled: true},
 	}
 }
 

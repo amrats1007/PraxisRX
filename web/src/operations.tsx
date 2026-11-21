@@ -87,7 +87,7 @@ export function BindingReview({ patientId }: { patientId: string }) {
       <summary>
         {lang === "ar"
           ? "روابط أولياء الأمر والتحقق"
-          : "Guardian bindings and verification"}
+          : "Guardian Links and Verification"}
       </summary>
       <State resource={r}>
         {(r.data || []).map((b) => (
@@ -99,7 +99,7 @@ export function BindingReview({ patientId }: { patientId: string }) {
               !field(b, "revokedAt") && (
                 <CommandForm
                   submitAction="unlink"
-                  submitLabel={lang === "ar" ? "إلغاء الربط" : "Revoke binding"}
+                  submitLabel={lang === "ar" ? "إلغاء الربط" : "Revoke Link"}
                   onSubmit={(v) =>
                     api("/staff/bindings/" + b.id + "/revoke", "POST", v)
                   }
@@ -131,7 +131,7 @@ export function GuardianCredentialRecovery({
       title={
         lang === "ar"
           ? "استعادة دخول ولي الأمر"
-          : "Guardian account access recovery"
+          : "Guardian Account Access Recovery"
       }
     >
       {!guardian && (
@@ -188,7 +188,7 @@ export function VerifyBinding({
   return (
     <CommandForm
       key={selectedPatient}
-      submitLabel={lang === "ar" ? "تأكيد الربط" : "Confirm link"}
+      submitLabel={lang === "ar" ? "تأكيد الربط" : "Confirm Link"}
       onDraft={(v) =>
         setReady(
           !!(
@@ -223,7 +223,7 @@ export function VerifyBinding({
           throw new Error(
             lang === "ar"
               ? "أكد التحقق الفعلي داخل العيادة"
-              : "Confirm actual in-person verification",
+              : "Confirm in-person verification",
           );
         const result = await api("/staff/bindings", "POST", {
           guardianId: guardianId || v.guardianId,
@@ -272,7 +272,7 @@ export function VerifyBinding({
         label={
           lang === "ar"
             ? "الزيارة التي حضر فيها المريض فعلياً"
-            : "Actual attended visit"
+            : "Attended Visit"
         }
         required
         options={(visits.data || [])
@@ -302,7 +302,7 @@ export function VerifyBinding({
               <p className="muted">
                 {lang === "ar"
                   ? "لا توجد زيارة حضور متاحة. سجّل حضور الطفل الفعلي أولًا."
-                  : "No attended visit is available. Record the child's actual attendance first."}
+                  : "No attended visit is available. Record the child's attendance first."}
               </p>
             )}
           </State>
@@ -317,7 +317,7 @@ export function VerifyBinding({
           label={
             lang === "ar"
               ? "تحميل زيارات حضور أقدم"
-              : "Load older attended visits"
+              : "Load Older Attended Visits"
           }
         />
       </div>
@@ -326,7 +326,7 @@ export function VerifyBinding({
         label={
           lang === "ar"
             ? "دليل الهوية وصلة القرابة"
-            : "Identity and relationship evidence"
+            : "Identity and Relationship Evidence"
         }
         type="textarea"
         required
@@ -383,7 +383,7 @@ export function ProvisionGuardian({
       )}
       <CommandForm
         submitLabel={
-          lang === "ar" ? "إنشاء حساب ولي أمر" : "Create guardian account"
+          lang === "ar" ? "إنشاء حساب ولي أمر" : "Create Guardian Account"
         }
         onSubmit={async (v) => {
           const epoch = visibility.current.epoch;
@@ -425,7 +425,7 @@ export function ProvisionGuardian({
         >
           {lang === "ar"
             ? "ربط طفل بهذا الحساب"
-            : "Link a child to this account"}
+            : "Link a Child to This Account"}
         </button>
       )}
       {credentials && active && (
@@ -452,7 +452,7 @@ export function ProvisionGuardian({
                 const win = window.open("", "_blank", "width=600,height=500");
                 if (!win) return;
                 win.document.title =
-                  lang === "ar" ? "حساب ولي الأمر" : "Guardian account";
+                  lang === "ar" ? "حساب ولي الأمر" : "Guardian Account";
                 const text = win.document.createElement("pre");
                 text.style.whiteSpace = "pre-wrap";
                 text.style.fontSize = "20px";
@@ -468,7 +468,7 @@ export function ProvisionGuardian({
                   "\n" +
                   (lang === "ar"
                     ? "صالحة لمدة 24 ساعة وللدخول مرة واحدة. غيّر كلمة المرور عند أول دخول."
-                    : "Valid for 24 hours and a single use. Change password at first sign-in.");
+                    : "Valid for 24 hours and can be used only once. Change password at first sign-in.");
                 win.document.body.appendChild(text);
                 win.print();
               }}
@@ -489,7 +489,7 @@ export function ProvisionGuardian({
       title={
         lang === "ar"
           ? "إنشاء حساب ولي أمر في العيادة"
-          : "Create guardian account at the clinic"
+          : "Create Guardian Account at the Clinic"
       }
     >
       {content}
@@ -516,13 +516,13 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
   return (
     <Card
       title={
-        lang === "ar" ? "طلبات تسجيل الأطفال" : "Child registration requests"
+        lang === "ar" ? "طلبات تسجيل الأطفال" : "Child Registration Requests"
       }
     >
       <div className="portal-request-filters">
         <label className="field">
           <span>
-            {lang === "ar" ? "البحث في طلبات الأطفال" : "Search child requests"}
+            {lang === "ar" ? "البحث في طلبات الأطفال" : "Search Child Requests"}
           </span>
           <input
             type="search"
@@ -539,13 +539,13 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
           <span>{lang === "ar" ? "الحالة" : "Status"}</span>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="pending">
-              {lang === "ar" ? "بانتظار المراجعة" : "Awaiting review"}
+              {lang === "ar" ? "بانتظار المراجعة" : "Awaiting Review"}
             </option>
             <option value="verified">
-              {lang === "ar" ? "تم التحقق والربط" : "Verified and linked"}
+              {lang === "ar" ? "تم التحقق والربط" : "Verified and Linked"}
             </option>
             <option value="all">
-              {lang === "ar" ? "كل الحالات" : "All statuses"}
+              {lang === "ar" ? "كل الحالات" : "All Statuses"}
             </option>
           </select>
         </label>
@@ -573,16 +573,16 @@ export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
             <p className="muted">
               {lang === "ar"
                 ? "طابق المريض مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
-                : "Match the patient to the actual patient registry, or register the patient first, then record verification evidence."}
+                : "Match the request to an existing patient record, or register the patient first, then record verification evidence."}
             </p>
             <p className="muted">
               {q.status === "pending"
                 ? lang === "ar"
                   ? "بانتظار المراجعة"
-                  : "Awaiting review"
+                  : "Awaiting Review"
                 : lang === "ar"
                   ? "تم التحقق والربط"
-                  : "Verified and linked"}
+                  : "Verified and Linked"}
               {q.createdAt && <> · {date(q.createdAt, lang)}</>}
             </p>
             {q.status === "pending" && (
@@ -633,10 +633,10 @@ export function Dashboard() {
                 {key === "chargeOutstandingMinor"
                   ? lang === "ar"
                     ? "رسوم غير مسددة"
-                    : "Outstanding charges"
+                    : "Outstanding Charges"
                   : lang === "ar"
                     ? "رصيد مقدم غير مخصص"
-                    : "Unallocated advance credits"}
+                    : "Unallocated Advance Credits"}
               </p>
               <strong>
                 {counts[key] === undefined ? "—" : money(counts[key], lang)}
@@ -685,7 +685,7 @@ export function Dashboard() {
                 <p>{date(field(room, "enteredAt"), lang)}</p>
               </>
             ) : (
-              <p>{lang === "ar" ? "الغرفة متاحة" : "Room available"}</p>
+              <p>{lang === "ar" ? "الغرفة متاحة" : "Room Available"}</p>
             )}
           </div>
         </Card>
@@ -776,7 +776,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
           placeholder={
             lang === "ar"
               ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-              : "Patient name, patient number, phone or address"
+              : "Patient name, file number, phone or address"
           }
         />
       </form>
@@ -785,7 +785,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
           <span
             className="patient-profile-visit-count"
             aria-label={
-              lang === "ar" ? "عدد المرضى المسجلين" : "Registered patient count"
+              lang === "ar" ? "عدد المرضى المسجلين" : "Registered Patient Count"
             }
           >
             {patientCount.data!.count}{" "}
@@ -804,7 +804,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
       )}
       {can("patients.create") && (
         <button className="primary" onClick={() => setCreate(true)}>
-          {lang === "ar" ? "إضافة مريض" : "Add patient"}
+          {lang === "ar" ? "إضافة مريض" : "Add Patient"}
         </button>
       )}
     </div>
@@ -876,7 +876,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                   },
                   {
                     key: "id",
-                    title: lang === "ar" ? "رقم الملف" : "Record ID",
+                    title: lang === "ar" ? "رقم الملف" : "File Number",
                     render: (r) => (
                       <span className="mono small">
                         {receptionPatientReference(r)}
@@ -902,7 +902,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                         <button
                           type="button"
                           className="patient-directory-guardians-button"
-                          aria-label={`${lang === "ar" ? "عرض أولياء الأمور" : "View guardians"}: ${row.name}`}
+                          aria-label={`${lang === "ar" ? "عرض أولياء الأمور" : "View Guardians"}: ${row.name}`}
                           aria-haspopup="dialog"
                           onClick={() => setGuardianPatient(row)}
                         >
@@ -945,13 +945,13 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                 className="patient-profile-tabs"
                 role="group"
                 aria-label={
-                  lang === "ar" ? "بيانات ملف المريض" : "Patient file sections"
+                  lang === "ar" ? "بيانات ملف المريض" : "Patient File Sections"
                 }
               >
                 {[
                   [
                     "basic",
-                    lang === "ar" ? "البيانات الأساسية" : "Basic details",
+                    lang === "ar" ? "البيانات الأساسية" : "Basic Details",
                   ],
                   ["visits", lang === "ar" ? "الزيارات" : "Visits"],
                 ].map(([id, label]) => (
@@ -960,7 +960,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                     aria-label={label}
                     aria-description={
                       id === "visits" && previousVisitCount !== null
-                        ? `${lang === "ar" ? "عدد الزيارات" : "Visit count"}: ${previousVisitCount}`
+                        ? `${lang === "ar" ? "عدد الزيارات" : "Visit Count"}: ${previousVisitCount}`
                         : undefined
                     }
                     aria-pressed={profileTab === id}
@@ -985,7 +985,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                   {[
                     [t("name"), <PatientName>{patient!.name}</PatientName>],
                     [
-                      lang === "ar" ? "رقم الملف" : "Record ID",
+                      lang === "ar" ? "رقم الملف" : "File Number",
                       receptionPatientReference(patient!),
                     ],
                     [
@@ -1227,7 +1227,7 @@ function LegacyAppointments({
                 {lang === "ar" ? "اليوم" : "Today"}
               </button>
               <button
-                aria-label={lang === "ar" ? "اليوم السابق" : "Previous day"}
+                aria-label={lang === "ar" ? "اليوم السابق" : "Previous Day"}
                 onClick={() => moveDay(-1)}
               >
                 {lang === "ar" ? (
@@ -1247,7 +1247,7 @@ function LegacyAppointments({
           </label>
           {doctor && (
             <button
-              aria-label={lang === "ar" ? "اليوم التالي" : "Next day"}
+              aria-label={lang === "ar" ? "اليوم التالي" : "Next Day"}
               onClick={() => moveDay(1)}
             >
               {lang === "ar" ? (
@@ -1350,7 +1350,7 @@ function LegacyAppointments({
                   render: (r) =>
                     doctor && r.bookingDay && Number(r.bookingOrder) > 0 ? (
                       <span>
-                        {lang === "ar" ? "دور الحجز" : "Booking position"}{" "}
+                        {lang === "ar" ? "دور الحجز" : "Booking Position"}{" "}
                         <bdi>{r.bookingOrder}</bdi>
                       </span>
                     ) : (
@@ -1394,7 +1394,7 @@ function LegacyAppointments({
         </Card>
         <Card
           className="appointment-detail"
-          title={lang === "ar" ? "تفاصيل الموعد" : "Appointment details"}
+          title={lang === "ar" ? "تفاصيل الموعد" : "Appointment Details"}
           aside={
             doctor ? <CalendarDays size={25} aria-hidden="true" /> : undefined
           }
@@ -1446,7 +1446,7 @@ function LegacyAppointments({
                   <div>
                     <dt>
                       <ListOrdered size={21} aria-hidden="true" />
-                      {lang === "ar" ? "دور الحجز" : "Booking position"}
+                      {lang === "ar" ? "دور الحجز" : "Booking Position"}
                     </dt>
                     <dd>{selectedAppointment.bookingOrder}</dd>
                   </div>
@@ -1540,7 +1540,7 @@ function LegacyAppointments({
               <HolidayDateField
                 action={guardian ? "guardianRequest" : "receptionBooking"}
                 timed
-                label={lang === "ar" ? "تاريخ الحجز" : "Booking date"}
+                label={lang === "ar" ? "تاريخ الحجز" : "Booking Date"}
                 value={selectedDay}
                 onChange={(date) => {
                   chooseDay(date);
@@ -1571,7 +1571,7 @@ function LegacyAppointments({
                     label={
                       lang === "ar"
                         ? "تحميل مرضى إضافيين"
-                        : "Load more patients"
+                        : "Load More Patients"
                     }
                   />
                 )}
@@ -1618,7 +1618,7 @@ function LegacyAppointments({
               </label>
               <fieldset className="wide booking-slot-field">
                 <legend>
-                  {lang === "ar" ? "وقت الحجز" : "Booking time"}
+                  {lang === "ar" ? "وقت الحجز" : "Booking Time"}
                   <RequiredMark />
                 </legend>
                 <State resource={slots}>
@@ -1665,11 +1665,11 @@ function LegacyAppointments({
               {!guardian && (
                 <label className="field">
                   <span>
-                    {lang === "ar" ? "مصدر الحجز" : "Booking source"}
+                    {lang === "ar" ? "مصدر الحجز" : "Booking Source"}
                     <RequiredMark />
                   </span>
                   <RegistrationSourceSelect
-                    label={lang === "ar" ? "مصدر الحجز" : "Booking source"}
+                    label={lang === "ar" ? "مصدر الحجز" : "Booking Source"}
                     value={bookingSource}
                     onChange={setSourceChoice}
                   />
@@ -1679,7 +1679,7 @@ function LegacyAppointments({
               {!guardian && (
                 <Field
                   name="doctorNote"
-                  label={lang === "ar" ? "ملاحظة للطبيب" : "Note to doctor"}
+                  label={lang === "ar" ? "ملاحظة للطبيب" : "Note to Doctor"}
                   type="textarea"
                 />
               )}
@@ -1816,7 +1816,7 @@ export function Queue({ clinic }: { clinic: Row }) {
         {can("visits.manage") && (
           <details>
             <summary>
-              {lang === "ar" ? "حضور بدون موعد" : "Walk-in attendance"}
+              {lang === "ar" ? "حضور بدون موعد" : "Walk-in Attendance"}
             </summary>
             <CommandForm
               onSubmit={async (v) => {
@@ -1891,7 +1891,7 @@ export function Queue({ clinic }: { clinic: Row }) {
               />
               <Field
                 name="doctorNote"
-                label={lang === "ar" ? "ملاحظة للطبيب" : "Note to doctor"}
+                label={lang === "ar" ? "ملاحظة للطبيب" : "Note to Doctor"}
                 type="textarea"
               />
             </CommandForm>
@@ -1919,7 +1919,7 @@ export function Queue({ clinic }: { clinic: Row }) {
                   })
                 }
               >
-                {lang === "ar" ? "فتح الزيارة عند الطبيب" : "Open doctor visit"}
+                {lang === "ar" ? "فتح الزيارة عند الطبيب" : "Open Doctor Visit"}
               </ActionButton>
             )}
             {can("results.capture") && (
@@ -1932,7 +1932,7 @@ export function Queue({ clinic }: { clinic: Row }) {
                   })
                 }
               >
-                {lang === "ar" ? "استلام نتائج الفحوص" : "Receive test results"}
+                {lang === "ar" ? "استلام نتائج الفحوص" : "Receive Test Results"}
               </button>
             )}
           </div>
@@ -1945,7 +1945,7 @@ export function Queue({ clinic }: { clinic: Row }) {
               </p>
               <details>
                 <summary>
-                  {lang === "ar" ? "آخر بيانات محفوظة" : "Latest saved data"}
+                  {lang === "ar" ? "آخر بيانات محفوظة" : "Latest Saved Data"}
                 </summary>
                 <p>{visit.chiefComplaint || "—"}</p>
                 {orderedMeasurementEntries(
@@ -2038,7 +2038,7 @@ export function Queue({ clinic }: { clinic: Row }) {
           {can("visits.manage") && (
             <details>
               <summary>
-                {lang === "ar" ? "إلغاء الحضور" : "Cancel attendance"}
+                {lang === "ar" ? "إلغاء الحضور" : "Cancel Attendance"}
               </summary>
               <CommandForm
                 submitAction="cancel"
@@ -2056,7 +2056,7 @@ export function Queue({ clinic }: { clinic: Row }) {
           {can("visits.manage") && visit.status === "waiting" && (
             <details>
               <summary>
-                {lang === "ar" ? "ترتيب الانتظار" : "Queue order"}
+                {lang === "ar" ? "ترتيب الانتظار" : "Queue Order"}
               </summary>
               <CommandForm
                 editFirst

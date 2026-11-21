@@ -18,6 +18,7 @@ import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "./reception-command";
+import Modal from "./modal";
 import "./reception-apps.css";
 import "./patient-merge.css";
 export function PatientMerge() {
@@ -48,6 +49,9 @@ export function PatientMerge() {
     [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback(),
     setNotice = useOperationNotice(),
+    [merged, setMerged] = useState<{ source: string; target: string } | null>(
+      null,
+    ),
     [, render] = useState(0);
   const owner = useRef(actor?.id).current,
     mounted = useRef(true),
@@ -275,11 +279,17 @@ export function PatientMerge() {
             : "Review current file reference before confirming the outcome",
         );
       draft.completedStages = ["patient.merge"];
-      setNotice(
-        ar
-          ? "تم تأكيد الدمج مع الاحتفاظ بأصل السجلات وروابط الأسرة"
-          : "Merge confirmed; original records and family links retained",
-      );
+      /* Confirm the outcome in a popup and return the screen to its initial
+         empty state: drop the completed draft and clear both selected files. */
+      setMerged({
+        source: receptionPatientReference({ ...source, ...reviewed.source }),
+        target: receptionPatientReference({ ...target, ...reviewed.target }),
+      });
+      delete receptionDrafts.current[key];
+      setNotice("");
+      setError("");
+      setSource(null);
+      setTarget(null);
       changed();
     } catch (e) {
       if (owns()) {
@@ -312,10 +322,10 @@ export function PatientMerge() {
               which === "source"
                 ? ar
                   ? "الملف المصدر"
-                  : "Source file"
+                  : "Source File"
                 : ar
                   ? "الملف المرجعي"
-                  : "Reference file";
+                  : "Reference File";
             return (
               <fieldset
                 key={which}
@@ -344,7 +354,7 @@ export function PatientMerge() {
                     placeholder={
                       ar
                         ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-                        : "Patient name, patient number, phone or address"
+                        : "Patient name, file number, phone or address"
                     }
                   />
                   {patient && (
@@ -355,10 +365,10 @@ export function PatientMerge() {
                         which === "source"
                           ? ar
                             ? "مسح الملف المصدر"
-                            : "Clear source file"
+                            : "Clear Source File"
                           : ar
                             ? "مسح الملف المرجعي"
-                            : "Clear reference file"
+                            : "Clear Reference File"
                       }
                       onClick={
                         which === "source"
@@ -387,7 +397,7 @@ export function PatientMerge() {
             <header className="merge-section-heading">
               <div>
                 <h2 id="merge-duplicates-title">
-                  {ar ? "ملفات محتمل تكرارها" : "Possible duplicates"}
+                  {ar ? "ملفات محتمل تكرارها" : "Possible Duplicates"}
                 </h2>
                 <p>
                   {ar
@@ -463,7 +473,7 @@ export function PatientMerge() {
                     <h2 id="merge-family-title">
                       {ar
                         ? "مراجعة علاقة ولي الأمر في الملف المصدر"
-                        : "Review family links in the source file"}
+                        : "Review Family Links in the Source File"}
                     </h2>
                     <p>
                       {ar
@@ -547,19 +557,19 @@ export function PatientMerge() {
                           }
                         >
                           <option value="" data-field-placeholder="true">
-                            {ar ? "اختر القرار" : "Choose decision"}
+                            {ar ? "اختر القرار" : "Choose Decision"}
                           </option>
                           <option value="retain-source">
-                            {ar ? "احتفاظ بالمصدر فقط" : "Retain source only"}
+                            {ar ? "احتفاظ بالمصدر فقط" : "Retain Source Only"}
                           </option>
                           <option value="revoke">
-                            {ar ? "إلغاء الرابط" : "Revoke link"}
+                            {ar ? "إلغاء الرابط" : "Revoke Link"}
                           </option>
                         </select>
                       </label>
                       <label>
                         <span className="merge-binding-field-title">
-                          {ar ? "سبب القرار" : "Decision reason"}
+                          {ar ? "سبب القرار" : "Decision Reason"}
                           <span className="required" aria-hidden="true">
                             {" "}
                             *
@@ -575,7 +585,7 @@ export function PatientMerge() {
                           aria-label={
                             ar
                               ? `سبب القرار لجهة الاتصال ${b.contactName}`
-                              : `Decision reason for ${b.contactName}`
+                              : `Decision Reason for ${b.contactName}`
                           }
                           required
                           value={resolutions[b.bindingId]?.reason || ""}
@@ -623,7 +633,7 @@ export function PatientMerge() {
             {reviewed && (
               <label className="merge-reason-card reception-merge-reason">
                 <span>
-                  {ar ? "سبب الدمج" : "Merge reason"}
+                  {ar ? "سبب الدمج" : "Merge Reason"}
                   <span className="required" aria-hidden="true">
                     {" "}
                     *
@@ -631,7 +641,7 @@ export function PatientMerge() {
                 </span>
                 <input
                   type="text"
-                  aria-label={ar ? "سبب الدمج" : "Merge reason"}
+                  aria-label={ar ? "سبب الدمج" : "Merge Reason"}
                   required
                   disabled={
                     !pair ||
@@ -662,7 +672,7 @@ export function PatientMerge() {
                 }
                 onClick={review}
               >
-                {ar ? "مراجعة الملفين المختارين" : "Review selected files"}
+                {ar ? "مراجعة الملفين المختارين" : "Review Selected Files"}
               </button>
               {reviewed && (
                 <button
@@ -683,10 +693,10 @@ export function PatientMerge() {
                   {unresolved && !busy
                     ? ar
                       ? "إعادة المحاولة نفسها ومراجعة النتيجة"
-                      : "Retry same attempt and review outcome"
+                      : "Retry Same Attempt and Review Outcome"
                     : ar
                       ? "تأكيد الدمج بعد المراجعة"
-                      : "Confirm reviewed merge"}
+                      : "Confirm Reviewed Merge"}
                 </button>
               )}
             </div>
@@ -703,31 +713,39 @@ export function PatientMerge() {
             {inlineError}
           </p>
         )}
-        {completed && (
-          <p className="merge-notice" role="status">
-            {completed && (
-              <span className="merge-result-reference">
-                {ar ? "الملف" : "File"}{" "}
-                <bdi dir="ltr">
-                  {receptionPatientReference({
-                    ...source,
-                    ...reviewed?.source,
-                  })}
-                </bdi>{" "}
-                {ar
-                  ? "مرتبط الآن بالملف المرجعي"
-                  : "is now linked to reference file"}{" "}
-                <bdi dir="ltr">
-                  {receptionPatientReference({
-                    ...target,
-                    ...reviewed?.target,
-                  })}
-                </bdi>
-              </span>
-            )}
-          </p>
-        )}
       </section>
+      {merged && (
+        <Modal
+          className="merge-success-dialog"
+          title={ar ? "تم تأكيد الدمج" : "Merge Confirmed"}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => setMerged(null)}
+          footer={
+            <div className="form-actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setMerged(null)}
+              >
+                {ar ? "حسنًا" : "OK"}
+              </button>
+            </div>
+          }
+        >
+          <p className="merge-notice" role="status">
+            {ar
+              ? "تم تأكيد الدمج مع الاحتفاظ بأصل السجلات وروابط الأسرة."
+              : "Merge confirmed; original records and family links retained."}{" "}
+            <span className="merge-result-reference">
+              {ar ? "الملف" : "File"} <bdi dir="ltr">{merged.source}</bdi>{" "}
+              {ar
+                ? "مرتبط الآن بالملف المرجعي"
+                : "is now linked to reference file"}{" "}
+              <bdi dir="ltr">{merged.target}</bdi>
+            </span>
+          </p>
+        </Modal>
+      )}
     </>
   );
 }

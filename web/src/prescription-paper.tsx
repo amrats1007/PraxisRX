@@ -292,7 +292,7 @@ export function PrescriptionPreview({
             className="secondary"
             onClick={() => setAttempt((value) => value + 1)}
           >
-            {ar ? "إعادة تجهيز المعاينة" : "Retry preview"}
+            {ar ? "إعادة تجهيز المعاينة" : "Retry Preview"}
           </button>
         )}
         <PrescriptionPaper layout={layout} image="" />

@@ -80,3 +80,46 @@ test("native validation failures are announced as a toast in the app language", 
   await page.getByRole("button", { name: "Save" }).click();
   expect(await page.evaluate(() => (window as any).submitted)).toBe(true);
 });
+
+test("Arabic toasts keep numbers, units and Latin text in reading order", async ({
+  page,
+}) => {
+  await page.route("https://validation.praxisrx.invalid/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><html lang="ar" dir="rtl"><body><div id="root"></div></body></html>`,
+    }),
+  );
+  await page.goto("https://validation.praxisrx.invalid");
+  const script = buildSync({
+    stdin: {
+      contents: `
+import React from 'react'; import {createRoot} from 'react-dom/client';
+import {Toast} from './src/toast'; import {AppContext} from './src/ui';
+createRoot(document.getElementById('root')).render(
+  <AppContext.Provider value={{lang:'ar'}}>
+    <Toast message="أدخل درجة حرارة من 25 إلى 45 °C. راجع PraxisRX 2.0 أو https://example.test/help." error onClose={()=>{}}/>
+  </AppContext.Provider>);`,
+      resolveDir: process.cwd(),
+      loader: "tsx",
+    },
+    bundle: true,
+    write: false,
+    jsx: "automatic",
+    format: "iife",
+    platform: "browser",
+    loader: { ".css": "empty" },
+  }).outputFiles[0].text;
+  await page.addScriptTag({ content: script });
+  const toast = page.locator(".toast.error");
+  await expect(toast).toHaveText(
+    "أدخل درجة حرارة من 25 إلى 45 °C. راجع PraxisRX 2.0 أو https://example.test/help.",
+  );
+  // Each left-to-right run is isolated; sentence punctuation stays Arabic.
+  await expect(toast.locator("bdi[dir=ltr]")).toHaveText([
+    "25",
+    "45 °C",
+    "PraxisRX 2.0",
+    "https://example.test/help",
+  ]);
+});

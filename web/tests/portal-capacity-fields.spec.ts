@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const modulePath = "src/portal-capacity-fields.tsx";
 const visitTypes = [
   { id: "consult", nameAr: "كشف", nameEn: "Consultation", enabled: true },
-  { id: "followup", nameAr: "متابعة", nameEn: "Follow-up", enabled: true },
+  { id: "followup", nameAr: "متابعة", nameEn: "Follow-Up", enabled: true },
   { id: "disabled", nameAr: "موقوف", nameEn: "Disabled", enabled: false },
 ];
 
@@ -162,7 +162,7 @@ for (const lang of ["ar", "en"] as const) {
     const daily = page.getByLabel(
       lang === "ar"
         ? "الحد اليومي لجميع حجوزات البوابة"
-        : "Daily limit for all portal bookings",
+        : "Daily Limit for All Portal Bookings",
       { exact: true },
     );
     await expect(daily).toBeVisible();
