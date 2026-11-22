@@ -200,6 +200,10 @@ for (const lang of ["ar", "en"] as const) {
   }) => {
     const ar = lang === "ar";
     await page.setViewportSize({ width: ar ? 390 : 1440, height: 900 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("praxisrx-theme", theme),
+      ar ? "light" : "dark",
+    );
     await fixture(page, { lang, select: false, extraTypes: 20 });
     const sidebar = page.locator(".visit-type-sidebar");
     const details = page.locator(".visit-type-details");
@@ -276,9 +280,19 @@ for (const lang of ["ar", "en"] as const) {
     await sidebar.getByRole("combobox").selectOption("disabled");
     await expect(rows).toHaveCount(0);
     await expect(next).toHaveCount(0);
-    await expect(
-      details.getByRole("button", { name: ar ? "تعديل" : "Edit" }),
-    ).toBeEnabled();
+    const edit = details.getByRole("button", { name: ar ? "تعديل" : "Edit" });
+    await expect(edit).toBeEnabled();
+    const primaryColors = await edit.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return {
+        "background-color": style.backgroundColor,
+        "border-top-color": style.borderTopColor,
+        color: style.color,
+      };
+    });
+    for (const [property, value] of Object.entries(primaryColors)) {
+      await expect(add).toHaveCSS(property, value);
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

@@ -2,8 +2,6 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronDown,
-  ChevronsDownUp,
-  ChevronsUpDown,
   Layers3,
   LockKeyhole,
   Settings2,
@@ -11,6 +9,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { AdministrationDisclosureActions } from "./administration-design";
 import type { Actor } from "./api";
 import { accessLevelLabel, type ApplicationDefinition } from "./application-levels";
 import {
@@ -82,24 +81,13 @@ export function SystemRolePermissions({
         </span>
       )}
       {note && <p className="system-role-permissions-note">{note}</p>}
-      <div className="system-role-disclosure-actions">
-        <button
-          type="button"
-          disabled={everythingExpanded}
-          onClick={() => changeExpansion(true)}
-        >
-          <ChevronsUpDown size={16} aria-hidden="true" />
-          {ar ? "توسيع الكل" : "Expand All"}
-        </button>
-        <button
-          type="button"
-          disabled={!anythingExpanded}
-          onClick={() => changeExpansion(false)}
-        >
-          <ChevronsDownUp size={16} aria-hidden="true" />
-          {ar ? "طي الكل" : "Collapse All"}
-        </button>
-      </div>
+      <AdministrationDisclosureActions
+        ar={ar}
+        expandDisabled={everythingExpanded}
+        collapseDisabled={!anythingExpanded}
+        onExpand={() => changeExpansion(true)}
+        onCollapse={() => changeExpansion(false)}
+      />
     </div>
   );
 

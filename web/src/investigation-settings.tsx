@@ -491,7 +491,7 @@ export function InvestigationSettings({
             }
             actions={
               <button
-                className="primary"
+                className="primary admin-record-add"
                 type="button"
                 disabled={
                   !canAdd ||

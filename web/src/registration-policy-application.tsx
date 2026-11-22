@@ -47,7 +47,7 @@ export function RegistrationPolicyApplication({
   return (
     <div className="registration-policy-layout">
       <Card className="registration-policy-editor">
-        <p className="registration-policy-intro">
+        <p className="callout registration-policy-intro">
           {ar
             ? "يمكن تسجيل حضور الحجوزات القائمة حتى عند إيقاف إنشاء حجوزات جديدة."
             : "Attendance can still be recorded for existing bookings when new bookings are turned off."}

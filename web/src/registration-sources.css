@@ -4,6 +4,9 @@
   gap: 16px;
   padding-bottom: 18px;
 }
+.registration-sources-defaults > .admin-section-heading {
+  margin-block-end: 0;
+}
 .registration-sources-list {
   display: grid;
   gap: 12px;

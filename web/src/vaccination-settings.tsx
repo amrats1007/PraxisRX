@@ -405,7 +405,7 @@ function VaccinationScheduleSettings({ values }: { values: Row }) {
               actions={
                 <button
                   type="button"
-                  className="primary"
+                  className="primary admin-record-add"
                   onClick={add}
                   disabled={!canAdd || disabled}
                 >

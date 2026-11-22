@@ -311,33 +311,6 @@
   line-height: 1.6;
   text-align: start;
 }
-.system-role-disclosure-actions {
-  grid-column: 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-self: end;
-  gap: var(--space-1, 0.25rem);
-}
-.system-role-disclosure-actions > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--admin-accent, var(--teal));
-  font-size: var(--font-size-small);
-}
-.system-role-disclosure-actions > button:hover:not(:disabled) {
-  background: var(--admin-soft, var(--teal-soft));
-  border-color: var(--border);
-}
-.system-role-disclosure-actions > button:disabled {
-  color: var(--muted);
-  opacity: 0.55;
-}
 .system-role-permissions > .field {
   margin: 0;
 }

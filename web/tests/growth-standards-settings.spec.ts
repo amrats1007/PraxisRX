@@ -214,6 +214,20 @@ for (const lang of ["ar", "en"]) {
       lang,
       extraReferences: 11,
     });
+    const displayHeading = panel.locator(".admin-section-heading").filter({
+      has: page.getByRole("heading", {
+        name: ar ? "إعدادات العرض" : "Display Defaults",
+        exact: true,
+      }),
+    });
+    await expect(
+      displayHeading.getByText(
+        ar
+          ? "اختر المرجع والقياس اللذين يظهران افتراضيًا عند فتح منحنى النمو."
+          : "Choose the reference and measurement shown when the growth chart first opens.",
+        { exact: true },
+      ),
+    ).toBeVisible();
     const list = panel.locator(".growth-standards-reference-list");
     const rows = list.getByRole("table").locator("tbody tr");
     const details = panel.locator(".growth-standards-details");

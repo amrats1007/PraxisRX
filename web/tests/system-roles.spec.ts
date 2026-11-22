@@ -1571,7 +1571,9 @@ test("an unset application stays disabled until it is selected", async ({
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} role type text stays inside its badge`, async ({ page }) => {
+  test(`${lang} role navigation keeps badges contained and the new role button full width`, async ({
+    page,
+  }) => {
     const { roles } = await roleFixture(page, lang);
     roles.push({
       ...roles[0],
@@ -1583,12 +1585,21 @@ for (const lang of ["ar", "en"] as const) {
     await page.reload();
     const table = page.locator(".system-role-navigation .admin-table");
     const badges = table.locator(".admin-status");
+    const add = page.getByRole("button", {
+      name: lang === "ar" ? "دور جديد" : "New Role",
+      exact: true,
+    });
     await expect(badges).toHaveCount(5);
+    await expect(add).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 900 });
+      const buttonBounds = (await add.boundingBox())!;
+      const tableBounds = (await table.boundingBox())!;
+      expect(buttonBounds.width).toBeCloseTo(tableBounds.width, 0);
+      expect(buttonBounds.x).toBeCloseTo(tableBounds.x, 0);
       expect(
         await table.evaluate(
           (element) => element.scrollWidth - element.clientWidth,

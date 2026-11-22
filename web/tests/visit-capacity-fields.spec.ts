@@ -270,10 +270,7 @@ test("settings save clinic and portal caps and one shared duration, preserve the
   const portalTotal = page.getByLabel("الحد الإجمالي لحجوزات البوابة القادمة", {
     exact: true,
   });
-  const portalType = page.getByLabel(
-    "الحد اليومي لحجوزات البوابة لنوع الزيارة كشف",
-    { exact: true },
-  );
+  const portalType = page.getByRole("spinbutton", { name: "كشف", exact: true });
   await portalDaily.fill("6");
   await portalTotal.fill("20");
   await portalType.fill("0");

@@ -769,6 +769,46 @@ for (const lang of ["ar", "en"] as const) {
 
 }
 
+for (const { lang, width } of [
+  { lang: "ar", width: 1440 },
+  { lang: "en", width: 390 },
+] as const) {
+  test(`clinical catalog add buttons fill the list width: ${lang} ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 950 });
+    const { settings } = await administration(page, {
+      lang,
+      vitalsCatalog: true,
+    });
+    settings._versions.clinicalMasterData = 1;
+    const catalogs = [
+      ["vaccinations", "إضافة جرعة", "Add Dose"],
+      ["vitals?section=measurements", "إضافة قياس", "Add Measurement"],
+      ["examination", "إضافة بند", "Add Field"],
+      ["medical-history", "إضافة بند", "Add Field"],
+      ["investigations", "إضافة فحص", "Add Investigation"],
+    ];
+    for (const [path, arabic, english] of catalogs) {
+      await page.goto(`/staff/admin/${path}`);
+      const actions = page.locator(".admin-record-list-actions");
+      const add = actions.getByRole("button", {
+        name: lang === "ar" ? arabic : english,
+        exact: true,
+      });
+      await expect(add).toBeVisible();
+      const listBounds = (await actions.boundingBox())!;
+      const buttonBounds = (await add.boundingBox())!;
+      expect
+        .soft(Math.abs(buttonBounds.x - listBounds.x), path)
+        .toBeLessThan(1);
+      expect
+        .soft(Math.abs(buttonBounds.width - listBounds.width), path)
+        .toBeLessThan(1);
+    }
+  });
+}
+
 for (const scenario of [
   { lang: "ar", width: 1440, theme: "light" },
   { lang: "en", width: 1440, theme: "dark" },
@@ -1912,6 +1952,124 @@ for (const lang of ["ar", "en"] as const)
     });
   });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} diagnosis navigation shows a branch and all of its descendants in the table`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 390 : 1440, height: 950 });
+    const fixture = await administration(page, { lang });
+    const diagnoses = [
+      { id: "main", nameAr: "رئيسي", nameEn: "Main", code: "DX-1" },
+      { id: "child", nameAr: "فرعي", nameEn: "Child", parentId: "main" },
+      { id: "leaf", nameAr: "نهائي", nameEn: "Leaf", parentId: "child" },
+      { id: "other", nameAr: "آخر", nameEn: "Other" },
+    ];
+    fixture.settings.clinicalMasterData = {
+      diagnoses: diagnoses.map((item) => ({ ...item, enabled: true })),
+    };
+    fixture.settings._versions.clinicalMasterData = 2;
+    await page.goto("/staff/admin/diagnoses");
+    const branches = page.getByRole("navigation", {
+      name: ar ? "مستويات التشخيصات" : "Diagnosis Levels",
+    });
+    const table = page.getByRole("region", {
+      name: ar ? "جدول التشخيصات" : "Diagnoses Table",
+    });
+    const breadcrumb = page.getByRole("navigation", {
+      name: ar ? "مسار التشخيص" : "Diagnosis Breadcrumb",
+    });
+    const allDiagnoses = ar ? "كل التشخيصات" : "All Diagnoses";
+    const rows = table.locator("tbody tr");
+    await expect(rows).toHaveCount(4);
+    await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
+      allDiagnoses,
+    );
+    await expect(
+      branches.getByRole("button", { name: allDiagnoses, exact: true }),
+    ).toHaveCount(0);
+    const main = branches.getByRole("button", {
+      name: ar ? "1. DX-1 رئيسي" : "1. DX-1 Main",
+      exact: true,
+    });
+    await expect(main.locator(".diagnosis-branch-label")).toHaveText(
+      ar ? "1. · DX-1 · رئيسي" : "1. · DX-1 · Main",
+    );
+    await expect(main.locator(".diagnosis-branch-count")).toHaveText("1");
+    await main.click();
+    await expect(main).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.last()).toContainText(ar ? "نهائي" : "Leaf");
+    const collapse = branches.getByRole("button", {
+      name: ar ? "إخفاء فروع رئيسي" : "Hide branches of Main",
+      exact: true,
+    });
+    await collapse.click();
+    await expect(branches.locator("li")).toHaveCount(2);
+    await expect(rows).toHaveCount(3);
+    await branches
+      .getByRole("button", {
+        name: ar ? "عرض فروع رئيسي" : "Show branches of Main",
+        exact: true,
+      })
+      .click();
+    await expect(
+      branches.locator('li[data-depth="2"] .diagnosis-branch-leaf'),
+    ).toBeVisible();
+    await branches
+      .getByRole("button", {
+        name: ar ? "1.1. فرعي" : "1.1. Child",
+        exact: true,
+      })
+      .click();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(ar ? "فرعي" : "Child");
+    await expect(breadcrumb.locator("li")).toHaveText([
+      allDiagnoses,
+      ar ? "رئيسي" : "Main",
+      ar ? "فرعي" : "Child",
+    ]);
+    const addLabel = ar ? "إضافة تشخيص" : "Add Diagnosis";
+    const add = page
+      .locator(".diagnosis-catalog-results > .card-title")
+      .getByRole("button", { name: addLabel, exact: true });
+    const pathBounds = (await breadcrumb.boundingBox())!;
+    const addBounds = (await add.boundingBox())!;
+    expect(
+      ar ? addBounds.x + addBounds.width : pathBounds.x + pathBounds.width,
+    ).toBeLessThanOrEqual(ar ? pathBounds.x : addBounds.x);
+    await add.click();
+    const dialog = page.getByRole("dialog", { name: addLabel });
+    const parent = dialog.getByRole("combobox", {
+      name: ar ? "يندرج تحت التشخيص" : "Parent Diagnosis",
+    });
+    await expect(parent).toHaveValue("child");
+    await parent.selectOption("");
+    await expect(parent).toHaveValue("");
+    await dialog
+      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rows).toHaveCount(2);
+    await breadcrumb
+      .getByRole("button", { name: ar ? "رئيسي" : "Main", exact: true })
+      .click();
+    await expect(rows).toHaveCount(3);
+    await breadcrumb
+      .getByRole("button", {
+        name: allDiagnoses,
+        exact: true,
+      })
+      .click();
+    await expect(rows).toHaveCount(4);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      )
+      .toBeLessThanOrEqual(1);
+  });
+}
+
 test("catalog search keeps incomplete entries reachable and retains filtered records when saving", async ({
   page,
 }) => {
@@ -1947,7 +2105,6 @@ test("catalog search keeps incomplete entries reachable and retains filtered rec
   };
   fixture.settings._versions.clinicalMasterData = 4;
   await page.goto("/staff/admin/diagnoses");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("searchbox", { name: "Search Catalog", exact: true })
     .fill("no-matching-diagnosis");
@@ -1955,25 +2112,29 @@ test("catalog search keeps incomplete entries reachable and retains filtered rec
     page.getByText("No entries match your search.", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Add Main Diagnosis", exact: true })
+    .getByRole("button", { name: "Add Diagnosis", exact: true })
     .click();
-  const arabicName = page.getByRole("textbox", {
+  const dialog = page.getByRole("dialog", { name: "Add Diagnosis" });
+  await expect(
+    dialog.getByRole("combobox", { name: "Parent Diagnosis" }),
+  ).toHaveValue("");
+  const arabicName = dialog.getByRole("textbox", {
     name: "Arabic Name",
     exact: true,
   });
-  const englishName = page.getByRole("textbox", {
+  const englishName = dialog.getByRole("textbox", {
     name: "English Name",
     exact: true,
   });
   await expect(arabicName).toBeVisible();
   await expect(englishName).toBeVisible();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   expect(
     fixture.requests.filter((request) => request.method === "PUT"),
   ).toHaveLength(0);
   await arabicName.fill("تشخيص جديد");
   await englishName.pressSequentially("Fresh diagnosis");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -1990,6 +2151,7 @@ test("catalog search keeps incomplete entries reachable and retains filtered rec
     nameEn: "Fresh diagnosis",
     enabled: true,
   });
+  expect(saved.value.diagnoses[2]).not.toHaveProperty("parentId");
   expect(saved.value.allergens).toEqual(sibling);
   expect(saved.value.retainedCatalogExtension).toEqual({ keep: true });
 });
@@ -2023,74 +2185,92 @@ test("diagnosis catalog records nested levels and saves each entry under its par
   };
   fixture.settings._versions.clinicalMasterData = 2;
   await page.goto("/staff/admin/diagnoses");
-  const nodes = page.locator(".administration-catalog-tree-node");
-  const headings = nodes.locator(".admin-section-heading h3");
-  // Sub-diagnoses follow their parent with outline numbers and indentation.
-  await expect(headings).toHaveText([
-    "1. Respiratory diseases",
-    "1.1. Upper respiratory infection",
-    "2. Digestive diseases",
+  const branches = page.getByRole("navigation", { name: "Diagnosis Levels" });
+  const levels = branches.locator("li");
+  const names = levels.locator(".diagnosis-branch-label");
+  await expect(names).toHaveText([
+    "1. · Respiratory diseases",
+    "1.1. · Upper respiratory infection",
+    "2. · Digestive diseases",
   ]);
-  await expect(nodes.nth(1)).toHaveAttribute("data-depth", "1");
-  // Levels can be collapsed while the catalog is still in view mode.
-  const toggle = nodes
-    .nth(0)
-    .getByRole("button", { name: "Hide sub-diagnoses (1)", exact: true });
-  await toggle.click();
-  await expect(nodes.nth(1)).toBeHidden();
-  await nodes
-    .nth(0)
-    .getByRole("button", { name: "Show sub-diagnoses (1)", exact: true })
-    .press("Enter");
-  await expect(nodes.nth(1)).toBeVisible();
-
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await nodes
-    .nth(1)
-    .getByRole("button", { name: "Add Sub-Diagnosis", exact: true })
+  await expect(levels.nth(1)).toHaveAttribute("data-depth", "1");
+  await branches
+    .getByRole("button", {
+      name: "Hide branches of Respiratory diseases",
+      exact: true,
+    })
     .click();
-  const created = nodes.nth(2);
-  await expect(created).toHaveAttribute("data-depth", "2");
-  await created
+  await expect(names).toHaveCount(2);
+  await branches
+    .getByRole("button", {
+      name: "Show branches of Respiratory diseases",
+      exact: true,
+    })
+    .press("Enter");
+  await expect(names).toHaveCount(3);
+
+  const add = page.getByRole("button", { name: "Add Diagnosis", exact: true });
+  const create = page.getByRole("dialog", { name: "Add Diagnosis" });
+  await add.click();
+  await create
+    .getByRole("combobox", { name: "Parent Diagnosis" })
+    .selectOption("uri");
+  await create.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(create).toHaveCount(0);
+  expect(
+    fixture.requests.filter((request) => request.method === "PUT"),
+  ).toHaveLength(0);
+  await add.click();
+  await create
+    .getByRole("combobox", { name: "Parent Diagnosis" })
+    .selectOption("uri");
+  await create
     .getByRole("textbox", { name: "Arabic Name", exact: true })
     .fill("التهاب البلعوم");
-  await created
+  await create
     .getByRole("textbox", { name: "English Name", exact: true })
     .fill("Pharyngitis");
-  await expect(created.locator(".admin-section-heading h3")).toHaveText(
-    "1.1.1. Pharyngitis",
-  );
-  // A parent cannot be moved under itself or one of its own sub-diagnoses.
-  const respParent = nodes
-    .nth(0)
-    .getByRole("combobox", { name: "Parent Diagnosis", exact: true });
-  await respParent.focus();
-  await expect(respParent.locator("option")).toHaveText([
+  await create.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(create).toHaveCount(0);
+  const created = levels.filter({ hasText: "Pharyngitis" });
+  await expect(created).toHaveAttribute("data-depth", "2");
+  await expect(created).toHaveText("1.1.1. · Pharyngitis");
+  await expect(
+    page.getByRole("region", { name: "Diagnoses Table" }).locator("tbody tr"),
+  ).toHaveCount(2);
+  await page
+    .getByRole("navigation", { name: "Diagnosis Breadcrumb" })
+    .getByRole("button", { name: "All Diagnoses", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Edit Respiratory diseases", exact: true })
+    .click();
+  const editor = page.getByRole("dialog", { name: "Edit Diagnosis" });
+  const parent = editor.getByRole("combobox", {
+    name: "Parent Diagnosis",
+    exact: true,
+  });
+  await expect(parent.locator("option")).toHaveText([
     "Main Diagnosis (Top Level)",
     "2. Digestive diseases",
   ]);
-  // Move "Digestive diseases" to the second level under "Respiratory diseases".
-  const giParent = nodes
-    .nth(3)
-    .getByRole("combobox", { name: "Parent Diagnosis", exact: true });
-  await giParent.focus();
-  await giParent.selectOption("resp");
-  await expect(headings).toHaveText([
-    "1. Respiratory diseases",
-    "1.1. Upper respiratory infection",
-    "1.1.1. Pharyngitis",
-    "1.2. Digestive diseases",
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await page
+    .getByRole("button", { name: "Edit Digestive diseases", exact: true })
+    .click();
+  await parent.selectOption("resp");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(names).toHaveText([
+    "1. · Respiratory diseases",
+    "1.1. · Upper respiratory infection",
+    "1.1.1. · Pharyngitis",
+    "1.2. · Digestive diseases",
   ]);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect
-    .poll(
-      () =>
-        fixture.requests.filter((request) => request.method === "PUT").length,
-    )
-    .toBe(1);
-  const saved = fixture.requests.find(
-    (request) => request.method === "PUT",
-  )!.body;
+  const writes = fixture.requests.filter((request) => request.method === "PUT");
+  expect(writes.map(({ body }) => body.version)).toEqual([2, 3]);
+  const saved = writes[1].body;
   const byId = Object.fromEntries(
     saved.value.diagnoses.map((item: any) => [item.id, item]),
   );
@@ -2140,22 +2320,18 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
   };
   fixture.settings._versions.clinicalMasterData = 5;
   await page.goto("/staff/admin/diagnoses");
-  const nodes = page.locator(".administration-catalog-tree-node");
-  const headings = nodes.locator(".admin-section-heading h3");
-  const overview = page.getByRole("group", {
-    name: "Diagnosis Catalog Overview",
-  });
-  await expect(overview).toContainText("2 main · 2 sub-diagnoses");
+  const table = page.getByRole("region", { name: "Diagnoses Table" });
+  const rows = table.locator("tbody tr");
+  const headings = rows.locator(".admin-record-name strong");
+  const branches = page.getByRole("navigation", { name: "Diagnosis Levels" });
+  await expect(table).toBeVisible();
   await expect(
-    overview.getByRole("button", { name: "1 Need an English name" }),
-  ).toBeVisible();
-  await expect(
-    overview.getByRole("button", { name: "2 Duplicates" }),
-  ).toBeVisible();
-  await expect(nodes.nth(3)).toContainText(
+    page.getByRole("group", { name: "Diagnosis Catalog Overview" }),
+  ).toHaveCount(0);
+  await expect(rows.nth(3)).toContainText(
     "Name or Code Also Used by: Respiratory",
   );
-  await expect(nodes.nth(3)).toContainText(
+  await expect(rows.nth(3)).toContainText(
     "“Old group” is disabled, so clinicians see this entry as a main diagnosis.",
   );
 
@@ -2165,36 +2341,47 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
   });
   await show.selectOption("incomplete");
   // The match keeps its parent visible for context.
-  await expect(headings.locator("visible=true")).toHaveText([
-    "1. Respiratory",
-    "1.1. التهاب اللوزتين",
-  ]);
-  await expect(nodes.nth(1)).toContainText("Needs English name");
-  await overview.getByRole("button", { name: "2 Duplicates" }).click();
-  await expect(show).toHaveValue("duplicates");
-  await expect(headings.locator("visible=true")).toHaveText([
+  await expect(headings).toHaveText(["1. Respiratory", "1.1. التهاب اللوزتين"]);
+  await expect(rows.nth(1)).toContainText("Needs English name");
+  await show.selectOption("duplicates");
+  await expect(headings).toHaveText([
     "1. Respiratory",
     "2. Old group",
     "2.1. Rash",
   ]);
   await show.selectOption("all");
 
-  await page.getByRole("button", { name: "Collapse All", exact: true }).click();
-  await expect(headings.locator("visible=true")).toHaveText([
-    "1. Respiratory",
-    "2. Old group",
+  const collapseAll = branches.getByRole("button", {
+    name: "Collapse All",
+    exact: true,
+  });
+  const expandAll = branches.getByRole("button", {
+    name: "Expand All",
+    exact: true,
+  });
+  await expect(
+    collapseAll.locator("svg.lucide-chevrons-down-up"),
+  ).toBeVisible();
+  await expect(expandAll.locator("svg.lucide-chevrons-up-down")).toBeVisible();
+  await collapseAll.click();
+  await expect(branches.locator("li .diagnosis-branch-label")).toHaveText([
+    "1. · J00 · Respiratory",
+    "2. · Old group",
   ]);
-  await page.getByRole("button", { name: "Expand All", exact: true }).click();
-  await expect(headings.locator("visible=true")).toHaveCount(4);
+  await expect(rows).toHaveCount(4);
+  await expandAll.click();
+  await expect(branches.locator("li")).toHaveCount(4);
 
-  // Completing the English name clears the flag once saved.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await nodes
+  await rows
     .nth(1)
+    .getByRole("button", { name: "Edit التهاب اللوزتين", exact: true })
+    .click();
+  const editor = page.getByRole("dialog", { name: "Edit Diagnosis" });
+  await editor
     .getByRole("textbox", { name: "English Name", exact: true })
     .fill("Tonsillitis");
-  await expect(nodes.nth(1)).not.toContainText("Needs English name");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rows.nth(1)).not.toContainText("Needs English name");
   await expect
     .poll(
       () =>
@@ -2234,17 +2421,24 @@ test("removing a diagnosis moves its sub-diagnoses up one level", async ({
   };
   fixture.settings._versions.clinicalMasterData = 3;
   await page.goto("/staff/admin/diagnoses");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const nodes = page.locator(".administration-catalog-tree-node");
-  await nodes
-    .nth(1)
+  const branches = page.getByRole("navigation", { name: "Diagnosis Levels" });
+  await branches
+    .getByRole("button", { name: "1.1. Level two", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Remove Level two", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Remove Diagnosis" })
     .getByRole("button", { name: "Remove", exact: true })
     .click();
-  await expect(nodes.locator(".admin-section-heading h3")).toHaveText([
-    "1. Level one",
-    "1.1. Level three",
+  await expect(branches.locator("li .diagnosis-branch-label")).toHaveText([
+    "1. · Level one",
+    "1.1. · Level three",
   ]);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    branches.getByRole("button", { name: "1. Level one", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect
     .poll(
       () =>
@@ -2264,6 +2458,63 @@ test("removing a diagnosis moves its sub-diagnoses up one level", async ({
       enabled: true,
     },
   ]);
+});
+
+test("a stale diagnosis edit retains its draft until the catalog is reopened", async ({
+  page,
+}) => {
+  const fixture = await administration(page);
+  const diagnosis = {
+    id: "dx",
+    nameAr: "تشخيص",
+    nameEn: "Diagnosis before update",
+    enabled: true,
+  };
+  fixture.settings.clinicalMasterData = { diagnoses: [diagnosis] };
+  fixture.settings._versions.clinicalMasterData = 2;
+  await page.goto("/staff/admin/diagnoses");
+  await page
+    .getByRole("button", { name: "Edit Diagnosis before update", exact: true })
+    .click();
+  const editor = page.getByRole("dialog", { name: "Edit Diagnosis" });
+  const name = editor.getByRole("textbox", { name: "English Name" });
+  await name.fill("Local draft");
+  await page.route(
+    "**/api/v1/staff/settings/clinicalMasterData",
+    async (route) => {
+      fixture.settings.clinicalMasterData.diagnoses = [
+        { ...diagnosis, nameEn: "Saved elsewhere" },
+      ];
+      fixture.settings._versions.clinicalMasterData = 3;
+      await route.fulfill({
+        status: 409,
+        json: { error: { code: "conflict", message: "Settings changed" } },
+      });
+    },
+    { times: 1 },
+  );
+  const save = editor.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(
+    editor.getByText("The current catalog version could not be confirmed.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(name).toHaveValue("Local draft");
+  await expect(save).toBeDisabled();
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Edit Saved elsewhere", exact: true })
+    .click();
+  await expect(name).toHaveValue("Saved elsewhere");
+  await name.fill("Updated diagnosis");
+  await save.click();
+  await expect(editor).toHaveCount(0);
+  expect(
+    fixture.requests
+      .filter(({ method }) => method === "PUT")
+      .map(({ body }) => body.version),
+  ).toEqual([3]);
 });
 
 for (const width of [320, 1440]) {

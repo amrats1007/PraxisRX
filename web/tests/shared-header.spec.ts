@@ -286,28 +286,71 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
   }
 }
 
-test("connection failure stays immediately below the system header", async ({
-  page,
-}) => {
-  const { show } = await fixture(page, { lang: "ar" });
-  await show("staff");
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent("praxisrx-connection", { detail: false }),
-    ),
-  );
-  const alert = page.locator(".system-connection-banner");
-  await expect(alert).toBeVisible();
-  expect(
-    await alert.evaluate((el) =>
-      el.previousElementSibling?.classList.contains("system-header"),
-    ),
-  ).toBe(true);
-  const h = (await header(page).boundingBox())!,
-    a = (await alert.boundingBox())!;
-  expect(Math.abs(a.y - h.y - h.height)).toBeLessThanOrEqual(1);
-  await expect(page.locator(".workspace-main .offline-banner")).toHaveCount(0);
-});
+for (const { lang, theme, width, message } of [
+  {
+    lang: "ar",
+    theme: "light",
+    width: 1920,
+    message: "تعذر الوصول إلى خادم العيادة — الحفظ غير متاح",
+  },
+  {
+    lang: "en",
+    theme: "dark",
+    width: 320,
+    message: "Clinic server unreachable — saving unavailable",
+  },
+] as const) {
+  test(`${lang} connection failure aligns with the workspace below the header`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { show } = await fixture(page, { lang, theme });
+    let serverAvailable = true;
+    await page.route("**/api/v1/**", (route) =>
+      serverAvailable
+        ? route.fallback()
+        : route.fulfill({ status: 503, body: "Service unavailable" }),
+    );
+    await page.clock.install();
+    await show("admin");
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page.locator(".global-data-loading")).toHaveCount(0);
+
+    const alert = page.locator(".system-header + .system-connection-banner");
+    await expect(alert).toHaveCount(0);
+    serverAvailable = false;
+    await page.clock.fastForward(15_000);
+    await expect(alert).toHaveRole("alert");
+    await expect(alert).toHaveText(message);
+    const bounds = await alert.evaluate((element) => {
+      const header = element.previousElementSibling!;
+      const content = document.querySelector(".workspace-main")!;
+      const bannerBox = element.getBoundingClientRect();
+      const contentBox = content.getBoundingClientRect();
+      const contentStyle = getComputedStyle(content);
+      return {
+        belowHeader: bannerBox.top - header.getBoundingClientRect().bottom,
+        left:
+          bannerBox.left - contentBox.left - parseFloat(contentStyle.paddingLeft),
+        right:
+          contentBox.right -
+          bannerBox.right -
+          parseFloat(contentStyle.paddingRight),
+        fits: element.scrollWidth <= element.clientWidth,
+      };
+    });
+    expect(bounds.belowHeader).toBeGreaterThan(0);
+    expect(Math.abs(bounds.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds.right)).toBeLessThanOrEqual(1);
+    expect(bounds.fits).toBe(true);
+    await expect(alert.locator('svg[aria-hidden="true"]')).toBeVisible();
+    await expect(page.locator(".workspace-main .offline-banner")).toHaveCount(0);
+
+    serverAvailable = true;
+    await page.clock.fastForward(15_000);
+    await expect(alert).toHaveCount(0);
+  });
+}
 
 test("connection and installation stay with header actions before appearance", async ({
   page,

@@ -185,12 +185,10 @@ for (const language of ["ar", "en"] as const) {
       })
       .click();
     await page
-      .getByLabel(
-        language === "ar"
-          ? "الحد اليومي لحجوزات البوابة لنوع الزيارة متابعة"
-          : "Daily portal limit for visit type Follow-Up",
-        { exact: true },
-      )
+      .getByRole("spinbutton", {
+        name: language === "ar" ? "متابعة" : "Follow-Up",
+        exact: true,
+      })
       .fill("0");
     await save(page, requests, language);
     await page.goto("/staff/admin/visit-types");

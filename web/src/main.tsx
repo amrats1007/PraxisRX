@@ -33,6 +33,7 @@ import { createRoot } from "react-dom/client";
 import { SystemTooltips } from "./system-tooltips";
 import { observePlaceholderAlignment } from "./placeholder-alignment";
 import {
+  AlertCircle,
   Check,
   ChevronLeft,
   Download,
@@ -1269,7 +1270,8 @@ function App() {
                     className="offline-banner system-connection-banner"
                     role="alert"
                   >
-                    {connection.label}
+                    <AlertCircle size={18} aria-hidden="true" />
+                    <span>{connection.label}</span>
                   </p>
                 )}
                 <div

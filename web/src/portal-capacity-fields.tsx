@@ -126,16 +126,26 @@ export function PortalCapacityEditor({
           : "Patient Portal Booking Limits"
       }
     >
-      <h3>
-        {lang === "ar"
-          ? "حدود الحجز عبر بوابة المرضى"
-          : "Patient Portal Booking Limits"}
-      </h3>
-      <p className="muted small" id={helpId}>
-        {lang === "ar"
-          ? "تحتسب هذه الحدود حجوزات أولياء الأمور عبر البوابة فقط، وتشمل الزيارات العادية والعاجلة معاً. تُطبّق جميع الحدود معاً؛ الحقل الفارغ بلا حد، والصفر يمنع الحجز عبر البوابة للفئة المحددة."
-          : "These limits count bookings made by guardians through the portal, with normal and urgent visits counted together. All limits apply together; blank means no limit, and zero prevents portal bookings for that category."}
-      </p>
+      <div className="portal-capacity-heading">
+        <h3>
+          {lang === "ar"
+            ? "حدود الحجز عبر بوابة المرضى"
+            : "Patient Portal Booking Limits"}
+        </h3>
+        <p className="muted small" id={helpId}>
+          {lang === "ar" ? (
+            <>
+              تحتسب هذه الحدود حجوزات أولياء الأمور عبر البوابة فقط، وتشمل
+              الزيارات العادية والعاجلة معاً.
+              <br />
+              تُطبّق جميع الحدود معاً؛ الحقل الفارغ بلا حد، والصفر يمنع الحجز
+              عبر البوابة للفئة المحددة.
+            </>
+          ) : (
+            "These limits count bookings made by guardians through the portal, with normal and urgent visits counted together. All limits apply together; blank means no limit, and zero prevents portal bookings for that category."
+          )}
+        </p>
+      </div>
       <div className="portal-capacity-overall">
         {field(
           lang === "ar"
@@ -176,9 +186,7 @@ export function PortalCapacityEditor({
                 return (
                   <div className="portal-capacity-type" key={type.id}>
                     {field(
-                      lang === "ar"
-                        ? `الحد اليومي لحجوزات البوابة لنوع الزيارة ${typeName}`
-                        : `Daily portal limit for visit type ${typeName}`,
+                      typeName,
                       draft.visitTypes.find((row) => row.visitType === type.id)
                         ?.daily || "",
                       (daily) => updateType(String(type.id), daily),

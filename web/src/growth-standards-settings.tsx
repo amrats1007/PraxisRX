@@ -360,6 +360,11 @@ export function GrowthStandardsSettings({
         </AdministrationSummary>
         <AdministrationSection
           title={ar ? "إعدادات العرض" : "Display Defaults"}
+          description={
+            ar
+              ? "اختر المرجع والقياس اللذين يظهران افتراضيًا عند فتح منحنى النمو."
+              : "Choose the reference and measurement shown when the growth chart first opens."
+          }
         >
           <div className="form-grid growth-standards-defaults">
             <label className="field">

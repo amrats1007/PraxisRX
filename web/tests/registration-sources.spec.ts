@@ -130,11 +130,21 @@ for (const lang of ["ar", "en"] as const)
     await expect(defaults.locator(".admin-section-heading h3")).toHaveText(
       ar ? "المصادر الافتراضية" : "Default Sources",
     );
-    await expect(defaults.locator(".admin-section-heading p")).toHaveText(
+    const description = defaults.locator(".admin-section-heading p");
+    await expect(description).toHaveText(
       ar
         ? "المصدر الذي يُختار تلقائيًا عند تسجيل زيارة جديدة أو إنشاء حجز جديد، ويمكن تغييره في كل زيارة."
         : "The source preselected for each new visit registration or booking; it can still be changed per visit.",
     );
+    const viewport = page.viewportSize()!;
+    const firstField = defaults.locator(".field").first();
+    for (const width of [390, viewport.width]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      const descriptionBox = (await description.boundingBox())!;
+      const firstFieldBox = (await firstField.boundingBox())!;
+      const gap = firstFieldBox.y - descriptionBox.y - descriptionBox.height;
+      expect(gap).toBeCloseTo(16, 0);
+    }
     const list = page.locator(".registration-sources-list");
     await expect(list).toHaveCSS("border-top-style", "solid");
     await expect(list).toHaveCSS("border-top-width", "1px");
@@ -236,6 +246,16 @@ for (const lang of ["ar", "en"] as const)
     await expect(page.locator(".administration-application")).toHaveAttribute(
       "data-application-id",
       "registration-policy",
+    );
+    const attendanceNotice = page.getByText(
+      ar
+        ? "يمكن تسجيل حضور الحجوزات القائمة حتى عند إيقاف إنشاء حجوزات جديدة."
+        : "Attendance can still be recorded for existing bookings when new bookings are turned off.",
+      { exact: true },
+    );
+    await expect(attendanceNotice).toHaveCSS(
+      "background-color",
+      "rgb(227, 244, 232)",
     );
     const shortcuts = page.getByRole("navigation", {
       name: ar ? "أقسام القواعد" : "Rule Sections",

@@ -228,6 +228,8 @@ export default defineConfig({
   server: {
     headers: developmentHeaders,
     proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } },
+    // Scratch copies and Playwright traces under .local can be locked and crash the watcher.
+    watch: { ignored: ["**/.local/**", "**/test-results/**", "**/playwright-report/**"] },
   },
   preview: { headers: developmentHeaders },
   build: {

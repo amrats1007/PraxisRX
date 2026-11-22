@@ -7,8 +7,15 @@
 }
 
 .registration-policy-intro {
+  --system-message-accent: #17623b;
+  --system-message-background: #e3f4e8;
+  --system-message-color: var(--system-message-accent);
   margin: 0;
-  color: var(--muted);
+}
+
+html[data-theme="dark"] .registration-policy-intro {
+  --system-message-accent: #a7e7b9;
+  --system-message-background: #1a3b2d;
 }
 
 .registration-policy-alert {

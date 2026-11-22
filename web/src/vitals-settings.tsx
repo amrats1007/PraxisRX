@@ -973,7 +973,7 @@ function VitalsSettingsEditor({
                   canAdd && (
                     <button
                       type="button"
-                      className="primary"
+                      className="primary admin-record-add"
                       disabled={unavailable}
                       onClick={add}
                     >

@@ -140,7 +140,7 @@ export function AccessRoles() {
             actions={
               canCreate && (
                 <button
-                  className="primary"
+                  className="primary admin-record-add"
                   type="button"
                   onClick={() => setCreating(true)}
                 >

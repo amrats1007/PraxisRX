@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import "./administration-design.css";
 
 const AdministrationDesignContext = createContext(false);
@@ -28,6 +28,33 @@ export function AdministrationToolbar({
   className = "",
 }: ContentProps) {
   return <div className={`admin-toolbar ${className}`}>{children}</div>;
+}
+
+export function AdministrationDisclosureActions({
+  ar,
+  expandDisabled,
+  collapseDisabled,
+  onExpand,
+  onCollapse,
+}: {
+  ar: boolean;
+  expandDisabled: boolean;
+  collapseDisabled: boolean;
+  onExpand: () => void;
+  onCollapse: () => void;
+}) {
+  return (
+    <div className="admin-disclosure-actions">
+      <button type="button" disabled={expandDisabled} onClick={onExpand}>
+        <ChevronsUpDown size={16} aria-hidden="true" />
+        {ar ? "توسيع الكل" : "Expand All"}
+      </button>
+      <button type="button" disabled={collapseDisabled} onClick={onCollapse}>
+        <ChevronsDownUp size={16} aria-hidden="true" />
+        {ar ? "طي الكل" : "Collapse All"}
+      </button>
+    </div>
+  );
 }
 
 export function AdministrationSummary({

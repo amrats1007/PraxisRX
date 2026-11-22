@@ -4,8 +4,8 @@
   gap: 12px;
   min-width: 0;
 }
-.portal-capacity-editor > p {
-  margin-bottom: 0;
+.portal-capacity-heading > p {
+  margin: 4px 0 0;
 }
 .portal-capacity-overall,
 .portal-capacity-type-grid {

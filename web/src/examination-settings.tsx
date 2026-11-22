@@ -328,7 +328,7 @@ function ExaminationSettingsEditor({
               actions={
                 <button
                   type="button"
-                  className="primary"
+                  className="primary admin-record-add"
                   disabled={
                     busy ||
                     !online ||

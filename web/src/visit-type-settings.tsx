@@ -298,7 +298,7 @@ export function VisitTypeSettings({
               </label>
             </AdministrationToolbar>
             <button
-              className="visit-type-add"
+              className="primary visit-type-add"
               type="button"
               disabled={!canAdd || blocked || selectionDisabled}
               onClick={() => {

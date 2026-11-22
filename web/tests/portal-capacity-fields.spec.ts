@@ -159,6 +159,25 @@ for (const lang of ["ar", "en"] as const) {
       content: readFileSync("src/portal-capacity-fields.css", "utf8"),
     });
     await page.addScriptTag({ content: bundle });
+    if (lang === "ar") {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const heading = page.getByRole("heading", {
+        name: "حدود الحجز عبر بوابة المرضى",
+      });
+      const help = page.locator(".portal-capacity-editor p");
+      await expect(heading).toBeVisible();
+      await expect(help).toBeVisible();
+      const headingBounds = (await heading.boundingBox())!;
+      const helpBounds = (await help.boundingBox())!;
+      expect(
+        helpBounds.y - headingBounds.y - headingBounds.height,
+      ).toBeLessThanOrEqual(4);
+      expect(await help.innerText()).toBe(
+        "تحتسب هذه الحدود حجوزات أولياء الأمور عبر البوابة فقط، وتشمل الزيارات العادية والعاجلة معاً.\n" +
+          "تُطبّق جميع الحدود معاً؛ الحقل الفارغ بلا حد، والصفر يمنع الحجز عبر البوابة للفئة المحددة.",
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     const daily = page.getByLabel(
       lang === "ar"
         ? "الحد اليومي لجميع حجوزات البوابة"
@@ -168,13 +187,14 @@ for (const lang of ["ar", "en"] as const) {
     await expect(daily).toBeVisible();
     await expect(daily).not.toHaveAttribute("required");
     await daily.fill("8");
+    await expect(page.locator(".portal-capacity-type label")).toHaveText(
+      lang === "ar" ? ["كشف", "متابعة"] : ["Consultation", "Follow-Up"],
+    );
     await page
-      .getByLabel(
-        lang === "ar"
-          ? "الحد اليومي لحجوزات البوابة لنوع الزيارة كشف"
-          : "Daily portal limit for visit type Consultation",
-        { exact: true },
-      )
+      .getByRole("spinbutton", {
+        name: lang === "ar" ? "كشف" : "Consultation",
+        exact: true,
+      })
       .fill("0");
     await expect(page.locator("#value")).toHaveText(
       JSON.stringify({

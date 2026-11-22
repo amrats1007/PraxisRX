@@ -21,6 +21,14 @@ export const emptyMessages = {
     "لا توجد نتائج تطابق البحث والتصفية.",
     "No results match the search and filters.",
   ],
+  diagnosisCatalog: [
+    "لا توجد تشخيصات في الدليل.",
+    "No diagnoses are in the catalog.",
+  ],
+  diagnosisCatalogSearch: [
+    "لا توجد بنود مطابقة للبحث.",
+    "No entries match your search.",
+  ],
   visitTypes: [
     "أضف أول نوع زيارة لتحديد مدته وأسعاره.",
     "Add your first visit type to set its duration and fees.",

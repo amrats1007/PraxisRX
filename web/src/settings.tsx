@@ -31,6 +31,7 @@ import {
   administrationApplications,
 } from "./administration-model";
 import { MasterDataSettings } from "./clinical-master";
+import { DiagnosisCatalogSettings } from "./diagnosis-catalog-settings";
 import {
   AdministrationSection,
   AdministrationStatus,
@@ -292,6 +293,21 @@ export function Settings({
             key={`investigations:${actor?.id}:${accessRevision}`}
             resource={r}
           />
+        ) : selectedTab === "clinicalMasterData" &&
+          applicationId === "diagnoses" ? (
+          r.data ? (
+            <DiagnosisCatalogSettings
+              key={`diagnoses:${actor?.id}:${accessRevision}`}
+              values={r.data}
+              refreshing={r.fetching}
+              readError={r.error}
+              reload={r.reload}
+            />
+          ) : (
+            <State resource={r}>
+              <Empty context="diagnosisCatalog" />
+            </State>
+          )
         ) : selectedTab === "clinicalMasterData" ? (
           <State resource={r}>
             {r.data &&
