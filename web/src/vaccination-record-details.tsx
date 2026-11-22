@@ -1,4 +1,4 @@
-import { ClipboardList, FileText, MapPin, Syringe } from "lucide-react";
+import { ClipboardList, MapPin } from "lucide-react";
 import { parse, type Row } from "./api";
 import { examinationAnswer, examinationLabel } from "./examination-values";
 import { LocalizedDateTime } from "./localized-date-time";
@@ -95,6 +95,7 @@ export function VaccinationRecordDetails({
     : ar
       ? "ملاحظات"
       : "Notes";
+  const hasNotes = !!notes && notes !== "—";
 
   return (
     <div className="vaccination-record-details">
@@ -102,23 +103,16 @@ export function VaccinationRecordDetails({
         className="vaccination-record-summary"
         aria-label={ar ? "بيانات التطعيم" : "Vaccination Details"}
       >
-        <div className="vaccination-record-identity">
-          <span className="vaccination-record-icon">
-            <Syringe size={18} aria-hidden="true" />
-          </span>
-          <h3>{name}</h3>
-        </div>
+        <h3>{name}</h3>
         {location !== "—" && (
-          <div className="vaccination-record-badges">
-            <span className="vaccination-record-location">
-              <MapPin size={15} aria-hidden="true" />
-              {location}
-            </span>
-          </div>
+          <span className="vaccination-record-location">
+            <MapPin size={15} aria-hidden="true" />
+            {location}
+          </span>
         )}
       </section>
       {doseFields}
-      {details.length > 0 && (
+      {(details.length > 0 || hasNotes) && (
         <section
           className="vaccination-record-section"
           aria-label={detailsLabel}
@@ -128,32 +122,36 @@ export function VaccinationRecordDetails({
             {detailsLabel}
           </h3>
           <ClinicalVaccinationDetails
-            fields={details.map((field) => ({
-              id: field.id,
-              label: examinationLabel(field, ar),
-              value:
-                field.type === "date"
-                  ? fileDate(value(field.id), lang)
-                  : field.id === "doseUnit"
-                    ? vaccinationDoseUnitLabel(
-                        examinationAnswer(field, value(field.id), ar),
-                        ar,
-                      )
-                    : examinationAnswer(field, value(field.id), ar),
-              date: field.type === "date",
-            }))}
+            fields={details
+              .map((field) => ({
+                id: field.id,
+                label: examinationLabel(field, ar),
+                value:
+                  field.type === "date"
+                    ? fileDate(value(field.id), lang)
+                    : field.id === "doseUnit"
+                      ? vaccinationDoseUnitLabel(
+                          examinationAnswer(field, value(field.id), ar),
+                          ar,
+                        )
+                      : examinationAnswer(field, value(field.id), ar),
+                date: field.type === "date",
+              }))
+              // Notes read like any other administration field: a label above
+              // a boxed value, placed last.
+              .concat(
+                hasNotes
+                  ? [
+                      {
+                        id: "notes",
+                        label: notesLabel,
+                        value: String(notes),
+                        date: false,
+                      },
+                    ]
+                  : [],
+              )}
           />
-        </section>
-      )}
-      {notes && notes !== "—" && (
-        <section className="vaccination-record-notes" aria-label={notesLabel}>
-          <h3 className="vaccination-record-section-title">
-            <FileText size={18} aria-hidden="true" />
-            {notesLabel}
-          </h3>
-          <p className="preserve-lines" dir="auto">
-            {notes}
-          </p>
         </section>
       )}
     </div>

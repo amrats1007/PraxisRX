@@ -128,6 +128,25 @@ func withMeasurementTimes(values map[string]Measurement, now time.Time) map[stri
 	return next
 }
 
+// validateChangedMeasurements applies the measurement rules to new or changed
+// values only. A form resubmits every observation of the visit, so an unchanged
+// value saved under earlier rules (for example a height without posture) must
+// not block correcting a different measurement. Identical values are already
+// stored, so skipping them cannot introduce invalid data.
+func (s *Service) validateChangedMeasurements(values, previous map[string]Measurement) error {
+	if len(values) > 100 {
+		return core.E("invalid_observations", 400)
+	}
+	changed := make(map[string]Measurement, len(values))
+	for key, value := range values {
+		if before, existed := previous[key]; existed && core.JSON(before) == core.JSON(value) {
+			continue
+		}
+		changed[key] = value
+	}
+	return s.validateMeasurements(changed)
+}
+
 func (s *Service) validateMeasurements(values map[string]Measurement) error {
 	if len(values) > 100 {
 		return core.E("invalid_observations", 400)
@@ -186,6 +205,26 @@ func (s *Service) validateMeasurements(values map[string]Measurement) error {
 			}
 			if m.Posture != "standing" && m.Posture != "recumbent" {
 				return reject("invalid_height", "posture")
+			}
+		case "headCircumference":
+			if !numeric {
+				return reject("invalid_head_circumference", "number")
+			}
+			if m.Unit != "cm" {
+				return measurementUnitError("invalid_head_circumference", key, "cm", m.Unit)
+			}
+			if value <= 0 || value > 100 {
+				return reject("invalid_head_circumference", "range")
+			}
+		case "bmi":
+			if !numeric {
+				return reject("invalid_bmi", "number")
+			}
+			if m.Unit != "kg/m²" {
+				return measurementUnitError("invalid_bmi", key, "kg/m²", m.Unit)
+			}
+			if value <= 0 || value > 100 {
+				return reject("invalid_bmi", "range")
 			}
 		case "temperature":
 			if !numeric {
@@ -585,11 +624,15 @@ func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("invalid_input", 400)
 		}
 		in.Observations = withMeasurementTimes(in.Observations, s.e.CommandTime(tx))
-		if err := s.validateMeasurements(in.Observations); err != nil {
-			return nil, err
-		}
 		var old, history, complaint, status, required string
 		if err := tx.QueryRowContext(ctx, "SELECT observations,observation_history,chief_complaint,status,requirements FROM visits WHERE id=?", id).Scan(&old, &history, &complaint, &status, &required); err != nil {
+			return nil, err
+		}
+		// Malformed stored observations are rejected below; here they only mean
+		// that every submitted value counts as changed.
+		var stored map[string]Measurement
+		_ = json.Unmarshal([]byte(old), &stored)
+		if err := s.validateChangedMeasurements(in.Observations, stored); err != nil {
 			return nil, err
 		}
 		if status == "cancelled" {

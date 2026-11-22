@@ -32,9 +32,6 @@ func TestExistingSchemaOnePreservesIdentityAndExpandsBundledOperationGrants(t *t
 	var schema int
 	err = db.QueryRow("SELECT password_hash,permissions,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.id='doctor'").Scan(&hash, &permissions, &role)
 	expectedGrants := core.UpgradeApplicationPermissions(core.UpgradeReadPermissions(core.UpgradePermissions([]string{"clinical.write", "users.manage", "settings.manage"})))
-	// The history split retains its compatibility grant in storage after the
-	// application retires; this must not restore active application authority.
-	expectedGrants = append(expectedGrants, "applications.allergy-conditions.open")
 	expected := core.JSON(expectedGrants)
 	if err != nil || hash != "unchanged-hash" || permissions != expected || role != "" {
 		t.Fatalf("legacy authority or identity changed: hash=%q permissions=%q role=%q error=%v", hash, permissions, role, err)

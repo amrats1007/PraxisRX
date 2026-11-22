@@ -161,7 +161,7 @@ func TestTaskRetirementPreservesClinicalAppointmentsFinanceAndReplay(t *testing.
 			}
 		}
 		for _, item := range []struct{ query, want string }{
-			{`SELECT permissions FROM users WHERE id='staff'`, `["appointments.manage","appointments.create","appointments.delete","appointments.read","applications.appointments.open"]`},
+			{`SELECT permissions FROM users WHERE id='staff'`, `["appointments.manage","appointments.create","appointments.delete","appointments.read"]`},
 			{`SELECT permissions FROM users WHERE id='guardian'`, `[]`},
 			{`SELECT password_hash FROM users WHERE id='staff'`, `retained-hash`},
 			{`SELECT token_hash FROM sessions WHERE user_id='unaffected'`, `keep`},

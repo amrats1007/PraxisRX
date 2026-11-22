@@ -519,6 +519,13 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			r = append(r, "users.manage")
 		}
 		return r, nil
+	case "guardian.active":
+		// Deactivating needs delete authority, like a staff account; restoring
+		// sign-in needs manage authority.
+		if active, _ := p["active"].(bool); active {
+			return one("guardians.manage")
+		}
+		return one("guardians.delete")
 	case "credential.reissue":
 		if guardian, _ := p["guardianOnly"].(bool); guardian {
 			return one("guardians.manage")

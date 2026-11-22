@@ -84,38 +84,50 @@ func NewPlan(loc Locations, o Options) (Plan, error) {
 	p.SANs = []string{"PraxisRX"}
 	if o.LAN {
 		p.Runtime.Listen = ":8443"
-		if len(o.Hostname) <= 253 && regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$`).MatchString(o.Hostname) && !strings.EqualFold(o.Hostname, "PraxisRX") {
-			p.SANs = append(p.SANs, o.Hostname)
-		}
-		seen := map[string]bool{}
-		ips := []string{}
-		lanIPs := append([]string(nil), o.LANIPs...)
-		if p.Network != nil {
-			lanIPs = append(lanIPs, p.Network.IPv4)
-		}
-		for _, raw := range lanIPs {
-			ip := net.ParseIP(raw)
-			if ip == nil || ip.To4() == nil || !ip.IsGlobalUnicast() || ip.IsLoopback() {
-				continue
-			}
-			name := ip.String()
-			if !seen[name] {
-				seen[name] = true
-				ips = append(ips, name)
-			}
-		}
-		sort.Strings(ips)
-		p.SANs = append(p.SANs, ips...)
+		p.SANs = append(p.SANs, lanSubjectNames(o.Hostname, o.LANIPs, p.Network)...)
 	}
-	p.Steps = []string{"protect installation directories", "verify and copy embedded release", "write runtime configuration", "provision HTTPS", "initialize encrypted recovery and first backup", "install native service", "trust clinic public root on this computer", "configure local PraxisRX name"}
-	if p.LAN {
-		if p.Network != nil {
-			p.Steps = append(p.Steps, "configure and verify selected host IPv4 network")
-		}
-		p.Steps = append(p.Steps, "allow private LAN traffic through Windows Firewall")
-	}
-	p.Steps = append(p.Steps, "start and verify HTTPS health", "create desktop and Start Menu shortcuts")
+	p.Steps = planSteps(p.LAN, p.Network)
 	return p, p.Validate()
+}
+
+// lanSubjectNames lists the certificate names a clinic network host adds to
+// its primary PraxisRX name: a valid computer name and each usable IPv4
+// address, including the selected static host address.
+func lanSubjectNames(hostname string, lanIPs []string, network *NetworkPlan) []string {
+	names := []string{}
+	if len(hostname) <= 253 && regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$`).MatchString(hostname) && !strings.EqualFold(hostname, "PraxisRX") {
+		names = append(names, hostname)
+	}
+	seen := map[string]bool{}
+	ips := []string{}
+	candidates := append([]string(nil), lanIPs...)
+	if network != nil {
+		candidates = append(candidates, network.IPv4)
+	}
+	for _, raw := range candidates {
+		ip := net.ParseIP(raw)
+		if ip == nil || ip.To4() == nil || !ip.IsGlobalUnicast() || ip.IsLoopback() {
+			continue
+		}
+		name := ip.String()
+		if !seen[name] {
+			seen[name] = true
+			ips = append(ips, name)
+		}
+	}
+	sort.Strings(ips)
+	return append(names, ips...)
+}
+
+func planSteps(lan bool, network *NetworkPlan) []string {
+	steps := []string{"protect installation directories", "verify and copy embedded release", "write runtime configuration", "provision HTTPS", "initialize encrypted recovery and first backup", "install native service", "trust clinic public root on this computer", "configure local PraxisRX name"}
+	if lan {
+		if network != nil {
+			steps = append(steps, "configure and verify selected host IPv4 network")
+		}
+		steps = append(steps, "allow private LAN traffic through Windows Firewall")
+	}
+	return append(steps, "start and verify HTTPS health", "create desktop and Start Menu shortcuts")
 }
 
 func (p Plan) Validate() error {

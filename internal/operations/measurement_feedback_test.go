@@ -84,6 +84,11 @@ func TestBasicMeasurementErrorsIdentifyFieldAndRule(t *testing.T) {
 		{"weight unit", `{"weight":{"value":21,"unit":"g"}}`, "weight", "invalid_weight", "unit"},
 		{"weight range", `{"weight":{"value":301,"unit":"kg"}}`, "weight", "invalid_weight", "range"},
 		{"height posture", `{"height":{"value":54,"unit":"cm"}}`, "height", "invalid_height", "posture"},
+		{"head circumference zero", `{"headCircumference":{"value":0,"unit":"cm"}}`, "headCircumference", "invalid_head_circumference", "range"},
+		{"head circumference typo", `{"headCircumference":{"value":450,"unit":"cm"}}`, "headCircumference", "invalid_head_circumference", "range"},
+		{"head circumference number", `{"headCircumference":{"value":"bad","unit":"cm"}}`, "headCircumference", "invalid_head_circumference", "number"},
+		{"BMI negative", `{"bmi":{"value":-1,"unit":"kg/m²"}}`, "bmi", "invalid_bmi", "range"},
+		{"BMI typo", `{"bmi":{"value":165,"unit":"kg/m²"}}`, "bmi", "invalid_bmi", "range"},
 		{"future time", `{"weight":{"value":21,"unit":"kg","measuredAt":"2026-10-07T08:00:00Z"}}`, "weight", "invalid_measurement_time", "time"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -97,5 +102,31 @@ func TestBasicMeasurementErrorsIdentifyFieldAndRule(t *testing.T) {
 				t.Fatal(result)
 			}
 		})
+	}
+}
+
+func TestUnchangedLegacyMeasurementDoesNotBlockAnotherCorrection(t *testing.T) {
+	h := setup(t)
+	created := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","chiefComplaint":"Test","observations":{"weight":{"value":15,"unit":"kg","measuredAt":"2026-10-06T08:00:00Z"}}}`, "legacy-arrival", 200)["data"].(map[string]any)
+	id := created["id"].(string)
+	// A height saved before posture became mandatory, and a value above today's range.
+	legacy := `{"weight":{"value":15,"unit":"kg","measuredAt":"2026-10-06T08:00:00Z"},"height":{"value":98,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"},"headCircumference":{"value":480,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"}}`
+	if _, err := h.db.Exec(`UPDATE visits SET observations=? WHERE id=?`, legacy, id); err != nil {
+		t.Fatal(err)
+	}
+	keep := `"height":{"value":98,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"},"headCircumference":{"value":480,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"}`
+	saved := h.post("visits/"+id+"/observations", `{"version":1,"chiefComplaint":"Test","reason":"Weight correction","observations":{"weight":{"value":16,"unit":"kg","measuredAt":"2026-10-06T08:00:00Z"},`+keep+`}}`, "legacy-weight", 200)["data"].(map[string]any)
+	values := saved["observations"].(map[string]any)
+	if values["weight"].(map[string]any)["value"] != 16.0 || values["height"].(map[string]any)["posture"] != nil {
+		t.Fatalf("legacy measurement not preserved unchanged: %v", values)
+	}
+	// Changing the legacy height itself still requires the current rules.
+	result := h.post("visits/"+id+"/observations", `{"version":2,"chiefComplaint":"Test","reason":"Height correction","observations":{"weight":{"value":16,"unit":"kg","measuredAt":"2026-10-06T08:00:00Z"},"height":{"value":99,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"},"headCircumference":{"value":480,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"}}}`, "legacy-height", 400)["error"].(map[string]any)
+	if result["code"] != "invalid_height" || result["details"].(map[string]any)["reason"] != "posture" {
+		t.Fatal(result)
+	}
+	result = h.post("visits/"+id+"/observations", `{"version":2,"chiefComplaint":"Test","reason":"Head correction","observations":{"weight":{"value":16,"unit":"kg","measuredAt":"2026-10-06T08:00:00Z"},"height":{"value":98,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"},"headCircumference":{"value":470,"unit":"cm","measuredAt":"2026-10-06T08:00:00Z"}}}`, "legacy-head", 400)["error"].(map[string]any)
+	if result["code"] != "invalid_head_circumference" {
+		t.Fatal(result)
 	}
 }

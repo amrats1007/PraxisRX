@@ -49,7 +49,7 @@ func loadUninstallUpdateHistory(ctx context.Context, p Plan) ([]updateManifest, 
 		if e != nil {
 			return nil, e
 		}
-		if !sameUninstallPlan(p, m.Plan) || m.ID != name.Name() || m.Phase != "released" || m.CommitDurable == m.RollbackCommitted {
+		if !sameUpdateHistoryPlan(p, m.Plan) || m.ID != name.Name() || m.Phase != "released" || m.CommitDurable == m.RollbackCommitted {
 			return nil, ErrUpdatePending
 		}
 		// A terminal private receipt authenticates itself by strict parsing and
@@ -119,7 +119,7 @@ func validateUninstallUpdateHistory(p Plan, history []updateManifest) error {
 	loc := Locations{ProgramFiles: filepath.Dir(p.AppDir), ProgramData: filepath.Dir(filepath.Dir(p.ConfigDir))}
 	seen := map[string]bool{}
 	for _, m := range history {
-		if seen[m.ID] || !sameUninstallPlan(m.Plan, p) || m.Phase != "released" {
+		if seen[m.ID] || !sameUpdateHistoryPlan(p, m.Plan) || m.Phase != "released" {
 			return errors.New("uninstall update history binding differs")
 		}
 		seen[m.ID] = true

@@ -112,6 +112,14 @@
     "administrationId": "notifications"
   },
   {
+    "id": "clinical-tabs",
+    "nameAr": "عناصر الكشف على المرضى",
+    "nameEn": "Patient Examination Items",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "clinical-tabs"
+  },
+  {
     "id": "vitals",
     "nameAr": "الشكوى والقياسات والعلامات الحيوية",
     "nameEn": "Complaint, Measurements & Vital Signs",
@@ -142,14 +150,6 @@
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "examination"
-  },
-  {
-    "id": "clinical-tabs",
-    "nameAr": "عناصر الكشف على المرضى",
-    "nameEn": "Patient Examination Items",
-    "edit": "settings.manage",
-    "delete": "settings.delete",
-    "administrationId": "clinical-tabs"
   },
   {
     "id": "medical-history",

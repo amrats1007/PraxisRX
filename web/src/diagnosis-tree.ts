@@ -78,6 +78,25 @@ export function diagnosisName(item: Row, ar: boolean) {
  * Indents an option label by its level. Em spaces survive inside native
  * <option> text, unlike ordinary spaces which browsers collapse.
  */
+/**
+ * Option text matching the Diagnosis Catalog side tree: "2.1. · code · name",
+ * indented by level. Each part is a Unicode isolate (the plain-text form of
+ * <bdi>), so numbers, codes and mixed-script names keep their order in both
+ * directions inside a native <option>.
+ */
+export function diagnosisTreeOptionLabel(
+  entry: DiagnosisTreeEntry,
+  name: string,
+) {
+  const isolate = (text: string) => `⁨${text}⁩`;
+  const code = String(entry.item.code ?? "").trim();
+  const label = [`${entry.number}.`, code, name]
+    .filter(Boolean)
+    .map(isolate)
+    .join(" · ");
+  return " ".repeat(entry.depth * 2) + label;
+}
+
 export function diagnosisOptionLabel(entry: DiagnosisTreeEntry, label: string) {
   // A direction-neutral bullet reads the same in Arabic and English.
   return entry.depth ? `${" ".repeat(entry.depth)}• ${label}` : label;

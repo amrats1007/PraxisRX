@@ -443,6 +443,11 @@ func authenticateRetainedControl(ctx context.Context, loc Locations, files unins
 	}
 	// Removal may recover failed setup. Update source authentication continues
 	// to require a completed installation, including legacy-layout sources.
+	// An unfinished switch to clinic network mode is restored only by setup's
+	// Resume path; removal and updates never act on its mixed host state.
+	if j.LANConversion != nil {
+		return Plan{}, nil, "", ErrLANConversionPending
+	}
 	if !allowIncomplete && (!j.Complete || !j.Installed) {
 		return Plan{}, nil, "", errors.New("update requires a complete authenticated installation")
 	}

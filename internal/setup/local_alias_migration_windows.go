@@ -22,6 +22,13 @@ func (fx NativeEffects) VerifyLocalAliasTLS(ctx context.Context, base, target Pl
 	}
 	// The owned existing CLI checks DB CA reference, encrypted CA, root, leaf
 	// key and actual runtime hostname, without creating or replacing any data.
+	return checkedServerCertificateCovers(ctx, fx, base, []string{"PraxisRX"})
+}
+
+// checkedServerCertificateCovers asks the owned existing CLI to validate the
+// clinic TLS authority, then reports whether the published server certificate
+// already covers every requested DNS name or IP address.
+func checkedServerCertificateCovers(ctx context.Context, fx NativeEffects, base Plan, names []string) (bool, error) {
 	if err := fx.RunServer(ctx, base, []string{"tls-check", "--config", base.ConfigFile}, ""); err != nil {
 		return false, err
 	}
@@ -45,12 +52,14 @@ func (fx NativeEffects) VerifyLocalAliasTLS(ctx context.Context, base, target Pl
 	if err != nil {
 		return false, err
 	}
-	if err = certificate.VerifyHostname("PraxisRX"); err != nil {
-		var nameError x509.HostnameError
-		if errors.As(err, &nameError) {
-			return false, nil
+	for _, name := range names {
+		if err = certificate.VerifyHostname(name); err != nil {
+			var nameError x509.HostnameError
+			if errors.As(err, &nameError) {
+				return false, nil
+			}
+			return false, err
 		}
-		return false, err
 	}
 	return true, nil
 }

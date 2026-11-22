@@ -4,10 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/x509"
-	"encoding/hex"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/setup"
@@ -231,6 +227,8 @@ type wizard struct {
 	hostname          string
 	ips               []string
 	network           *setup.NetworkPlan
+	lanConversion     *setup.LANConversionRequest
+	converting        bool
 	existing          bool
 	restoreMode       bool
 	hostCompleted     bool
@@ -560,6 +558,7 @@ func createWizardWindow(w *wizard, dpi, x, y int) error {
 		}
 		w.statusKind = "existing"
 	}
+	w.refreshModeChoice()
 	if err := w.setPresentation(w.lang, w.dark); err != nil {
 		return err
 	}
@@ -697,7 +696,12 @@ func wizardProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 					w.startRestore()
 				case controlLAN:
 					w.chooseHostNetwork(selectHostNetwork, showError)
-				case controlLocal, controlBitLocker:
+				case controlLocal:
+					if w.existing {
+						w.cancelLANConversion()
+					}
+					w.refresh()
+				case controlBitLocker:
 					w.refresh()
 				case controlBrowseData:
 					w.browse(controlData)
@@ -760,6 +764,7 @@ func (w *wizard) refresh() {
 		return
 	}
 	w.tips.Update(w.theme, w.controls)
+	w.refreshModeChoice()
 	w.updateUninstallAvailability()
 	w.refreshUpdateActions()
 	w.updateStatusLayout()
@@ -770,19 +775,21 @@ func (w *wizard) refresh() {
 }
 
 func (w *wizard) chooseHostNetwork(selectNetwork hostNetworkSelector, reportError func(uintptr, string)) {
-	if !w.existing {
-		next, accepted, err := selectNetwork(w, w.network)
-		if err != nil {
-			reportError(w.window, err.Error())
-			w.refresh()
-			return
-		}
-		if accepted {
-			w.network = next
-		} else {
-			setChecked(w.controls[controlLAN], false)
-			setChecked(w.controls[controlLocal], true)
-		}
+	if w.existing {
+		w.chooseLANConversion(selectNetwork, reportError)
+		return
+	}
+	next, accepted, err := selectNetwork(w, w.network)
+	if err != nil {
+		reportError(w.window, err.Error())
+		w.refresh()
+		return
+	}
+	if accepted {
+		w.network = next
+	} else {
+		setChecked(w.controls[controlLAN], false)
+		setChecked(w.controls[controlLocal], true)
 	}
 	w.refresh()
 }
@@ -874,6 +881,15 @@ func (w *wizard) setStatus(text string) {
 }
 
 func (w *wizard) statusText() string {
+	if w.lanConversion != nil && !w.complete {
+		if !w.busy {
+			return uiText(w.lang, "lanConvertReady")
+		}
+		if w.statusRaw != "" {
+			return displayedInstallerDiagnostic(w.lang, w.statusRaw, w.result)
+		}
+		return uiText(w.lang, "lanConverting")
+	}
 	if w.updateSummary != nil {
 		if w.updateResult != nil {
 			_, detail := localizedUpdateResult(w.lang, *w.updateResult, w.updateErr)
@@ -953,19 +969,9 @@ func (w *wizard) setPresentation(lang string, dark bool) error {
 			setText(hwnd, f.Text)
 		}
 	}
-	key := "install"
-	if w.complete {
-		key = "close"
-	} else if w.busy {
-		key = "installing"
-	} else if w.failed {
-		key = "retry"
-	} else if w.existing {
-		key = "resume"
-	}
-	setText(w.controls[controlInstall], uiText(lang, key))
+	setText(w.controls[controlInstall], uiText(lang, w.primaryActionKey()))
 	w.refreshUpdateActions()
-	key = "showPhrase"
+	key := "showPhrase"
 	if w.phraseVisible {
 		key = "hidePhrase"
 	}
@@ -1104,6 +1110,10 @@ func (w *wizard) startWithRestore(selectNetwork hostNetworkSelector, reportError
 		procDestroyWindow.Call(w.window)
 		return
 	}
+	if w.lanConversion != nil && input == nil {
+		w.startLANConversion()
+		return
+	}
 	if w.updateSummary != nil {
 		w.startUpdate()
 		return
@@ -1184,6 +1194,10 @@ func (w *wizard) applyUpdates() {
 				w.setStatus(change.Text)
 				continue
 			}
+			if w.converting {
+				w.finishLANConversion(change)
+				continue
+			}
 			w.busy = false
 			w.updateUninstallAvailability()
 			w.displayPrivateResult(change.Result)
@@ -1213,16 +1227,7 @@ func (w *wizard) applyUpdates() {
 			}
 			w.complete = true
 			w.hostCompleted = true
-			fingerprint := ""
-			if b, e := os.ReadFile(change.Result.RootCertificateFile); e == nil {
-				if block, _ := pem.Decode(b); block != nil {
-					if _, e = x509.ParseCertificate(block.Bytes); e == nil {
-						hash := sha256.Sum256(block.Bytes)
-						fingerprint = hex.EncodeToString(hash[:])
-					}
-				}
-			}
-			w.fingerprint = fingerprint
+			w.fingerprint = rootCertificateFingerprint(change.Result.RootCertificateFile)
 			setText(w.controls[controlStatus], w.statusText())
 			setText(w.controls[controlInstall], uiText(w.lang, "close"))
 			enable(w.controls[controlInstall], true)

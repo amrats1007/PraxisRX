@@ -190,50 +190,38 @@
   min-width: 0;
 }
 .vaccination-record-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
   min-width: 0;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--teal) 25%, var(--border));
   border-radius: 12px;
   background: color-mix(in srgb, var(--teal-soft) 35%, var(--surface));
 }
-.vaccination-record-identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Vaccine name at the start, administration location at the opposite end of
+   the same row; the location wraps under the name only when space runs out. */
+.vaccination-record-summary h3 {
+  flex: 1 1 auto;
   min-width: 0;
-}
-.vaccination-record-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: var(--teal);
-  background: var(--teal-soft);
-}
-.vaccination-record-identity h3 {
   margin: 0;
   color: var(--navy);
   font-size: var(--font-size-body);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
-.vaccination-record-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-block-start: 14px;
-  color: var(--teal);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-.vaccination-record-badges > span {
+.vaccination-record-location {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  font-weight: 600;
 }
-.vaccination-record-badges svg,
+.vaccination-record-location svg,
 .vaccination-record-section-title svg,
 .vaccination-record-footer svg {
   flex-shrink: 0;
@@ -249,15 +237,6 @@
 }
 .vaccination-record-section-title svg {
   color: var(--teal);
-}
-.vaccination-record-notes {
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  border-radius: 10px;
-}
-.vaccination-record-notes p {
-  margin: 0;
-  line-height: var(--line-body);
 }
 .vaccination-record-footer {
   flex-shrink: 0;
@@ -355,15 +334,6 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-.vaccination-registration-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: var(--teal);
-  background: var(--teal-soft);
 }
 .vaccination-registration-heading > div {
   min-width: 0;
@@ -501,4 +471,17 @@
   .vaccination-current-list button {
     width: 100%;
   }
+}
+/* Recorded notes mirror the notes box of the Register Vaccination dialog:
+   their own full-width row under the other administration fields, at least
+   as tall as that three-row textarea (3 × 28px lines + padding + border). */
+.vaccination-record-details
+  .clinical-summary-vaccination-details
+  > dl
+  > [data-field-id="notes"] {
+  grid-column: 1 / -1;
+}
+.vaccination-record-details [data-field-id="notes"] > dd {
+  box-sizing: border-box;
+  min-block-size: 106px;
 }

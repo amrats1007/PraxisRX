@@ -15,7 +15,12 @@ import {
 import { api, ApiError, parse, type Row } from "./api";
 import { useApp, useResource } from "./ui";
 import { useApplicationGate } from "./application-access";
-import { measurementAccess } from "./intake-measurements";
+import {
+  bmiMismatch,
+  bmiMismatchText,
+  measurementAccess,
+  measurementRanges,
+} from "./intake-measurements";
 import { measurementUnitLabel } from "./measurement-units";
 import { fileDate } from "./patient-file-date";
 import { GrowthOverview } from "./growth-overview";
@@ -32,6 +37,7 @@ import {
   growthTables,
   measurementUpdate,
   percentileValue,
+  validGrowthValue,
   type GrowthMetric,
   type GrowthPoint,
   type GrowthReference,
@@ -755,12 +761,7 @@ function GrowthMeasurement({
   const numeric = Number(value);
   const postureValid =
     metric !== "height" || ["recumbent", "standing"].includes(posture);
-  const valid =
-    value.trim() !== "" &&
-    Number.isFinite(numeric) &&
-    numeric > 0 &&
-    (metric !== "weight" || numeric <= 300) &&
-    (metric !== "height" || numeric <= 250);
+  const valid = value.trim() !== "" && validGrowthValue(metric, numeric);
   const points = growthPoints(visits, dob, metric).filter(
     (p) => p.visitId !== visit?.id || !draft,
   );
@@ -879,7 +880,29 @@ function GrowthMeasurement({
       }
     }
   };
-  const ageForChart = age ?? points.at(-1)?.age ?? 0;
+  // Without a visit, open at the latest measurement, or the patient's current
+  // age when nothing is recorded; this only chooses the displayed range.
+  const ageForChart =
+    age ?? points.at(-1)?.age ?? ageMonths(dob, new Date().toISOString()) ?? 0;
+  const scoreVisit =
+    scorePoint?.visitId === visit?.id
+      ? visit
+      : visits
+          .filter((item) => item.id === scorePoint?.visitId)
+          .sort((a, b) => Number(b.version) - Number(a.version))[0];
+  const scoreObservations = parse(scoreVisit?.observations) || {};
+  const canonicalValue = (key: "weight" | "height") =>
+    scoreObservations[key]?.unit === measurementRanges[key].unit
+      ? scoreObservations[key].value
+      : undefined;
+  const expectedBmi =
+    metric === "bmi" && scorePoint
+      ? bmiMismatch(
+          canonicalValue("weight"),
+          canonicalValue("height"),
+          scorePoint.value,
+        )
+      : null;
   const editions = [
     ...new Set(
       tables
@@ -964,13 +987,7 @@ function GrowthMeasurement({
                   inputMode="decimal"
                   step={m.step}
                   min={m.step}
-                  max={
-                    metric === "weight"
-                      ? 300
-                      : metric === "height"
-                        ? 250
-                        : undefined
-                  }
+                  max={measurementRanges[metric].max}
                   value={value}
                   disabled={!allowed || busy}
                   onChange={(e) => setValue(e.target.value)}
@@ -1026,6 +1043,11 @@ function GrowthMeasurement({
           />
         )}
       </div>
+      {expectedBmi !== null && (
+        <p className="growth-bmi-warning" role="status">
+          {bmiMismatchText(expectedBmi, lang)}
+        </p>
+      )}
       {stale && (
         <p role="alert">
           {ar

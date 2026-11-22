@@ -58,6 +58,7 @@ import { api, field, list, children, parse, type Row } from "./api";
 import { hasPermission } from "./workspace-model";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { receptionIntakeDrafts } from "./reception-state";
+import { PatientSearch } from "./patient-search";
 import { receptionPatientReference } from "./reception-model";
 import { AppointmentSchedule } from "./appointment-schedule";
 import { doctorAge, DoctorPatientMeta } from "./doctor-patient-details";
@@ -172,11 +173,10 @@ export function VerifyBinding({
   const { t, lang, actor } = useApp();
   const canReadPatients = hasPermission(actor, "patients.read");
   const [selectedPatient, setPatient] = useState(patientId || "");
+  // The chosen patient's row, so the merged search field can show its name.
+  const [patientRow, setPatientRow] = useState<Row | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(false), [selectedPatient]);
-  const patients = useResource<Row[]>(
-    patientId || !canReadPatients ? null : "/staff/patients?search=",
-  );
   const visits = useResource<Row[]>(
     selectedPatient &&
       (canReadPatients || resourceAccess(actor, "guardians.manage"))
@@ -196,7 +196,6 @@ export function VerifyBinding({
             (guardianId || v.guardianId) &&
             v.visitId &&
             (relationship || v.relationship) &&
-            v.evidenceNote?.trim() &&
             v.inPerson
           ),
         )
@@ -231,10 +230,10 @@ export function VerifyBinding({
           visitId: v.visitId,
           inPerson: true,
           relationship: relationship || v.relationship,
-          evidenceNote: v.evidenceNote,
           ...(requestId ? { requestId } : {}),
         });
         setPatient(patientId || "");
+        setPatientRow(null);
         setReady(false);
         return result;
       }}
@@ -247,11 +246,25 @@ export function VerifyBinding({
         </p>
       )}
       {!patientId && canReadPatients && (
-        <div className="wide">
-          <SelectPatient
-            patients={patients.data || []}
-            value={selectedPatient}
-            onChange={setPatient}
+        // One field both searches for and chooses the patient.
+        <div className="wide verify-binding-patient">
+          <PatientSearch
+            value={patientRow ? String(patientRow.name || "") : ""}
+            onSelect={(row) => {
+              setPatientRow(row);
+              setPatient(String(row.id));
+            }}
+            onNew={() => {}}
+            showNew={false}
+            maxResults={10}
+            resultPresentation="reception"
+            fieldPresentation="reception"
+            label={t("patient")}
+            placeholder={
+              lang === "ar"
+                ? "ابحث بالاسم أو الهاتف أو رقم الملف"
+                : "Search by name, phone or file number"
+            }
             required
           />
         </div>
@@ -321,16 +334,6 @@ export function VerifyBinding({
           }
         />
       </div>
-      <Field
-        name="evidenceNote"
-        label={
-          lang === "ar"
-            ? "دليل الهوية وصلة القرابة"
-            : "Identity and Relationship Evidence"
-        }
-        type="textarea"
-        required
-      />
       <label className="check wide">
         <input
           aria-label={

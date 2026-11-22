@@ -43,6 +43,7 @@ Record status, operator, Cairo date/time and private evidence for applicable row
 | Protected state | Keys, private TLS material and bootstrap token stay in protected ProgramData state; selected FAT/exFAT data does not store new-install keys | Unverified |
 | Startup | Automatic service, failure restart and availability after reboot before host sign-in; preserve committed disposable records | Unverified |
 | LAN, if selected | Trusted certificate/name on actual clients, assets available without WAN, isolated portal permissions and live updates | Unverified or Not applicable |
+| Local-to-LAN switch, if used | Same-release installer switches a complete local install in place: same data, accounts, origin, clinic CA and recovery phrase; static IP, firewall rule and client package created; a forced failure and an interrupted switch both return to local-only on Resume / open | Unverified or Not applicable |
 | Backup and recovery | Generated phrase privately retained; interrupted setup reloads the same phrase; initial and 15-minute encrypted snapshots; controlled failure preserves prior data; portable restore on replacement computer with held package/passphrase | Unverified |
 | Upgrade/rollback | Trusted staged binary, fresh archive, service readiness and prior-binary rollback; optional guard absent is supported | Unverified |
 | References and documents | Authentic validated reference packs; actual PDF/Word/Excel behavior; physical A5 test and selected template publication | Unverified |

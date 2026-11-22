@@ -17,8 +17,8 @@ import { ActionButton } from "./action-button";
 import { notifyOperationError } from "./operation-errors";
 import {
   diagnosisName,
-  diagnosisOptionLabel,
   diagnosisTree,
+  diagnosisTreeOptionLabel,
 } from "./diagnosis-tree";
 
 export type EncounterKind = "medical_examination" | "diagnosis";
@@ -107,42 +107,41 @@ export function EncounterDocumentation({
         }}
       >
         <State resource={records}>
-            {(current ? mayWrite : mayCreate) &&
-            kind === "medical_examination" &&
-            !Array.isArray(parse(current?.body)?.findings) ? (
-              <ConfiguredExamination
-                actionsTarget={actionsTarget}
-                key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
-                patientId={patientId}
-                visitId={visitId}
-                current={current}
-                draftKey={key}
-                onSaved={setSaved}
-                showRequiredProgress={currentExamination}
-              />
-            ) : (current ? mayWrite : mayCreate) ? (
-              <EncounterEditor
-                actionsTarget={actionsTarget}
-                key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
-                kind={kind}
-                patientId={patientId}
-                visitId={visitId}
-                current={current}
-                draftKey={key}
-                onSaved={setSaved}
-              />
-            ) : current ? (
-              <EncounterRecordBody record={current} />
-            ) : (
-              <p data-empty-state="true" className="empty">
-                {emptyDataText(
-                  ar,
-                  kind === "diagnosis"
-                    ? "clinicalCurrentDiagnosis"
-                    : "clinicalCurrentExamination",
-                )}
-              </p>
-            )}
+          {(current ? mayWrite : mayCreate) &&
+          kind === "medical_examination" &&
+          !Array.isArray(parse(current?.body)?.findings) ? (
+            <ConfiguredExamination
+              actionsTarget={actionsTarget}
+              key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
+              patientId={patientId}
+              visitId={visitId}
+              current={current}
+              draftKey={key}
+              onSaved={setSaved}
+            />
+          ) : (current ? mayWrite : mayCreate) ? (
+            <EncounterEditor
+              actionsTarget={actionsTarget}
+              key={`${current?.id || "new"}:${current?.version || 0}:${editorEpoch}`}
+              kind={kind}
+              patientId={patientId}
+              visitId={visitId}
+              current={current}
+              draftKey={key}
+              onSaved={setSaved}
+            />
+          ) : current ? (
+            <EncounterRecordBody record={current} />
+          ) : (
+            <p data-empty-state="true" className="empty">
+              {emptyDataText(
+                ar,
+                kind === "diagnosis"
+                  ? "clinicalCurrentDiagnosis"
+                  : "clinicalCurrentExamination",
+              )}
+            </p>
+          )}
           <div className="record-action-row" ref={setActionsTarget} />
         </State>
       </FormRecordStateProvider>
@@ -261,8 +260,8 @@ function EncounterEditor({
         reset={false}
         draft={fields}
         disabled={
-          (kind === "diagnosis" &&
-            (catalog.loading || !!catalog.error || !catalog.data))
+          kind === "diagnosis" &&
+          (catalog.loading || !!catalog.error || !catalog.data)
         }
         onDraft={retain}
         onSubmit={async (v) => {
@@ -412,39 +411,34 @@ function EncounterEditor({
                 { value: "final", label: ar ? "نهائى" : "Final" },
               ]}
             />
-            <Field
-              name="diagnosisId"
-              label={ar ? "التشخيص" : "Configured Diagnosis"}
-              defaultValue={fields.diagnosisId}
-              hidePlaceholderOption
-              required
-              options={choiceTree.map((entry) => ({
-                value: entry.item.id,
-                label: diagnosisOptionLabel(
-                  entry,
-                  [
+            <div className="encounter-diagnosis-pick">
+              <Field
+                name="diagnosisId"
+                label={ar ? "التشخيص" : "Configured Diagnosis"}
+                defaultValue={fields.diagnosisId}
+                hidePlaceholderOption
+                required
+                options={choiceTree.map((entry) => ({
+                  value: entry.item.id,
+                  label: diagnosisTreeOptionLabel(
+                    entry,
                     diagnosisName(entry.item, ar),
-                    entry.item.code,
-                    String(entry.item.category || "").trim(),
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                ),
-              }))}
-            />
-            {mayAddDiagnosis && (
-              <div className="encounter-diagnosis-add">
+                  ),
+                }))}
+              />
+              {mayAddDiagnosis && (
                 <button
                   ref={addDiagnosisButton}
                   type="button"
+                  className="encounter-diagnosis-add"
                   disabled={catalog.loading || !!catalog.error}
                   onClick={() => setAddingDiagnosis(true)}
                 >
                   <CirclePlus size={17} aria-hidden="true" />
-                  {ar ? "إضافة تشخيص جديد للدليل" : "Add New Diagnosis"}
+                  {ar ? "إضافة تشخيص" : "Add Diagnosis"}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
             {!choices.length && !catalog.loading && !catalog.error && (
               <p data-empty-state="true" className="wide muted">
                 {emptyDataText(ar, "clinicalDiagnosisCatalogue")}
@@ -569,7 +563,7 @@ function AddDiagnosisDialog({
             </option>
             {parents.map((entry) => (
               <option key={entry.item.id} value={entry.item.id}>
-                {diagnosisOptionLabel(entry, diagnosisName(entry.item, ar))}
+                {diagnosisTreeOptionLabel(entry, diagnosisName(entry.item, ar))}
               </option>
             ))}
           </select>

@@ -304,6 +304,48 @@ func (s *Service) reissueTemporaryPassword(w http.ResponseWriter, r *http.Reques
 func (s *Service) reissueGuardianPassword(w http.ResponseWriter, r *http.Request) {
 	s.reissueCredential(w, r, true)
 }
+
+// setGuardianActive deactivates or reactivates a guardian portal account.
+// Deactivating signs the guardian out everywhere; verified links stay recorded
+// but the account cannot sign in until it is reactivated.
+func (s *Service) setGuardianActive(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Active *bool `json:"active"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if b.Active == nil {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	a := core.ActorFrom(r.Context())
+	id := r.PathValue("id")
+	if id == a.ID {
+		core.Fail(w, r, core.E("forbidden", 403))
+		return
+	}
+	result, err := s.e.Command(r.Context(), a, core.Key(r), "guardian.active", id, map[string]any{"active": *b.Active}, func(tx *sql.Tx) (any, error) {
+		target, _, err := accountTarget(tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if target.Portal != "guardian" {
+			return nil, core.E("forbidden", 403)
+		}
+		if _, err = tx.Exec("UPDATE users SET active=? WHERE id=?", *b.Active, id); err != nil {
+			return nil, err
+		}
+		if !*b.Active {
+			if _, err = tx.Exec("DELETE FROM sessions WHERE user_id=?", id); err != nil {
+				return nil, err
+			}
+		}
+		return map[string]any{"id": id, "active": *b.Active}, nil
+	})
+	core.Handle(w, r, result, err)
+}
 func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guardianOnly bool) {
 	var b struct {
 		Reason string `json:"reason"`

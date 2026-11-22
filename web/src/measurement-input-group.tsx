@@ -24,6 +24,7 @@ export function MeasurementFieldInput({
   requiredIndicator = required,
   label,
   help,
+  warning,
   disabled,
 }: {
   field: Row;
@@ -35,6 +36,8 @@ export function MeasurementFieldInput({
   requiredIndicator?: boolean;
   label?: string;
   help?: string;
+  /** A non-blocking review prompt; saving remains allowed. */
+  warning?: string;
   disabled?: boolean;
 }) {
   const { lang } = useApp();
@@ -125,7 +128,9 @@ export function MeasurementFieldInput({
           step={type === "number" ? "any" : undefined}
           min={
             type === "number"
-              ? ["weight", "height"].includes(field.key)
+              ? ["weight", "height", "headCircumference", "bmi"].includes(
+                  field.key,
+                )
                 ? 0.01
                 : measurementRanges[field.key]?.min
               : undefined
@@ -140,6 +145,11 @@ export function MeasurementFieldInput({
         />
       )}
       {help && <small>{help}</small>}
+      {warning && (
+        <small className="measurement-warning" role="status">
+          {warning}
+        </small>
+      )}
     </label>
   );
 }

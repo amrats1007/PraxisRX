@@ -174,6 +174,26 @@ var installerTexts = map[string]installerText{
 	"modeTitle":                       {"طريقة التشغيل", "Run the clinic"},
 	"localMode":                       {"هذا الجهاز فقط", "This computer only"},
 	"lanMode":                         {"أجهزة شبكة العيادة أيضًا", "Other clinic devices too"},
+	"lanConvertAction":                {"التحويل إلى أجهزة الشبكة", "Switch to Network Mode"},
+	"lanConverting":                   {"جارٍ التحويل…", "Switching…"},
+	"lanConvertReady":                 {"اخترت تشغيل العيادة لأجهزة الشبكة أيضًا. اضغط «التحويل إلى أجهزة الشبكة» لمراجعة التغييرات وتأكيدها. تبقى البيانات والحسابات والنسخ الاحتياطية وعبارة الاسترداد كما هي، ويمكنك العودة إلى «هذا الجهاز فقط» قبل التأكيد.", "You chose to serve other clinic devices too. Select Switch to Network Mode to review and confirm the changes. Data, accounts, backups and the recovery phrase stay as they are, and you can return to This computer only before confirming."},
+	"lanConvertConfirmHeading":        {"تحويل العيادة إلى أجهزة الشبكة", "Switch the Clinic to Network Mode"},
+	"lanConvertConfirmDetails":        {"راجع التغييرات قبل التأكيد", "Review Changes Before Confirming"},
+	"lanConvertConfirmAction":         {"تأكيد التحويل", "Confirm Switch"},
+	"lanConvertCancel":                {"إلغاء", "Cancel"},
+	"lanConvertHostAddress":           {"عنوان المضيف الثابت: %s/%d", "Static Host Address: %s/%d"},
+	"lanConvertGateway":               {"البوابة", "Gateway"},
+	"lanConvertAddress":               {"الرابط", "Address"},
+	"lanConvertChanges":               {"سيضبط المثبّت هذا العنوان الثابت على كارت الشبكة المختار، ويجدد شهادة الاتصال الآمن لتشمل اسم الجهاز وعناوين الشبكة تحت جهة الإصدار نفسها، ويسمح بالاتصال على المنفذ 8443 من شبكة العيادة فقط، ثم ينشئ حزمة تجهيز أجهزة العيادة الأخرى.", "Setup will assign this static address to the selected adapter, renew the secure connection certificate to include this computer’s name and network addresses under the same clinic authority, allow port 8443 from the clinic network only, then create the setup package for other clinic devices."},
+	"lanConvertRetain":                {"تبقى بيانات المرضى والحسابات والإعدادات والمجلدات والمفاتيح والنسخ الاحتياطية وعبارة الاسترداد كما هي.", "Patient records, accounts, settings, folders, keys, backups and the recovery phrase stay unchanged."},
+	"lanConvertDowntime":              {"تتوقف العيادة لحظات أثناء التحويل؛ أتمم العمل الجاري وأغلق نوافذ استخدامها قبل التأكيد. إذا تعذر التحويل يعود النظام إلى «هذا الجهاز فقط» كما كان.", "The clinic pauses briefly during the switch. Finish current work and close clinic windows before confirming. If the switch cannot finish, setup returns to This computer only as before."},
+	"lanConvertCompleteHeading":       {"اكتمل التحويل إلى أجهزة الشبكة", "Switched to Network Mode"},
+	"lanConvertIncompleteError":       {"يتطلب التحويل إلى أجهزة الشبكة تثبيتًا مكتملًا بوضع «هذا الجهاز فقط». استأنف الإعداد أولًا.", "Switching to network mode requires a complete This computer only installation. Resume setup first."},
+	"lanConvertServiceError":          {"خدمة العيادة غير مسجلة على هذا الجهاز. استأنف الإعداد لإعادة تسجيلها، ثم حاول التحويل مجددًا.", "The clinic service is not registered on this computer. Resume setup to register it, then try switching again."},
+	"lanConvertPendingError":          {"لم يكتمل تحويل سابق إلى أجهزة الشبكة. اضغط «استئناف / فتح» لإعادة وضع «هذا الجهاز فقط» أولًا.", "A previous switch to network mode did not finish. Select Resume / open to restore This computer only mode first."},
+	"lanConvertRevertedError":         {"تعذر التحويل إلى أجهزة الشبكة، وأُعيد وضع «هذا الجهاز فقط» كما كان. بيانات العيادة محفوظة دون تغيير.", "The switch to network mode could not finish, and This computer only mode was restored. Clinic data is unchanged."},
+	"lanConvertRevertIncompleteError": {"تعذر التحويل إلى أجهزة الشبكة، وتعذر التراجع عن بعض التغييرات. أعد فتح المثبّت واضغط «استئناف / فتح» لإعادة وضع «هذا الجهاز فقط». بيانات العيادة محفوظة.", "The switch to network mode could not finish, and some changes could not be undone. Reopen setup and select Resume / open to restore This computer only mode. Clinic data is retained."},
+	"lanConvertFinalizeError":         {"اكتمل التحويل إلى أجهزة الشبكة، لكن تعذرت الفحوص النهائية. اضغط «استئناف / فتح» لإكمالها وإنشاء حزمة أجهزة العيادة.", "Network mode is enabled, but the final checks could not finish. Select Resume / open to complete them and create the clinic device package."},
 	"dataTitle":                       {"بيانات العيادة", "Clinic data"},
 	"dataLabel":                       {"مجلد بيانات العيادة", "Clinic data folder"},
 	"backupLabel":                     {"مجلد النسخ الاحتياطية المشفرة", "Encrypted backup folder"},
@@ -319,6 +339,12 @@ var installerProgress = []installerText{
 	{"السماح لأجهزة الشبكة المحلية الخاصة بالاتصال", "Allowing connections from devices on the private clinic network"},
 	{"بدء الخدمة والتحقق من الاتصال الآمن", "Starting the service and checking the secure connection"},
 	{"تجهيز حزمة أجهزة العيادة الأخرى", "Preparing the package for other clinic devices"},
+	{"بدء تحويل العيادة إلى وضع أجهزة الشبكة مع الاحتفاظ بالبيانات", "Starting the switch to network mode while retaining clinic data"},
+	{"إيقاف خدمة العيادة مؤقتًا للتحويل", "Pausing the clinic service for the switch"},
+	{"تجديد شهادة الاتصال الآمن لعناوين شبكة العيادة", "Renewing the secure connection certificate for clinic network addresses"},
+	{"تحديث إعدادات التشغيل لأجهزة شبكة العيادة", "Updating runtime settings for clinic network devices"},
+	{"إعادة وضع «هذا الجهاز فقط» بعد تعذر التحويل", "Restoring This computer only mode after the switch could not finish"},
+	{"إعادة وضع «هذا الجهاز فقط» بعد تحويل لم يكتمل", "Restoring This computer only mode after an unfinished switch"},
 	{"اكتمل التثبيت. احتفظ بحزمة الاسترداد والعبارة السرية في مكانين منفصلين", "Setup completed. Store the recovery package and secret phrase in separate places"},
 }
 
@@ -329,6 +355,9 @@ func localizedStatus(lang, text string) string {
 	if localized, known := localizedKnownRepairDiagnostic(lang, text); known {
 		return localized
 	}
+	if localized, known := localizedLANConversionOutcome(lang, text); known {
+		return localized
+	}
 	// Match only complete known installer diagnostics. Native details containing
 	// these words remain intact; localized forms support later language switches.
 	for _, diagnostic := range []struct{ raw, key string }{
@@ -336,6 +365,9 @@ func localizedStatus(lang, text string) string {
 		{setup.ErrRestoreArchive.Error(), "restoreArchiveError"},
 		{setup.ErrRestoreIdentity.Error(), "restoreIdentityError"},
 		{setup.ErrRestorePending.Error(), "restorePendingError"},
+		{setup.ErrLANConversionIncomplete.Error(), "lanConvertIncompleteError"},
+		{setup.ErrLANConversionService.Error(), "lanConvertServiceError"},
+		{setup.ErrLANConversionPending.Error(), "lanConvertPendingError"},
 		{"a different release is already staged; use the protected backup-and-upgrade workflow", "differentReleaseError"},
 		{"existing installer journal cannot be authenticated as an owned installation", "journalAuthorityError"},
 		{"existing setup uses different folders or network settings; existing clinical data is retained", "existingSetupMismatchError"},
@@ -402,6 +434,39 @@ func localizedStatus(lang, text string) string {
 		}
 	}
 	return text
+}
+
+// A switch outcome joins its fixed heading with the original cause. Translate
+// the heading and each complete known cause line; unknown native evidence
+// keeps its exact text for diagnosis.
+func localizedLANConversionOutcome(lang, text string) (string, bool) {
+	for _, outcome := range []struct {
+		err error
+		key string
+	}{
+		{setup.ErrLANConversionReverted, "lanConvertRevertedError"},
+		{setup.ErrLANConversionRevertIncomplete, "lanConvertRevertIncompleteError"},
+		{setup.ErrLANConversionFinalize, "lanConvertFinalizeError"},
+	} {
+		entry := installerTexts[outcome.key]
+		for _, heading := range []string{outcome.err.Error(), entry.ar, entry.en} {
+			if text == heading {
+				return uiText(lang, outcome.key), true
+			}
+			for _, separator := range []string{"\r\n", "\n"} {
+				cause, found := strings.CutPrefix(text, heading+separator)
+				if !found {
+					continue
+				}
+				lines := strings.Split(strings.ReplaceAll(cause, "\r\n", "\n"), "\n")
+				for i, line := range lines {
+					lines[i] = localizedStatus(lang, line)
+				}
+				return uiText(lang, outcome.key) + "\r\n" + strings.Join(lines, "\r\n"), true
+			}
+		}
+	}
+	return "", false
 }
 
 // Startup may fail before a wizard owns the dialog. Recognize only a complete
@@ -671,7 +736,9 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 	var text string
 	if normalizedUILanguage(lang) == "en" {
 		text = fmt.Sprintf("Setup completed. Open the clinic and enter its actual details.\r\nAddress: %s\r\nRecovery package: %s", result.Origin, result.RecoveryFile)
-		if result.Restored {
+		if result.ConvertedToLAN {
+			text = fmt.Sprintf("The clinic now serves other clinic devices too. Data, accounts and backups were retained.\r\nAddress: %s\r\nRecovery package: %s\r\nThe recovery phrase has not changed.", result.Origin, result.RecoveryFile)
+		} else if result.Restored {
 			text = uiText(lang, "restoreComplete") + "\r\n" + uiText(lang, "restoreLogin") + fmt.Sprintf("\r\nAddress: %s\r\nRecovery package: %s", result.Origin, result.RecoveryFile) + "\r\n" + uiText(lang, "restoreKeepPhrase")
 		} else if result.RecoveryPassphrase != "" {
 			text += "\r\nCopy the recovery phrase from its private field and store it separately from the recovery package."
@@ -690,7 +757,9 @@ func localizedCompletionText(lang string, result setup.Result, lan bool, fingerp
 		}
 	} else {
 		text = fmt.Sprintf("اكتمل التثبيت. افتح العيادة وأدخل بياناتها الفعلية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s", result.Origin, result.RecoveryFile)
-		if result.Restored {
+		if result.ConvertedToLAN {
+			text = fmt.Sprintf("أصبحت العيادة تخدم أجهزة شبكة العيادة أيضًا، مع الاحتفاظ بالبيانات والحسابات والنسخ الاحتياطية.\r\nالعنوان: %s\r\nحزمة الاسترداد: %s\r\nعبارة الاسترداد لم تتغير.", result.Origin, result.RecoveryFile)
+		} else if result.Restored {
 			text = uiText(lang, "restoreComplete") + "\r\n" + uiText(lang, "restoreLogin") + fmt.Sprintf("\r\nالعنوان: %s\r\nحزمة الاسترداد: %s", result.Origin, result.RecoveryFile) + "\r\n" + uiText(lang, "restoreKeepPhrase")
 		} else if result.RecoveryPassphrase != "" {
 			text += "\r\nانسخ عبارة الاسترداد من الحقل الخاص واحفظها بعيدًا عن حزمة الاسترداد."

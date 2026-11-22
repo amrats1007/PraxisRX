@@ -135,7 +135,12 @@ export function growthScore(input: GrowthScoreInput): GrowthScore {
       (input.metric === "bmi" && months < 24))
   )
     return unavailable("domain");
-  const infant = months < 24 || input.metric === "headCircumference";
+  // CDC's program selects infant/child tables on its own age axis
+  // (days / 30.4375). On a second birthday reached in 730 days that axis is
+  // still 23.98, below the child tables' first knot, so a calendar birthday
+  // would leave a one-day gap; the infant tables continue to 36 months.
+  const cdcAxis = days / (365.25 / 12);
+  const infant = cdcAxis < 24 || input.metric === "headCircumference";
   const table = packageData.tables.find(
     (t) =>
       t.reference === input.reference &&
@@ -147,7 +152,7 @@ export function growthScore(input: GrowthScoreInput): GrowthScore {
   if (!table) return unavailable("domain");
   if (input.metric === "height" && input.posture !== table.posture)
     return unavailable("posture");
-  const axis = input.reference === "who" ? days : days / (365.25 / 12);
+  const axis = input.reference === "who" ? days : cdcAxis;
   const lms =
     input.reference === "who"
       ? (table.data[days]?.slice(1, 4) as LMS | undefined)
@@ -162,7 +167,7 @@ export function growthScore(input: GrowthScoreInput): GrowthScore {
     ageDays: days,
     ageAxis: axis,
     lms,
-    legacy: input.reference === "cdc" && months < 24,
+    legacy: input.reference === "cdc" && cdcAxis < 24,
   };
   if (
     input.reference === "cdc" &&

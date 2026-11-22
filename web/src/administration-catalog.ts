@@ -291,6 +291,16 @@ export const administrationApplications: AdministrationApplication[] = [
     KeyRound,
   ),
   app(
+    "clinical-tabs",
+    "clinical",
+    ["عناصر الكشف على المرضى", "Patient Examination Items"],
+    [
+      "إظهار وإخفاء وترتيب وتسمية تابات الكشف وإضافة تابات جديدة",
+      "Show, hide, order and rename examination tabs, and add new ones",
+    ],
+    LayoutPanelTop,
+  ),
+  app(
     "vitals",
     "clinical",
     [
@@ -348,16 +358,6 @@ export const administrationApplications: AdministrationApplication[] = [
     ["الفحص الطبى", "Medical Examination"],
     ["البنود وأنواع الإدخال والاختيارات", "Fields, input types and choices"],
     Stethoscope,
-  ),
-  app(
-    "clinical-tabs",
-    "clinical",
-    ["عناصر الكشف على المرضى", "Patient Examination Items"],
-    [
-      "إظهار وإخفاء وترتيب وتسمية تابات الكشف وإضافة تابات جديدة",
-      "Show, hide, order and rename examination tabs, and add new ones",
-    ],
-    LayoutPanelTop,
   ),
   app(
     "medical-history",

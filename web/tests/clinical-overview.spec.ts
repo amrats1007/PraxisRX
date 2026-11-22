@@ -98,7 +98,11 @@ for (const lang of ["ar", "en"] as const) {
         /\/assets\/(?:settings|account-access)-/.test(url),
       ),
     ).toBe(false);
-    expect(requests.some((url) => /\/api\/v1\/staff\/(?:data-access|application-access)/.test(url))).toBe(false);
+    expect(
+      requests.some((url) =>
+        /\/api\/v1\/staff\/(?:data-access|application-access)/.test(url),
+      ),
+    ).toBe(false);
     expect(f.writes).toHaveLength(0);
   });
 }
@@ -791,9 +795,7 @@ for (const lang of ["ar", "en"] as const)
       await page.waitForLoadState("networkidle");
       await page.reload();
       await expect(viewMeasurements).toBeVisible({ timeout: 15000 });
-      const label = ar
-        ? "وضع قياس الطول: مستلقي"
-        : "Height Posture: Recumbent";
+      const label = ar ? "وضع قياس الطول: مستلقي" : "Height Posture: Recumbent";
       await expect(summary.getByRole("img", { name: label })).toHaveCount(
         posture ? 1 : 0,
       );
@@ -5132,10 +5134,7 @@ for (const lang of ["ar", "en"] as const)
         name: ar ? "فحص الزيارة الحالية" : "Current Visit Examination",
       }),
     ).toHaveCount(0);
-    const progress = panel.locator(".medical-examination-progress");
-    await expect(progress).toContainText(
-      ar ? "تم إدخال 0 من 1" : "0 of 1 filled",
-    );
+    await expect(panel.locator(".medical-examination-progress")).toHaveCount(0);
     const grid = panel.locator(
       ".configured-examination-form .examination-fields-grid",
     );
@@ -5150,16 +5149,20 @@ for (const lang of ["ar", "en"] as const)
           grid.evaluate((element) => {
             const tracks =
               getComputedStyle(element).gridTemplateColumns.split(" ");
-            const longField = element
-              .querySelector("textarea")!
-              .closest(".examination-input")!;
+            // No item — long text, choice group or checkbox — is wider than
+            // one column, i.e. a third of the row on wide screens.
+            const fields = [...element.children];
             return {
               columns: tracks.length,
               oneColumn:
-                Math.abs(
-                  longField.getBoundingClientRect().width -
-                    parseFloat(tracks[0]),
-                ) <= 1,
+                fields.length > 0 &&
+                fields.every(
+                  (field) =>
+                    Math.abs(
+                      field.getBoundingClientRect().width -
+                        parseFloat(tracks[0]),
+                    ) <= 1,
+                ),
             };
           }),
         )
@@ -5205,20 +5208,11 @@ for (const lang of ["ar", "en"] as const)
     await assessment
       .getByRole("radio", { name: ar ? "اختيار أ" : "Choice A" })
       .check();
-    await expect(progress).toContainText(
-      ar ? "تم إدخال 1 من 2" : "1 of 2 filled",
-    );
     await additional.fill("Conditional finding");
-    await expect(progress).toContainText(
-      ar ? "تم إدخال 2 من 2" : "2 of 2 filled",
-    );
     await assessment
       .getByRole("radio", { name: ar ? "اختيار ب" : "Choice B" })
       .check();
     await expect(additional).toHaveCount(0);
-    await expect(progress).toContainText(
-      ar ? "تم إدخال 1 من 1" : "1 of 1 filled",
-    );
     expect(
       await panel
         .getByRole("group", {
@@ -5259,9 +5253,6 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       panel.getByLabel(ar ? "نص طويل" : "Long Text", { exact: true }),
     ).toHaveValue(values.textarea);
-    await expect(progress).toContainText(
-      ar ? "تم إدخال 1 من 1" : "1 of 1 filled",
-    );
     await panel
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -5288,7 +5279,6 @@ for (const lang of ["ar", "en"] as const)
     expect(savedExamination.body.answers).not.toHaveProperty(
       "additional-finding",
     );
-    await expect(progress).toBeHidden();
     await expect(
       panel.getByLabel(ar ? "نص طويل" : "Long Text", { exact: true }),
     ).toBeDisabled();
@@ -5531,14 +5521,23 @@ for (const lang of ["ar", "en"] as const)
     );
     const options = diagnosis.locator("option:not([data-field-placeholder])");
     // Catalog levels: the sub-diagnosis follows its parent, indented.
+    // Options read like the Diagnosis Catalog side tree: "number. · code · name".
+    const treeLabel = (...parts: string[]) =>
+      parts.map((part) => `⁨${part}⁩`).join(" · ");
     await expect(options).toHaveText(
       ar
-        ? ["أمراض تنفسية", "• عدوى تنفسية علوية"]
-        : ["Respiratory diseases", "• Upper respiratory infection"],
+        ? [
+            treeLabel("1.", "أمراض تنفسية"),
+            treeLabel("1.1.", "عدوى تنفسية علوية"),
+          ]
+        : [
+            treeLabel("1.", "Respiratory diseases"),
+            treeLabel("1.1.", "Upper respiratory infection"),
+          ],
     );
     await editor
       .getByRole("button", {
-        name: ar ? "إضافة تشخيص جديد للدليل" : "Add New Diagnosis",
+        name: ar ? "إضافة تشخيص" : "Add Diagnosis",
         exact: true,
       })
       .click();
@@ -5568,11 +5567,15 @@ for (const lang of ["ar", "en"] as const)
     await expect(diagnosis).toHaveValue("added-3");
     await expect(options).toHaveText(
       ar
-        ? ["أمراض تنفسية", "• عدوى تنفسية علوية", "• التهاب البلعوم"]
+        ? [
+            treeLabel("1.", "أمراض تنفسية"),
+            treeLabel("1.1.", "عدوى تنفسية علوية"),
+            treeLabel("1.1.1.", "التهاب البلعوم"),
+          ]
         : [
-            "Respiratory diseases",
-            "• Upper respiratory infection",
-            "• Pharyngitis",
+            treeLabel("1.", "Respiratory diseases"),
+            treeLabel("1.1.", "Upper respiratory infection"),
+            treeLabel("1.1.1.", "Pharyngitis"),
           ],
     );
     await editor
@@ -8213,9 +8216,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
       await expect(
         dialog.getByRole("img", {
-          name: ar
-            ? "وضع قياس الطول: مستلقي"
-            : "Height Posture: Recumbent",
+          name: ar ? "وضع قياس الطول: مستلقي" : "Height Posture: Recumbent",
           exact: true,
         }),
       ).toHaveCount(1);
@@ -11402,9 +11403,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(dialog).toContainText(ar ? "101 سنتيمتر" : "101 cm");
       await expect(
         dialog.getByRole("img", {
-          name: ar
-            ? "وضع قياس الطول: واقف"
-            : "Height Posture: Standing",
+          name: ar ? "وضع قياس الطول: واقف" : "Height Posture: Standing",
           exact: true,
         }),
       ).toBeVisible();

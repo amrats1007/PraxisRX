@@ -209,5 +209,27 @@ test("elapsed days follow Cairo calendar dates and comparisons use actual instan
 test("measurement ages identify months and avoid long decimal precision", () => {
   expect(growthAgeText(18, "en")).toBe("18 months");
   expect(growthAgeText(18.6666667, "en")).toBe("18.7 months");
-  expect(growthAgeText(18.6666667, "ar")).toBe("18.7 شهرًا");
+  expect(growthAgeText(18.6666667, "ar")).toBe("18.7 شهر");
+  expect(growthAgeText(1, "en")).toBe("1 month");
+});
+
+test("measurement ages use Arabic plural forms and years from age two", () => {
+  for (const [age, ar, en] of [
+    [0, "0 شهر", "0 months"],
+    [1, "شهر واحد", "1 month"],
+    [2, "شهران", "2 months"],
+    [5, "5 أشهر", "5 months"],
+    [5.4, "5.4 شهر", "5.4 months"],
+    [11, "11 شهر", "11 months"],
+    [23.94, "23.9 شهر", "23.9 months"],
+    [24, "سنتان", "2 years"],
+    [30.5, "سنتان و6 أشهر", "2 years 6 months"],
+    [37, "3 سنوات وشهر واحد", "3 years 1 month"],
+    [120.3, "10 سنوات", "10 years"],
+    [131.99, "10 سنوات و11 شهر", "10 years 11 months"],
+    [12 * 11 + 2, "11 سنة وشهران", "11 years 2 months"],
+  ] as const) {
+    expect(growthAgeText(age, "ar")).toBe(ar);
+    expect(growthAgeText(age, "en")).toBe(en);
+  }
 });

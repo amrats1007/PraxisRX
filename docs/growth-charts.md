@@ -35,13 +35,16 @@ The packaged calculation rules are:
   circumference retain ordinary LMS. WHO source extreme-value thresholds show
   a measurement-review prompt, not a diagnosis. WHO charts after age two remain
   viewable but scores are unavailable; the UI explains selecting CDC instead.
-- **CDC-LMS-Linear-v1**: select infant/child family by calendar birthday, then
-  use elapsed local calendar days / (365.25/12) for its age-month axis. Exact
-  source knots retain original coefficients; other ages linearly interpolate
-  L/M/S. The original source knots, rather than synthetic chart endpoints or
-  legacy half-month bin lookup, govern clinical numeric output. CDC infant
-  results before two are explicitly labelled legacy comparisons. Age 20 and
-  above is unavailable; head circumference stops before the third birthday.
+- **CDC-LMS-Linear-v1**: the age-month axis is elapsed local calendar days /
+  (365.25/12). As in CDC's program, that axis also selects the family: infant
+  tables below 24.0, child tables from 24.0 (day 731). A second birthday
+  reached in 730 days is therefore scored on the infant table instead of being
+  refused; CDC BMI and standing height begin the next day. Exact source knots
+  retain original coefficients; other ages linearly interpolate L/M/S. The
+  original source knots, rather than synthetic chart endpoints or legacy
+  half-month bin lookup, govern clinical numeric output. CDC infant-table
+  results are explicitly labelled legacy comparisons. Age 20 and above is
+  unavailable; head circumference stops before the third birthday.
   For standard CDC BMI above P95, output **>95** without numeric Z/percentile.
 - Both algorithms use full double precision; rounding is display-only (Z two
   decimals, percentile one). Extreme percentile displays use `<0.1` / `>99.9`
@@ -52,7 +55,11 @@ The packaged calculation rules are:
   substitution, parameter averaging between references, or inversion of custom
   P3/P10/P50/P90/P97 curves is performed. Custom references remain curve-only.
 - BMI output uses the already recorded BMI observation; it does not create BMI
-  from separately recorded height and weight. New BMI pairing/confirmation and
+  from separately recorded height and weight. When the same visit records
+  weight (kg) and length/height (cm), a BMI more than 0.5 kg/m² from
+  weight / height² shows a non-blocking review prompt with the implied value,
+  in intake, in arrival registration and in the Growth tab. Nothing is
+  recalculated or saved automatically. New BMI pairing/confirmation and
   preterm-eligibility workflows, stored computation snapshots, automatic
   WHO/CDC reference selection, and scored print reports are outside this change.
 
@@ -166,7 +173,12 @@ remain editable metadata of the custom copy; its official source is unchanged.
   chart share a selected point; a history selection outside the displayed range
   expands the chart to the full reference. Out-of-reference age or posture
   measurements remain inspectable in the history with an explanation.
+- Ages show decimal months before two years (matching the chart axis) and
+  completed years and months from two years, with Arabic plural forms (شهر
+  واحد، شهران، 5 أشهر، سنتان و6 أشهر). Day counts use the same rules.
 - Display ranges cover the age range, recent 12 months, or full reference.
+  Without a selected visit the chart opens at the latest measurement's age,
+  or at the patient's current age when nothing is recorded.
   Reference lines use distinct line patterns; current, selected and draft points
   have separate visual states.
 - Chart inspection is the default. Explicitly enabling **Edit on chart** permits
@@ -192,6 +204,12 @@ remain editable metadata of the custom copy; its official source is unchanged.
   time and posture. Existing create/edit permissions and intake/clinical closure
   gates remain authoritative; the existing physician correction-reason
   convention records the chart edit in observation history.
+- Values must be greater than zero and at most 300 kg (weight), 250 cm
+  (length/height), 100 cm (head circumference) or 100 kg/m² (BMI), in
+  intake, on the chart and on the server. The server applies these rules to
+  new or changed observations only, so an unchanged value saved under earlier
+  rules (such as a height without posture) does not block correcting another
+  measurement; changing that value requires the current rules.
 - A changed visit version requires cancellation/review before resubmission.
   Failed writes retain the draft. An unconfirmed connection failure requires
   reloading and reviewing the server record rather than blindly resubmitting.

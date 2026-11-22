@@ -416,9 +416,6 @@ export function VaccinationScheduleEncounter({
             aria-label={ar ? "بيانات التطعيم" : "Vaccination Details"}
           >
             <div className="vaccination-registration-heading">
-              <span className="vaccination-registration-icon">
-                <Syringe size={18} aria-hidden="true" />
-              </span>
               <div>
                 <h3>{selected[ar ? "nameAr" : "nameEn"]}</h3>
               </div>

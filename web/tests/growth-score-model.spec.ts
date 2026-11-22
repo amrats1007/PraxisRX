@@ -202,7 +202,7 @@ test("refuse missing/estimated inputs, posture mismatch, custom quantiles and un
   ).toBe("unavailable");
 });
 
-test("CDC uses elapsed days axis, family birthday and high BMI limit", () => {
+test("CDC uses elapsed days axis for family selection and high BMI limit", () => {
   const cdc = growthScore({
     ...input,
     reference: "cdc",
@@ -228,13 +228,62 @@ test("CDC uses elapsed days axis, family birthday and high BMI limit", () => {
   expect(
     growthScore({ ...input, reference: "cdc", metric: "bmi", value: 17 }),
   ).toMatchObject({ status: "unavailable", reason: "domain" });
-  // Second birthday branch is child; no fabricated endpoint when the day axis is below 24.
+  // A second birthday reached in 730 days is 23.98 on CDC's axis: the infant
+  // table (to 36 months) scores it, as CDC's program does, without extrapolating
+  // the child table below its first knot.
+  const infantTable = scoreData.tables.find(
+    (t) =>
+      t.reference === "cdc" &&
+      t.metric === "weight" &&
+      t.sex === "male" &&
+      "family" in t &&
+      t.family === "infant",
+  )!;
+  const birthday = growthScore({
+    ...input,
+    reference: "cdc",
+    dob: "2022-01-01",
+    measuredAt: "2024-01-01T09:00:00Z",
+    value: 12.5,
+  });
+  expect(birthday).toMatchObject({
+    status: "available",
+    ageDays: 730,
+    legacy: true,
+    url: infantTable.url,
+  });
+  if (birthday.status === "available")
+    expect(birthday.lms).toEqual(
+      interpolateLMS(infantTable.data, 730 / (365.25 / 12)),
+    );
   expect(
     growthScore({
       ...input,
       reference: "cdc",
       dob: "2022-01-01",
+      measuredAt: "2024-01-02T09:00:00Z",
+      value: 12.5,
+    }),
+  ).toMatchObject({ status: "available", ageDays: 731, legacy: false });
+  // CDC BMI begins at 24.0 on its own axis, so it still starts the next day.
+  expect(
+    growthScore({
+      ...input,
+      reference: "cdc",
+      metric: "bmi",
+      dob: "2022-01-01",
       measuredAt: "2024-01-01T09:00:00Z",
+      value: 16.5,
     }),
   ).toMatchObject({ status: "unavailable", reason: "domain" });
+  expect(
+    growthScore({
+      ...input,
+      reference: "cdc",
+      metric: "bmi",
+      dob: "2022-01-01",
+      measuredAt: "2024-01-02T09:00:00Z",
+      value: 16.5,
+    }).status,
+  ).toBe("available");
 });

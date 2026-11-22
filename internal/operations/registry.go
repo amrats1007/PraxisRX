@@ -80,7 +80,7 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 				args = append(args, v)
 			}
 		}
-		out, err := pageRows(w, r, s.e.DB, "SELECT b.*,u.name AS guardian_name,p.name AS patient_name FROM bindings b JOIN users u ON u.id=b.guardian_id JOIN patients p ON p.id=b.patient_id WHERE "+where+" ORDER BY b.verified_at DESC,b.id DESC", args...)
+		out, err := pageRows(w, r, s.e.DB, "SELECT b.*,u.name AS guardian_name,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,p.dob AS patient_dob,p.gender AS patient_gender FROM bindings b JOIN users u ON u.id=b.guardian_id JOIN patients p ON p.id=b.patient_id LEFT JOIN patient_numbers n ON n.patient_id=p.id WHERE "+where+" ORDER BY b.verified_at DESC,b.id DESC", args...)
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "POST", "staff/bindings", "guardians.manage", s.createBinding)
@@ -493,7 +493,10 @@ func (s *Service) createBinding(w http.ResponseWriter, r *http.Request) {
 	}
 	s.command(w, r, "binding.verify", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
-		if !req(in.Relationship) || !req(in.EvidenceNote) || !req(in.VisitID) || !in.InPerson {
+		// The evidence note is optional; an attended visit, the relationship and
+		// the in-person confirmation remain required.
+		in.EvidenceNote = strings.TrimSpace(in.EvidenceNote)
+		if !req(in.Relationship) || !req(in.VisitID) || !in.InPerson {
 			return nil, core.E("identity_evidence_required", 400)
 		}
 		if err := existsPatient(ctx, tx, in.PatientID); err != nil {

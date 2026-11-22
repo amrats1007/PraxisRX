@@ -30,7 +30,6 @@ export function ConfiguredExamination({
   disabled = false,
   kind = "medical_examination",
   configuredFields,
-  showRequiredProgress = false,
 }: {
   patientId: string;
   visitId?: string;
@@ -41,7 +40,6 @@ export function ConfiguredExamination({
   disabled?: boolean;
   kind?: string;
   configuredFields?: Row[];
-  showRequiredProgress?: boolean;
 }) {
   const { lang, drafts } = useApp(),
     ar = lang === "ar",
@@ -63,8 +61,6 @@ export function ConfiguredExamination({
   // Linked fields appear only after the answer that opens them. Answers typed
   // into a field that closes again are kept while editing but never saved.
   const shown = visibleExaminationFields(fields, answers);
-  const required = showRequiredProgress ? shown.filter((f) => f.required) : [];
-  const answered = required.filter((f) => hasRequiredAnswer(f, answers[f.id]));
   const update = (id: string, value: any) =>
     setAnswers((previous) => {
       const next = { ...previous, [id]: value };
@@ -126,21 +122,6 @@ export function ConfiguredExamination({
             onSaved(result);
           }}
         >
-          {required.length > 0 && (
-            <div className="wide medical-examination-progress" role="status">
-              <span>{ar ? "البنود المطلوبة" : "Required fields"}</span>
-              <progress
-                aria-hidden="true"
-                value={answered.length}
-                max={required.length}
-              />
-              <span>
-                {ar
-                  ? `تم إدخال ${answered.length} من ${required.length}`
-                  : `${answered.length} of ${required.length} filled`}
-              </span>
-            </div>
-          )}
           <div className="wide examination-fields-grid">
             {shown.map((field) => (
               <ExaminationInput

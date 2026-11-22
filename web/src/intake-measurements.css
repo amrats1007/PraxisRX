@@ -44,3 +44,10 @@
     gap: 10px;
   }
 }
+.field > small.measurement-warning {
+  display: block;
+  margin-top: 5px;
+  color: var(--warning-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}

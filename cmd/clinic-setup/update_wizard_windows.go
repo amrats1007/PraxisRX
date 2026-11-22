@@ -52,11 +52,13 @@ func (w *wizard) refreshUpdateActions() {
 	key := updatePrimaryKey(*w.updateSummary, w.failed)
 	if w.complete {
 		key = "close"
+	} else if w.lanConversion != nil {
+		key = w.primaryActionKey()
 	} else if w.busy {
 		key = "updateProgressHeading"
 	}
 	setText(w.controls[controlInstall], uiText(w.lang, key))
-	enabled := !w.busy && (w.complete || canApplyUpdateSummary(*w.updateSummary) || w.updateSummary.Action == setup.UpdateOpen && w.updateCanOpen)
+	enabled := !w.busy && (w.complete || w.lanConversion != nil || canApplyUpdateSummary(*w.updateSummary) || w.updateSummary.Action == setup.UpdateOpen && w.updateCanOpen)
 	enable(w.controls[controlInstall], enabled)
 	enable(w.controls[controlOpen], w.canOpenClinic())
 	showOpen := uintptr(windows.SW_SHOWNA)

@@ -6,6 +6,7 @@ import {
 } from "./growth-score-model";
 import { growthAgeText } from "./growth-overview-model";
 import { fileDate } from "./patient-file-date";
+import { formatQuantity } from "./i18n";
 
 export function GrowthScoreSummary({
   score,
@@ -70,7 +71,7 @@ export function GrowthScoreSummary({
               : ""}
             {" · "}
             {ar ? "العمر وقت القياس" : "Age at Measurement"}:{" "}
-            <bdi>{score.ageDays}</bdi> {ar ? "يومًا" : "days"}
+            <bdi>{formatQuantity(score.ageDays, "day", lang)}</bdi>
           </p>
           {score.status === "above95" && (
             <p>
@@ -91,12 +92,13 @@ export function GrowthScoreSummary({
             <p>
               <bdi>{score.algorithm}</bdi> · {ar ? "محور العمر" : "Age Axis"}:{" "}
               <bdi>{score.ageAxis.toFixed(6)}</bdi>{" "}
+              {/* A decimal count takes the singular noun in Arabic. */}
               {score.algorithm.startsWith("WHO")
                 ? ar
-                  ? "يومًا"
+                  ? "يوم"
                   : "days"
                 : ar
-                  ? "شهرًا"
+                  ? "شهر"
                   : "months"}
             </p>
             <p className="growth-score-lms" dir={ar ? "rtl" : "ltr"}>

@@ -1,4 +1,5 @@
 import { parse, type Row } from "./api";
+import { formatQuantity } from "./i18n";
 import {
   growthPoints,
   type GrowthMetric,
@@ -92,9 +93,18 @@ function cairoCalendarDay(measuredAt: string) {
   return Date.UTC(part("year"), part("month") - 1, part("day"));
 }
 
+// Under two years the decimal month matches the chart's month axis; from two
+// years completed years and months read as clinicians state age. Arabic
+// counts use the shared plural rules (شهر واحد، شهران، 5 أشهر، 1.5 شهر).
 export function growthAgeText(age: number, lang: "ar" | "en") {
-  const months = new Intl.NumberFormat("en", {
-    maximumFractionDigits: 1,
-  }).format(age);
-  return `${months} ${lang === "ar" ? "شهرًا" : "months"}`;
+  if (age < 24) return formatQuantity(Math.round(age * 10) / 10, "month", lang);
+  // Exact monthly birthdays are whole numbers; the epsilon only absorbs float noise.
+  const completed = Math.floor(age + 1e-9);
+  const months = completed % 12;
+  return [
+    formatQuantity(Math.floor(completed / 12), "year", lang),
+    months ? formatQuantity(months, "month", lang) : "",
+  ]
+    .filter(Boolean)
+    .join(lang === "ar" ? " و" : " ");
 }

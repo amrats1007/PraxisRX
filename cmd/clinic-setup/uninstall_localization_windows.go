@@ -12,6 +12,9 @@ func localizedUninstallFailure(language string, err error) string {
 	if errors.Is(err, setup.ErrUninstallHostRequired) {
 		return uiText(language, "uninstallHostRequired")
 	}
+	if errors.Is(err, setup.ErrLANConversionPending) {
+		return uiText(language, "lanConvertPendingError")
+	}
 	return localizedUninstallInventoryFailure(language, err)
 }
 

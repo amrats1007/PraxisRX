@@ -149,7 +149,7 @@ func validUpdateRestoreStage(p Plan, path string) bool {
 // equal the identity captured in an authenticated terminal receipt.
 func updateOwnedHistoryEntry(p Plan, e platform.UninstallEntry, receipts []*updateManifest) bool {
 	for _, m := range receipts {
-		if !sameUninstallPlan(p, m.Plan) || m.Phase != "released" || m.CommitDurable == m.RollbackCommitted {
+		if !sameUpdateHistoryPlan(p, m.Plan) || m.Phase != "released" || m.CommitDurable == m.RollbackCommitted {
 			continue
 		}
 		if old, ok := m.Objects[e.Path]; ok && old == e {

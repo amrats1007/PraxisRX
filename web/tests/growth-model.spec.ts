@@ -5,6 +5,7 @@ import {
   growthTables,
   percentileValue,
   measurementUpdate,
+  validGrowthValue,
 } from "../src/growth-model";
 
 test("growth ages use the measurement date and exact calendar month boundaries", () => {
@@ -106,4 +107,21 @@ test("a historical observation in a different unit is never silently relabelled"
       21,
     ),
   ).toThrow("incompatible_measurement_unit");
+});
+
+test("chart saves use the intake and server limits for every growth metric", () => {
+  const visit = { version: 1, arrivedAt: "2025-01-01T08:00:00Z" };
+  for (const [metric, max] of [
+    ["weight", 300],
+    ["height", 250],
+    ["headCircumference", 100],
+    ["bmi", 100],
+  ] as const) {
+    expect(validGrowthValue(metric, max)).toBe(true);
+    expect(validGrowthValue(metric, max + 0.01)).toBe(false);
+    expect(validGrowthValue(metric, 0)).toBe(false);
+    expect(() =>
+      measurementUpdate(visit, metric, max * 10, "standing"),
+    ).toThrow("invalid_measurement");
+  }
 });

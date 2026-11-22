@@ -59,6 +59,14 @@ func RestoreNativeWithClientPackage(ctx context.Context, p Plan, payload []byte,
 }
 
 func installNative(ctx context.Context, p Plan, payload []byte, secret string, input *RestoreRequest, progress func(string), build func(context.Context, Plan, []byte) ([]byte, error)) (Result, error) {
+	return withSetupMutex(ctx, p, func() (Result, error) {
+		return install(ctx, p, payload, secret, input, NativeEffects{ClientPackageBuilder: build}, progress)
+	})
+}
+
+// withSetupMutex holds the machine-wide setup mutex for one complete
+// transaction and refuses to start while an update is pending.
+func withSetupMutex(ctx context.Context, p Plan, run func() (Result, error)) (Result, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	name, _ := windows.UTF16PtrFromString(`Global\PraxisRXSetup`)
@@ -78,7 +86,7 @@ func installNative(ctx context.Context, p Plan, payload []byte, secret string, i
 	if err := RequireNoPendingUpdate(ctx, p); err != nil {
 		return Result{}, err
 	}
-	return install(ctx, p, payload, secret, input, NativeEffects{ClientPackageBuilder: build}, progress)
+	return run()
 }
 
 func NativeLocations() (Locations, error) {

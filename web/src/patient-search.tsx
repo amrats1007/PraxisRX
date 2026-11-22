@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import "./patient-search.css";
+import { RequiredMark } from "./required-mark";
 import {
   PatientNationalIdBadge,
   patientNationalId,
@@ -283,6 +284,7 @@ export function PatientSearch({
   showNew = true,
   newLabel,
   newAfterSearch = false,
+  required = false,
 }: {
   value: string;
   onSelect: (patient: Row) => void;
@@ -295,6 +297,8 @@ export function PatientSearch({
   showNew?: boolean;
   newLabel?: string;
   newAfterSearch?: boolean;
+  /** Marks the field required (asterisk and aria-required). */
+  required?: boolean;
 }) {
   const { lang, actor, receptionAccessPending } = useApp(),
     ar = lang === "ar",
@@ -361,9 +365,11 @@ export function PatientSearch({
     >
       <label>
         {label || (ar ? "البحث عن المريض" : "Search Patient")}
+        <RequiredMark required={required} />
         <input
           role="combobox"
           type="search"
+          aria-required={required || undefined}
           autoComplete="off"
           placeholder={
             placeholder?.trim()

@@ -9,8 +9,43 @@ export const measurementRanges: Record<
 > = {
   weight: { min: 0, max: 300, unit: "kg" },
   height: { min: 0, max: 250, unit: "cm" },
+  headCircumference: { min: 0, max: 100, unit: "cm" },
+  bmi: { min: 0, max: 100, unit: "kg/m²" },
   temperature: { min: 25, max: 45, unit: "°C" },
 };
+
+// BMI is captured as its own observation, never derived. When the same visit
+// records weight (kg) and length/height (cm), a BMI further than this from
+// weight / height² is flagged for review; nothing is recalculated or saved.
+// Rounding weight to 0.1 kg and height to 0.5 cm moves BMI by about 0.2.
+export const BMI_REVIEW_TOLERANCE = 0.5;
+
+const positiveNumber = (raw: unknown) => {
+  if (raw === "" || raw === null || raw === undefined) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+/** The BMI implied by weight and height when the recorded BMI disagrees. */
+export function bmiMismatch(
+  weight: unknown,
+  height: unknown,
+  bmi: unknown,
+): number | null {
+  const kg = positiveNumber(weight),
+    cm = positiveNumber(height),
+    recorded = positiveNumber(bmi);
+  if (kg === null || cm === null || recorded === null) return null;
+  const expected = kg / (cm / 100) ** 2;
+  return Math.abs(recorded - expected) > BMI_REVIEW_TOLERANCE ? expected : null;
+}
+
+export function bmiMismatchText(expected: number, lang: string) {
+  const value = `${expected.toFixed(1)} ${measurementUnitLabel("kg/m²", lang)}`;
+  return lang === "ar"
+    ? `مؤشر كتلة الجسم لا يطابق الوزن والطول المسجلين في الزيارة نفسها (المحسوب منهما ${value})؛ راجع القيم.`
+    : `BMI does not match the weight and height recorded in the same visit (they give ${value}); review the values.`;
+}
 
 export function measurementLabel(field: Row, lang: string) {
   return field[lang === "ar" ? "nameAr" : "nameEn"] || field.key;

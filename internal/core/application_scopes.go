@@ -211,7 +211,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("policies")
 	case "user.create":
 		account(text("portal"), text("workspaceRole"))
-	case "user.access", "credential.reissue":
+	case "user.access", "credential.reissue", "guardian.active":
 		if tx == nil {
 			add("team", "administrators", "guardians")
 			break

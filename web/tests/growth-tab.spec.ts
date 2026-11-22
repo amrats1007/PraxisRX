@@ -508,7 +508,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(weight.locator(".growth-overview-comparison")).toContainText(
         lang === "ar"
           ? "التغير عن القياس السابق +2 كيلوجرام"
-          : "Change since previous +2 kg",
+          : "Change Since Previous +2 kg",
       );
       await expect(
         overview.locator('[data-growth-metric="height"] .growth-overview-unit'),
@@ -1414,7 +1414,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(marker).toHaveCount(1);
       await expect(panel.locator(".growth-reference-transition")).toBeVisible();
       await expect(note).toContainText(
-        lang === "ar" ? "24 شهرًا" : "24 months",
+        lang === "ar" ? "24 شهرًا" : /24 months/i,
       );
       await expect(note).toContainText(
         lang === "ar" ? "مستلقيًا" : "recumbent",
@@ -1571,7 +1571,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(marker).toHaveCount(1);
       await expect(note).toContainText("CDC");
       await expect(note).toContainText(
-        lang === "ar" ? "24 شهرًا" : "24 months",
+        lang === "ar" ? "24 شهرًا" : /24 months/i,
       );
       await expect(note).not.toContainText("WHO");
       if (metric === "height") {
@@ -1666,3 +1666,47 @@ test("CDC annotations respect custom references, infant BMI limits and recent vi
   await expect(note).toHaveCount(0);
   expect(f.saved).toHaveLength(0);
 });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} BMI review prompt and ages follow recorded measurements without saving`, async ({
+    page,
+  }) => {
+    const f = await growthFixture(page, lang);
+    const panel = page.locator(".growth-panel");
+    const warning = panel.locator(".growth-bmi-warning");
+    const heading = panel.locator(".growth-score-heading");
+    // 12 kg and 83 cm give 17.42 kg/m², matching the recorded 17.4.
+    await panel.locator('[name="growthMetric"]').selectOption("bmi");
+    await expect(panel.locator('[name="growthValue"]')).toHaveValue("17.4");
+    await expect(warning).toHaveCount(0);
+    await expect(heading).toContainText(lang === "ar" ? "18 شهر" : "18 months");
+    await panel.locator('[name="growthValue"]').fill("19.6");
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText(
+      lang === "ar" ? "17.4 كيلوجرام/متر مربع" : "17.4 kg/m²",
+    );
+    await panel
+      .getByRole("button", { name: lang === "ar" ? "إلغاء" : "Cancel" })
+      .click();
+    await expect(warning).toHaveCount(0);
+    // From age two, ages read as completed years and months.
+    const measuredAt = "2027-04-01T08:55:00Z";
+    f.update({
+      version: 5,
+      observations: {
+        weight: { value: 15, unit: "kg", measuredAt },
+        height: { value: 98, unit: "cm", posture: "standing", measuredAt },
+        bmi: { value: 17.4, unit: "kg/m²", measuredAt },
+      },
+    });
+    await panel.locator('[name="growthReference"]').selectOption("cdc");
+    await expect(heading).toContainText(
+      lang === "ar" ? "3 سنوات و3 أشهر" : "3 years 3 months",
+    );
+    // 15 kg and 98 cm give 15.6 kg/m², so the recorded 17.4 is flagged.
+    await expect(warning).toContainText(
+      lang === "ar" ? "15.6 كيلوجرام/متر مربع" : "15.6 kg/m²",
+    );
+    expect(f.saved).toHaveLength(0);
+  });
+}

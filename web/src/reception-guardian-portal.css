@@ -38,9 +38,11 @@
 .reception-guardian-portal .callout {
   overflow-wrap: anywhere;
 }
+/* A guardian list a little wider than Accounts & Permissions, so the search
+   box keeps room beside "Create Account". */
 .portal-workspace-grid {
   display: grid;
-  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(400px, 500px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -58,20 +60,63 @@
 .portal-guardian-directory > button {
   justify-self: start;
 }
+/* Search box and "Create Account" share one row. */
+.portal-guardian-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+.portal-guardian-search-row > .field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+.portal-guardian-search-row > .field > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.portal-guardian-search-row > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  min-height: var(--control-height);
+  white-space: nowrap;
+}
 .portal-directory-results {
   max-height: min(62vh, 680px);
   overflow-y: auto;
   padding-inline-end: 4px;
   scrollbar-gutter: stable;
 }
+/* Each result is one button: clicking anywhere on the card selects it. */
 .portal-guardian-result {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
+  width: 100%;
+  min-height: 0;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
   min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.portal-guardian-result:not(:disabled):hover {
+  border-color: var(--primary);
+}
+.portal-guardian-result:disabled {
+  cursor: default;
 }
 .portal-guardian-result[data-selected="true"] {
   background: var(--teal-soft);
@@ -81,21 +126,84 @@
   color: var(--primary);
   flex-shrink: 0;
 }
-.portal-guardian-result > div {
+.portal-guardian-result > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.portal-guardian-result strong,
-.portal-guardian-result small {
+.portal-guardian-result strong {
   display: block;
 }
-.portal-guardian-result small {
-  color: var(--muted);
+/* The account state stays on the first badge row, at the far end; when the
+   card is narrow only the phone and ID badges wrap. */
+.portal-guardian-badges {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1, 4px) var(--space-2, 8px);
+  margin-block-start: var(--space-2, 8px);
+  font-weight: 400;
 }
-.portal-guardian-result button {
+.portal-guardian-badges > .admin-status {
+  flex: none;
+}
+.portal-guardian-contact {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px) var(--space-2, 8px);
+  min-width: 0;
+}
+.portal-guardian-contact .admin-status svg {
   flex-shrink: 0;
-  padding-inline: 10px;
+  color: var(--primary);
+}
+.portal-guardian-badges .admin-status {
+  padding-block: 2px;
+}
+.portal-guardian-badges > .admin-status {
+  white-space: nowrap;
+}
+/* Long phone or ID values wrap inside their badge instead of widening the
+   card. */
+.portal-guardian-contact .admin-status {
+  min-width: 0;
+}
+.portal-guardian-contact .admin-status bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Until a guardian is chosen, the display area is one card whose centered
+   prompt fills the height of the list beside it. */
+@media (min-width: 901px) {
+  .portal-workspace-grid:has(.portal-guardian-placeholder) {
+    align-items: stretch;
+  }
+  .portal-workspace-grid:has(.portal-guardian-placeholder)
+    > .portal-actions-stack,
+  .portal-actions-stack
+    > [data-portal-section="bindings"]:not([hidden]):has(
+      > .portal-guardian-placeholder
+    ) {
+    display: flex;
+    flex-direction: column;
+  }
+  .portal-actions-stack
+    > [data-portal-section="bindings"]:has(> .portal-guardian-placeholder) {
+    flex: 1 0 auto;
+  }
+}
+.portal-guardian-placeholder {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  margin: 0;
+}
+.portal-guardian-placeholder > .admin-selection-prompt {
+  flex: 1 0 auto;
+  min-block-size: 160px;
+  padding: var(--space-4) var(--space-6);
 }
 .portal-account-summary {
   display: grid;
@@ -112,32 +220,10 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.portal-account-heading > span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--primary);
-}
 .portal-account-summary h2 {
   margin: 0;
+  min-width: 0;
   font-size: var(--font-size-section);
-}
-.portal-account-summary dl {
-  display: flex;
-  gap: 8px 18px;
-  flex-wrap: wrap;
-  margin: 0;
-}
-.portal-account-summary dl > div {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.portal-account-summary dd {
-  margin: 0;
-}
-.portal-account-summary dt {
-  color: var(--muted);
 }
 .portal-account-summary details {
   border-top: 1px solid var(--border);
@@ -178,5 +264,46 @@
   }
   .reception-guardian-portal-tabs button {
     flex-basis: 40%;
+  }
+}
+/* Linked patients: one card per patient, details as badges like the patient
+   search results, with the relationship at the far end. */
+.portal-linked-patients {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin-block-start: var(--space-2, 8px);
+}
+.portal-linked-patients:empty {
+  display: none;
+}
+.portal-linked-patient {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+.portal-linked-patient > .patient-search-result {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.portal-linked-patient > .admin-status {
+  flex: none;
+}
+.portal-activation-confirm {
+  display: grid;
+  gap: var(--space-3, 12px);
+}
+.portal-activation-confirm > p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  /* On phones the state badge may drop under the phone and ID badges. */
+  .portal-guardian-badges {
+    flex-wrap: wrap;
   }
 }

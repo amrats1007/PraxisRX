@@ -47,7 +47,11 @@ import {
   MeasurementFieldInput,
   MeasurementInputGroup,
 } from "./measurement-input-group";
-import { registrationMeasurements } from "./intake-measurements";
+import {
+  bmiMismatch,
+  bmiMismatchText,
+  registrationMeasurements,
+} from "./intake-measurements";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { ReceptionBookingEditFields } from "./reception-booking-edit";
 import { RegistrationBookingConflict } from "./registration-booking-conflict";
@@ -621,6 +625,15 @@ function RegularRegistrationDialog({
     setRevision((r) => r + 1);
   };
   const intakeFields = draft.sections.intakeManual || {};
+  const registrationBmi = bmiMismatch(
+    intakeFields.weight,
+    intakeFields.height,
+    intakeFields.bmi,
+  );
+  const registrationBmiWarning =
+    registrationBmi === null
+      ? undefined
+      : bmiMismatchText(registrationBmi, lang);
   const intakeEdited = (patch: Row) => {
     if (!applicationWritable("intake")) return;
     if (!intakeCreate) return;
@@ -1296,6 +1309,8 @@ function RegularRegistrationDialog({
         "invalid_observations",
         "invalid_weight",
         "invalid_height",
+        "invalid_head_circumference",
+        "invalid_bmi",
         "invalid_temperature",
         "invalid_measurement_time",
       ].includes(failure.code)
@@ -2656,6 +2671,11 @@ function RegularRegistrationDialog({
                             intakeEdited({
                               [measurement.key]: value,
                             })
+                          }
+                          warning={
+                            measurement.key === "bmi"
+                              ? registrationBmiWarning
+                              : undefined
                           }
                           help={
                             requiredMeasurements.has(measurement.key)

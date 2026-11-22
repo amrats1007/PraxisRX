@@ -2166,6 +2166,7 @@ for (const lang of ["ar", "en"] as const)
             reviewed: false,
             source: "retained",
             "custom-notes": "First line\n<script>retained text</script>",
+            notes: "Saved record notes\nSecond record note",
           },
         },
       },
@@ -2265,6 +2266,64 @@ for (const lang of ["ar", "en"] as const)
       dialog.locator('[data-field-id="custom-notes"] dd'),
     ).toHaveText("First line\n<script>retained text</script>");
     await expect(dialog.locator("script,img")).toHaveCount(0);
+    // Notes are the last administration field: a label over a boxed value.
+    const administration = dialog.getByRole("region", {
+      name: ar ? "بيانات الإعطاء" : "Administration Details",
+      exact: true,
+    });
+    await expect(administration.locator("dl > div").last()).toHaveAttribute(
+      "data-field-id",
+      "notes",
+    );
+    await expect(
+      administration.locator('[data-field-id="notes"] dd'),
+    ).toHaveText("Saved record notes\nSecond record note");
+    // Like the Register Vaccination notes box: its own full-width row under
+    // the other fields, at least as tall as that three-row textarea.
+    const notesLayout = await administration
+      .locator(".clinical-summary-vaccination-details > dl")
+      .evaluate((grid) => {
+        const notes = grid.querySelector('[data-field-id="notes"]')!;
+        const others = [...grid.children].filter((field) => field !== notes);
+        const box = notes.getBoundingClientRect();
+        return {
+          fullWidth:
+            Math.abs(box.width - grid.getBoundingClientRect().width) <= 1,
+          below: others.every(
+            (field) => field.getBoundingClientRect().bottom <= box.top,
+          ),
+          valueHeight: notes.querySelector("dd")!.getBoundingClientRect()
+            .height,
+        };
+      });
+    expect(notesLayout).toMatchObject({ fullWidth: true, below: true });
+    expect(notesLayout.valueHeight).toBeGreaterThanOrEqual(106);
+    // The vaccine name and its location share one row, with no vaccine icon.
+    const recordSummary = dialog.locator(".vaccination-record-summary");
+    await expect(recordSummary.locator(".vaccination-record-icon")).toHaveCount(
+      0,
+    );
+    await expect(
+      recordSummary.locator(".vaccination-record-location"),
+    ).toHaveText(ar ? "داخل العيادة" : "Inside Clinic");
+    const nameBox = (await recordSummary.locator("h3").boundingBox())!;
+    const locationBox = (await recordSummary
+      .locator(".vaccination-record-location")
+      .boundingBox())!;
+    expect(
+      Math.abs(
+        nameBox.y +
+          nameBox.height / 2 -
+          (locationBox.y + locationBox.height / 2),
+      ),
+    ).toBeLessThanOrEqual(4);
+    await dialog.screenshot({
+      path: test.info().outputPath(`recorded-summary-${lang}.png`),
+    });
+    await administration.scrollIntoViewIfNeeded();
+    await administration.screenshot({
+      path: test.info().outputPath(`recorded-administration-${lang}.png`),
+    });
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await page

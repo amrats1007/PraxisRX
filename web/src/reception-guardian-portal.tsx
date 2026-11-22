@@ -1,11 +1,12 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import type { Row } from "./api";
+import { api, type Row } from "./api";
 import {
   UsersRound,
   ClipboardList,
   CalendarDays,
   UserPlus,
-  Check,
+  IdCard,
+  Phone,
 } from "lucide-react";
 import { hasOperation, resourceAccess } from "./permissions";
 import { Card, Empty, State, useApp, useResource } from "./ui";
@@ -17,13 +18,20 @@ import {
   VerifyBinding,
 } from "./operations";
 import "./reception-guardian-portal.css";
+import { ActionButton } from "./action-button";
+import { PatientSearchResult } from "./patient-search";
 import { ApplicationBoundary } from "./application-access";
 import { receptionCapabilities } from "./reception-model";
 import { ReceptionBookingRequests } from "./reception-booking-requests";
 import { ReceptionPagination } from "./reception-pagination";
+import {
+  AdministrationSelectionPrompt,
+  AdministrationStatus,
+} from "./administration-design";
 
 export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
-  const { actor, lang, receptionAccessPending, accessRevision } = useApp();
+  const { actor, lang, receptionAccessPending, accessRevision, notify } =
+    useApp();
   const ar = lang === "ar";
   const canAccounts = resourceAccess(actor, "guardians.manage");
   const booking = receptionCapabilities(actor);
@@ -31,6 +39,15 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   const allowed = canAccounts || canBookings;
   const canCreate = hasOperation(actor, "guardians.create");
   const canRecover = hasOperation(actor, "guardians.manage");
+  // Like staff accounts: deactivating needs delete authority, restoring
+  // sign-in needs edit authority.
+  const canDeactivate = hasOperation(actor, "guardians.delete");
+  const canReactivate = hasOperation(actor, "guardians.manage");
+  const [activation, setActivation] = useState<
+    "deactivate" | "activate" | null
+  >(null);
+  const [activationBusy, setActivationBusy] = useState(false);
+  const [activationError, setActivationError] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState("bindings");
@@ -82,6 +99,43 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   useEffect(() => {
     resultsRef.current?.scrollTo({ top: 0 });
   }, [guardians.page, query]);
+  const selectedInactive =
+    !!selected && (selected.active === false || selected.active === 0);
+  const changeActivation = async () => {
+    if (!selected || !activation) return;
+    const active = activation === "activate";
+    setActivationBusy(true);
+    setActivationError("");
+    try {
+      await api(
+        `/staff/guardians/${encodeURIComponent(selected.id)}/active`,
+        "POST",
+        { active },
+      );
+      setSelection({
+        row: { ...selected, active },
+        revision: accessRevision,
+        actorId: actor?.id,
+      });
+      setActivation(null);
+      guardians.reload();
+      notify(
+        active
+          ? ar
+            ? "تم تفعيل حساب ولي الأمر"
+            : "Guardian account activated"
+          : ar
+            ? "تم إيقاف حساب ولي الأمر وتسجيل خروجه من كل الأجهزة"
+            : "Guardian account deactivated and signed out everywhere",
+      );
+    } catch (error) {
+      setActivationError(
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      setActivationBusy(false);
+    }
+  };
   if (!allowed) return null;
   const rows = guardians.data || [];
   const tabs = [
@@ -107,32 +161,35 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
     : tabs[0].id;
   const renderGuardianSearch = () => (
     <Card className="portal-guardian-directory">
-      <label className="field">
-        <span>{ar ? "البحث عن ولي أمر" : "Search Guardians"}</span>
-        <input
-          type="search"
-          value={search}
-          aria-label={ar ? "البحث عن ولي أمر" : "Search Guardians"}
-          placeholder={
-            ar ? "الاسم أو الهاتف أو اسم المستخدم" : "Name, phone or username"
-          }
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </label>
+      {/* Search and "Create Account" share one row, the button aligned
+          with the search box rather than its label. */}
+      <div className="portal-guardian-search-row">
+        <label className="field">
+          <input
+            type="search"
+            value={search}
+            aria-label={ar ? "البحث عن ولي أمر" : "Search Guardians"}
+            placeholder={
+              ar ? "الاسم أو الهاتف أو اسم المستخدم" : "Name, phone or username"
+            }
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        {canCreate && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={createOpen}
+            onClick={() => setCreateOpen(true)}
+          >
+            <UserPlus size={16} aria-hidden="true" />
+            {ar ? "إنشاء حساب" : "Create Account"}
+          </button>
+        )}
+      </div>
       {search && (
         <button type="button" onClick={() => setSearch("")}>
           {ar ? "مسح البحث" : "Clear Search"}
-        </button>
-      )}
-      {canCreate && (
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={createOpen}
-          onClick={() => setCreateOpen(true)}
-        >
-          <UserPlus size={16} aria-hidden="true" />
-          {ar ? "إنشاء حساب جديد" : "Create a New Account"}
         </button>
       )}
       <State
@@ -152,21 +209,15 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           aria-live="polite"
           aria-busy={search.trim() !== query || guardians.fetching}
         >
-          {rows.map((g) => (
-            <article
-              key={g.id}
-              className="portal-guardian-result"
-              data-selected={selected?.id === g.id}
-            >
-              <UsersRound size={21} aria-hidden="true" />
-              <div>
-                <strong dir="auto">{g.name}</strong>
-                <small>
-                  <bdi dir="ltr">{g.phone}</bdi> · <bdi>{g.username}</bdi>
-                </small>
-              </div>
+          {rows.map((g) => {
+            // The whole card selects the guardian; there is no separate
+            // "Select" button.
+            return (
               <button
+                key={g.id}
                 type="button"
+                className="portal-guardian-result"
+                data-selected={selected?.id === g.id}
                 aria-label={`${ar ? "اختيار" : "Select"} ${g.name}`}
                 aria-pressed={selected?.id === g.id}
                 disabled={
@@ -176,16 +227,14 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                 }
                 onClick={() => choose(g)}
               >
-                {selected?.id === g.id
-                  ? ar
-                    ? "محدد"
-                    : "Selected"
-                  : ar
-                    ? "اختيار"
-                    : "Select"}
+                <UsersRound size={21} aria-hidden="true" />
+                <span>
+                  <strong dir="auto">{g.name}</strong>
+                  <GuardianBadges guardian={g} ar={ar} />
+                </span>
               </button>
-            </article>
-          ))}
+            );
+          })}
         </div>
       </State>
       {!guardians.error && !!rows.length && (
@@ -287,65 +336,49 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
               aria-label={ar ? "الحساب المختار" : "Selected Account"}
             >
               <div className="portal-account-heading">
-                <span>
-                  <Check size={16} aria-hidden="true" />
-                  {ar
-                    ? "الحساب المختار لهذا الإجراء"
-                    : "Selected account for this action"}
-                </span>
-                <button type="button" onClick={() => setSelection(null)}>
-                  {ar ? "تغيير الاختيار" : "Change Selection"}
-                </button>
+                <h2 dir="auto">{selected.name}</h2>
+                {selectedInactive
+                  ? canReactivate && (
+                      <ActionButton
+                        action="unlock"
+                        type="button"
+                        busy={activationBusy}
+                        disabled={activationBusy || receptionAccessPending}
+                        onClick={() => setActivation("activate")}
+                      >
+                        {ar ? "تفعيل الحساب" : "Activate Account"}
+                      </ActionButton>
+                    )
+                  : canDeactivate && (
+                      <ActionButton
+                        action="deactivate"
+                        type="button"
+                        busy={activationBusy}
+                        disabled={activationBusy || receptionAccessPending}
+                        onClick={() => setActivation("deactivate")}
+                      >
+                        {ar ? "إيقاف الحساب" : "Deactivate Account"}
+                      </ActionButton>
+                    )}
               </div>
-              <h2 dir="auto">{selected.name}</h2>
-              <dl>
-                {[
-                  [ar ? "الهاتف" : "Phone", selected.phone],
-                  [ar ? "اسم المستخدم" : "Username", selected.username],
-                  [ar ? "الهوية" : "Identity", selected.identity],
-                ].map(
-                  ([label, value]) =>
-                    value && (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>
-                          <bdi>{value}</bdi>
-                        </dd>
-                      </div>
-                    ),
-                )}
-              </dl>
-              {selected.active !== undefined && (
-                <p className="muted">
-                  {selected.active
-                    ? ar
-                      ? "حساب نشط"
-                      : "Active Account"
-                    : ar
-                      ? "الحساب معطّل؛ الربط غير متاح."
-                      : "Inactive account; linking is unavailable."}
-                </p>
-              )}
+              <GuardianBadges guardian={selected} ar={ar} />
               <details
                 open={showLinks}
                 onToggle={(e) => setShowLinks(e.currentTarget.open)}
               >
-                <summary>
-                  {ar ? "الأطفال المرتبطون" : "Linked Children"}
-                </summary>
+                <summary>{ar ? "المرضى" : "Patients"}</summary>
                 {showLinks && (
                   <State
                     resource={links}
                     moreLabel={ar ? "تحميل روابط إضافية" : "More Links"}
                   >
-                    {(links.data || [])
-                      .filter((row) => !row.revokedAt)
-                      .map((row) => (
-                        <p key={row.id}>
-                          <strong dir="auto">{row.patientName}</strong> ·{" "}
-                          {row.relationship}
-                        </p>
-                      ))}
+                    <div className="portal-linked-patients">
+                      {(links.data || [])
+                        .filter((row) => !row.revokedAt)
+                        .map((row) => (
+                          <LinkedPatientCard key={row.id} link={row} ar={ar} />
+                        ))}
+                    </div>
                     {!links.data?.some((row) => !row.revokedAt) && (
                       <p className="muted">
                         {ar
@@ -368,38 +401,49 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
               tabIndex={0}
               hidden={selectedTab !== "bindings"}
             >
-              <Card
-                title={
-                  ar
-                    ? "ربط ولي الأمر بعد التحقق الحضوري"
-                    : "Link Guardian After In-Person Verification"
-                }
-              >
-                <p className="callout">
-                  {ar
-                    ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
-                    : "Linking requires the child's attendance at the clinic and in-person review of guardian identity and relationship."}
-                </p>
-                {selected &&
-                canCreate &&
-                selected.active !== false &&
-                selected.active !== 0 ? (
-                  <VerifyBinding
-                    key={`${selected.id}:${accessRevision}`}
-                    guardianId={selected.id}
-                  />
-                ) : (
-                  <p className="muted">
+              {!selected ? (
+                // Same empty display as Accounts & Permissions in the
+                // administration area until a guardian is chosen.
+                <Card className="portal-guardian-placeholder">
+                  <AdministrationSelectionPrompt
+                    icon={UsersRound}
+                    title={ar ? "اختر ولي أمر من القائمة" : "Select a Guardian"}
+                  >
                     {ar
-                      ? selected
-                        ? "الربط غير متاح لهذا الحساب أو لهذه الصلاحيات."
-                        : "اختر ولي الأمر من نتائج البحث للمتابعة."
-                      : selected
-                        ? "Linking is unavailable for this account or your permissions."
-                        : "Select a guardian from the search results to continue."}
+                      ? "تظهر بيانات ولي الأمر وربط الأطفال واستعادة بيانات الدخول هنا."
+                      : "Guardian details, child linking and sign-in recovery appear here after you select a guardian from the list."}
+                  </AdministrationSelectionPrompt>
+                </Card>
+              ) : (
+                <Card
+                  title={
+                    ar
+                      ? "ربط ولي الأمر بعد التحقق الحضوري"
+                      : "Link Guardian After In-Person Verification"
+                  }
+                >
+                  <p className="callout">
+                    {ar
+                      ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
+                      : "Linking requires the child's attendance at the clinic and in-person review of guardian identity and relationship."}
                   </p>
-                )}
-              </Card>
+                  {selected &&
+                  canCreate &&
+                  selected.active !== false &&
+                  selected.active !== 0 ? (
+                    <VerifyBinding
+                      key={`${selected.id}:${accessRevision}`}
+                      guardianId={selected.id}
+                    />
+                  ) : (
+                    <p className="muted">
+                      {ar
+                        ? "الربط غير متاح لهذا الحساب أو لهذه الصلاحيات."
+                        : "Linking is unavailable for this account or your permissions."}
+                    </p>
+                  )}
+                </Card>
+              )}
               {canRecover && selected && (
                 <div data-portal-section="recovery">
                   <GuardianCredentialRecovery
@@ -453,6 +497,73 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           </section>
         </div>
       </div>
+      {selected && activation && (
+        <Modal
+          id="reception-guardian-activation-dialog"
+          title={
+            activation === "deactivate"
+              ? ar
+                ? "إيقاف حساب ولي الأمر"
+                : "Deactivate Guardian Account"
+              : ar
+                ? "تفعيل حساب ولي الأمر"
+                : "Activate Guardian Account"
+          }
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => {
+            if (!activationBusy) {
+              setActivation(null);
+              setActivationError("");
+            }
+          }}
+        >
+          <div className="portal-activation-confirm">
+            <p>
+              {activation === "deactivate"
+                ? ar
+                  ? `سيتم تسجيل خروج «${selected.name}» من كل الأجهزة، ولن يتمكن من الدخول إلى بوابة ولي الأمر حتى يُعاد تفعيل الحساب. تبقى روابط المرضى محفوظة.`
+                  : `“${selected.name}” will be signed out everywhere and cannot sign in to the guardian portal until the account is activated again. Patient links are kept.`
+                : ar
+                  ? `سيتمكن «${selected.name}» من الدخول إلى بوابة ولي الأمر مرة أخرى.`
+                  : `“${selected.name}” will be able to sign in to the guardian portal again.`}
+            </p>
+            {activationError && (
+              <p role="alert" className="error">
+                {activationError}
+              </p>
+            )}
+            <div className="form-actions">
+              <ActionButton
+                action="cancel"
+                type="button"
+                disabled={activationBusy}
+                onClick={() => {
+                  setActivation(null);
+                  setActivationError("");
+                }}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </ActionButton>
+              <ActionButton
+                action={activation === "deactivate" ? "deactivate" : "unlock"}
+                type="button"
+                primary
+                busy={activationBusy}
+                disabled={activationBusy}
+                onClick={changeActivation}
+              >
+                {activation === "deactivate"
+                  ? ar
+                    ? "إيقاف الحساب"
+                    : "Deactivate Account"
+                  : ar
+                    ? "تفعيل الحساب"
+                    : "Activate Account"}
+              </ActionButton>
+            </div>
+          </div>
+        </Modal>
+      )}
       {canCreate && createOpen && (
         <Modal
           id="reception-guardian-create-dialog"
@@ -484,5 +595,64 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
         </Modal>
       )}
     </section>
+  );
+}
+
+/** Phone and ID badges, with the account state at the far end of the row. */
+function GuardianBadges({ guardian, ar }: { guardian: Row; ar: boolean }) {
+  const phone = String(guardian.phone ?? "").trim();
+  const identity = String(guardian.identity ?? "").trim();
+  const inactive = guardian.active === false || guardian.active === 0;
+  return (
+    <span className="portal-guardian-badges">
+      <span className="portal-guardian-contact">
+        {phone && (
+          <AdministrationStatus showDot={false}>
+            <Phone size={14} aria-hidden="true" />
+            <span className="visually-hidden">{ar ? "الهاتف" : "Phone"}</span>
+            <bdi dir="ltr">{phone}</bdi>
+          </AdministrationStatus>
+        )}
+        {identity && (
+          <AdministrationStatus showDot={false}>
+            <IdCard size={14} aria-hidden="true" />
+            <span className="visually-hidden">{ar ? "الهوية" : "ID"}</span>
+            <bdi dir="ltr">{identity}</bdi>
+          </AdministrationStatus>
+        )}
+      </span>
+      {guardian.active !== undefined && guardian.active !== null && (
+        <AdministrationStatus tone={inactive ? "danger" : "success"}>
+          {inactive ? (ar ? "غير نشط" : "Inactive") : ar ? "نشط" : "Active"}
+        </AdministrationStatus>
+      )}
+    </span>
+  );
+}
+
+/** A linked patient shown like a patient search result, with the guardian's
+ * relationship as a badge. */
+function LinkedPatientCard({ link, ar }: { link: Row; ar: boolean }) {
+  const relationship = String(link.relationship ?? "").trim();
+  return (
+    <article className="portal-linked-patient">
+      <PatientSearchResult
+        patient={{
+          id: link.patientId,
+          name: link.patientName,
+          patientNumber: link.patientNumber,
+          dob: link.patientDob,
+          gender: link.patientGender,
+        }}
+      />
+      {relationship && (
+        <AdministrationStatus showDot={false}>
+          <span className="visually-hidden">
+            {ar ? "صلة القرابة" : "Relationship"}
+          </span>
+          <bdi dir="auto">{relationship}</bdi>
+        </AdministrationStatus>
+      )}
+    </article>
   );
 }

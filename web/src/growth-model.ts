@@ -1,5 +1,6 @@
 import bundled from "./growth-reference-data.json" with { type: "json" };
 import { parse, type Row } from "./api";
+import { measurementRanges } from "./intake-measurements";
 
 export type GrowthMetric = "weight" | "height" | "headCircumference" | "bmi";
 export type GrowthReference = string;
@@ -220,6 +221,15 @@ export function growthPoints(
     );
 }
 
+// Same limits as intake and the server; a value outside them cannot be saved.
+export function validGrowthValue(metric: GrowthMetric, value: number) {
+  return (
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= measurementRanges[metric].max
+  );
+}
+
 export function measurementUpdate(
   visit: Row,
   metric: GrowthMetric,
@@ -230,13 +240,7 @@ export function measurementUpdate(
   const previous = observations[metric];
   if (previous && previous.unit !== growthMetrics[metric].unit)
     throw new Error("incompatible_measurement_unit");
-  if (
-    !Number.isFinite(value) ||
-    value <= 0 ||
-    (metric === "weight" && value > 300) ||
-    (metric === "height" && value > 250)
-  )
-    throw new Error("invalid_measurement");
+  if (!validGrowthValue(metric, value)) throw new Error("invalid_measurement");
   return {
     version: visit.version,
     chiefComplaint: visit.chiefComplaint || "",

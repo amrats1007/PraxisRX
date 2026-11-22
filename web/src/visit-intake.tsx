@@ -14,6 +14,8 @@ import { PreparationForm, usePreparationDraft } from "./visit-preparation-form";
 import {
   formattedMeasurementResult,
   assertMeasurementAccess,
+  bmiMismatch,
+  bmiMismatchText,
   hasMeasurementValue,
   initialLinkedMeasurementValues,
   linkedMeasurementName,
@@ -226,6 +228,12 @@ export function VisitIntake({
     height: ar
       ? "أدخل طولًا أكبر من 0 وحتى 250 cm."
       : "Height must be greater than 0 and at most 250 cm.",
+    headCircumference: ar
+      ? "أدخل محيط رأس أكبر من 0 وحتى 100 cm."
+      : "Head circumference must be greater than 0 and at most 100 cm.",
+    bmi: ar
+      ? "أدخل مؤشر كتلة جسم أكبر من 0 وحتى 100 kg/m²."
+      : "BMI must be greater than 0 and at most 100 kg/m².",
     temperature: ar
       ? "أدخل درجة حرارة من 25 إلى 45 °C."
       : "Temperature must be between 25 and 45 °C.",
@@ -292,6 +300,21 @@ export function VisitIntake({
         )}
     </div>
   );
+  // Edited fields use the typed value (an emptied field counts as absent);
+  // other measurements of the visit count only in their canonical unit.
+  const intakeValue = (key: string) =>
+    editableFields.some((field) => field.key === key)
+      ? currentValues[key]
+      : observations[key]?.unit === measurementRanges[key]?.unit
+        ? observations[key]?.value
+        : undefined;
+  const expectedBmi = bmiMismatch(
+    intakeValue("weight"),
+    intakeValue("height"),
+    intakeValue("bmi"),
+  );
+  const bmiWarning =
+    expectedBmi === null ? undefined : bmiMismatchText(expectedBmi, lang);
   const measurementInputs = editableFields.map((f) => (
     <div
       key={f.key}
@@ -338,6 +361,7 @@ export function VisitIntake({
           requiredIndicator={!clinical && required.includes(f.key)}
           value={currentValues[f.key]}
           onValueChange={(value) => updateValue(f.key, value)}
+          warning={f.key === "bmi" ? bmiWarning : undefined}
           disabled={!canWriteValue(observations[f.key]?.value)}
           label={
             measurementLabel(f, lang) +

@@ -52,6 +52,19 @@ type localAliasMigrationEffects interface {
 }
 
 func readOwnedLocalRuntime(ctx context.Context, j journal, p Plan, fx Effects) ([]byte, Runtime, error) {
+	raw, saved, err := readOwnedRuntime(ctx, p, fx)
+	if err != nil {
+		return nil, Runtime{}, err
+	}
+	if !ownedRuntimeMatches(j, p, saved) {
+		return nil, Runtime{}, errors.New("runtime configuration differs from the owned installer journal")
+	}
+	return raw, saved, nil
+}
+
+// readOwnedRuntime strictly decodes the installer-owned runtime configuration.
+// Callers decide which exact runtime contracts their transaction may accept.
+func readOwnedRuntime(ctx context.Context, p Plan, fx Effects) ([]byte, Runtime, error) {
 	if err := fx.CheckJournalOwnership(ctx, p); err != nil {
 		return nil, Runtime{}, err
 	}
@@ -77,7 +90,7 @@ func readOwnedLocalRuntime(ctx context.Context, j journal, p Plan, fx Effects) (
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	var saved Runtime
-	if len(raw) > 1<<20 || decoder.Decode(&saved) != nil || decoder.Decode(new(any)) != io.EOF || !ownedRuntimeMatches(j, p, saved) {
+	if len(raw) > 1<<20 || decoder.Decode(&saved) != nil || decoder.Decode(new(any)) != io.EOF {
 		return nil, Runtime{}, errors.New("runtime configuration differs from the owned installer journal")
 	}
 	return raw, saved, nil

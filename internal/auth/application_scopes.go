@@ -37,7 +37,7 @@ func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) 
 	return a, nil
 }
 
-// Reception owns these two guardian-only actions inside its independent portal
+// Reception owns these guardian-only account actions inside its independent portal
 // application. Other account routes retain their global administration authority.
 func guardianPortalAccountRequest(r *http.Request) bool {
 	if r.Header.Get("X-PraxisRX-Application") != "reception/guardian-portal" || r.Method != http.MethodPost {
@@ -48,7 +48,7 @@ func guardianPortalAccountRequest(r *http.Request) bool {
 		return true
 	}
 	parts := strings.Split(path, "/")
-	return len(parts) == 3 && parts[0] == "guardians" && parts[1] != "" && parts[2] == "temporary-password"
+	return len(parts) == 3 && parts[0] == "guardians" && parts[1] != "" && (parts[2] == "temporary-password" || parts[2] == "active")
 }
 
 func accountAdministrationRequest(r *http.Request) bool {
@@ -58,7 +58,7 @@ func accountAdministrationRequest(r *http.Request) bool {
 	case "users", "guardian-accounts", "permissions", "system-roles", "access-roles", "access-applications":
 		return true
 	case "guardians":
-		return strings.HasSuffix(path, "/temporary-password")
+		return strings.HasSuffix(path, "/temporary-password") || strings.HasSuffix(path, "/active")
 	}
 	return false
 }
@@ -66,8 +66,8 @@ func accountAdministrationRequest(r *http.Request) bool {
 func operationalRequest(r *http.Request) bool {
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")
 	first, _, _ := strings.Cut(path, "/")
-	if first == "guardians" && strings.HasSuffix(path, "/temporary-password") {
-		return false // Account credential administration, not patient bindings.
+	if first == "guardians" && (strings.HasSuffix(path, "/temporary-password") || strings.HasSuffix(path, "/active")) {
+		return false // Account administration, not patient bindings.
 	}
 	switch first {
 	case "patients", "guardians", "child-requests", "bindings", "appointments", "booking-requests", "patient-visit-history", "visits", "reception", "records", "clinical-profiles", "test-orders", "external-results", "vaccination-encounters", "vaccination-history", "vaccination-recommendations", "attachments", "print-artifacts", "financial-summary", "payments", "charges", "refunds", "register", "dashboard":

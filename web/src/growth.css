@@ -119,7 +119,8 @@
   font-weight: 600;
 }
 .growth-transition-note,
-.growth-posture-note {
+.growth-posture-note,
+.growth-bmi-warning {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -136,7 +137,8 @@
 .growth-transition-note {
   margin: 8px 0 0;
 }
-.growth-posture-note {
+.growth-posture-note,
+.growth-bmi-warning {
   border-inline-start-color: var(--warning-text, #82611b);
   background: var(--warning-bg, #fff7e7);
   color: var(--warning-text, #82611b);

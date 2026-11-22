@@ -22,7 +22,6 @@ import {
 import {
   diagnosisDuplicates,
   diagnosisMatchesStatus,
-  diagnosisNeedsEnglishName,
   disabledDiagnosisParent,
   type DiagnosisStatusFilter,
 } from "./diagnosis-catalog-model";
@@ -125,9 +124,6 @@ export function DiagnosisCatalogSettings({
     ["all", ar ? "كل البنود" : "All Entries"],
     ["enabled", ar ? "الفعّالة" : "Enabled"],
     ["disabled", ar ? "غير الفعّالة" : "Disabled"],
-    ["incomplete", ar ? "تحتاج اسمًا بالإنجليزية" : "Needs English name"],
-    ["uncoded", ar ? "بدون رمز" : "Without Code"],
-    ["duplicates", ar ? "المكررة" : "Duplicates"],
   ];
   const matchingIds = new Set(
     entries
@@ -466,7 +462,6 @@ export function DiagnosisCatalogSettings({
                   title: ar ? "التشخيص" : "Diagnosis",
                   render: ({ item, number }) => {
                     const parent = disabledDiagnosisParent(item, items);
-                    const otherName = ar ? item.nameEn : item.nameAr;
                     const duplicateNames = [
                       ...(duplicates.get(item.id) || []),
                     ].map((id) => name(byId.get(id)!.item));
@@ -475,17 +470,6 @@ export function DiagnosisCatalogSettings({
                         <strong>
                           <bdi>{number}.</bdi> <bdi>{name(item)}</bdi>
                         </strong>
-                        {otherName && otherName !== name(item) && (
-                          <small dir="auto">{otherName}</small>
-                        )}
-                        {!!item.nameAr?.trim() &&
-                          diagnosisNeedsEnglishName(item) && (
-                            <small>
-                              {ar
-                                ? "يحتاج اسمًا بالإنجليزية"
-                                : "Needs English name"}
-                            </small>
-                          )}
                         {duplicateNames.length > 0 && (
                           <small>
                             {ar

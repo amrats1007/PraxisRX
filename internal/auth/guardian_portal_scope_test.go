@@ -99,3 +99,62 @@ func TestGuardianPortalAccountActionsCannotBorrowOtherContexts(t *testing.T) {
 		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/temporary-password", scope, "global-recover-"+core.JSON(i), `{"reason":"Verified identity"}`), 200)
 	}
 }
+
+func TestGuardianPortalDeactivatesAndReactivatesOnlyGuardianAccounts(t *testing.T) {
+	f := fixture(t)
+	worker := guardianPortalWorker(t, f, 5)
+	parent := f.actor("portal-parent", "guardian", []string{})
+	f.actor("portal-other-staff", "staff", []string{})
+	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/auth/me", "", ""), 200)
+	active := func() int {
+		t.Helper()
+		var value int
+		if err := f.db.QueryRow("SELECT active FROM users WHERE id='portal-parent'").Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	off := scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-deactivate", `{"active":false}`)
+	wantStatus(t, off, 200)
+	if active() != 0 {
+		t.Fatal("guardian account was not deactivated")
+	}
+	// Deactivation signs the guardian out of every session.
+	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/auth/me", "", ""), 401)
+	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-reactivate", `{"active":true}`), 200)
+	if active() != 1 {
+		t.Fatal("guardian account was not reactivated")
+	}
+	// Staff accounts and malformed requests are refused.
+	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-other-staff/active", "reception/guardian-portal", "portal-staff-off", `{"active":false}`), 403)
+	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-missing", `{}`), 400)
+}
+
+func TestGuardianPortalActivationRequiresOwnLevelAndContext(t *testing.T) {
+	for _, tc := range []struct {
+		name                       string
+		level, offStatus, onStatus int
+	}{
+		{"denied", 0, 403, 403},
+		{"read-only", 1, 403, 403},
+		{"create", 2, 403, 403},
+		// Like staff accounts, deactivating needs delete authority while
+		// restoring sign-in needs edit authority.
+		{"edit", 3, 403, 200},
+		{"delete", 5, 200, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := fixture(t)
+			worker := guardianPortalWorker(t, f, tc.level)
+			f.actor("portal-parent", "guardian", []string{})
+			wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "off-level", `{"active":false}`), tc.offStatus)
+			wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "on-level", `{"active":true}`), tc.onStatus)
+		})
+	}
+	f := fixture(t)
+	worker := guardianPortalWorker(t, f, 5)
+	f.actor("portal-parent", "guardian", []string{})
+	for i, scope := range []string{"", "doctor/patient-file", "reception/patient-file", "reception/dashboard", "administration/guardians"} {
+		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", scope, "active-context-"+core.JSON(i), `{"active":false}`), 403)
+	}
+}

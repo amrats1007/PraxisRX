@@ -260,6 +260,15 @@ func TestBindingVerificationRequiresInPersonAttendedVisitIdentityAnchor(t *testi
 	h.db.Exec(`UPDATE bindings SET revoked_at='2026-10-06T09:00:00Z' WHERE revoked_at IS NULL`)
 	body = `{"guardianId":"g","patientId":"q","visitId":"` + visit + `","inPerson":true,"relationship":"parent","evidenceNote":"Wrong patient"}`
 	h.post("bindings", body, "wrong-patient", 400)
+	// The evidence note is optional; the visit, relationship and in-person
+	// confirmation are still required.
+	noNote := `{"guardianId":"g","patientId":"p","visitId":"` + visit + `","inPerson":true,"relationship":"parent"}`
+	h.post("bindings", `{"guardianId":"g","patientId":"p","visitId":"`+visit+`","relationship":"parent"}`, "no-note-not-in-person", 400)
+	h.post("bindings", `{"guardianId":"g","patientId":"p","visitId":"`+visit+`","inPerson":true}`, "no-note-no-relationship", 400)
+	out = h.post("bindings", noNote, "no-note", 200)
+	if out["data"].(map[string]any)["evidenceNote"] != "" {
+		t.Fatal("binding without a note stored unexpected evidence", out)
+	}
 }
 
 func TestCanonicalOutstandingUsesConsolidatedActualAccountBalance(t *testing.T) {

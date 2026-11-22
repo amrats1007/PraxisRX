@@ -340,6 +340,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("POST /api/v1/staff/guardian-accounts", s.Middleware("guardians.manage", s.createGuardianAccount))
 	m.Handle("POST /api/v1/staff/users/{id}/temporary-password", s.Middleware("users.manage", s.reissueTemporaryPassword))
 	m.Handle("POST /api/v1/staff/guardians/{id}/temporary-password", s.Middleware("guardians.manage", s.reissueGuardianPassword))
+	m.Handle("POST /api/v1/staff/guardians/{id}/active", s.Middleware("guardians.delete|guardians.manage", s.setGuardianActive))
 	m.Handle("POST /api/v1/staff/users/{id}/access", s.Middleware("users.manage", s.access))
 	m.Handle("GET /api/v1/staff/permissions", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, activePermissions()) }))
 	m.Handle("GET /api/v1/staff/settings", s.Middleware("settings.manage", s.settings))

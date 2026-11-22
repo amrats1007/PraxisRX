@@ -113,11 +113,15 @@ func newSetupCompletionDialog(w *wizard, owner uintptr, detail string, preview b
 		language = w.theme.Language
 	}
 	technical := ""
+	heading := "completionHeading"
 	if w != nil {
 		technical = localizedTechnicalDetailsText(language, w.result, w.plan.LAN, w.fingerprint)
+		if w.result.ConvertedToLAN {
+			heading = "lanConvertCompleteHeading"
+		}
 	}
 	return newSetupDialog(w, owner, uiText(language, "completionTitle"), detail, preview, setupDialogCopy{
-		headingKey: "completionHeading", detailsKey: "completionDetails", dismissKey: "completionDismiss",
+		headingKey: heading, detailsKey: "completionDetails", dismissKey: "completionDismiss",
 		technicalText: technical,
 	})
 }

@@ -53,6 +53,7 @@ type Result struct {
 	RecoveryPassphrase  string `json:"-"`
 	Existing            bool   `json:"existing"`
 	Restored            bool   `json:"restored,omitempty"`
+	ConvertedToLAN      bool   `json:"convertedToLAN,omitempty"`
 }
 type journal struct {
 	Version            int               `json:"version"`
@@ -68,6 +69,7 @@ type journal struct {
 	LocalPraxisRXAlias int               `json:"localPraxisRXAlias,omitempty"`
 	Network            *hostNetworkState `json:"networkState,omitempty"`
 	Restore            *restoreState     `json:"restore,omitempty"`
+	LANConversion      *lanConversion    `json:"lanConversion,omitempty"`
 }
 
 func ExistingPlan(loc Locations) (Plan, bool, error) {
@@ -244,6 +246,17 @@ func install(ctx context.Context, p Plan, payload []byte, secret string, restore
 	}
 	if fresh {
 		if err = saveState(); err != nil {
+			return result, err
+		}
+	}
+	if j.LANConversion != nil {
+		// An interrupted switch to clinic network mode is never continued
+		// implicitly. Restore This computer only mode, then resume normally.
+		notify("إعادة وضع «هذا الجهاز فقط» بعد تحويل لم يكتمل")
+		if err = revertLANConversion(ctx, p, &j, fx, saveState, false); err != nil {
+			return result, errors.Join(ErrLANConversionRevertIncomplete, err)
+		}
+		if service, err = fx.InspectService(ctx); err != nil {
 			return result, err
 		}
 	}
@@ -604,7 +617,10 @@ func readJournal(path string) (journal, error) {
 	if j.Restore != nil && ((j.Restore.ArchiveSHA256 != "" && !validUpdateHash(j.Restore.ArchiveSHA256)) || (j.Restore.Started && j.Restore.ArchiveSHA256 == "") || (j.Restore.Complete && !j.Restore.Started) || ((j.TLS || j.Initialized || j.Installed || j.Complete) && !j.Restore.Complete)) {
 		return j, errors.New("invalid installer restoration authority")
 	}
-	if err := validateHostNetworkState(j.Plan, j.Network); err != nil {
+	if err := validateLANConversionJournal(j); err != nil {
+		return j, err
+	}
+	if err := validateHostNetworkState(hostNetworkPlan(j), j.Network); err != nil {
 		return j, err
 	}
 	if j.Complete && j.Plan.Network != nil && (j.Network == nil || j.Network.Phase != "applied") {

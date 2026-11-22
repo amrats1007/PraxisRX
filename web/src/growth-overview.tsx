@@ -2,6 +2,7 @@ import type { Row } from "./api";
 import { growthMetrics, type GrowthMetric } from "./growth-model";
 import { growthAgeText, growthOverview } from "./growth-overview-model";
 import { measurementUnitLabel } from "./measurement-units";
+import { formatQuantity } from "./i18n";
 import "./growth-overview.css";
 
 export function GrowthOverview({
@@ -90,7 +91,9 @@ export function GrowthOverview({
                     <bdi dir="ltr">{signedValue.format(item.difference)}</bdi>{" "}
                     {unit}
                     {" · "}
-                    <bdi>{item.elapsedDays}</bdi> {ar ? "يومًا" : "days"}
+                    <bdi>
+                      {formatQuantity(item.elapsedDays ?? NaN, "day", lang)}
+                    </bdi>
                   </span>
                 </span>
               ) : (

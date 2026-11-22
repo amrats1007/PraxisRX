@@ -53,7 +53,7 @@ func TestReceptionSchemaPreservesExistingSchemaOne(t *testing.T) {
 	if err = db.QueryRow(`SELECT patient_id FROM bindings WHERE id='b'`).Scan(&patient); err != nil || patient != "legacy-۱۲" {
 		t.Fatal(patient, err)
 	}
-	if err = db.QueryRow(`SELECT permissions FROM users WHERE id='s'`).Scan(&perms); err != nil || perms != `["visits.manage","visits.create","visits.delete","visits.read","applications.visits.open"]` {
+	if err = db.QueryRow(`SELECT permissions FROM users WHERE id='s'`).Scan(&perms); err != nil || perms != `["visits.manage","visits.create","visits.delete","visits.read"]` {
 		t.Fatal(perms, err)
 	}
 	if err = db.QueryRow(`SELECT normalized_text FROM patient_search_terms WHERE patient_id='root'`).Scan(&terms); err != nil {

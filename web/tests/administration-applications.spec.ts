@@ -766,7 +766,6 @@ for (const lang of ["ar", "en"] as const) {
       [],
     );
   });
-
 }
 
 for (const { lang, width } of [
@@ -2339,16 +2338,18 @@ test("diagnosis catalog finds entries to complete, flags duplicates and collapse
     name: "Show Entries",
     exact: true,
   });
-  await show.selectOption("incomplete");
-  // The match keeps its parent visible for context.
-  await expect(headings).toHaveText(["1. Respiratory", "1.1. التهاب اللوزتين"]);
-  await expect(rows.nth(1)).toContainText("Needs English name");
-  await show.selectOption("duplicates");
-  await expect(headings).toHaveText([
-    "1. Respiratory",
-    "2. Old group",
-    "2.1. Rash",
+  // Only the status views remain; the English-name, code and duplicate views were removed.
+  await expect(show.locator("option")).toHaveText([
+    "All Entries",
+    "Enabled",
+    "Disabled",
   ]);
+  // The table shows only the name in the current language, with no hint lines.
+  await expect(
+    rows
+      .filter({ hasText: "التهاب اللوزتين" })
+      .locator(".admin-record-name small"),
+  ).toHaveCount(0);
   await show.selectOption("all");
 
   const collapseAll = branches.getByRole("button", {
