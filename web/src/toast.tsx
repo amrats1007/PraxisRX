@@ -67,6 +67,11 @@ export function Toast({
   useLayoutEffect(() => {
     const element = panel.current;
     if (!element || typeof element.showPopover !== "function") return;
+    // A save can close the dialog hosting the toast in the same commit that
+    // shows a new message. The portal then sits in a detached dialog, and
+    // showPopover() would throw and unmount the app. The observer above moves
+    // the toast to the next open dialog or the body, which reruns this effect.
+    if (!element.isConnected) return;
     element.showPopover();
     return () => {
       if (element.matches(":popover-open")) element.hidePopover();

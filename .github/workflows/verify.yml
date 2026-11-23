@@ -23,7 +23,11 @@ jobs:
     env:
       GOMAXPROCS: "2"
       GOTOOLCHAIN: local
-      PRAXISRX_E2E_ORIGIN: http://127.0.0.1:18080
+      # Port 8080 is one of the loopback origins the --dev server's CSRF check
+      # trusts; on another port every browser write fails with csrf_failed.
+      PRAXISRX_E2E_ORIGIN: http://127.0.0.1:8080
+      # Playwright starts (or reuses) this server for each run; see web/playwright.config.ts.
+      PRAXISRX_E2E_SERVER_COMMAND: ..\.local\ci-artifacts\clinic-server.exe --dev --listen 127.0.0.1:8080 --data-dir ..\.local\ci-clinic --backup-dir ..\.local\ci-backups
       PRAXISRX_E2E_BUILD_DIR: ${{ github.workspace }}/.local/ci-web
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
     steps:
@@ -115,13 +119,15 @@ jobs:
         id: server_start
         if: ${{ !cancelled() && steps.server_build.outcome == 'success' && steps.browser_install.outcome == 'success' }}
         run: |
-          $taskServer = Start-Process -FilePath .local/ci-artifacts/clinic-server.exe -ArgumentList @('--dev','--listen','127.0.0.1:18080','--data-dir','.local/ci-clinic','--backup-dir','.local/ci-backups') -PassThru -WindowStyle Hidden -RedirectStandardOutput .local/ci-evidence/server.stdout.log -RedirectStandardError .local/ci-evidence/server.stderr.log
+          $taskServer = Start-Process -FilePath .local/ci-artifacts/clinic-server.exe -ArgumentList @('--dev','--listen','127.0.0.1:8080','--data-dir','.local/ci-clinic','--backup-dir','.local/ci-backups') -PassThru -WindowStyle Hidden -RedirectStandardOutput .local/ci-evidence/server.stdout.log -RedirectStandardError .local/ci-evidence/server.stderr.log
           $taskServer.Id | Set-Content .local/ci-evidence/server.pid
           for ($taskAttempt=0; $taskAttempt -lt 30; $taskAttempt++) {
             if ($taskServer.HasExited) { throw 'Synthetic clinic exited during startup' }
             try {
               $taskHealth = Invoke-WebRequest -Uri "$env:PRAXISRX_E2E_ORIGIN/api/v1/health" -TimeoutSec 2
-              if ($taskHealth.StatusCode -eq 200) { exit 0 }
+              # Smoke check only: Windows stops this server when the step ends,
+              # so stop it now and let each Playwright run start its own.
+              if ($taskHealth.StatusCode -eq 200) { Stop-Process -Id $taskServer.Id; $taskServer.WaitForExit(); exit 0 }
             } catch { Start-Sleep -Seconds 1 }
           }
           throw 'Synthetic clinic did not become healthy'
