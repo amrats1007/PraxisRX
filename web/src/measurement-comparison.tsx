@@ -89,7 +89,7 @@ export function MeasurementComparison({
     ? "مقارنة القياسات والعلامات الحيوية"
     : "Measurement and Vital Sign Comparison";
   const panel = open ? (
-    <ComparisonContent
+    <MeasurementComparisonContent
       key={scope}
       patientId={patientId}
       visit={visit}
@@ -146,7 +146,7 @@ export function MeasurementComparison({
   );
 }
 
-function ComparisonContent({
+export function MeasurementComparisonContent({
   patientId,
   visit,
   revision,

@@ -133,6 +133,14 @@ import "./system-toggle.css";
 import { useActiveWorkspaceRole } from "./active-workspace";
 import { useLineSeparators } from "./line-separators";
 import { projectApplicationActor } from "./permissions";
+import { useDeviceClass } from "./device-class";
+import {
+  TouchNavigation,
+  adminTouchTabs,
+  pinTouchItems,
+  type TouchMoreAction,
+} from "./touch-shell";
+import { installTouchTables } from "./touch-tables";
 
 // Declare at module scope so navigation preserves component identities and drafts.
 // First-run setup is shown once per installation, so it stays out of the
@@ -226,6 +234,7 @@ function actorDisplayName(actor: Pick<Actor, "name" | "nameEn">, lang: string) {
 }
 function App() {
   const [pagePending, startPageTransition] = useTransition();
+  const device = useDeviceClass();
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("praxisrx-language") === "en" ? "en" : "ar",
   );
@@ -481,9 +490,7 @@ function App() {
   }, [dark]);
   useEffect(
     () =>
-      installValidationToasts((message) =>
-        setToast({ message, error: true }),
-      ),
+      installValidationToasts((message) => setToast({ message, error: true })),
     [],
   );
   useEffect(() => {
@@ -579,12 +586,20 @@ function App() {
     boot();
   }, []);
   // A start that failed while the clinic server was away resumes by itself.
-  const wasOnline = useRef(online);
+  // Only a real outage counts: the first server reply moves reachability from
+  // "unknown" to "reachable", which is not a reconnect, so an error answered by
+  // a reachable server (e.g. 503) keeps its Retry screen.
+  const wasAway = useRef(false);
   useEffect(() => {
-    const reconnected = online && !wasOnline.current;
-    wasOnline.current = online;
+    if (!online) {
+      if (connectivity.server === "unreachable" || !connectivity.browserOnline)
+        wasAway.current = true;
+      return;
+    }
+    const reconnected = wasAway.current;
+    wasAway.current = false;
     if (reconnected && error && !loading) boot();
-  }, [online]);
+  }, [online, connectivity.server, connectivity.browserOnline]);
   useEffect(() => {
     let disposed = false;
     let deciding = false;
@@ -717,6 +732,30 @@ function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [location.surface, location.page, location.section, location.workspace]);
+  // Phones show data tables as labelled cards; on phones and tablets choosing
+  // a list row brings its details (below the list) into view.
+  useEffect(() => {
+    if (device === "desktop" || !actor) return;
+    return installTouchTables(device === "phone");
+  }, [device, actor?.id]);
+  // Touch screens: each new page eases in, like a screen in an app.
+  useEffect(() => {
+    if (device === "desktop") return;
+    const main = document.querySelector<HTMLElement>("main.workspace-main");
+    if (!main) return;
+    main.removeAttribute("data-touch-enter");
+    void main.offsetWidth;
+    main.setAttribute("data-touch-enter", "");
+    const done = () => main.removeAttribute("data-touch-enter");
+    main.addEventListener("animationend", done, { once: true });
+    return () => main.removeEventListener("animationend", done);
+  }, [
+    device,
+    location.surface,
+    location.page,
+    location.workspace,
+    profileOpen,
+  ]);
   useEffect(() => {
     if (!actor) return;
     if (!historyContexts.current.has(history.state?.praxisrxEntry))
@@ -1202,6 +1241,153 @@ function App() {
       )}
     </SystemHeader>
   );
+  const touchSwitchTargets: StaffWorkspaceRole[] = !actor
+    ? []
+    : staffWorkspaceRole(actor) === "admin"
+      ? (
+          ["admin", ...administratorWorkspaces(actor)] as StaffWorkspaceRole[]
+        ).filter((target) => target !== (administrative ? "admin" : workRole))
+      : [];
+  const touchMoreActions: TouchMoreAction[][] = actor
+    ? [
+        [
+          ...touchSwitchTargets.map((target) => ({
+            id: "switch-" + target,
+            label: workspaceTitle(
+              actor,
+              target === "admin" ? "admin" : "work",
+              lang,
+              target,
+            ),
+            description: lang === "ar" ? "تبديل المساحة" : "Switch workspace",
+            icon:
+              target === "admin"
+                ? ShieldCheck
+                : target === "doctor"
+                  ? Stethoscope
+                  : UsersRound,
+            onSelect: () => void switchWorkspace(target),
+          })),
+          ...(staffWorkspaceRole(actor) !== "admin" &&
+          canUseAdministration(actor)
+            ? [
+                {
+                  id: "switch-admin",
+                  label:
+                    lang === "ar"
+                      ? administrative
+                        ? "العودة إلى مساحة العمل"
+                        : "مساحة الإدارة"
+                      : administrative
+                        ? "Return to My Workspace"
+                        : "Administration",
+                  icon: ArrowLeftRight,
+                  onSelect: () => void switchWorkspace(),
+                },
+              ]
+            : []),
+        ],
+        [
+          {
+            id: "language",
+            label: t("language"),
+            description: lang === "ar" ? "العربية" : "English",
+            icon: Globe,
+            onSelect: () =>
+              changeDisplayPreference({
+                language: lang === "ar" ? "en" : "ar",
+              }),
+          },
+          {
+            id: "theme",
+            label: lang === "ar" ? "الوضع الداكن" : "Dark Mode",
+            icon: Moon,
+            pressed: dark,
+            onSelect: () =>
+              changeDisplayPreference({ theme: dark ? "light" : "dark" }),
+          },
+          {
+            id: "install",
+            label: installed
+              ? lang === "ar"
+                ? "التطبيق مثبت"
+                : "App Installed"
+              : lang === "ar"
+                ? "تثبيت على الشاشة الرئيسية"
+                : "Add to Home Screen",
+            icon: installed ? Check : Download,
+            disabled: installed || installBusy,
+            onSelect: async () => {
+              const prompt = takePWAInstallPrompt();
+              if (!prompt) {
+                setInstallHelp(true);
+                return;
+              }
+              setInstallBusy(true);
+              try {
+                await prompt.prompt();
+                await prompt.userChoice;
+              } catch {
+                setInstallHelp(true);
+              } finally {
+                setInstallBusy(false);
+              }
+            },
+          },
+        ],
+        [
+          {
+            id: "logout",
+            label: t("logout"),
+            icon: LogOut,
+            danger: true,
+            onSelect: () => void logout(),
+          },
+        ],
+      ]
+    : [];
+  const touchNavigation =
+    actor &&
+    device !== "desktop" &&
+    !actor.mustChangePassword &&
+    nav.length > 0 ? (
+      <TouchNavigation
+        device={device}
+        lang={lang}
+        items={
+          location.surface === "admin" ? pinTouchItems(nav, adminTouchTabs) : nav
+        }
+        active={active}
+        moreActive={profileOpen}
+        title={(id) => workspacePageTitle(id, lang, t)}
+        label={surfaceTitle}
+        onNavigate={(id) => {
+          setProfileOpen(false);
+          void navigate(id);
+        }}
+        moreHeader={
+          <button
+            type="button"
+            className="touch-sheet-account touch-sheet-cell"
+            onClick={async () => {
+              if (!(await confirmLeaveSettings(lang))) return;
+              setProfileOpen(true);
+            }}
+          >
+            <span className="touch-sheet-icon">
+              <UserRound size={20} aria-hidden="true" />
+            </span>
+            <span className="touch-sheet-text">
+              <strong dir="auto">{actorDisplayName(actor, lang)}</strong>
+              <small>
+                {surfaceTitle} · {lang === "ar" ? "الملف الشخصي" : "My Profile"}
+              </small>
+            </span>
+          </button>
+        }
+        moreActions={touchMoreActions}
+      />
+    ) : null;
   return (
     <AppContext.Provider value={context}>
       {pwaUpdate.phase === "waiting-for-windows" && (
@@ -1509,6 +1695,7 @@ function App() {
                     <Attribution dark={dark} />
                   </div>
                 </div>
+                {touchNavigation}
               </>
             )}
             {installHelp && (

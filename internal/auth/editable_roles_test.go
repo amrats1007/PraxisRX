@@ -117,6 +117,9 @@ func TestStaffRoleAssignmentCatalogDoesNotRequireRoleAdministration(t *testing.T
 	owner := f.actor("owner", "staff", []string{"*"})
 	manager := f.actor("manager", "staff", nil)
 	f.actor("target", "staff", nil)
+	if _, err := f.db.Exec(`INSERT INTO account_application_access(user_id,version) VALUES('manager',1); INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('manager','team',3),('manager','patients',1)`); err != nil {
+		t.Fatal(err)
+	}
 	created := f.request(owner, "POST", "/api/v1/staff/system-roles", "assignment-role", `{"nameAr":"مسجل","nameEn":"Registrar","baseRole":"assistant","levels":{"patients":1}}`)
 	wantStatus(t, created, 200)
 	id := data(t, created)["id"].(string)

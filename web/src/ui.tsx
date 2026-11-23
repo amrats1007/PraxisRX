@@ -1478,6 +1478,17 @@ export function date(value: any, lang: Lang) {
     ? String(value)
     : formatDateTime(d, displayLocale(lang));
 }
+/** Clinic time of day only, for lists whose day is already chosen (booking slots on touch screens). */
+export function time(value: any, lang: Lang) {
+  if (!value) return "—";
+  const d = new Date(value);
+  return isNaN(d.getTime())
+    ? String(value)
+    : new Intl.DateTimeFormat(displayLocale(lang), {
+        timeStyle: "short",
+        timeZone: "Africa/Cairo",
+      }).format(d);
+}
 export const day = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo",

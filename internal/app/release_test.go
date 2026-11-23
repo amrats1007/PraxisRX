@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/misktech/praxisrx/internal/internetaccess"
 	"github.com/misktech/praxisrx/internal/platform"
 	"net/http/httptest"
 	"os"
@@ -59,31 +60,31 @@ func TestPortableExportRequiresManagementBeyondSnapshotCreation(t *testing.T) {
 		t.Fatal("authorized portable export did not return a ZIP archive")
 	}
 }
-func TestRemoteAccessRequiresExplicitEnablementAndExactOrigin(t *testing.T) {
+func TestInternetAccessRequiresExplicitEnablementAndExactHost(t *testing.T) {
 	a := testApp(t)
-	a.Config.StaffOrigin = "https://staff.clinic.example"
-	a.Config.GuardianOrigin = "https://guardian.clinic.example"
 	for _, tc := range []struct {
 		path, host, remote string
 		status             int
-	}{{"/api/v1/staff/auth/me", "staff.clinic.example", "127.0.0.1:1000", 403}, {"/api/v1/staff/auth/me", "wrong.example", "127.0.0.1:1000", 403}, {"/api/v1/guardian/records", "staff.clinic.example", "127.0.0.1:1000", 404}, {"/api/v1/health", "staff.clinic.example", "192.168.1.20:1000", 403}} {
+	}{{"/api/v1/staff/auth/me", "clinic.example.com", "127.0.0.1:1000", 403}, {"/api/v1/staff/auth/me", "wrong.example", "127.0.0.1:1000", 403}, {"/api/v1/guardian/records", "clinic.example.com", "127.0.0.1:1000", 403}, {"/api/v1/health", "clinic.example.com", "192.168.1.20:1000", 403}} {
 		r := httptest.NewRequest("GET", tc.path, nil)
 		r.Host = tc.host
 		r.RemoteAddr = tc.remote
 		w := httptest.NewRecorder()
-		a.Handler("remote-staff").ServeHTTP(w, r)
+		a.Handler("internet").ServeHTTP(w, r)
 		if w.Code != tc.status {
 			t.Fatalf("%s:%s got%d want%d", tc.path, tc.host, w.Code, tc.status)
 		}
 	}
-	execFixture(t, a, "INSERT INTO settings(key,value,version,updated_at) VALUES('security','{\"remoteStaffEnabled\":true}',1,'now')")
-	r := httptest.NewRequest("GET", "/api/v1/staff/auth/me", nil)
-	r.Host = "staff.clinic.example"
-	r.RemoteAddr = "127.0.0.1:1000"
-	w := httptest.NewRecorder()
-	a.Handler("remote-staff").ServeHTTP(w, r)
-	if w.Code != 401 {
-		t.Fatalf("enabled remote bypassed authentication: %d", w.Code)
+	setInternetSettings(t, a, internetaccess.Settings{Mode: internetaccess.ModeSingle, Address: "clinic.example.com", StaffEnabled: true, LocalPort: 9081})
+	for path, status := range map[string]int{"/api/v1/staff/auth/me": 401, "/api/v1/guardian/records": 403} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Host = "clinic.example.com"
+		r.RemoteAddr = "127.0.0.1:1000"
+		w := httptest.NewRecorder()
+		a.Handler("internet").ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s got %d want %d", path, w.Code, status)
+		}
 	}
 }
 func TestProductionClinicalWritesRequireInitialBackup(t *testing.T) {

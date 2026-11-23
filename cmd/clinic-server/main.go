@@ -485,7 +485,7 @@ func serve(ctx context.Context, a *app.App) error {
 	}
 	servers := []*http.Server{}
 	listeners := []net.Listener{}
-	failures := make(chan error, 3)
+	failures := make(chan error, 1)
 	start := func(address, kind string, https bool) error {
 		if address == "" {
 			return nil
@@ -511,7 +511,7 @@ func serve(ctx context.Context, a *app.App) error {
 	for _, item := range []struct {
 		address, kind string
 		https         bool
-	}{{a.Config.Listen, mode, !a.Config.Development}, {a.Config.RemoteStaffListen, "remote-staff", false}, {a.Config.RemoteGuardianListen, "remote-guardian", false}} {
+	}{{a.Config.Listen, mode, !a.Config.Development}} {
 		if err := start(item.address, item.kind, item.https); err != nil {
 			for _, l := range listeners {
 				l.Close()
@@ -525,6 +525,9 @@ func serve(ctx context.Context, a *app.App) error {
 	}
 	platform.NotifyServiceReady(ctx)
 	go a.Background(ctx)
+	// The internet listener and tunnel are managed from administration; their
+	// failures are reported in health and never stop the clinic service.
+	a.StartInternetAccess(ctx)
 	slog.Info("PraxisRX listeners ready", "development", a.Config.Development, "version", app.Version)
 	var err error
 	select {

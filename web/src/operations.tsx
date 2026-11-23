@@ -7,6 +7,7 @@ import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
+import { useDeviceClass } from "./device-class";
 import {
   ResourceTransitionBoundary,
   useResourceTransition,
@@ -68,6 +69,7 @@ import {
   Card,
   CommandForm,
   date,
+  time,
   day,
   Empty,
   Field,
@@ -1115,6 +1117,8 @@ function LegacyAppointments({
 }) {
   const { t, lang, actor, navigate, workflowContext, updateWorkflowContext } =
     useApp();
+  // Touch screens list slots by time alone in a grid; the day is chosen above.
+  const touch = useDeviceClass() !== "desktop";
   const sourceSettings = useRegistrationSources();
   const [sourceChoice, setSourceChoice] = useState("");
   const bookingSource = sourceChoice || sourceSettings.value.defaultBooking;
@@ -1643,8 +1647,9 @@ function LegacyAppointments({
                           className={slot === start ? "selected" : ""}
                           key={start}
                           onClick={() => setSlot(start)}
+                          aria-label={touch ? date(start, lang) : undefined}
                         >
-                          {date(start, lang)}
+                          {touch ? time(start, lang) : date(start, lang)}
                         </button>
                       );
                     })}

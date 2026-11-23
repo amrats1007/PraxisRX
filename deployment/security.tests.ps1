@@ -38,8 +38,8 @@ try {
 	if(-not $rejected -or [IO.File]::ReadAllText($nativePath) -ne 'private bytes'){throw 'Atomic native creation overwrote existing bytes'}
 	$scriptText=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'upgrade.ps1'))
 	if($scriptText.Contains('& $replacement version')){throw 'Upgrade still executes caller-writable replacement before protected staging'}
-	$tunnelText=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'install-cloudflared.ps1'))
-	if($tunnelText.Contains('& $source ') -or -not $tunnelText.Contains('sc.exe sidtype cloudflared unrestricted') -or -not $tunnelText.Contains('Assert-DeploymentHash $binary $ExpectedSHA256')){throw 'Tunnel service lacks protected binary/SID checks'}
+	$tunnelText=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fetch-cloudflared.ps1'))
+	if(-not $tunnelText.Contains('Get-FileHash -LiteralPath $staging -Algorithm SHA256') -or -not $tunnelText.Contains('digest mismatch')){throw 'Bundled tunnel connector is not pinned by SHA256'}
 	if(([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'security.ps1'))).Contains('S-1-5-19')){throw 'Shared LocalService ACL grant remains'}
     Write-Output 'Staged bytes, hash rejection, safe cleanup, native atomic private creation and service SID source checks passed; no service/host ACL installation performed.'
 } finally {

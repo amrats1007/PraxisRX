@@ -207,6 +207,14 @@ export const clinicalEmptyMessages = {
     "لم تُسجّل تطعيمات للمريض.",
     "No vaccinations have been recorded for this patient.",
   ],
+  patientChiefComplaints: [
+    "لم تُسجل شكاوى للمريض.",
+    "No complaints have been recorded for this patient.",
+  ],
+  patientTestResults: [
+    "لا توجد نتائج فحوصات مسجلة للمريض.",
+    "No test results have been recorded for this patient.",
+  ],
   clinicalNoUnrecordedNextVaccination: [
     "لا يوجد تطعيم قادم غير مسجّل الإعطاء.",
     "No upcoming vaccination remains unrecorded.",

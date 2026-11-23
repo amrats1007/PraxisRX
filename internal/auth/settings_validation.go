@@ -53,6 +53,8 @@ func validateSetting(key string, raw json.RawMessage) bool {
 		}
 		for key, x := range v {
 			switch key {
+			// remoteStaffEnabled/remoteGuardianEnabled are legacy keys from the
+			// manual tunnel; accepted so stored rows still save, ignored by routing.
 			case "remoteStaffEnabled", "remoteGuardianEnabled", "guardianPortalEnabled":
 				if _, ok := x.(bool); !ok {
 					return false

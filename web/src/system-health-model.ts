@@ -115,16 +115,21 @@ export type SystemHealthSnapshot = {
   };
   certificate?: HealthCertificate;
   security?: {
-    remoteStaffEnabled?: boolean;
-    remoteGuardianEnabled?: boolean;
     guardianPortalEnabled?: boolean;
     sessionMinutes?: number;
     guardianSessionMinutes?: number;
   };
   lanListener?: string;
-  remoteStaffListenerConfigured?: boolean;
-  remoteGuardianListenerConfigured?: boolean;
-  tunnel?: { state?: string; connectionVerified?: boolean };
+  internetAccess?: {
+    enabled?: boolean;
+    mode?: "single" | "split";
+    listener?: "off" | "listening" | "port_unavailable";
+    tokenConfigured?: boolean;
+    connectorError?: string;
+    invalidConfiguration?: boolean;
+    tunnel?: { state?: string; connections?: number; lastError?: string };
+  };
+  legacyTunnelConfiguration?: string;
 };
 
 export const healthStatusText: Record<HealthStatus, HealthText> = {
@@ -271,27 +276,9 @@ export function overallHealth(snapshot: SystemHealthSnapshot): HealthStatus {
     volumeStatus(volumes?.find((volume) => volume.kind === "data")),
     volumeStatus(volumes?.find((volume) => volume.kind === "backup")),
   ];
-  const remoteStatus = remoteTunnelStatus(snapshot);
-  if (remoteStatus) statuses.push(remoteStatus);
-  if (
-    typeof snapshot.security?.remoteStaffEnabled !== "boolean" ||
-    typeof snapshot.security?.remoteGuardianEnabled !== "boolean"
-  )
-    statuses.push("unknown");
-  if (
-    (snapshot.security?.remoteStaffEnabled &&
-      snapshot.remoteStaffListenerConfigured === undefined) ||
-    (snapshot.security?.remoteGuardianEnabled &&
-      snapshot.remoteGuardianListenerConfigured === undefined)
-  )
-    statuses.push("unknown");
-  if (
-    (snapshot.security?.remoteStaffEnabled &&
-      snapshot.remoteStaffListenerConfigured === false) ||
-    (snapshot.security?.remoteGuardianEnabled &&
-      snapshot.remoteGuardianListenerConfigured === false)
-  )
-    statuses.push("warning");
+  const internet = internetAccessStatus(snapshot);
+  if (internet) statuses.push(internet);
+  if (snapshot.legacyTunnelConfiguration) statuses.push("warning");
   return statuses.includes("critical")
     ? "critical"
     : statuses.includes("warning")
@@ -301,36 +288,20 @@ export function overallHealth(snapshot: SystemHealthSnapshot): HealthStatus {
         : "ok";
 }
 
-function remoteTunnelStatus(
+export function internetAccessStatus(
   snapshot: SystemHealthSnapshot,
 ): HealthStatus | null {
+  const access = snapshot.internetAccess;
+  if (!access) return "unknown";
+  if (access.invalidConfiguration) return "warning";
+  if (!access.enabled) return null;
   if (
-    snapshot.security?.remoteStaffEnabled === false &&
-    snapshot.security?.remoteGuardianEnabled === false
-  )
-    return null;
-  if (
-    snapshot.security?.remoteStaffEnabled !== true &&
-    snapshot.security?.remoteGuardianEnabled !== true
-  )
-    return "unknown";
-  const state = snapshot.tunnel?.state;
-  if (state === "running") return "ok";
-  if (
-    state &&
-    [
-      "stopped",
-      "not_installed",
-      "unavailable",
-      "unsupported",
-      "starting",
-      "stopping",
-      "paused",
-      "transitioning",
-    ].includes(state)
+    access.listener === "port_unavailable" ||
+    !access.tokenConfigured ||
+    access.connectorError
   )
     return "warning";
-  return "unknown";
+  return access.tunnel?.state === "connected" ? "ok" : "warning";
 }
 
 export type HealthAlert = {
@@ -487,20 +458,20 @@ export function healthAlerts(snapshot: SystemHealthSnapshot): HealthAlert[] {
         "The private state folder is not separate from the data folder.",
       ]);
   }
-  if (
-    (snapshot.security?.remoteStaffEnabled &&
-      snapshot.remoteStaffListenerConfigured === false) ||
-    (snapshot.security?.remoteGuardianEnabled &&
-      snapshot.remoteGuardianListenerConfigured === false)
-  )
-    add("remote-listener", "warning", [
-      "الوصول عن بُعد فعّال لكن مستمع الاتصال المطلوب غير مهيأ.",
-      "Remote access is enabled but its required listener is not configured.",
+  if (snapshot.internetAccess?.invalidConfiguration)
+    add("internet-access-settings", "warning", [
+      "إعدادات الوصول عبر الإنترنت المحفوظة تالفة، والوصول متوقف. افتح صفحة الوصول عبر الإنترنت واحفظها من جديد.",
+      "The saved internet access settings are damaged, so access is off. Open Internet Access and save them again.",
     ]);
-  if (remoteTunnelStatus(snapshot) === "warning")
-    add("remote-tunnel", "warning", [
-      "الوصول عن بُعد فعّال لكن خدمة النفق لا تعمل؛ راجع الخدمة المحلية.",
-      "Remote access is enabled but the tunnel service is not running; review the local service.",
+  else if (internetAccessStatus(snapshot) === "warning")
+    add("internet-access", "warning", [
+      "الوصول عبر الإنترنت مفعّل لكنه غير متصل. افتح صفحة الوصول عبر الإنترنت لمعرفة السبب.",
+      "Internet access is on but not connected. Open Internet Access to see why.",
+    ]);
+  if (snapshot.legacyTunnelConfiguration)
+    add("legacy-tunnel", "warning", [
+      "توجد إعدادات نفق قديمة في ملف التشغيل وتم تجاهلها. استخدم صفحة الوصول عبر الإنترنت.",
+      "Old tunnel settings in the runtime file were ignored. Use Internet Access instead.",
     ]);
   return alerts;
 }

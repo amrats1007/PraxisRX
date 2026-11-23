@@ -1325,7 +1325,6 @@ for (const lang of ["ar", "en"] as const) {
     await expect(print).toBeEnabled({ timeout: 15000 });
   });
 }
-for (const lang of ["ar", "en"] as const)
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} print settings render every preview sheet under the installed connection policy`, async ({
     page,

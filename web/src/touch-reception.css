@@ -1,0 +1,75 @@
+/* Reception on phones and tablets (html[data-device]). Desktop is unchanged. */
+
+/* Every patient detail in a queue or booking row is shown, wrapped onto as
+   many lines as it needs, instead of a single line paged with arrows. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .reception-desk
+  .reception-badge-strip[data-wrap]
+  .reception-row-secondary {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* Queue status filters: two even columns of large tap targets instead of a
+   ragged wrap that leaves one chip alone on the last line. */
+html[data-device="phone"]
+  .reception-desk
+  .reception-panel
+  > header
+  > .reception-queue-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  justify-self: stretch;
+}
+
+/* Tablets: the four filters take their own full row under the title. */
+html[data-device="tablet"]
+  .reception-desk
+  .reception-panel
+  > header
+  > .reception-queue-counts {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-self: stretch;
+  gap: 8px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .reception-desk
+  .reception-panel
+  > header
+  > .reception-queue-counts
+  > button {
+  justify-content: center;
+  min-height: 44px;
+}
+
+/* Guardian portal accounts: each card keeps its full height (the list's
+   bounded height squeezed the rows so names and badges spilled over the card
+   edges), and on phones the list scrolls with the page instead of inside a
+   box of its own. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .portal-directory-results {
+  grid-auto-rows: max-content;
+}
+
+html[data-device="phone"] .portal-directory-results {
+  max-height: none;
+  overflow: visible;
+  padding-inline-end: 0;
+}
+
+/* Account search takes the whole width so its hint is readable; the create
+   button sits on its own line below it. */
+html[data-device="phone"] .portal-guardian-search-row {
+  flex-wrap: wrap;
+}
+
+html[data-device="phone"] .portal-guardian-search-row > .field {
+  flex: 1 1 100%;
+}

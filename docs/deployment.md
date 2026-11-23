@@ -66,7 +66,7 @@ Online renewal uses CSRF, idempotency, application permissions and an audited co
 
 `upgrade.ps1` is the older advanced binary-only workflow for manually managed deployments. It does not synchronize an installer journal, preserve its phrase binding, or automatically restore data after a failed target startup. Use the offline setup update for installer-owned hosts; the wizard does not invoke this script. Incompatible schema changes are outside the supported installer update protocol.
 
-Public staff/guardian access remains separately provisioned and disabled in the LAN-only example. Native cloudflared credentials/DNS and optional R2 storage are not fabricated by setup. install-cloudflared.ps1 retains protected staging, trusted SHA256 and dedicated service SID checks.
+Setup never enables internet access. An administrator can later publish the staff and guardian portals through a Cloudflare Tunnel from Administration → Internet Access, using one address or two subdomains; the server embeds and supervises the pinned connector itself. See [internet access](internet-access.md) and the [Arabic administrator guide](INTERNET-ACCESS-AR.md). Optional R2 storage is not fabricated by setup.
 
 ## Build and acceptance
 

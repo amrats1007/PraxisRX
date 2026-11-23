@@ -882,8 +882,8 @@ test("doctor patient files expose only granted sections", async ({ page }) => {
     })
     .fill(child.name);
   await page.getByRole("option").filter({ hasText: child.name }).click();
-  await expect(page.getByRole("tab")).toHaveText(["Patient Details"]);
-  await page.getByRole("tab", { name: "Patient Details", exact: true }).click();
+  await expect(page.getByRole("tab")).toHaveText(["Basic Information"]);
+  await page.getByRole("tab", { name: "Basic Information", exact: true }).click();
   await expect(page.getByRole("tabpanel")).toContainText(child.phone);
   expect(
     reads.some((path) =>

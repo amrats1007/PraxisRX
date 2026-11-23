@@ -45,6 +45,12 @@ func TestHolidaySettingsScopedCommandRequiresItsActualHoursOperation(t *testing.
 		for _, level := range []int{tc.previous, tc.minimum} {
 			t.Run(fmt.Sprintf("%s/level%d", tc.name, level), func(t *testing.T) {
 				e, db := engine(t)
+				if _, err := db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('holiday-editor','staff','holiday-editor','Holiday Editor','hash','[]','now')`); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.Exec(`INSERT INTO account_application_access(user_id,version) VALUES('holiday-editor',1)`); err != nil {
+					t.Fatal(err)
+				}
 				if _, err := db.Exec(`INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('holiday-editor','hours',?)`, level); err != nil {
 					t.Fatal(err)
 				}

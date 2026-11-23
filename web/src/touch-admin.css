@@ -1,0 +1,35 @@
+/* Administration and shared list controls on phones and tablets
+   (html[data-device]). Desktop is unchanged. */
+
+/* Page arrows under every catalog and list: full-size tap targets. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .reception-pagination
+  button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Diagnosis tree: each branch is a full-height row and its expand toggle a
+   proper target, instead of 28px chevrons between 34px rows. */
+html:is([data-device="phone"], [data-device="tablet"]) .diagnosis-branch-select {
+  min-block-size: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.diagnosis-branch-toggle, .diagnosis-branch-leaf) {
+  inline-size: 40px;
+  block-size: 40px;
+}
+
+/* Sortable report column headers. */
+html:is([data-device="phone"], [data-device="tablet"]) main th > button {
+  min-height: 40px;
+}
+
+/* Reorder arrows in catalog rows and dose cards. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .medication-order-controls
+  > button {
+  min-width: 40px;
+  min-height: 40px;
+}

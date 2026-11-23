@@ -29,6 +29,7 @@ for (const id of ["team", "administrators", "roles"])
 for (const id of ["backups-local", "backups-cloud", "recovery-package"])
   edit[id] = ["backup.manage"];
 Object.assign(edit, {
+  "internet-access": ["settings.manage"],
   "print-templates": ["printing.manage"],
   patients: ["patients.register"],
   guardians: ["guardians.manage"],

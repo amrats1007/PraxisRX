@@ -373,6 +373,19 @@ func WithRequest(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, requestKey{}, id)
 }
 func RequestID(ctx context.Context) string { id, _ := ctx.Value(requestKey{}).(string); return id }
+
+type listenerKey struct{}
+
+// WithListener records which listener accepted a request ("lan", "internet"
+// or "development") so commands can restrict where they may be issued.
+func WithListener(ctx context.Context, mode string) context.Context {
+	return context.WithValue(ctx, listenerKey{}, mode)
+}
+
+func ListenerFrom(ctx context.Context) string {
+	mode, _ := ctx.Value(listenerKey{}).(string)
+	return mode
+}
 func Decode(r *http.Request, v any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 2<<20))
 	dec.DisallowUnknownFields()

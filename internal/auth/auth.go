@@ -32,9 +32,13 @@ var Permissions = append(append(core.UpgradePermissions([]string{"patients.read"
 var SecretaryPermissions = core.UpgradeReadPermissions(core.UpgradePermissions([]string{"patients.read", "patients.register", "guardians.manage", "appointments.manage", "visits.manage", "visits.intake", "results.capture", "payments.record", "refunds.request", "attachments.upload"}))
 
 type Options struct {
-	Development       bool
-	BootstrapToken    string
-	Origins           []string
+	Development    bool
+	BootstrapToken string
+	Origins        []string
+	// ExtraOrigins returns the public internet origins trusted for writes.
+	ExtraOrigins func() []string
+	// PortalOrigins returns the public staff and guardian origins, "" when off.
+	PortalOrigins     func() (staff, guardian string)
 	BackupDirectory   string
 	SecretFingerprint func(string) string
 }
@@ -219,6 +223,13 @@ func (s *Service) csrf(r *http.Request, want string) bool {
 	for _, allowed := range s.opt.Origins {
 		if sameHTTPOrigin(origin, allowed) {
 			return true
+		}
+	}
+	if s.opt.ExtraOrigins != nil {
+		for _, allowed := range s.opt.ExtraOrigins() {
+			if sameHTTPOrigin(origin, allowed) {
+				return true
+			}
 		}
 	}
 	return s.opt.Development && (origin == "http://localhost:8080" || origin == "http://127.0.0.1:8080" || origin == "http://localhost:5173" || origin == "http://127.0.0.1:5173")
@@ -428,7 +439,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		if err := saveWorkspaceRole(tx, a.ID, a.WorkspaceRole); err != nil {
 			return nil, err
 		}
-		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": measurements.DefaultSettings(), "security": map[string]any{"remoteStaffEnabled": false, "remoteGuardianEnabled": false}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
+		defaults := map[string]any{"clinic": b.Clinic, "schedule": b.Schedule, "vitals": measurements.DefaultSettings(), "security": map[string]any{}, "backup": map[string]any{"intervalMinutes": 15, "cloudR2Enabled": false}}
 		clinicWithIDs, clinicErr := config.ClinicCollectionIDs(json.RawMessage(core.JSON(b.Clinic)))
 		if clinicErr != nil {
 			return nil, core.E("invalid_configuration", 400)
@@ -442,7 +453,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("invalid_configuration", 400)
 		}
 		defaults["vitals"] = systemVitals
-		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "guardianPortalEnabled": false, "remoteStaffEnabled": false, "remoteGuardianEnabled": false}
+		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "guardianPortalEnabled": false}
 		defaults["backup"] = map[string]any{"intervalMinutes": 15, "directory": s.opt.BackupDirectory, "r2Enabled": false}
 		for key, value := range defaults {
 			if _, err := tx.Exec("INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)", key, core.JSON(value), core.Time(s.e.Now())); err != nil {
@@ -531,6 +542,22 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request, p string) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName(p), Value: "", Path: "/", HttpOnly: true, Secure: !s.opt.Development, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	core.Reply(w, 200, map[string]bool{"loggedOut": true})
+}
+
+// ConfirmPassword re-checks the signed-in user's password for sensitive
+// commands and shares the sign-in throttle.
+func (s *Service) ConfirmPassword(r *http.Request, a core.Actor, password string) error {
+	if s.limited(r) {
+		return core.E("rate_limited", 429)
+	}
+	if a.Restricted {
+		return core.E("forbidden", 403)
+	}
+	var hash string
+	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT password_hash FROM users WHERE id=?", a.ID).Scan(&hash); err != nil || !VerifyPassword(hash, password) {
+		return core.E("invalid_credentials", 401)
+	}
+	return nil
 }
 func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, p string) {
 	a, csrf, err := s.authenticate(r, p)
@@ -676,9 +703,14 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 	if schedule.Validate() == nil {
 		result["schedule"] = map[string]any{"opens": schedule.Opens, "closes": schedule.Closes, "days": schedule.Days, "weeklyHours": schedule.WeeklyHours}
 	}
-	if len(s.opt.Origins) >= 3 {
-		result["staffOrigin"] = s.opt.Origins[1]
-		result["guardianOrigin"] = s.opt.Origins[2]
+	if s.opt.PortalOrigins != nil {
+		staffOrigin, guardianOrigin := s.opt.PortalOrigins()
+		if staffOrigin != "" {
+			result["staffOrigin"] = staffOrigin
+		}
+		if guardianOrigin != "" {
+			result["guardianOrigin"] = guardianOrigin
+		}
 	}
 	core.Reply(w, 200, result)
 }

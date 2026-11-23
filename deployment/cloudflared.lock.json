@@ -1,0 +1,9 @@
+{
+  "version": "2026.11.1",
+  "license": "Apache-2.0",
+  "source": "https://github.com/cloudflare/cloudflared/releases/download/{version}/{file}",
+  "assets": {
+    "amd64": { "file": "cloudflared-windows-amd64.exe", "sha256": "341deda3db5ec498a0482254d6c38c0b7cf01a30c37bb5dd95d2216d08955e35" },
+    "386": { "file": "cloudflared-windows-386.exe", "sha256": "060868e138e638237e33329315c3e374e0156a2fb18879e571dbc0d506060df3" }
+  }
+}

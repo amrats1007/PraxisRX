@@ -139,6 +139,11 @@ administrationGrants["system-health"] = [
   "",
   "settings.manage",
 ];
+administrationGrants["internet-access"] = [
+  "settings.read",
+  "",
+  "settings.manage",
+];
 administrationGrants["backup-export"] = ["backup.read"];
 
 export function projectApplicationActor(
@@ -259,6 +264,7 @@ for (const application of [
   "portal-capacity",
   "security",
   "system-health",
+  "internet-access",
   "vitals",
   "growth-standards",
   "medications",

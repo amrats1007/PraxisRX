@@ -41,5 +41,10 @@ foreach ($assetLicense in @('cmd/clinic-setup/assets/fonts/NotoSansArabic-OFL.tx
     if (-not (Test-Path -LiteralPath $assetLicense)) { $missing.Add($assetLicense); continue }
     [void]$notice.AppendLine("`n============================================================`nEmbedded installer asset: $assetLicense`n$([IO.File]::ReadAllText((Join-Path (Get-Location) $assetLicense)))")
 }
+# The bundled server embeds the pinned Cloudflare connector for internet access.
+$cloudflaredLock = Get-Content -LiteralPath 'deployment/cloudflared.lock.json' -Raw | ConvertFrom-Json
+$cloudflaredLicense = 'deployment/third-party/cloudflared-LICENSE.txt'
+if (-not (Test-Path -LiteralPath $cloudflaredLicense)) { $missing.Add($cloudflaredLicense) }
+else { [void]$notice.AppendLine("`n============================================================`ncloudflared $($cloudflaredLock.version) (embedded connector, Copyright Cloudflare, Inc., https://github.com/cloudflare/cloudflared)`n$([IO.File]::ReadAllText((Join-Path (Get-Location) $cloudflaredLicense)))") }
 if($missing.Count -gt 0){throw ('Missing component licence text: ' + (($missing | Sort-Object -Unique) -join ', '))}
 [IO.File]::WriteAllText((Join-Path (Get-Location) 'web/public/THIRD-PARTY-NOTICES.txt'), $notice.ToString(), [Text.UTF8Encoding]::new($false))

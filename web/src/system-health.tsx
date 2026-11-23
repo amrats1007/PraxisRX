@@ -217,17 +217,29 @@ function HealthSnapshot() {
       : database?.status === "unavailable"
         ? "critical"
         : "unknown";
-  const tunnelStates: Record<string, HealthText> = {
-    running: ["الخدمة تعمل", "Service Running"],
-    stopped: ["متوقفة", "Stopped"],
-    not_installed: ["غير مثبتة", "Not Installed"],
-    unavailable: ["غير متاحة", "Unavailable"],
-    unsupported: ["غير مدعومة", "Unsupported"],
-    starting: ["جارٍ التشغيل", "Starting"],
-    stopping: ["جارٍ الإيقاف", "Stopping"],
-    paused: ["معلّقة", "Paused"],
-    transitioning: ["جارٍ تغيير الحالة", "Changing State"],
+  const internetStates: Record<string, HealthText> = {
+    connected: ["متصل", "Connected"],
+    starting: ["جارٍ الاتصال", "Connecting"],
+    reconnecting: ["جارٍ إعادة الاتصال", "Reconnecting"],
+    failed: ["فشل الاتصال", "Connection Failed"],
+    off: ["غير متصل", "Not Connected"],
   };
+  const internet = snapshot?.internetAccess;
+  const internetText: HealthText = !internet
+    ? ["غير متاح", "Unavailable"]
+    : internet.invalidConfiguration
+      ? ["الإعدادات تالفة", "Settings Damaged"]
+      : !internet.enabled
+        ? ["متوقف", "Off"]
+        : internet.listener === "port_unavailable"
+          ? ["المنفذ المحلي مستخدم", "Local Port in Use"]
+          : !internet.tokenConfigured
+            ? ["رمز النفق غير مضبوط", "Tunnel Token Not Set"]
+            : internetStates[internet.tunnel?.state || ""] || [
+                "غير متاح",
+                "Unavailable",
+              ];
+
   const volumeCard = (kind: "data" | "backup") => {
     const volume = storage?.volumes?.find((item) => item.kind === kind);
     const metrics = volumeMetrics(volume),
@@ -805,38 +817,12 @@ function HealthSnapshot() {
                     <bdi>{snapshot.lanListener || unknown}</bdi>,
                   ],
                   [
-                    text(["وصول الفريق عن بُعد", "Remote Staff Access"]),
-                    bool(security?.remoteStaffEnabled),
-                  ],
-                  [
-                    text(["مستمع الفريق عن بُعد", "Remote Staff Listener"]),
-                    bool(
-                      snapshot.remoteStaffListenerConfigured,
-                      text(["مهيأ", "Configured"]),
-                      text(["غير مهيأ", "Not Configured"]),
-                    ),
+                    text(["الوصول عبر الإنترنت", "Internet Access"]),
+                    text(internetText),
                   ],
                   [
                     text(["بوابة أولياء الأمور", "Guardian Portal"]),
                     bool(security?.guardianPortalEnabled),
-                  ],
-                  [
-                    text([
-                      "وصول أولياء الأمور عن بُعد",
-                      "Remote Guardian Access",
-                    ]),
-                    bool(security?.remoteGuardianEnabled),
-                  ],
-                  [
-                    text([
-                      "مستمع أولياء الأمور عن بُعد",
-                      "Remote Guardian Listener",
-                    ]),
-                    bool(
-                      snapshot.remoteGuardianListenerConfigured,
-                      text(["مهيأ", "Configured"]),
-                      text(["غير مهيأ", "Not Configured"]),
-                    ),
                   ],
                   [
                     text(["جلسة الفريق (دقائق)", "Staff Session (Minutes)"]),
@@ -849,30 +835,13 @@ function HealthSnapshot() {
                     ]),
                     number(security?.guardianSessionMinutes),
                   ],
-                  [
-                    text(["خدمة النفق", "Tunnel Service"]),
-                    text(
-                      tunnelStates[snapshot.tunnel?.state || ""] || [
-                        "غير متاح",
-                        "Unavailable",
-                      ],
-                    ),
-                  ],
                 ]}
               />
-              <p className="health-inline-note">
-                {snapshot.tunnel?.state === "running" &&
-                snapshot.tunnel.connectionVerified !== true
-                  ? text([
-                      "الخدمة تعمل؛ لم يتم التحقق من الاتصال الخارجي.",
-                      "Service running; external connectivity is unverified.",
-                    ])
-                  : text([
-                      "حالة الخدمة لا تثبت إمكانية الاتصال الخارجي.",
-                      "Service status does not confirm external connectivity.",
-                    ])}
-              </p>
               {shortcut("security", ["إعدادات الأمان", "Security Settings"])}
+              {shortcut("internet-access", [
+                "الوصول عبر الإنترنت",
+                "Internet Access",
+              ])}
             </Card>
           </div>
           <Card

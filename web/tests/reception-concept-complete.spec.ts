@@ -637,7 +637,7 @@ test("patient file exposes remaining sections without overview or family tabs", 
   await page.getByRole("option").filter({ hasText: "سليم أحمد" }).click();
   await expect(page.locator(".patient-file-tabs")).toBeVisible();
   await expect(
-    page.getByRole("tab", { name: "بيانات المريض", exact: true }),
+    page.getByRole("tab", { name: "البيانات الأساسية", exact: true }),
   ).toBeVisible();
   for (const name of ["نظرة عامة", "روابط الأسرة", "مراسلات الأسرة"])
     await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);

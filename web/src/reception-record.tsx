@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ReceptionNotePreview } from "./reception-note-preview";
+import { useDeviceClass } from "./device-class";
 import {
   ChevronLeft,
   ChevronRight,
@@ -242,7 +243,28 @@ export function ReceptionBadgeStrip({
     viewport = useRef<HTMLDivElement>(null);
   const badges = Children.toArray(children),
     rtl = lang === "ar";
+  // Phones and tablets show every badge, wrapped onto as many lines as needed,
+  // instead of paging a single line with arrows.
+  const wrap = useDeviceClass() !== "desktop";
   const [ready, setReady] = useState(false);
+  // Wrapped badges need no measuring, but they would still reflow when the UI
+  // font arrives; reveal them once fonts settle, like the paged strip.
+  const [fontsSettled, setFontsSettled] = useState(
+    () => document.fonts.status !== "loading",
+  );
+  useEffect(() => {
+    if (!wrap) return;
+    let active = true;
+    const check = () => {
+      if (!active) return;
+      if (document.fonts.status === "loading") document.fonts.ready.then(check);
+      else setFontsSettled(true);
+    };
+    check();
+    return () => {
+      active = false;
+    };
+  }, [wrap]);
   const measuredLayout = useRef<BadgeLayout>({
     sizes: [],
     gap: 0,
@@ -259,6 +281,7 @@ export function ReceptionBadgeStrip({
   latestPage.current = page;
   const invalidateMeasurement = useRef<() => void>(() => {});
   useLayoutEffect(() => {
+    if (wrap) return;
     const root = shell.current!,
       row = viewport.current!;
     let active = true;
@@ -389,7 +412,7 @@ export function ReceptionBadgeStrip({
       visibility.disconnect();
       document.fonts.removeEventListener("loadingdone", measure);
     };
-  }, [lang]);
+  }, [lang, wrap]);
   useLayoutEffect(() => {
     invalidateMeasurement.current();
   }, [page.start]);
@@ -432,6 +455,32 @@ export function ReceptionBadgeStrip({
       </button>
     );
   };
+  if (wrap)
+    return (
+      <div
+        ref={shell}
+        className="reception-badge-strip"
+        data-wrap=""
+        data-ready={fontsSettled}
+      >
+        <div
+          ref={viewport}
+          id={id}
+          className="reception-row-secondary"
+          dir={rtl ? "rtl" : "ltr"}
+        >
+          {badges.map((badge, index) => (
+            <span
+              key={(badge as { key?: string }).key ?? index}
+              className="reception-badge-item"
+              data-visible="true"
+            >
+              {badge}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div
       ref={shell}

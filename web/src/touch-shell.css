@@ -1,0 +1,602 @@
+/*
+ * App-style shell for phones and tablets (html[data-device] from
+ * device-class.ts). Desktop never matches these selectors, so its layout is
+ * unchanged. Rules apply only once a signed-in workspace shows .touch-nav.
+ */
+:root {
+  --touch-tabbar-height: 64px;
+  --touch-rail-width: 88px;
+  --touch-safe-top: env(safe-area-inset-top, 0px);
+  --touch-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --touch-safe-left: env(safe-area-inset-left, 0px);
+  --touch-safe-right: env(safe-area-inset-right, 0px);
+  --touch-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.touch-nav {
+  display: none;
+}
+
+/* ---------- Common touch behaviour ---------- */
+html:is([data-device="phone"], [data-device="tablet"]) {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(button, a, [role="button"], summary, label, select) {
+  touch-action: manipulation;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) body {
+  overscroll-behavior-y: none;
+}
+
+/* Pressed feedback replaces hover on touch screens. */
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(button, .button, [role="button"]):not(:disabled):active {
+  transform: scale(0.97);
+  transition: transform 0.08s ease;
+}
+
+/* iOS zooms into inputs under 16px; keep every field at 16px or more. */
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(input, select, textarea) {
+  font-size: max(16px, 1em);
+}
+
+/* ---------- Navigation: phone tab bar ---------- */
+html[data-device="phone"] .touch-nav {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 60;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  min-height: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom));
+  padding: 4px max(4px, var(--touch-safe-right)) var(--touch-safe-bottom)
+    max(4px, var(--touch-safe-left));
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: saturate(1.5) blur(18px);
+  backdrop-filter: saturate(1.5) blur(18px);
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+/* Without backdrop blur the translucent bar lets content text show through;
+   use a solid bar instead. */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  html[data-device="phone"] .touch-nav {
+    background: var(--surface);
+  }
+}
+
+.touch-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.touch-tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 15px;
+  transition: background 0.2s ease;
+}
+
+.touch-tab[aria-current="page"] {
+  color: var(--teal);
+}
+
+.touch-tab[aria-current="page"] .touch-tab-icon {
+  background: var(--teal-soft);
+}
+
+.touch-tab-label {
+  max-width: 100%;
+  white-space: nowrap;
+  /* Guard only: tab labels are kept short, but a long one must never run
+     into the neighbouring tab. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.touch-tab-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--danger);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Navigation: tablet side rail ---------- */
+html[data-device="tablet"] .touch-nav {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: calc(var(--touch-rail-width) + var(--touch-safe-right));
+  padding: calc(16px + var(--touch-safe-top)) 0
+    calc(12px + var(--touch-safe-bottom));
+  background: var(--surface);
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+html[data-device="tablet"] .touch-nav .touch-tab {
+  flex: none;
+  width: 84px;
+  min-height: 64px;
+  font-size: 12px;
+}
+
+html[data-device="tablet"] .touch-nav .touch-tab:last-child {
+  margin-block-start: auto;
+}
+
+html[data-device="tablet"] .touch-tab-label {
+  white-space: normal;
+  text-align: center;
+}
+
+/* ---------- Shell layout on touch screens ---------- */
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .sidebar,
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .mobile-overlay,
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .menu-button {
+  display: none !important;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .workspace {
+  margin-inline-start: 0;
+  width: 100%;
+}
+
+html[data-device="tablet"]
+  body:has(.touch-nav)
+  :is(.workspace, .system-header.topbar, .system-connection-banner) {
+  margin-inline-start: var(--touch-rail-width);
+  width: calc(100% - var(--touch-rail-width));
+}
+
+html[data-device="tablet"] body:has(.touch-nav) .system-header.topbar {
+  z-index: 61;
+}
+
+/* The tab bar must never cover the last row or a sticky action bar. */
+html[data-device="phone"] body:has(.touch-nav) .workspace {
+  padding-block-end: calc(
+    var(--touch-tabbar-height) + var(--touch-safe-bottom)
+  );
+}
+
+html[data-device="phone"] body:has(.touch-nav) .workspace-main {
+  padding-block-end: 28px;
+}
+
+/* Loading and toast messages float above the tab bar, not over it. */
+html[data-device="phone"] body:has(.touch-nav) .global-data-loading {
+  inset-block-end: calc(
+    var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px
+  );
+}
+
+/* ---------- Compact app bar on phones ---------- */
+html[data-device="phone"] body:has(.touch-nav) .system-header.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 52px;
+  padding: calc(6px + var(--touch-safe-top))
+    max(var(--workspace-content-gutter, 16px), var(--touch-safe-right)) 6px
+    max(var(--workspace-content-gutter, 16px), var(--touch-safe-left));
+  border-bottom-width: 1px;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  .system-header-identity {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  .system-header-workspace {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+/* Account, display and sign-out live in the "More" sheet on phones. */
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  :is(
+    .workspace-switch,
+    .workspace-switcher,
+    .system-header-application,
+    .preference-controls,
+    .account-button,
+    .system-logout
+  ),
+html[data-device="tablet"]
+  body:has(.touch-nav)
+  .system-header
+  :is(
+    .workspace-switch,
+    .workspace-switcher,
+    .preference-controls,
+    .account-button,
+    .system-logout
+  ) {
+  display: none !important;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  .system-header-marker {
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: var(--font-size-label);
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  .system-header-actions {
+  flex: none;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+/* ---------- Page transition ---------- */
+@keyframes touch-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .workspace-main[data-touch-enter] {
+  animation: touch-page-in 0.24s var(--touch-ease);
+}
+
+/* ---------- Bottom sheet ---------- */
+.touch-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.touch-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 20 32 / 0.45);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.touch-sheet {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+  padding-bottom: var(--touch-safe-bottom);
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.2);
+  transform: translateY(105%);
+  transition: transform 0.32s var(--touch-ease);
+  outline: none;
+}
+
+.touch-sheet-layer[data-shown] .touch-sheet-scrim {
+  opacity: 1;
+}
+
+.touch-sheet-layer[data-shown] .touch-sheet {
+  transform: none;
+}
+
+html[data-device="tablet"] .touch-sheet,
+html[data-device="desktop"] .touch-sheet {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: min(480px, calc(100vw - 48px));
+  max-height: 84dvh;
+  border-radius: 24px;
+  opacity: 0;
+  transform: translate(-50%, -46%) scale(0.97);
+  transition:
+    transform 0.26s var(--touch-ease),
+    opacity 0.2s ease;
+}
+
+html:is([data-device="tablet"], [data-device="desktop"])
+  .touch-sheet-layer[data-shown]
+  .touch-sheet {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+.touch-sheet-head {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 56px 10px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.touch-sheet-head strong {
+  font-size: var(--font-size-section);
+  font-weight: 800;
+}
+
+.touch-sheet-grabber {
+  width: 38px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+html:is([data-device="tablet"], [data-device="desktop"]) .touch-sheet-grabber {
+  visibility: hidden;
+}
+
+.touch-sheet-close {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.touch-sheet-body {
+  display: grid;
+  /* Groups clip their rounded corners (overflow: hidden), which lets a
+     bounded grid squeeze them; keep each at full height and scroll instead. */
+  grid-auto-rows: max-content;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 24px;
+}
+
+.touch-sheet-group {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.touch-sheet-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.touch-sheet-cell + .touch-sheet-cell::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 58px 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.touch-sheet-cell[aria-current="page"] {
+  color: var(--teal);
+}
+
+.touch-sheet-cell[data-danger] {
+  color: var(--danger);
+}
+
+.touch-sheet-cell:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.touch-sheet-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.touch-sheet-cell[data-danger] .touch-sheet-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.touch-sheet-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.touch-sheet-text small {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+.touch-switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+  transition: background 0.2s ease;
+}
+
+.touch-switch::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.25);
+  transition: inset-inline-start 0.2s var(--touch-ease);
+}
+
+.touch-switch[data-on] {
+  background: var(--teal);
+}
+
+.touch-switch[data-on]::after {
+  inset-inline-start: 22px;
+}
+
+.touch-sheet-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.touch-sheet-account strong {
+  display: block;
+  font-weight: 800;
+}
+
+.touch-sheet-account small {
+  color: var(--muted);
+}
+
+html[data-touch-sheet="open"] body {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .touch-sheet,
+  .touch-sheet-scrim,
+  .touch-tab-icon,
+  html:is([data-device="phone"], [data-device="tablet"])
+    .workspace-main[data-touch-enter] {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media print {
+  .touch-nav,
+  .touch-sheet-layer {
+    display: none !important;
+  }
+}
+
+/* ---------- Workspace homes on touch screens ---------- */
+/* Phone header: clinic mark only; the workspace name sits beside it. */
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  .clinic-header-name {
+  display: none;
+}
+
+html[data-device="phone"] body:has(.touch-nav) .system-header .brand {
+  flex: none;
+}
+
+html[data-device="phone"] body:has(.touch-nav) .toast {
+  inset-inline: 12px;
+  bottom: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px);
+  max-width: none;
+  border-radius: 14px;
+}
+
+/* Focused fields scroll into the visible area between the pinned header and
+   section strip above, and the tab bar and save bar below. */
+html[data-device="phone"]:has(.touch-nav) {
+  scroll-padding-block: calc(var(--system-header-height) + 64px)
+    calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 96px);
+}
+
+html[data-device="tablet"]:has(.touch-nav) {
+  scroll-padding-block: calc(var(--system-header-height) + 64px) 96px;
+}

@@ -186,6 +186,9 @@ func exerciseIndependentCommand(t *testing.T, tc independenceCommand) {
 	for _, owner := range owners {
 		minimum := tc.owners[owner]
 		for denied := 0; denied < minimum; denied++ {
+			if denied == 4 {
+				continue // not a valid application level
+			}
 			set(owner, denied)
 			forbidden(load(), fmt.Sprintf("denied-%s-%d", owner, denied), 0)
 		}
@@ -203,6 +206,9 @@ func exerciseIndependentCommand(t *testing.T, tc independenceCommand) {
 	for _, owner := range owners {
 		minimum := tc.owners[owner]
 		for denied := 0; denied < minimum; denied++ {
+			if denied == 4 {
+				continue // not a valid application level
+			}
 			set(owner, denied)
 			// Keep the original successful request snapshot. Current saved access
 			// must reject even a cached response while sibling grants remain high.

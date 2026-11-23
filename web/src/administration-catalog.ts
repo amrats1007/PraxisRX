@@ -512,6 +512,17 @@ export const administrationApplications: AdministrationApplication[] = [
     ["متابعة صحة النظام", "Monitor system health"],
     Database,
   ),
+  app(
+    "internet-access",
+    "system",
+    ["الوصول عبر الإنترنت", "Internet Access"],
+    [
+      "إتاحة البوابتين عبر عنوان على الإنترنت",
+      "Publish the portals on an internet address",
+    ],
+    Globe,
+    ["settings.manage"],
+  ),
 ];
 export function administrationApplication(id: string) {
   return administrationApplications.find(

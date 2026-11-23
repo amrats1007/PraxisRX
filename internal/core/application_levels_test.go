@@ -10,9 +10,16 @@ import (
 )
 
 func TestApplicationLevelsAreCumulativeWithinOneApplication(t *testing.T) {
+	// Level 4 is not an application level; grants jump from edit (3) to delete (5).
 	for level := 0; level <= 5; level++ {
+		if level == 4 {
+			continue
+		}
 		a := core.Actor{Portal: "staff", Permissions: []string{"*"}, ApplicationLevels: map[string]int{"patients": level}}
 		for minimum := 1; minimum <= 5; minimum++ {
+			if minimum == 4 {
+				continue
+			}
 			if got := core.RequireApplicationLevel(a, "patients", minimum) == nil; got != (level >= minimum) {
 				t.Fatalf("level %d minimum %d: %v", level, minimum, got)
 			}

@@ -25,6 +25,9 @@ func TestRegistrationPolicySettingIsIndependentOfSources(t *testing.T) {
 		t.Fatal("policy reader received sources")
 	}
 	editor := f.actor("policy-only-editor", "staff", []string{"settings.read", "settings.create", "settings.manage"})
+	if _, err := f.db.Exec(`INSERT INTO account_application_access(user_id,version) VALUES('policy-only-editor',1)`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.db.Exec(`INSERT INTO account_application_overrides VALUES('policy-only-editor','registration-policy',3)`); err != nil {
 		t.Fatal(err)
 	}

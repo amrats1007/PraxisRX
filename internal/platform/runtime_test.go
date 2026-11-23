@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -63,16 +64,31 @@ func TestBitLockerPolicyIsExplicitAndFailsClosedOnlyWhenRequired(t *testing.T) {
 		t.Fatal("read-only backup volume accepted")
 	}
 }
-func TestProductionRuntimeRejectsSharedRemoteOriginAndTLSOutsideData(t *testing.T) {
+func TestProductionRuntimeRejectsTLSOutsideState(t *testing.T) {
 	base := t.TempDir()
-	c := Runtime{DataDir: filepath.Join(base, "data"), BackupDir: filepath.Join(base, "backup"), Listen: "127.0.0.1:8443", LANOrigin: "https://clinic.lan:8443", CertificateFile: filepath.Join(base, "data", "tls", "server.crt"), PrivateKeyFile: filepath.Join(base, "data", "tls", "server.key"), RemoteStaffListen: "127.0.0.1:9081", RemoteGuardianListen: "127.0.0.1:9082", StaffOrigin: "https://same.example", GuardianOrigin: "https://same.example"}
-	if c.Validate() == nil {
-		t.Fatal("shared origins accepted")
-	}
-	c.GuardianOrigin = "https://guardian.example"
-	c.PrivateKeyFile = filepath.Join(base, "outside.key")
+	c := Runtime{DataDir: filepath.Join(base, "data"), BackupDir: filepath.Join(base, "backup"), Listen: "127.0.0.1:8443", LANOrigin: "https://clinic.lan:8443", CertificateFile: filepath.Join(base, "data", "tls", "server.crt"), PrivateKeyFile: filepath.Join(base, "outside.key")}
 	if c.Validate() == nil {
 		t.Fatal("unprotected key accepted")
+	}
+}
+func TestLoadRuntimeIgnoresAndReportsLegacyTunnelFields(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"data", "backup"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(root, "runtime.json")
+	raw := `{"development":true,"dataDir":` + strconv.Quote(filepath.Join(root, "data")) + `,"backupDir":` + strconv.Quote(filepath.Join(root, "backup")) + `,"listen":"127.0.0.1:8080","remoteStaffListen":"127.0.0.1:9081","staffOrigin":"https://staff.example.com","cloudflareAccess":{"issuer":"https://x.cloudflareaccess.com","audience":"a"}}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadRuntime(path)
+	if err != nil {
+		t.Fatal("legacy tunnel fields must not block startup:", err)
+	}
+	if c.LegacyTunnelFields != "cloudflareAccess,remoteStaffListen,staffOrigin" {
+		t.Fatalf("legacy fields = %q", c.LegacyTunnelFields)
 	}
 }
 func TestRotatingLogPreservesBoundedOwnedFiles(t *testing.T) {

@@ -5,6 +5,7 @@ import {
   CalendarDays,
   FileText,
   FolderSearch,
+  HeartPulse,
   Stethoscope,
   UserRound,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import { PatientFileTabs } from "./patient-file-tabs";
 import { PatientDetails, PatientAppointments } from "./patient-file-sections";
 import { patientClinicalTabs } from "./patient-file-clinical";
 import { PatientFileMedical } from "./patient-file-medical";
+import { PatientFileMedicalData } from "./patient-file-medical-data";
 import { ResourceLoadingBoundary } from "./resource-loading-boundary";
 import {
   ResourceTransitionBoundary,
@@ -82,9 +84,15 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
     tabs = [
       {
         id: "details",
-        label: ar ? "بيانات المريض" : "Patient Details",
+        label: ar ? "البيانات الأساسية" : "Basic Information",
         icon: UserRound,
         allowed: c.registryRead,
+      },
+      {
+        id: "medicalData",
+        label: ar ? "البيانات الطبية" : "Medical Data",
+        icon: HeartPulse,
+        allowed: c.clinicalRead || c.resultsRead,
       },
       {
         id: "appointments",
@@ -100,14 +108,15 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
       },
       {
         id: "medical",
-        label: ar ? "البيانات الطبية" : "Medical Data",
+        label: ar ? "السجلات الطبية" : "Medical Records",
         icon: Stethoscope,
         allowed: medicalTabs.length > 0,
       },
     ].filter((tab) => tab.allowed),
+    // The summary tab reads several clinical sources; open it only on request.
     activeTab = tabs.some((tab) => tab.id === selectedTab)
       ? selectedTab
-      : tabs[0]?.id,
+      : (tabs.find((tab) => tab.id !== "medicalData") || tabs[0])?.id,
     activeMedical = medicalTabs.some((tab) => tab.id === selectedMedicalTab)
       ? selectedMedicalTab
       : medicalTabs[0]?.id,
@@ -207,6 +216,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
         (
           {
             visits: "clinical",
+            medicalData: c.clinicalRead ? "clinical" : "results",
             appointments: "appointments",
             results: "results",
           } as Record<string, string>
@@ -356,6 +366,20 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
                           <PatientDetails patient={patient.data} />
                         )}
                       </State>
+                    )}
+                    {active === "medicalData" && (
+                      <PatientFileMedicalData
+                        patientId={selection.patientId}
+                        patient={patient.data || undefined}
+                        onOpenTests={
+                          medicalTabs.some((tab) => tab.id === "test")
+                            ? () => {
+                                setMedicalTab("test");
+                                selectTab("medical");
+                              }
+                            : undefined
+                        }
+                      />
                     )}
                   </section>
                 )}

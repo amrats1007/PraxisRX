@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/misktech/praxisrx/internal/internetaccess"
 	"github.com/misktech/praxisrx/internal/platform"
 )
 
@@ -55,10 +56,8 @@ func TestCloudflareAccessStaffBoundaryRetainsApplicationAuthentication(t *testin
 	http.DefaultTransport = accessBoundaryTransport{client: server.Client(), serverURL: server.URL}
 	defer func() { http.DefaultTransport = previous }()
 	a := testApp(t)
-	execFixture(t, a, `INSERT INTO settings(key,value,version,updated_at) VALUES('security','{"remoteStaffEnabled":true}',1,'now')`)
-	a.Config.StaffOrigin = "https://staff.example"
-	a.Config.GuardianOrigin = "https://guardian.example"
-	a.Config.CloudflareAccess = &platform.CloudflareAccessConfig{Issuer: "https://clinic.cloudflareaccess.com", Audience: "staff-aud"}
+	split := internetaccess.Settings{Mode: internetaccess.ModeSplit, StaffAddress: "staff.example", GuardianAddress: "guardian.example", StaffEnabled: true, GuardianEnabled: true, LocalPort: 9081, Access: &internetaccess.AccessPolicy{Issuer: "https://clinic.cloudflareaccess.com", Audience: "staff-aud"}}
+	setInternetSettings(t, a, split)
 	head := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","kid":"test"}`))
 	claims, _ := json.Marshal(map[string]any{"iss": "https://clinic.cloudflareaccess.com", "aud": []string{"staff-aud"}, "iat": time.Now().Unix() - 10, "exp": time.Now().Unix() + 300, "email": "admin@example.com"})
 	content := head + "." + base64.RawURLEncoding.EncodeToString(claims)
@@ -68,7 +67,7 @@ func TestCloudflareAccessStaffBoundaryRetainsApplicationAuthentication(t *testin
 		t.Fatal(err)
 	}
 	assertion := content + "." + base64.RawURLEncoding.EncodeToString(sig)
-	handler := a.Handler("remote-staff")
+	handler := a.Handler("internet")
 	request := func(mode, path, host, remote, token string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest("GET", path, nil)
@@ -79,14 +78,16 @@ func TestCloudflareAccessStaffBoundaryRetainsApplicationAuthentication(t *testin
 		}
 		w := httptest.NewRecorder()
 		h := handler
-		if mode != "remote-staff" {
+		if mode != "internet" {
 			h = a.Handler(mode)
 		}
 		h.ServeHTTP(w, r)
 		return w
 	}
-	for _, path := range []string{"/api/v1/health", "/api/v1/staff/auth/me", "/"} {
-		w := request("remote-staff", path, "staff.example", "127.0.0.1:1000", "")
+	// The server verifies Access on the staff API; the Cloudflare edge policy
+	// still covers the whole staff host.
+	for _, path := range []string{"/api/v1/staff/auth/me", "/api/v1/staff/settings"} {
+		w := request("internet", path, "staff.example", "127.0.0.1:1000", "")
 		if w.Code != 403 || !strings.Contains(w.Body.String(), "cloudflare_access_required") {
 			t.Fatalf("missing assertion %s: %d %s", path, w.Code, w.Body.String())
 		}
@@ -94,31 +95,31 @@ func TestCloudflareAccessStaffBoundaryRetainsApplicationAuthentication(t *testin
 			t.Fatal("assertion denial can be cached")
 		}
 	}
-	if w := request("remote-staff", "/api/v1/health", "staff.example", "127.0.0.1:1000", assertion); w.Code != 200 {
-		t.Fatalf("signed assertion rejected: %d %s", w.Code, w.Body.String())
+	if w := request("internet", "/api/v1/health", "staff.example", "127.0.0.1:1000", ""); w.Code != 200 {
+		t.Fatalf("health needed an assertion: %d %s", w.Code, w.Body.String())
 	}
-	if w := request("remote-staff", "/api/v1/staff/auth/me", "staff.example", "127.0.0.1:1000", assertion); w.Code != 401 {
+	if w := request("internet", "/api/v1/staff/auth/me", "staff.example", "127.0.0.1:1000", assertion); w.Code != 401 {
 		t.Fatalf("Access email replaced app login: %d %s", w.Code, w.Body.String())
 	}
 	for _, tc := range []struct{ host, remote, token string }{{"staff.example", "127.0.0.1:1000", assertion + "x"}, {"wrong.example", "127.0.0.1:1000", assertion}, {"staff.example", "192.168.1.4:1000", assertion}} {
-		if w := request("remote-staff", "/api/v1/health", tc.host, tc.remote, tc.token); w.Code != 403 {
+		if w := request("internet", "/api/v1/staff/auth/me", tc.host, tc.remote, tc.token); w.Code != 403 {
 			t.Fatalf("boundary bypass: %d", w.Code)
 		}
 	}
-	for _, tc := range []struct{ mode, host, remote string }{{"lan", "clinic.lan", "192.168.1.4:1000"}, {"development", "localhost", "127.0.0.1:1000"}, {"remote-guardian", "guardian.example", "127.0.0.1:1000"}} {
+	for _, tc := range []struct{ mode, host, remote string }{{"lan", "clinic.lan", "192.168.1.4:1000"}, {"development", "localhost", "127.0.0.1:1000"}, {"internet", "guardian.example", "127.0.0.1:1000"}} {
 		if w := request(tc.mode, "/api/v1/health", tc.host, tc.remote, ""); w.Code != 200 {
 			t.Fatalf("independent %s listener blocked: %d %s", tc.mode, w.Code, w.Body.String())
 		}
 	}
 	previousUpdateRead := a.updateRead
 	a.updateRead = func() (*platform.UpdateBarrier, error) { return &platform.UpdateBarrier{}, nil }
-	if w := request("remote-staff", "/api/v1/health", "staff.example", "127.0.0.1:1000", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "cloudflare_access_required") {
+	if w := request("internet", "/api/v1/staff/auth/me", "staff.example", "127.0.0.1:1000", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "cloudflare_access_required") {
 		t.Fatalf("maintenance bypassed Access: %d %s", w.Code, w.Body.String())
 	}
 	a.updateRead = previousUpdateRead
-	a.Config.CloudflareAccess = nil
-	handler = a.Handler("remote-staff")
-	if w := request("remote-staff", "/api/v1/staff/auth/me", "staff.example", "127.0.0.1:1000", ""); w.Code != 401 {
-		t.Fatalf("legacy application auth changed: %d", w.Code)
+	split.Access = nil
+	setInternetSettings(t, a, split)
+	if w := request("internet", "/api/v1/staff/auth/me", "staff.example", "127.0.0.1:1000", ""); w.Code != 401 {
+		t.Fatalf("application auth changed without Access: %d", w.Code)
 	}
 }

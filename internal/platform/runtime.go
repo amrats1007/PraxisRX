@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/localstorage"
+	"log/slog"
 	"net"
 	"net/url"
 	"os"
@@ -14,22 +15,19 @@ import (
 )
 
 type Runtime struct {
-	Development          bool                    `json:"development"`
-	DataDir              string                  `json:"dataDir"`
-	BackupDir            string                  `json:"backupDir"`
-	StateDir             string                  `json:"stateDir,omitempty"`
-	RequireBitLocker     bool                    `json:"requireBitLocker,omitempty"`
-	Listen               string                  `json:"listen"`
-	LANOrigin            string                  `json:"lanOrigin"`
-	CertificateFile      string                  `json:"certificateFile"`
-	PrivateKeyFile       string                  `json:"privateKeyFile"`
-	RemoteStaffListen    string                  `json:"remoteStaffListen"`
-	RemoteGuardianListen string                  `json:"remoteGuardianListen"`
-	StaffOrigin          string                  `json:"staffOrigin"`
-	GuardianOrigin       string                  `json:"guardianOrigin"`
-	CloudflaredService   string                  `json:"cloudflaredService,omitempty"`
-	AttestationDir       string                  `json:"attestationDir,omitempty"`
-	CloudflareAccess     *CloudflareAccessConfig `json:"cloudflareAccess,omitempty"`
+	Development      bool   `json:"development"`
+	DataDir          string `json:"dataDir"`
+	BackupDir        string `json:"backupDir"`
+	StateDir         string `json:"stateDir,omitempty"`
+	RequireBitLocker bool   `json:"requireBitLocker,omitempty"`
+	Listen           string `json:"listen"`
+	LANOrigin        string `json:"lanOrigin"`
+	CertificateFile  string `json:"certificateFile"`
+	PrivateKeyFile   string `json:"privateKeyFile"`
+	AttestationDir   string `json:"attestationDir,omitempty"`
+	// LegacyTunnelFields names manual-tunnel keys found in runtime.json. They
+	// are ignored: internet access is managed from the administration space.
+	LegacyTunnelFields string `json:"-"`
 }
 
 // EffectiveStateDir preserves the layout of configurations created before
@@ -50,6 +48,19 @@ func LoadRuntime(path string) (Runtime, error) {
 	if err = json.Unmarshal(b, &c); err != nil {
 		return c, err
 	}
+	var present map[string]json.RawMessage
+	if json.Unmarshal(b, &present) == nil {
+		var legacy []string
+		for _, name := range []string{"cloudflareAccess", "cloudflaredService", "guardianOrigin", "remoteGuardianListen", "remoteStaffListen", "staffOrigin"} {
+			if _, ok := present[name]; ok {
+				legacy = append(legacy, name)
+			}
+		}
+		if len(legacy) > 0 {
+			c.LegacyTunnelFields = strings.Join(legacy, ",")
+			slog.Warn("legacy tunnel configuration ignored; use Internet Access in administration", "fields", c.LegacyTunnelFields)
+		}
+	}
 	// Historical native configurations can explicitly name the data directory
 	// as state. Interpret that spelling as the existing omitted-state layout
 	// in memory only; direct validation and vault construction remain strict.
@@ -62,14 +73,6 @@ func LoadRuntime(path string) (Runtime, error) {
 	return c, c.Validate()
 }
 func (c *Runtime) Validate() error {
-	if c.CloudflareAccess != nil {
-		if err := c.CloudflareAccess.Validate(); err != nil {
-			return err
-		}
-		if c.Development || c.RemoteStaffListen == "" || c.StaffOrigin == "" {
-			return errors.New("Cloudflare Access requires a production staff tunnel listener and origin")
-		}
-	}
 	if c.DataDir == "" || c.BackupDir == "" {
 		return errors.New("dataDir and backupDir are required")
 	}
@@ -128,46 +131,21 @@ func (c *Runtime) Validate() error {
 		if err != nil || host != "127.0.0.1" {
 			return errors.New("development listener must be 127.0.0.1")
 		}
-		if c.RemoteStaffListen != "" || c.RemoteGuardianListen != "" {
-			return errors.New("development mode cannot expose remote listeners")
-		}
 		return nil
-	}
-	if c.CloudflaredService == "" {
-		c.CloudflaredService = "cloudflared"
 	}
 	if c.AttestationDir != "" && (within(c.DataDir, c.AttestationDir) || within(c.BackupDir, c.AttestationDir) || within(c.EffectiveStateDir(), c.AttestationDir)) {
 		return errors.New("storage attestation authority must be outside service-writable storage")
 	}
-	ports := map[string]bool{}
-	for _, listen := range []string{c.Listen, c.RemoteStaffListen, c.RemoteGuardianListen} {
-		if listen == "" {
-			continue
-		}
-		_, port, e := net.SplitHostPort(listen)
-		n, e2 := strconv.Atoi(port)
-		if e != nil || e2 != nil || n < 1 || n > 65535 || ports[port] {
-			return errors.New("listeners require distinct valid ports")
-		}
-		ports[port] = true
+	if _, port, e := net.SplitHostPort(c.Listen); e != nil {
+		return errors.New("listener requires a valid port")
+	} else if n, e := strconv.Atoi(port); e != nil || n < 1 || n > 65535 {
+		return errors.New("listener requires a valid port")
 	}
 	if c.CertificateFile == "" || c.PrivateKeyFile == "" || c.LANOrigin == "" {
 		return errors.New("trusted LAN HTTPS configuration is required")
 	}
-	for _, origin := range []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin} {
-		if origin == "" {
-			continue
-		}
-		u, err := url.Parse(origin)
-		if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-			return fmt.Errorf("origin must be an HTTPS origin")
-		}
-	}
-	if c.RemoteStaffListen != "" && c.StaffOrigin == "" || c.RemoteGuardianListen != "" && c.GuardianOrigin == "" {
-		return errors.New("configured tunnel listeners require corresponding public HTTPS origins")
-	}
-	if c.StaffOrigin != "" && c.GuardianOrigin != "" && strings.EqualFold(c.StaffOrigin, c.GuardianOrigin) {
-		return errors.New("staff and guardian public origins must be distinct")
+	if u, err := url.Parse(c.LANOrigin); err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("origin must be an HTTPS origin")
 	}
 	for _, path := range []*string{&c.CertificateFile, &c.PrivateKeyFile} {
 		abs, e := filepath.Abs(*path)
@@ -178,15 +156,6 @@ func (c *Runtime) Validate() error {
 			return e
 		}
 		*path = abs
-	}
-	for _, listen := range []string{c.RemoteStaffListen, c.RemoteGuardianListen} {
-		if listen == "" {
-			continue
-		}
-		host, _, err := net.SplitHostPort(listen)
-		if err != nil || host != "127.0.0.1" {
-			return errors.New("tunnel listeners must bind only to 127.0.0.1")
-		}
 	}
 	exe, err := os.Executable()
 	if err != nil {

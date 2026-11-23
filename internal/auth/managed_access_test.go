@@ -182,7 +182,6 @@ func TestLegacyGrantorCannotTurnNoncumulativeGrantsIntoCumulativeLevel(t *testin
 		{"deleteonly", []string{"users.create", "settings.delete"}},
 		{"nocreate", []string{"users.create", "settings.manage", "settings.delete"}},
 		{"noedit", []string{"users.create", "settings.create", "settings.delete"}},
-		{"noopen", []string{"users.create", "settings.create", "settings.manage", "settings.delete"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

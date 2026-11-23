@@ -19,7 +19,6 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -54,6 +53,7 @@ type App struct {
 	notificationMu      sync.Mutex
 	certificateMu       sync.Mutex
 	certificateProvider *platform.TLSCertificateProvider
+	internet            *internetAccess
 }
 
 func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
@@ -138,7 +138,8 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	lifetime, cancel := context.WithCancel(ctx)
 	a := &App{Config: c, Engine: e, Vault: v, Backup: backup, mux: http.NewServeMux(), assets: assets, lifetime: lifetime, cancel: cancel, instance: instance, startedAt: time.Now()}
 	a.updateRead = platform.NewUpdateBarrierReader(configDir)
-	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin, c.StaffOrigin, c.GuardianOrigin}, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
+	a.internet = newInternetAccess(a)
+	a.Auth = auth.New(e, auth.Options{Development: c.Development, BootstrapToken: token, Origins: []string{c.LANOrigin}, ExtraOrigins: a.internetOrigins, PortalOrigins: a.internetPortalOrigins, BackupDirectory: c.BackupDir, SecretFingerprint: v.Fingerprint})
 	if err = a.ensureDefaultPolicies(ctx); err != nil && !errors.Is(err, platform.ErrUpdateMaintenance) {
 		cancel()
 		db.Close()
@@ -155,6 +156,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	documents.New(e, v).Register(a.mux, a.Auth.Middleware)
 	a.registerFiles()
 	a.registerOperations()
+	a.registerInternetAccess()
 	a.mux.HandleFunc("GET /api/v1/public/openapi", a.contract)
 	a.mux.HandleFunc("POST /api/v1/setup/branding", a.setupLogo)
 	a.mux.HandleFunc("GET /api/v1/public/branding/{id}", a.publicLogo)
@@ -206,6 +208,7 @@ func (a *App) ensureDefaultPolicies(ctx context.Context) error {
 }
 
 func (a *App) Close() error {
+	a.internet.Close()
 	a.cancel()
 	err := a.Engine.DB.Close()
 	lockErr := a.instance.Close()
@@ -215,7 +218,6 @@ func (a *App) Close() error {
 	return lockErr
 }
 func (a *App) Handler(mode string) http.Handler {
-	accessVerifier, accessErr := platform.NewCloudflareAccessVerifier(a.Config.CloudflareAccess)
 	// The bootstrap is included in the document to avoid a blank first paint.
 	// Authorize only its exact bundled bytes, without permitting arbitrary inline JS.
 	scriptHashes := ""
@@ -231,7 +233,7 @@ func (a *App) Handler(mode string) http.Handler {
 	staticHeaders := staticSecurityHeaders()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := core.ID()
-		r = r.WithContext(core.WithRequest(r.Context(), id))
+		r = r.WithContext(core.WithListener(core.WithRequest(r.Context(), id), mode))
 		w.Header().Set("X-Request-ID", id)
 		for _, header := range staticHeaders {
 			w.Header().Set(header.name, header.value)
@@ -259,15 +261,10 @@ func (a *App) Handler(mode string) http.Handler {
 			http.Redirect(w, r, strings.TrimRight(a.Config.LANOrigin, "/")+r.URL.RequestURI(), http.StatusTemporaryRedirect)
 			return
 		}
-		// Access is checked before maintenance endpoints and initialization work.
-		if mode == "remote-staff" && a.Config.CloudflareAccess != nil {
-			host, _, remoteErr := net.SplitHostPort(r.RemoteAddr)
-			address := net.ParseIP(host)
-			if remoteErr != nil || address == nil || !address.IsLoopback() || a.Config.StaffOrigin == "" || !strings.EqualFold(r.Host, strings.TrimPrefix(a.Config.StaffOrigin, "https://")) || accessErr != nil || accessVerifier.VerifyRequest(r) != nil {
-				w.Header().Set("Cache-Control", "no-store")
-				core.Fail(w, r, core.E("cloudflare_access_required", 403))
-				return
-			}
+		// Public-address rules are checked before maintenance endpoints and
+		// initialization work.
+		if mode == "internet" && !a.internetRequestAllowed(w, r) {
+			return
 		}
 		if a.updateRequest(w, r) {
 			return
@@ -281,51 +278,6 @@ func (a *App) Handler(mode string) http.Handler {
 			}
 			return
 		}
-		if mode != "lan" && mode != "development" {
-			host, _, err := net.SplitHostPort(r.RemoteAddr)
-			if err != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
-				core.Fail(w, r, core.E("forbidden", 403))
-				return
-			}
-			expected := a.Config.StaffOrigin
-			portal := "staff"
-			if mode == "remote-guardian" {
-				expected = a.Config.GuardianOrigin
-				portal = "guardian"
-			}
-			if expected == "" {
-				core.Fail(w, r, core.E("remote_access_disabled", 403))
-				return
-			}
-			expectedHost := strings.TrimPrefix(expected, "https://")
-			if !strings.EqualFold(r.Host, expectedHost) {
-				core.Fail(w, r, core.E("forbidden", 403))
-				return
-			}
-			if strings.HasPrefix(r.URL.Path, "/api/v1/") && !strings.HasPrefix(r.URL.Path, "/api/v1/"+portal+"/") && !strings.HasPrefix(r.URL.Path, "/api/v1/public/") && r.URL.Path != "/api/v1/health" && !(r.URL.Path == "/api/v1/setup" && r.Method == "GET") {
-				core.Fail(w, r, core.E("not_found", 404))
-				return
-			}
-			if strings.HasPrefix(r.URL.Path, "/api/v1/"+portal+"/") {
-				var raw string
-				var security map[string]bool
-				if a.Engine.DB.QueryRow("SELECT value FROM settings WHERE key='security'").Scan(&raw) == nil {
-					json.Unmarshal([]byte(raw), &security)
-				}
-				enabled := security["remoteStaffEnabled"]
-				if portal == "guardian" {
-					enabled = security["remoteGuardianEnabled"]
-				}
-				if !enabled {
-					core.Fail(w, r, core.E("remote_access_disabled", 403))
-					return
-				}
-			}
-			if ip := r.Header.Get("CF-Connecting-IP"); net.ParseIP(ip) != nil {
-				r.RemoteAddr = net.JoinHostPort(ip, "0")
-			}
-		}
-
 		if mode != "lan" && mode != "development" {
 			r.Header.Del("X-Forwarded-For")
 		}

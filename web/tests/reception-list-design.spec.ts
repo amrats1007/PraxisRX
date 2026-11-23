@@ -1348,12 +1348,31 @@ for (const lang of ["ar", "en"] as const)
     await expect(
       queueStrip.locator('.reception-badge-item[data-visible="false"]'),
     ).toHaveCount(0);
+    // Phones show every badge, wrapped onto extra lines, instead of paging.
     await page.setViewportSize({ width: 390, height: 1080 });
-    await expect(queueStrip.locator("button")).toHaveCount(2);
+    await expect(queueStrip.locator("button")).toHaveCount(0);
     await expect(queueStrip.locator(".reception-row-secondary")).toHaveCSS(
       "flex-wrap",
-      "nowrap",
+      "wrap",
     );
+    await expect(
+      queueStrip.locator('.reception-badge-item[data-visible="false"]'),
+    ).toHaveCount(0);
+    expect(
+      await queueStrip.evaluate((strip) => {
+        const bounds = strip.getBoundingClientRect();
+        return Array.from(
+          strip.querySelectorAll(".reception-badge-item"),
+          (item) => item.getBoundingClientRect(),
+        ).filter(
+          (box) =>
+            box.width === 0 ||
+            box.left < bounds.left - 1 ||
+            box.right > bounds.right + 1,
+        ).length;
+      }),
+      "Every badge is shown in full inside the row",
+    ).toBe(0);
     if (f.ar)
       await page.screenshot({
         path: test.info().outputPath("badge-pages-ar-390.png"),

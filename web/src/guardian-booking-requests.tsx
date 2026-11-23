@@ -12,6 +12,7 @@ import {
   SelectPatient,
   day,
   date,
+  time,
   money,
   useApp,
   useResource,
@@ -21,6 +22,7 @@ import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { GuardianPatientSummary } from "./guardian-patient-context";
 import "./guardian-booking-requests.css";
+import { useDeviceClass } from "./device-class";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
 import {
@@ -191,6 +193,8 @@ export function GuardianBookingRequests({
     } = useApp(),
     ar = lang === "ar",
     owner = useRef(actor?.id).current;
+  // Touch screens list slots by time alone in a grid; the day is chosen above.
+  const touch = useDeviceClass() !== "desktop";
   const [selectedDay, setDay] = useState(day()),
     [patientId, setPatient] = useState(
       initialPatient || workflowContext?.patientId || "",
@@ -534,8 +538,13 @@ export function GuardianBookingRequests({
                           className={slot === item.startAt ? "selected" : ""}
                           aria-pressed={slot === item.startAt}
                           onClick={() => setSlot(item.startAt)}
+                          aria-label={
+                            touch ? date(item.startAt, lang) : undefined
+                          }
                         >
-                          {date(item.startAt, lang)}
+                          {touch
+                            ? time(item.startAt, lang)
+                            : date(item.startAt, lang)}
                         </button>
                       ))}
                     </div>

@@ -102,7 +102,7 @@ func TestCertificateRenewalReplayRequiresStaffActor(t *testing.T) {
 }
 
 func TestCertificateRenewalManagedHealthLevelDoesNotUseSiblingEdit(t *testing.T) {
-	for level := 0; level <= 5; level++ {
+	for _, level := range []int{0, 1, 2, 3, 5} {
 		t.Run(core.JSON(level), func(t *testing.T) {
 			e, db := engine(t)
 			a := certificateActor(t, db, map[string]int{"system-health": level, "clinic": 3}, "*")

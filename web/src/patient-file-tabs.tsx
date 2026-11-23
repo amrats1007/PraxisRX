@@ -24,7 +24,7 @@ export function PatientFileTabs({
       role="tablist"
       aria-orientation={medical ? "vertical" : "horizontal"}
       aria-label={medical
-        ? ar ? "أقسام البيانات الطبية" : "Medical Data Sections"
+        ? ar ? "أقسام السجلات الطبية" : "Medical Records Sections"
         : ar ? "أقسام ملف المريض" : "Patient File Sections"}
     >
       {tabs.map((tab, at) => (

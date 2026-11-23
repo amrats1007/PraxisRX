@@ -75,7 +75,11 @@ func TestClientStartupDPICorrectionCentersWindow(t *testing.T) {
 	}
 	var bounds clientRect
 	user.NewProc("GetWindowRect").Call(hwnd, uintptr(unsafe.Pointer(&bounds)))
-	if bounds.Left != suggested.Left || bounds.Top != suggested.Top {
-		t.Fatalf("DPI change moved the user's suggested position: %+v vs %+v", bounds, suggested)
+	// The suggestion is honored except where it would push the window past the
+	// work area (small CI screens), in which case it is clamped to stay visible.
+	wantLeft := max(work.Left, min(suggested.Left, work.Right-(bounds.Right-bounds.Left)))
+	wantTop := max(work.Top, min(suggested.Top, work.Bottom-(bounds.Bottom-bounds.Top)))
+	if bounds.Left != wantLeft || bounds.Top != wantTop {
+		t.Fatalf("DPI change moved the user's suggested position: %+v, want left=%d top=%d (suggested %+v, work %+v)", bounds, wantLeft, wantTop, suggested, work)
 	}
 }

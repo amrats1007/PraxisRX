@@ -60,12 +60,13 @@ func uninstallOwnedObject(p Plan, e platform.UninstallEntry) bool {
 	}
 	if r, ok := rel(p.Runtime.StateDir); ok {
 		if e.Directory {
-			return r == "." || r == "keys" || r == "tls" || match(`\.tls-renew-[0-9]+(?:\.old)?`, r)
+			return r == "." || r == "keys" || r == "tls" || r == "tunnel" || match(`\.tls-renew-[0-9]+(?:\.old)?`, r)
 		}
 		if r == "bootstrap.token" || match(`keys/(?:runtime\.key|backup\.key|recovery\.pkg|recovery\.tag)|tls/(?:root-ca\.crt|server\.crt|server\.key|state\.json|renewal\.json|\.tls-renew-[0-9a-f]{32}\.(?:crt|state)\.pending)|\.tls-renew-[0-9]+(?:\.old)?/(?:root-ca\.crt|server\.crt|server\.key|state\.json)`, r) {
 			return true
 		}
-		return false
+		// Internet access keeps its host-bound token and verified connector here.
+		return match(`tunnel/(?:token\.dpapi|cloudflared-[0-9a-f]{64}\.exe|\.(?:token|cloudflared)-`+uninstallUUID+`\.pending)`, r)
 	}
 	if r, ok := rel(p.ConfigDir); ok {
 		if e.Directory {

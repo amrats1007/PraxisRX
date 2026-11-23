@@ -37,6 +37,7 @@ const applicationIds = [
   "recovery-package",
   "backup-export",
   "system-health",
+  "internet-access",
 ];
 
 const applicationChildren: Record<string, string[]> = {
@@ -944,17 +945,17 @@ for (const scenario of [
     );
   });
 
-test("the authorized administration directory contains exactly 31 applications in six groups", async ({
+test("the authorized administration directory contains exactly 32 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(31);
+  await expect(cards(page)).toHaveCount(32);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(31);
+  expect(new Set(ids).size).toBe(32);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration Workspace",
@@ -1015,12 +1016,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "booking-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(31);
+  expect(await cards(page).count()).toBeLessThan(32);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(31);
+  await expect(cards(page)).toHaveCount(32);
 });
 
 for (const lang of ["ar", "en"] as const) {

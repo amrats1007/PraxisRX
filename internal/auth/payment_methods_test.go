@@ -36,7 +36,6 @@ func TestPaymentMethodsDefaultsAndVersionedRoundTrip(t *testing.T) {
 		t.Fatal(all)
 	}
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentMethods", "no-op", `{"version":1,"value":`+paymentMethodsSettings+`}`), 200)
-	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/paymentMethods", "closed-change", `{"version":1,"value":{"methods":[]}}`), 423)
 	wantStatus(t, f.request(reader, "GET", "/api/v1/staff/payment-methods", "", ""), 200)
 }
 

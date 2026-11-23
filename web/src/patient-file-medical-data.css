@@ -1,0 +1,99 @@
+.file-medical-data {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+.file-medical-data-summary {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.file-medical-data-summary .clinical-history-summary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.file-medical-data-summary .file-medical-data-single-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.file-medical-data-summary .clinical-history-summary-row > section {
+  align-self: stretch;
+}
+.file-medical-data-comparison .measurement-comparison-content {
+  min-width: 0;
+}
+.file-medical-data-list,
+.file-medical-data-results {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.file-medical-data-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.file-medical-data-date {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.file-medical-data-results > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name kind date"
+    "text text text";
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-width: 0;
+}
+.file-medical-data-result-name {
+  grid-area: name;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-medical-data-results .reception-pill {
+  grid-area: kind;
+  justify-self: start;
+}
+.file-medical-data-results .file-medical-data-date {
+  grid-area: date;
+}
+.file-medical-data-result-text {
+  grid-area: text;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .file-medical-data-summary .clinical-history-summary-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-medical-data-results > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name name"
+      "kind date"
+      "text text";
+  }
+}

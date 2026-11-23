@@ -1,0 +1,99 @@
+/* Guardian portal (and shared booking) on phones and tablets
+   (html[data-device]). Desktop is unchanged. */
+
+/* Booking times: the day is chosen above the list, so each slot shows its
+   time alone and the slots form an even grid of tap targets instead of one
+   tall column of full dates. */
+html:is([data-device="phone"], [data-device="tablet"]) .slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+html[data-device="phone"] .slots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .slots button {
+  min-height: 44px;
+  min-width: 0;
+  justify-content: center;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+/* Patient cards: actions in two even columns; an odd last action takes the
+   whole row instead of five full-width buttons stacked one per line. */
+html[data-device="phone"] .guardian-children .guardian-child-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-device="phone"]
+  .guardian-children
+  .guardian-child-actions
+  > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Clinic phone numbers and the map link are real tap targets. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .guardian-help
+  .clinic-phones
+  a,
+html:is([data-device="phone"], [data-device="tablet"])
+  .guardian-help
+  .clinic-map-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Record sections: one even row of three segments, icon above label, instead
+   of two tabs on one line and the third alone below them. */
+html[data-device="phone"] .guardian-records .guardian-record-tabs > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+html[data-device="phone"] .guardian-records .guardian-record-tabs button {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 58px;
+  padding: 6px 4px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+/* Plain disclosure summaries ("Attachments", request history) become 44px tap
+   targets. Zero specificity beyond the element, so any summary that has its
+   own styling keeps it. */
+:where(html[data-device="phone"], html[data-device="tablet"])
+  :where(main details)
+  > summary {
+  padding-block: 11px;
+}
+
+/* Account totals: the balance keeps its full-width card; the other totals
+   pair up as two-column tiles (label above amount) instead of six full-width
+   rows. An odd last tile takes the whole row. */
+html[data-device="phone"] .guardian-finance .metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+html[data-device="phone"]
+  .guardian-finance
+  .metrics
+  > .card:not(.guardian-account-balance) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 14px;
+}
+
+html[data-device="phone"] .guardian-finance .metrics > .card:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}

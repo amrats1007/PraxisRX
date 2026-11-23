@@ -17,6 +17,7 @@ import { ClinicalTabsSettings } from "./clinical-tabs-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
+import { InternetAccess } from "./internet-access";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
 import { RegistrationPolicyApplication } from "./registration-policy-application";
 import { PaymentMethodsSettings } from "./payment-methods-settings";
@@ -179,7 +180,9 @@ export function Settings({
       : [settingPermissions[selectedTab] || "settings.manage"];
   const canUseApplication =
     !applicationId ||
-    (["notifications", "system-health"].includes(applicationId)
+    (["notifications", "system-health", "internet-access"].includes(
+      applicationId,
+    )
       ? administrationApplicationAllowed(
           actor,
           administrationApplication(applicationId)!,
@@ -206,6 +209,7 @@ export function Settings({
   if (!canUseApplication) return <Empty context="settingsUnavailable" />;
   if (applicationId === "notifications") return <NotificationSettings />;
   if (applicationId === "system-health") return <SystemHealth />;
+  if (applicationId === "internet-access") return <InternetAccess />;
   return (
     <>
       {!applicationId && (
@@ -631,8 +635,6 @@ function SettingEditor({
                   sessionMinutes: Number(v.sessionMinutes),
                   guardianSessionMinutes: Number(v.guardianSessionMinutes),
                   guardianPortalEnabled: v.guardianPortalEnabled === "true",
-                  remoteStaffEnabled: v.remoteStaffEnabled === "true",
-                  remoteGuardianEnabled: v.remoteGuardianEnabled === "true",
                 })
               }
             >
@@ -698,66 +700,6 @@ function SettingEditor({
                   min={5}
                   required
                   defaultValue={values.security?.guardianSessionMinutes ?? 480}
-                />
-              </AdministrationSection>
-              <AdministrationSection
-                className="wide administration-settings-group"
-                title={
-                  lang === "ar"
-                    ? "الوصول خارج الشبكة"
-                    : "Access Outside the Local Network"
-                }
-                description={
-                  lang === "ar"
-                    ? "اسمح لفريق العيادة وأولياء الأمور بالوصول عبر الأصل المعتمد خارج الشبكة المحلية."
-                    : "Allow the clinic team and guardians to reach the clinic through the approved origin outside the local network."
-                }
-              >
-                <Field
-                  name="remoteStaffEnabled"
-                  label={
-                    lang === "ar"
-                      ? "بوابة الفريق خارج الشبكة المحلية"
-                      : "Staff Portal Outside the Local Network"
-                  }
-                  defaultValue={String(!!values.security?.remoteStaffEnabled)}
-                  options={[
-                    {
-                      value: "false",
-                      label: lang === "ar" ? "غير فعّالة" : "Disabled",
-                    },
-                    {
-                      value: "true",
-                      label:
-                        lang === "ar"
-                          ? "فعّالة عبر الأصل المعتمد"
-                          : "Enabled via Approved Origin",
-                    },
-                  ]}
-                />
-                <Field
-                  name="remoteGuardianEnabled"
-                  label={
-                    lang === "ar"
-                      ? "بوابة ولي الأمر خارج الشبكة المحلية"
-                      : "Guardian Portal Outside the Local Network"
-                  }
-                  defaultValue={String(
-                    !!values.security?.remoteGuardianEnabled,
-                  )}
-                  options={[
-                    {
-                      value: "false",
-                      label: lang === "ar" ? "غير فعّالة" : "Disabled",
-                    },
-                    {
-                      value: "true",
-                      label:
-                        lang === "ar"
-                          ? "فعّالة عبر الأصل المعتمد"
-                          : "Enabled via Approved Origin",
-                    },
-                  ]}
                 />
               </AdministrationSection>
             </CommandForm>

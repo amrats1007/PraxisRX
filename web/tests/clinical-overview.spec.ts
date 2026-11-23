@@ -7012,12 +7012,22 @@ for (const lang of ["ar", "en"] as const)
       name: lang === "ar" ? "الفحوصات" : "Tests",
       exact: true,
     });
-    await button.evaluate((element) =>
+    // Phones keep the bottom of the page clear of the fixed tab bar and the
+    // pinned save bar (scroll-padding); place the tab just above that area.
+    await button.evaluate((element) => {
+      const clear =
+        parseFloat(
+          getComputedStyle(document.documentElement).scrollPaddingBottom,
+        ) || 0;
       window.scrollTo(
         0,
-        scrollY + element.getBoundingClientRect().bottom - innerHeight + 24,
-      ),
-    );
+        scrollY +
+          element.getBoundingClientRect().bottom -
+          innerHeight +
+          clear +
+          24,
+      );
+    });
     const before = await page.evaluate(() => scrollY);
     await button.click();
     const selected = page.locator(

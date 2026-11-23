@@ -69,9 +69,19 @@ function RecoveryPrompt({
   children: ReactNode;
 }) {
   const label = ar ? "عمل غير محفوظ" : "Unsaved Work";
+  // Safari does not focus a clicked button, so the modal has no trigger to
+  // restore focus to; return it here once the dialog has closed.
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open && trigger.current?.isConnected)
+      trigger.current.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open]);
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         className="draft-recovery-trigger"
         aria-label={label}

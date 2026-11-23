@@ -358,7 +358,8 @@ func TestSetupCreatesFinitePermissionCatalog(t *testing.T) {
 
 func TestPublicClinicOmitsRetiredPaymentSettingsAndPreservesConfiguredOrigins(t *testing.T) {
 	f := fixture(t)
-	f.svc.opt.Origins = []string{"http://clinic.local", "https://staff.clinic.test", "https://guardian.clinic.test"}
+	f.svc.opt.Origins = []string{"http://clinic.local"}
+	f.svc.opt.PortalOrigins = func() (string, string) { return "https://staff.clinic.test", "https://guardian.clinic.test" }
 	_, err := f.db.Exec("INSERT INTO settings(key,value,updated_at) VALUES('clinic','{}',?),('paymentChannels',?,?),('refundPolicy',?,?)", core.Now(), `[{"id":"on","enabled":true},{"id":"off","enabled":false},{"id":"missing"}]`, core.Now(), `{"requireSeparateApprover":false}`, core.Now())
 	if err != nil {
 		t.Fatal(err)

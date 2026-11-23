@@ -97,16 +97,17 @@ const healthy = () => ({
     renewalRequired: false,
   },
   security: {
-    remoteStaffEnabled: false,
-    remoteGuardianEnabled: false,
     guardianPortalEnabled: false,
     sessionMinutes: 60,
     guardianSessionMinutes: 20,
   },
   lanListener: "0.0.0.0:8443",
-  remoteStaffListenerConfigured: false,
-  remoteGuardianListenerConfigured: false,
-  tunnel: { state: "stopped", connectionVerified: false },
+  internetAccess: {
+    enabled: false,
+    mode: "single",
+    listener: "off",
+    tokenConfigured: false,
+  } as any,
 });
 
 async function fixture(
@@ -317,9 +318,7 @@ for (const lang of ["en", "ar"] as const) {
   });
 }
 
-test("shows capacity, backup and certificate alerts without treating a running tunnel as connectivity", async ({
-  page,
-}) => {
+test("shows capacity, backup and certificate alerts", async ({ page }) => {
   const value = healthy();
   value.storage.volumes[0] = {
     ...value.storage.volumes[0],
@@ -330,7 +329,6 @@ test("shows capacity, backup and certificate alerts without treating a running t
   };
   value.backup.stale = true;
   value.certificate.renewalRequired = true;
-  value.tunnel.state = "running";
   await fixture(page, { health: value });
   const health = page.locator(".system-health");
   await expect(
@@ -344,9 +342,6 @@ test("shows capacity, backup and certificate alerts without treating a running t
   ).toBeVisible();
   await expect(
     health.getByText("The TLS certificate needs renewal."),
-  ).toBeVisible();
-  await expect(
-    health.getByText("Service running; external connectivity is unverified."),
   ).toBeVisible();
 });
 
@@ -372,12 +367,17 @@ test("legacy, missing and invalid metrics remain unknown", async ({ page }) => {
   await expect(health).not.toContainText("undefined");
 });
 
-test("enabled remote access warns when the configured tunnel is stopped", async ({
+test("enabled internet access warns until the tunnel is connected", async ({
   page,
 }) => {
   const value = healthy();
-  value.security.remoteStaffEnabled = true;
-  value.remoteStaffListenerConfigured = true;
+  value.internetAccess = {
+    enabled: true,
+    mode: "single",
+    listener: "listening",
+    tokenConfigured: true,
+    tunnel: { state: "reconnecting", connections: 0 },
+  };
   await fixture(page, { health: value });
   const health = page.locator(".system-health");
   await expect(
@@ -385,50 +385,84 @@ test("enabled remote access warns when the configured tunnel is stopped", async 
   ).toBeVisible();
   await expect(
     health.getByText(
-      "Remote access is enabled but the tunnel service is not running; review the local service.",
+      "Internet access is on but not connected. Open Internet Access to see why.",
     ),
   ).toBeVisible();
 });
 
-test("enabled remote access with a missing tunnel state remains unknown", async ({
+test("connected internet access does not raise an alert", async ({ page }) => {
+  const value = healthy();
+  value.internetAccess = {
+    enabled: true,
+    mode: "split",
+    listener: "listening",
+    tokenConfigured: true,
+    tunnel: { state: "connected", connections: 4 },
+  };
+  await fixture(page, { health: value });
+  const health = page.locator(".system-health");
+  await expect(
+    health.getByRole("heading", { name: "Available checks are healthy" }),
+  ).toBeVisible();
+  await expect(health.getByText("Connected", { exact: true })).toBeVisible();
+});
+
+test("damaged internet access settings are explained, not reported as a lost connection", async ({
   page,
 }) => {
+  const value = healthy();
+  value.internetAccess = {
+    enabled: false,
+    mode: "single",
+    listener: "off",
+    tokenConfigured: true,
+    invalidConfiguration: true,
+    tunnel: { state: "off", connections: 0 },
+  };
+  await fixture(page, { health: value });
+  const health = page.locator(".system-health");
+  await expect(
+    health.getByText(
+      "The saved internet access settings are damaged, so access is off. Open Internet Access and save them again.",
+    ),
+  ).toBeVisible();
+  await expect(
+    health.getByText("Internet access is on but not connected", {
+      exact: false,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    health.getByText("Settings Damaged", { exact: true }),
+  ).toBeVisible();
+});
+
+test("ignored legacy tunnel settings are reported", async ({ page }) => {
   const value: any = healthy();
-  value.security.remoteStaffEnabled = true;
-  value.remoteStaffListenerConfigured = true;
-  value.tunnel = {};
+  value.legacyTunnelConfiguration = "remoteStaffListen,staffOrigin";
   await fixture(page, { health: value });
   await expect(
     page
       .locator(".system-health")
-      .getByRole("heading", { name: "Some checks are unavailable" }),
+      .getByText(
+        "Old tunnel settings in the runtime file were ignored. Use Internet Access instead.",
+      ),
   ).toBeVisible();
 });
 
-for (const [label, security] of [
-  ["absent security", undefined],
-  ["null security", null],
-  ["missing staff flag", { remoteGuardianEnabled: false }],
-  ["missing guardian flag", { remoteStaffEnabled: false }],
-  ["enabled staff with unknown guardian flag", { remoteStaffEnabled: true }],
-] as const) {
-  test(`${label} cannot produce a globally healthy summary`, async ({
-    page,
-  }) => {
-    const value: any = healthy();
-    value.security = security;
-    value.tunnel.state = "running";
-    value.remoteStaffListenerConfigured = true;
-    await fixture(page, { health: value });
-    const health = page.locator(".system-health");
-    await expect(
-      health.getByRole("heading", { name: "Some checks are unavailable" }),
-    ).toBeVisible();
-    await expect(
-      health.getByRole("heading", { name: "Available checks are healthy" }),
-    ).toHaveCount(0);
-  });
-}
+test("a missing internet access report cannot produce a globally healthy summary", async ({
+  page,
+}) => {
+  const value: any = healthy();
+  delete value.internetAccess;
+  await fixture(page, { health: value });
+  const health = page.locator(".system-health");
+  await expect(
+    health.getByRole("heading", { name: "Some checks are unavailable" }),
+  ).toBeVisible();
+  await expect(
+    health.getByRole("heading", { name: "Available checks are healthy" }),
+  ).toHaveCount(0);
+});
 
 test("invalid cloud configuration warns even when cloud is disabled", async ({
   page,

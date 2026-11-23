@@ -1,4 +1,4 @@
-param([string]$OutputDirectory = (Join-Path $PSScriptRoot '..\bin\installers'), [ValidateSet('amd64','386')][string[]]$Architectures = @('amd64','386'))
+param([string]$OutputDirectory = (Join-Path $PSScriptRoot '..\bin\installers'), [ValidateSet('amd64','386')][string[]]$Architectures = @('amd64','386'), [string]$CloudflaredDirectory)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -108,7 +108,11 @@ try {
         $releaseDirectory=Join-Path $outputPath $label
         [void][IO.Directory]::CreateDirectory($releaseDirectory)
         $binary=Join-Path $releaseDirectory 'clinic-server.exe'
-        & go build -trimpath -ldflags '-s -w' -o $binary ./cmd/clinic-server
+        # The server embeds the pinned Cloudflare connector for internet access.
+        $fetch=@{ Architecture = $architecture }
+        if ($CloudflaredDirectory) { $fetch.OfflineDirectory = $CloudflaredDirectory }
+        & (Join-Path $PSScriptRoot 'fetch-cloudflared.ps1') @fetch
+        & go build -tags bundled -trimpath -ldflags '-s -w' -o $binary ./cmd/clinic-server
         if ($LASTEXITCODE -ne 0) { throw ('Server build failed for '+$label) }
         $version=& $binary version
         if ($LASTEXITCODE -ne 0) { throw ('Built server cannot run: '+$label) }

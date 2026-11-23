@@ -46,10 +46,11 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 		"resources":   resourceHealth(a.Engine.DB),
 		"certificate": a.certificateStatus(r), "backup": backup,
 		"sessionsConnected": a.active.Load(), "security": security,
-		"lanListener":                      a.Config.Listen,
-		"remoteStaffListenerConfigured":    a.Config.RemoteStaffListen != "",
-		"remoteGuardianListenerConfigured": a.Config.RemoteGuardianListen != "",
-		"tunnel":                           platform.CloudflaredStatus(a.Config.CloudflaredService),
+		"lanListener":    a.Config.Listen,
+		"internetAccess": a.internetHealth(),
+	}
+	if a.Config.LegacyTunnelFields != "" {
+		report["legacyTunnelConfiguration"] = a.Config.LegacyTunnelFields
 	}
 	report["operationalReadiness"] = platform.AssessOperationalReadiness(a.Config, platform.OperationalEvidence{ObservedAt: now, StorageStatus: storage, BackupStatus: backup})
 	if a.updateWorkAllowed() {

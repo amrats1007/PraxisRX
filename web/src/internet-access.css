@@ -1,0 +1,73 @@
+.internet-access {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.internet-access-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.internet-access label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.internet-access label input:not([type="radio"]):not([type="checkbox"]) {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.internet-access-notice,
+.internet-access-warning {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.internet-access-warning p {
+  margin: 0 0 6px;
+}
+.internet-access-error {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.internet-access-routes {
+  width: 100%;
+  border-collapse: collapse;
+}
+.internet-access-routes th,
+.internet-access-routes td {
+  text-align: start;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.internet-access-links,
+.internet-access-probe {
+  margin: 0;
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+}
+.internet-access-probe [data-result="ok"] {
+  color: var(--teal);
+}
+.internet-access-advanced summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.internet-access-advanced[open] {
+  display: grid;
+  gap: 12px;
+}
+.internet-access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

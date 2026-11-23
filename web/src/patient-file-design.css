@@ -1056,7 +1056,10 @@
   .patient-file[data-design="visits"] .patient-file-tabs > button {
     padding-inline: 8px;
   }
-  .patient-file[data-design="visits"] .patient-file-tabs > button:only-child {
+  .patient-file[data-design="visits"] .patient-file-tabs > button:only-child,
+  .patient-file[data-design="visits"]
+    .patient-file-tabs
+    > button:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
   .file-workspace-layout {

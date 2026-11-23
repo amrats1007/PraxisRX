@@ -104,6 +104,14 @@
     "administrationId": "system-health"
   },
   {
+    "id": "internet-access",
+    "nameAr": "الوصول عبر الإنترنت",
+    "nameEn": "Internet Access",
+    "edit": "settings.manage",
+    "delete": "",
+    "administrationId": "internet-access"
+  },
+  {
     "id": "notifications",
     "nameAr": "الإشعارات",
     "nameEn": "Notifications",

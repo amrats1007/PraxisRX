@@ -346,3 +346,29 @@ func unwrapKey(b []byte, development bool) ([]byte, error) {
 	}
 	return unprotectMachine(b[8:])
 }
+
+// ProtectSecret wraps a host-bound secret with the same machine protection as
+// runtime keys. Development keeps a labelled plaintext form.
+func ProtectSecret(secret []byte, development bool) ([]byte, error) {
+	if development {
+		return append([]byte("PRXDEVS1"), secret...), nil
+	}
+	wrapped, err := protectMachine(secret)
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte("PRXDPAP1"), wrapped...), nil
+}
+
+func UnprotectSecret(b []byte, development bool) ([]byte, error) {
+	if development {
+		if !strings.HasPrefix(string(b), "PRXDEVS1") {
+			return nil, fmt.Errorf("development secret format mismatch")
+		}
+		return append([]byte{}, b[8:]...), nil
+	}
+	if !strings.HasPrefix(string(b), "PRXDPAP1") {
+		return nil, fmt.Errorf("production secret must be machine protected")
+	}
+	return unprotectMachine(b[8:])
+}
