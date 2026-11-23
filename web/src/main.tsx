@@ -135,6 +135,7 @@ import { useLineSeparators } from "./line-separators";
 import { projectApplicationActor } from "./permissions";
 import { useDeviceClass } from "./device-class";
 import {
+  TouchBackButton,
   TouchNavigation,
   adminTouchTabs,
   pinTouchItems,
@@ -293,6 +294,9 @@ function App() {
   const pushLocation = (
     next: WorkspaceLocation,
     selected = workflowContext,
+    // A screen opened from another screen (not a tab or home): touch screens
+    // offer Back on it, like a pushed screen in an app.
+    opened = true,
   ) => {
     setApplicationScope(workspaceApplicationScope(actor, next));
     rememberContext(workflowContext);
@@ -301,7 +305,11 @@ function App() {
     historyEntry.current = token;
     historyIndex.current += 1;
     history.pushState(
-      { praxisrxEntry: token, praxisrxIndex: historyIndex.current },
+      {
+        praxisrxEntry: token,
+        praxisrxIndex: historyIndex.current,
+        praxisrxOpened: opened,
+      },
       "",
       workspacePath(next),
     );
@@ -720,6 +728,15 @@ function App() {
       (doctor && ["clinical", "records"].includes(active)) ||
       (administrative && active !== "administration"));
   const surfaceTitle = workspaceTitle(actor, location.surface, lang, workRole);
+  // Touch screens: a screen opened from another one (not a tab or home) gets
+  // Back in the app bar. Read on each render; every navigation re-renders.
+  const touchCanGoBack =
+    device !== "desktop" &&
+    !!actor &&
+    !actor.mustChangePassword &&
+    !profileOpen &&
+    history.state?.praxisrxOpened === true &&
+    (Number(history.state?.praxisrxIndex) || 0) > 0;
   useEffect(() => {
     const fromHistory = historyNavigation.current;
     historyNavigation.current = false;
@@ -780,7 +797,11 @@ function App() {
     location.section,
     location.workspace,
   ]);
-  const navigate = async (id: string, selected?: Row) => {
+  const navigate = async (
+    id: string,
+    selected?: Row,
+    options?: { root?: boolean },
+  ) => {
     if (!actor) return;
     const [destination, query = ""] = id.split("?");
     const next = resolveWorkspaceLocation(actor, {
@@ -808,7 +829,7 @@ function App() {
       setView(next);
       setMobile(false);
     });
-    pushLocation(next, nextContext);
+    pushLocation(next, nextContext, !options?.root);
   };
   /** Recovered work opens on the first page this actor can reach. */
   const openRecoveredWork = (pages: string[], selected?: Row) => {
@@ -1063,6 +1084,8 @@ function App() {
                           page: "dashboard",
                         }).page
                       : "dashboard",
+                undefined,
+                { root: true },
               );
             }
           : undefined
@@ -1154,21 +1177,25 @@ function App() {
         )
       }
       menu={
-        actor &&
-        !profileOpen &&
-        !administrative &&
-        !doctor &&
-        !reception && (
-          <button
-            className="menu-button"
-            data-tooltip={lang === "ar" ? "القائمة" : "Menu"}
-            aria-label={lang === "ar" ? "القائمة" : "Menu"}
-            aria-expanded={mobile}
-            aria-controls="workspace-navigation"
-            onClick={() => setMobile(true)}
-          >
-            <Menu size={23} aria-hidden="true" />
-          </button>
+        touchCanGoBack ? (
+          <TouchBackButton lang={lang} />
+        ) : (
+          actor &&
+          !profileOpen &&
+          !administrative &&
+          !doctor &&
+          !reception && (
+            <button
+              className="menu-button"
+              data-tooltip={lang === "ar" ? "القائمة" : "Menu"}
+              aria-label={lang === "ar" ? "القائمة" : "Menu"}
+              aria-expanded={mobile}
+              aria-controls="workspace-navigation"
+              onClick={() => setMobile(true)}
+            >
+              <Menu size={23} aria-hidden="true" />
+            </button>
+          )
         )
       }
     >
@@ -1355,16 +1382,24 @@ function App() {
         device={device}
         lang={lang}
         items={
-          location.surface === "admin" ? pinTouchItems(nav, adminTouchTabs) : nav
+          location.surface === "admin"
+            ? pinTouchItems(nav, adminTouchTabs)
+            : nav
         }
         active={active}
+        doctorBadges={
+          location.surface === "work" && workRole === "doctor"
+            ? { scoped: !!actor.applicationScopesConfigured }
+            : undefined
+        }
         moreActive={profileOpen}
         title={(id) => workspacePageTitle(id, lang, t)}
         label={surfaceTitle}
         onNavigate={(id) => {
           setProfileOpen(false);
-          void navigate(id);
+          void navigate(id, undefined, { root: true });
         }}
+        canGoBack={touchCanGoBack}
         moreHeader={
           <button
             type="button"

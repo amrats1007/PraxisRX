@@ -1,5 +1,7 @@
 import { RequiredMark } from "./required-mark";
-import { type ReactNode, type ChangeEvent } from "react";
+import { type ReactNode, type ChangeEvent, useRef } from "react";
+import { Minus, Plus } from "lucide-react";
+import { useFingerInput } from "./device-class";
 import { type Row } from "./api";
 import { useApp } from "./ui";
 import { fieldPlaceholder } from "./field-placeholder";
@@ -13,6 +15,45 @@ import {
 } from "./intake-measurements";
 import "./intake-measurements.css";
 import { measurementUnitLabel } from "./measurement-units";
+
+/** One tap on a touch stepper: the precision each reading is taken at. */
+const stepperSteps: Record<string, number> = {
+  weight: 0.1,
+  height: 0.5,
+  headCircumference: 0.1,
+  bmi: 0.1,
+  temperature: 0.1,
+};
+
+/**
+ * Changes a number field by one step as if typed, so controlled fields,
+ * drafts and validation all see an ordinary input event.
+ */
+function stepInput(
+  input: HTMLInputElement | null,
+  step: number,
+  direction: 1 | -1,
+) {
+  if (!input || input.disabled || input.readOnly) return;
+  const current = Number(input.value);
+  if (!input.value.trim() || !Number.isFinite(current)) {
+    // Nothing to step from yet: open the keypad instead.
+    input.focus();
+    return;
+  }
+  const decimals = (String(step).split(".")[1] || "").length;
+  const scale = 10 ** decimals;
+  let next = Math.round((current + direction * step) * scale) / scale;
+  const min = input.min === "" ? -Infinity : Number(input.min);
+  const max = input.max === "" ? Infinity : Number(input.max);
+  next = Math.min(max, Math.max(min, next));
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set;
+  setter?.call(input, next.toFixed(decimals));
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 export function MeasurementFieldInput({
   field,
@@ -43,6 +84,10 @@ export function MeasurementFieldInput({
   const { lang } = useApp();
   const ar = lang === "ar";
   const type = measurementType(field);
+  const numberInput = useRef<HTMLInputElement>(null);
+  // Phones and tablets used by finger step readings with large − and +
+  // buttons beside the field.
+  const touch = useFingerInput();
   const displayedValue = String((onValueChange ? value : defaultValue) ?? "");
   const historicalInput =
     displayedValue !== "" &&
@@ -74,6 +119,36 @@ export function MeasurementFieldInput({
         }
       : { defaultValue: String(defaultValue ?? "") }),
   };
+  const input = (
+    <input
+      ref={numberInput}
+      {...props}
+      type={
+        historicalInput
+          ? "text"
+          : type === "date"
+            ? "date"
+            : type === "number"
+              ? "number"
+              : "text"
+      }
+      lang={type === "number" || type === "date" ? "en" : undefined}
+      inputMode={type === "number" ? "decimal" : undefined}
+      step={type === "number" ? "any" : undefined}
+      min={
+        type === "number"
+          ? ["weight", "height", "headCircumference", "bmi"].includes(field.key)
+            ? 0.01
+            : measurementRanges[field.key]?.min
+          : undefined
+      }
+      max={type === "number" ? measurementRanges[field.key]?.max : undefined}
+      placeholder={
+        measurementUnitLabel(field.unit, lang) ||
+        fieldPlaceholder(title, type, lang)
+      }
+    />
+  );
   return (
     <label className="field measurement-field">
       <span>
@@ -111,38 +186,38 @@ export function MeasurementFieldInput({
           rows={3}
           placeholder={fieldPlaceholder(title, "textarea", lang)}
         />
+      ) : touch && type === "number" && !historicalInput && !disabled ? (
+        <span className="measurement-stepper">
+          <button
+            type="button"
+            className="measurement-step"
+            tabIndex={-1}
+            aria-label={
+              (ar ? "إنقاص " : "Decrease ") + measurementLabel(field, lang)
+            }
+            onClick={() =>
+              stepInput(numberInput.current, stepperSteps[field.key] ?? 1, -1)
+            }
+          >
+            <Minus size={20} aria-hidden="true" />
+          </button>
+          {input}
+          <button
+            type="button"
+            className="measurement-step"
+            tabIndex={-1}
+            aria-label={
+              (ar ? "زيادة " : "Increase ") + measurementLabel(field, lang)
+            }
+            onClick={() =>
+              stepInput(numberInput.current, stepperSteps[field.key] ?? 1, 1)
+            }
+          >
+            <Plus size={20} aria-hidden="true" />
+          </button>
+        </span>
       ) : (
-        <input
-          {...props}
-          type={
-            historicalInput
-              ? "text"
-              : type === "date"
-                ? "date"
-                : type === "number"
-                  ? "number"
-                  : "text"
-          }
-          lang={type === "number" || type === "date" ? "en" : undefined}
-          inputMode={type === "number" ? "decimal" : undefined}
-          step={type === "number" ? "any" : undefined}
-          min={
-            type === "number"
-              ? ["weight", "height", "headCircumference", "bmi"].includes(
-                  field.key,
-                )
-                ? 0.01
-                : measurementRanges[field.key]?.min
-              : undefined
-          }
-          max={
-            type === "number" ? measurementRanges[field.key]?.max : undefined
-          }
-          placeholder={
-            measurementUnitLabel(field.unit, lang) ||
-            fieldPlaceholder(title, type, lang)
-          }
-        />
+        input
       )}
       {help && <small>{help}</small>}
       {warning && (

@@ -10,6 +10,21 @@ import { ClinicalDetailsModal } from "./clinical-details-modal";
 import { useApp } from "./ui";
 import { emptyValueProps } from "./empty-value";
 
+/** Whether wrapping content (text or chips) takes more than one line. */
+function spansLines(node: HTMLElement) {
+  const chips = Array.from(
+    node.querySelectorAll<HTMLElement>(".reception-pill"),
+  );
+  const style = getComputedStyle(node);
+  const line = chips.length
+    ? Math.max(...chips.map((chip) => chip.getBoundingClientRect().height))
+    : parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const height = range.getBoundingClientRect().height;
+  return line > 0 && height > line * 1.5;
+}
+
 /** Keep overview content to one line; the saved text is never shortened. */
 export function ClinicalSummaryValue({
   text,
@@ -53,10 +68,14 @@ export function ClinicalSummaryValue({
     const container = node.parentElement!;
     let active = true;
     const measure = () => {
-      if (active)
-        setOverflow(
-          node.scrollWidth > node.clientWidth + 1 || /[\r\n]/.test(text.trim()),
-        );
+      if (!active) return;
+      // Touch screens show the whole text over several lines (touch-clinical.css);
+      // there, more than one line is what one line would have cut off.
+      const wraps = getComputedStyle(node).whiteSpace !== "nowrap";
+      setOverflow(
+        (wraps ? spansLines(node) : node.scrollWidth > node.clientWidth + 1) ||
+          /[\r\n]/.test(text.trim()),
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);

@@ -54,6 +54,7 @@ import {
   TestRequestForm,
 } from "./clinical-investigations";
 import { ClinicalRoomList } from "./clinical-room-list";
+import { useDeviceClass, useFingerInput } from "./device-class";
 import { PageHeading, workspacePageDescription } from "./page-heading";
 import { ClinicalTabHistory } from "./clinical-tab-history";
 import { MeasurementComparison } from "./measurement-comparison";
@@ -395,6 +396,14 @@ function ClinicalWorkspace({
   const roomVisits = useResource<Row[]>(
     doctor && mayReadVisits ? "/staff/visits?status=in_room&limit=200" : null,
   );
+  // Phones used by finger fold the visit summary to what matters at a glance
+  // (allergies, complaint, a note to the doctor), so the visit sections sit
+  // near the top; the whole summary is one tap away.
+  const fingerInput = useFingerInput();
+  const deviceClass = useDeviceClass();
+  const foldSummary = fingerInput && deviceClass === "phone";
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  useEffect(() => setSummaryOpen(false), [patientId]);
   // The public catalog is a boot-time list of bookable types. Existing visits
   // also need current names for types that have since been added or disabled.
   const roomSettings = useResource<Row>(
@@ -784,8 +793,31 @@ function ClinicalWorkspace({
             <div
               ref={patientOverview}
               className="clinical-overview"
+              data-touch-summary={
+                foldSummary && patientId
+                  ? summaryOpen
+                    ? "open"
+                    : "folded"
+                  : undefined
+              }
               inert={resourceTransition.pending || undefined}
             >
+              {foldSummary && patientId && (
+                <button
+                  type="button"
+                  className="clinical-summary-fold"
+                  aria-expanded={summaryOpen}
+                  onClick={() => setSummaryOpen((open) => !open)}
+                >
+                  {summaryOpen
+                    ? lang === "ar"
+                      ? "إخفاء باقي الملخص"
+                      : "Hide Rest of Summary"
+                    : lang === "ar"
+                      ? "عرض الملخص كاملًا"
+                      : "Show Full Summary"}
+                </button>
+              )}
               {patientId ? (
                 <ClinicalPatientSummary
                   key={patientId + "|" + visitId}
@@ -1013,7 +1045,10 @@ function ClinicalWorkspace({
               >
                 {!patientId ? (
                   <div className="clinical-empty-tab-panel">
-                    <Empty context="clinicalRoomPatientSelection" icon={false} />
+                    <Empty
+                      context="clinicalRoomPatientSelection"
+                      icon={false}
+                    />
                   </div>
                 ) : (
                   <>

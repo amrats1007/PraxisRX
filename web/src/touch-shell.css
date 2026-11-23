@@ -5,7 +5,6 @@
  */
 :root {
   --touch-tabbar-height: 64px;
-  --touch-rail-width: 88px;
   --touch-safe-top: env(safe-area-inset-top, 0px);
   --touch-safe-bottom: env(safe-area-inset-bottom, 0px);
   --touch-safe-left: env(safe-area-inset-left, 0px);
@@ -46,8 +45,8 @@ html:is([data-device="phone"], [data-device="tablet"])
   font-size: max(16px, 1em);
 }
 
-/* ---------- Navigation: phone tab bar ---------- */
-html[data-device="phone"] .touch-nav {
+/* ---------- Navigation: tab bar at the bottom (phones and tablets) ---------- */
+html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   position: fixed;
   inset-inline: 0;
   inset-block-end: 0;
@@ -70,7 +69,7 @@ html[data-device="phone"] .touch-nav {
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  html[data-device="phone"] .touch-nav {
+  html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
     background: var(--surface);
   }
 }
@@ -140,38 +139,16 @@ html[data-device="phone"] .touch-nav {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Navigation: tablet side rail ---------- */
+/* Tablets: the same bar, its tabs gathered in the middle at a comfortable
+   width instead of spread across the whole screen. */
 html[data-device="tablet"] .touch-nav {
-  position: fixed;
-  inset-block: 0;
-  inset-inline-start: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: calc(var(--touch-rail-width) + var(--touch-safe-right));
-  padding: calc(16px + var(--touch-safe-top)) 0
-    calc(12px + var(--touch-safe-bottom));
-  background: var(--surface);
-  border-inline-end: 1px solid
-    color-mix(in srgb, var(--border) 60%, transparent);
+  grid-auto-columns: minmax(0, 128px);
+  justify-content: center;
+  gap: 8px;
 }
 
 html[data-device="tablet"] .touch-nav .touch-tab {
-  flex: none;
-  width: 84px;
-  min-height: 64px;
   font-size: 12px;
-}
-
-html[data-device="tablet"] .touch-nav .touch-tab:last-child {
-  margin-block-start: auto;
-}
-
-html[data-device="tablet"] .touch-tab-label {
-  white-space: normal;
-  text-align: center;
 }
 
 /* ---------- Shell layout on touch screens ---------- */
@@ -194,30 +171,25 @@ html:is([data-device="phone"], [data-device="tablet"])
   width: 100%;
 }
 
-html[data-device="tablet"]
-  body:has(.touch-nav)
-  :is(.workspace, .system-header.topbar, .system-connection-banner) {
-  margin-inline-start: var(--touch-rail-width);
-  width: calc(100% - var(--touch-rail-width));
-}
-
-html[data-device="tablet"] body:has(.touch-nav) .system-header.topbar {
-  z-index: 61;
-}
-
 /* The tab bar must never cover the last row or a sticky action bar. */
-html[data-device="phone"] body:has(.touch-nav) .workspace {
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .workspace {
   padding-block-end: calc(
     var(--touch-tabbar-height) + var(--touch-safe-bottom)
   );
 }
 
-html[data-device="phone"] body:has(.touch-nav) .workspace-main {
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .workspace-main {
   padding-block-end: 28px;
 }
 
 /* Loading and toast messages float above the tab bar, not over it. */
-html[data-device="phone"] body:has(.touch-nav) .global-data-loading {
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .global-data-loading {
   inset-block-end: calc(
     var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px
   );
@@ -261,7 +233,6 @@ html[data-device="phone"]
   :is(
     .workspace-switch,
     .workspace-switcher,
-    .system-header-application,
     .preference-controls,
     .account-button,
     .system-logout
@@ -530,6 +501,10 @@ html:is([data-device="tablet"], [data-device="desktop"]) .touch-sheet-grabber {
   inset-inline-start: 22px;
 }
 
+.touch-sheet-header-slot {
+  display: contents;
+}
+
 .touch-sheet-account {
   display: flex;
   align-items: center;
@@ -585,18 +560,104 @@ html[data-device="phone"] body:has(.touch-nav) .system-header .brand {
 
 html[data-device="phone"] body:has(.touch-nav) .toast {
   inset-inline: 12px;
-  bottom: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px);
   max-width: none;
   border-radius: 14px;
 }
 
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .toast {
+  bottom: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px);
+}
+
 /* Focused fields scroll into the visible area between the pinned header and
    section strip above, and the tab bar and save bar below. */
-html[data-device="phone"]:has(.touch-nav) {
+html:is([data-device="phone"], [data-device="tablet"]):has(.touch-nav) {
   scroll-padding-block: calc(var(--system-header-height) + 64px)
     calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 96px);
 }
 
-html[data-device="tablet"]:has(.touch-nav) {
-  scroll-padding-block: calc(var(--system-header-height) + 64px) 96px;
+/* ---------- App bar title and Back ---------- */
+/* Inside an application the phone app bar names the screen; the workspace
+   keeps only its icon (still the button home). */
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header-workspace:has(.system-header-application)
+  .system-header-marker {
+  flex: none;
+  gap: 0;
+  font-size: 0;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header
+  .system-header-application {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-label);
+  font-weight: 800;
+}
+
+.touch-back {
+  display: none;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .touch-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  margin-inline-start: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .touch-back:active {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* With Back on a phone, the clinic mark makes room for the screen title. */
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .system-header-identity:has(.touch-back)
+  .brand {
+  display: none;
+}
+
+/* Swipe-back cue at the reading-start edge (installed app only). */
+.touch-edge-back {
+  position: fixed;
+  inset-block-start: 50%;
+  inset-inline-start: 6px;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--teal);
+  box-shadow: 0 6px 18px rgb(10 30 50 / 0.22);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }

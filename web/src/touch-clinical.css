@@ -91,7 +91,7 @@ html:is([data-device="phone"], [data-device="tablet"])
     0 10px 30px rgb(10 30 50 / 0.16);
 }
 
-html[data-device="phone"]
+html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
   .clinical-tabbed-surface
   :is(
@@ -113,4 +113,212 @@ html:is([data-device="phone"], [data-device="tablet"])
   :is(button, .button) {
   flex: 1 1 0;
   min-height: 48px;
+}
+
+/* ---------- Visit summary: every value in full ---------- */
+/* Desktop keeps each summary to one clipped line with a View button. Touch
+   screens show the whole text and every chip over as many lines as needed;
+   View still opens the details (units, history) when there is more. */
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .clinical-patient-summary
+  .clinical-summary-preview {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  :is(.clinical-summary-measurements, .clinical-overview-result-counts) {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 6px;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* ---------- Phone visit: summary folded to the essentials ---------- */
+/* clinical.tsx sets data-touch-summary on finger-used phones. Folded, the
+   summary keeps allergies, complaint and measurements, plus a note to the
+   doctor or chronic conditions when there are any; the rest is one tap away. */
+.clinical-summary-fold {
+  display: none;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .clinical-overview[data-touch-summary]
+  .clinical-summary-fold {
+  display: block;
+  order: 2;
+  width: 100%;
+  min-height: 44px;
+  margin: 8px 0 0;
+  padding: 8px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .clinical-overview[data-touch-summary] {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .clinical-overview[data-touch-summary]
+  > .clinical-patient-summary {
+  order: 1;
+  align-self: stretch;
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .clinical-overview[data-touch-summary="folded"]
+  :is(
+    .clinical-encounter-summary-row,
+    .clinical-overview-history-grid,
+    .clinical-doctor-note:has(.clinical-summary-preview[data-empty-state]),
+    .clinical-chronic-conditions:has(
+      .clinical-summary-preview[data-empty-state]
+    )
+  ) {
+  display: none;
+}
+
+/* ---------- Measurement steppers (finger input) ---------- */
+.measurement-stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.measurement-stepper > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.measurement-stepper > input::-webkit-inner-spin-button,
+.measurement-stepper > input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.measurement-step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border));
+  border-radius: 14px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  cursor: pointer;
+}
+
+/* Steppers need room for − value +: as many columns as fit, never squeezed. */
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .clinical-intake-measurement-grid:has(.measurement-stepper) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .clinical-intake-metric
+  .measurement-height-group:has(.measurement-stepper) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Tablet landscape: patient beside the visit ---------- */
+/* The room list and visit summary stay in a side column that scrolls on its
+   own, while the sections and their content fill the rest, like a list and
+   detail split in a tablet app. Portrait keeps one column. */
+@media (min-width: 1000px) {
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace:has(> .clinical-patient-panels) {
+    display: grid;
+    grid-template-columns: minmax(300px, 36%) minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace:has(> .clinical-patient-panels)
+    > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace
+    > .clinical-patient-panels {
+    position: sticky;
+    inset-block-start: calc(var(--system-header-height) + 12px);
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(
+      100dvh - var(--system-header-height) - var(--touch-tabbar-height) -
+        var(--touch-safe-bottom) - 24px
+    );
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace
+    > .clinical-patient-panels
+    > .clinical-room-list {
+    height: auto;
+    max-height: 320px;
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace
+    > .clinical-patient-panels
+    :is(.clinical-history-summary-row, .clinical-overview-history-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace:has(> .clinical-patient-panels)
+    .clinical-workflow-tabs {
+    margin-inline: 0;
+    border-radius: 14px;
+  }
+
+  /* The visit column is narrower than the page: complaint and measurements
+     stack instead of sharing a row. */
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace:has(> .clinical-patient-panels)
+    .clinical-intake-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -14,6 +14,7 @@ export type DeviceClass = "phone" | "tablet" | "desktop";
 
 const phoneQuery = "(max-width: 599.98px)";
 const touchQuery = "(pointer: coarse) and (hover: none)";
+const fingerQuery = "(pointer: coarse)";
 
 function read(): DeviceClass {
   if (typeof window === "undefined" || !window.matchMedia) return "desktop";
@@ -22,18 +23,25 @@ function read(): DeviceClass {
   return "desktop";
 }
 
+const readFinger = () =>
+  typeof window !== "undefined" &&
+  !!window.matchMedia &&
+  window.matchMedia(fingerQuery).matches;
+
 let current: DeviceClass = read();
+let finger = readFinger();
 const listeners = new Set<() => void>();
 
 function apply() {
   current = read();
+  finger = readFinger();
   document.documentElement.dataset.device = current;
   listeners.forEach((listener) => listener());
 }
 
 if (typeof window !== "undefined" && window.matchMedia) {
   document.documentElement.dataset.device = current;
-  for (const query of [phoneQuery, touchQuery])
+  for (const query of [phoneQuery, touchQuery, fingerQuery])
     window.matchMedia(query).addEventListener("change", apply);
 }
 
@@ -49,5 +57,21 @@ export function useDeviceClass(): DeviceClass {
     },
     () => current,
     () => "desktop",
+  );
+}
+
+/**
+ * A phone or tablet used by finger. A narrow desktop window is a "phone" too
+ * but keeps its mouse; controls that only make sense for fingers (steppers,
+ * folding long summaries) follow this instead.
+ */
+export function useFingerInput(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => current !== "desktop" && finger,
+    () => false,
   );
 }

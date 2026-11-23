@@ -6,9 +6,16 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { LayoutGrid, type LucideIcon } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  type LucideIcon,
+} from "lucide-react";
 import type { DeviceClass } from "./device-class";
 import type { WorkspaceItem } from "./workspace-model";
+import type { Row } from "./api";
+import { useResource } from "./ui";
 import "./touch-shell.css";
 import "./touch-clinical.css";
 import "./touch-tables.css";
@@ -66,6 +73,174 @@ export function touchTabLabel(id: string, lang: "ar" | "en", full: string) {
   return tabLabels[id]?.[lang === "ar" ? 0 : 1] || full;
 }
 
+/**
+ * Live counts on the doctor's tabs, like an app's badges: patients waiting on
+ * Home and patients in the room on Visit. The workday dashboard is the same
+ * read the doctor home makes, refreshed by live events; one queue row is
+ * enough because only the totals are used.
+ */
+function useDoctorBadges(
+  enabled: boolean,
+  scoped: boolean,
+): Record<string, number> {
+  const workday = useResource<Row>(
+    enabled ? "/staff/dashboard?view=workday&limit=1" : null,
+    "append",
+    { applicationScope: scoped ? "doctor/dashboard" : null },
+  );
+  const data = enabled ? workday.data : null;
+  if (!data) return {};
+  // Same reading as the doctor home: totals may sit under "counts".
+  const counts = data.counts || data;
+  return {
+    dashboard: Number(counts.waiting) || 0,
+    clinical: Number(counts.inRoom) || 0,
+  };
+}
+
+/** Where each tab was scrolled to, so returning to a tab lands in the same place. */
+const tabScroll = new Map<string, number>();
+
+/**
+ * Brings a tab back to where it was left. The page reloads its data after the
+ * switch, so keep trying for a moment until it is tall enough, and stop as
+ * soon as the person touches or scrolls the screen themselves.
+ */
+function restoreTabScroll(top: number) {
+  let frames = 0;
+  let frame = 0;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    cancelAnimationFrame(frame);
+    window.removeEventListener("touchstart", stop);
+    window.removeEventListener("wheel", stop);
+  };
+  window.addEventListener("touchstart", stop, { passive: true });
+  window.addEventListener("wheel", stop, { passive: true });
+  const step = () => {
+    if (stopped) return;
+    frames += 1;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    // The page resets to the top on the frame after a switch; restore after it.
+    if (frames > 2)
+      window.scrollTo({
+        top: Math.min(top, Math.max(0, max)),
+        behavior: "instant" as ScrollBehavior,
+      });
+    if (frames <= 2 || (max < top - 1 && frames < 60))
+      frame = requestAnimationFrame(step);
+    else stop();
+  };
+  frame = requestAnimationFrame(step);
+  return stop;
+}
+
+/** Back in the app bar for screens opened from another screen. */
+export function TouchBackButton({ lang }: { lang: "ar" | "en" }) {
+  const ar = lang === "ar";
+  // Back points to where the reading started: right in Arabic, left in English.
+  const Icon = ar ? ChevronRight : ChevronLeft;
+  return (
+    <button
+      type="button"
+      className="touch-back"
+      aria-label={ar ? "رجوع" : "Back"}
+      onClick={() => history.back()}
+    >
+      <Icon size={26} aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * Swipe from the reading-start edge to go back, as in native apps. Browsers
+ * already do this themselves (and Android's system gesture always does), so
+ * only an installed app, which has no browser gestures, gets it here.
+ */
+function useEdgeSwipeBack(enabled: boolean, rtl: boolean) {
+  useEffect(() => {
+    const installed =
+      matchMedia("(display-mode: standalone), (display-mode: fullscreen)")
+        .matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (!enabled || !installed) return;
+    const edge = 24;
+    const commit = 90;
+    let start: { x: number; y: number } | null = null;
+    let decided = false;
+    let tracking = false;
+    let distance = 0;
+    const cue = document.createElement("div");
+    cue.className = "touch-edge-back";
+    cue.setAttribute("aria-hidden", "true");
+    cue.textContent = rtl ? "›" : "‹";
+    document.body.appendChild(cue);
+    const page = () =>
+      document.querySelector<HTMLElement>("main.workspace-main");
+    const paint = (dx: number) => {
+      const main = page();
+      if (main) {
+        main.style.transition = dx ? "none" : "";
+        main.style.transform = dx
+          ? `translateX(${(rtl ? -1 : 1) * dx * 0.35}px)`
+          : "";
+      }
+      cue.style.opacity = String(Math.min(1, dx / commit));
+      cue.style.transform = `translateY(-50%) translateX(${(rtl ? -1 : 1) * Math.min(dx, commit) * 0.5}px) scale(${dx >= commit ? 1.15 : 1})`;
+    };
+    const down = (event: TouchEvent) => {
+      start = null;
+      if (event.touches.length !== 1) return;
+      if (document.documentElement.dataset.touchSheet === "open") return;
+      const touch = event.touches[0];
+      const fromEdge = rtl ? window.innerWidth - touch.clientX : touch.clientX;
+      if (fromEdge > edge) return;
+      start = { x: touch.clientX, y: touch.clientY };
+      decided = false;
+      tracking = false;
+      distance = 0;
+    };
+    const move = (event: TouchEvent) => {
+      if (!start) return;
+      const touch = event.touches[0];
+      const dx = rtl ? start.x - touch.clientX : touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        decided = true;
+        tracking = dx > Math.abs(dy);
+        if (!tracking) {
+          start = null;
+          return;
+        }
+      }
+      event.preventDefault();
+      distance = Math.max(0, dx);
+      paint(distance);
+    };
+    const up = () => {
+      if (!start) return;
+      const go = tracking && distance >= commit;
+      start = null;
+      paint(0);
+      if (go) history.back();
+    };
+    document.addEventListener("touchstart", down, { passive: true });
+    document.addEventListener("touchmove", move, { passive: false });
+    document.addEventListener("touchend", up);
+    document.addEventListener("touchcancel", up);
+    return () => {
+      document.removeEventListener("touchstart", down);
+      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchend", up);
+      document.removeEventListener("touchcancel", up);
+      paint(0);
+      cue.remove();
+    };
+  }, [enabled, rtl]);
+}
+
 export type TouchMoreAction = {
   id: string;
   label: string;
@@ -78,8 +253,8 @@ export type TouchMoreAction = {
 };
 
 /**
- * App-style navigation for touch screens: a bottom tab bar on phones and a
- * side rail on tablets. Items beyond the fourth move into the "More" sheet
+ * App-style navigation for touch screens: a tab bar always at the bottom, on
+ * phones and tablets alike. Items beyond the fourth move into the "More" sheet
  * together with account and display actions, so every tab stays one tap away
  * and labels never wrap or get cut.
  */
@@ -91,6 +266,8 @@ export function TouchNavigation({
   title,
   label,
   badges,
+  doctorBadges,
+  canGoBack = false,
   onNavigate,
   moreActions,
   moreHeader,
@@ -103,6 +280,10 @@ export function TouchNavigation({
   title: (id: string) => string;
   label: string;
   badges?: Record<string, number | undefined>;
+  /** Doctor workspace: show live waiting and in-room counts on its tabs. */
+  doctorBadges?: { scoped: boolean };
+  /** The current screen was opened from another one (back is available). */
+  canGoBack?: boolean;
   onNavigate: (id: string) => void;
   moreActions: TouchMoreAction[][];
   moreHeader?: ReactNode;
@@ -111,6 +292,27 @@ export function TouchNavigation({
   const ar = lang === "ar";
   const [open, setOpen] = useState(false);
   useScrollStripsIntoPlace();
+  const live = useDoctorBadges(
+    !!doctorBadges && items.some((item) => item.id === "dashboard"),
+    !!doctorBadges?.scoped,
+  );
+  const counts: Record<string, number | undefined> = { ...live, ...badges };
+  useEdgeSwipeBack(canGoBack, ar);
+  // Switching tabs keeps each tab's place; the restore waits for the switch.
+  const restoreFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (restoreFor.current !== active) return;
+    restoreFor.current = null;
+    const top = tabScroll.get(active) || 0;
+    if (top > 0) return restoreTabScroll(top);
+  }, [active]);
+  const choose = (id: string) => {
+    if (id !== active) {
+      tabScroll.set(active, window.scrollY);
+      restoreFor.current = id;
+    } else tabScroll.delete(id);
+    onNavigate(id);
+  };
   const limit = 4;
   const visible = items.length > limit + 1 ? items.slice(0, limit) : items;
   const overflow = items.slice(visible.length);
@@ -126,7 +328,7 @@ export function TouchNavigation({
       >
         {visible.map((item) => {
           const selected = item.id === active && !moreActive;
-          const count = badges?.[item.id];
+          const count = counts[item.id];
           return (
             <button
               key={item.id}
@@ -142,7 +344,7 @@ export function TouchNavigation({
                     .querySelector<HTMLElement>("main.workspace-main")
                     ?.focus({ preventScroll: true });
                 }
-                onNavigate(item.id);
+                choose(item.id);
               }}
             >
               <span className="touch-tab-icon">
@@ -179,7 +381,15 @@ export function TouchNavigation({
         title={moreLabel}
         closeLabel={ar ? "إغلاق" : "Close"}
       >
-        {moreHeader}
+        {moreHeader && (
+          // Anything chosen in the header (the account) leaves the sheet.
+          <div
+            className="touch-sheet-header-slot"
+            onClick={() => setOpen(false)}
+          >
+            {moreHeader}
+          </div>
+        )}
         {overflow.length > 0 && (
           <div className="touch-sheet-group">
             {overflow.map((item) => (
@@ -190,7 +400,7 @@ export function TouchNavigation({
                 aria-current={item.id === active ? "page" : undefined}
                 onClick={() => {
                   setOpen(false);
-                  onNavigate(item.id);
+                  choose(item.id);
                 }}
               >
                 <span className="touch-sheet-icon">
@@ -293,6 +503,9 @@ export function TouchSheet({
   }, [open]);
   if (!mounted) return null;
   const start = (event: ReactPointerEvent) => {
+    // Capturing the pointer sends the click to the head instead of the button
+    // under it (mouse and pen), so the close button would never respond.
+    if ((event.target as HTMLElement).closest("button")) return;
     drag.current = { y: event.clientY, id: event.pointerId };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   };
