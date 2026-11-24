@@ -1,5 +1,5 @@
 import type { Actor, Row } from "./api";
-import { formatQuantity } from "./i18n";
+import { displayLocale, formatQuantity } from "./i18n";
 import { hasOperation } from "./permissions";
 import { isPaidVisitChoice } from "./payment-methods-model";
 export type ReceptionCapabilities = {
@@ -424,10 +424,17 @@ export function receptionAge(
   dob: string | undefined,
   day: string,
   lang: string,
+  compact = false,
 ) {
   const ar = lang === "ar";
   if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob))
-    return ar ? "تاريخ الميلاد غير مسجل" : "Date of Birth Not Recorded";
+    return compact
+      ? ar
+        ? "السن غير مسجل"
+        : "Age not recorded"
+      : ar
+        ? "تاريخ الميلاد غير مسجل"
+        : "Date of Birth Not Recorded";
   const [year, month, date] = dob.split("-").map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, date));
   if (
@@ -440,21 +447,29 @@ export function receptionAge(
   const [todayYear, todayMonth, todayDate] = day.split("-").map(Number);
   const total =
     (todayYear - year) * 12 + todayMonth - month - (todayDate < date ? 1 : 0);
+  const quantity = (count: number, unit: "day" | "month" | "year") =>
+    compact
+      ? new Intl.NumberFormat(displayLocale(ar ? "ar" : "en"), {
+          style: "unit",
+          unit,
+          unitDisplay: "narrow",
+        }).format(count)
+      : formatQuantity(count, unit, lang);
   if (total === 0) {
     const days = Math.floor(
       (Date.UTC(todayYear, todayMonth - 1, todayDate) - parsed.getTime()) /
         86400000,
     );
-    return formatQuantity(days, "day", lang);
+    return quantity(days, "day");
   }
   const years = Math.floor(total / 12),
     months = total % 12;
   return [
-    years ? formatQuantity(years, "year", lang) : "",
-    months ? formatQuantity(months, "month", lang) : "",
+    years ? quantity(years, "year") : "",
+    months ? quantity(months, "month") : "",
   ]
     .filter(Boolean)
-    .join(ar ? " و" : " ");
+    .join(ar && !compact ? " و" : " ");
 }
 
 export function projectReceptionFilters(

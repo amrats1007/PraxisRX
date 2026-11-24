@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { emptyDataText, westernDigits } from "./i18n";
+import { displayLocale, emptyDataText } from "./i18n";
 import { ArrowLeft, ArrowRight, CalendarClock } from "lucide-react";
 import type { Row } from "./api";
-import { displayLocale } from "./i18n";
-import { PatientName } from "./patient-name";
 import { receptionAge } from "./reception-model";
 import { State, useApp, useResource } from "./ui";
 import { ReceptionPagination } from "./reception-pagination";
 import { useListPage } from "./list-page";
 import { NumericDateInput } from "./numeric-date-input";
+import { useDeviceClass } from "./device-class";
+import { HomeVisitRowCells } from "./home-visit-row-cells";
 
 export function HomeBookingPreview({
   day,
@@ -20,6 +20,7 @@ export function HomeBookingPreview({
   workspace?: "reception" | "doctor";
 }) {
   const { lang, navigate, receptionAccessPending } = useApp();
+  const phone = useDeviceClass() === "phone";
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const numbers = new Intl.NumberFormat(displayLocale(lang));
@@ -83,7 +84,10 @@ export function HomeBookingPreview({
         {bookings.data &&
           (rows.length ? (
             <div className="reception-home-table-scroll">
-              <table aria-label={ar ? "قائمة الحجز" : "Booking List"}>
+              <table
+                data-touch-table="keep"
+                aria-label={ar ? "قائمة الحجز" : "Booking List"}
+              >
                 <thead>
                   <tr>
                     <th
@@ -100,40 +104,37 @@ export function HomeBookingPreview({
                     <th scope="col" className="reception-home-visit-column">
                       {ar ? "نوع الزيارة" : "Visit Type"}
                     </th>
-                    <th scope="col" className="reception-home-phone-column">
-                      {ar ? "الهاتف" : "Phone"}
+                    <th
+                      scope="col"
+                      className="reception-home-booking-time-column"
+                    >
+                      {ar ? "وقت الحجز" : "Booking Time"}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.id} data-priority={row.priority}>
-                      <td>
-                        <span className="reception-home-queue-order">
-                          {row.bookingOrder
+                      <HomeVisitRowCells
+                        lang={lang}
+                        phone={phone}
+                        name={row.patientName}
+                        order={
+                          row.bookingOrder
                             ? numbers.format(row.bookingOrder)
-                            : "—"}
-                        </span>
-                      </td>
-                      <td>
-                        <strong>
-                          <PatientName>{row.patientName}</PatientName>
-                        </strong>
-                      </td>
-                      <td className="reception-home-age-column">
-                        {(row.dobEstimated ? "≈ " : "") +
-                          receptionAge(row.dob, day, lang)}
-                      </td>
-                      <td className="reception-home-visit-column">
-                        {visitType(row.visitType)}
-                      </td>
-                      <td className="reception-home-phone-column">
-                        {row.phone?.trim() ? (
-                          <bdi dir="ltr">{westernDigits(row.phone).trim()}</bdi>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
+                            : "—"
+                        }
+                        orderLabel={ar ? "ترتيب الحجز" : "Booking Order"}
+                        age={
+                          (row.dobEstimated ? "≈ " : "") +
+                          receptionAge(row.dob, day, lang, phone)
+                        }
+                        visitType={visitType(row.visitType)}
+                        detail={{
+                          kind: "booking-time",
+                          createdAt: row.createdAt,
+                        }}
+                      />
                     </tr>
                   ))}
                 </tbody>

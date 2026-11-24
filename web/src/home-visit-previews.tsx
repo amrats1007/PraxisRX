@@ -15,6 +15,8 @@ import { ReceptionPill } from "./reception-record";
 import { useApp } from "./ui";
 import { ReceptionPagination } from "./reception-pagination";
 import { useListPage } from "./list-page";
+import { useDeviceClass } from "./device-class";
+import { HomeVisitRowCells } from "./home-visit-row-cells";
 
 type Workspace = "reception" | "doctor";
 
@@ -111,13 +113,14 @@ export function HomeWaitingPreview({
   workspace?: Workspace;
 }) {
   const { lang, navigate } = useApp();
+  const phone = useDeviceClass() === "phone";
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const numbers = new Intl.NumberFormat(displayLocale(lang));
   const minutes = new Intl.NumberFormat(displayLocale(lang), {
     style: "unit",
     unit: "minute",
-    unitDisplay: "long",
+    unitDisplay: phone ? "narrow" : "long",
   });
   const clock = useMemo(() => {
     const timestamp = Date.parse(serverNow || "");
@@ -158,7 +161,10 @@ export function HomeWaitingPreview({
       </header>
       {waiting.length ? (
         <div className="reception-home-table-scroll">
-          <table aria-label={ar ? "قائمة الانتظار" : "Waiting List"}>
+          <table
+            data-touch-table="keep"
+            aria-label={ar ? "قائمة الانتظار" : "Waiting List"}
+          >
             <thead>
               <tr>
                 <th
@@ -191,26 +197,26 @@ export function HomeWaitingPreview({
                       : undefined
                   }
                 >
-                  <td>
-                    <span className="reception-home-queue-order">
-                      {row.queueOrder ? numbers.format(row.queueOrder) : "—"}
-                    </span>
-                  </td>
-                  <td>
-                    <strong>
-                      <PatientName>{row.patientName}</PatientName>
-                    </strong>
-                  </td>
-                  <td className="reception-home-age-column">
-                    {(row.patientDobEstimated || row.dobEstimated ? "≈ " : "") +
-                      receptionAge(row.patientDob || row.dob, day, lang)}
-                  </td>
-                  <td className="reception-home-visit-column">
-                    {visitType(row.visitType)}
-                  </td>
-                  <td className="reception-home-duration-column">
-                    {waitingDuration(row.arrivedAt)}
-                  </td>
+                  <HomeVisitRowCells
+                    lang={lang}
+                    phone={phone}
+                    name={row.patientName}
+                    order={
+                      row.queueOrder ? numbers.format(row.queueOrder) : "—"
+                    }
+                    orderLabel={ar ? "الدور" : "Queue Position"}
+                    age={
+                      (row.patientDobEstimated || row.dobEstimated
+                        ? "≈ "
+                        : "") +
+                      receptionAge(row.patientDob || row.dob, day, lang, phone)
+                    }
+                    visitType={visitType(row.visitType)}
+                    detail={{
+                      kind: "duration",
+                      value: waitingDuration(row.arrivedAt),
+                    }}
+                  />
                 </tr>
               ))}
             </tbody>

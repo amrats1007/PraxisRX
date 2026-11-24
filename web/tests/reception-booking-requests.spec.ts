@@ -591,6 +591,69 @@ test("saved follow-up changes refresh reception immediately without clinical rec
   );
 });
 
+for (const source of ["doctor_followup", "guardian_portal"] as const) {
+  test(`${source} patient search keeps booking requests visible while results load`, async ({
+    page,
+  }) => {
+    const f = await requestsFixture(page, "ar", true, true);
+    f.setRows([
+      { ...f.followup, source },
+      { ...f.followup, source, id: "f2", patientName: "مريم الاختبار" },
+    ]);
+    if (source === "doctor_followup") {
+      await page
+        .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
+        .click();
+    } else {
+      await page.goto("/staff/guardian-portal");
+      await page.getByRole("tab", { name: "طلبات الحجز", exact: true }).click();
+    }
+
+    const list = page.locator(".reception-followup-requests");
+    const rows = list.locator(".reception-followup-request");
+    await expect(rows).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await list.boundingBox();
+    const search = page.getByRole("searchbox", {
+      name: "اسم المريض، رقم المريض، الهاتف أو العنوان",
+    });
+    const heldResponse = Promise.withResolvers<void>();
+    const matchesSearch = (url: URL) =>
+      url.pathname === "/api/v1/staff/reception/followups" &&
+      url.searchParams.get("source") === source &&
+      url.searchParams.get("search") === "مريم";
+    await page.route(matchesSearch, async (route) => {
+      await heldResponse.promise;
+      await route.fallback();
+    });
+    try {
+      const started = page.waitForRequest((request) =>
+        matchesSearch(new URL(request.url())),
+      );
+      await search.fill("مريم");
+      await started;
+      await expect(list).toBeVisible({ timeout: 1500 });
+      await expect(list).toHaveAttribute("aria-busy", "true");
+      await expect(rows).toHaveCount(2);
+      expect(await list.boundingBox()).toEqual(before);
+      await expect(
+        rows.first().getByRole("button", { name: "استكمال الحجز" }),
+      ).toBeDisabled();
+      await expect(search).toBeFocused();
+    } finally {
+      heldResponse.resolve();
+    }
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("مريم الاختبار");
+    await expect(
+      rows.getByRole("button", { name: "استكمال الحجز" }),
+    ).toBeEnabled();
+    await expect(search).toBeFocused();
+    await search.clear();
+    await expect(rows).toHaveCount(2);
+  });
+}
+
 test("request filtering and pagination preserve the full list across pages", async ({
   page,
 }) => {
@@ -639,7 +702,8 @@ test("request filtering and pagination preserve the full list across pages", asy
   await expect(
     pagination.getByRole("button", { name: "الصفحة التالية", exact: true }),
   ).toBeDisabled();
-  await page.getByLabel("تاريخ الزيارة", { exact: true }).fill("2026-10-24");
+  await page.getByLabel("تاريخ الزيارة", { exact: true }).fill("2026/10/24");
+  await expect(page.locator(".reception-requests-empty")).toBeVisible();
   await expect(page.locator(".reception-followup-request")).toHaveCount(0);
   expect(
     f.requests.some(

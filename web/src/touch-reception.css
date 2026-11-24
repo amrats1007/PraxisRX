@@ -73,3 +73,38 @@ html[data-device="phone"] .portal-guardian-search-row {
 html[data-device="phone"] .portal-guardian-search-row > .field {
   flex: 1 1 100%;
 }
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table
+  .reception-row-primary {
+  flex-wrap: wrap;
+}
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table[data-presentation]
+  .reception-child {
+  width: auto;
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+}
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table
+  .patient-name-label {
+  width: auto;
+  max-width: 100%;
+}
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table
+  .reception-child
+  .patient-name-text {
+  flex: 0 1 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

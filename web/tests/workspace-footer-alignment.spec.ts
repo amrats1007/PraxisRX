@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -43,24 +44,35 @@ const workspaces = [
   },
 ];
 
-for (const lang of ["ar", "en"])
+for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1920])
     for (const workspace of workspaces)
       test(`${workspace.label} footer follows content edges in ${lang} at ${width}px`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        if (workspace.portal === "guardian")
+        if (workspace.portal === "guardian") {
           await page.routeWebSocket("**/api/v1/guardian/events", () => {});
-        await receptionFixture(page, {
-          permissions: ["*"],
-          lang,
-          ...workspace,
-        });
+          await guardianWorkspaceFixture(page, { lang, path: workspace.path });
+        } else {
+          await receptionFixture(page, {
+            permissions: ["*"],
+            lang,
+            ...workspace,
+          });
+        }
         const main = page.locator("main.workspace-main");
         const footer = page.locator(".workspace > footer.attribution");
         await expect(main).toBeVisible();
         await expect(footer.locator(".footer-overview")).toBeVisible();
+        if (width === 390) {
+          const rights = footer.locator(".footer-copyright");
+          await expect(rights).toHaveCSS("text-align", "start");
+          await expect(rights).toHaveCSS(
+            "direction",
+            lang === "ar" ? "rtl" : "ltr",
+          );
+        }
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         const edges = await contentEdges(page);
         if (["reception", "administration"].includes(workspace.label)) {

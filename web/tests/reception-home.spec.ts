@@ -5,6 +5,28 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
+test("long reception metric captions keep the icon next to the count", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await receptionFixture(page, {
+    permissions: ["*"],
+    lang: "ar",
+    path: "/staff",
+  });
+  const metric = page.locator('[data-metric="expected"]');
+  await expect(metric.locator("strong")).toBeVisible();
+  const gap = await metric.evaluate((item) => {
+    const icon = item
+      .querySelector(".reception-home-metric-icon")!
+      .getBoundingClientRect();
+    const number = item.querySelector("strong")!.getBoundingClientRect();
+    return icon.left - number.right;
+  });
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(16);
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`reception ${lang} starts at home with server counts and links to the desk`, async ({
     page,
@@ -443,22 +465,36 @@ test("populated Arabic home preserves waiting and room context on desktop and ph
   expect(rowBackgrounds[0]).not.toBe(rowBackgrounds[1]);
   for (const width of [1487, 390]) {
     await page.setViewportSize({ width, height: width === 1487 ? 1058 : 900 });
+    const phone = width === 390;
+    await expect(
+      page.locator(".reception-home-waiting .reception-home-table-scroll"),
+    ).toHaveCSS("overflow-x", phone ? "visible" : "auto");
     expect(
-      await page
-        .locator("tbody .reception-home-age-column")
-        .evaluateAll((cells) =>
+      await page.locator("tbody .reception-home-age-column").evaluateAll(
+        (cells, narrow) =>
           cells
             .filter((cell) => {
               const text = document.createRange();
-              text.selectNodeContents(cell);
-              const tops = [...text.getClientRects()].map((rect) => rect.top);
+              const value =
+                cell.querySelector(".reception-home-summary-value") ?? cell;
+              text.selectNodeContents(value);
+              const rects = [...text.getClientRects()];
+              if (narrow) {
+                const box = cell.getBoundingClientRect();
+                const visible = value.getBoundingClientRect();
+                return (
+                  visible.left < box.left - 1 || visible.right > box.right + 1
+                );
+              }
+              const tops = rects.map((rect) => rect.top);
               return (
                 Math.max(...tops) - Math.min(...tops) >
                 parseFloat(getComputedStyle(cell).lineHeight) / 2
               );
             })
             .map((cell) => cell.textContent),
-        ),
+        phone,
+      ),
     ).toEqual([]);
     expect(
       await page.evaluate(
@@ -474,37 +510,41 @@ test("populated Arabic home preserves waiting and room context on desktop and ph
         (badge) => badge.scrollWidth <= badge.clientWidth + 1,
       ),
     ).toBe(true);
-    await expect(
-      page.locator(".reception-home-waiting .reception-home-table-scroll"),
-    ).toHaveCSS("overflow-x", "auto");
     expect(
       await page
         .locator(".reception-home-waiting .patient-name-text")
-        .evaluateAll((items) =>
-          items
-            .map((item) => {
-              const style = getComputedStyle(item);
-              const name = item.getBoundingClientRect();
-              const cell = item.closest("td")!.getBoundingClientRect();
-              return {
-                text: item.textContent,
-                name: name.toJSON(),
-                cell: cell.toJSON(),
-                lineHeight: style.lineHeight,
-                whiteSpace: style.whiteSpace,
-                textOverflow: style.textOverflow,
-                clientWidth: item.clientWidth,
-                scrollWidth: item.scrollWidth,
-                valid:
-                  name.height <= parseFloat(style.lineHeight) + 1 &&
-                  name.left >= cell.left &&
-                  name.right <= cell.right + 1 &&
-                  item.scrollWidth <= item.clientWidth + 1 &&
-                  style.whiteSpace === "nowrap" &&
-                  style.textOverflow !== "ellipsis",
-              };
-            })
-            .filter((item) => !item.valid),
+        .evaluateAll(
+          (items, phone) =>
+            items
+              .map((item) => {
+                const style = getComputedStyle(item);
+                const name = item.getBoundingClientRect();
+                const cell = item.closest("td")!.getBoundingClientRect();
+                return {
+                  text: item.textContent,
+                  name: name.toJSON(),
+                  cell: cell.toJSON(),
+                  lineHeight: style.lineHeight,
+                  whiteSpace: style.whiteSpace,
+                  textOverflow: style.textOverflow,
+                  clientWidth: item.clientWidth,
+                  scrollWidth: item.scrollWidth,
+                  valid:
+                    (phone ||
+                      name.height <= parseFloat(style.lineHeight) + 1) &&
+                    name.left >= cell.left &&
+                    name.right <= cell.right + 1 &&
+                    style.whiteSpace === "nowrap" &&
+                    (phone
+                      ? style.textOverflow === "ellipsis" &&
+                        item.closest("strong")?.getAttribute("data-tooltip") ===
+                          item.textContent
+                      : item.scrollWidth <= item.clientWidth + 1 &&
+                        style.textOverflow !== "ellipsis"),
+                };
+              })
+              .filter((item) => !item.valid),
+          phone,
         ),
     ).toEqual([]);
     for (const name of names)

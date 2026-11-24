@@ -44,12 +44,18 @@ export function ReceptionBookingRequests({
     return () => clearTimeout(timer);
   }, [search]);
   const guardian = source === "guardian_portal";
-  const requests = useResource<ReceptionBookingRequest[]>(
+  const listPath =
     (c.booking || c.review) && !receptionAccessPending
-      ? `/staff/reception/followups?status=${status}&limit=25&source=${source}${guardian ? "&includeGuardian=true" : ""}${day ? "&day=" + encodeURIComponent(day) : ""}${query ? "&search=" + encodeURIComponent(query) : ""}`
-      : null,
+      ? `/staff/reception/followups?status=${status}&limit=25&source=${source}${guardian ? "&includeGuardian=true" : ""}${day ? "&day=" + encodeURIComponent(day) : ""}`
+      : null;
+  const requests = useResource<ReceptionBookingRequest[]>(
+    listPath && query
+      ? `${listPath}&search=${encodeURIComponent(query)}`
+      : listPath,
     "page",
+    { keepPreviousDataFor: listPath ?? undefined },
   );
+  const searchPending = search.trim() !== query || requests.showingPreviousData;
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const searchLabel = ar
     ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
@@ -121,7 +127,10 @@ export function ReceptionBookingRequests({
           reload: requests.reload,
         }}
       >
-        <div className="reception-followup-requests">
+        <div
+          className="reception-followup-requests"
+          aria-busy={searchPending || undefined}
+        >
           {!!requests.data?.length && (
             <div className="reception-request-list-header" aria-hidden="true">
               <span>{ar ? "المريض" : "Patient"}</span>
@@ -188,7 +197,7 @@ export function ReceptionBookingRequests({
                     <button
                       type="button"
                       className="primary"
-                      disabled={receptionAccessPending}
+                      disabled={receptionAccessPending || searchPending}
                       onClick={() => {
                         setNotice("");
                         setSelected(row);
@@ -255,7 +264,7 @@ export function ReceptionBookingRequests({
           page={requests.page}
           hasPrevious={requests.hasPrevious}
           hasMore={requests.hasMore}
-          loading={requests.loading || requests.loadingMore}
+          loading={searchPending || requests.loading || requests.loadingMore}
           onPrevious={requests.previousPage}
           onNext={requests.loadMore}
         />

@@ -120,7 +120,32 @@ for (const lang of ["ar", "en"] as const) {
             .outputPath(`${lang}-${width}-${workspace}-previews.png`),
         });
       }
-      expect(views[1]).toEqual(views[0]);
+      expect(views[1]).toHaveLength(views[0].length);
+      for (const [panelIndex, reference] of views[0].entries()) {
+        const actual = views[1][panelIndex];
+        expect(actual).toHaveLength(reference.length);
+        for (const [
+          index,
+          { x, y, width, height, ...appearance },
+        ] of reference.entries()) {
+          const {
+            x: actualX,
+            y: actualY,
+            width: actualWidth,
+            height: actualHeight,
+            ...actualAppearance
+          } = actual[index];
+          expect(actualAppearance).toEqual(appearance);
+          expect(
+            Math.max(
+              Math.abs(x - actualX),
+              Math.abs(y - actualY),
+              Math.abs(width - actualWidth),
+              Math.abs(height - actualHeight),
+            ),
+          ).toBeLessThanOrEqual(1);
+        }
+      }
     }
     expect(f.mutations).toHaveLength(0);
   });

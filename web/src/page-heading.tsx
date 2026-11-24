@@ -1,5 +1,12 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  type LucideIcon,
+} from "lucide-react";
+import { useDeviceClass } from "./device-class";
+import { displayLocale, type Lang } from "./i18n";
 
 export const PageHeadingTitleContext = createContext<string | undefined>(
   undefined,
@@ -45,6 +52,7 @@ export function PageHeading({
   className = "",
   level = 1,
   eyebrow,
+  date,
   actions,
 }: {
   title: ReactNode;
@@ -54,6 +62,7 @@ export function PageHeading({
   className?: string;
   level?: 1 | 2;
   eyebrow?: ReactNode;
+  date?: ReactNode;
   actions?: ReactNode;
 }) {
   const Heading = level === 2 ? "h2" : "h1";
@@ -71,6 +80,7 @@ export function PageHeading({
     <header
       className={`page-heading workspace-page-heading ${className}`}
       data-banner={banner || undefined}
+      data-with-date={!!date || undefined}
     >
       <div className="page-heading-main">
         {Icon && (
@@ -88,8 +98,9 @@ export function PageHeading({
           )}
         </div>
       </div>
-      {(actions || home) && (
+      {(date || actions || home) && (
         <div className="page-heading-actions">
+          {date}
           {actions}
           {home && (
             <button
@@ -106,6 +117,57 @@ export function PageHeading({
         </div>
       )}
     </header>
+  );
+}
+
+export function WorkspaceHeadingDate({
+  value,
+  lang,
+  className = "",
+}: {
+  value: Date | string;
+  lang: Lang;
+  className?: string;
+}) {
+  const phone = useDeviceClass() === "phone";
+  const date =
+    typeof value === "string" ? new Date(`${value}T12:00:00Z`) : value;
+  const label = new Intl.DateTimeFormat(displayLocale(lang), {
+    dateStyle: "full",
+    timeZone: "Africa/Cairo",
+  }).format(date);
+  const text = phone
+    ? new Intl.DateTimeFormat(displayLocale(lang), {
+        dateStyle: "short",
+        timeZone: "Africa/Cairo",
+      }).format(date)
+    : label;
+  const weekday = phone
+    ? new Intl.DateTimeFormat(displayLocale(lang), {
+        weekday: lang === "ar" ? "long" : "short",
+        timeZone: "Africa/Cairo",
+      }).format(date)
+    : undefined;
+  return (
+    <time
+      className={`workspace-heading-date ${className}`.trim()}
+      dateTime={typeof value === "string" ? value : date.toISOString()}
+      aria-label={label}
+      data-tooltip={phone ? label : undefined}
+    >
+      <CalendarDays size={17} aria-hidden="true" />
+      {weekday ? (
+        <span className="workspace-heading-date-copy">
+          <span className="workspace-heading-weekday">
+            {weekday}
+            {lang === "ar" ? "،" : ","}
+          </span>
+          <span className="workspace-heading-calendar-day">{text}</span>
+        </span>
+      ) : (
+        <span>{text}</span>
+      )}
+    </time>
   );
 }
 

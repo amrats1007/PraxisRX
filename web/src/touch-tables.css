@@ -1,7 +1,6 @@
 /*
  * Phones: data tables become cards (cells labelled by touch-tables.ts).
- * The first column is the card's title; every other column keeps its header
- * as a small label above the value, so nothing is cut off or scrolled sideways.
+ * Each value keeps its column label.
  */
 html[data-device="phone"] table[data-touch-cards] {
   display: block;
@@ -14,8 +13,61 @@ html[data-device="phone"] table[data-touch-cards] {
   table-layout: auto;
 }
 
-html[data-device="phone"] table[data-touch-cards] > thead {
-  display: none;
+html[data-device="phone"]
+  table[data-touch-cards]
+  > thead:not(:has(:is(button, a[href], input, select))),
+html[data-device="phone"]
+  table[data-touch-cards]
+  > thead:has(:is(button, a[href], input, select))
+  th:not(:has(:is(button, a[href], input, select))) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-device="phone"]
+  table[data-touch-cards]
+  > thead:has(:is(button, a[href], input, select)) {
+  display: block;
+  margin-block-end: 8px;
+  background: none;
+}
+
+html[data-device="phone"]
+  table[data-touch-cards]
+  > thead:has(:is(button, a[href], input, select))
+  > tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-device="phone"]
+  table[data-touch-cards]
+  > thead
+  th:has(:is(button, a[href], input, select)) {
+  position: static;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+html[data-device="phone"] table[data-touch-cards] > thead th > button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 html[data-device="phone"] table[data-touch-cards] > :is(tbody, tfoot) {
@@ -33,18 +85,17 @@ html[data-device="phone"] table[data-touch-cards] > :is(tbody, tfoot) > tr {
   gap: 10px 14px;
   min-width: 0;
   height: auto !important;
-  padding: 14px;
-  border: 0;
-  border-radius: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
 }
 
 html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td {
+  > :is(td, th) {
   display: grid;
   align-content: start;
   gap: 2px;
@@ -57,6 +108,7 @@ html[data-device="phone"]
   border: 0;
   background: none;
   text-align: start;
+  font-size: var(--font-size-body);
   white-space: normal;
   overflow: visible;
   overflow-wrap: anywhere;
@@ -66,18 +118,20 @@ html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td
+  > :is(td, th)
   :is(span, bdi, small, strong, b) {
+  min-width: 0;
   white-space: normal;
   text-overflow: clip;
   max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td[data-touch-label]:not([data-touch-label=""])::before {
+  > :is(td, th)[data-touch-label]:not([data-touch-label=""])::before {
   content: attr(data-touch-label);
   color: var(--muted);
   font-size: var(--font-size-small);
@@ -85,23 +139,15 @@ html[data-device="phone"]
   line-height: var(--line-label);
 }
 
-/* The first column names the row: full width, bold, no label. */
+/* Keep the leading field above the remaining fields. */
 html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td:first-child {
+  > :is(td, th):first-child {
   grid-column: 1 / -1;
   font-size: var(--font-size-body);
   font-weight: 800;
-}
-
-html[data-device="phone"]
-  table[data-touch-cards]
-  > :is(tbody, tfoot)
-  > tr
-  > td:first-child::before {
-  display: none;
 }
 
 /* Long values and action cells take the full card width. */
@@ -109,7 +155,7 @@ html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td:is(:has(button:not(.row-select)), :has(textarea), :has(ul), [colspan]) {
+  > :is(td, th):is(:has(button:not(.row-select), textarea, ul), [colspan]) {
   grid-column: 1 / -1;
 }
 
@@ -117,7 +163,7 @@ html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td
+  > :is(td, th)
   :is(button, .button):not(.row-select) {
   min-height: 44px;
 }
@@ -145,8 +191,9 @@ html[data-device="phone"] table[data-touch-cards] .row-select {
 
 /* The wrappers no longer need sideways scrolling. */
 html[data-device="phone"]
-  :is(.table-wrap, .reception-table-scroll):has(> table[data-touch-cards]) {
+  :is(.table-wrap, .report-table-scroll):has(> table[data-touch-cards]) {
   overflow: visible;
+  max-height: none;
   border: 0;
   background: none;
   box-shadow: none;
@@ -157,8 +204,22 @@ html[data-device="phone"]
   table[data-touch-cards]
   > :is(tbody, tfoot)
   > tr
-  > td
+  > :is(td, th)
   > * {
   justify-self: start;
+  min-width: 0;
   max-width: 100%;
+}
+
+html[data-device="phone"] table[data-touch-cards] .patient-name-label {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-device="phone"] table[data-touch-cards] .patient-name-text {
+  flex: 0 1 auto;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }

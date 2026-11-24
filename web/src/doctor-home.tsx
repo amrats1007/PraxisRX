@@ -1,8 +1,6 @@
-import { displayLocale } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarClock,
-  CalendarDays,
   ClipboardCheck,
   DoorOpen,
   Stethoscope,
@@ -10,7 +8,7 @@ import {
 } from "lucide-react";
 import { field, list, type Row } from "./api";
 import { DoctorApplications } from "./doctor-shell";
-import { PageHeading } from "./page-heading";
+import { PageHeading, WorkspaceHeadingDate } from "./page-heading";
 import { HomeRoomPreview, HomeWaitingPreview } from "./home-visit-previews";
 import { HomeBookingPreview } from "./reception-home-bookings";
 import {
@@ -109,14 +107,12 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
             ? "كل ما تحتاجه لمتابعة مرضاك اليوم"
             : "Everything you need to care for your patients today"
         }
-        actions={
-          <span className="staff-home-date">
-            <CalendarDays size={17} aria-hidden="true" />
-            {new Intl.DateTimeFormat(displayLocale(lang), {
-              dateStyle: "full",
-              timeZone: "Africa/Cairo",
-            }).format(now)}
-          </span>
+        date={
+          <WorkspaceHeadingDate
+            className="staff-home-date"
+            lang={lang}
+            value={new Date(now)}
+          />
         }
       />
       <div className="doctor-home-launch home-app-launch">

@@ -173,7 +173,11 @@ export function usePrepareResources(paths: (string | null)[]) {
 export function useResource<T = any>(
   path: string | null,
   mode: "append" | "page" | "all" = "append",
-  requestOptions?: { applicationScope?: string | null },
+  requestOptions?: {
+    applicationScope?: string | null;
+    // Share a key across paths that may display one another's results while loading.
+    keepPreviousDataFor?: string;
+  },
 ) {
   const {
     refresh,
@@ -195,6 +199,7 @@ export function useResource<T = any>(
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [loadedAccess, setLoadedAccess] = useState(accessRevision);
   const [loadedScope, setLoadedScope] = useState(applicationScope);
+  const [loadedDataGroup, setLoadedDataGroup] = useState<string>();
   const [hasMore, setMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -225,22 +230,25 @@ export function useResource<T = any>(
   const [settledRequest, setSettledRequest] = useState<string | null>(null);
   const [loadedPage, setLoadedPage] = useState(1);
   const pageLimit = useRef(200);
+  const dataGroup = requestOptions?.keepPreviousDataFor;
+  const sameAccess =
+    loadedAccess === accessRevision && loadedScope === applicationScope;
+  const keepPreviousData =
+    !!path &&
+    loadedPath !== path &&
+    sameAccess &&
+    dataGroup !== undefined &&
+    dataGroup === loadedDataGroup &&
+    data !== null;
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    // Refresh already displayed data quietly. New identities, pages and retries
-    // after an error still need foreground feedback.
+    // Refresh displayed data quietly, including within an opted-in data group.
     const background =
-      loadedPath === path &&
-      loadedAccess === accessRevision &&
-      loadedScope === applicationScope &&
-      loadedPage === pages &&
-      !error;
-    if (
-      previous.current !== path ||
-      loadedAccess !== accessRevision ||
-      loadedScope !== applicationScope
-    ) {
+      !error &&
+      ((loadedPath === path && sameAccess && loadedPage === pages) ||
+        keepPreviousData);
+    if (!keepPreviousData && (previous.current !== path || !sameAccess)) {
       setData(null);
       setLoadedPath(null);
       setLoading(!!path);
@@ -333,6 +341,7 @@ export function useResource<T = any>(
         setLoadedPath(path);
         setLoadedAccess(accessRevision);
         setLoadedScope(applicationScope);
+        setLoadedDataGroup(dataGroup);
         setLoadedPage(pages);
       }
     };
@@ -362,13 +371,14 @@ export function useResource<T = any>(
     pages,
     mode,
     applicationScope,
+    dataGroup,
   ]);
   const current =
     loadedPath === path &&
-    loadedAccess === accessRevision &&
-    loadedScope === applicationScope &&
+    sameAccess &&
     (mode === "append" || loadedPage === pages);
-  const initialLoading = loading || !!(path && !current && !error);
+  const initialLoading =
+    !keepPreviousData && (loading || !!(path && !current && !error));
   const prepared =
     transitionCache && path && !current && pages === 1
       ? transitionCache.pages.get(requestKey) ||
@@ -403,12 +413,17 @@ export function useResource<T = any>(
     if (reconnected && shownError && path) setReload((value) => value + 1);
   }, [online]);
   return {
-    data: snapshot ? ((snapshot.data as T) ?? null) : current ? data : null,
+    data: snapshot
+      ? ((snapshot.data as T) ?? null)
+      : current || keepPreviousData
+        ? data
+        : null,
     error: shownError,
     errorCode: snapshot ? snapshot.errorCode || "" : errorCode,
     loading: snapshot ? false : initialLoading,
     // Opt-in request freshness; prior data and default loading/display are preserved.
     fetching: snapshot ? false : !!path && settledRequest !== requestKey,
+    showingPreviousData: !snapshot && !current && keepPreviousData,
     reload: () => setReload((value) => value + 1),
     hasMore: snapshot ? snapshot.more : current && hasMore,
     nextCursor: snapshot

@@ -7,6 +7,186 @@ import {
 
 test.use({ serviceWorkers: "block" });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`mobile ${lang} workspace date stays beside the title`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.clock.setFixedTime(new Date("2026-11-24T10:00:00Z"));
+    await doctor(page, { lang });
+    const title = page.locator(".doctor-home .page-heading-title");
+    const date = page.locator(".doctor-home .staff-home-date");
+    await expect(date).toContainText("2026");
+    await expect(date.locator("svg")).toBeVisible();
+    const weekday = date.locator(".workspace-heading-weekday");
+    await expect(weekday).toHaveText(lang === "ar" ? "الثلاثاء،" : "Tue,");
+    expect(
+      await date.evaluate((chip) => {
+        const positions = Array.from(
+          chip.querySelectorAll("svg, .workspace-heading-date-copy > span"),
+          (part) => part.getBoundingClientRect(),
+        );
+        return (
+          Math.min(...positions.map((part) => part.bottom)) -
+          Math.max(...positions.map((part) => part.top))
+        );
+      }),
+    ).toBeGreaterThan(0);
+    const heading = (await title.boundingBox())!;
+    const calendar = (await date.boundingBox())!;
+    expect(
+      Math.min(heading.y + heading.height, calendar.y + calendar.height),
+    ).toBeGreaterThan(Math.max(heading.y, calendar.y));
+    expect(
+      lang === "ar"
+        ? heading.x - calendar.x - calendar.width
+        : calendar.x - heading.x - heading.width,
+    ).toBeGreaterThanOrEqual(0);
+    for (const item of [
+      title,
+      weekday,
+      date.locator(".workspace-heading-calendar-day"),
+    ]) {
+      expect(
+        await item.evaluate((node) => {
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          const rects = [...text.getClientRects()].filter(
+            (rect) => rect.height > 0,
+          );
+          return (
+            Math.max(...rects.map((rect) => rect.bottom)) -
+            Math.min(...rects.map((rect) => rect.top))
+          );
+        }),
+      ).toBeLessThanOrEqual(24);
+    }
+    await page.locator(".doctor-home .staff-home-intro").screenshot({
+      path: test.info().outputPath(`workspace-date-${lang}.png`),
+    });
+  });
+
+  test(`mobile ${lang} waiting and booking cards contain long patient details`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const patientName =
+      lang === "ar"
+        ? "اسمالمريضالطويلجداً".repeat(4)
+        : "LongPatientName".repeat(5);
+    const bookedAt = "2026-10-22T08:07:00Z";
+    const waiting = {
+      ...designVisit,
+      id: "long-waiting",
+      status: "waiting",
+      patientName,
+      queueOrder: 1,
+    };
+    await doctor(page, {
+      lang,
+      dashboard: {
+        day: "2026-10-23",
+        counts: { waiting: 1 },
+        queue: [waiting],
+      },
+      bookings: [
+        {
+          ...waiting,
+          id: "long-booking",
+          status: "scheduled",
+          bookingOrder: 1,
+          bookingDay: "2026-10-23",
+          createdAt: bookedAt,
+          startAt: "2026-10-23T11:45:00Z",
+        },
+      ],
+    });
+    for (const panel of [".doctor-home-waiting", ".doctor-home-bookings"]) {
+      const row = page.locator(`${panel} table tbody tr`).first();
+      await expect(row.locator(".patient-name-text")).toHaveText(patientName);
+      expect(
+        await row.evaluate((card, rtl) => {
+          const order = card
+            .querySelector(".reception-home-queue-order")!
+            .getBoundingClientRect();
+          const name = card
+            .querySelector(".patient-name-label")!
+            .getBoundingClientRect();
+          return rtl
+            ? order.left >= name.right - 1
+            : order.right <= name.left + 1;
+        }, lang === "ar"),
+      ).toBe(true);
+      const badges = row.locator(".reception-home-summary-badge");
+      await expect(badges).toHaveCount(3);
+      expect(
+        await badges.evaluateAll((items) => {
+          const tops = items.map((item) => item.getBoundingClientRect().top);
+          return Math.max(...tops) - Math.min(...tops);
+        }),
+      ).toBeLessThanOrEqual(1);
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(78);
+    }
+    const bookingTime = page.locator(
+      ".doctor-home-bookings .reception-home-booking-time-column time",
+    );
+    await expect(bookingTime).toHaveText(
+      lang === "ar"
+        ? /22\u200f?\/10\u200f?\/2026 · 11:07 ص/
+        : "22/10/2026 · 11:07",
+    );
+    await expect(bookingTime).toHaveAttribute("datetime", bookedAt);
+    expect(
+      await bookingTime.evaluate((node) => {
+        const badgeText = node.closest("bdi")!;
+        return badgeText.scrollWidth - badgeText.clientWidth;
+      }),
+    ).toBeLessThanOrEqual(1);
+    const bookingHeader = page.locator(".doctor-home-bookings > header");
+    await expect(bookingHeader.locator(":scope > svg")).toBeVisible();
+    expect(
+      await bookingHeader.evaluate((header, rtl) => {
+        const title = header.querySelector("h2")!.getBoundingClientRect();
+        const date = header
+          .querySelector(".numeric-date-control")!
+          .getBoundingClientRect();
+        const icon = header
+          .querySelector(":scope > svg")!
+          .getBoundingClientRect();
+        return (
+          (rtl
+            ? icon.right <= date.left && date.right <= title.left
+            : title.right <= date.left && date.right <= icon.left) &&
+          Math.abs(icon.top + icon.height / 2 - date.top - date.height / 2) <= 1
+        );
+      }, lang === "ar"),
+    ).toBe(true);
+    const bookingDate = bookingHeader.locator(".reception-home-booking-date");
+    expect(
+      await bookingDate.evaluate((node: HTMLInputElement) => {
+        const styles = getComputedStyle(node);
+        const canvas = document.createElement("canvas").getContext("2d")!;
+        canvas.font = `${styles.fontWeight} ${styles.fontSize} ${styles.fontFamily}`;
+        return (
+          node.clientWidth -
+          parseFloat(styles.paddingLeft) -
+          parseFloat(styles.paddingRight) -
+          canvas.measureText(node.value).width
+        );
+      }),
+    ).toBeGreaterThanOrEqual(-1);
+    await page
+      .locator(".doctor-home-waiting, .doctor-home-bookings")
+      .first()
+      .screenshot({
+        path: test.info().outputPath(`waiting-cards-${lang}.png`),
+      });
+    await page.locator(".doctor-home-bookings").screenshot({
+      path: test.info().outputPath(`booking-cards-${lang}.png`),
+    });
+  });
+}
+
 test("doctor workspace requests operational dashboard without lifetime aggregates", async ({
   page,
 }) => {
@@ -367,7 +547,7 @@ for (const lang of ["ar", "en"] as const) {
       });
     }
   });
-  test(`doctor home ${lang} booking list shows phones and browses another day`, async ({
+  test(`doctor home ${lang} booking list shows creation times and browses another day`, async ({
     page,
   }) => {
     const ar = lang === "ar";
@@ -379,11 +559,22 @@ for (const lang of ["ar", "en"] as const) {
           patientId: "child-1",
           patientName: "Booked child",
           phone: "01012345678",
+          createdAt: "2026-10-22T08:07:00Z",
+          startAt: "2026-10-23T11:45:00Z",
           status: "scheduled",
           bookingOrder: 1,
           bookingDay: "2026-10-23",
           visitType: "exam",
           dob: "2020-05-17",
+        },
+        {
+          id: "booking-2",
+          patientName: "Recent booking without a recorded time",
+          status: "scheduled",
+          bookingOrder: 2,
+          bookingDay: "2026-10-23",
+          startAt: "2026-10-23T12:00:00Z",
+          visitType: "exam",
         },
       ],
       dashboard: {
@@ -397,11 +588,15 @@ for (const lang of ["ar", "en"] as const) {
     });
     const bookings = page.locator(".doctor-home-bookings");
     await expect(bookings.locator("thead th").last()).toHaveText(
-      ar ? "الهاتف" : "Phone",
+      ar ? "وقت الحجز" : "Booking Time",
     );
     await expect(
-      bookings.locator("tbody .reception-home-phone-column"),
-    ).toHaveText("01012345678");
+      bookings.locator("tbody .reception-home-booking-time-column"),
+    ).toHaveText([
+      ar ? /22\u200f?\/10\u200f?\/2026 · 11:07 ص/ : "22/10/2026 · 11:07",
+      "—",
+    ]);
+    await expect(bookings.locator("tbody")).not.toContainText("01012345678");
     await expect(bookings.locator("thead")).not.toContainText(
       ar ? "الموعد" : "Appointment",
     );

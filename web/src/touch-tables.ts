@@ -24,26 +24,26 @@ function headerLabels(table: HTMLTableElement): string[] {
 }
 
 function labelTable(table: HTMLTableElement) {
-  if (table.dataset.touchTable === "keep") return;
-  // Dialogs and comparison grids already have their own narrow layouts.
+  // Reception lists, dialogs, and comparison grids have their own narrow layouts.
   if (
     table.closest(
-      "[data-touch-table='keep'], .prescription-paper, .print-only, dialog, [role='dialog'], .modal, [class*='measurement-comparison']",
+      "[data-touch-table='keep'], .reception-list-table, .prescription-paper, .print-only, dialog, [role='dialog'], .modal, [class*='measurement-comparison']",
     )
   )
     return;
   const labels = headerLabels(table);
   if (!labels.length) return;
   table.dataset.touchCards = "";
-  for (const body of Array.from(table.tBodies))
-    for (const row of Array.from(body.rows)) {
-      let column = 0;
-      for (const cell of Array.from(row.cells)) {
-        const label = labels[column] || "";
-        if (cell.dataset.touchLabel !== label) cell.dataset.touchLabel = label;
-        column += Math.max(1, cell.colSpan);
-      }
+  for (const row of Array.from(table.rows)) {
+    if (row.parentElement === table.tHead) continue;
+    let column = 0;
+    for (const cell of Array.from(row.cells)) {
+      const label =
+        cell.dataset.label || (cell.colSpan === 1 ? labels[column] : "") || "";
+      if (cell.dataset.touchLabel !== label) cell.dataset.touchLabel = label;
+      column += Math.max(1, cell.colSpan);
     }
+  }
 }
 
 let observer: MutationObserver | null = null;

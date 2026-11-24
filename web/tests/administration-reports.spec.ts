@@ -328,6 +328,21 @@ for (const lang of ["ar", "en"])
     ).toContainText("0.5 ml");
   });
 
+test("mobile report cards keep column sorting available", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 840 });
+  await fixture(page, "en", "clinical");
+  const region = page.getByRole("region", {
+    name: "Saved Diagnoses",
+    exact: true,
+  });
+  const sort = region.getByRole("button", { name: "Visit Count", exact: true });
+  await expect(sort).toBeVisible();
+  await sort.click();
+  await expect(region.locator("tbody tr").first()).toContainText(
+    "Diagnosis 23",
+  );
+});
+
 test("empty queue samples and failed reads never show fabricated waiting metrics", async ({
   page,
 }) => {

@@ -1,6 +1,5 @@
 import {
   CalendarClock,
-  CalendarDays,
   ClipboardCheck,
   ContactRound,
   DoorOpen,
@@ -9,7 +8,7 @@ import {
 } from "lucide-react";
 import type { Row } from "./api";
 import { displayLocale } from "./i18n";
-import { PageHeading } from "./page-heading";
+import { PageHeading, WorkspaceHeadingDate } from "./page-heading";
 import { receptionCapabilities, type ReceptionDay } from "./reception-model";
 import {
   useReceptionDayRefresh,
@@ -96,15 +95,7 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
             ? "كل ما تحتاجه لبدء يومك"
             : "Everything you need to start your day"
         }
-        actions={
-          <time dateTime={calendarDay}>
-            <CalendarDays size={17} aria-hidden="true" />
-            {new Intl.DateTimeFormat(displayLocale(lang), {
-              dateStyle: "full",
-              timeZone: "Africa/Cairo",
-            }).format(new Date(`${calendarDay}T12:00:00Z`))}
-          </time>
-        }
+        date={<WorkspaceHeadingDate lang={lang} value={calendarDay} />}
       />
       {applications.length > 0 && (
         <div className="reception-home-launch home-app-launch">

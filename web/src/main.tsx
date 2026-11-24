@@ -51,7 +51,6 @@ import {
   UsersRound,
   HeartPulse,
   KeyRound,
-  CalendarDays,
 } from "lucide-react";
 import "./fonts.css";
 import {
@@ -71,6 +70,7 @@ import { Login, PasswordChange, PolicyAcknowledgement } from "./auth";
 import {
   PageHeading,
   PageHeadingScope,
+  WorkspaceHeadingDate,
   workspacePageDescription,
 } from "./page-heading";
 import { guardianPageDescription } from "./guardian-page-description";
@@ -1610,6 +1610,7 @@ function App() {
                                 !policyReviewRequired &&
                                 !administrative &&
                                 !reception &&
+                                (device !== "phone" || active !== "home") &&
                                 active !== "patients" &&
                                 active !== "patient-file" &&
                                 active !== "clinical"
@@ -1622,23 +1623,18 @@ function App() {
                                     ).format(new Date())
                                   : undefined
                               }
-                              actions={
-                                administrative &&
+                              date={
+                                (administrative ||
+                                  (device === "phone" &&
+                                    actor.portal === "guardian" &&
+                                    active === "home")) &&
                                 !actor.mustChangePassword &&
                                 !policyReviewRequired ? (
-                                  <span className="administration-heading-date">
-                                    <CalendarDays
-                                      size={17}
-                                      aria-hidden="true"
-                                    />
-                                    {new Intl.DateTimeFormat(
-                                      displayLocale(lang),
-                                      {
-                                        dateStyle: "full",
-                                        timeZone: "Africa/Cairo",
-                                      },
-                                    ).format(new Date())}
-                                  </span>
+                                  <WorkspaceHeadingDate
+                                    className="administration-heading-date"
+                                    lang={lang}
+                                    value={new Date()}
+                                  />
                                 ) : undefined
                               }
                               description={
