@@ -116,10 +116,11 @@ html:is([data-device="phone"], [data-device="tablet"])
 }
 
 /* ---------- Visit summary: every value in full ---------- */
-/* Desktop keeps each summary to one clipped line with a View button. Touch
-   screens show the whole text and every chip over as many lines as needed;
+/* Desktop (and a narrow desktop window, which keeps its mouse) shows each
+   summary on one clipped line with a View button. Phones and tablets used by
+   finger show the whole text and every chip over as many lines as needed;
    View still opens the details (units, history) when there is more. */
-html:is([data-device="phone"], [data-device="tablet"])
+html[data-finger]
   body:has(.touch-nav)
   .clinical-patient-summary
   .clinical-summary-preview {
@@ -129,7 +130,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   overflow-wrap: anywhere;
 }
 
-html:is([data-device="phone"], [data-device="tablet"])
+html[data-finger]
   body:has(.touch-nav)
   :is(.clinical-summary-measurements, .clinical-overview-result-counts) {
   flex-wrap: wrap;

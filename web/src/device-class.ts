@@ -32,15 +32,23 @@ let current: DeviceClass = read();
 let finger = readFinger();
 const listeners = new Set<() => void>();
 
+/** html[data-device], plus html[data-finger] on a phone or tablet used by finger. */
+function mark() {
+  const root = document.documentElement;
+  root.dataset.device = current;
+  if (current !== "desktop" && finger) root.dataset.finger = "";
+  else delete root.dataset.finger;
+}
+
 function apply() {
   current = read();
   finger = readFinger();
-  document.documentElement.dataset.device = current;
+  mark();
   listeners.forEach((listener) => listener());
 }
 
 if (typeof window !== "undefined" && window.matchMedia) {
-  document.documentElement.dataset.device = current;
+  mark();
   for (const query of [phoneQuery, touchQuery, fingerQuery])
     window.matchMedia(query).addEventListener("change", apply);
 }
