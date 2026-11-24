@@ -241,6 +241,14 @@
   color: var(--text);
   font-weight: 700;
 }
+/* The icon sits before the message on its line (the shared empty-state
+   layout would stack it above). */
+:root .reception-requests-empty > p[data-empty-state] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
 .reception-requests-empty small {
   max-width: 44ch;
   font-size: var(--font-size-small);

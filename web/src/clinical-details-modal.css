@@ -88,7 +88,6 @@
 }
 .clinical-details-dialog .modal-content {
   padding: 18px 22px;
-  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
@@ -172,7 +171,6 @@
   padding: 12px 22px;
   border-block-start: 1px solid
     color-mix(in srgb, var(--border) 60%, transparent);
-  background: var(--surface);
 }
 .clinical-details-content
   .clinical-summary-history-entry

@@ -9,7 +9,6 @@ import {
   Clock3,
   FileHeart,
   FileText,
-  Plus,
   ShieldCheck,
   Users,
   Wallet,
@@ -47,9 +46,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
     canBook ? "/guardian/booking-requests?status=pending&limit=25" : null,
   );
   const linked = children(childResource.data);
-  const requests = list(childResource.data?.requests).filter(
-    (request) => field(request, "status", "pending") === "pending",
-  );
   const today = list(appointments.data)
     .slice()
     .sort(compareAppointmentSchedule);
@@ -230,35 +226,8 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                     </h3>
                     <p>
                       {arabic
-                        ? "أرسل طلب إضافة المريض. يتحقق فريق العيادة من الهوية وصلة القرابة أثناء الزيارة قبل إتاحة الحجز والسجل الطبي."
-                        : "Request to add a patient. The clinic verifies identity and your relationship in person before booking and medical records become available."}
-                    </p>
-                    <button onClick={() => go("children")}>
-                      <Plus size={17} aria-hidden="true" />
-                      {t("requestChild")}
-                    </button>
-                  </div>
-                )}
-                {requests.length > 0 && (
-                  <div className="guardian-pending">
-                    <h3>
-                      <Clock3 size={17} aria-hidden="true" />
-                      {arabic
-                        ? "طلبات إضافة المرضى"
-                        : "Patient Registration Requests"}
-                    </h3>
-                    {requests.map((request) => (
-                      <div key={request.id}>
-                        <span>
-                          <PatientName>{request.name}</PatientName>
-                        </span>
-                        <Badge>{field(request, "status", "pending")}</Badge>
-                      </div>
-                    ))}
-                    <p>
-                      {arabic
-                        ? "يتابع فريق العيادة هذه الطلبات للتحقق من الهوية وصلة القرابة."
-                        : "The clinic team reviews these requests to verify identity and relationship."}
+                        ? "يربط فريق العيادة أطفالك بحسابك بعد التحقق من هويتك وصلة القرابة أثناء زيارة العيادة، ثم يتاح الحجز والسجل الطبي."
+                        : "The clinic team links your children to your account after verifying your identity and relationship during a clinic visit; booking and medical records then become available."}
                     </p>
                   </div>
                 )}

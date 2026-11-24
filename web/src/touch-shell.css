@@ -4,7 +4,7 @@
  * unchanged. Rules apply only once a signed-in workspace shows .touch-nav.
  */
 :root {
-  --touch-tabbar-height: 64px;
+  --touch-tabbar-height: 68px;
   --touch-safe-top: env(safe-area-inset-top, 0px);
   --touch-safe-bottom: env(safe-area-inset-bottom, 0px);
   --touch-safe-left: env(safe-area-inset-left, 0px);
@@ -56,12 +56,13 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
   min-height: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom));
-  padding: 4px max(4px, var(--touch-safe-right)) var(--touch-safe-bottom)
-    max(4px, var(--touch-safe-left));
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  padding: 3px max(8px, var(--touch-safe-right))
+    calc(3px + var(--touch-safe-bottom)) max(8px, var(--touch-safe-left));
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
   -webkit-backdrop-filter: saturate(1.5) blur(18px);
   backdrop-filter: saturate(1.5) blur(18px);
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  box-shadow: 0 -4px 20px rgb(8 20 32 / 0.06);
 }
 
 /* Without backdrop blur the translucent bar lets content text show through;
@@ -82,16 +83,16 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  min-height: 56px;
+  min-height: 44px;
   margin: 0;
-  padding: 2px 0;
+  padding: 2px;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
   font-size: 11px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.2;
   cursor: pointer;
 }
 
@@ -99,9 +100,9 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 15px;
+  inline-size: min(56px, 100%);
+  block-size: 28px;
+  border-radius: 14px;
   transition: background 0.2s ease;
 }
 
@@ -115,11 +116,8 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
 
 .touch-tab-label {
   max-width: 100%;
-  white-space: nowrap;
-  /* Guard only: tab labels are kept short, but a long one must never run
-     into the neighbouring tab. */
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .touch-tab-badge {
@@ -151,6 +149,25 @@ html[data-device="tablet"] .touch-nav .touch-tab {
   font-size: 12px;
 }
 
+@media (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --touch-tabbar-height: 52px;
+  }
+
+  .touch-tab {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .touch-tab-icon {
+    flex: 0 0 32px;
+  }
+
+  .touch-tab-badge {
+    inset-inline-end: -3px;
+  }
+}
+
 /* ---------- Shell layout on touch screens ---------- */
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
@@ -169,12 +186,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   .workspace {
   margin-inline-start: 0;
   width: 100%;
-}
-
-/* The tab bar must never cover the last row or a sticky action bar. */
-html:is([data-device="phone"], [data-device="tablet"])
-  body:has(.touch-nav)
-  .workspace {
+  /* Leave room for the last row and any sticky actions above the tab bar. */
   padding-block-end: calc(
     var(--touch-tabbar-height) + var(--touch-safe-bottom)
   );
@@ -285,77 +297,93 @@ html:is([data-device="phone"], [data-device="tablet"])
 .touch-sheet-layer {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--touch-safe-top) var(--touch-safe-right) 0
+    var(--touch-safe-left);
+  overflow: hidden;
+  border: 0;
+  background: transparent;
 }
 
-.touch-sheet-scrim {
-  position: absolute;
-  inset: 0;
+.touch-sheet-layer[open] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-items: end;
+}
+
+.touch-sheet-layer::backdrop {
   background: rgb(8 20 32 / 0.45);
-  opacity: 0;
-  transition: opacity 0.28s ease;
 }
 
 .touch-sheet {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
   display: flex;
   flex-direction: column;
-  max-height: 88dvh;
-  padding-bottom: var(--touch-safe-bottom);
-  border-radius: 24px 24px 0 0;
+  min-width: 0;
+  max-height: min(92dvh, 100%);
+  padding-block-end: var(--touch-safe-bottom);
+  border: 1px solid var(--border);
+  border-block-end: 0;
+  border-radius: 22px 22px 0 0;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.2);
-  transform: translateY(105%);
-  transition: transform 0.32s var(--touch-ease);
-  outline: none;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.2);
+  transform: translateY(var(--touch-sheet-drag, 0px));
+  animation: touch-sheet-in 0.2s var(--touch-ease);
 }
 
-.touch-sheet-layer[data-shown] .touch-sheet-scrim {
-  opacity: 1;
+@keyframes touch-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
 }
 
-.touch-sheet-layer[data-shown] .touch-sheet {
-  transform: none;
+html[data-device="tablet"] .touch-sheet-layer[open] {
+  place-items: center;
+  padding: max(12px, var(--touch-safe-top)) max(16px, var(--touch-safe-right))
+    max(12px, var(--touch-safe-bottom)) max(16px, var(--touch-safe-left));
 }
 
-html[data-device="tablet"] .touch-sheet,
-html[data-device="desktop"] .touch-sheet {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  width: min(480px, calc(100vw - 48px));
-  max-height: 84dvh;
-  border-radius: 24px;
-  opacity: 0;
-  transform: translate(-50%, -46%) scale(0.97);
-  transition:
-    transform 0.26s var(--touch-ease),
-    opacity 0.2s ease;
-}
-
-html:is([data-device="tablet"], [data-device="desktop"])
-  .touch-sheet-layer[data-shown]
-  .touch-sheet {
-  opacity: 1;
-  transform: translate(-50%, -50%);
+html[data-device="tablet"] .touch-sheet {
+  width: min(680px, 100%);
+  max-height: min(84dvh, 100%);
+  padding-block-end: 0;
+  border-block-end: 1px solid var(--border);
+  border-radius: 22px;
 }
 
 .touch-sheet-head {
   position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 8px 56px 10px;
-  touch-action: none;
-  cursor: grab;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 16px 8px;
+  padding-block-start: 20px;
+  border-block-end: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 78%, var(--teal-soft));
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
 }
 
 .touch-sheet-head strong {
   font-size: var(--font-size-section);
   font-weight: 800;
+}
+
+.touch-sheet-grab-area {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  height: 20px;
+  touch-action: none;
+  cursor: grab;
 }
 
 .touch-sheet-grabber {
@@ -365,42 +393,67 @@ html:is([data-device="tablet"], [data-device="desktop"])
   background: var(--border);
 }
 
-html:is([data-device="tablet"], [data-device="desktop"]) .touch-sheet-grabber {
-  visibility: hidden;
+html[data-device="tablet"] .touch-sheet-grab-area {
+  display: none;
+}
+
+html[data-device="tablet"] .touch-sheet-head {
+  padding: 10px 20px;
 }
 
 .touch-sheet-close {
-  position: absolute;
-  inset-block-start: 10px;
-  inset-inline-end: 10px;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--bg);
-  color: var(--muted);
-  font-size: 24px;
-  line-height: 1;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
   cursor: pointer;
 }
 
 .touch-sheet-body {
   display: grid;
-  /* Groups clip their rounded corners (overflow: hidden), which lets a
-     bounded grid squeeze them; keep each at full height and scroll instead. */
+  min-height: 0;
+  /* Keep the groups at full height and scroll the body. */
   grid-auto-rows: max-content;
   gap: 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 16px 24px;
+  padding: 14px 16px 20px;
 }
 
 .touch-sheet-group {
   overflow: hidden;
   border-radius: 16px;
   background: var(--bg);
+}
+
+html[data-device="tablet"] .touch-sheet-apps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible;
+  background: none;
+}
+
+html[data-device="tablet"] .touch-sheet-apps .touch-sheet-cell {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+html[data-device="tablet"] .touch-sheet-apps .touch-sheet-cell::before {
+  content: none;
+}
+
+.touch-tab:focus-visible,
+.touch-sheet :is(.touch-sheet-close, .touch-sheet-cell):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -3px;
 }
 
 .touch-sheet-cell {
@@ -462,6 +515,7 @@ html:is([data-device="tablet"], [data-device="desktop"]) .touch-sheet-grabber {
   display: grid;
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .touch-sheet-text small {
@@ -505,17 +559,16 @@ html:is([data-device="tablet"], [data-device="desktop"]) .touch-sheet-grabber {
   display: contents;
 }
 
-.touch-sheet-account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.touch-sheet-account.touch-sheet-cell {
   padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--teal-soft);
 }
 
 .touch-sheet-account strong {
   display: block;
+  justify-self: start;
   font-weight: 800;
 }
 
@@ -529,7 +582,6 @@ html[data-touch-sheet="open"] body {
 
 @media (prefers-reduced-motion: reduce) {
   .touch-sheet,
-  .touch-sheet-scrim,
   .touch-tab-icon,
   html:is([data-device="phone"], [data-device="tablet"])
     .workspace-main[data-touch-enter] {
@@ -611,8 +663,8 @@ html:is([data-device="phone"], [data-device="tablet"])
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   margin-inline-start: -8px;
   padding: 0;

@@ -7,7 +7,6 @@ import { hasPermission } from "./workspace-model";
 import {
   BindingReview,
   VerifyBinding,
-  ChildRequestReview,
   ProvisionGuardian,
   GuardianCredentialRecovery,
 } from "./operations";
@@ -55,7 +54,6 @@ export function PatientGuardianLinks({
             />
           )}
         </PatientFilePanel>
-        <ChildRequestReview patientId={patient.id} />
       </div>
       <div className="file-section-stack">
         <ProvisionGuardian />

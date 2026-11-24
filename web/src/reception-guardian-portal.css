@@ -96,55 +96,121 @@
   min-height: var(--control-height);
   white-space: nowrap;
 }
-.portal-directory-results {
-  max-height: min(62vh, 680px);
-  overflow-y: auto;
-  padding-inline-end: 4px;
-  scrollbar-gutter: stable;
+/* All ten cards of a page show at full length; the page scrolls, not the
+   list. */
+/* The directory card keeps its fields and results close to its border. */
+.card.portal-guardian-directory {
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
 }
-/* Each result is one button: clicking anywhere on the card selects it. */
+/* Each result is a card whose selection button stretches over all of it, so
+   clicking anywhere selects the guardian; only the activation button in the
+   side column sits above that layer. */
 .portal-guardian-result {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  align-items: flex-start;
   gap: 10px;
   width: 100%;
-  min-height: 0;
+  min-width: 0;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  min-width: 0;
   background: var(--surface);
   color: var(--text);
-  font: inherit;
-  font-weight: inherit;
-  text-align: start;
-  cursor: pointer;
 }
-.portal-guardian-result:not(:disabled):hover {
+.portal-guardian-result:has(> .portal-guardian-select:not(:disabled):hover) {
   border-color: var(--primary);
-}
-.portal-guardian-result:disabled {
-  cursor: default;
+  background: var(--teal-soft);
 }
 .portal-guardian-result[data-selected="true"] {
   background: var(--teal-soft);
   border-color: var(--primary);
 }
-.portal-guardian-result > svg {
+.portal-guardian-result:has(> .portal-guardian-select:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.portal-guardian-select {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.portal-guardian-select:focus-visible {
+  outline: none;
+}
+/* The card, not the inner button, shows the hover tint. */
+.portal-guardian-select:hover {
+  border-color: transparent;
+  background: transparent;
+}
+.portal-guardian-select::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.portal-guardian-select:disabled {
+  cursor: default;
+}
+.portal-guardian-select > svg {
   color: var(--primary);
   flex-shrink: 0;
 }
-.portal-guardian-result > span {
+.portal-guardian-select > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.portal-guardian-result strong {
+.portal-guardian-select strong {
   display: block;
 }
-/* The account state stays on the first badge row, at the far end; when the
-   card is narrow only the phone and ID badges wrap. */
+/* The activation button faces the guardian's name in the card's top corner;
+   the name line keeps room for it so the badge row can use the full width. */
+.portal-guardian-result-side {
+  position: absolute;
+  inset-block-start: calc(12px + (1lh - 30px) / 2);
+  inset-inline-end: 12px;
+  z-index: 1;
+  pointer-events: none;
+}
+.portal-guardian-result-side > button {
+  pointer-events: auto;
+}
+.portal-guardian-result:has(.portal-guardian-activation)
+  .portal-guardian-select
+  strong {
+  padding-inline-end: calc(var(--guardian-action-space, 0px) + 8px);
+}
+.portal-guardian-result {
+  --guardian-action-space: 10.5rem;
+}
+:root button.system-action.portal-guardian-activation {
+  min-height: 30px;
+  padding: 4px 10px;
+  gap: 6px;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.portal-guardian-activation svg {
+  width: 15px;
+  height: 15px;
+}
+/* ID, phone (and address in the summary) with the account state at the far
+   end, all on one row; they wrap only when the row is too narrow. */
 .portal-guardian-badges {
   display: flex;
   flex-wrap: nowrap;
@@ -197,6 +263,8 @@
     ) {
     display: flex;
     flex-direction: column;
+    /* The prompt card fills the whole display area, not just its text. */
+    align-items: stretch;
   }
   .portal-actions-stack
     > [data-portal-section="bindings"]:has(> .portal-guardian-placeholder) {
@@ -234,9 +302,31 @@
   min-width: 0;
   font-size: var(--font-size-section);
 }
-.portal-account-summary details {
+/* The selected account's name and badges are centered over the summary. */
+.portal-account-heading,
+.portal-account-summary > .portal-guardian-badges,
+.portal-account-summary .portal-guardian-contact {
+  justify-content: center;
+}
+.portal-account-summary h2 {
+  text-align: center;
+}
+/* Holds the "Patients" content, margins included, so its measured height
+   can be kept while the next guardian's patients load. */
+.portal-linked-patients-area {
+  display: flow-root;
+}
+/* "No active links" sits in the middle of the open "Patients" section. */
+.portal-linked-patients-empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 72px;
+  margin: 0;
+  text-align: center;
+}
+.portal-account-patients {
+  padding-block-start: var(--space-3);
   border-top: 1px solid var(--border);
-  padding-block-start: 10px;
 }
 .portal-pending-count {
   padding: 0 7px;
@@ -265,7 +355,7 @@
   .portal-request-filters {
     grid-template-columns: 1fr;
   }
-  .portal-guardian-result > svg {
+  .portal-guardian-select > svg {
     display: none;
   }
   .portal-account-summary {
@@ -327,7 +417,6 @@
   gap: var(--space-3);
   padding-block: var(--space-4);
   border-color: color-mix(in srgb, var(--border) 65%, transparent);
-  background: color-mix(in srgb, var(--surface) 60%, var(--teal-soft));
 }
 .portal-guardian-create-dialog .modal-title-meta {
   position: relative;
@@ -370,7 +459,6 @@
   padding-block: var(--space-3);
   border-block-start: 1px solid
     color-mix(in srgb, var(--border) 65%, transparent);
-  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
 }
 .portal-guardian-create-actions > .form-actions {
   justify-content: flex-end;
@@ -381,7 +469,9 @@
   gap: var(--space-2);
   margin: 0;
 }
-.portal-guardian-create-dialog .portal-guardian-created-credentials > :is(h3, p) {
+.portal-guardian-create-dialog
+  .portal-guardian-created-credentials
+  > :is(h3, p) {
   margin: 0;
 }
 .portal-guardian-link-created {
@@ -409,4 +499,59 @@
   .portal-guardian-badges {
     flex-wrap: wrap;
   }
+}
+/* Same divider and spacing as the access-recovery card, whose line is its
+   details border. */
+[data-portal-section="recovery"] > .card > .card-title,
+.portal-guardian-binding > .card-title {
+  margin-block-end: 17px;
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+/* Each account action has its own color: creating is teal on white,
+   deactivating is a warning, and reactivating is solid teal. */
+:root .portal-guardian-search-row > button.portal-guardian-create {
+  border-color: var(--teal);
+  background: var(--surface);
+  color: var(--teal);
+}
+:root
+  .portal-guardian-search-row
+  > button.portal-guardian-create:hover:not(:disabled) {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-primary);
+}
+:root
+  button.system-action.portal-guardian-activation[data-action="deactivate"] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+:root
+  button.system-action.portal-guardian-activation[data-action="deactivate"]:hover:not(
+    :disabled
+  ) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+:root button.system-action.portal-guardian-activation[data-action="unlock"] {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-primary);
+}
+:root
+  button.system-action.portal-guardian-activation[data-action="unlock"]:hover:not(
+    :disabled
+  ) {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-primary);
+}
+/* The recovery card's title line replaces the top border of its content. */
+[data-portal-section="recovery"] .credential-reissue-open {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-top: 0;
 }

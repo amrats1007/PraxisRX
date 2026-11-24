@@ -17,6 +17,9 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []strin
 	if _, err := tx.ExecContext(ctx, receptionSchema); err != nil {
 		return err
 	}
+	if err := applyBookingRequestDayOnly(ctx, tx); err != nil {
+		return err
+	}
 	if err := applyPaymentMethodChoices(ctx, tx); err != nil {
 		return err
 	}

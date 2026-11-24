@@ -5,6 +5,7 @@ import { fileDate } from "./patient-file-date";
 import { receptionLabel } from "./reception-model";
 import { RegistrationSourceName } from "./registration-sources";
 import { visitPaymentLabel } from "./visit-payment-choice";
+import { visitTypeName } from "./patient-visit-type-name";
 import {
   VisitDetailBody,
   hasVisitDetail,
@@ -36,9 +37,7 @@ export const PatientAppointmentDetails = memo(
       [
         [
           ar ? "نوع الزيارة" : "Visit Type",
-          (clinic.visitTypes || []).find(
-            (type: Row) => type.id === appointment.visitType,
-          )?.[ar ? "nameAr" : "nameEn"] || appointment.visitType,
+          visitTypeName(appointment, clinic, ar),
         ],
         [
           ar ? "أولوية الزيارة" : "Visit Priority",

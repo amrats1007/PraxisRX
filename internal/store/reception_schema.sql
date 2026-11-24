@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS booking_requests(
  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','cancelled','expired')),
  appointment_id TEXT UNIQUE REFERENCES appointments(id),reason TEXT NOT NULL DEFAULT '',
  version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
+ day_only INTEGER NOT NULL DEFAULT 0 CHECK(day_only IN (0,1)),
  CHECK((status='approved' AND appointment_id IS NOT NULL) OR (status<>'approved' AND appointment_id IS NULL))
 );
 CREATE INDEX IF NOT EXISTS booking_requests_review ON booking_requests(status,start_at,id);

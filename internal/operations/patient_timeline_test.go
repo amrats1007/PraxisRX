@@ -210,3 +210,21 @@ func TestPatientTimelineClinicalAppointmentSelectionFindsBookingOrArrival(t *tes
 		t.Fatal("exact booking selector accepted outside clinical context", w.Code, out)
 	}
 }
+
+func TestPatientTimelineNamesDisabledVisitTypes(t *testing.T) {
+	h := setup(t)
+	seedPatientTimeline(t, h)
+	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.visitTypes[0].enabled',json('false')) WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	w, out := timelineRequest(t, h, "context=directory&patientId=p&limit=100", "patients.read")
+	if w.Code != 200 {
+		t.Fatal(w.Code, out)
+	}
+	for _, raw := range out["data"].(map[string]any)["items"].([]any) {
+		row := raw.(map[string]any)
+		if row["visitType"] != "consult" || row["visitTypeNameAr"] != "كشف" || row["visitTypeNameEn"] != "Consult" {
+			t.Fatal("disabled visit type lost its configured names", row)
+		}
+	}
+}

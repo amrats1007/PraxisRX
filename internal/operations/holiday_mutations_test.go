@@ -112,7 +112,7 @@ func TestHolidayAttendanceIndependentOfReceptionAndSource(t *testing.T) {
 
 func TestHolidayGuardianRequestAndApprovalHaveIndependentActions(t *testing.T) {
 	h := setup(t)
-	body := `{"patientId":"p","startAt":"2026-10-07T13:00:00+03:00","visitType":"consult","priority":"normal"}`
+	body := `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal"}`
 	setMutationHoliday(t, h, "2026-10-07", "bookingApproval")
 	code, out := h.call("guardian", "POST", "booking-requests", body, "request-denied")
 	expectMutationHoliday(t, code, out, "guardianRequest", "2026-10-07")

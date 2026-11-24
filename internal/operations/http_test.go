@@ -105,18 +105,19 @@ func TestStaffNoShowActionHasNoTimeGate(t *testing.T) {
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 10, 35, 0, 0, time.UTC) }
 	h.post("appointments/"+id+"/no-show", `{"version":2}`, "noshow", 409)
 }
-func TestGuardianChildRequestDoesNotCreateRegistryAndBindingIsolation(t *testing.T) {
+func TestGuardianCannotAddChildrenAndBindingIsolation(t *testing.T) {
 	h := setup(t)
+	// Only the clinic links a child, in person; guardians have no add request.
 	code, out := h.call("guardian", "POST", "children", `{"name":"New Child","dob":"2024-01-01","gender":"male","relationship":"parent"}`, "request")
-	if code != 200 {
-		t.Fatal(code, out)
+	if code == 200 {
+		t.Fatal("guardian child request accepted", out)
 	}
 	var n int
 	h.db.QueryRow("SELECT COUNT(*) FROM patients").Scan(&n)
 	if n != 2 {
 		t.Fatal(n)
 	}
-	code, _ = h.call("guardian", "POST", "booking-requests", `{"patientId":"q","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`, "unauthorized")
+	code, _ = h.call("guardian", "POST", "booking-requests", `{"patientId":"q","day":"2026-10-06","visitType":"consult","priority":"normal"}`, "unauthorized")
 	if code != 404 {
 		t.Fatal(code)
 	}
@@ -211,7 +212,7 @@ func TestPatientMergeRequiresBindingResolutionAndRetainsOriginalRecords(t *testi
 
 func TestGuardianIdempotentReplayRechecksBinding(t *testing.T) {
 	h := setup(t)
-	body := `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`
+	body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`
 	code, out := h.call("guardian", "POST", "booking-requests", body, "book")
 	if code != 200 {
 		t.Fatal(code, out)

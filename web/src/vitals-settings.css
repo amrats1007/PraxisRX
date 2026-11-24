@@ -420,7 +420,6 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   display: grid;
   gap: 18px;
   padding: 20px 24px;
-  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   scrollbar-gutter: stable;
 }
 .vitals-system-dialog
@@ -507,7 +506,6 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   gap: 12px;
   padding: 14px 24px;
   border-block-start: 1px solid var(--border);
-  background: var(--surface);
 }
 .vitals-system-dialog-footer > button {
   display: inline-flex;

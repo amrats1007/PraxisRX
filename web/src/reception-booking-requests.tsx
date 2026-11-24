@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  Inbox,
   Search,
   UsersRound,
 } from "lucide-react";
@@ -224,6 +225,7 @@ export function ReceptionBookingRequests({
           {requests.data?.length === 0 && (
             <div className="reception-requests-empty" data-empty-state="true">
               <p data-empty-state="true">
+                <Inbox size={20} aria-hidden="true" />
                 {emptyDataText(
                   ar,
                   query || day

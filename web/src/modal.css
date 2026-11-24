@@ -1,4 +1,13 @@
+/* Every dialog shares the Add New Diagnosis colors: a tinted heading, a plain
+   body and a soft footer. Dialogs set layout only, never these backgrounds. */
 .app-modal {
+  --modal-heading-background: color-mix(
+    in srgb,
+    var(--surface) 60%,
+    var(--teal-soft)
+  );
+  --modal-body-background: var(--surface);
+  --modal-footer-background: color-mix(in srgb, var(--surface) 70%, var(--bg));
   position: fixed;
   inset: 0;
   width: min(640px, calc(100% - 32px));
@@ -58,4 +67,16 @@
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+.app-modal > .modal-heading {
+  background: var(--modal-heading-background);
+}
+.app-modal > .modal-content {
+  background: var(--modal-body-background);
+}
+/* A footer is whatever follows the body, or a reception form's action bar
+   that is drawn inside the body. */
+.app-modal > .modal-content ~ *,
+.app-modal .reception-dialog-footer {
+  background: var(--modal-footer-background);
 }

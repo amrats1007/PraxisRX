@@ -49,6 +49,13 @@
     --system-message-color: var(--danger);
   }
 
+  /* Something the user cannot do here: a yellow notice. */
+  .callout.warning {
+    --system-message-accent: var(--warning-text);
+    --system-message-background: var(--warning-bg);
+    --system-message-color: var(--warning-text);
+  }
+
   /* The duplicate notice already pads its disclosure and record list. */
   .patient-duplicate-notice {
     --system-message-padding: 0;

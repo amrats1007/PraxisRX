@@ -285,7 +285,7 @@ async function portal(
   await page.goto(options.path || "/guardian");
 }
 
-test("guardian home shows verified children, pending verification and actual Cairo-day appointments", async ({
+test("guardian home shows verified children, no addition requests and actual Cairo-day appointments", async ({
   page,
 }, testInfo) => {
   await portal(page);
@@ -309,7 +309,8 @@ test("guardian home shows verified children, pending verification and actual Cai
       .locator(".guardian-child-card")
       .getByRole("heading", { name: "Synthetic Child", exact: true }),
   ).toBeVisible();
-  await expect(home.getByText("Pending Child", { exact: true })).toBeVisible();
+  // Addition requests no longer exist, even if an old one is returned.
+  await expect(home.getByText("Pending Child", { exact: true })).toHaveCount(0);
   await expect(
     home.getByRole("heading", { name: "Today’s Appointments", exact: true }),
   ).toBeVisible();
@@ -401,14 +402,14 @@ test("new guardian sees an actionable child verification state", async ({
       exact: true,
     }),
   ).toBeVisible();
-  await home
-    .getByRole("button", { name: "Request Patient Registration", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/guardian\/children$/);
-  const registration = page.locator(".guardian-child-registration > summary");
-  await expect(registration).toBeVisible();
-  await registration.click();
-  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
+  // The clinic links children after in-person verification; there is no
+  // request to send.
+  await expect(home.locator(".guardian-start")).toContainText(
+    "The clinic team links your children to your account",
+  );
+  await expect(
+    home.getByRole("button", { name: "Request Patient Registration" }),
+  ).toHaveCount(0);
 });
 
 test("guardian home offers continued child results without claiming a complete count", async ({

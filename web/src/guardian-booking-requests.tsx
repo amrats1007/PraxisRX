@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
@@ -12,8 +13,6 @@ import {
   SelectPatient,
   day,
   date,
-  time,
-  money,
   useApp,
   useResource,
 } from "./ui";
@@ -22,7 +21,6 @@ import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
 import { GuardianPatientSummary } from "./guardian-patient-context";
 import "./guardian-booking-requests.css";
-import { useDeviceClass } from "./device-class";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
 import {
@@ -193,15 +191,12 @@ export function GuardianBookingRequests({
     } = useApp(),
     ar = lang === "ar",
     owner = useRef(actor?.id).current;
-  // Touch screens list slots by time alone in a grid; the day is chosen above.
-  const touch = useDeviceClass() !== "desktop";
   const [selectedDay, setDay] = useState(day()),
     [patientId, setPatient] = useState(
       initialPatient || workflowContext?.patientId || "",
     ),
     [visitType, setType] = useState(""),
     [priority, setPriority] = useState("normal"),
-    [slot, setSlot] = useState(""),
     [complaint, setComplaint] = useState(""),
     [notes, setNotes] = useState(""),
     [busy, setBusy] = useState(false),
@@ -226,12 +221,7 @@ export function GuardianBookingRequests({
     appointments = useResource<Row[]>(
       "/guardian/appointments?day=" + selectedDay + "&limit=25",
     );
-  const slots = useResource<Row[]>(
-      visitType
-        ? `/guardian/appointments/slots?day=${selectedDay}&visitType=${encodeURIComponent(visitType)}&priority=${priority}`
-        : null,
-    ),
-    types = list(clinic.visitTypes);
+  const types = list(clinic.visitTypes);
   const holiday = useHolidayAvailability(
     "guardianRequest",
     selectedDay,
@@ -250,7 +240,6 @@ export function GuardianBookingRequests({
     if (busy || uncertain || previousContext.current === contextPatient) return;
     previousContext.current = contextPatient;
     setPatient(contextPatient);
-    setSlot("");
   }, [contextPatient, busy, uncertain]);
   // Context may identify a patient beyond the first loaded page. Resolve that
   // identity without silently choosing a different linked patient.
@@ -266,7 +255,6 @@ export function GuardianBookingRequests({
       linked.loadMore();
   }, [patientId, linked.data, linked.hasMore, linked.fetching, linked.error]);
   const selectedPatient = verified.find((row) => row.id === patientId);
-  const selectedSlot = slots.data?.find((row) => row.startAt === slot);
   const patientIdentity = (row: Row) => (
     <span className="patient-name-with-badges">
       <PatientName>{row.patientName}</PatientName>
@@ -287,18 +275,15 @@ export function GuardianBookingRequests({
       !online ||
       !canContinue() ||
       (!exact &&
-        (!selectedPatient ||
-          !selectedSlot ||
-          !!slots.error ||
-          slots.fetching ||
-          uncertain))
+        (!selectedPatient || !visitType || holidayBlocked || uncertain))
     )
       return;
     const next = exact
       ? attempt.current
       : commandAttempt(undefined, "/guardian/booking-requests", "POST", {
           patientId,
-          startAt: slot,
+          // A day only: the clinic team chooses the time when it books.
+          day: selectedDay,
           visitType,
           priority,
           chiefComplaint: complaint,
@@ -311,13 +296,11 @@ export function GuardianBookingRequests({
     setNotice("");
     try {
       if (!exact && next.status !== "confirmed") {
-        const selected = slots.data?.find((entry) => entry.startAt === slot);
         await requireHolidayAvailability(
           "guardianRequest",
           selectedDay,
           lang,
           "guardian",
-          { startAt: slot, endAt: selected?.endAt, visitType, priority },
         );
         if (!canContinue() || attempt.current !== next) return;
       }
@@ -325,7 +308,6 @@ export function GuardianBookingRequests({
       if (!canContinue() || attempt.current !== next) return;
       attempt.current = undefined;
       setUncertain(false);
-      setSlot("");
       setComplaint("");
       setNotes("");
       setNotice(
@@ -361,8 +343,17 @@ export function GuardianBookingRequests({
             </span>
           </header>
           <p>
-            {ar ? "الوقت المطلوب: " : "Requested Time: "}
-            {date(row.startAt, lang)}
+            {row.dayOnly ? (
+              <>
+                {ar ? "اليوم المطلوب: " : "Requested Day: "}
+                <bdi>{fileDate(row.startAt, lang)}</bdi>
+              </>
+            ) : (
+              <>
+                {ar ? "الوقت المطلوب: " : "Requested Time: "}
+                {date(row.startAt, lang)}
+              </>
+            )}
           </p>
           {row.appointmentId && (
             <p className="current-booking-state">
@@ -428,7 +419,6 @@ export function GuardianBookingRequests({
                   value={patientId}
                   onChange={(id) => {
                     setPatient(id);
-                    setSlot("");
                     updateWorkflowContext?.({
                       patientId: id,
                       patientName: verified.find((p) => p.id === id)?.name,
@@ -457,10 +447,7 @@ export function GuardianBookingRequests({
                 timed
                 label={t("date")}
                 value={selectedDay}
-                onChange={(day) => {
-                  setDay(day);
-                  setSlot("");
-                }}
+                onChange={(day) => setDay(day)}
                 required
               />
               <label className="field">
@@ -472,10 +459,7 @@ export function GuardianBookingRequests({
                   aria-label={t("visitType")}
                   required
                   value={visitType}
-                  onChange={(e) => {
-                    setType(e.target.value);
-                    setSlot("");
-                  }}
+                  onChange={(e) => setType(e.target.value)}
                 >
                   <option value="" data-field-placeholder="true">
                     {fieldPlaceholder(t("visitType"), "select")}
@@ -494,80 +478,25 @@ export function GuardianBookingRequests({
                 <select
                   aria-label={t("priority")}
                   value={priority}
-                  onChange={(e) => {
-                    setPriority(e.target.value);
-                    setSlot("");
-                  }}
+                  onChange={(e) => setPriority(e.target.value)}
                 >
                   <option value="normal">{t("normal")}</option>
                   <option value="urgent">{t("urgent")}</option>
                 </select>
               </label>
-              <fieldset className="wide booking-slot-field">
-                <legend>
-                  {ar ? "وقت الحجز" : "Booking Time"}
-                  <RequiredMark />
-                </legend>
-                {!visitType ? (
-                  <p className="state" role="status">
-                    {ar
-                      ? "اختر نوع الزيارة لعرض الأوقات المتاحة"
-                      : "Choose a visit type to view available times"}
-                  </p>
-                ) : holidayBlocked ? (
-                  <p className="callout" role="status">
-                    {ar
-                      ? "العيادة في إجازة في اليوم المختار. اختر يومًا آخر."
-                      : "The clinic is on holiday on the selected day. Choose another day."}
-                  </p>
-                ) : (
-                  <State resource={slots}>
-                    {!slots.data?.length && (
-                      <p className="state" role="status">
-                        {ar
-                          ? "لا توجد أوقات متاحة لهذا اليوم ونوع الزيارة. اختر يومًا أو نوع زيارة آخر."
-                          : "No available times for this day and visit type. Choose another day or visit type."}
-                      </p>
-                    )}
-                    <div className="slots">
-                      {(slots.data || []).map((item) => (
-                        <button
-                          type="button"
-                          key={item.startAt}
-                          disabled={holidayBlocked}
-                          className={slot === item.startAt ? "selected" : ""}
-                          aria-pressed={slot === item.startAt}
-                          onClick={() => setSlot(item.startAt)}
-                          aria-label={
-                            touch ? date(item.startAt, lang) : undefined
-                          }
-                        >
-                          {touch
-                            ? time(item.startAt, lang)
-                            : date(item.startAt, lang)}
-                        </button>
-                      ))}
-                    </div>
-                  </State>
-                )}
-                <small>
+              {holidayBlocked ? (
+                <p className="callout warning wide" role="status">
                   {ar
-                    ? "التوفر والسعر المعروضان إرشاديان حتى مراجعة العيادة"
-                    : "Availability and price are indicative until clinic review"}
-                </small>
-                {selectedSlot && (
-                  <p className="guardian-booking-summary" role="status">
-                    <strong>
-                      {ar ? "الوقت المختار: " : "Selected Time: "}
-                      {date(selectedSlot.startAt, lang)}
-                    </strong>
-                    <span>
-                      {ar ? "السعر الإرشادي: " : "Indicative Price: "}
-                      {money(selectedSlot.priceMinor || 0, lang)}
-                    </span>
-                  </p>
-                )}
-              </fieldset>
+                    ? "العيادة في إجازة في اليوم المختار. اختر يومًا آخر."
+                    : "The clinic is on holiday on the selected day. Choose another day."}
+                </p>
+              ) : (
+                <p className="callout wide">
+                  {ar
+                    ? "يحدد فريق العيادة وقت الموعد عند تأكيد الحجز."
+                    : "The clinic team sets the appointment time when it confirms the booking."}
+                </p>
+              )}
               <label className="field wide">
                 <span>{ar ? "الشكوى الرئيسية" : "Chief Complaint"}</span>
                 <textarea
@@ -594,9 +523,7 @@ export function GuardianBookingRequests({
                 type="submit"
                 disabled={
                   holidayBlocked ||
-                  !selectedSlot ||
-                  !!slots.error ||
-                  slots.fetching ||
+                  !visitType ||
                   !verified.some((p) => p.id === patientId)
                 }
               >

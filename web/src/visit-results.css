@@ -2,7 +2,6 @@
   width: min(1020px, calc(100% - 32px));
 }
 .app-modal:has(.visit-results) .modal-content {
-  background: var(--bg);
   padding: 24px 26px;
 }
 .visit-results {

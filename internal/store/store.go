@@ -151,6 +151,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyManualCloseRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyChildRequestRetirement(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyJSONWriteGuards(ctx, tx); err != nil {
 		return fail(err)
 	}

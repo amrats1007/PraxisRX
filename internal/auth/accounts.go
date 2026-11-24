@@ -378,12 +378,17 @@ func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guar
 			}
 		}
 		a = fresh
-		target, _, err := accountTarget(tx, id)
+		target, targetActive, err := accountTarget(tx, id)
 		if err != nil {
 			return nil, err
 		}
 		if (guardianOnly && target.Portal != "guardian") || !accessDominates(a, target) {
 			return nil, core.E("forbidden", 403)
+		}
+		// A deactivated guardian account gets no new sign-in until it is
+		// reactivated.
+		if guardianOnly && !targetActive {
+			return nil, core.E("guardian_inactive", 409)
 		}
 		delivered = temporaryPassword()
 		hash, err := HashPassword(delivered)

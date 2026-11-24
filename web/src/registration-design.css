@@ -873,7 +873,6 @@
   margin: 0;
   padding: 14px 22px;
   border-block-start: 1px solid var(--border);
-  background: var(--surface);
 }
 
 #reception-registration-dialog.registration-design

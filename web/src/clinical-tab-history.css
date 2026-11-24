@@ -98,7 +98,6 @@
   padding: 22px 26px 18px;
   align-items: flex-start;
   border-block-end: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  background: var(--surface);
 }
 .clinical-history-dialog .modal-title-meta {
   min-width: 0;
@@ -123,7 +122,6 @@
 }
 .clinical-history-dialog .modal-content {
   padding: 22px 26px;
-  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   scrollbar-gutter: stable;
 }
 .clinical-history-dialog-body {
@@ -368,7 +366,6 @@
   gap: 12px;
   padding: 14px 26px;
   border-block-start: 1px solid var(--border, #e3e9ef);
-  background: var(--surface, #fff);
   color: var(--muted, #5f7085);
   font-size: 0.82rem;
 }

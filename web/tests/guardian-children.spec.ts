@@ -5,7 +5,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
-test("patient cards and request history paginate independently", async ({
+test("linked patient cards page on their own and no addition requests are offered", async ({
   page,
 }) => {
   await bookingRequestFixture(page, { guardian: true });
@@ -23,17 +23,7 @@ test("patient cards and request history paginate independently", async ({
               version: 1,
             },
           ],
-          requests: [
-            {
-              id: more ? "pending" : "older-request",
-              name: more
-                ? "Completed Request Patient"
-                : "Older Request Patient",
-              status: more ? "verified" : "pending",
-            },
-          ],
           patientsHasMore: more,
-          requestsHasMore: more,
         },
       },
       headers: { "X-Has-More": String(more), "X-Page-Limit": "25" },
@@ -41,18 +31,13 @@ test("patient cards and request history paginate independently", async ({
   });
   await page.goto("/guardian/children");
   await expect(
-    page.getByText(
-      "No pending requests in the loaded results. Load older requests to continue reviewing.",
-      { exact: true },
-    ),
+    page.getByText("First Linked Patient", { exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Load More Requests", exact: true })
-    .click();
-  await page.locator(".guardian-child-request-history > summary").click();
+  // Only the clinic links children, in person: no request list or form.
   await expect(
-    page.getByText("Older Request Patient", { exact: true }),
-  ).toBeVisible();
+    page.getByText("Patient Addition Requests", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".guardian-child-registration")).toHaveCount(0);
   await expect(
     page.getByText("Older Linked Patient", { exact: true }),
   ).toHaveCount(0);
@@ -68,7 +53,7 @@ test("patient cards and request history paginate independently", async ({
 });
 
 for (const lang of ["en", "ar"] as const) {
-  test(`${lang} linked identities are separate from requests and contact edits are explicit`, async ({
+  test(`${lang} linked children list only clinic links and contact edits are explicit`, async ({
     page,
   }) => {
     await bookingRequestFixture(page, {
@@ -96,24 +81,7 @@ for (const lang of ["en", "ar"] as const) {
                 version: 7,
               },
             ],
-            requests: [
-              {
-                id: "original",
-                name: "Linked Child",
-                dob: "2023-05-02",
-                relationship: "parent",
-                status: "approved",
-              },
-              {
-                id: "pending",
-                name: "Pending Child",
-                dob: "2024-02-02",
-                relationship: "parent",
-                status: "pending",
-              },
-            ],
             patientsHasMore: false,
-            requestsHasMore: false,
           },
         },
         headers: { "X-Has-More": "false" },
@@ -123,9 +91,14 @@ for (const lang of ["en", "ar"] as const) {
     await expect(
       page.getByText("Linked Child", { exact: true }).filter({ visible: true }),
     ).toHaveCount(1);
+    // Guardians cannot submit or track addition requests.
+    await expect(page.locator(".guardian-child-registration")).toHaveCount(0);
     await expect(
-      page.getByText("Pending Child", { exact: true }),
-    ).toBeVisible();
+      page.getByText(
+        lang === "ar" ? "طلبات الإضافة" : "Patient Addition Requests",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
     await expect(
       page.getByLabel(lang === "ar" ? "الهاتف" : "Phone", { exact: true }),
     ).toHaveCount(0);
@@ -134,7 +107,7 @@ for (const lang of ["en", "ar"] as const) {
         name:
           lang === "ar"
             ? "تعديل بيانات التواصل للمريض Linked Child"
-            : "Edit contact information for Linked Child",
+            : "Edit Contact Information for Linked Child",
         exact: true,
       })
       .click();
@@ -153,23 +126,11 @@ for (const lang of ["en", "ar"] as const) {
       phone: "01022222222",
       address: "Original address",
     });
-    const history = page.locator(".guardian-child-request-history");
-    await history.locator("summary").click();
-    await expect(
-      history.getByText("Linked Child", { exact: true }),
-    ).toBeVisible();
     await expect(
       page.getByRole("textbox", {
         name: lang === "ar" ? "الاسم" : "Name",
         exact: true,
       }),
     ).toHaveCount(0);
-    await page.locator(".guardian-child-registration > summary").click();
-    await expect(
-      page.getByRole("textbox", {
-        name: lang === "ar" ? "الاسم" : "Name",
-        exact: true,
-      }),
-    ).toBeVisible();
   });
 }

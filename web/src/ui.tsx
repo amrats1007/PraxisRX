@@ -139,11 +139,7 @@ function mergePages<T>(pages: T[]): T {
             patients: dedupe(
               pages.flatMap((page) => (page as any).patients || []),
             ),
-            requests: dedupe(
-              pages.flatMap((page) => (page as any).requests || []),
-            ),
             patientsHasMore: last.patientsHasMore,
-            requestsHasMore: last.requestsHasMore,
           }
         : {}),
       queueHasMore: last.queueHasMore,

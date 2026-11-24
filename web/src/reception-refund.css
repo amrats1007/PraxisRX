@@ -3,7 +3,6 @@
 }
 /* Match the edit-visit dialog: tinted body with white bordered cards. */
 #reception-refund-dialog .modal-content {
-  background: var(--bg);
 }
 .reception-refund-details {
   display: grid;

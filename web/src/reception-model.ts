@@ -355,6 +355,8 @@ export type BookingRequest = {
   appointmentBookingOrder?: number;
   createdAt?: string;
   updatedAt?: string;
+  /** The guardian asked for this clinic day; staff choose the time. */
+  dayOnly?: boolean;
 };
 const bookingDayFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Cairo",

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -10,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import type { DeviceClass } from "./device-class";
@@ -253,10 +255,7 @@ export type TouchMoreAction = {
 };
 
 /**
- * App-style navigation for touch screens: a tab bar always at the bottom, on
- * phones and tablets alike. Items beyond the fourth move into the "More" sheet
- * together with account and display actions, so every tab stays one tap away
- * and labels never wrap or get cut.
+ * Items beyond the tab bar sit in More, alongside account and display actions.
  */
 export function TouchNavigation({
   device,
@@ -367,7 +366,10 @@ export function TouchNavigation({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-current={overflowActive || moreActive ? "page" : undefined}
-          onClick={() => setOpen(true)}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            setOpen(true);
+          }}
         >
           <span className="touch-tab-icon">
             <LayoutGrid size={22} aria-hidden="true" />
@@ -391,7 +393,7 @@ export function TouchNavigation({
           </div>
         )}
         {overflow.length > 0 && (
-          <div className="touch-sheet-group">
+          <div className="touch-sheet-group touch-sheet-apps">
             {overflow.map((item) => (
               <button
                 key={item.id}
@@ -457,7 +459,7 @@ export function TouchNavigation({
  * Bottom sheet on phones, centred dialog on tablets (by CSS). Drag the handle
  * down or tap outside to close; Escape closes it from a keyboard.
  */
-export function TouchSheet({
+function TouchSheet({
   open,
   onClose,
   title,
@@ -470,91 +472,97 @@ export function TouchSheet({
   closeLabel: string;
   children: ReactNode;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; id: number } | null>(null);
-  const [mounted, setMounted] = useState(open);
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-      const frame = requestAnimationFrame(() =>
-        requestAnimationFrame(() => setShown(true)),
-      );
-      return () => cancelAnimationFrame(frame);
-    }
-    setShown(false);
-    const timer = setTimeout(() => setMounted(false), 320);
-    return () => clearTimeout(timer);
-  }, [open]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    sheet.current?.focus({ preventScroll: true });
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", key);
+    const element = dialog.current!;
+    const trigger = document.activeElement;
+    element.showModal();
     document.documentElement.dataset.touchSheet = "open";
     return () => {
-      document.removeEventListener("keydown", key);
+      element.close();
+      drag.current = null;
       delete document.documentElement.dataset.touchSheet;
-      previous?.focus?.({ preventScroll: true });
+      if (
+        document.activeElement === document.body &&
+        trigger instanceof HTMLElement
+      )
+        trigger.focus({ preventScroll: true });
     };
   }, [open]);
-  if (!mounted) return null;
+  if (!open) return null;
+  const dismiss = () => {
+    dialog.current?.close();
+    onClose();
+  };
   const start = (event: ReactPointerEvent) => {
-    // Capturing the pointer sends the click to the head instead of the button
-    // under it (mouse and pen), so the close button would never respond.
-    if ((event.target as HTMLElement).closest("button")) return;
+    if (!event.isPrimary || event.button !== 0) return;
     drag.current = { y: event.clientY, id: event.pointerId };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event: ReactPointerEvent) => {
-    if (!drag.current || !sheet.current) return;
+    if (drag.current?.id !== event.pointerId || !sheet.current) return;
     const dy = Math.max(0, event.clientY - drag.current.y);
-    sheet.current.style.transition = "none";
-    sheet.current.style.transform = `translateY(${dy}px)`;
+    sheet.current.style.setProperty("--touch-sheet-drag", `${dy}px`);
   };
   const end = (event: ReactPointerEvent) => {
-    if (!drag.current || !sheet.current) return;
+    if (drag.current?.id !== event.pointerId || !sheet.current) return;
     const dy = event.clientY - drag.current.y;
     drag.current = null;
-    sheet.current.style.transition = "";
-    sheet.current.style.transform = "";
-    if (dy > 90) onClose();
+    sheet.current.style.removeProperty("--touch-sheet-drag");
+    if (event.type === "pointerup" && dy > 90) dismiss();
   };
   return createPortal(
-    <div className="touch-sheet-layer" data-shown={shown || undefined}>
-      <div className="touch-sheet-scrim" onClick={onClose} />
-      <div
-        ref={sheet}
-        className="touch-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-      >
-        <div
-          className="touch-sheet-head"
-          onPointerDown={start}
-          onPointerMove={move}
-          onPointerUp={end}
-          onPointerCancel={end}
-        >
-          <span className="touch-sheet-grabber" aria-hidden="true" />
+    <dialog
+      ref={dialog}
+      className="touch-sheet-layer"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>(
+          "button:not(:disabled)",
+        );
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        if (document.activeElement !== (event.shiftKey ? first : last)) return;
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }}
+    >
+      <div ref={sheet} className="touch-sheet">
+        <div className="touch-sheet-head">
+          <div
+            className="touch-sheet-grab-area"
+            aria-hidden="true"
+            onPointerDown={start}
+            onPointerMove={move}
+            onPointerUp={end}
+            onLostPointerCapture={end}
+          >
+            <span className="touch-sheet-grabber" />
+          </div>
           <strong>{title}</strong>
           <button
             type="button"
             className="touch-sheet-close"
             aria-label={closeLabel}
-            onClick={onClose}
+            onClick={dismiss}
           >
-            ×
+            <X size={22} aria-hidden="true" />
           </button>
         </div>
         <div className="touch-sheet-body">{children}</div>
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

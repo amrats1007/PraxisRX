@@ -148,7 +148,7 @@ func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(bookingIDs) > 0 {
 		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(bookingIDs)), ",")
-		bookings, readErr := rows(r.Context(), tx, "SELECT a.*,"+bookingPositionFields+" FROM appointments a"+bookingPositionJoin+" WHERE a.id IN ("+placeholders+")", bookingIDs...)
+		bookings, readErr := rows(r.Context(), tx, "SELECT a.*,"+bookingPositionFields+","+visitTypeNamesSQL("a.visit_type")+" FROM appointments a"+bookingPositionJoin+" WHERE a.id IN ("+placeholders+")", bookingIDs...)
 		if readErr == nil {
 			readErr = addAppointmentDoctorNotes(r.Context(), tx, actor, bookings)
 		}

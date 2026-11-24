@@ -127,7 +127,6 @@
 .app-modal.system-role-accounts-dialog > .modal-heading {
   gap: 16px;
   padding: 20px;
-  background: var(--surface);
 }
 .system-role-accounts-dialog .modal-heading h2 {
   display: grid;
@@ -164,7 +163,6 @@
 }
 .app-modal.system-role-accounts-dialog > .modal-content {
   padding: 20px;
-  background: color-mix(in srgb, var(--bg) 35%, var(--surface));
 }
 .system-role-accounts-list {
   overflow: hidden;

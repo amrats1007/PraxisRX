@@ -185,34 +185,6 @@
   flex: 1 1 120px;
   white-space: normal;
 }
-.guardian-pending {
-  margin-top: 24px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-.guardian-pending h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--font-size-section);
-  margin: 0 0 12px;
-}
-.guardian-pending > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 0;
-  font-size: var(--font-size-small);
-}
-.guardian-pending > div > span:first-child {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.guardian-pending > p {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  margin: 10px 0 0;
-}
 .guardian-start {
   padding: 16px 0;
 }

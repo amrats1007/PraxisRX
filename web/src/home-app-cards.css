@@ -93,3 +93,24 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
   }
 }
+
+html[data-device="phone"] .home-app-launch > .home-app-cards {
+  gap: 8px;
+}
+
+html[data-device="phone"]
+  .app-shell
+  .home-app-launch
+  .home-app-cards
+  .home-app-card {
+  grid-template-columns: 38px minmax(0, 1fr) 16px;
+  min-height: 76px;
+  padding: 10px 12px;
+  gap: 10px;
+}
+
+html[data-device="phone"] .home-app-launch .home-app-card > svg:first-child {
+  width: 38px;
+  height: 38px;
+  padding: 8px;
+}

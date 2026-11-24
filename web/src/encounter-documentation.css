@@ -131,7 +131,6 @@
   gap: var(--space-3);
   padding-block: var(--space-4);
   border-color: color-mix(in srgb, var(--border) 65%, transparent);
-  background: color-mix(in srgb, var(--surface) 60%, var(--teal-soft));
 }
 
 .add-diagnosis-dialog .modal-heading h2 {
@@ -190,7 +189,6 @@
   padding-block: var(--space-3);
   border-block-start: 1px solid
     color-mix(in srgb, var(--border) 65%, transparent);
-  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
 }
 
 @media (max-width: 420px) {

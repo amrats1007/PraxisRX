@@ -23,7 +23,6 @@
 
 #reception-preparation-dialog.reception-measurements-dialog .modal-content {
   padding: 20px;
-  background: var(--bg);
 }
 
 #reception-preparation-dialog .reception-intake-form .form-grid {
@@ -152,7 +151,6 @@
   ).reception-visit-edit-dialog
   .modal-content {
   padding: 20px;
-  background: var(--bg);
 }
 
 :is(

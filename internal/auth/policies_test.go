@@ -23,7 +23,6 @@ func guardianPolicyFixture(t *testing.T) (*authFixture, authClient) {
 	for _, path := range []string{"records", "appointments", "payments", "children"} {
 		f.mux.Handle("GET /api/v1/guardian/"+path, f.svc.Middleware("clinical.read", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, []any{}) }))
 	}
-	f.mux.Handle("POST /api/v1/guardian/children", f.svc.Middleware("patients.register", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, true) }))
 	return f, guardian
 }
 
@@ -34,7 +33,6 @@ func TestStaffIssuedGuardianNeedsCurrentPoliciesBeforeProtectedContent(t *testin
 	}
 	wantStatus(t, f.request(guardian, "GET", "/api/v1/guardian/profile", "", ""), 200)
 	wantStatus(t, f.request(guardian, "GET", "/api/v1/guardian/children", "", ""), 200)
-	wantStatus(t, f.request(guardian, "POST", "/api/v1/guardian/children", "request-child", `{}`), 200)
 	me := f.request(guardian, "GET", "/api/v1/guardian/auth/me", "", "")
 	wantStatus(t, me, 200)
 	if data(t, me)["policiesAcknowledged"] != false {

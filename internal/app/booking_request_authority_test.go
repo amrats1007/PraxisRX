@@ -24,9 +24,13 @@ func bookingHTTPFixture(t *testing.T) (*App, fileClient, fileClient, string) {
 	tomorrow := now.In(location).AddDate(0, 0, 1)
 	start := time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 13, 0, 0, 0, location)
 	execFixture(t, app, `INSERT INTO settings(key,value,updated_at) VALUES('schedule','{"opens":"09:00","closes":"20:00","days":[0,1,2,3,4,5,6],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":10000,"enabled":true}]}',?)`, core.Time(now))
-	response := fileJSON(t, app, guardian, "POST", "/api/v1/guardian/booking-requests", "request", core.JSON(map[string]string{"patientId": "child", "startAt": core.Time(start), "visitType": "consult", "priority": "normal", "chiefComplaint": "Parent complaint"}))
+	response := fileJSON(t, app, guardian, "POST", "/api/v1/guardian/booking-requests", "request", core.JSON(map[string]string{"patientId": "child", "day": start.Format("2006-01-02"), "visitType": "consult", "priority": "normal", "chiefComplaint": "Parent complaint"}))
 	fileStatus(t, response, 200)
-	return app, doctor, guardian, fileData(t, response)["id"].(string)
+	id := fileData(t, response)["id"].(string)
+	// Pinned to an exact time, as stored timed requests are, so approval
+	// authority is exercised without a staff-chosen time.
+	execFixture(t, app, `UPDATE booking_requests SET start_at=?,day_only=0 WHERE id=?`, core.Time(start), id)
+	return app, doctor, guardian, id
 }
 
 type bookingPausedBody struct {

@@ -10,7 +10,7 @@ import (
 func TestSensitiveReadCoversCurrentClinicalFamilyAndFinanceRoutes(t *testing.T) {
 	for _, path := range []string{
 		"staff/patient-visit-history", "staff/clinical-profiles", "guardian/clinical-profiles",
-		"staff/guardians", "staff/child-requests", "staff/bindings", "guardian/children",
+		"staff/guardians", "staff/bindings", "guardian/children",
 		"guardian/profile", "staff/charges", "guardian/charges", "staff/register",
 	} {
 		r, err := http.NewRequest(http.MethodGet, "http://clinic/api/v1/"+path+"?search=private-name", nil)

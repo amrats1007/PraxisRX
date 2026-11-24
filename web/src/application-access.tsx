@@ -1,4 +1,10 @@
-import { createContext, useCallback, useContext, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  type ReactNode,
+} from "react";
 import type { Row } from "./api";
 import { useApp } from "./ui";
 
@@ -41,8 +47,11 @@ export function useApplicationGate() {
     const actor = latest.current;
     if (!id || !actor) return true;
     if (actor.portal === "guardian")
-      return id === "profile" || (guardianApplicationFeatures[id] || []).some((feature) =>
-        guardianFeatureAccess(actor, feature),
+      return (
+        id === "profile" ||
+        (guardianApplicationFeatures[id] || []).some((feature) =>
+          guardianFeatureAccess(actor, feature),
+        )
       );
     if (id === "backup-export" && actor.applicationLevels)
       return (actor.applicationLevels[id] || 0) >= 1;
@@ -52,10 +61,12 @@ export function useApplicationGate() {
     if (readOnlyApplications.has(id)) return true;
     if (!(applicationMutationPermissions[id]?.length > 0 || id === "documents"))
       return false;
-    return actor.applicationLevels != null ||
+    return (
+      actor.applicationLevels != null ||
       (applicationMutationPermissions[id] || []).some((permission) =>
         hasOperation(actor, permission),
-      );
+      )
+    );
   }, []);
 }
 
@@ -152,9 +163,7 @@ export function mutationApplication(path: string, body?: Row): string | null {
   )
     return "clinical";
   if (/\/(?:patients)(\/|$)/.test(path)) return "patients";
-  if (
-    /\/(?:guardians|guardian-accounts|bindings|child-requests)(\/|$)/.test(path)
-  )
+  if (/\/(?:guardians|guardian-accounts|bindings)(\/|$)/.test(path))
     return "guardians";
   if (/\/(?:appointments|booking-requests)(\/|$)/.test(path))
     return "appointments";

@@ -48,30 +48,6 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 		out, err := pageRows(w, r, s.e.DB, "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR username LIKE ?) ORDER BY created_at DESC,id DESC", search, search, search)
 		core.Handle(w, r, out, err)
 	})
-	s.route(m, mw, "GET", "staff/child-requests", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("countOnly") == "true" {
-			var pending int
-			err := s.e.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM child_requests WHERE status='pending'").Scan(&pending)
-			core.Handle(w, r, map[string]any{"pending": pending}, err)
-			return
-		}
-		where, args := "1=1", []any{}
-		if status := r.URL.Query().Get("status"); status != "" && status != "all" {
-			if status != "pending" && status != "verified" {
-				core.Fail(w, r, core.E("invalid_input", 400))
-				return
-			}
-			where += " AND cr.status=?"
-			args = append(args, status)
-		}
-		if search := strings.TrimSpace(r.URL.Query().Get("search")); search != "" {
-			where += " AND (cr.name LIKE ? OR u.name LIKE ? OR u.phone LIKE ?)"
-			pattern := "%" + search + "%"
-			args = append(args, pattern, pattern, pattern)
-		}
-		out, err := pageRows(w, r, s.e.DB, "SELECT cr.*,u.name AS guardian_name,u.phone AS guardian_phone FROM child_requests cr JOIN users u ON u.id=cr.guardian_id WHERE "+where+" ORDER BY cr.created_at DESC,cr.id DESC", args...)
-		core.Handle(w, r, out, err)
-	})
 	s.route(m, mw, "GET", "staff/bindings", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
 		where, args := "1=1", []any{}
 		for field, col := range map[string]string{"patientId": "b.patient_id", "guardianId": "b.guardian_id"} {
@@ -80,13 +56,17 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 				args = append(args, v)
 			}
 		}
-		out, err := pageRows(w, r, s.e.DB, "SELECT b.*,u.name AS guardian_name,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,p.dob AS patient_dob,p.gender AS patient_gender FROM bindings b JOIN users u ON u.id=b.guardian_id JOIN patients p ON p.id=b.patient_id LEFT JOIN patient_numbers n ON n.patient_id=p.id WHERE "+where+" ORDER BY b.verified_at DESC,b.id DESC", args...)
+		// Contact details only for staff who may read the patient registry.
+		contact := ""
+		if core.ActorFrom(r.Context()).Can("patients.read") {
+			contact = ",p.phone AS patient_phone,p.address AS patient_address"
+		}
+		out, err := pageRows(w, r, s.e.DB, "SELECT b.*,u.name AS guardian_name,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,p.dob AS patient_dob,p.gender AS patient_gender"+contact+" FROM bindings b JOIN users u ON u.id=b.guardian_id JOIN patients p ON p.id=b.patient_id LEFT JOIN patient_numbers n ON n.patient_id=p.id WHERE "+where+" ORDER BY b.verified_at DESC,b.id DESC", args...)
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "POST", "staff/bindings", "guardians.manage", s.createBinding)
 	s.route(m, mw, "POST", "staff/bindings/{id}/revoke", "guardians.manage", s.revokeBinding)
 	s.route(m, mw, "GET", "guardian/children", "patients.read", s.children)
-	s.route(m, mw, "POST", "guardian/children", "patients.register", s.childRequest)
 	s.route(m, mw, "PUT", "guardian/children/{id}/demographics", "patients.register", s.guardianDemographics)
 	s.route(m, mw, "GET", "staff/workflow-settings", "patients.read", func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.settings(r.Context(), s.e.DB)
@@ -485,7 +465,6 @@ func (s *Service) createBinding(w http.ResponseWriter, r *http.Request) {
 		EvidenceNote string `json:"evidenceNote"`
 		VisitID      string `json:"visitId"`
 		InPerson     bool   `json:"inPerson"`
-		RequestID    string `json:"requestId"`
 	}
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
@@ -537,25 +516,12 @@ func (s *Service) createBinding(w http.ResponseWriter, r *http.Request) {
 		if n > 0 {
 			return nil, core.E("binding_exists", 409)
 		}
-		if in.RequestID != "" {
-			if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM child_requests WHERE id=? AND guardian_id=? AND status='pending'", in.RequestID, in.GuardianID).Scan(&n); err != nil {
-				return nil, err
-			}
-			if n != 1 {
-				return nil, core.E("invalid_child_request", 409)
-			}
-		}
 		id := core.ID()
 		if _, err := tx.ExecContext(ctx, "INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note,verification_visit_id) VALUES(?,?,?,?,?,?,?,?)", id, in.GuardianID, in.PatientID, in.Relationship, core.ActorFrom(ctx).ID, s.now(), in.EvidenceNote, in.VisitID); err != nil {
 			return nil, err
 		}
 		if err := s.history(ctx, tx, in.PatientID, map[string]any{"action": "binding_verify", "bindingId": id, "guardianId": in.GuardianID, "guardianIdentity": identity, "relationship": in.Relationship, "visitId": in.VisitID, "inPerson": true, "evidenceNote": in.EvidenceNote}); err != nil {
 			return nil, err
-		}
-		if in.RequestID != "" {
-			if _, err := tx.ExecContext(ctx, "UPDATE child_requests SET status='verified',patient_id=? WHERE id=?", in.PatientID, in.RequestID); err != nil {
-				return nil, err
-			}
 		}
 		return one(ctx, tx, "SELECT * FROM bindings WHERE id=?", id)
 	})
@@ -610,53 +576,8 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request) {
 		delete(p, "guardians")
 		delete(p, "contacts")
 	}
-	requests := []map[string]any{}
-	requestsMore := false
-	if actor.ApplicationLevels == nil || actor.ApplicationLevels["guardian-children"] >= 1 {
-		requests, err = rows(r.Context(), s.e.DB, "SELECT * FROM child_requests WHERE guardian_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", id, limit+1, offset)
-		requestsMore = len(requests) > limit
-		if requestsMore {
-			requests = requests[:limit]
-		}
-	}
-	if err == nil {
-		core.SetPageHeaders(w, limit, offset, patientsMore || requestsMore)
-	}
-	core.Handle(w, r, map[string]any{"patients": patients, "requests": requests, "patientsHasMore": patientsMore, "requestsHasMore": requestsMore}, err)
-}
-func (s *Service) childRequest(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name         string `json:"name"`
-		DOB          string `json:"dob"`
-		Gender       string `json:"gender"`
-		Relationship string `json:"relationship"`
-	}
-	if err := core.Decode(r, &in); err != nil {
-		core.Fail(w, r, err)
-		return
-	}
-	s.command(w, r, "child.request", "children", in, func(tx *sql.Tx) (any, error) {
-		patient := patientInput{Name: in.Name, DOB: in.DOB, Gender: in.Gender}
-		if err := s.validatePatient(&patient, false); err != nil {
-			return nil, err
-		}
-		if !req(in.Relationship) {
-			return nil, core.E("invalid_input", 400)
-		}
-		var n int
-		if err := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM child_requests WHERE guardian_id=? AND name=? AND dob=? AND status='pending'", core.ActorFrom(r.Context()).ID, in.Name, in.DOB).Scan(&n); err != nil {
-			return nil, err
-		}
-		if n > 0 {
-			return nil, core.E("child_request_exists", 409)
-		}
-		id := core.ID()
-		_, err := tx.ExecContext(r.Context(), "INSERT INTO child_requests(id,guardian_id,name,dob,gender,relationship,created_at) VALUES(?,?,?,?,?,?,?)", id, core.ActorFrom(r.Context()).ID, in.Name, in.DOB, in.Gender, in.Relationship, s.now())
-		if err != nil {
-			return nil, err
-		}
-		return one(r.Context(), tx, "SELECT * FROM child_requests WHERE id=?", id)
-	})
+	core.SetPageHeaders(w, limit, offset, patientsMore)
+	core.Handle(w, r, map[string]any{"patients": patients, "patientsHasMore": patientsMore}, nil)
 }
 func (s *Service) guardianDemographics(w http.ResponseWriter, r *http.Request) {
 	var in struct {

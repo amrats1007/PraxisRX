@@ -689,3 +689,102 @@ for (const width of [390, 1440])
       fullPage: true,
     });
   });
+
+test("a guardian's day request is booked at a time staff choose on that day", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page, "en", true, true);
+  // The request names a clinic day; startAt holds the end of that day.
+  const guardianRequest = {
+    id: "guardian-day-request",
+    patientId: "p1",
+    patientName: f.patient.name,
+    guardianId: "g1",
+    guardianName: "Synthetic Guardian",
+    startAt: "2026-10-26T17:00:00Z",
+    dayOnly: true,
+    visitType: "exam",
+    priority: "normal",
+    chiefComplaint: "Portal request",
+    notes: "",
+    status: "pending",
+    effectiveStatus: "pending",
+    version: 2,
+  };
+  f.setRows([
+    {
+      ...f.followup,
+      id: guardianRequest.id,
+      source: "guardian_portal",
+      requestedDate: guardianRequest.startAt,
+      guardianRequest,
+    },
+  ]);
+  let approved = false;
+  await page.route(
+    "**/api/v1/staff/booking-requests/guardian-day-request",
+    (route) =>
+      route.fulfill({
+        json: {
+          data: approved
+            ? {
+                ...guardianRequest,
+                status: "approved",
+                effectiveStatus: "approved",
+                version: 3,
+                appointmentId: "guardian-day-appointment",
+                appointmentStatus: "scheduled",
+              }
+            : guardianRequest,
+        },
+      }),
+  );
+  const approvals: any[] = [];
+  await page.route(
+    "**/api/v1/staff/booking-requests/guardian-day-request/approve",
+    (route) => {
+      approvals.push(route.request().postDataJSON());
+      approved = true;
+      return route.fulfill({
+        json: {
+          data: {
+            outcome: "approved",
+            appointment: { id: "guardian-day-appointment" },
+          },
+        },
+      });
+    },
+  );
+  await page.goto("/staff/guardian-portal");
+  await page
+    .getByRole("tab", { name: "Booking Requests", exact: true })
+    .click();
+  await page
+    .locator(".reception-followup-request")
+    .getByRole("button", { name: "Complete Booking", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  // The summary names the requested day; no time is filled in for staff.
+  await expect(dialog).toContainText("Requested Day");
+  await expect(dialog).not.toContainText("Requested Time");
+  const time = dialog.getByLabel("Appointment Time", { exact: true });
+  await expect(time).toHaveValue("");
+  const confirm = dialog.getByRole("button", {
+    name: "Confirm Appointment",
+    exact: true,
+  });
+  await expect(confirm).toBeDisabled();
+  await time.fill("11:30");
+  // A time on the requested day needs no guardian agreement or reason.
+  await expect(
+    dialog.getByText("Guardian Agreed to This Alternative"),
+  ).toHaveCount(0);
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  expect(approvals).toHaveLength(1);
+  expect(approvals[0]).toMatchObject({ version: 2, reason: "" });
+  expect(new Date(approvals[0].startAt).toISOString()).toBe(
+    "2026-10-26T08:30:00.000Z",
+  );
+});

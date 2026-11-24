@@ -47,17 +47,12 @@ export function resourceScope(path: string | null) {
   if (path.includes("/reports")) return "reports";
   if (path.includes("/appointments")) return "appointments";
   if (path.includes("/visits")) return "visits";
-  if (/\/(patients|children|guardians|bindings|child-requests)/.test(path))
-    return "patients";
+  if (/\/(patients|children|guardians|bindings)/.test(path)) return "patients";
   return "identity";
 }
 function baseEventScopes(action: string): string[] {
   if (action.startsWith("system_role."))
-    return [
-      "settings",
-      "identity",
-      "attachments",
-    ];
+    return ["settings", "identity", "attachments"];
   if (action === "notification.policy.update")
     return ["notification-settings", "notifications"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];

@@ -2,17 +2,16 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { api, type Row } from "./api";
 import {
   UsersRound,
-  ClipboardList,
   CalendarDays,
   UserPlus,
   IdCard,
+  MapPin,
   Phone,
 } from "lucide-react";
 import { hasOperation, resourceAccess } from "./permissions";
 import { Card, Empty, State, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import {
-  ChildRequestReview,
   GuardianCredentialRecovery,
   ProvisionGuardian,
   VerifyBinding,
@@ -60,7 +59,6 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
     selection?.revision === accessRevision && selection.actorId === actor?.id
       ? selection.row
       : null;
-  const [showLinks, setShowLinks] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [createActionsTarget, setCreateActionsTarget] =
     useState<HTMLDivElement | null>(null);
@@ -68,25 +66,26 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   const resultsRef = useRef<HTMLDivElement>(null);
   const choose = (row: Row) => {
     setSelection({ row, revision: accessRevision, actorId: actor?.id });
-    setShowLinks(false);
   };
+  const linksAreaRef = useRef<HTMLDivElement>(null);
+  const linksHeight = useRef(0);
   const links = useResource<Row[]>(
-    canAccounts && selected && showLinks && !receptionAccessPending
+    canAccounts && selected && !receptionAccessPending
       ? `/staff/bindings?guardianId=${encodeURIComponent(selected.id)}&limit=25`
       : null,
   );
-  const counts = useResource<Row>(
-    canAccounts && !receptionAccessPending
-      ? "/staff/child-requests?countOnly=true"
-      : null,
-  );
+  // Remember the loaded "Patients" height for the next switch.
+  useEffect(() => {
+    if (!links.loading && linksAreaRef.current)
+      linksHeight.current = linksAreaRef.current.getBoundingClientRect().height;
+  });
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
   const guardians = useResource<Row[]>(
     canAccounts && !receptionAccessPending
-      ? "/staff/guardians?limit=20&search=" + encodeURIComponent(query)
+      ? "/staff/guardians?limit=10&search=" + encodeURIComponent(query)
       : null,
     "page",
   );
@@ -99,11 +98,18 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
         actorId: actor?.id,
       });
   }, [guardians.data, selected?.id, accessRevision, actor?.id]);
+  // A new page starts at its first card: bring the list's top back into view
+  // when it has scrolled above the window.
+  const firstPage = useRef(true);
   useEffect(() => {
-    resultsRef.current?.scrollTo({ top: 0 });
-  }, [guardians.page, query]);
-  const selectedInactive =
-    !!selected && (selected.active === false || selected.active === 0);
+    if (firstPage.current) {
+      firstPage.current = false;
+      return;
+    }
+    const list = resultsRef.current;
+    if (list && list.getBoundingClientRect().top < 0)
+      list.scrollIntoView({ block: "start" });
+  }, [guardians.page]);
   const changeActivation = async () => {
     if (!selected || !activation) return;
     const active = activation === "activate";
@@ -148,10 +154,6 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
             id: "bindings",
             label: ar ? "الحسابات والربط" : "Accounts & Links",
           },
-          {
-            id: "requests",
-            label: ar ? "طلبات الأطفال" : "Child Requests",
-          },
         ]
       : []),
     {
@@ -181,6 +183,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
         {canCreate && (
           <button
             type="button"
+            className="portal-guardian-create"
             aria-haspopup="dialog"
             aria-expanded={createOpen}
             onClick={() => setCreateOpen(true)}
@@ -215,27 +218,66 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           {rows.map((g) => {
             // The whole card selects the guardian; there is no separate
             // "Select" button.
+            const inactive = g.active === false || g.active === 0;
+            const canChange = inactive ? canReactivate : canDeactivate;
             return (
-              <button
+              <div
                 key={g.id}
-                type="button"
                 className="portal-guardian-result"
                 data-selected={selected?.id === g.id}
-                aria-label={`${ar ? "اختيار" : "Select"} ${g.name}`}
-                aria-pressed={selected?.id === g.id}
-                disabled={
-                  receptionAccessPending ||
-                  guardians.fetching ||
-                  search.trim() !== query
-                }
-                onClick={() => choose(g)}
               >
-                <UsersRound size={21} aria-hidden="true" />
-                <span>
-                  <strong dir="auto">{g.name}</strong>
-                  <GuardianBadges guardian={g} ar={ar} />
-                </span>
-              </button>
+                <button
+                  type="button"
+                  className="portal-guardian-select"
+                  aria-label={`${ar ? "اختيار" : "Select"} ${g.name}`}
+                  aria-pressed={selected?.id === g.id}
+                  disabled={
+                    receptionAccessPending ||
+                    guardians.fetching ||
+                    search.trim() !== query
+                  }
+                  onClick={() => choose(g)}
+                >
+                  <UsersRound size={21} aria-hidden="true" />
+                  <span>
+                    <strong>
+                      {/* The name keeps the card's direction (so the room
+                          kept for the button stays on the right side) and
+                          isolates its own text, even when it is digits. */}
+                      <bdi dir="auto">{g.name}</bdi>
+                    </strong>
+                    <span className="portal-guardian-badges">
+                      <GuardianContact guardian={g} ar={ar} />
+                      <GuardianState guardian={g} ar={ar} />
+                    </span>
+                  </span>
+                </button>
+                <div className="portal-guardian-result-side">
+                  {canChange && (
+                    <ActionButton
+                      action={inactive ? "unlock" : "deactivate"}
+                      type="button"
+                      className="portal-guardian-activation"
+                      busy={activationBusy && selected?.id === g.id}
+                      disabled={activationBusy || receptionAccessPending}
+                      onClick={() => {
+                        // The confirmation acts on the selected account.
+                        choose(g);
+                        setActivationError("");
+                        setActivation(inactive ? "activate" : "deactivate");
+                      }}
+                    >
+                      {inactive
+                        ? ar
+                          ? "تفعيل الحساب"
+                          : "Activate Account"
+                        : ar
+                          ? "إيقاف الحساب"
+                          : "Deactivate Account"}
+                    </ActionButton>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
@@ -297,33 +339,13 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           >
             {tab.id === "bindings" ? (
               <UsersRound size={18} aria-hidden="true" />
-            ) : tab.id === "requests" ? (
-              <ClipboardList size={18} aria-hidden="true" />
             ) : (
               <CalendarDays size={18} aria-hidden="true" />
             )}
             {tab.label}
-            {tab.id === "requests" &&
-              typeof counts.data?.pending === "number" &&
-              !counts.error && (
-                <span className="portal-pending-count">
-                  {counts.data.pending}
-                </span>
-              )}
           </button>
         ))}
       </nav>
-      {selectedTab !== "bindings" && (
-        <p className="muted">
-          {selectedTab === "requests"
-            ? ar
-              ? "راجع طلبات التسجيل وطابقها مع ملفات الأطفال الموجودة."
-              : "Review requests and match existing child records."
-            : ar
-              ? "راجع طلبات الحجز المرسلة عبر بوابة ولي الأمر واستكمل حجز الزيارات."
-              : "Review booking requests sent through the guardian portal and complete visit bookings."}
-        </p>
-      )}
       <div
         className={
           selectedTab === "bindings"
@@ -340,37 +362,27 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
             >
               <div className="portal-account-heading">
                 <h2 dir="auto">{selected.name}</h2>
-                {selectedInactive
-                  ? canReactivate && (
-                      <ActionButton
-                        action="unlock"
-                        type="button"
-                        busy={activationBusy}
-                        disabled={activationBusy || receptionAccessPending}
-                        onClick={() => setActivation("activate")}
-                      >
-                        {ar ? "تفعيل الحساب" : "Activate Account"}
-                      </ActionButton>
-                    )
-                  : canDeactivate && (
-                      <ActionButton
-                        action="deactivate"
-                        type="button"
-                        busy={activationBusy}
-                        disabled={activationBusy || receptionAccessPending}
-                        onClick={() => setActivation("deactivate")}
-                      >
-                        {ar ? "إيقاف الحساب" : "Deactivate Account"}
-                      </ActionButton>
-                    )}
               </div>
-              <GuardianBadges guardian={selected} ar={ar} />
-              <details
-                open={showLinks}
-                onToggle={(e) => setShowLinks(e.currentTarget.open)}
+              <span className="portal-guardian-badges">
+                <GuardianContact guardian={selected} ar={ar} address />
+              </span>
+              {/* The guardian's linked patients, always shown. */}
+              <section
+                className="portal-account-patients"
+                aria-label={ar ? "المرضى" : "Patients"}
               >
-                <summary>{ar ? "المرضى" : "Patients"}</summary>
-                {showLinks && (
+                <div
+                  ref={linksAreaRef}
+                  className="portal-linked-patients-area"
+                  style={{
+                    // While the next guardian's patients load, keep the
+                    // last height so the page (and its footer) does not
+                    // collapse and spring back on every switch.
+                    minBlockSize: links.loading
+                      ? linksHeight.current || undefined
+                      : undefined,
+                  }}
+                >
                   <State
                     resource={links}
                     moreLabel={ar ? "تحميل روابط إضافية" : "More Links"}
@@ -383,15 +395,15 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                         ))}
                     </div>
                     {!links.data?.some((row) => !row.revokedAt) && (
-                      <p className="muted">
+                      <p className="muted portal-linked-patients-empty">
                         {ar
                           ? "لا توجد روابط فعالة في النتائج المحمّلة."
                           : "No active links in the loaded results."}
                       </p>
                     )}
                   </State>
-                )}
-              </details>
+                </div>
+              </section>
             </div>
           )}
           {canAccounts && (
@@ -419,27 +431,31 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                 </Card>
               ) : (
                 <Card
+                  className="portal-guardian-binding"
                   title={
                     ar
                       ? "ربط ولي الأمر بعد التحقق الحضوري"
                       : "Link Guardian After In-Person Verification"
                   }
                 >
-                  <p className="callout">
-                    {ar
-                      ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
-                      : "Linking requires the child's attendance at the clinic and in-person review of guardian identity and relationship."}
-                  </p>
                   {selected &&
                   canCreate &&
                   selected.active !== false &&
                   selected.active !== 0 ? (
-                    <VerifyBinding
-                      key={`${selected.id}:${accessRevision}`}
-                      guardianId={selected.id}
-                    />
+                    <>
+                      {/* How linking works, only where linking is possible. */}
+                      <p className="callout">
+                        {ar
+                          ? "يتطلب الربط حضور الطفل فعليًا ومراجعة هوية ولي الأمر وصلة القرابة في العيادة."
+                          : "Linking requires the child's attendance at the clinic and in-person review of guardian identity and relationship."}
+                      </p>
+                      <VerifyBinding
+                        key={`${selected.id}:${accessRevision}`}
+                        guardianId={selected.id}
+                      />
+                    </>
                   ) : (
-                    <p className="muted">
+                    <p className="callout warning">
                       {ar
                         ? "الربط غير متاح لهذا الحساب أو لهذه الصلاحيات."
                         : "Linking is unavailable for this account or your permissions."}
@@ -454,26 +470,13 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                     guardians={[selected]}
                     guardian={selected}
                     active={selectedTab === "bindings"}
-                    defaultOpen
+                    alwaysOpen
                   />
                 </div>
               )}
             </section>
           )}
 
-          {canAccounts && (
-            <section
-              className="reception-guardian-portal-panel"
-              data-portal-section="requests"
-              role="tabpanel"
-              id={panelId("requests")}
-              aria-labelledby={tabId("requests")}
-              tabIndex={0}
-              hidden={selectedTab !== "requests"}
-            >
-              <ChildRequestReview />
-            </section>
-          )}
           <section
             className="reception-guardian-portal-panel"
             data-portal-section="bookings"
@@ -611,35 +614,66 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   );
 }
 
-/** Phone and ID badges, with the account state at the far end of the row. */
-function GuardianBadges({ guardian, ar }: { guardian: Row; ar: boolean }) {
-  const phone = String(guardian.phone ?? "").trim();
-  const identity = String(guardian.identity ?? "").trim();
+/** ID, phone and (in the selected account's summary) address badges; the
+ * icons carry the meaning and the labels are for screen readers. */
+function GuardianContact({
+  guardian,
+  ar,
+  address = false,
+}: {
+  guardian: Row;
+  ar: boolean;
+  address?: boolean;
+}) {
+  const items = [
+    {
+      key: "identity",
+      icon: IdCard,
+      label: ar ? "الهوية" : "ID",
+      value: String(guardian.identity ?? "").trim(),
+      dir: "ltr",
+    },
+    {
+      key: "phone",
+      icon: Phone,
+      label: ar ? "الهاتف" : "Phone",
+      value: String(guardian.phone ?? "").trim(),
+      dir: "ltr",
+    },
+    ...(address
+      ? [
+          {
+            key: "address",
+            icon: MapPin,
+            label: ar ? "العنوان" : "Address",
+            value: String(guardian.address ?? "").trim(),
+            dir: "auto",
+          },
+        ]
+      : []),
+  ].filter((item) => item.value);
+  return (
+    <span className="portal-guardian-contact">
+      {items.map(({ key, icon: Icon, label, value, dir }) => (
+        <AdministrationStatus key={key} showDot={false}>
+          <Icon size={14} aria-hidden="true" />
+          <span className="visually-hidden">{label}</span>
+          <bdi dir={dir} data-field={key}>
+            {value}
+          </bdi>
+        </AdministrationStatus>
+      ))}
+    </span>
+  );
+}
+
+function GuardianState({ guardian, ar }: { guardian: Row; ar: boolean }) {
+  if (guardian.active === undefined || guardian.active === null) return null;
   const inactive = guardian.active === false || guardian.active === 0;
   return (
-    <span className="portal-guardian-badges">
-      <span className="portal-guardian-contact">
-        {phone && (
-          <AdministrationStatus showDot={false}>
-            <Phone size={14} aria-hidden="true" />
-            <span className="visually-hidden">{ar ? "الهاتف" : "Phone"}</span>
-            <bdi dir="ltr">{phone}</bdi>
-          </AdministrationStatus>
-        )}
-        {identity && (
-          <AdministrationStatus showDot={false}>
-            <IdCard size={14} aria-hidden="true" />
-            <span className="visually-hidden">{ar ? "الهوية" : "ID"}</span>
-            <bdi dir="ltr">{identity}</bdi>
-          </AdministrationStatus>
-        )}
-      </span>
-      {guardian.active !== undefined && guardian.active !== null && (
-        <AdministrationStatus tone={inactive ? "danger" : "success"}>
-          {inactive ? (ar ? "غير نشط" : "Inactive") : ar ? "نشط" : "Active"}
-        </AdministrationStatus>
-      )}
-    </span>
+    <AdministrationStatus tone={inactive ? "danger" : "success"}>
+      {inactive ? (ar ? "غير نشط" : "Inactive") : ar ? "نشط" : "Active"}
+    </AdministrationStatus>
   );
 }
 
@@ -656,13 +690,13 @@ function LinkedPatientCard({ link, ar }: { link: Row; ar: boolean }) {
           patientNumber: link.patientNumber,
           dob: link.patientDob,
           gender: link.patientGender,
+          phone: link.patientPhone,
+          address: link.patientAddress,
         }}
       />
       {relationship && (
         <AdministrationStatus showDot={false}>
-          <span className="visually-hidden">
-            {ar ? "صلة القرابة" : "Relationship"}
-          </span>
+          {ar ? "صلة القرابة:" : "Relationship:"}{" "}
           <bdi dir="auto">{relationship}</bdi>
         </AdministrationStatus>
       )}

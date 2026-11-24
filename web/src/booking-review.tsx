@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { NumericDateInput } from "./numeric-date-input";
 import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
@@ -85,7 +86,12 @@ export function BookingReview({ clinic }: { clinic: Row }) {
                 {ar ? "طلب حجز" : "Booking Request"}
               </strong>
               <small>
-                {date(request.startAt, lang)} ·{" "}
+                {request.dayOnly ? (
+                  <bdi>{fileDate(request.startAt, lang)}</bdi>
+                ) : (
+                  date(request.startAt, lang)
+                )}{" "}
+                ·{" "}
                 {(clinic.visitTypes || []).find(
                   (type: Row) => type.id === request.visitType,
                 )?.[ar ? "nameAr" : "nameEn"] || request.visitType}

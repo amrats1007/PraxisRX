@@ -1,0 +1,102 @@
+/* Looks like the other selects when closed; opens as the same panel of
+   rounded options as the patient search results. */
+.attended-visit-picker {
+  min-width: 0;
+}
+/* The list is placed against the field box, below or above it. */
+.attended-visit-picker-anchor {
+  position: relative;
+}
+:root button.attended-visit-picker-control {
+  --border: var(--control-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: var(--font-size-control);
+  font-weight: inherit;
+  line-height: var(--line-control);
+  text-align: start;
+  cursor: pointer;
+}
+:root button.attended-visit-picker-control:hover:not(:disabled) {
+  border-color: var(--teal);
+  background: var(--input-bg);
+}
+:root button.attended-visit-picker-control:focus-visible,
+:root button.attended-visit-picker-control[aria-expanded="true"] {
+  border-color: var(--teal);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
+}
+:root button.attended-visit-picker-control:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.attended-visit-picker-control > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attended-visit-picker-control[data-empty] > span {
+  color: var(--placeholder);
+  font-weight: 400;
+  font-size: var(--font-size-small);
+}
+.attended-visit-picker-control > svg {
+  flex: none;
+  color: var(--muted);
+  transition: rotate 0.15s;
+}
+.attended-visit-picker-control[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+.attended-visit-picker-list {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 4px);
+  z-index: 4;
+  display: grid;
+  gap: 3px;
+  max-block-size: min(320px, 50vh);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.attended-visit-picker-list[data-placement="above"] {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + 4px);
+}
+.attended-visit-picker-list > [role="option"] {
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-inline-start-width: 3px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: var(--font-size-control);
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+.attended-visit-picker-list > [role="option"][data-active] {
+  border-color: var(--border);
+  background: var(--bg);
+}
+.attended-visit-picker-list > [role="option"][aria-selected="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}

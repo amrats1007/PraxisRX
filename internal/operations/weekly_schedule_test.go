@@ -49,27 +49,22 @@ func TestPersistedWeeklyScheduleOffersSlotsForRequestedWeekday(t *testing.T) {
 	}
 }
 
+// Guardians ask for a day; staff choose the time when booking. The weekly
+// schedule decides which days can be requested.
 func TestPersistedWeeklyScheduleEnforcesGuardianRequestBoundaries(t *testing.T) {
 	for _, tc := range []struct {
-		name, start, priority string
-		status                int
+		name, day, priority string
+		status              int
 	}{
-		{"Sunday before opening", "2026-10-11T09:00:00+03:00", "normal", 409},
-		{"Sunday first slot", "2026-10-11T09:05:00+03:00", "normal", 200},
-		{"Sunday ends at closing", "2026-10-11T09:40:00+03:00", "normal", 200},
-		{"Sunday ends after closing", "2026-10-11T09:45:00+03:00", "normal", 409},
-		{"Monday uses afternoon opening", "2026-10-12T09:05:00+03:00", "normal", 409},
-		{"Monday at opening", "2026-10-12T14:00:00+03:00", "normal", 200},
-		{"Monday ends at closing", "2026-10-12T14:40:00+03:00", "normal", 200},
-		{"Monday ends after closing", "2026-10-12T14:45:00+03:00", "normal", 409},
-		{"Monday urgent ends at closing", "2026-10-12T14:40:00+03:00", "urgent", 200},
-		{"Monday urgent ends after closing", "2026-10-12T14:45:00+03:00", "urgent", 409},
-		{"Tuesday is closed", "2026-10-13T14:00:00+03:00", "normal", 409},
+		{"Sunday is open", "2026-10-11", "normal", 200},
+		{"Monday is open", "2026-10-12", "normal", 200},
+		{"Monday is open for urgent visits", "2026-10-12", "urgent", 200},
+		{"Tuesday is closed", "2026-10-13", "normal", 409},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := setup(t)
 			persistWeeklySchedule(t, h)
-			input, err := json.Marshal(map[string]string{"patientId": "p", "startAt": tc.start, "visitType": "consult", "priority": tc.priority})
+			input, err := json.Marshal(map[string]string{"patientId": "p", "day": tc.day, "visitType": "consult", "priority": tc.priority})
 			if err != nil {
 				t.Fatal(err)
 			}

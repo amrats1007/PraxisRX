@@ -216,7 +216,7 @@ func TestPatientNumbersReceptionReferencesUseCanonicalNumber(t *testing.T) {
 
 func TestPatientNumbersBookingRequestRetainsSourceReferenceAfterMerge(t *testing.T) {
 	h := setup(t)
-	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal"}`, "numeric-request")
+	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`, "numeric-request")
 	if code != 200 {
 		t.Fatal(code, out)
 	}

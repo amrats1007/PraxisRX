@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/workday"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -44,13 +45,28 @@ func bookingCallAs(h *harness, actor core.Actor, method, path, body, key string)
 	return response.Code, result
 }
 
+// createBookingRequest sends a guardian's day request through the API, then
+// pins it to an exact time, as requests stored before day-only requests are.
+// Approval, quota and capacity tests keep reviewing that exact instant.
 func createBookingRequest(t *testing.T, h *harness, patient, start, key string) map[string]any {
 	t.Helper()
-	status, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"`+patient+`","startAt":"`+start+`","visitType":"consult","priority":"normal","chiefComplaint":"Cough for two days","notes":"Parent supplied"}`, key)
+	instant, err := time.Parse(time.RFC3339, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := instant.In(workday.Location()).Format("2006-01-02")
+	status, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"`+patient+`","day":"`+day+`","visitType":"consult","priority":"normal","chiefComplaint":"Cough for two days","notes":"Parent supplied"}`, key)
 	if status != 200 {
 		t.Fatalf("create request: %d %v", status, out)
 	}
 	request := out["data"].(map[string]any)
+	if request["dayOnly"] != true {
+		t.Fatalf("guardian request was not a day request: %v", request)
+	}
+	if _, err := h.db.Exec(`UPDATE booking_requests SET start_at=?,day_only=0 WHERE id=?`, core.Time(instant), request["id"]); err != nil {
+		t.Fatal(err)
+	}
+	request["startAt"], request["dayOnly"] = core.Time(instant), false
 	if request["status"] != "pending" {
 		t.Fatalf("request confirmed prematurely: %v", request)
 	}

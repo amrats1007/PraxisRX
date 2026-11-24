@@ -7,6 +7,7 @@ import { RegistrationSourceName } from "./registration-sources";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { receptionCapabilities, receptionLabel } from "./reception-model";
 import { visitPaymentLabel } from "./visit-payment-choice";
+import { visitTypeName } from "./patient-visit-type-name";
 import {
   roomDuration,
   roomWaitDuration,
@@ -118,11 +119,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     [
       [
         lang === "ar" ? "نوع الزيارة" : "Visit Type",
-        (clinic.visitTypes || []).find(
-          (type: Row) => type.id === visit.visitType,
-        )?.[lang === "ar" ? "nameAr" : "nameEn"] ||
-          visit.visitType ||
-          "—",
+        visitTypeName(visit, clinic, lang === "ar") || "—",
       ],
       [
         lang === "ar" ? "أولوية الزيارة" : "Visit Priority",

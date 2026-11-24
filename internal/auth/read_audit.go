@@ -17,7 +17,7 @@ func sensitiveReadResource(r *http.Request) (string, bool) {
 		return "", false
 	}
 	switch parts[1] {
-	case "patients", "patient-directory", "patient-visit-history", "clinical-profiles", "records", "visits", "appointments", "booking-requests", "reports", "attachments", "print-artifacts", "dashboard", "reception", "payments", "refunds", "charges", "register", "test-orders", "external-results", "guardians", "child-requests", "bindings", "children", "profile":
+	case "patients", "patient-directory", "patient-visit-history", "clinical-profiles", "records", "visits", "appointments", "booking-requests", "reports", "attachments", "print-artifacts", "dashboard", "reception", "payments", "refunds", "charges", "register", "test-orders", "external-results", "guardians", "bindings", "children", "profile":
 		resource := parts[0] + ":" + parts[1]
 		if id := r.PathValue("id"); id != "" && len(id) <= 128 {
 			resource += ":" + id

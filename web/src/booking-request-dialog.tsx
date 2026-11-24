@@ -1,3 +1,4 @@
+import { fileDate } from "./patient-file-date";
 import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { fieldPlaceholder } from "./field-placeholder";
@@ -113,17 +114,23 @@ export function BookingRequestDialog({
   );
   const fields = draft.sections.requestApproval || {},
     disposition = draft.sections.requestDisposition || {};
-  const selectedStart = fields.startAt ?? snapshot.startAt,
+  // A day request names a clinic day only: staff choose the time, so it
+  // starts empty instead of copying the stored end of that day.
+  const dayOnly = !!snapshot.dayOnly,
+    requestedDay = requestBookingDay(snapshot.startAt);
+  const selectedStart = fields.startAt ?? (dayOnly ? "" : snapshot.startAt),
     selectedDay =
       fields.day ?? requestBookingDay(selectedStart || snapshot.startAt),
     selectedTime =
       fields.time ??
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Africa/Cairo",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(selectedStart || snapshot.startAt));
+      (dayOnly
+        ? ""
+        : new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Africa/Cairo",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }).format(new Date(selectedStart || snapshot.startAt)));
   const altered =
     !!current.data &&
     (current.data.version !== draft.versions.request ||
@@ -137,11 +144,15 @@ export function BookingRequestDialog({
     !!draft.versions["reviewRequired:booking_request.approve"] ||
     !!draft.versions["reviewRequired:booking_request.reject"] ||
     !!draft.versions["reviewRequired:booking_request.cancel"];
+  // Any time on the requested day is the request; only another day (or, for
+  // an older timed request, another time) is an alternative.
   const pending = snapshot.status === "pending",
     alternative =
       !!selectedStart &&
-      new Date(selectedStart).getTime() !==
-        new Date(snapshot.startAt).getTime();
+      (dayOnly
+        ? requestBookingDay(selectedStart) !== requestedDay
+        : new Date(selectedStart).getTime() !==
+          new Date(snapshot.startAt).getTime());
   const patch = (section: string, value: Row) => {
     draft.sections[section] = { ...draft.sections[section], ...value };
     render((v) => v + 1);
@@ -204,7 +215,7 @@ export function BookingRequestDialog({
               : {}),
           }
         : {}),
-      ...(action === "approve" && alternative
+      ...(action === "approve" && (alternative || dayOnly)
         ? { startAt: selectedStart }
         : {}),
     };
@@ -365,8 +376,22 @@ export function BookingRequestDialog({
       </div>
       <dl className="booking-request-summary">
         <div>
-          <dt>{ar ? "الوقت المطلوب" : "Requested Time"}</dt>
-          <dd>{date(snapshot.startAt, lang)}</dd>
+          <dt>
+            {dayOnly
+              ? ar
+                ? "اليوم المطلوب"
+                : "Requested Day"
+              : ar
+                ? "الوقت المطلوب"
+                : "Requested Time"}
+          </dt>
+          <dd>
+            {dayOnly ? (
+              <bdi>{fileDate(snapshot.startAt, lang)}</bdi>
+            ) : (
+              date(snapshot.startAt, lang)
+            )}
+          </dd>
         </div>
         <div>
           <dt>{t("visitType")}</dt>

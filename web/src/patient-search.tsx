@@ -285,6 +285,7 @@ export function PatientSearch({
   newLabel,
   newAfterSearch = false,
   required = false,
+  onClear,
 }: {
   value: string;
   onSelect: (patient: Row) => void;
@@ -299,6 +300,8 @@ export function PatientSearch({
   newAfterSearch?: boolean;
   /** Marks the field required (asterisk and aria-required). */
   required?: boolean;
+  /** Called when the field is emptied (typing it away or its clear button). */
+  onClear?: () => void;
 }) {
   const { lang, actor, receptionAccessPending } = useApp(),
     ar = lang === "ar",
@@ -306,6 +309,9 @@ export function PatientSearch({
   const [query, setQuery] = useState(value),
     [open, setOpen] = useState(false),
     [active, setActive] = useState(-1);
+  // Focus from a mouse press waits for the click to open the results, so a
+  // press on the field's clear button never flashes the list open.
+  const pointerFocus = useRef(false);
   const id = useId(),
     matches = usePatientMatches(query, maxResults);
   const container = useRef<HTMLDivElement>(null);
@@ -396,8 +402,21 @@ export function PatientSearch({
             setQuery(e.target.value);
             setOpen(true);
             setActive(-1);
+            if (!e.target.value) onClear?.();
           }}
-          onFocus={() => setOpen(true)}
+          onPointerDown={() => {
+            pointerFocus.current = true;
+          }}
+          onFocus={() => {
+            if (!pointerFocus.current) setOpen(true);
+          }}
+          onClick={(e) => {
+            pointerFocus.current = false;
+            if (e.currentTarget.value) setOpen(true);
+          }}
+          onBlur={() => {
+            pointerFocus.current = false;
+          }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && open) {
               e.preventDefault();

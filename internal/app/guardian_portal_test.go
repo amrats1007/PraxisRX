@@ -38,8 +38,10 @@ func TestGuardianPortalDisableBlocksReadsLoginRegistrationAndCachedWrites(t *tes
 		t.Fatal(err)
 	}
 	fileStatus(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/children", "", ""), 200)
-	body := `{"name":"New child","dob":"2020-01-01","gender":"female","relationship":"parent"}`
-	before := fileJSON(t, a, guardian, "POST", "/api/v1/guardian/children", "saved-request", body)
+	// Guardians cannot ask to add a child; the clinic links children in person.
+	fileStatus(t, fileJSON(t, a, guardian, "POST", "/api/v1/guardian/children", "no-request", `{"name":"New child","dob":"2020-01-01","gender":"female","relationship":"parent"}`), 404)
+	body := `{"language":"en"}`
+	before := fileJSON(t, a, guardian, "PUT", "/api/v1/guardian/profile/preferences", "saved-request", body)
 	fileStatus(t, before, 200)
 	if _, err := a.Engine.DB.Exec(`UPDATE settings SET value=json_set(value,'$.guardianPortalEnabled',json('false')) WHERE key='security'`); err != nil {
 		t.Fatal(err)
@@ -50,7 +52,7 @@ func TestGuardianPortalDisableBlocksReadsLoginRegistrationAndCachedWrites(t *tes
 		{"GET", "/api/v1/guardian/records", "", ""},
 		{"POST", "/api/v1/guardian/auth/login", "", `{"username":"guardian","password":"FixturePassword123!"}`},
 		{"POST", "/api/v1/guardian/auth/register", "blocked-register", `{}`},
-		{"POST", "/api/v1/guardian/children", "saved-request", body},
+		{"PUT", "/api/v1/guardian/profile/preferences", "saved-request", body},
 	} {
 		result := fileJSON(t, a, guardian, request.method, request.path, request.key, request.body)
 		fileStatus(t, result, 403)

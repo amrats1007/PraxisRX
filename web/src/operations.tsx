@@ -1,4 +1,5 @@
-import { fileDate } from "./patient-file-date";
+import { fileDate, fileDateTime } from "./patient-file-date";
+import { AttendedVisitPicker } from "./attended-visit-picker";
 import { NumericDateInput } from "./numeric-date-input";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
@@ -120,12 +121,12 @@ export function GuardianCredentialRecovery({
   guardians,
   guardian,
   active = true,
-  defaultOpen = false,
+  alwaysOpen = false,
 }: {
   guardians: Row[];
   guardian?: Row;
   active?: boolean;
-  defaultOpen?: boolean;
+  alwaysOpen?: boolean;
 }) {
   const { lang, actor } = useApp();
   const [id, setId] = useState("");
@@ -150,29 +151,51 @@ export function GuardianCredentialRecovery({
           }))}
         />
       )}
-      {selected && (
-        <CredentialReissue
-          key={selected.id}
-          user={selected}
-          guardian
-          active={active}
-          defaultOpen={defaultOpen}
-        />
+      {selected && (selected.active === false || selected.active === 0) ? (
+        // A deactivated account gets no new sign-in until it is reactivated.
+        // The wrapper keeps the line under the card title.
+        <div className="credential-reissue-open">
+          <p className="callout warning">
+            {lang === "ar"
+              ? "لا يمكن استعادة الدخول لحساب موقوف. فعّل الحساب أولاً."
+              : "Access cannot be recovered for a deactivated account. Activate the account first."}
+          </p>
+        </div>
+      ) : (
+        selected && (
+          <CredentialReissue
+            key={selected.id}
+            user={selected}
+            guardian
+            active={active}
+            alwaysOpen={alwaysOpen}
+          />
+        )
       )}
     </Card>
   );
 }
+/** Each attended visit by its date; the time is added only where two visits
+ * share a date, so every choice stays distinguishable. */
+function attendedVisitChoices(rows: Row[], lang: "ar" | "en") {
+  const day = (row: Row) => fileDate(field(row, "arrivedAt"), lang);
+  const repeated = new Set(
+    rows.map(day).filter((value, index, all) => all.indexOf(value) !== index),
+  );
+  return rows.map((row) => ({
+    value: String(row.id),
+    label: repeated.has(day(row))
+      ? fileDateTime(field(row, "arrivedAt"), lang)
+      : day(row),
+  }));
+}
 export function VerifyBinding({
   patientId,
   guardianId,
-  requestId,
-  relationship,
   guardians,
 }: {
   patientId?: string;
   guardianId?: string;
-  requestId?: string;
-  relationship?: string;
   guardians?: Row[];
 }) {
   const { t, lang, actor } = useApp();
@@ -182,6 +205,14 @@ export function VerifyBinding({
   const [patientRow, setPatientRow] = useState<Row | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(false), [selectedPatient]);
+  // Clearing the patient resets the form; the cursor stays in the field.
+  const patientFieldRef = useRef<HTMLDivElement>(null);
+  const refocusPatient = useRef(false);
+  useEffect(() => {
+    if (!refocusPatient.current) return;
+    refocusPatient.current = false;
+    patientFieldRef.current?.querySelector("input")?.focus();
+  }, [selectedPatient]);
   const visits = useResource<Row[]>(
     selectedPatient &&
       (canReadPatients || resourceAccess(actor, "guardians.manage"))
@@ -200,7 +231,7 @@ export function VerifyBinding({
             selectedPatient &&
             (guardianId || v.guardianId) &&
             v.visitId &&
-            (relationship || v.relationship) &&
+            v.relationship &&
             v.inPerson
           ),
         )
@@ -234,8 +265,7 @@ export function VerifyBinding({
           patientId: selectedPatient,
           visitId: v.visitId,
           inPerson: true,
-          relationship: relationship || v.relationship,
-          ...(requestId ? { requestId } : {}),
+          relationship: v.relationship,
         });
         setPatient(patientId || "");
         setPatientRow(null);
@@ -252,12 +282,18 @@ export function VerifyBinding({
       )}
       {!patientId && canReadPatients && (
         // One field both searches for and chooses the patient.
-        <div className="wide verify-binding-patient">
+        <div className="wide verify-binding-patient" ref={patientFieldRef}>
           <PatientSearch
             value={patientRow ? String(patientRow.name || "") : ""}
             onSelect={(row) => {
               setPatientRow(row);
               setPatient(String(row.id));
+            }}
+            // Clearing the field also drops the patient and its visits.
+            onClear={() => {
+              refocusPatient.current = true;
+              setPatientRow(null);
+              setPatient("");
             }}
             onNew={() => {}}
             showNew={false}
@@ -267,8 +303,8 @@ export function VerifyBinding({
             label={t("patient")}
             placeholder={
               lang === "ar"
-                ? "ابحث بالاسم أو الهاتف أو رقم الملف"
-                : "Search by name, phone or file number"
+                ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
+                : "Patient name, file number, phone or address"
             }
             required
           />
@@ -285,29 +321,30 @@ export function VerifyBinding({
           }))}
         />
       )}
-      <Field
+      <AttendedVisitPicker
         name="visitId"
         label={
           lang === "ar"
             ? "الزيارة التي حضر فيها المريض فعلياً"
             : "Attended Visit"
         }
+        lang={lang}
         required
-        options={(visits.data || [])
-          .filter(
+        options={attendedVisitChoices(
+          (visits.data || []).filter(
             (v) =>
               field(v, "patientId") === selectedPatient &&
               !field(v, "cancelledAt") &&
               !["cancelled", "no_show"].includes(v.status) &&
               field(v, "arrivedAt") &&
               new Date(v.arrivedAt).getTime() <= Date.now(),
-          )
-          .map((v) => ({
-            value: v.id,
-            label: date(field(v, "arrivedAt"), lang) + " · " + t(v.status),
-          }))}
+          ),
+          lang,
+        )}
       />
-      {selectedPatient && (
+      {/* Only a failed read takes a row; while loading, the visit field
+          itself waits (disabled), so the fields below never jump. */}
+      {selectedPatient && visits.error && (
         <div className="wide">
           <State
             resource={{
@@ -316,19 +353,11 @@ export function VerifyBinding({
               reload: visits.reload,
             }}
           >
-            {!visits.data?.length && (
-              <p className="muted">
-                {lang === "ar"
-                  ? "لا توجد زيارة حضور متاحة. سجّل حضور الطفل الفعلي أولًا."
-                  : "No attended visit is available. Record the child's attendance first."}
-              </p>
-            )}
+            {null}
           </State>
         </div>
       )}
-      {!relationship && (
-        <Field name="relationship" label={t("relationship")} required />
-      )}
+      <Field name="relationship" label={t("relationship")} required />
       <div className="wide">
         <More
           resource={visits}
@@ -526,109 +555,6 @@ export function ProvisionGuardian({
       }
     >
       {content}
-    </Card>
-  );
-}
-export function ChildRequestReview({ patientId }: { patientId?: string } = {}) {
-  const { lang, actor } = useApp();
-  const allowed = resourceAccess(actor, "guardians.manage");
-  const [status, setStatus] = useState("pending");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(search.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const r = useResource<Row[]>(
-    allowed
-      ? `/staff/child-requests?limit=25&status=${status}&search=${encodeURIComponent(query)}`
-      : null,
-  );
-  if (!allowed) return null;
-  const pending = r.data || [];
-  return (
-    <Card
-      title={
-        lang === "ar" ? "طلبات تسجيل الأطفال" : "Child Registration Requests"
-      }
-    >
-      <div className="portal-request-filters">
-        <label className="field">
-          <span>
-            {lang === "ar" ? "البحث في طلبات الأطفال" : "Search Child Requests"}
-          </span>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={
-              lang === "ar"
-                ? "اسم الطفل أو ولي الأمر أو هاتفه"
-                : "Child, guardian or phone"
-            }
-          />
-        </label>
-        <label className="field">
-          <span>{lang === "ar" ? "الحالة" : "Status"}</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="pending">
-              {lang === "ar" ? "بانتظار المراجعة" : "Awaiting Review"}
-            </option>
-            <option value="verified">
-              {lang === "ar" ? "تم التحقق والربط" : "Verified and Linked"}
-            </option>
-            <option value="all">
-              {lang === "ar" ? "كل الحالات" : "All Statuses"}
-            </option>
-          </select>
-        </label>
-      </div>
-      <State resource={r}>
-        {pending.length === 0 && (
-          <Empty context="pendingChildRegistrationRequests" />
-        )}
-        {pending.map((q) => (
-          <details key={q.id} className="portal-child-request">
-            <summary>
-              <PatientName>{q.name}</PatientName> · {fileDate(q.dob, lang)} ·{" "}
-              {q.relationship}
-            </summary>
-            <p>
-              {lang === "ar" ? "ولي الأمر" : "Guardian"}:{" "}
-              {field(q, "guardianName", field(q, "guardianId"))}
-              {field(q, "guardianPhone") && (
-                <>
-                  {" "}
-                  · <bdi dir="ltr">{field(q, "guardianPhone")}</bdi>
-                </>
-              )}
-            </p>
-            <p className="muted">
-              {lang === "ar"
-                ? "طابق المريض مع ملفه الفعلي، أو سجّله أولاً ثم أكّد دليل التحقق."
-                : "Match the request to an existing patient record, or register the patient first, then record verification evidence."}
-            </p>
-            <p className="muted">
-              {q.status === "pending"
-                ? lang === "ar"
-                  ? "بانتظار المراجعة"
-                  : "Awaiting Review"
-                : lang === "ar"
-                  ? "تم التحقق والربط"
-                  : "Verified and Linked"}
-              {q.createdAt && <> · {date(q.createdAt, lang)}</>}
-            </p>
-            {q.status === "pending" && (
-              <VerifyBinding
-                patientId={patientId}
-                guardianId={field(q, "guardianId")}
-                requestId={q.id}
-                relationship={q.relationship}
-              />
-            )}
-          </details>
-        ))}
-      </State>
     </Card>
   );
 }

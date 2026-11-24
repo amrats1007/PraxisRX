@@ -65,7 +65,6 @@
 }
 .draft-recovery-dialog .modal-content {
   padding: var(--draft-recovery-padding);
-  background: var(--bg);
 }
 .draft-recovery-list,
 .draft-recovery-rows {

@@ -132,49 +132,24 @@ test("guardian portal pages fit the screen", async ({ page }) => {
   await expectFullMoreSheet(page, true);
 });
 
-test("guardian booking times form a grid of time-only slots", async ({
+test("guardian booking request on touch asks for a day without a time grid", async ({
   page,
 }) => {
   await serveRegistrationBuild(page);
   await bookingRequestFixture(page, { guardian: true, arabic: true });
-  // Twelve five-minute slots on the chosen day.
-  await page.route("**/api/v1/guardian/appointments/slots?**", (route) =>
-    route.fulfill({
-      json: {
-        data: Array.from({ length: 12 }, (_, index) => ({
-          startAt: new Date(Date.UTC(2030, 0, 14, 8, index * 5)).toISOString(),
-          priceMinor: 20000,
-        })),
-      },
-    }),
-  );
   await page.locator(".patient-picker select").selectOption("child");
   await page.getByLabel("نوع الزيارة", { exact: true }).selectOption("consult");
-  const slots = page.locator(".slots button");
-  await expect(slots).toHaveCount(12);
   await expectTouchShell(page);
-  const boxes = await slots.evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const box = button.getBoundingClientRect();
-      return {
-        top: Math.round(box.top),
-        height: box.height,
-        text: button.textContent || "",
-        label: button.getAttribute("aria-label") || "",
-      };
+  // The clinic team sets the time, so there is no slot grid to tap.
+  await expect(page.locator(".slots button")).toHaveCount(0);
+  await expect(
+    page.getByText("يحدد فريق العيادة وقت الموعد عند تأكيد الحجز.", {
+      exact: true,
     }),
-  );
-  const perRow = boxes.filter((box) => box.top === boxes[0].top).length;
-  expect(perRow).toBeGreaterThanOrEqual(3);
-  for (const box of boxes) {
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    // The visible text is the time; the accessible name keeps the date.
-    expect(box.text).not.toContain("2030");
-    expect(box.label).toContain(box.text.trim());
-  }
-  await slots.nth(4).tap();
-  await expect(slots.nth(4)).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".guardian-booking-summary")).toBeVisible();
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "إرسال طلب الحجز", exact: true }),
+  ).toBeEnabled();
   await shot(page, "guardian-booking");
 });
 
@@ -306,7 +281,7 @@ test("doctor visit works like an app screen", async ({ page }) => {
   await expect(back).toHaveCount(0);
 });
 
-test("the More sheet closes from its close button and the account row", async ({
+test("More closes from its close button, the backdrop, and the account row", async ({
   page,
 }) => {
   await doctorInRoom(page);
@@ -315,6 +290,10 @@ test("the More sheet closes from its close button and the account row", async ({
   await expect(sheet).toBeVisible();
   // A mouse or pen click (pointer capture on the sheet head must not swallow it).
   await sheet.getByRole("button", { name: "إغلاق", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await touchTab(page, "المزيد").tap();
+  await expect(sheet).toBeVisible();
+  await page.touchscreen.tap(4, 4);
   await expect(sheet).toBeHidden();
   await touchTab(page, "المزيد").tap();
   await sheet.locator(".touch-sheet-account").tap();
@@ -350,4 +329,116 @@ test("tablet landscape shows the patient beside the visit", async ({
   ).toBe(true);
   expect(Math.abs(panels.y - visit.y)).toBeLessThan(4);
   await shot(page, "doctor-tablet-landscape");
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`More keeps keyboard focus in the menu and returns it to navigation (${lang})`, async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, { lang, permissions: ["*"] });
+    const label = lang === "ar" ? "المزيد" : "More";
+    const more = touchTab(page, label);
+    await more.focus();
+    await more.press("Enter");
+    const menu = page.getByRole("dialog", { name: label, exact: true });
+    const close = menu.getByRole("button", {
+      name: lang === "ar" ? "إغلاق" : "Close",
+      exact: true,
+    });
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    expect(
+      await menu.evaluate((element) =>
+        element.contains(document.activeElement),
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(more).toBeFocused();
+  });
+}
+
+test("tablet More shows applications side by side", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 600, "Tablets only");
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, {
+    role: "admin",
+    permissions: ["*"],
+    path: "/staff/admin",
+    lang: "ar",
+  });
+  await touchTab(page, "المزيد").tap();
+  const menu = page.getByRole("dialog", { name: "المزيد" });
+  await expect(menu).toBeVisible();
+  const pane = menu.locator(".touch-sheet");
+  await expect(pane).toBeInViewport({ ratio: 1 });
+  const [first, second] = await menu
+    .locator(".touch-sheet-group")
+    .first()
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.slice(0, 2).map((button) => {
+        const box = button.getBoundingClientRect();
+        return {
+          top: box.top,
+          left: box.left,
+          right: box.right,
+          height: box.height,
+        };
+      }),
+    );
+  expect(first.top).toBeCloseTo(second.top, 0);
+  expect(first.left >= second.right || second.left >= first.right).toBe(true);
+  expect(Math.min(first.height, second.height)).toBeGreaterThanOrEqual(44);
+  await shot(page, "admin-tablet-more");
+});
+
+test("a short landscape screen keeps navigation compact and tappable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, { lang: "en", permissions: ["*"] });
+  await expectTouchShell(page);
+  const nav = page.locator(".touch-nav");
+  const bar = (await nav.boundingBox())!;
+  expect(bar.height).toBeLessThanOrEqual(56);
+  expect(
+    (await touchTab(page, "More").boundingBox())!.height,
+  ).toBeGreaterThanOrEqual(44);
+  await touchTab(page, "More").tap();
+  const menu = page.getByRole("dialog", { name: "More" });
+  await expect(menu).toBeVisible();
+  await expect(
+    menu.getByRole("button", { name: "Close", exact: true }),
+  ).toBeInViewport();
+  await expect(menu.locator(".touch-sheet")).toBeInViewport({ ratio: 1 });
+});
+
+test("doctor home keeps the first two shortcuts compact and readable on phones", async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 600, "Phones only");
+  await page.setViewportSize({ width: 390, height: 720 });
+  await doctorInRoom(page);
+  const shortcuts = page.getByRole("navigation", { name: "تطبيقات الطبيب" });
+  const primary = shortcuts.getByRole("button", {
+    name: "الكشف على المرضى",
+    exact: true,
+  });
+  await expect(primary).toBeVisible();
+  const [first, second] = await shortcuts
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons
+        .slice(0, 2)
+        .map((button) => button.getBoundingClientRect().toJSON()),
+    );
+  expect(first.width).toBeCloseTo(second.width, 0);
+  expect(first.x).toBeCloseTo(second.x, 0);
+  expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+  expect(first.height).toBeGreaterThanOrEqual(44);
+  expect(second.bottom - first.top).toBeLessThanOrEqual(190);
+  await shot(page, "doctor-phone-home");
 });

@@ -37,11 +37,14 @@ type BookingRequest struct {
 	UpdatedAt               string `json:"updatedAt"`
 	PatientName             string `json:"patientName"`
 	GuardianName            string `json:"guardianName"`
+	// DayOnly requests name a clinic day; staff choose the time when booking.
+	// StartAt then holds the end of that clinic day, when the request lapses.
+	DayOnly bool `json:"dayOnly"`
 }
 
 type bookingRequestInput struct {
 	PatientID      string `json:"patientId"`
-	StartAt        string `json:"startAt"`
+	Day            string `json:"day"`
 	VisitType      string `json:"visitType"`
 	Priority       string `json:"priority"`
 	ChiefComplaint string `json:"chiefComplaint"`
@@ -58,7 +61,7 @@ type bookingRequestDecisionInput struct {
 
 // Version-one history preserves the immutable original identity. Reads and
 // commands never reinterpret a retained source as the canonical target.
-const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),coalesce(bp.booking_day,''),bp.booking_order,` + patientNumberFields + `
+const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),coalesce(bp.booking_day,''),bp.booking_order,r.day_only,` + patientNumberFields + `
  FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
  JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id`
 
@@ -66,7 +69,7 @@ func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, 
 	var row BookingRequest
 	var canonicalNumber sql.NullString
 	var order sql.NullInt64
-	err := scanner.Scan(&row.ID, &row.PatientID, &row.GuardianID, &row.StartAt, &row.VisitType, &row.Priority, &row.ChiefComplaint, &row.Notes, &row.Status, &row.AppointmentID, &row.Reason, &row.Version, &row.CreatedAt, &row.UpdatedAt, &row.PatientName, &row.GuardianName, &row.AppointmentStatus, &row.AppointmentStartAt, &row.AppointmentBookingDay, &order, &row.PatientNumber, &canonicalNumber)
+	err := scanner.Scan(&row.ID, &row.PatientID, &row.GuardianID, &row.StartAt, &row.VisitType, &row.Priority, &row.ChiefComplaint, &row.Notes, &row.Status, &row.AppointmentID, &row.Reason, &row.Version, &row.CreatedAt, &row.UpdatedAt, &row.PatientName, &row.GuardianName, &row.AppointmentStatus, &row.AppointmentStartAt, &row.AppointmentBookingDay, &order, &row.DayOnly, &row.PatientNumber, &canonicalNumber)
 	if errors.Is(err, sql.ErrNoRows) {
 		return row, core.E("not_found", 404)
 	}
@@ -270,43 +273,45 @@ func (s *Service) bookingRequestDetail(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, row, err)
 }
 
+// A guardian asks for a clinic day, not a time: the clinic team books the
+// time when it completes the request. The day must be today or later, a
+// working day the clinic is still open on, and not closed by a holiday.
+// The returned instant is the end of that clinic day, when the request lapses.
 func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in bookingRequestInput) (time.Time, error) {
-	if !req(in.PatientID) || len(in.PatientID) > 200 || len(in.StartAt) > 100 || len(in.VisitType) > 100 || len(in.Notes) > 10000 || len(in.ChiefComplaint) > 10000 {
+	if !req(in.PatientID) || len(in.PatientID) > 200 || len(in.Day) > 10 || len(in.VisitType) > 100 || len(in.Notes) > 10000 || len(in.ChiefComplaint) > 10000 {
 		return time.Time{}, core.E("invalid_input", 400)
 	}
-	start, err := timeValue(in.StartAt)
-	if err != nil {
-		return start, err
+	location := workday.Location()
+	day, err := time.ParseInLocation("2006-01-02", in.Day, location)
+	if err != nil || day.Format("2006-01-02") != in.Day {
+		return time.Time{}, core.E("invalid_input", 400)
 	}
-	if start.Before(s.e.Now()) {
-		return start, core.E("past_appointment", 400)
+	now := s.e.Now()
+	if in.Day < now.In(location).Format("2006-01-02") {
+		return time.Time{}, core.E("past_appointment", 400)
 	}
 	config, err := schedule(ctx, tx)
 	if err != nil {
-		return start, err
+		return time.Time{}, err
 	}
 	_, duration, _, err := visitPrice(config, in.VisitType, in.Priority)
 	if err != nil {
-		return start, err
+		return time.Time{}, err
 	}
-	location, err := time.LoadLocation("Africa/Cairo")
+	open, close, allowed := window(config, day)
+	if !allowed || !close.After(now) || open.Add(time.Duration(duration)*time.Minute).After(close) {
+		return time.Time{}, core.E("clinic_closed", 409)
+	}
+	result, err := s.holidayCivilDayResult(ctx, tx, config, in.Day)
 	if err != nil {
-		return start, err
+		return time.Time{}, err
 	}
-	local := start.In(location)
-	if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
-		return start, core.E("slot_grid", 400)
-	}
-	open, close, allowed := window(config, local)
-	if !allowed || start.Before(open) || start.Add(time.Duration(duration)*time.Minute).After(close) {
-		return start, core.E("clinic_closed", 409)
-	}
-	if err = s.requireHolidayInterval(ctx, tx, holidays.GuardianRequest, start, start.Add(time.Duration(duration)*time.Minute)); err != nil {
-		return start, err
+	if result.Holiday && !result.Allowed[holidays.GuardianRequest] {
+		return time.Time{}, holidayDenial(ctx, holidays.GuardianRequest, result)
 	}
 	// No interval, quota consumption, appointment, visit or charge is created.
 	// All current capacity/price/duration/origin checks run at approval.
-	return start, nil
+	return close, nil
 }
 
 func (s *Service) bookingRequestHistory(ctx context.Context, tx *sql.Tx, id, actor string) error {
@@ -349,7 +354,7 @@ func (s *Service) createBookingRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		id := core.ID()
 		stamp := s.now()
-		_, err = tx.ExecContext(r.Context(), `INSERT INTO booking_requests(id,patient_id,guardian_id,start_at,visit_type,priority,chief_complaint,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, in.PatientID, actor.ID, core.Time(start), in.VisitType, in.Priority, in.ChiefComplaint, in.Notes, stamp, stamp)
+		_, err = tx.ExecContext(r.Context(), `INSERT INTO booking_requests(id,patient_id,guardian_id,start_at,visit_type,priority,chief_complaint,notes,created_at,updated_at,day_only) VALUES(?,?,?,?,?,?,?,?,?,?,1)`, id, in.PatientID, actor.ID, core.Time(start), in.VisitType, in.Priority, in.ChiefComplaint, in.Notes, stamp, stamp)
 		if err != nil {
 			return nil, err
 		}
@@ -392,6 +397,10 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 				outcome = "expired"
 			} else if target == "approved" {
 				start := request.StartAt
+				if request.DayOnly && in.StartAt == "" {
+					// The guardian asked for a day; staff choose the time.
+					return nil, core.E("booking_time_required", 400)
+				}
 				if in.StartAt != "" {
 					alternative, parseErr := timeValue(in.StartAt)
 					if parseErr != nil {
@@ -401,7 +410,14 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					if parseErr != nil {
 						return nil, parseErr
 					}
-					if !alternative.Equal(original) && !req(in.Reason) {
+					// For a day request any time on that day is the request;
+					// only another day is an alternative needing a reason.
+					changed := !alternative.Equal(original)
+					if request.DayOnly {
+						location := workday.Location()
+						changed = alternative.In(location).Format("2006-01-02") != original.In(location).Format("2006-01-02")
+					}
+					if changed && !req(in.Reason) {
 						return nil, core.E("reason_required", 400)
 					}
 					start = in.StartAt

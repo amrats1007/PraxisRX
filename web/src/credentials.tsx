@@ -37,12 +37,13 @@ export function CredentialReissue({
   user,
   guardian = false,
   active = true,
-  defaultOpen = false,
+  alwaysOpen = false,
 }: {
   user: Row;
   guardian?: boolean;
   active?: boolean;
-  defaultOpen?: boolean;
+  /** Show the form without its collapsible "Reissue" heading. */
+  alwaysOpen?: boolean;
 }) {
   const { t, lang } = useApp();
   const [issued, setIssued] = useState<Row | null>(null);
@@ -52,14 +53,9 @@ export function CredentialReissue({
   useEffect(() => {
     if (!active) setIssued(null);
   }, [active]);
-  return (
-    <details open={defaultOpen}>
-      <summary>
-        {lang === "ar"
-          ? "إعادة إصدار كلمة مرور مؤقتة"
-          : "Reissue Temporary Password"}
-      </summary>
-      <p className="muted">
+  const body = (
+    <>
+      <p className="callout">
         {lang === "ar"
           ? "تُنهي جلسات الحساب، ويجب تسليم كلمة المرور الجديدة لصاحب الحساب. لا يمكن استرجاع كلمة سابقة."
           : "This closes account sessions. Deliver the new credential to the account owner; previous credentials cannot be retrieved."}
@@ -115,6 +111,20 @@ export function CredentialReissue({
           />
         </div>
       )}
+    </>
+  );
+  // In the guardian portal the form is always shown, so it needs no
+  // collapsible heading; its top border still divides it from the title.
+  return alwaysOpen ? (
+    <div className="credential-reissue credential-reissue-open">{body}</div>
+  ) : (
+    <details className="credential-reissue">
+      <summary>
+        {lang === "ar"
+          ? "إعادة إصدار كلمة مرور مؤقتة"
+          : "Reissue Temporary Password"}
+      </summary>
+      {body}
     </details>
   );
 }

@@ -85,9 +85,10 @@ func TestStaffReceptionNonTemporalValidationAndGuardianSchedulingRemain(t *testi
 	for _, tc := range []struct{ portal, body, want string }{
 		{"staff", `{"patientId":"p","startAt":"invalid","visitType":"consult","priority":"normal","source":"staff"}`, "invalid_time"},
 		{"staff", `{"patientId":"p","startAt":"2020-01-01T02:03:17Z","visitType":"missing","priority":"normal","source":"staff"}`, "invalid_visit_type"},
-		{"guardian", `{"patientId":"p","startAt":"2030-01-01T02:03:17Z","visitType":"consult","priority":"normal"}`, "slot_grid"},
-		{"guardian", `{"patientId":"p","startAt":"2026-10-07T02:00:00Z","visitType":"consult","priority":"normal"}`, "clinic_closed"},
-		{"guardian", `{"patientId":"p","startAt":"2026-10-06T08:00:00Z","visitType":"consult","priority":"normal"}`, "past_appointment"},
+		// Guardians request a clinic day; staff choose the time when booking.
+		{"guardian", `{"patientId":"p","day":"2030-01-01T02:03","visitType":"consult","priority":"normal"}`, "invalid_input"},
+		{"guardian", `{"patientId":"p","day":"2026-10-07","visitType":"missing","priority":"normal"}`, "invalid_visit_type"},
+		{"guardian", `{"patientId":"p","day":"2026-10-05","visitType":"consult","priority":"normal"}`, "past_appointment"},
 	} {
 		t.Run(tc.portal+tc.want, func(t *testing.T) {
 			h := setup(t)
@@ -181,7 +182,7 @@ func TestStaffReceptionNeedsOnlyVisitCatalogWithoutTimeSettings(t *testing.T) {
 						t.Fatalf("staff registration update depends on time configuration: %d %v", code, out)
 					}
 				}
-				code, out = h.call("guardian", "POST", "booking-requests", `{"patientId":"p","startAt":"2030-01-01T10:00:00Z","visitType":"consult","priority":"normal"}`, "guardian-needs-schedule")
+				code, out = h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2030-01-01","visitType":"consult","priority":"normal"}`, "guardian-needs-schedule")
 				if code != 409 || out["error"].(map[string]any)["code"] != "invalid_schedule" {
 					t.Fatalf("guardian scheduling unexpectedly relaxed: %d %v", code, out)
 				}

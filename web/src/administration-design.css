@@ -544,7 +544,6 @@
 
 .admin-modal > .modal-heading {
   padding: var(--space-4) var(--admin-padding);
-  background: var(--bg);
 }
 
 .admin-modal > .modal-content {

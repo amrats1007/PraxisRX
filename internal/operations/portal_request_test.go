@@ -5,6 +5,8 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 	"testing"
 	"time"
+
+	"github.com/misktech/praxisrx/internal/workday"
 )
 
 // Calendar quotas constrain guardian self-service availability, while an
@@ -41,7 +43,12 @@ func portalRequestReservation(h *harness, body, key string) (int, map[string]any
 	if err := json.Unmarshal([]byte(body), &input); err != nil {
 		h.t.Fatal(err)
 	}
-	request := map[string]any{"patientId": input.PatientID, "startAt": input.StartAt, "visitType": input.VisitType, "priority": input.Priority, "notes": input.Notes}
+	start, err := time.Parse(time.RFC3339, input.StartAt)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	// The guardian asks for the day; staff book the exact time on approval.
+	request := map[string]any{"patientId": input.PatientID, "day": start.In(workday.Location()).Format("2006-01-02"), "visitType": input.VisitType, "priority": input.Priority, "notes": input.Notes}
 	if input.CapacityOverride {
 		request["capacityOverride"] = true
 	} // deliberately unsupported for guardian requests
@@ -50,7 +57,7 @@ func portalRequestReservation(h *harness, body, key string) (int, map[string]any
 		return code, out
 	}
 	pending := out["data"].(map[string]any)
-	code, out = h.call("staff", "POST", "booking-requests/"+pending["id"].(string)+"/approve", core.JSON(map[string]any{"version": pending["version"]}), key+":approval")
+	code, out = h.call("staff", "POST", "booking-requests/"+pending["id"].(string)+"/approve", core.JSON(map[string]any{"version": pending["version"], "startAt": input.StartAt}), key+":approval")
 	if code == 200 {
 		result := out["data"].(map[string]any)
 		if result["outcome"] != "approved" {

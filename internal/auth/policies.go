@@ -40,7 +40,7 @@ func guardianPolicyExempt(r *http.Request) bool {
 	case "/api/v1/guardian/profile/preferences":
 		return r.Method == "PUT"
 	case "/api/v1/guardian/children":
-		return r.Method == "GET" || r.Method == "POST"
+		return r.Method == "GET"
 	case "/api/v1/guardian/policies":
 		return r.Method == "GET"
 	case "/api/v1/guardian/policies/acknowledge":

@@ -17,7 +17,6 @@ test("guardian submits a request and sees unconfirmed wording", async ({
   await page.locator(".patient-picker select").selectOption("child");
   await expectFieldHints(page.locator("body"));
   await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
-  await page.locator(".slots button").first().click();
   await page
     .getByLabel("Chief Complaint", { exact: true })
     .fill("New parent complaint");
@@ -30,6 +29,9 @@ test("guardian submits a request and sees unconfirmed wording", async ({
     patientId: "child",
     chiefComplaint: "New parent complaint",
   });
+  // The guardian asks for a day; the clinic team sets the time.
+  expect(fixture.posts[0].body.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(fixture.posts[0].body).not.toHaveProperty("startAt");
   expect(fixture.posts[0].body).not.toHaveProperty("source");
   await expect(
     page
@@ -102,32 +104,25 @@ test("guardian patient pagination has one control and reaches additional linked 
   await expect(page.locator(".patient-picker select")).toHaveValue("second");
 });
 
-test("guardian sees a specific no-times state and selected slots expose their state", async ({
+test("guardian requests a day without choosing a time; the clinic team sets it", async ({
   page,
 }) => {
   await bookingRequestFixture(page, { guardian: true });
-  await expect(
-    page.getByText("Choose a visit type to view available times", {
-      exact: true,
-    }),
-  ).toBeVisible();
   await page.locator(".patient-picker select").selectOption("child");
-  await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
-  const slot = page.locator(".slots button").first();
-  await expect(slot).toHaveAttribute("aria-pressed", "false");
-  await slot.click();
-  await expect(slot).toHaveAttribute("aria-pressed", "true");
-  await page.route("**/api/v1/guardian/appointments/slots?**", (route) =>
-    route.fulfill({ json: { data: [] } }),
-  );
-  await page.getByLabel("Priority", { exact: true }).selectOption("urgent");
+  // No time list or "Booking Time" section; a note explains who sets it.
+  await expect(page.locator(".slots, .booking-slot-field")).toHaveCount(0);
+  await expect(page.getByText("Booking Time", { exact: true })).toHaveCount(0);
   await expect(
     page.getByText(
-      "No available times for this day and visit type. Choose another day or visit type.",
+      "The clinic team sets the appointment time when it confirms the booking.",
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Send Booking Request", exact: true }),
-  ).toBeDisabled();
+  const send = page.getByRole("button", {
+    name: "Send Booking Request",
+    exact: true,
+  });
+  await expect(send).toBeDisabled();
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
+  await expect(send).toBeEnabled();
 });
