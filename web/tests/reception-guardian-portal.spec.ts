@@ -374,6 +374,7 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }, testInfo) => {
     const ar = lang === "ar";
+    await page.setViewportSize({ width: 1440, height: 900 });
     const fixture = await portalFixture(page, {
       lang,
       path: "/staff/dashboard",
@@ -410,10 +411,19 @@ for (const lang of ["ar", "en"] as const) {
     await expect(portal.locator(".portal-account-summary")).toContainText(
       fixture.firstGuardian.name,
     );
-    await expect(section(page, "recovery")).toBeVisible();
-    await expect(section(page, "bindings")).toContainText(
+    const bindings = section(page, "bindings").locator(":scope > .card");
+    const recovery = section(page, "recovery");
+    const reason = recovery.locator("[name=reason]");
+    await expect(recovery).toContainText(
       ar ? "استعادة دخول ولي الأمر" : "Guardian Account Access Recovery",
     );
+    await expect(reason).toBeVisible();
+    const linkingBox = (await bindings.boundingBox())!;
+    const recoveryBox = (await recovery.boundingBox())!;
+    expect(Math.abs(linkingBox.y - recoveryBox.y)).toBeLessThanOrEqual(1);
+    if (ar)
+      expect(recoveryBox.x + recoveryBox.width).toBeLessThan(linkingBox.x);
+    else expect(linkingBox.x + linkingBox.width).toBeLessThan(recoveryBox.x);
     if (testInfo.project.name === "chromium")
       await page.screenshot({
         path: testInfo.outputPath(`guardian-portal-${lang}-desktop.png`),
@@ -424,6 +434,15 @@ for (const lang of ["ar", "en"] as const) {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(320);
+    const mobileLinking = (await bindings.boundingBox())!;
+    expect((await recovery.boundingBox())!.y).toBeGreaterThanOrEqual(
+      mobileLinking.y + mobileLinking.height,
+    );
+    if (testInfo.project.name === "chromium")
+      await page.screenshot({
+        path: testInfo.outputPath(`guardian-portal-${lang}-320.png`),
+        fullPage: true,
+      });
     for (const id of ["bindings", "requests", "bookings"]) {
       await page.locator(`#reception-guardian-tab-${id}`).click();
       const bounds = await section(page, id).boundingBox();
@@ -434,11 +453,6 @@ for (const lang of ["ar", "en"] as const) {
         await expect(section(page, "recovery")).toBeVisible();
       }
     }
-    if (testInfo.project.name === "chromium")
-      await page.screenshot({
-        path: testInfo.outputPath(`guardian-portal-${lang}-320.png`),
-        fullPage: true,
-      });
     expect(
       fixture.requests.filter((request) => request.method !== "GET"),
     ).toEqual([]);
@@ -676,6 +690,47 @@ test("child registration review keeps the request's guardian and relationship in
   expectNoAccountAdministrationReads(fixture.requests);
 });
 
+test("Arabic guardian account creation keeps its layout readable in both themes", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await portalFixture(page, { lang: "ar" });
+  const trigger = page.getByRole("button", { name: "إنشاء حساب", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", {
+    name: "إنشاء حساب ولي أمر في العيادة",
+  });
+  const name = dialog.locator('[name="name"]');
+  const phone = dialog.locator('[name="phone"]');
+  await expect(name).toBeFocused();
+  const nameBox = (await name.boundingBox())!;
+  const phoneBox = (await phone.boundingBox())!;
+  expect(nameBox.x).toBeGreaterThan(phoneBox.x + phoneBox.width);
+  expect(Math.abs(nameBox.y - phoneBox.y)).toBeLessThanOrEqual(1);
+  if (testInfo.project.name === "chromium")
+    await dialog.screenshot({
+      path: testInfo.outputPath("guardian-create-ar.png"),
+    });
+
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  expect((await phone.boundingBox())!.y).toBeGreaterThan(
+    (await name.boundingBox())!.y,
+  );
+  await expect(dialog.locator('button[type="submit"]')).toBeInViewport({
+    ratio: 1,
+  });
+  if (testInfo.project.name === "chromium")
+    await dialog.screenshot({
+      path: testInfo.outputPath("guardian-create-ar-dark-mobile.png"),
+    });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("guardian account creation opens a dialog, sends its application scope and displays the synthetic one-time credential", async ({
   page,
 }) => {
@@ -688,6 +743,38 @@ test("guardian account creation opens a dialog, sends its application scope and 
   await expect(create).toContainText(
     "Creating an account does not automatically link a child.",
   );
+  const name = create.locator('input[name="name"]');
+  const phone = create.locator('input[name="phone"]');
+  const username = create.locator('input[name="username"]');
+  const submit = create.locator('button[type="submit"]');
+  await expect(name).toBeFocused();
+  const nameBox = (await name.boundingBox())!;
+  const phoneBox = (await phone.boundingBox())!;
+  expect(Math.abs(nameBox.y - phoneBox.y)).toBeLessThanOrEqual(1);
+  expect((await username.boundingBox())!.width).toBeGreaterThan(
+    nameBox.width + phoneBox.width,
+  );
+  await page.setViewportSize({ width: 320, height: 430 });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const content = create.locator(".modal-content");
+  const body = (await content.boundingBox())!;
+  expect((await submit.boundingBox())!.y).toBeGreaterThanOrEqual(
+    body.y + body.height - 1,
+  );
+  expect((await phone.boundingBox())!.y).toBeGreaterThan(
+    (await name.boundingBox())!.y,
+  );
+  expect(
+    await content.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await create.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(create).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Create Account", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Create Account", exact: true })
+    .click();
   await create.locator('input[name="name"]').fill("New Synthetic Guardian");
   await create.locator('input[name="phone"]').fill("01000000002");
   await create.locator('input[name="identity"]').fill("SYNTHETIC-NEW-IDENTITY");
@@ -695,8 +782,10 @@ test("guardian account creation opens a dialog, sends its application scope and 
     .locator('input[name="address"]')
     .fill("Synthetic clinic test address");
   await create.locator('input[name="username"]').fill("synthetic.new");
-  await create.locator('button[type="submit"]').click();
-  await expect(create).toContainText("SyntheticTemporaryOnly!42");
+  await submit.click();
+  const credentials = create.locator(".portal-guardian-created-credentials");
+  await expect(credentials).toContainText("SyntheticTemporaryOnly!42");
+  await expect(credentials).toBeFocused();
   const saved = fixture.requests.find(
     (request) =>
       request.path === "/staff/guardian-accounts" && request.method === "POST",
@@ -757,7 +846,6 @@ test("a delayed credential response cannot reappear after leaving and reopening 
     })
     .click();
   const recovery = section(page, "recovery");
-  await recovery.locator("summary").click();
   await recovery
     .locator("[name=reason]")
     .fill("Synthetic in-person verification");
@@ -782,12 +870,15 @@ test("guardian account recovery targets the selected guardian with an auditable 
     })
     .click();
   const recovery = section(page, "recovery");
-  await recovery
-    .getByText("Reissue Temporary Password", { exact: true })
-    .click();
-  await recovery
-    .locator('input[name="reason"]')
-    .fill("Synthetic guardian verified at reception");
+  const disclosure = recovery.getByText("Reissue Temporary Password", {
+    exact: true,
+  });
+  const reason = recovery.locator('input[name="reason"]');
+  await expect(reason).toBeVisible();
+  await disclosure.click();
+  await expect(reason).toBeHidden();
+  await disclosure.click();
+  await reason.fill("Synthetic guardian verified at reception");
   await recovery.getByRole("checkbox").check();
   await recovery.locator('button[type="submit"]').click();
   await expect(recovery).toContainText("SyntheticRecoveryOnly!42");
@@ -885,7 +976,6 @@ test("selected account survives search and tabs; verification evidence never mov
     .locator("[name=relationship]")
     .fill("Relationship for first guardian only");
   const recovery = section(page, "recovery");
-  await recovery.locator("summary").click();
   await recovery
     .locator("[name=reason]")
     .fill("Recovery for first guardian only");
@@ -905,7 +995,7 @@ test("selected account survives search and tabs; verification evidence never mov
     .click();
   await expect(binding.locator("[name=relationship]")).toHaveValue("");
   await expect(section(page, "recovery")).toBeVisible();
-  await recovery.locator("summary").click();
+  await expect(recovery.locator("[name=reason]")).toBeVisible();
   await expect(recovery.locator("[name=reason]")).toHaveValue("");
   await expect(recovery.getByRole("checkbox")).not.toBeChecked();
   await expect(portal.locator(".portal-account-summary")).toContainText(

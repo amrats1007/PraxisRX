@@ -167,6 +167,68 @@ async function open(page: Page) {
     .click();
 }
 
+test("comparison columns fit their contents and scroll inside the table on phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await fixture(page, {
+    visits: [
+      {
+        id: "v1",
+        arrivedAt: "2026-10-25T09:45:00Z",
+        observations: {
+          weight: { value: 12, unit: "kg" },
+          custom: { value: "A saved measurement with a longer description" },
+        },
+      },
+    ],
+  });
+  await page.addStyleTag({
+    path: resolve(process.cwd(), "src/measurement-comparison.css"),
+  });
+  await open(page);
+  const content = page.locator(".measurement-comparison-content");
+  await expect(content).toHaveAttribute("aria-busy", "false");
+  const grid = content.locator(".measurement-comparison-grid");
+  const weight = grid.getByRole("columnheader", {
+    name: "Weight",
+    exact: true,
+  });
+  const custom = grid.getByRole("columnheader", {
+    name: "Custom",
+    exact: true,
+  });
+  const table = grid.getByRole("table");
+  expect((await weight.boundingBox())!.width).toBeLessThan(
+    (await custom.boundingBox())!.width,
+  );
+  expect((await grid.boundingBox())!.width).toBeLessThan(
+    (await content.boundingBox())!.width,
+  );
+  const unusedWeightSpace = await weight.evaluate((cell) => {
+    const text = document.createRange();
+    text.selectNodeContents(cell);
+    const { paddingLeft, paddingRight } = getComputedStyle(cell);
+    return (
+      cell.clientWidth -
+      text.getBoundingClientRect().width -
+      parseFloat(paddingLeft) -
+      parseFloat(paddingRight)
+    );
+  });
+  expect(unusedWeightSpace).toBeLessThan(1);
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(table).toBeVisible();
+  expect(await grid.evaluate((el) => el.scrollWidth)).toBeGreaterThan(
+    await grid.evaluate((el) => el.clientWidth),
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
 for (const delayed of ["history", "definitions"] as const)
   test(`comparison waits for ${delayed} before showing its first table`, async ({
     page,

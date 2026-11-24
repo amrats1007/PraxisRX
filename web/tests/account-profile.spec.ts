@@ -175,10 +175,21 @@ async function account(
   });
   await page.goto(portal === "staff" ? "/staff/dashboard" : "/guardian/home");
   if (!forced) {
-    await expect(page.locator(".account-button")).toBeVisible({
-      timeout: 15000,
-    });
-    await page.locator(".account-button").click();
+    const accountButton = page.locator(".account-button:visible");
+    const moreName = lang === "ar" ? "المزيد" : "More";
+    const moreButton = page
+      .locator(".touch-nav")
+      .getByRole("button", { name: moreName, exact: true });
+    await expect(accountButton.or(moreButton)).toBeVisible({ timeout: 15000 });
+    if (await moreButton.isVisible()) {
+      await moreButton.click();
+      await page
+        .getByRole("dialog", { name: moreName })
+        .locator(".touch-sheet-account")
+        .click();
+    } else {
+      await accountButton.click();
+    }
   }
   return {
     profile,
@@ -769,6 +780,15 @@ for (const portal of ["staff", "guardian"] as const)
         const security = await geometry();
         await page.locator("#account-tab-personal").click();
         const returned = await geometry();
+        for (const [state, cards] of Object.entries({
+          personal,
+          security,
+          returned,
+        })) {
+          expect
+            .soft(cards[".account-identity"].height, `${state} card heights`)
+            .toBeCloseTo(cards[".account-profile-content"].height, 1);
+        }
         for (const selector of Object.keys(personal)) {
           expect
             .soft(security[selector].height, `${selector} height`)

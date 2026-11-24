@@ -5541,22 +5541,38 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       })
       .click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog", {
+      name: ar ? "إضافة تشخيص جديد" : "Add New Diagnosis",
+    });
     const typed = ar ? "التهاب البلعوم" : "Pharyngitis";
-    await dialog
-      .getByLabel(ar ? "اسم التشخيص" : "Diagnosis Name", { exact: true })
-      .fill(typed);
+    const name = dialog.getByLabel(ar ? "اسم التشخيص" : "Diagnosis Name", {
+      exact: true,
+    });
+    const add = dialog.getByRole("button", {
+      name: ar ? "إضافة واختيار" : "Add and Select",
+      exact: true,
+    });
+    await expect(name).toBeFocused();
+    await expect(add).toBeDisabled();
+    await expect(dialog.locator(".modal-title-icon")).toBeVisible();
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 360 });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    const content = dialog.locator(".modal-content");
+    const body = (await content.boundingBox())!;
+    const action = (await add.boundingBox())!;
+    expect(action.y).toBeGreaterThanOrEqual(body.y + body.height - 1);
+    expect(
+      await content.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await page.setViewportSize(viewport);
+    await name.fill(typed);
     await dialog
       .getByLabel(ar ? "يندرج تحت التشخيص" : "Parent Diagnosis", {
         exact: true,
       })
       .selectOption("uri");
-    await dialog
-      .getByRole("button", {
-        name: ar ? "إضافة واختيار" : "Add and Select",
-        exact: true,
-      })
-      .click();
+    await add.click();
     await expect(dialog).toHaveCount(0);
     expect(
       f.writes.find(
@@ -14328,6 +14344,60 @@ for (const width of [390, 768, 1440])
       path: test.info().outputPath(`clinical-overview-${width}.png`),
       fullPage: true,
     });
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} room panel fits a single patient card and expands for multiple patients`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const f = await fixture(page, { lang, roomDetails: true });
+    const room = page.locator(".clinical-room-list");
+    const cards = room.locator(".clinical-room-item");
+    const summary = page.locator(".clinical-patient-summary");
+    await expect(cards).toHaveCount(3);
+    await room.locator('[data-visit-id="v1"]').click();
+    await expect(summary).toContainText("سعال وحرارة منذ يومين");
+
+    const checkSharedHeight = () =>
+      expect
+        .poll(async () =>
+          Math.abs(
+            (await room.boundingBox())!.height -
+              (await summary.boundingBox())!.height,
+          ),
+        )
+        .toBeLessThanOrEqual(1);
+    await checkSharedHeight();
+
+    f.visits[1].status = "completed";
+    f.visits[2].status = "completed";
+    await f.arrival();
+    await expect(cards).toHaveCount(1);
+    const checkCardHeight = () =>
+      expect
+        .poll(() =>
+          room.evaluate((panel) => {
+            const card = panel.querySelector(".clinical-room-item")!;
+            const style = getComputedStyle(panel);
+            return (
+              panel.getBoundingClientRect().bottom -
+              card.getBoundingClientRect().bottom -
+              parseFloat(style.paddingBottom) -
+              parseFloat(style.borderBottomWidth)
+            );
+          }),
+        )
+        .toBeCloseTo(0, 0);
+    await checkCardHeight();
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await checkCardHeight();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
+    f.visits[1].status = "in_room";
+    await f.arrival();
+    await expect(cards).toHaveCount(2);
+    await checkSharedHeight();
   });
 
 for (const lang of ["ar", "en"] as const)

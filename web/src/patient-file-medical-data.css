@@ -1,41 +1,171 @@
 .file-medical-data {
+  --medical-border: color-mix(in srgb, var(--border) 70%, transparent);
+  --medical-surface: color-mix(in srgb, var(--bg) 52%, var(--surface));
   display: grid;
-  gap: 16px;
+  gap: 18px;
   min-width: 0;
   align-content: start;
+  container: file-medical-data / inline-size;
 }
-.file-medical-data-summary {
+.file-medical-data-clinical {
   display: grid;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-.file-medical-data-summary .clinical-history-summary-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  min-width: 0;
-}
-.file-medical-data-summary .file-medical-data-single-row {
   grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
 }
-.file-medical-data-summary .clinical-history-summary-row > section {
+.patient-file .file-medical-data .file-section {
+  padding: clamp(12px, 3cqi, 20px);
+  border-color: var(--medical-border);
+  border-radius: 16px;
+}
+.patient-file .file-medical-data .file-section > .card-title {
+  margin-block-end: 14px;
+  padding-block-end: 0;
+}
+.patient-file .file-medical-data .card-title h2 > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--teal-soft);
+}
+.patient-file .file-medical-data .clinical-patient-summary.file-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+}
+.patient-file .file-medical-data .clinical-patient-summary > .card-title {
+  margin-block-end: 4px;
+}
+.file-medical-data .clinical-history-summary-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.file-medical-data .clinical-history-summary-row > section,
+.file-medical-data .clinical-complaint {
+  --medical-card-accent: var(--teal);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   align-self: stretch;
+  gap: 6px;
+  min-block-size: 82px;
+  padding: 10px 12px;
+  border: 1px solid var(--medical-border);
+  border-radius: 12px;
+  background: var(--medical-surface);
 }
-.file-medical-data-comparison .measurement-comparison-content {
+.file-medical-data .clinical-allergies[data-recorded="true"] {
+  --medical-card-accent: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--border));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}
+.file-medical-data
+  .clinical-history-summary-row
+  > .file-medical-data-vaccine-next {
+  background: color-mix(in srgb, var(--teal-soft) 50%, var(--surface));
+}
+.file-medical-data .clinical-patient-summary section > strong {
+  gap: 8px;
+  color: var(--text);
+  white-space: normal;
+}
+.file-medical-data .clinical-patient-summary section > strong > svg {
+  flex: none;
+  color: var(--medical-card-accent);
+}
+.file-medical-data .clinical-summary-value {
+  text-align: start;
+}
+.file-medical-data .clinical-patient-summary .clinical-summary-preview {
+  text-align: match-parent;
+}
+.file-medical-data
+  .clinical-patient-summary
+  .clinical-summary-preview[data-empty-state] {
+  display: block;
+  color: var(--muted);
+  white-space: normal;
+}
+.file-medical-data .clinical-history-summary-content {
+  display: grid;
+  gap: 0;
+}
+.file-medical-data
+  .clinical-history-summary-content:has(> .state)
+  > .clinical-summary-value {
+  display: none;
+}
+.file-medical-data .clinical-history-summary-content > .state,
+.file-medical-data .clinical-patient-summary .state.error {
+  flex-wrap: wrap;
+}
+.file-medical-data .clinical-history-summary-content .state-error-copy > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.file-medical-data .clinical-summary-view,
+.file-medical-data .file-medical-data-tests-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--teal);
+  border-color: color-mix(in srgb, var(--teal) 34%, var(--border));
+  background: var(--surface);
+  font-weight: 700;
+}
+.file-medical-data .clinical-summary-view {
+  min-height: 32px;
+  padding: 2px 9px;
+  font-size: var(--font-size-small);
+}
+.file-medical-data .file-medical-data-tests-link {
+  min-height: 40px;
+  white-space: normal;
+}
+.file-medical-data .file-medical-data-tests-link > svg {
+  flex: none;
+}
+.file-medical-data .clinical-summary-view:hover,
+.file-medical-data .file-medical-data-tests-link:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.file-medical-data-vaccine-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.file-medical-data-vaccine-date .file-medical-data-date {
+  color: var(--text);
+  font-weight: 600;
+}
+.file-medical-data .measurement-comparison-grid {
+  border-radius: 10px;
+}
+.file-medical-data .measurement-comparison-grid thead th {
+  color: var(--navy);
+  background: var(--medical-surface);
+}
+.file-medical-data .measurement-comparison-chart {
   min-width: 0;
+  padding: clamp(8px, 2cqi, 14px);
 }
 .file-medical-data-list,
 .file-medical-data-results {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.file-medical-data-list {
+  gap: 8px;
 }
 .file-medical-data-list > li {
   display: grid;
@@ -49,24 +179,33 @@
 .file-medical-data-date {
   color: var(--muted);
   font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.file-medical-data-results {
+  border: 1px solid var(--medical-border);
+  border-radius: 12px;
+  background: var(--medical-surface);
 }
 .file-medical-data-results > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    "name kind date"
-    "text text text";
+    "name name"
+    "kind date"
+    "text text";
   align-items: center;
-  gap: 4px 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  gap: 8px 10px;
+  padding: 12px 14px;
   min-width: 0;
+}
+.file-medical-data-results > li + li {
+  border-block-start: 1px solid var(--medical-border);
 }
 .file-medical-data-result-name {
   grid-area: name;
-  font-weight: 600;
+  color: var(--navy);
+  font-weight: 700;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -76,24 +215,51 @@
 }
 .file-medical-data-results .file-medical-data-date {
   grid-area: date;
+  justify-self: end;
 }
 .file-medical-data-result-text {
   grid-area: text;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-@media (max-width: 760px) {
-  .file-medical-data-summary .clinical-history-summary-row {
-    grid-template-columns: minmax(0, 1fr);
+@container file-medical-data (min-width: 540px) {
+  .file-medical-data .clinical-history-summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .file-medical-data-results > li {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "name name"
-      "kind date"
-      "text text";
+      "name kind date"
+      "text text text";
+  }
+}
+@container file-medical-data (min-width: 900px) {
+  .file-medical-data-clinical {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+  .patient-file .file-medical-data .file-medical-data-vaccines.file-section {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .file-medical-data
+    .file-medical-data-vaccines
+    > .clinical-history-summary-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+  }
+}
+@container file-medical-data (max-width: 539px) {
+  .file-medical-data .clinical-summary-view,
+  .file-medical-data .file-medical-data-tests-link {
+    min-height: 44px;
+  }
+  .file-medical-data .file-medical-data-tests-link {
+    width: 100%;
+  }
+  .file-medical-data .measurement-comparison-grid th:first-child {
+    min-width: 104px;
+    max-width: 145px;
   }
 }

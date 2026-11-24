@@ -37,10 +37,12 @@ export function CredentialReissue({
   user,
   guardian = false,
   active = true,
+  defaultOpen = false,
 }: {
   user: Row;
   guardian?: boolean;
   active?: boolean;
+  defaultOpen?: boolean;
 }) {
   const { t, lang } = useApp();
   const [issued, setIssued] = useState<Row | null>(null);
@@ -51,7 +53,7 @@ export function CredentialReissue({
     if (!active) setIssued(null);
   }, [active]);
   return (
-    <details>
+    <details open={defaultOpen}>
       <summary>
         {lang === "ar"
           ? "إعادة إصدار كلمة مرور مؤقتة"

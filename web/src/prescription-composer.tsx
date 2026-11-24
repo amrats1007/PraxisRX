@@ -596,8 +596,26 @@ function PrescriptionEditor({
         className="prescription-preview-panel"
         data-ready={ready === previewKey}
       >
-        <State resource={templates}>{null}</State>
-        {mayPrint ? (
+        <State resource={templates}>
+          {mayPrint && published.length === 0 && (
+            <div className="prescription-preview-empty" data-empty-state="true">
+              <Printer size={20} aria-hidden="true" />
+              <div>
+                <strong>
+                  {ar
+                    ? "لا يوجد قالب طباعة معتمد"
+                    : "No published print template"}
+                </strong>
+                <p>
+                  {ar
+                    ? "تتوفر المعاينة والطباعة بعد اعتماد قالب من «قوالب الطباعة» في مساحة الإدارة."
+                    : "To preview or print a prescription, publish a template in Print Templates in Administration."}
+                </p>
+              </div>
+            </div>
+          )}
+        </State>
+        {mayPrint && published.length > 0 && (
           <>
             <div className="field">
               <select
@@ -679,7 +697,8 @@ function PrescriptionEditor({
               />
             )}
           </>
-        ) : (
+        )}
+        {!mayPrint && (
           <p className="muted">
             {ar
               ? "معاينة الطباعة متاحة لمن لديه صلاحية طباعة السجلات."

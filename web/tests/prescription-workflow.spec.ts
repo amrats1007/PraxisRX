@@ -344,7 +344,7 @@ async function fixture(page: Page, config: any = {}) {
           json: { data: rows.slice(offset, offset + limit) },
         });
       } else if (path.endsWith("/print-templates") && req.method() === "GET")
-        data = templateRows;
+        data = config.templates ?? templateRows;
       else if (path.endsWith("/preview")) {
         const body = req.postDataJSON();
         previews.push(body);
@@ -1023,6 +1023,41 @@ for (const lang of ["ar", "en"] as const) {
     expect(f.writes).toEqual([]);
   });
 }
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} prescription can be saved when no published print template is available`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await fixture(page, {
+      lang,
+      templates: ar
+        ? []
+        : [{ id: "draft", status: "draft", body: { preprinted: true } }],
+    });
+    const preview = page.locator(".prescription-preview-panel");
+    await expect(preview).toContainText(
+      ar ? "لا يوجد قالب طباعة معتمد" : "No published print template",
+    );
+    await expect(preview.getByRole("combobox")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: ar ? "طباعة" : "Print", exact: true }),
+    ).toBeDisabled();
+    await page
+      .getByRole("button", {
+        name: ar ? "دواء اختبار أ" : "Test medicine A",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "جرعة أ" : "Dose A", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect.poll(() => f.records.length).toBe(1);
+    expect(f.previews).toHaveLength(0);
+  });
 
 for (const lang of ["ar", "en"]) {
   test(`${lang} prescription selects configured doses, preserves visit drafts and prints saved output without signing`, async ({

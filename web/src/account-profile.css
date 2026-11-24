@@ -21,7 +21,7 @@
   display: grid;
   grid-template-columns: minmax(260px, 0.42fr) minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 .account-identity,
 .account-profile-content {
@@ -352,6 +352,7 @@
 @media (max-width: 900px) {
   .account-profile-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
   }
   .account-identity-avatar {
     width: 88px;

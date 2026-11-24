@@ -293,7 +293,7 @@ html:is([data-device="phone"], [data-device="tablet"])
     body:has(.touch-nav)
     .clinical-workspace
     > .clinical-patient-panels
-    > .clinical-room-list {
+    > .clinical-room-list:not([data-single-patient="true"]) {
     height: auto;
     max-height: 320px;
   }

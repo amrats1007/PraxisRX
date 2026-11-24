@@ -28,6 +28,15 @@
 .reception-guardian-portal-panel[hidden] {
   display: none;
 }
+.reception-guardian-portal-panel[data-portal-section="bindings"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+}
+.reception-guardian-portal-panel[data-portal-section="bindings"]
+  .form-grid
+  > fieldset {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
 .reception-guardian-portal :is(section, .card, form, .field, .patient-picker) {
   min-width: 0;
 }
@@ -300,6 +309,100 @@
 }
 .portal-activation-confirm > p {
   margin: 0;
+}
+
+.app-modal.portal-guardian-create-dialog {
+  --guardian-dialog-padding: clamp(16px, 4vw, 24px);
+  --guardian-dialog-icon-size: 44px;
+  width: min(640px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  border-radius: 20px;
+}
+.portal-guardian-create-dialog
+  > :is(.modal-heading, .modal-content, .portal-guardian-create-actions) {
+  padding-inline: var(--guardian-dialog-padding);
+}
+.portal-guardian-create-dialog > .modal-heading {
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-color: color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--surface) 60%, var(--teal-soft));
+}
+.portal-guardian-create-dialog .modal-title-meta {
+  position: relative;
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--guardian-dialog-icon-size) + var(--space-3));
+}
+.portal-guardian-create-dialog .modal-heading h2 {
+  line-height: var(--line-heading);
+}
+.portal-guardian-create-dialog .modal-title-icon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--guardian-dialog-icon-size);
+  block-size: var(--guardian-dialog-icon-size);
+  border-radius: var(--radius-card);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.portal-guardian-create-dialog .modal-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.portal-guardian-create-dialog > .modal-content {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.portal-guardian-create-dialog .form-grid {
+  margin: 0;
+}
+.portal-guardian-create-dialog .field:has(> [name="username"]) {
+  grid-column: 1 / -1;
+}
+.portal-guardian-create-actions {
+  flex-shrink: 0;
+  padding-block: var(--space-3);
+  border-block-start: 1px solid
+    color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
+}
+.portal-guardian-create-actions > .form-actions {
+  justify-content: flex-end;
+  padding: 0;
+}
+.portal-guardian-create-dialog .portal-guardian-created-credentials {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.portal-guardian-create-dialog .portal-guardian-created-credentials > :is(h3, p) {
+  margin: 0;
+}
+.portal-guardian-link-created {
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .app-modal.portal-guardian-create-dialog {
+    --guardian-dialog-icon-size: 36px;
+  }
+  .portal-guardian-create-dialog .form-grid > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-guardian-create-actions > .form-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .portal-guardian-create-actions button.system-action {
+    min-inline-size: 0;
+    padding-inline: var(--space-2);
+  }
 }
 @media (max-width: 480px) {
   /* On phones the state badge may drop under the phone and ID badges. */

@@ -114,3 +114,88 @@
   min-height: var(--control-height);
   white-space: nowrap;
 }
+
+.app-modal.add-diagnosis-dialog {
+  --diagnosis-dialog-padding: clamp(16px, 4vw, 24px);
+  inline-size: min(540px, calc(100% - 24px));
+  max-block-size: calc(100dvh - 24px);
+  border-radius: 20px;
+}
+
+.add-diagnosis-dialog
+  > :is(.modal-heading, .modal-content, .add-diagnosis-actions) {
+  padding-inline: var(--diagnosis-dialog-padding);
+}
+
+.add-diagnosis-dialog > .modal-heading {
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-color: color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--surface) 60%, var(--teal-soft));
+}
+
+.add-diagnosis-dialog .modal-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  line-height: var(--line-heading);
+}
+
+.add-diagnosis-dialog .modal-title-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: var(--radius-card);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.add-diagnosis-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.add-diagnosis-form > .field {
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.add-diagnosis-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface) 35%, var(--bg));
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.add-diagnosis-note > svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--teal);
+}
+
+.add-diagnosis-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid
+    color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
+}
+
+@media (max-width: 420px) {
+  .add-diagnosis-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+}

@@ -120,10 +120,12 @@ export function GuardianCredentialRecovery({
   guardians,
   guardian,
   active = true,
+  defaultOpen = false,
 }: {
   guardians: Row[];
   guardian?: Row;
   active?: boolean;
+  defaultOpen?: boolean;
 }) {
   const { lang, actor } = useApp();
   const [id, setId] = useState("");
@@ -154,6 +156,7 @@ export function GuardianCredentialRecovery({
           user={selected}
           guardian
           active={active}
+          defaultOpen={defaultOpen}
         />
       )}
     </Card>
@@ -359,22 +362,31 @@ export function VerifyBinding({
 }
 export function ProvisionGuardian({
   active = true,
+  actionsTarget,
+  onCancel,
   onLink,
   variant = "card",
 }: {
   active?: boolean;
+  actionsTarget?: HTMLElement | null;
+  onCancel?: () => void;
   onLink?: (guardian: Row) => void;
   variant?: "card" | "modal";
 } = {}) {
   const { t, lang, actor } = useApp();
   const [credentials, setCredentials] = useState<Row | null>(null);
   const [createdGuardian, setCreatedGuardian] = useState<Row | null>(null);
+  const credentialPanel = useRef<HTMLDivElement>(null);
   const visibility = useRef({ active, epoch: 0 });
   if (visibility.current.active !== active)
     visibility.current = { active, epoch: visibility.current.epoch + 1 };
   useEffect(() => {
     if (!active) setCredentials(null);
   }, [active]);
+  useEffect(() => {
+    if (variant === "modal" && active && credentials)
+      credentialPanel.current?.focus();
+  }, [active, credentials, variant]);
   if (!actor?.permissions.some((p) => p === "*" || p === "guardians.create"))
     return null;
   const content = (
@@ -387,6 +399,10 @@ export function ProvisionGuardian({
         </p>
       )}
       <CommandForm
+        actionsTarget={actionsTarget}
+        onCancel={onCancel}
+        showCancel={!!onCancel}
+        submitAction={variant === "modal" ? "register" : "save"}
         submitLabel={
           lang === "ar" ? "إنشاء حساب ولي أمر" : "Create Guardian Account"
         }
@@ -420,21 +436,19 @@ export function ProvisionGuardian({
           }
         />
       </CommandForm>
-      {createdGuardian && onLink && (
-        <button
-          type="button"
-          onClick={() => {
-            setCredentials(null);
-            onLink(createdGuardian);
-          }}
-        >
-          {lang === "ar"
-            ? "ربط طفل بهذا الحساب"
-            : "Link a Child to This Account"}
-        </button>
-      )}
       {credentials && active && (
-        <div className="callout">
+        <div
+          className="callout portal-guardian-created-credentials"
+          ref={credentialPanel}
+          tabIndex={variant === "modal" ? -1 : undefined}
+        >
+          {variant === "modal" && (
+            <h3>
+              {lang === "ar"
+                ? "بيانات الدخول المؤقتة"
+                : "Temporary Sign-in Details"}
+            </h3>
+          )}
           <p>
             {lang === "ar"
               ? "تُعرض بيانات الدخول المؤقتة مرة واحدة، وتستلزم تغيير كلمة المرور عند أول دخول."
@@ -485,6 +499,20 @@ export function ProvisionGuardian({
             </button>
           </div>
         </div>
+      )}
+      {createdGuardian && onLink && (
+        <button
+          type="button"
+          className="portal-guardian-link-created"
+          onClick={() => {
+            setCredentials(null);
+            onLink(createdGuardian);
+          }}
+        >
+          {lang === "ar"
+            ? "ربط طفل بهذا الحساب"
+            : "Link a Child to This Account"}
+        </button>
       )}
     </>
   );

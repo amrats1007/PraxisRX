@@ -2418,6 +2418,13 @@ for (const lang of ["ar", "en"] as const)
         await expect(visits).toHaveAttribute("aria-selected", "true");
         await expect(heading).toHaveCount(0);
         await expect(filters).toBeVisible();
+        const rightGap = await filters.evaluate((group) =>
+          Math.abs(
+            group.parentElement!.getBoundingClientRect().right -
+              group.getBoundingClientRect().right,
+          ),
+        );
+        expect(rightGap).toBeLessThanOrEqual(1);
         await expect(
           page.locator(".file-timeline-entry").first(),
         ).toBeVisible();
@@ -3447,6 +3454,20 @@ for (const lang of ["ar", "en"] as const)
         "Vaccination documented outside the clinic",
       );
       await expect(dialog.locator("form,input,textarea,select")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      const overviewTab = ar ? "البيانات الطبية" : "Medical Data";
+      await page.getByRole("tab", { name: overviewTab, exact: true }).click();
+      const overview = page.getByRole("tabpanel", { name: overviewTab });
+      await expect(
+        overview.getByRole("region", {
+          name: ar ? "آخر تطعيم" : "Latest Vaccination",
+        }),
+      ).toContainText(ar ? birthDose.nameAr : birthDose.nameEn);
+      const next = overview.getByRole("region", {
+        name: ar ? "التطعيم القادم" : "Next Vaccination",
+      });
+      await expect(next).toContainText(ar ? "تطعيم قادم" : "Future vaccine");
+      await expect(next).toContainText(ar ? "2032/05/12" : "12/05/2032");
       expect(f.posts).toEqual([]);
     });
 
@@ -3687,6 +3708,106 @@ for (const lang of ["ar", "en"] as const)
       panel.locator("form,input,textarea,select,[contenteditable=true]"),
     ).toHaveCount(0);
     expect(f.posts).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} medical data keeps results readable on narrow screens`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 320, height: 900 });
+    const f = await fixture(page, { lang, nativeTimers: true });
+    const resultText = ar
+      ? "أُعيدت مراجعة عينة المختبر ومقارنتها بنتيجة الزيارة السابقة. تم تسجيل جميع ملاحظات المختبر في ملف المريض."
+      : "The laboratory sample was reviewed and compared with the result from the previous visit. All laboratory observations were recorded in the patient file.";
+    f.resources["/staff/test-orders"] = [
+      {
+        id: "complete-blood-count",
+        patientId: f.patient.id,
+        visitId: f.visit.id,
+        name: "Complete blood count",
+        status: "resulted",
+        visitDate: f.visit.arrivedAt,
+        result: { text: resultText },
+      },
+    ];
+    f.resources["/staff/visits"] = [
+      {
+        ...f.visit,
+        id: "older-complaint",
+        slotAt: "2029-12-01T08:00:00Z",
+        arrivedAt: "2029-12-01T08:00:00Z",
+        chiefComplaint: "Earlier complaint",
+        observations: { weight: { value: 20, unit: "kg" } },
+      },
+      {
+        ...f.visit,
+        observations: {
+          weight: { value: 21, unit: "kg" },
+          height: { value: 119, unit: "cm" },
+        },
+      },
+    ];
+
+    await select(page, lang);
+    const tab = ar ? "البيانات الطبية" : "Medical Data";
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    const panel = page.getByRole("tabpanel", { name: tab });
+    const result = panel.getByText(resultText, { exact: true });
+    await expect(result).toBeVisible();
+    expect(
+      await result.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await expect(panel.getByRole("table")).toContainText("119");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    const summary = panel.getByRole("heading", {
+      name: ar ? "الملخص السريري" : "Clinical Summary",
+    });
+    const vaccines = panel.getByRole("heading", {
+      name: ar ? "التطعيمات" : "Vaccinations",
+    });
+    await expect(summary).toBeVisible();
+    await expect(vaccines).toBeVisible();
+    expect((await vaccines.boundingBox())!.y).toBeGreaterThan(
+      (await summary.boundingBox())!.y,
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await vaccines.boundingBox())!.y - (await summary.boundingBox())!.y,
+        ),
+      )
+      .toBeLessThanOrEqual(2);
+    const complaints = panel.getByRole("region", {
+      name: ar ? "شكاوى المريض" : "Patient Complaints",
+    });
+    await expect(
+      complaints.getByText(f.visit.chiefComplaint, { exact: true }),
+    ).toBeVisible();
+    await complaints.getByRole("button").click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByText("Earlier complaint", { exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await panel
+      .getByRole("button", {
+        name: ar ? "عرض كل الفحوصات" : "View All Tests",
+      })
+      .click();
+    await expect(
+      page.getByRole("tab", {
+        name: ar ? "الفحوصات" : "Tests",
+        selected: true,
+      }),
+    ).toBeVisible();
   });
 
 test("medical data retains older measurement visits and independent test result pages", async ({
@@ -3951,6 +4072,7 @@ test("results-only file readers see only the authorized medical subsection", asy
     createdAt: f.visit.createdAt,
     version: 1,
   };
+  f.resources["/staff/test-orders"] = [];
   f.resources["/staff/external-results"] = [result];
   f.resources["/staff/external-results/standalone-lab"] = result;
   await select(page);
@@ -3959,7 +4081,11 @@ test("results-only file readers see only the authorized medical subsection", asy
     "Medical Data",
     "Medical Records",
   ]);
-  await page.getByRole("tab", { name: "Medical Records", exact: true }).click();
+  await page.getByRole("tab", { name: "Medical Data", exact: true }).click();
+  const overview = page.getByRole("tabpanel", { name: "Medical Data" });
+  await expect(overview.getByRole("heading")).toHaveText(["Test Results"]);
+  await expect(overview.getByText("Recorded laboratory result")).toBeVisible();
+  await overview.getByRole("button", { name: "View All Tests" }).click();
   await expect(
     page.locator(".patient-file-medical-tabs").getByRole("tab"),
   ).toHaveText(["Tests"]);

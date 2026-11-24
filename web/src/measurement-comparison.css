@@ -110,6 +110,12 @@
 .measurement-comparison-grid thead th:first-child {
   z-index: 3;
 }
+.measurement-comparison-panel .measurement-comparison-grid {
+  width: fit-content;
+}
+.measurement-comparison-panel .measurement-comparison-grid :is(table, th, td) {
+  min-width: 0;
+}
 .measurement-comparison-panel .measurement-comparison-grid tbody th,
 .measurement-comparison-panel .measurement-comparison-grid tbody td {
   padding-block: 4px;

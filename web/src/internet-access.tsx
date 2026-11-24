@@ -1,7 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import { Activity } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import {
+  Activity,
+  AlertCircle,
+  ChevronDown,
+  CircleCheck,
+  Cloud,
+  Copy,
+  Globe,
+  LockKeyhole,
+  Network,
+  Settings2,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
 import { ActionButton } from "./action-button";
-import { AdministrationSection } from "./administration-design";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+} from "./administration-design";
 import { api, ApiError } from "./api";
 import Modal from "./modal";
 import { State, useApp, useResource } from "./ui";
@@ -91,10 +107,90 @@ const errorTexts: Record<string, Text> = {
   ],
 };
 
+const portalOptions = [
+  {
+    key: "staff",
+    enabled: "staffEnabled",
+    icon: UserRound,
+    label: ["بوابة الفريق", "Staff Portal"],
+    copyLabel: ["نسخ رابط بوابة الفريق", "Copy staff portal link"],
+  },
+  {
+    key: "guardian",
+    enabled: "guardianEnabled",
+    icon: UsersRound,
+    label: ["بوابة ولي الأمر", "Guardian Portal"],
+    copyLabel: ["نسخ رابط بوابة ولي الأمر", "Copy guardian portal link"],
+  },
+] as const;
+
+function connectionState(view: InternetAccessView): {
+  label: Text;
+  detail?: Text;
+  tone?: "success" | "warning" | "danger";
+} {
+  const { status, value } = view;
+  if (status.invalidConfiguration)
+    return {
+      label: ["الإعدادات بحاجة إلى مراجعة", "Settings Need Attention"],
+      detail: [
+        "الإعدادات المحفوظة تالفة، والوصول متوقف. راجعها واحفظها من جديد.",
+        "The saved settings are damaged, so access is off. Review them and save again.",
+      ],
+      tone: "danger",
+    };
+  if (!status.available) return { label: ["غير متاح", "Unavailable"] };
+  if (!value.staffEnabled && !value.guardianEnabled)
+    return {
+      label: ["متوقف", "Off"],
+      detail: ["كلتا البوابتين متوقفتان.", "Both portals are turned off."],
+    };
+  if (status.listener === "port_unavailable")
+    return {
+      label: ["المنفذ غير متاح", "Port Unavailable"],
+      detail: [
+        "المنفذ المحلي مستخدم من برنامج آخر.",
+        "The local port is used by another program.",
+      ],
+      tone: "danger",
+    };
+  if (!status.token.configured)
+    return {
+      label: ["يتطلب رمز النفق", "Tunnel Token Required"],
+      detail: [
+        "أضف رمز النفق لبدء الاتصال.",
+        "Add the tunnel token to connect.",
+      ],
+      tone: "warning",
+    };
+  if (status.connectorError)
+    return {
+      label: ["أداة الاتصال غير متاحة", "Connector Unavailable"],
+      detail: [
+        "أداة الاتصال غير متاحة في هذا الإصدار.",
+        "The connector is not available in this build.",
+      ],
+      tone: "danger",
+    };
+  if (status.tunnel.state === "connected")
+    return {
+      label: [
+        `متصل (${status.tunnel.connections} اتصالات)`,
+        `Connected (${status.tunnel.connections} connections)`,
+      ],
+      tone: "success",
+    };
+  if (status.tunnel.state === "failed")
+    return { label: ["فشل الاتصال", "Connection Failed"], tone: "danger" };
+  return { label: ["جارٍ الاتصال…", "Connecting…"], tone: "warning" };
+}
+
 export function InternetAccess() {
   const { lang, notify, online } = useApp();
   const ar = lang === "ar";
-  const t = (value: Text) => value[ar ? 0 : 1];
+  const t = (value: readonly [string, string]) => value[ar ? 0 : 1];
+  const confirmFormId = useId();
+  const testHintId = useId();
   const resource = useResource<InternetAccessView>(
     "/staff/settings/internet-access",
   );
@@ -104,9 +200,13 @@ export function InternetAccess() {
   const [removeToken, setRemoveToken] = useState(false);
   const [confirming, setConfirming] = useState<null | "save" | "off">(null);
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [probe, setProbe] = useState<ProbeResult[] | null>(null);
+  const [operation, setOperation] = useState<"save" | "test" | null>(null);
+  const [probe, setProbe] = useState<{
+    version: number;
+    results: ProbeResult[];
+  } | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const busy = operation !== null;
   useEffect(() => {
     if (view) setDraft(view.value);
   }, [view?.version]);
@@ -125,8 +225,6 @@ export function InternetAccess() {
   const normalized = draft ? normalizeSettings(draft) : null;
   const problem = normalized ? settingsProblem(normalized) : null;
   const locked = !view?.canChange;
-  const links = normalized ? portalLinks(normalized) : {};
-  const routes = normalized ? cloudflareRoutes(normalized) : [];
   const changedAddresses =
     !!view && !!normalized && addressesChanged(view.value, normalized);
   const set = (patch: Partial<InternetAccessSettings>) =>
@@ -146,8 +244,8 @@ export function InternetAccess() {
   ];
 
   async function submit(kind: "save" | "off") {
-    if (!normalized || !view) return;
-    setBusy(true);
+    if (!normalized || !view || busy || !password) return;
+    setOperation("save");
     try {
       const value =
         kind === "off"
@@ -166,6 +264,7 @@ export function InternetAccess() {
       setPassword("");
       setToken("");
       setRemoveToken(false);
+      setProbe(null);
       notify(
         t([
           "تم حفظ إعدادات الوصول عبر الإنترنت.",
@@ -179,26 +278,43 @@ export function InternetAccess() {
         true,
       );
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   }
 
   async function runConnectionTest() {
-    setBusy(true);
+    if (!view || busy) return;
+    setOperation("test");
+    setProbe(null);
     try {
       const result = await api<{ results: ProbeResult[] }>(
         "/staff/settings/internet-access/test",
         "POST",
         {},
       );
-      setProbe(result.results);
+      setProbe({ version: view.version, results: result.results });
     } catch (error) {
       notify(
         errorText(error instanceof ApiError ? error.code : "", testFailed),
         true,
       );
     } finally {
-      setBusy(false);
+      setOperation(null);
+    }
+  }
+
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      notify(t(["تم نسخ الرابط.", "Link copied."]));
+    } catch {
+      notify(
+        t([
+          "تعذر النسخ. يمكنك تحديد الرابط ونسخه يدويًا.",
+          "Could not copy. Select the link and copy it manually.",
+        ]),
+        true,
+      );
     }
   }
 
@@ -226,376 +342,524 @@ export function InternetAccess() {
       ]),
     })[r.result];
 
-  const stateText = useMemo(() => {
-    const s = view?.status;
-    if (s?.invalidConfiguration)
-      return t([
-        "الإعدادات المحفوظة تالفة، والوصول متوقف. راجعها واحفظها من جديد.",
-        "The saved settings are damaged, so access is off. Review them and save again.",
-      ]);
-    if (!s || (!view?.value.staffEnabled && !view?.value.guardianEnabled))
-      return t(["متوقف", "Off"]);
-    if (s.listener === "port_unavailable")
-      return t([
-        "المنفذ المحلي مستخدم من برنامج آخر.",
-        "The local port is used by another program.",
-      ]);
-    if (!s.token.configured)
-      return t([
-        "أضف رمز النفق لبدء الاتصال.",
-        "Add the tunnel token to connect.",
-      ]);
-    if (s.connectorError)
-      return t([
-        "أداة الاتصال غير متاحة في هذا الإصدار.",
-        "The connector is not available in this build.",
-      ]);
-    if (s.tunnel.state === "connected")
-      return t([
-        `متصل (${s.tunnel.connections} اتصالات)`,
-        `Connected (${s.tunnel.connections} connections)`,
-      ]);
-    if (s.tunnel.state === "failed")
-      return t(["فشل الاتصال", "Connection Failed"]);
-    return t(["جارٍ الاتصال…", "Connecting…"]);
-  }, [view, lang]);
-
-  // Loading and failed loads use the shared state panel (spinner, or the
-  // error with Retry) instead of an empty page.
-  if (!view || !draft)
+  // Keep the shared loading and retry states while the settings are fetched.
+  if (!view || !draft || !normalized)
     return (
       <State resource={resource}>
         <></>
       </State>
     );
+
+  const connection = connectionState(view);
+  const links = portalLinks(normalized);
+  const savedLinks = portalLinks(view.value);
+  const routes = cloudflareRoutes(normalized);
+  const canTest =
+    view.status.available && !!(savedLinks.staff || savedLinks.guardian);
+  const results = probe?.version === view.version ? probe.results : null;
+  const hasPreviewLinks = portalOptions.some(
+    ({ key }) => links[key] && links[key] !== savedLinks[key],
+  );
+  const localOnly = view.blockedCode === "internet_access_local_only";
+  const canTurnOff =
+    locked &&
+    localOnly &&
+    (view.value.staffEnabled || view.value.guardianEnabled);
+  const unavailable = view.blockedCode === "internet_access_unavailable";
+  const tokenStatus = view.status.token;
+
   const addressInput = (
     field: AddressField,
     label: Text,
     placeholder: string,
   ) => (
-    <label>
-      {t(label)}
+    <label className="field">
+      <span>{t(label)}</span>
       <input
+        dir="ltr"
         value={draft[field] || ""}
         placeholder={placeholder}
         autoComplete="off"
         spellCheck={false}
+        disabled={locked}
         onChange={(e) => set({ [field]: e.target.value })}
         onBlur={(e) => tidy(field, e.target.value)}
       />
     </label>
   );
+
   return (
     <div className="internet-access" dir={ar ? "rtl" : "ltr"}>
-      {view.blockedCode === "internet_access_local_only" && (
-        <p className="internet-access-notice" role="status">
-          {t([
-            "يمكن تغيير هذه الإعدادات من داخل شبكة العيادة فقط. يمكنك إيقاف الوصول من هنا.",
-            "These settings can be changed only from inside the clinic network. You can turn access off from here.",
-          ])}
-        </p>
-      )}
-      {view.blockedCode === "internet_access_unavailable" && (
-        <p className="internet-access-notice" role="status">
-          {t([
-            "هذه الميزة غير متاحة في وضع التطوير.",
-            "This feature is unavailable in development mode.",
-          ])}
-        </p>
-      )}
-      <AdministrationSection
-        title={t(["الحالة", "Status"])}
-        description={stateText}
-        actions={
-          <ActionButton
-            action="confirm"
-            icon={<Activity size={17} aria-hidden="true" />}
-            disabled={!online || busy || routes.length === 0}
-            onClick={runConnectionTest}
-          >
-            {t(["اختبار الاتصال", "Test Connection"])}
-          </ActionButton>
-        }
-      >
+      <section className="internet-access-card internet-access-status">
+        <div className="internet-access-status-header">
+          <div className="internet-access-status-main">
+            <span
+              className="internet-access-icon internet-access-status-icon"
+              aria-hidden="true"
+            >
+              <Globe size={25} />
+            </span>
+            <div>
+              <h3>{t(["حالة الاتصال", "Connection Status"])}</h3>
+              <div className="internet-access-state" role="status">
+                <AdministrationStatus tone={connection.tone}>
+                  {t(connection.label)}
+                </AdministrationStatus>
+                {connection.detail && <p>{t(connection.detail)}</p>}
+              </div>
+            </div>
+          </div>
+          <div className="internet-access-test">
+            <ActionButton
+              action="confirm"
+              type="button"
+              icon={<Activity size={17} aria-hidden="true" />}
+              busy={operation === "test"}
+              disabled={!online || busy || !canTest}
+              aria-describedby={
+                canTest || view.canChange ? testHintId : undefined
+              }
+              onClick={runConnectionTest}
+            >
+              {t(["اختبار الاتصال", "Test Connection"])}
+            </ActionButton>
+            {(canTest || view.canChange) && (
+              <p id={testHintId}>
+                {canTest
+                  ? t([
+                      "يفحص عناوين البوابات المحفوظة.",
+                      "Tests the saved portal addresses.",
+                    ])
+                  : t([
+                      "احفظ عنوان بوابة مفعّلة لإجراء الاختبار.",
+                      "Save an enabled portal with a public address to run the test.",
+                    ])}
+              </p>
+            )}
+          </div>
+        </div>
+
         {view.status.tunnel.lastError &&
           view.status.tunnel.state !== "connected" && (
-            <p className="internet-access-error">
+            <p className="internet-access-error internet-access-tunnel-error">
+              <AlertCircle size={17} aria-hidden="true" />
               <bdi>{view.status.tunnel.lastError}</bdi>
             </p>
           )}
-        {probe && (
-          <ul className="internet-access-probe">
-            {probe.map((r) => (
-              <li key={r.host} data-result={r.result}>
-                {probeText(r)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </AdministrationSection>
-
-      <fieldset disabled={locked} className="internet-access-form">
-        <AdministrationSection
-          title={t(["نمط العنوان", "Address Mode"])}
-          description={t([
-            "عنوان واحد للبوابتين، أو نطاق فرعي لكل بوابة.",
-            "One address for both portals, or a subdomain for each portal.",
-          ])}
-        >
-          <label>
-            <input
-              type="radio"
-              name="internet-mode"
-              checked={draft.mode === "single"}
-              onChange={() => set({ mode: "single" })}
-            />
-            {t(["عنوان واحد", "One Address"])}
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="internet-mode"
-              checked={draft.mode === "split"}
-              onChange={() => set({ mode: "split" })}
-            />
-            {t(["نطاقان فرعيان", "Two Subdomains"])}
-          </label>
-          {draft.mode === "single" ? (
-            addressInput(
-              "address",
-              ["العنوان العام", "Public Address"],
-              "clinic.example.com",
-            )
-          ) : (
-            <>
-              {addressInput(
-                "staffAddress",
-                ["عنوان الفريق", "Staff Address"],
-                "staff.example.com",
-              )}
-              {addressInput(
-                "guardianAddress",
-                ["عنوان أولياء الأمور", "Guardian Address"],
-                "parents.example.com",
-              )}
-            </>
-          )}
-          {problem && !advancedProblem && (
-            <p className="internet-access-error" role="alert">
-              {t(problemText[problem])}
-            </p>
-          )}
-        </AdministrationSection>
-
-        <AdministrationSection title={t(["البوابات", "Portals"])}>
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.staffEnabled}
-              onChange={(e) => set({ staffEnabled: e.target.checked })}
-            />
-            {t(["بوابة الفريق", "Staff Portal"])}
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.guardianEnabled}
-              onChange={(e) => set({ guardianEnabled: e.target.checked })}
-            />
-            {t(["بوابة ولي الأمر", "Guardian Portal"])}
-          </label>
-          {(links.staff || links.guardian) && (
-            <ul className="internet-access-links">
-              {links.staff && (
-                <li>
-                  {t(["رابط الفريق:", "Staff link:"])} <bdi>{links.staff}</bdi>
+        <div className="internet-access-test-results" aria-live="polite">
+          {results?.length ? (
+            <ul className="internet-access-probe">
+              {results.map((result) => (
+                <li key={result.host} data-result={result.result}>
+                  {result.result === "ok" ? (
+                    <CircleCheck size={17} aria-hidden="true" />
+                  ) : (
+                    <AlertCircle size={17} aria-hidden="true" />
+                  )}
+                  <span>{probeText(result)}</span>
                 </li>
-              )}
-              {links.guardian && (
-                <li>
-                  {t(["رابط أولياء الأمور:", "Guardian link:"])}{" "}
-                  <bdi>{links.guardian}</bdi>
-                </li>
-              )}
+              ))}
             </ul>
+          ) : (
+            results && (
+              <p className="internet-access-empty">
+                {t([
+                  "لا توجد عناوين محفوظة للاختبار.",
+                  "There are no saved addresses to test.",
+                ])}
+              </p>
+            )
           )}
-        </AdministrationSection>
+        </div>
+      </section>
 
-        <AdministrationSection
-          title={t(["رمز النفق", "Tunnel Token"])}
-          description={
-            view.status.token.configured
+      {(localOnly || unavailable) && (
+        <div className="internet-access-notice" role="status">
+          <LockKeyhole size={18} aria-hidden="true" />
+          <p>
+            {unavailable
               ? t([
-                  `مضبوط للنفق ${view.status.token.tunnelId}`,
-                  `Set for tunnel ${view.status.token.tunnelId}`,
+                  "هذه الميزة غير متاحة في وضع التطوير.",
+                  "This feature is unavailable in development mode.",
                 ])
-              : t(["غير مضبوط", "Not set"])
+              : canTurnOff
+                ? t([
+                    "يمكن تغيير هذه الإعدادات من داخل شبكة العيادة فقط. يمكنك إيقاف الوصول من هنا.",
+                    "These settings can be changed only from inside the clinic network. You can turn access off from here.",
+                  ])
+                : t([
+                    "يمكن تغيير هذه الإعدادات من داخل شبكة العيادة فقط.",
+                    "These settings can be changed only from inside the clinic network.",
+                  ])}
+          </p>
+        </div>
+      )}
+
+      <div className="internet-access-settings">
+        <AdministrationSection
+          className="internet-access-card"
+          title={
+            <>
+              <span className="internet-access-icon" aria-hidden="true">
+                <Network size={19} />
+              </span>
+              {t(["العناوين والبوابات", "Addresses and Portals"])}
+            </>
           }
         >
-          <label>
-            {t(["رمز النفق", "Tunnel Token"])}
-            <input
-              type="password"
-              autoComplete="off"
-              placeholder={t([
-                "الصق رمز النفق أو أمر التثبيت",
-                "Paste the tunnel token or install command",
-              ])}
-              value={token}
-              onChange={(e) => {
-                setToken(e.target.value);
-                setRemoveToken(false);
-              }}
-            />
-          </label>
-          {view.status.token.configured && (
-            <label>
-              <input
-                type="checkbox"
-                checked={removeToken}
-                onChange={(e) => {
-                  setRemoveToken(e.target.checked);
-                  setToken("");
-                }}
-              />
-              {t([
-                "إزالة الرمز من هذا الجهاز",
-                "Remove the Token From This Computer",
-              ])}
-            </label>
-          )}
+          <fieldset className="internet-access-modes" disabled={locked}>
+            <legend>{t(["نمط العنوان", "Address Mode"])}</legend>
+            <div className="internet-access-mode-options">
+              <label>
+                <input
+                  type="radio"
+                  name="internet-mode"
+                  checked={draft.mode === "single"}
+                  onChange={() => set({ mode: "single" })}
+                />
+                <span>
+                  <strong>{t(["عنوان واحد", "One Address"])}</strong>
+                  <small>
+                    {t([
+                      "نطاق مشترك للبوابتين",
+                      "A shared domain for both portals",
+                    ])}
+                  </small>
+                </span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="internet-mode"
+                  checked={draft.mode === "split"}
+                  onChange={() => set({ mode: "split" })}
+                />
+                <span>
+                  <strong>{t(["نطاقان فرعيان", "Two Subdomains"])}</strong>
+                  <small>
+                    {t(["نطاق فرعي لكل بوابة", "A subdomain for each portal"])}
+                  </small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <div className="internet-access-addresses">
+            {draft.mode === "single" ? (
+              addressInput(
+                "address",
+                ["العنوان العام", "Public Address"],
+                "clinic.example.com",
+              )
+            ) : (
+              <>
+                {addressInput(
+                  "staffAddress",
+                  ["عنوان الفريق", "Staff Address"],
+                  "staff.example.com",
+                )}
+                {addressInput(
+                  "guardianAddress",
+                  ["عنوان أولياء الأمور", "Guardian Address"],
+                  "parents.example.com",
+                )}
+              </>
+            )}
+            {problem && !advancedProblem && (
+              <p className="internet-access-error" role="alert">
+                {t(problemText[problem])}
+              </p>
+            )}
+          </div>
+          <div className="internet-access-portals">
+            <h4>
+              {t(["البوابات المتاحة عبر الإنترنت", "Portals Available Online"])}
+            </h4>
+            {hasPreviewLinks && (
+              <p className="internet-access-help">
+                {t([
+                  "احفظ الإعدادات لتطبيق هذه الروابط.",
+                  "Save settings to apply these links.",
+                ])}
+              </p>
+            )}
+            {portalOptions.map(
+              ({ key, enabled, icon: Icon, label, copyLabel }) => {
+                const url = links[key];
+                return (
+                  <div className="internet-access-portal" key={key}>
+                    <label className="system-toggle">
+                      <Icon size={18} aria-hidden="true" />
+                      <span>{t(label)}</span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        checked={draft[enabled]}
+                        disabled={locked}
+                        onChange={(e) => set({ [enabled]: e.target.checked })}
+                      />
+                    </label>
+                    {url && (
+                      <div className="internet-access-portal-link">
+                        <bdi dir="ltr">{url}</bdi>
+                        <button
+                          type="button"
+                          aria-label={t(copyLabel)}
+                          onClick={() => copyLink(url)}
+                        >
+                          <Copy size={16} aria-hidden="true" />
+                          <span>{t(["نسخ", "Copy"])}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              },
+            )}
+          </div>
         </AdministrationSection>
 
-        <AdministrationSection
-          title={t(["إعداد Cloudflare", "Cloudflare Setup"])}
-          description={t([
-            "في صفحة النفق داخل Cloudflare أضف هذه العناوين العامة بنفس القيم.",
-            "In the tunnel page in Cloudflare, add these public hostnames with the same values.",
-          ])}
-        >
-          <table className="internet-access-routes">
-            <thead>
-              <tr>
-                <th>{t(["العنوان العام", "Public Hostname"])}</th>
-                <th>{t(["الخدمة", "Service"])}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {routes.map((route) => (
-                <tr key={route.host}>
-                  <td>
-                    <bdi>{route.host}</bdi>
-                  </td>
-                  <td>
-                    <bdi>{route.service}</bdi>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdministrationSection>
-
-        <details
-          className="internet-access-advanced"
-          open={advancedOpen}
-          onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
-        >
-          <summary>{t(["إعدادات متقدمة", "Advanced Settings"])}</summary>
-          {problem && advancedProblem && (
-            <p className="internet-access-error" role="alert">
-              {t(problemText[problem])}
-            </p>
-          )}
-          <label>
-            {t(["المنفذ المحلي", "Local Port"])}
-            <input
-              type="number"
-              min={1024}
-              max={65535}
-              placeholder="9081"
-              value={draft.localPort}
-              onChange={(e) => set({ localPort: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            {t([
-              "مُصدِر Cloudflare Access (اختياري)",
-              "Cloudflare Access Issuer (Optional)",
-            ])}
-            <input
-              value={draft.access?.issuer || ""}
-              placeholder="https://team.cloudflareaccess.com"
-              onChange={(e) =>
-                set({
-                  access: {
-                    issuer: e.target.value.trim(),
-                    audience: draft.access?.audience || "",
-                  },
-                })
-              }
-            />
-          </label>
-          <label>
-            {t([
-              "رمز تطبيق Access ‏(AUD)",
-              "Access Application Audience (AUD)",
-            ])}
-            <input
-              value={draft.access?.audience || ""}
-              placeholder={t([
-                "انسخه من تطبيق Access في Cloudflare",
-                "Copy it from the Access application in Cloudflare",
-              ])}
-              onChange={(e) =>
-                set({
-                  access: {
-                    issuer: draft.access?.issuer || "",
-                    audience: e.target.value.trim(),
-                  },
-                })
-              }
-            />
-          </label>
-        </details>
-      </fieldset>
-
-      <div className="internet-access-actions">
-        {view.canChange && (
-          <ActionButton
-            action="save"
-            disabled={!online || busy || !!problem}
-            onClick={() => setConfirming("save")}
+        <div className="internet-access-connector">
+          <AdministrationSection
+            className="internet-access-card"
+            title={
+              <>
+                <span className="internet-access-icon" aria-hidden="true">
+                  <Cloud size={19} />
+                </span>
+                {t(["إعداد Cloudflare", "Cloudflare Setup"])}
+              </>
+            }
           >
-            {t(["حفظ", "Save"])}
-          </ActionButton>
-        )}
-        {!view.canChange &&
-          view.blockedCode === "internet_access_local_only" &&
-          (view.value.staffEnabled || view.value.guardianEnabled) && (
+            <div className="internet-access-token">
+              <label className="field">
+                <span>{t(["رمز النفق", "Tunnel Token"])}</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={t([
+                    "الصق رمز النفق أو أمر التثبيت",
+                    "Paste the tunnel token or install command",
+                  ])}
+                  value={token}
+                  disabled={locked}
+                  onChange={(e) => {
+                    setToken(e.target.value);
+                    setRemoveToken(false);
+                  }}
+                />
+              </label>
+              <p className="internet-access-token-status">
+                <AdministrationStatus
+                  tone={tokenStatus.configured ? "success" : "neutral"}
+                >
+                  {tokenStatus.configured
+                    ? t(["الرمز محفوظ", "Token Saved"])
+                    : t(["الرمز غير محفوظ", "Token Not Set"])}
+                </AdministrationStatus>
+                {tokenStatus.configured && tokenStatus.tunnelId && (
+                  <bdi dir="ltr">{tokenStatus.tunnelId}</bdi>
+                )}
+              </p>
+              {tokenStatus.configured && (
+                <label className="check internet-access-token-removal">
+                  <input
+                    type="checkbox"
+                    checked={removeToken}
+                    disabled={locked}
+                    onChange={(e) => {
+                      setRemoveToken(e.target.checked);
+                      setToken("");
+                    }}
+                  />
+                  <span>
+                    {t([
+                      "إزالة الرمز من هذا الجهاز",
+                      "Remove the Token From This Computer",
+                    ])}
+                  </span>
+                </label>
+              )}
+            </div>
+            <div className="internet-access-cloud-routes">
+              <h4>{t(["عناوين النفق العامة", "Tunnel Public Hostnames"])}</h4>
+              {routes.length ? (
+                <>
+                  <p className="internet-access-help">
+                    {t([
+                      "أضف هذه العناوين والخدمات في صفحة النفق داخل Cloudflare.",
+                      "Add these hostnames and services on the tunnel page in Cloudflare.",
+                    ])}
+                  </p>
+                  <table className="internet-access-routes">
+                    <thead>
+                      <tr>
+                        <th scope="col">
+                          {t(["العنوان العام", "Public Hostname"])}
+                        </th>
+                        <th scope="col">{t(["الخدمة", "Service"])}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {routes.map((route) => (
+                        <tr key={route.host}>
+                          <td>
+                            <bdi dir="ltr">{route.host}</bdi>
+                          </td>
+                          <td>
+                            <bdi dir="ltr">{route.service}</bdi>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              ) : (
+                <p className="internet-access-empty">
+                  {t([
+                    "فعّل بوابة وأدخل عنوانها العام لعرض قيم Cloudflare هنا.",
+                    "Enable a portal and enter its public address to see the Cloudflare values here.",
+                  ])}
+                </p>
+              )}
+            </div>
+          </AdministrationSection>
+          <details
+            className="internet-access-card internet-access-advanced"
+            open={advancedOpen}
+            onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+          >
+            <summary>
+              <span className="internet-access-icon" aria-hidden="true">
+                <Settings2 size={19} />
+              </span>
+              <span className="internet-access-advanced-title">
+                <strong>{t(["إعدادات متقدمة", "Advanced Settings"])}</strong>
+                <small>
+                  {t([
+                    "المنفذ المحلي وإعدادات Cloudflare Access",
+                    "Local port and Cloudflare Access",
+                  ])}
+                </small>
+              </span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <div className="internet-access-advanced-fields">
+              {problem && advancedProblem && (
+                <p className="internet-access-error" role="alert">
+                  {t(problemText[problem])}
+                </p>
+              )}
+              <label className="field">
+                <span>{t(["المنفذ المحلي", "Local Port"])}</span>
+                <input
+                  type="number"
+                  min={1024}
+                  max={65535}
+                  placeholder="9081"
+                  value={draft.localPort}
+                  disabled={locked}
+                  onChange={(e) => set({ localPort: Number(e.target.value) })}
+                />
+              </label>
+              <label className="field">
+                <span>
+                  {t([
+                    "مُصدِر Cloudflare Access (اختياري)",
+                    "Cloudflare Access Issuer (Optional)",
+                  ])}
+                </span>
+                <input
+                  dir="ltr"
+                  value={draft.access?.issuer || ""}
+                  placeholder="https://team.cloudflareaccess.com"
+                  spellCheck={false}
+                  disabled={locked}
+                  onChange={(e) =>
+                    set({
+                      access: {
+                        issuer: e.target.value.trim(),
+                        audience: draft.access?.audience || "",
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>
+                  {t([
+                    "رمز تطبيق Access ‏(AUD)",
+                    "Access Application Audience (AUD)",
+                  ])}
+                </span>
+                <input
+                  dir="ltr"
+                  value={draft.access?.audience || ""}
+                  placeholder={t([
+                    "انسخه من تطبيق Access في Cloudflare",
+                    "Copy it from the Access application in Cloudflare",
+                  ])}
+                  spellCheck={false}
+                  disabled={locked}
+                  onChange={(e) =>
+                    set({
+                      access: {
+                        issuer: draft.access?.issuer || "",
+                        audience: e.target.value.trim(),
+                      },
+                    })
+                  }
+                />
+              </label>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {(view.canChange || canTurnOff) && (
+        <div className="internet-access-actions">
+          {view.canChange ? (
+            <ActionButton
+              action="save"
+              type="button"
+              disabled={!online || busy || !!problem}
+              onClick={() => setConfirming("save")}
+            >
+              {t(["حفظ", "Save"])}
+            </ActionButton>
+          ) : (
             <ActionButton
               action="lock"
+              type="button"
               disabled={!online || busy}
               onClick={() => setConfirming("off")}
             >
               {t(["إيقاف الوصول عبر الإنترنت", "Turn Off Internet Access"])}
             </ActionButton>
           )}
-      </div>
+        </div>
+      )}
 
       {confirming && (
         <Modal
           title={t(["تأكيد التغيير", "Confirm Change"])}
-          onClose={() => setConfirming(null)}
+          onClose={() => {
+            setConfirming(null);
+            setPassword("");
+          }}
           closeLabel={t(["إغلاق", "Close"])}
           footer={
-            <ActionButton
-              action="confirm"
-              busy={busy}
-              disabled={!password || busy}
-              onClick={() => submit(confirming)}
-            >
-              {t(["تأكيد", "Confirm"])}
-            </ActionButton>
+            <div className="internet-access-confirm-actions">
+              <ActionButton
+                action="confirm"
+                type="submit"
+                form={confirmFormId}
+                primary
+                busy={operation === "save"}
+                disabled={!online || !password || busy}
+              >
+                {t(["تأكيد", "Confirm"])}
+              </ActionButton>
+            </div>
           }
         >
           {confirming === "save" && changedAddresses && (
@@ -628,16 +892,24 @@ export function InternetAccess() {
               ])}
             </p>
           )}
-          <label>
-            {t(["كلمة المرور الحالية", "Current Password"])}
-            <input
-              type="password"
-              autoComplete="current-password"
-              placeholder={t(["أدخل كلمة مرورك", "Enter your password"])}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+          <form
+            id={confirmFormId}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (online) void submit(confirming);
+            }}
+          >
+            <label className="field">
+              <span>{t(["كلمة المرور الحالية", "Current Password"])}</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                placeholder={t(["أدخل كلمة مرورك", "Enter your password"])}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          </form>
         </Modal>
       )}
     </div>

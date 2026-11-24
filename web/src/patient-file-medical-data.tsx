@@ -1,5 +1,8 @@
 import {
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
   FileText,
   FlaskConical,
   Syringe,
@@ -14,7 +17,7 @@ import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { ClinicalVaccinationDetails } from "./clinical-vaccination-details";
 import { MeasurementComparisonContent } from "./measurement-comparison";
-import { PatientFilePanel } from "./patient-file-panel";
+import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
 import { ReceptionPill } from "./reception-record";
 import { fileDate } from "./patient-file-date";
 import { visitDateValue } from "./visit-date";
@@ -46,11 +49,9 @@ export function PatientFileMedicalData({
   const { actor, lang } = useApp(),
     ar = lang === "ar";
   const clinicalRead = hasPermission(actor, "clinical.read");
-  const resultsRead = [
-    "clinical.read",
-    "results.read",
-    "results.capture",
-  ].some((permission) => hasPermission(actor, permission));
+  const resultsRead = ["clinical.read", "results.read", "results.capture"].some(
+    (permission) => hasPermission(actor, permission),
+  );
   const profile = useResource<Row>(
     clinicalRead
       ? "/staff/clinical-profiles?patientId=" + encodeURIComponent(patientId)
@@ -65,45 +66,54 @@ export function PatientFileMedicalData({
   return (
     <div className="file-medical-data">
       {clinicalRead && (
-        <section
-          className="clinical-patient-summary file-medical-data-summary"
-          aria-label={ar ? "ملخص البيانات الطبية" : "Medical Data Summary"}
-        >
-          <div className="clinical-history-summary-row">
-            <ClinicalHistorySummary
-              kind="allergy"
-              profile={profile}
-              history={history}
-              canRead={clinicalRead}
-            />
-            <ClinicalHistorySummary
-              kind="condition"
-              profile={profile}
-              history={history}
-              canRead={clinicalRead}
-            />
+        <>
+          <div className="file-medical-data-clinical">
+            <PatientFilePanel
+              className="clinical-patient-summary"
+              icon={ClipboardList}
+              title={ar ? "الملخص السريري" : "Clinical Summary"}
+            >
+              <div className="clinical-history-summary-row">
+                <ClinicalHistorySummary
+                  kind="allergy"
+                  profile={profile}
+                  history={history}
+                  canRead={clinicalRead}
+                />
+                <ClinicalHistorySummary
+                  kind="condition"
+                  profile={profile}
+                  history={history}
+                  canRead={clinicalRead}
+                />
+              </div>
+              <ClinicalEncounterSummary patientId={patientId} />
+              <PatientComplaints patientId={patientId} />
+            </PatientFilePanel>
+            <PatientFilePanel
+              className="clinical-patient-summary file-medical-data-vaccines"
+              icon={Syringe}
+              title={ar ? "التطعيمات" : "Vaccinations"}
+            >
+              <PatientVaccinations patientId={patientId} patient={patient} />
+            </PatientFilePanel>
           </div>
-          <ClinicalEncounterSummary patientId={patientId} />
-          <PatientComplaints patientId={patientId} />
-          <PatientVaccinations patientId={patientId} patient={patient} />
-        </section>
-      )}
-      {clinicalRead && (
-        <PatientFilePanel
-          className="file-medical-data-comparison"
-          icon={Table2}
-          title={
-            ar
-              ? "مقارنة القياسات والعلامات الحيوية"
-              : "Measurement and Vital Sign Comparison"
-          }
-        >
-          <MeasurementComparisonContent
-            patientId={patientId}
-            revision={0}
-            dirty={false}
-          />
-        </PatientFilePanel>
+          <PatientFilePanel
+            className="file-medical-data-comparison"
+            icon={Table2}
+            title={
+              ar
+                ? "مقارنة القياسات والعلامات الحيوية"
+                : "Measurement and Vital Sign Comparison"
+            }
+          >
+            <MeasurementComparisonContent
+              patientId={patientId}
+              revision={0}
+              dirty={false}
+            />
+          </PatientFilePanel>
+        </>
       )}
       {resultsRead && (
         <PatientTestResults patientId={patientId} onOpenTests={onOpenTests} />
@@ -126,47 +136,46 @@ function PatientComplaints({ patientId }: { patientId: string }) {
       ),
     );
   const title = ar ? "شكاوى المريض" : "Patient Complaints";
+  const latest = complaints[0];
   return (
-    <div className="clinical-history-summary-row file-medical-data-single-row">
-      <section
-        className="clinical-complaint clinical-intake-summary-card"
-        aria-label={title}
-      >
-        <strong className="clinical-complaint-label">
-          <FileText size={16} aria-hidden="true" />
-          {title}
-        </strong>
-        <State resource={{ ...visits, hasMore: false }}>
-          <ClinicalSummaryValue
-            title={title}
-            hasData={complaints.length > 0}
-            forceDetails={complaints.length > 1}
-            detailsDialog={{
-              titleIcon: <FileText size={22} aria-hidden="true" />,
-            }}
-            text={
-              complaints.length
-                ? complaints.map((visit) => visit.chiefComplaint).join(" | ")
-                : emptyDataText(ar, "patientChiefComplaints")
-            }
-            details={
-              complaints.length ? (
-                <ul className="file-medical-data-list">
-                  {complaints.map((visit) => (
-                    <li key={visit.id}>
-                      <bdi className="file-medical-data-date">
-                        {fileDate(visitDateValue(visit), lang)}
-                      </bdi>
-                      <span dir="auto">{visit.chiefComplaint}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : undefined
-            }
-          />
-        </State>
-      </section>
-    </div>
+    <section
+      className="clinical-complaint clinical-intake-summary-card"
+      aria-label={title}
+    >
+      <strong>
+        <FileText size={16} aria-hidden="true" />
+        {title}
+      </strong>
+      <State resource={{ ...visits, hasMore: false }}>
+        <ClinicalSummaryValue
+          title={title}
+          hasData={!!latest}
+          forceDetails={complaints.length > 1}
+          detailsDialog={{
+            titleIcon: <FileText size={22} aria-hidden="true" />,
+          }}
+          text={
+            latest
+              ? String(latest.chiefComplaint)
+              : emptyDataText(ar, "patientChiefComplaints")
+          }
+          details={
+            latest ? (
+              <ul className="file-medical-data-list">
+                {complaints.map((visit) => (
+                  <li key={visit.id}>
+                    <bdi className="file-medical-data-date">
+                      {fileDate(visitDateValue(visit), lang)}
+                    </bdi>
+                    <span dir="auto">{visit.chiefComplaint}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : undefined
+          }
+        />
+      </State>
+    </section>
   );
 }
 
@@ -298,38 +307,47 @@ function PatientVaccinations({
     fields: typeof latestFields,
     empty: string,
     Icon: typeof Syringe,
-  ) => (
-    <section
-      className={`clinical-intake-summary-card file-medical-data-vaccine-${key}`}
-      aria-label={title}
-    >
-      <strong>
-        <Icon size={16} aria-hidden="true" />
-        {title}
-      </strong>
-      <State resource={state}>
-        <ClinicalSummaryValue
-          title={dialogTitle}
-          hasData={fields.length > 0}
-          forceDetails={fields.length > 0}
-          detailsDialog={{ titleIcon: <Icon size={22} aria-hidden="true" /> }}
-          text={
-            fields.length
-              ? fields
-                  .slice(0, key === "latest" ? 6 : 4)
-                  .map((field) => field.value)
-                  .join(" · ")
-              : empty
-          }
-          details={
-            fields.length ? (
-              <ClinicalVaccinationDetails fields={fields} />
-            ) : undefined
-          }
-        />
-      </State>
-    </section>
-  );
+  ) => {
+    const preview = fields
+      .slice(0, 2)
+      .map((field) => field.value)
+      .filter((value) => value !== "—")
+      .join(" · ");
+    const targetDate = fields.find(
+      (field) => field.date && field.value !== "—",
+    );
+    return (
+      <section
+        className={`clinical-intake-summary-card file-medical-data-vaccine-${key}`}
+        aria-label={title}
+      >
+        <strong>
+          <Icon size={16} aria-hidden="true" />
+          {title}
+        </strong>
+        <State resource={state}>
+          <ClinicalSummaryValue
+            title={dialogTitle}
+            hasData={fields.length > 0}
+            forceDetails={fields.length > 0}
+            detailsDialog={{ titleIcon: <Icon size={22} aria-hidden="true" /> }}
+            text={fields.length ? preview || "—" : empty}
+            details={
+              fields.length ? (
+                <ClinicalVaccinationDetails fields={fields} />
+              ) : undefined
+            }
+          />
+          {targetDate && (
+            <p className="file-medical-data-vaccine-date">
+              <span>{targetDate.label}</span>
+              <bdi className="file-medical-data-date">{targetDate.value}</bdi>
+            </p>
+          )}
+        </State>
+      </section>
+    );
+  };
   return (
     <div className="clinical-history-summary-row">
       {card(
@@ -363,6 +381,7 @@ function PatientTestResults({
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
+  const Arrow = ar ? ChevronLeft : ChevronRight;
   const query = `patientId=${encodeURIComponent(patientId)}&limit=25`;
   const orders = useResource<Row[]>(`/staff/test-orders?${query}`);
   const external = useResource<ExternalResult[]>(
@@ -408,10 +427,11 @@ function PatientTestResults({
         onOpenTests && results.length > 0 ? (
           <button
             type="button"
-            className="clinical-overview-link"
+            className="file-medical-data-tests-link"
             onClick={onOpenTests}
           >
             {ar ? "عرض كل الفحوصات" : "View All Tests"}
+            <Arrow size={16} aria-hidden="true" />
           </button>
         ) : undefined
       }
@@ -443,9 +463,9 @@ function PatientTestResults({
             ))}
           </ul>
         ) : (
-          <p className="file-empty" data-empty-state="true">
+          <PatientFileEmpty>
             {emptyDataText(ar, "patientTestResults")}
-          </p>
+          </PatientFileEmpty>
         )}
       </State>
     </PatientFilePanel>

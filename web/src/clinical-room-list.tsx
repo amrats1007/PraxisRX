@@ -31,6 +31,11 @@ export function ClinicalRoomList({
   const selectedVisit = visits.find((visit) => visit.id === selectedVisitId);
   const [now, setNow] = useState(Date.now);
   const hasPatients = visits.length > 0;
+  const singlePatient =
+    visits.length === 1 &&
+    !resource.hasMore &&
+    !resource.loading &&
+    !resource.error;
   useEffect(() => {
     if (!hasPatients) return;
     const update = () => setNow(Date.now());
@@ -47,6 +52,7 @@ export function ClinicalRoomList({
   return (
     <section
       className="clinical-room-list"
+      data-single-patient={singlePatient || undefined}
       aria-label={ar ? "المرضى بالغرفة" : "Patients in the Room"}
     >
       <header>

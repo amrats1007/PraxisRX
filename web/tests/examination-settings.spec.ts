@@ -90,6 +90,66 @@ for (const lang of ["ar", "en"]) {
       editor.getByLabel(ar ? "نوع الإدخال" : "Input Type"),
     ).toBeDisabled();
   });
+
+  test(`${lang} checkbox preview keeps the complete title, toggle and help side by side`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const field = {
+      id: "checkbox-preview",
+      nameAr: "نتيجة فحص البطن",
+      nameEn: "Abdominal examination result",
+      unit: "cm",
+      helpAr: "أكد تسجيل نتيجة الفحص",
+      helpEn: "Confirm the examination result was recorded",
+      type: "checkbox",
+      enabled: true,
+      required: true,
+    };
+    const name = ar ? field.nameAr : field.nameEn;
+    await examinationSettingsFixture(page, lang, "/staff/admin/examination", {
+      examinationFields: [field],
+    });
+    const settings = page.locator(".examination-settings");
+    await settings.getByRole("button", { name, exact: true }).click();
+    const preview = settings.locator(".examination-field-preview");
+    await expect(preview.getByRole("checkbox", { name })).toBeDisabled();
+    await expect(preview.locator(".examination-boolean-label")).toHaveText(
+      `${name} · ${ar ? "سنتيمتر" : "cm"} *`,
+    );
+    await expect(
+      preview.getByText(ar ? field.helpAr : field.helpEn),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    const row = preview.locator(".examination-boolean");
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const { aligned, ordered, fits } = await row.evaluate((element) => {
+        const [title, toggle, help] = Array.from(element.children, (child) =>
+          child.getBoundingClientRect(),
+        );
+        const center = (rect: DOMRect) => rect.top + rect.height / 2;
+        const rtl = getComputedStyle(element).direction === "rtl";
+        return {
+          aligned: [title, help].every(
+            (rect) => Math.abs(center(rect) - center(toggle)) < 1,
+          ),
+          ordered: rtl
+            ? title.left >= toggle.right && toggle.left >= help.right
+            : title.right <= toggle.left && toggle.right <= help.left,
+          fits: [element, ...element.children].every(
+            (child) => child.scrollWidth <= child.clientWidth + 1,
+          ),
+        };
+      });
+      expect({ aligned, ordered, fits }, `${width}px preview`).toEqual({
+        aligned: true,
+        ordered: true,
+        fits: true,
+      });
+    }
+  });
 }
 for (const width of [390, 768, 1440])
   test(`examination settings fit ${width}px`, async ({ page }) => {

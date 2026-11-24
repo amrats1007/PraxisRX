@@ -1,8 +1,15 @@
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
-import { useLayoutEffect, useRef, useState } from "react";
-import { CirclePlus, Stethoscope, ClipboardList, Trash2 } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  CirclePlus,
+  ClipboardList,
+  ClipboardPlus,
+  Info,
+  Stethoscope,
+  Trash2,
+} from "lucide-react";
 import { api, parse, type Row } from "./api";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
@@ -494,6 +501,7 @@ function AddDiagnosisDialog({
   onAdded: (diagnosis: Row, created: boolean) => void;
 }) {
   const { notify, online } = useApp();
+  const formId = useId();
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -503,11 +511,35 @@ function AddDiagnosisDialog({
   return (
     <Modal
       title={ar ? "إضافة تشخيص جديد" : "Add New Diagnosis"}
+      titleIcon={<ClipboardPlus size={22} aria-hidden="true" />}
+      className="add-diagnosis-dialog"
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={() => !busy && onClose()}
+      footer={
+        <div className="add-diagnosis-actions">
+          <ActionButton
+            action="cancel"
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+          >
+            {ar ? "إلغاء" : "Cancel"}
+          </ActionButton>
+          <ActionButton
+            action="save"
+            type="submit"
+            form={formId}
+            busy={busy}
+            disabled={busy || !online || !name.trim()}
+          >
+            {ar ? "إضافة واختيار" : "Add and Select"}
+          </ActionButton>
+        </div>
+      }
     >
       <form
-        className="form-grid"
+        id={formId}
+        className="add-diagnosis-form"
         onSubmit={async (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -534,7 +566,7 @@ function AddDiagnosisDialog({
           }
         }}
       >
-        <label className="field wide">
+        <label className="field">
           <span>
             {nameLabel}
             <RequiredMark />
@@ -549,7 +581,7 @@ function AddDiagnosisDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <label className="field wide">
+        <label className="field">
           <span>{parentLabel}</span>
           <select
             aria-label={parentLabel}
@@ -568,29 +600,14 @@ function AddDiagnosisDialog({
             ))}
           </select>
         </label>
-        <p className="muted wide">
-          {ar
-            ? "يُضاف التشخيص إلى دليل التشخيصات فورًا ويُختار فى حقل التشخيص. يمكن للإدارة استكمال الاسم بالإنجليزية والرمز لاحقًا."
-            : "The diagnosis is added to the catalog immediately and selected in the diagnosis field. Administration can complete its other-language name and code later."}
+        <p className="add-diagnosis-note">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            {ar
+              ? "يُضاف التشخيص إلى دليل التشخيصات فورًا ويُختار فى حقل التشخيص. يمكن للإدارة استكمال الاسم بالإنجليزية والرمز لاحقًا."
+              : "The diagnosis is added to the catalog immediately and selected in the diagnosis field. Administration can complete its other-language name and code later."}
+          </span>
         </p>
-        <div className="form-actions wide">
-          <ActionButton
-            action="save"
-            type="submit"
-            busy={busy}
-            disabled={busy || !online || !name.trim()}
-          >
-            {ar ? "إضافة واختيار" : "Add and Select"}
-          </ActionButton>
-          <ActionButton
-            action="cancel"
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-          >
-            {ar ? "إلغاء" : "Cancel"}
-          </ActionButton>
-        </div>
       </form>
     </Modal>
   );

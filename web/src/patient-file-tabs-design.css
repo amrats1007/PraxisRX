@@ -29,7 +29,7 @@
   border-block-end: none;
 }
 .patient-file .file-timeline-panel > .card-title {
-  justify-content: flex-end;
+  justify-content: right;
 }
 .patient-file
   :is(.file-details-layout, .file-account-ledgers, .file-timeline-panel)

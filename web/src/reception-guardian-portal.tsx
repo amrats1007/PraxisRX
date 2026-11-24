@@ -62,6 +62,9 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       : null;
   const [showLinks, setShowLinks] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createActionsTarget, setCreateActionsTarget] =
+    useState<HTMLDivElement | null>(null);
+  const closeCreate = () => setCreateOpen(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const choose = (row: Row) => {
     setSelection({ row, revision: accessRevision, actorId: actor?.id });
@@ -451,6 +454,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                     guardians={[selected]}
                     guardian={selected}
                     active={selectedTab === "bindings"}
+                    defaultOpen
                   />
                 </div>
               )}
@@ -567,6 +571,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       {canCreate && createOpen && (
         <Modal
           id="reception-guardian-create-dialog"
+          className="portal-guardian-create-dialog"
           title={
             ar
               ? "إنشاء حساب ولي أمر في العيادة"
@@ -579,13 +584,21 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           }
           titleIcon={<UserPlus size={20} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
-          onClose={() => setCreateOpen(false)}
+          onClose={closeCreate}
+          footer={
+            <div
+              className="portal-guardian-create-actions"
+              ref={setCreateActionsTarget}
+            />
+          }
         >
           <ProvisionGuardian
             key={accessRevision}
             variant="modal"
+            actionsTarget={createActionsTarget}
+            onCancel={closeCreate}
             onLink={(guardian) => {
-              setCreateOpen(false);
+              closeCreate();
               choose(guardian);
               window.setTimeout(() =>
                 document.getElementById(panelId("bindings"))?.focus(),

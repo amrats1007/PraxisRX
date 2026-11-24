@@ -1,73 +1,499 @@
 .internet-access {
+  --internet-access-gap: var(--space-4);
+  container: internet-access / inline-size;
   display: grid;
-  gap: 16px;
-  min-width: 0;
+  gap: var(--internet-access-gap);
+  min-inline-size: 0;
 }
-.internet-access-form {
-  border: 0;
-  padding: 0;
+
+.internet-access-card {
+  min-inline-size: 0;
   margin: 0;
-  display: grid;
-  gap: 16px;
-  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
-.internet-access label {
+
+.internet-access-status,
+.internet-access-settings .admin-section.internet-access-card {
+  padding: clamp(14px, 2.5cqi, 24px);
+}
+
+.internet-access-status {
+  background: linear-gradient(
+    145deg,
+    var(--surface) 35%,
+    color-mix(in srgb, var(--teal-soft) 56%, var(--surface))
+  );
+}
+
+.internet-access-status-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
-.internet-access label input:not([type="radio"]):not([type="checkbox"]) {
-  flex: 1 1 240px;
-  min-width: 0;
+
+.internet-access-status-main {
+  display: flex;
+  flex: 1 1 270px;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
 }
-.internet-access-notice,
-.internet-access-warning {
+
+.internet-access-status-main > div {
+  min-inline-size: 0;
+}
+
+.internet-access-status-main h3 {
+  line-height: var(--line-heading);
+}
+
+.internet-access-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: var(--radius-control);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.internet-access-status-icon {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.internet-access-state {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.internet-access-state .admin-status {
+  font-weight: 600;
+}
+
+.internet-access-state p,
+.internet-access-test p,
+.internet-access-help,
+.internet-access-empty {
   margin: 0;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--warning-bg);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+
+.internet-access-test {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+  max-inline-size: 25ch;
+  text-align: end;
+}
+
+.internet-access-test-results:not(:empty) {
+  margin-block-start: var(--space-3);
+}
+
+.internet-access-probe {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.internet-access-probe li,
+.internet-access .internet-access-tunnel-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.internet-access-probe li > svg,
+.internet-access-notice > svg,
+.internet-access-tunnel-error > svg {
+  flex: 0 0 auto;
+  margin-block-start: 0.15em;
+}
+
+.internet-access-probe li > svg {
+  color: var(--danger);
+}
+
+.internet-access-probe [data-result="ok"] > svg {
+  color: var(--teal);
+}
+
+.internet-access-probe [data-result="access_protected"] > svg {
   color: var(--warning-text);
 }
-.internet-access-warning p {
-  margin: 0 0 6px;
+
+.internet-access-notice,
+.internet-access-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: var(--font-size-small);
 }
+
+.internet-access-notice p,
+.internet-access-warning p {
+  margin: 0;
+}
+
 .internet-access-error {
   margin: 0;
   color: var(--danger);
+  font-size: var(--font-size-small);
   overflow-wrap: anywhere;
 }
-.internet-access-routes {
-  width: 100%;
-  border-collapse: collapse;
+
+.internet-access .internet-access-tunnel-error {
+  margin-block-start: var(--space-3);
 }
-.internet-access-routes th,
-.internet-access-routes td {
-  text-align: start;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
+
+.internet-access-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--internet-access-gap);
+  min-inline-size: 0;
 }
-.internet-access-links,
-.internet-access-probe {
+
+.internet-access-connector {
+  display: grid;
+  gap: var(--internet-access-gap);
+  min-inline-size: 0;
+}
+
+.internet-access-settings .admin-section-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.internet-access h4 {
   margin: 0;
-  padding-inline-start: 18px;
-  overflow-wrap: anywhere;
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  line-height: var(--line-label);
 }
-.internet-access-probe [data-result="ok"] {
+
+.internet-access-modes {
+  display: block;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.internet-access-modes > legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.internet-access-mode-options,
+.internet-access-addresses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.internet-access-addresses {
+  margin-block-start: var(--space-4);
+}
+
+.internet-access-addresses > :only-child,
+.internet-access-addresses > .internet-access-error {
+  grid-column: 1 / -1;
+}
+
+.internet-access-mode-options > label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.internet-access-mode-options > label:has(input:checked) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.internet-access-mode-options > label:has(input:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.internet-access-mode-options > label:has(input:disabled) {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.internet-access-mode-options input {
+  flex: 0 0 auto;
+  inline-size: 16px;
+  min-block-size: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--teal);
+}
+
+.internet-access-mode-options label > span,
+.internet-access-advanced-title {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.internet-access-mode-options strong,
+.internet-access-advanced-title strong {
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+}
+
+.internet-access-mode-options small,
+.internet-access-advanced-title small {
+  color: var(--muted);
+  line-height: var(--line-body);
+}
+
+.internet-access-portals,
+.internet-access-cloud-routes {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border);
+}
+
+.internet-access-portal {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.internet-access-portal > label.system-toggle {
+  inline-size: 100%;
+  min-block-size: 48px;
+}
+
+.internet-access-portal .system-toggle > span {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.internet-access-portal .system-toggle > svg {
+  flex: 0 0 auto;
   color: var(--teal);
 }
-.internet-access-advanced summary {
-  cursor: pointer;
-  color: var(--muted);
-}
-.internet-access-advanced[open] {
-  display: grid;
-  gap: 12px;
-}
-.internet-access-actions {
+
+.internet-access-portal-link {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.internet-access-portal-link bdi {
+  flex: 1 1 140px;
+  min-inline-size: 0;
+  padding-inline: var(--space-1);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.internet-access-portal-link button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 36px;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
+  color: var(--teal);
+}
+
+.internet-access-token {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.internet-access-token-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.internet-access-token-removal > input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.internet-access-empty {
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.internet-access-routes {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.internet-access-routes th,
+.internet-access-routes td {
+  padding: var(--space-2);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.internet-access-routes th {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.internet-access-routes th:first-child {
+  inline-size: 46%;
+}
+
+.internet-access-advanced > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) clamp(14px, 2.5cqi, 24px);
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.internet-access-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.internet-access-advanced > summary:hover {
+  background: var(--bg);
+}
+
+.internet-access-advanced-title {
+  flex: 1 1 auto;
+}
+
+.internet-access-advanced > summary > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.internet-access-advanced[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.internet-access-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4) clamp(14px, 2.5cqi, 24px);
+  border-block-start: 1px solid var(--border);
+}
+
+.internet-access-advanced-fields
+  > :is(.internet-access-error, .field:first-of-type) {
+  grid-column: 1 / -1;
+}
+
+.internet-access-advanced-fields > .field:first-of-type {
+  max-inline-size: 170px;
+}
+
+.internet-access-actions,
+.internet-access-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.internet-access-confirm-actions {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--admin-padding, var(--space-4));
+  border-block-start: 1px solid var(--border);
+}
+
+.internet-access-warning {
+  flex-direction: column;
+  margin-block-end: var(--space-4);
+}
+
+@container internet-access (max-width: 720px) {
+  .internet-access-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container internet-access (max-width: 430px) {
+  .internet-access-status-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .internet-access-test {
+    justify-items: stretch;
+    max-inline-size: none;
+    text-align: start;
+  }
+
+  .internet-access-mode-options,
+  .internet-access-addresses,
+  .internet-access-advanced-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .internet-access-portal-link button {
+    justify-content: center;
+    inline-size: var(--action-height);
+    min-block-size: var(--action-height);
+  }
+
+  .internet-access-portal-link button > span {
+    display: none;
+  }
+
+  .internet-access-actions > button {
+    inline-size: 100%;
+  }
 }

@@ -162,6 +162,10 @@
   padding: 6px;
   overflow: hidden;
 }
+.clinical-room-list[data-single-patient="true"] {
+  height: auto;
+  max-height: none;
+}
 .clinical-room-scroll {
   container-type: inline-size;
   flex: 1;
