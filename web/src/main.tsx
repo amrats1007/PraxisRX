@@ -90,11 +90,9 @@ import { version as systemVersion } from "../package.json";
 import { Landing } from "./landing";
 import { GuardianPortalUnavailable } from "./portal-entry";
 import { AdministrationHome } from "./administration-home";
-import { StaffHome } from "./staff-home";
 import { ReceptionShell } from "./reception-shell";
 import { RegistrationSourcesProvider } from "./registration-sources";
 import { PaymentMethodsProvider } from "./payment-methods";
-import { ReceptionHome } from "./reception-home";
 import { receptionAliases } from "./reception-model";
 import {
   sanitizeReceptionDrafts,
@@ -148,6 +146,12 @@ import { installTouchTables } from "./touch-tables";
 // initial bundle that every sign-in and page load pays for.
 const Setup = lazyPage("clinic-setup", "Setup", () =>
   import("./clinic-setup").then((m) => ({ default: m.Setup })),
+);
+const StaffHome = lazyPage("staff-home", "StaffHome", () =>
+  import("./staff-home").then((m) => ({ default: m.StaffHome })),
+);
+const ReceptionHome = lazyPage("reception-home", "ReceptionHome", () =>
+  import("./reception-home").then((m) => ({ default: m.ReceptionHome })),
 );
 const AccountProfile = lazyPage("account-profile", "AccountProfile", () =>
   import("./account-profile").then((m) => ({ default: m.AccountProfile })),

@@ -110,6 +110,8 @@ test.beforeAll(async ({ request }) => {
         opens: "00:00",
         closes: "23:55",
         days: [0, 1, 2, 3, 4, 5, 6],
+        // Align booking dates and attendance workdays for the same-day journey.
+        workday: { closesAt: "00:00", closesNextDay: true },
         visitTypes: [
           {
             id: "e2e-examination",
@@ -291,21 +293,8 @@ test("guardian registration wizard and mobile keyboard access", async ({
   await expect(
     page.getByRole("heading", { name: "المرضى", level: 1 }),
   ).toBeVisible();
-  const childForm = page.locator("details.guardian-child-registration");
-  await childForm.getByText("طلب إضافة مريض", { exact: true }).click();
-  await childForm
-    .getByLabel("الاسم", { exact: true })
-    .fill("طفل المسار " + nonce);
-  await childForm
-    .getByLabel("تاريخ الميلاد", { exact: true })
-    .fill("2023/05/02");
-  await childForm.getByLabel("النوع", { exact: true }).selectOption("male");
-  await childForm.getByLabel("صلة القرابة", { exact: true }).fill("parent");
-  await childForm.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(
-    page
-      .locator(".guardian-child-request")
-      .getByText("طفل المسار " + nonce, { exact: true }),
+    page.getByText(/يربط فريق العيادة أطفالك بحسابك/),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   // Phones get a bottom tab bar; pages beyond the first four live in "More".
@@ -390,8 +379,9 @@ test("appointment, attendance, consultation finish and cash refund through two r
     .getByRole("button", { name: /^مكتب حجز وتسجيل/ })
     .click();
   await expect(secretary.locator(".sidebar")).toHaveCount(0);
-  const todayResponse = await page.request.get("/api/v1/staff/reception/day");
-  const today = (await todayResponse.json()).data.day;
+  const workdayResponse = await page.request.get("/api/v1/staff/reception/day");
+  await expect(workdayResponse).toBeOK();
+  const workdayDate = (await workdayResponse.json()).data.day;
   // The desk starts from a patient search; one dialog books or registers.
   await secretary
     .getByRole("combobox", { name: "ابحث عن المريض أولًا", exact: true })
@@ -409,7 +399,7 @@ test("appointment, attendance, consultation finish and cash refund through two r
     .getByRole("combobox", { name: "طريقة الدفع", exact: true })
     .selectOption("cash");
   await expect(booking.getByLabel("التاريخ", { exact: true })).toHaveValue(
-    today.replaceAll("-", "/"),
+    workdayDate.replaceAll("-", "/"),
   );
   await booking.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(booking).toHaveCount(0);
@@ -1542,10 +1532,11 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     .locator(".sidebar")
     .getByRole("button", { name: "المرضى", exact: true })
     .click();
-  const requestChild = page
-    .locator("details.guardian-child-registration")
-    .getByText("طلب إضافة مريض", { exact: true });
-  await expect(requestChild).toBeVisible();
+  const linkedPatients = page.getByRole("heading", {
+    name: "المرضى المرتبطون",
+    exact: true,
+  });
+  await expect(linkedPatients).toBeVisible();
   await page.context().setOffline(true);
   await command(
     staff,
@@ -1576,7 +1567,7 @@ test("temporary guardian password and current-policy acknowledgements gate the r
   await gate
     .getByRole("button", { name: "الموافقة والمتابعة", exact: true })
     .click();
-  await expect(requestChild).toBeVisible();
+  await expect(linkedPatients).toBeVisible();
   await staff.dispose();
 });
 

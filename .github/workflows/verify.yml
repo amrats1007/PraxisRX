@@ -31,13 +31,13 @@ jobs:
       PRAXISRX_E2E_BUILD_DIR: ${{ github.workspace }}/.local/ci-web
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         id: go_setup
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         id: node_setup
         with:
           node-version: "24"
@@ -174,7 +174,7 @@ jobs:
           if (Test-Path -LiteralPath .local/ci-artifacts/clinic-server.exe) { $taskArguments += @('--artifact','.local/ci-artifacts/clinic-server.exe') }
           node @taskArguments
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: windows-verification-${{ github.sha }}
