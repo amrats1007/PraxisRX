@@ -5,6 +5,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({
   serviceWorkers: "block",
+  reducedMotion: "reduce",
   // Headless Chromium hides scrollbars by default; exercise Windows layout behavior.
   launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
 });
@@ -34,10 +35,52 @@ async function measureHome(page: Page, workspace: string) {
   });
 }
 
+const workspaceLabels = {
+  reception: [
+    "مساحة الاستقبال",
+    "Reception Workspace",
+    "Open reception workspace",
+  ],
+  doctor: ["مساحة الطبيب", "Doctor Workspace", "Open doctor workspace"],
+  administration: [
+    "مساحة الإدارة",
+    "Administration Workspace",
+    "Open Administration Workspace",
+  ],
+} as const;
+
+async function switchWorkspace(
+  page: Page,
+  workspace: keyof typeof workspaceLabels,
+  lang: "ar" | "en",
+  phone: boolean,
+) {
+  const ar = lang === "ar";
+  const [arabic, english, desktopEnglish] = workspaceLabels[workspace];
+  const header = page.locator("header.system-header");
+  const more = ar ? "المزيد" : "More";
+  const controls = phone ? page.locator(".touch-nav") : header;
+  await controls
+    .getByRole("button", {
+      name: phone ? more : ar ? "تبديل المساحة" : "Switch Workspace",
+      exact: true,
+    })
+    .click();
+  const menu = phone ? page.getByRole("dialog", { name: more }) : header;
+  const target = phone
+    ? ar
+      ? `${arabic} تبديل المساحة`
+      : `${english} Switch workspace`
+    : ar
+      ? `فتح ${arabic}`
+      : desktopEnglish;
+  await menu.getByRole("button", { name: target, exact: true }).click();
+}
+
 for (const workspace of ["reception", "doctor"] as const)
   for (const lang of ["ar", "en"] as const)
     for (const width of [390, 1280, 1920])
-      test(`${workspace} ${lang} ${width}px keeps cards and date stable during workspace entry`, async ({
+      test(`${workspace} ${lang} ${width}px keeps cards and heading stable during workspace entry`, async ({
         page,
       }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });
@@ -53,8 +96,7 @@ for (const workspace of ["reception", "doctor"] as const)
           content: "html::-webkit-scrollbar { width: 16px; }",
         });
         await page.evaluate(() => document.fonts.ready);
-        const ar = lang === "ar";
-        const header = page.locator("header.system-header");
+        const phone = width === 390;
         const evidence = [];
         for (let entry = 0; entry < 2; entry++) {
           let release!: () => void;
@@ -68,25 +110,7 @@ for (const workspace of ["reception", "doctor"] as const)
           await page.route("**/api/v1/staff/reception/day?**", delay);
           await page.route("**/api/v1/staff/dashboard?**", delay);
           try {
-            await header
-              .getByRole("button", {
-                name: ar ? "تبديل المساحة" : "Switch Workspace",
-                exact: true,
-              })
-              .click();
-            await header
-              .getByRole("button", {
-                name:
-                  workspace === "reception"
-                    ? ar
-                      ? "فتح مساحة الاستقبال"
-                      : "Open reception workspace"
-                    : ar
-                      ? "فتح مساحة الطبيب"
-                      : "Open doctor workspace",
-                exact: true,
-              })
-              .click();
+            await switchWorkspace(page, workspace, lang, phone);
             const home = page.locator(`.${workspace}-home`);
             await expect(home.locator(".home-app-card").first()).toBeVisible();
             const before = await measureHome(page, workspace);
@@ -127,18 +151,7 @@ for (const workspace of ["reception", "doctor"] as const)
             await page.unroute("**/api/v1/staff/reception/day?**", delay);
             await page.unroute("**/api/v1/staff/dashboard?**", delay);
           }
-          await header
-            .getByRole("button", {
-              name: ar ? "تبديل المساحة" : "Switch Workspace",
-              exact: true,
-            })
-            .click();
-          await header
-            .getByRole("button", {
-              name: ar ? "فتح مساحة الإدارة" : "Open Administration Workspace",
-              exact: true,
-            })
-            .click();
+          await switchWorkspace(page, "administration", lang, phone);
           await expect(page).toHaveURL(/\/staff\/admin$/);
         }
         await writeFile(

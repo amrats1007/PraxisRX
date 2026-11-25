@@ -8,14 +8,52 @@ import {
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`mobile ${lang} workspace date stays beside the title`, async ({
+  test(`${lang} doctor metrics keep the same icon-to-number spacing`, async ({
+    page,
+  }) => {
+    await doctor(page, {
+      lang,
+      dashboard: {
+        counts: {
+          appointmentsToday: 0,
+          waiting: 0,
+          inRoom: 0,
+          completedToday: 0,
+        },
+      },
+    });
+    const metrics = page.locator(".doctor-home .staff-home-stats > div");
+    await expect(metrics).toHaveCount(4);
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => document.fonts.ready);
+      const gaps = await metrics.evaluateAll((items) =>
+        items.map((item) => {
+          const icon = item.querySelector("svg")!.getBoundingClientRect();
+          const value = document.createRange();
+          value.selectNodeContents(item.querySelector("strong")!);
+          const number = value.getBoundingClientRect();
+          return getComputedStyle(item).direction === "rtl"
+            ? icon.left - number.right
+            : number.left - icon.right;
+        }),
+      );
+      expect(Math.min(...gaps)).toBeGreaterThan(0);
+      expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+    }
+  });
+
+  test(`mobile ${lang} doctor home shows its banner with the date beside the title`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.clock.setFixedTime(new Date("2026-11-24T10:00:00Z"));
     await doctor(page, { lang });
-    const title = page.locator(".doctor-home .page-heading-title");
-    const date = page.locator(".doctor-home .staff-home-date");
+    const intro = page.locator(".doctor-home .workspace-page-heading");
+    const title = intro.locator(".page-heading-title");
+    const date = intro.locator(".workspace-heading-date");
+    await expect(intro).toHaveCSS("border-top-width", "2px");
+    await expect(intro).toHaveCSS("border-radius", "12px");
     await expect(date).toContainText("2026");
     await expect(date.locator("svg")).toBeVisible();
     const weekday = date.locator(".workspace-heading-weekday");
@@ -61,9 +99,13 @@ for (const lang of ["ar", "en"] as const) {
         }),
       ).toBeLessThanOrEqual(24);
     }
-    await page.locator(".doctor-home .staff-home-intro").screenshot({
+    await intro.screenshot({
       path: test.info().outputPath(`workspace-date-${lang}.png`),
     });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(intro).toHaveCSS("border-top-width", "2px");
+    await expect(date).toBeVisible();
   });
 
   test(`mobile ${lang} waiting and booking cards contain long patient details`, async ({

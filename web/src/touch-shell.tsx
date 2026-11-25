@@ -11,12 +11,15 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  Search,
   X,
   type LucideIcon,
 } from "lucide-react";
 import type { DeviceClass } from "./device-class";
 import type { WorkspaceItem } from "./workspace-model";
 import type { Row } from "./api";
+import { normalizeApplicationSearch } from "./administration-model";
+import { emptyDataText } from "./i18n";
 import { useResource } from "./ui";
 import "./touch-shell.css";
 import "./touch-clinical.css";
@@ -290,6 +293,7 @@ export function TouchNavigation({
 }) {
   const ar = lang === "ar";
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   useScrollStripsIntoPlace();
   const live = useDoctorBadges(
     !!doctorBadges && items.some((item) => item.id === "dashboard"),
@@ -312,11 +316,19 @@ export function TouchNavigation({
     } else tabScroll.delete(id);
     onNavigate(id);
   };
-  const limit = 4;
-  const visible = items.length > limit + 1 ? items.slice(0, limit) : items;
-  const overflow = items.slice(visible.length);
+  const limit = device === "phone" || items[0]?.id === "administration" ? 4 : 5;
+  const visible = items.slice(0, limit);
+  const overflow = items.slice(limit);
   const overflowActive = overflow.some((item) => item.id === active);
   const moreLabel = ar ? "المزيد" : "More";
+  const searchable = overflow.length >= 7;
+  const search = searchable ? normalizeApplicationSearch(query) : "";
+  const matching = search
+    ? overflow.filter((item) =>
+        normalizeApplicationSearch(title(item.id)).includes(search),
+      )
+    : overflow;
+  const searchLabel = ar ? "البحث في التطبيقات" : "Search Applications";
   return (
     <>
       <nav
@@ -368,6 +380,7 @@ export function TouchNavigation({
           aria-current={overflowActive || moreActive ? "page" : undefined}
           onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true });
+            setQuery("");
             setOpen(true);
           }}
         >
@@ -382,8 +395,22 @@ export function TouchNavigation({
         onClose={() => setOpen(false)}
         title={moreLabel}
         closeLabel={ar ? "إغلاق" : "Close"}
+        toolbar={
+          searchable && (
+            <label className="touch-sheet-search">
+              <Search size={18} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={searchLabel}
+                placeholder={searchLabel}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+          )
+        }
       >
-        {moreHeader && (
+        {!search && moreHeader && (
           // Anything chosen in the header (the account) leaves the sheet.
           <div
             className="touch-sheet-header-slot"
@@ -392,14 +419,16 @@ export function TouchNavigation({
             {moreHeader}
           </div>
         )}
-        {overflow.length > 0 && (
+        {matching.length > 0 && (
           <div className="touch-sheet-group touch-sheet-apps">
-            {overflow.map((item) => (
+            {matching.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className="touch-sheet-cell"
-                aria-current={item.id === active ? "page" : undefined}
+                aria-current={
+                  item.id === active && !moreActive ? "page" : undefined
+                }
                 onClick={() => {
                   setOpen(false);
                   choose(item.id);
@@ -413,43 +442,49 @@ export function TouchNavigation({
             ))}
           </div>
         )}
-        {moreActions
-          .filter((group) => group.length)
-          .map((group, index) => (
-            <div className="touch-sheet-group" key={index}>
-              {group.map((action) => (
-                <button
-                  key={action.id}
-                  type="button"
-                  className="touch-sheet-cell"
-                  data-danger={action.danger || undefined}
-                  aria-pressed={action.pressed}
-                  disabled={action.disabled}
-                  onClick={() => {
-                    setOpen(false);
-                    action.onSelect();
-                  }}
-                >
-                  <span className="touch-sheet-icon">
-                    <action.icon size={19} aria-hidden="true" />
-                  </span>
-                  <span className="touch-sheet-text">
-                    <span>{action.label}</span>
-                    {action.description && (
-                      <small dir="auto">{action.description}</small>
+        {search && matching.length === 0 && (
+          <p className="touch-sheet-empty" role="status">
+            {emptyDataText(ar, "administrationApplicationSearch")}
+          </p>
+        )}
+        {!search &&
+          moreActions
+            .filter((group) => group.length)
+            .map((group, index) => (
+              <div className="touch-sheet-group" key={index}>
+                {group.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    className="touch-sheet-cell"
+                    data-danger={action.danger || undefined}
+                    aria-pressed={action.pressed}
+                    disabled={action.disabled}
+                    onClick={() => {
+                      setOpen(false);
+                      action.onSelect();
+                    }}
+                  >
+                    <span className="touch-sheet-icon">
+                      <action.icon size={19} aria-hidden="true" />
+                    </span>
+                    <span className="touch-sheet-text">
+                      <span>{action.label}</span>
+                      {action.description && (
+                        <small dir="auto">{action.description}</small>
+                      )}
+                    </span>
+                    {action.pressed !== undefined && (
+                      <span
+                        className="touch-switch"
+                        aria-hidden="true"
+                        data-on={action.pressed || undefined}
+                      />
                     )}
-                  </span>
-                  {action.pressed !== undefined && (
-                    <span
-                      className="touch-switch"
-                      aria-hidden="true"
-                      data-on={action.pressed || undefined}
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-          ))}
+                  </button>
+                ))}
+              </div>
+            ))}
       </TouchSheet>
     </>
   );
@@ -464,12 +499,14 @@ function TouchSheet({
   onClose,
   title,
   closeLabel,
+  toolbar,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   closeLabel: string;
+  toolbar?: ReactNode;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -528,11 +565,11 @@ function TouchSheet({
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
-        const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>(
-          "button:not(:disabled)",
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+          ":is(button, input):not(:disabled)",
         );
-        const first = buttons[0];
-        const last = buttons[buttons.length - 1];
+        const first = controls[0];
+        const last = controls[controls.length - 1];
         if (document.activeElement !== (event.shiftKey ? first : last)) return;
         event.preventDefault();
         (event.shiftKey ? last : first)?.focus();
@@ -560,6 +597,7 @@ function TouchSheet({
             <X size={22} aria-hidden="true" />
           </button>
         </div>
+        {toolbar}
         <div className="touch-sheet-body">{children}</div>
       </div>
     </dialog>,

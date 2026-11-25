@@ -99,6 +99,7 @@ type RegistrationDialogProps = {
   bookingRequest?: BookingRequest;
   followupRequest?: FollowupBookingRequest;
   initialMode: "arrival" | "booking";
+  editBookingOnOpen?: boolean;
   newPatient?: boolean;
   patientOnly?: boolean;
   onClose: () => void;
@@ -124,6 +125,7 @@ function RegularRegistrationDialog({
   visit,
   followupRequest,
   initialMode,
+  editBookingOnOpen = false,
   newPatient = false,
   patientOnly = false,
   onClose,
@@ -135,6 +137,7 @@ function RegularRegistrationDialog({
   visit?: ReceptionRow;
   followupRequest?: FollowupBookingRequest;
   initialMode: "arrival" | "booking";
+  editBookingOnOpen?: boolean;
   newPatient?: boolean;
   patientOnly?: boolean;
   onClose: () => void;
@@ -362,7 +365,7 @@ function RegularRegistrationDialog({
   const paymentMode = fields.paymentMode ?? pinned?.paymentMode ?? "later";
   const paymentSubmethod = fields.transferType ?? pinned?.transferType ?? "";
   const bookingEdit = useFormEditMode(
-    editingBooking,
+    editingBooking && !editBookingOnOpen,
     JSON.stringify([
       actor?.id,
       accessRevision,

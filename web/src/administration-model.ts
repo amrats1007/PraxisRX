@@ -7,6 +7,14 @@ import {
 } from "./administration-catalog";
 export * from "./administration-catalog";
 
+export function normalizeApplicationSearch(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase()
+    .trim();
+}
+
 export function administrationApplicationAllowed(
   actor: Actor | null,
   application: AdministrationApplication,

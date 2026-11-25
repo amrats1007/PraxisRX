@@ -28,7 +28,12 @@ async function requestsFixture(
     "appointments.read",
     "patients.read",
     ...(writable
-      ? ["appointments.create", "appointments.manage", "patients.create"]
+      ? [
+          "appointments.create",
+          "appointments.manage",
+          "appointments.delete",
+          "patients.create",
+        ]
       : []),
     ...(review ? ["appointments.review", "guardians.read"] : []),
   ];
@@ -170,10 +175,10 @@ async function requestsFixture(
       const filtered = followups
         .map((row) => ({
           ...row,
-          bookingStatus: booked ? "booked" : "pending",
-          appointmentId: booked ? "a1" : "",
-          bookingDay: booked ? "2026-10-25" : "",
-          bookingOrder: booked ? 1 : null,
+          bookingStatus: booked ? "booked" : row.bookingStatus,
+          appointmentId: booked ? "a1" : row.appointmentId,
+          bookingDay: booked ? "2026-10-25" : row.bookingDay,
+          bookingOrder: booked ? 1 : row.bookingOrder,
         }))
         .filter(
           (row) =>
@@ -420,6 +425,12 @@ for (const lang of ["ar", "en"])
     const row = page.locator(".reception-followup-request");
     await expect(row).toContainText("نور أحمد");
     await expect(row).toContainText(ar ? "متابعة الطبيب" : "Doctor Follow-Up");
+    const headers = page.locator(".reception-request-list-header > span");
+    const visitDate = row.locator(".reception-request-visit-date");
+    const position = row.locator(".reception-request-position");
+    await expect(headers).toHaveCount(5);
+    await expect(visitDate).toHaveCount(0);
+    await expect(position).toHaveCount(0);
     await row
       .getByRole("button", {
         name: ar ? "استكمال الحجز" : "Complete Booking",
@@ -429,7 +440,7 @@ for (const lang of ["ar", "en"])
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByLabel(ar ? "التاريخ" : "Date", { exact: true }),
-    ).toHaveValue("2026-10-25");
+    ).toHaveValue(ar ? "2026/10/25" : "25/10/2026");
     await expect(
       dialog.getByLabel(ar ? "نوع الزيارة" : "Visit Type", { exact: true }),
     ).toHaveValue("exam");
@@ -442,7 +453,7 @@ for (const lang of ["ar", "en"])
     await expect(identity).toContainText(f.patient.address);
     await expect(identity).toContainText(f.patient.nationalId);
     await expect(identity.locator('[data-field="dob"]')).toContainText(
-      "01/05/2023",
+      ar ? "2023/05/01" : "01/05/2023",
     );
     await expect(identity.locator('[data-field="gender"]')).toContainText(
       ar ? "أنثى" : "Female",
@@ -471,14 +482,162 @@ for (const lang of ["ar", "en"])
       followupRecordId: "f1",
       followupRecordVersion: 2,
     });
-    await page
-      .getByLabel(ar ? "حالة الحجز" : "Booking Status", { exact: true })
-      .selectOption("booked");
-    await expect(row.locator(".reception-request-booking")).toContainText(
-      ar ? "الحجز:" : "Booking:",
+    const bookingStatus = page.getByLabel(
+      ar ? "حالة الحجز" : "Booking Status",
+      {
+        exact: true,
+      },
     );
+    await bookingStatus.selectOption("all");
+    await expect(row).toBeVisible();
+    await expect(headers).toHaveCount(5);
+    await expect(visitDate).toHaveCount(0);
+    await expect(position).toHaveCount(0);
+    await bookingStatus.selectOption("booked");
+    await expect(headers.nth(4)).toHaveText(
+      ar ? "تاريخ الزيارة" : "Visit Date",
+    );
+    await expect(headers.nth(5)).toHaveText(ar ? "الدور" : "Position");
+    await expect(
+      row.locator(".reception-request-visit-date time"),
+    ).toHaveAttribute("datetime", "2026-10-25");
+    await expect(row.locator(".reception-request-position dd")).toHaveText("1");
+    await expect(row.locator(".reception-request-booking")).toHaveCount(0);
     expect(f.requests.some((p) => p.includes("/staff/records"))).toBe(false);
   });
+
+test("follow-up actions use the linked booking and hide after attendance", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page, "en");
+  const future = {
+    ...f.followup,
+    patientName: "Future Booking",
+    bookingStatus: "booked",
+    appointmentId: "a-future",
+    appointmentStatus: "scheduled",
+    bookingDay: "2026-10-25",
+  };
+  const past = {
+    ...future,
+    id: "f-past",
+    patientName: "Past Booking",
+    appointmentId: "a-past",
+    appointmentActionable: true,
+    bookingDay: "2026-10-19",
+  };
+  const attended = {
+    ...past,
+    id: "f-attended",
+    patientName: "Attended Booking",
+    appointmentId: "a-attended",
+    appointmentStatus: "arrived",
+    appointmentActionable: false,
+  };
+  const rows = [future, past, attended];
+  f.setRows(rows);
+  await page.route("**/api/v1/staff/appointments?appointmentId=*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const id = query.get("appointmentId");
+    const row = rows.find((entry) => entry.appointmentId === id);
+    expect(query.get("status")).toBe("scheduled");
+    expect(query.get("patientId")).toBe(f.followup.patientId);
+    if (row === future) expect(query.get("day")).toBe(future.bookingDay);
+    return route.fulfill({
+      json: {
+        data: row
+          ? [
+              ...(row === future
+                ? [{ id: "a-other", status: "scheduled" }]
+                : []),
+              {
+                id,
+                patientId: row.patientId,
+                patientName: row.patientName,
+                status: "scheduled",
+                visitType: "exam",
+                priority: "normal",
+                source: "doctor-followup",
+                bookingDay: row.bookingDay,
+                version: 4,
+              },
+            ]
+          : [],
+      },
+    });
+  });
+  await page.route("**/api/v1/staff/appointments/a-future", async (route) => {
+    expect(route.request().method()).toBe("PUT");
+    expect(route.request().postDataJSON()).toMatchObject({
+      day: "2026-10-26",
+      version: 4,
+    });
+    future.bookingDay = "2026-10-26";
+    await route.fulfill({
+      json: {
+        data: {
+          id: future.appointmentId,
+          version: 5,
+          bookingDay: future.bookingDay,
+        },
+      },
+    });
+  });
+  await page.route(
+    "**/api/v1/staff/appointments/a-past/cancel",
+    async (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        version: 4,
+        reason: "Patient requested cancellation",
+      });
+      past.bookingStatus = "pending";
+      await route.fulfill({
+        json: { data: { id: past.appointmentId, status: "cancelled" } },
+      });
+    },
+  );
+  await page
+    .getByRole("button", { name: "Follow-Up Booking Requests", exact: true })
+    .click();
+  await page
+    .getByLabel("Booking Status", { exact: true })
+    .selectOption("booked");
+  const cards = page.locator(".reception-followup-request");
+  const futureRow = cards.filter({ hasText: future.patientName });
+  const pastRow = cards.filter({ hasText: past.patientName });
+  const attendedRow = cards.filter({ hasText: attended.patientName });
+  await expect(attendedRow).toBeVisible();
+  await expect(attendedRow.getByRole("button")).toHaveCount(0);
+  await expect(
+    pastRow.getByRole("button", { name: "Edit Visit" }),
+  ).toBeVisible();
+  const edit = futureRow.getByRole("button", { name: "Edit Visit" });
+  const cancel = futureRow.getByRole("button", { name: "Cancel Visit" });
+  for (const action of [edit, cancel]) {
+    await expect(action).toBeVisible();
+    await expect(action).toHaveText("");
+    await expect(action.locator("svg")).toBeVisible();
+  }
+
+  await edit.click();
+  const dialog = page.getByRole("dialog");
+  const date = dialog.getByLabel("Date", { exact: true });
+  await expect(date).toHaveValue("25/10/2026");
+  await date.fill("26/10/2026");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    futureRow.locator(".reception-request-visit-date time"),
+  ).toHaveAttribute("datetime", "2026-10-26");
+
+  await pastRow.getByRole("button", { name: "Cancel Visit" }).click();
+  await dialog
+    .getByLabel("Cancellation Reason")
+    .fill("Patient requested cancellation");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(pastRow).toHaveCount(0);
+});
 
 for (const lang of ["ar", "en"])
   test(`${lang} an undated follow-up requires choosing a booking date`, async ({
@@ -509,7 +668,7 @@ for (const lang of ["ar", "en"])
     await expect(
       dialog.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
     ).toBeDisabled();
-    await date.fill("2026-10-25");
+    await date.fill(ar ? "2026/10/25" : "25/10/2026");
     await dialog
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -538,7 +697,7 @@ test("a failed follow-up booking keeps the patient and chosen booking fields", a
   await dialog.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("تغيرت المتابعة");
   await expect(dialog.getByLabel("التاريخ", { exact: true })).toHaveValue(
-    "2026-10-25",
+    "2026/10/25",
   );
   await expect(dialog).toContainText("نور أحمد");
   expect(f.writes.filter((w) => w.path === "/staff/appointments")).toHaveLength(
@@ -651,6 +810,20 @@ for (const source of ["doctor_followup", "guardian_portal"] as const) {
     await expect(search).toBeFocused();
     await search.clear();
     await expect(rows).toHaveCount(2);
+    await search.fill("5555555555555555");
+    const empty = list.locator(".reception-requests-empty");
+    await expect(empty.locator("p")).toHaveText(
+      "لا توجد طلبات زيارات مطابقة للبحث والتصفية الحالية.",
+    );
+    await expect(empty.locator("svg")).toHaveCount(0);
+    if (source === "guardian_portal") {
+      f.setRows([]);
+      await search.clear();
+      await expect(empty.locator("p")).toHaveText(
+        "لا توجد طلبات زيارات بانتظار الحجز.",
+      );
+      await expect(empty.locator("svg")).toHaveCount(0);
+    }
   });
 }
 

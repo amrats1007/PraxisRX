@@ -8,7 +8,7 @@ import { emptyDataText } from "./i18n";
 import { orderedMeasurementEntries } from "./measurement-order";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
-import { useDeviceClass } from "./device-class";
+import { deviceClass, useDeviceClass } from "./device-class";
 import {
   ResourceTransitionBoundary,
   useResourceTransition,
@@ -678,6 +678,8 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
   const [editingPatient, setEditingPatient] = useState<Row | null>(null);
   const [guardianPatient, setGuardianPatient] = useState<Row | null>(null);
   const [profileTab, setProfileTab] = useState("basic");
+  const profileTabs = useRef<HTMLDivElement>(null);
+  const scrolledPatient = useRef<string | null>(null);
   const patientCount = useResource<{ count: number }>(
     can("patients.read") ? "/staff/patients?view=count" : null,
   );
@@ -690,6 +692,19 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
   const profile = useResource<Row>(
     selected ? "/staff/patients/" + selected.id : null,
   );
+  useEffect(() => {
+    const patientId = selected?.id;
+    if (
+      patientId &&
+      patientId !== scrolledPatient.current &&
+      !profile.loading &&
+      profileTabs.current &&
+      deviceClass() === "phone"
+    ) {
+      profileTabs.current.scrollIntoView({ block: "start" });
+      scrolledPatient.current = patientId;
+    }
+  }, [selected?.id, profile.loading]);
   const visitCount = useResource<{ counts: { all: number } }>(
     selected
       ? `/staff/patient-visit-history?context=directory&patientId=${encodeURIComponent(selected.id)}&limit=1`
@@ -814,6 +829,8 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
                 }
                 rows={r.data || []}
                 onSelect={(row) => {
+                  if (selected?.id === row.id && deviceClass() === "phone")
+                    profileTabs.current?.scrollIntoView({ block: "start" });
                   profileTransition.run(() => {
                     setSelected(row);
                     setEditingPatient(null);
@@ -901,6 +918,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
           <Card className="patient-profile" busy={profileTransition.pending}>
             <State resource={profile}>
               <div
+                ref={profileTabs}
                 className="patient-profile-tabs"
                 role="group"
                 aria-label={

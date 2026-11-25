@@ -52,21 +52,23 @@ export default function Modal({
     const element = dialog.current!;
     const trigger = document.activeElement;
     element.showModal();
-    const firstInput = Array.from(
-      element.querySelectorAll<HTMLElement>(
-        'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), select, textarea, [contenteditable="true"]',
-      ),
-    ).find(
-      (field) =>
-        !field.matches(":disabled, [readonly]") &&
-        !field.closest("[inert]") &&
-        field.tabIndex >= 0 &&
-        field.getClientRects().length > 0 &&
-        getComputedStyle(field).visibility === "visible",
-    );
-    (firstInput || element.querySelector<HTMLElement>(".modal-close"))?.focus({
-      preventScroll: true,
-    });
+    const close = element.querySelector<HTMLElement>(".modal-close");
+    // Leave the form visible until a touch user chooses a field to edit.
+    const firstInput = document.documentElement.hasAttribute("data-finger")
+      ? undefined
+      : Array.from(
+          element.querySelectorAll<HTMLElement>(
+            'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), select, textarea, [contenteditable="true"]',
+          ),
+        ).find(
+          (field) =>
+            !field.matches(":disabled, [readonly]") &&
+            !field.closest("[inert]") &&
+            field.tabIndex >= 0 &&
+            field.getClientRects().length > 0 &&
+            getComputedStyle(field).visibility === "visible",
+        );
+    (firstInput || close)?.focus({ preventScroll: true });
     return () => {
       element.close();
       if (trigger instanceof HTMLElement && trigger.isConnected)

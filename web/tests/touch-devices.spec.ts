@@ -156,6 +156,8 @@ test("guardian booking request on touch asks for a day without a time grid", asy
 test("administration tabs are short and the More sheet lists every app", async ({
   page,
 }) => {
+  const tablet = page.viewportSize()!.width >= 600;
+  if (tablet) await page.setViewportSize({ width: 700, height: 900 });
   await serveRegistrationBuild(page);
   await receptionFixture(page, {
     role: "admin",
@@ -165,6 +167,15 @@ test("administration tabs are short and the More sheet lists every app", async (
   });
   await expect(page.locator("main")).toBeVisible();
   await expectTouchShell(page);
+  await expect(page.locator(".administration-welcome")).toBeHidden();
+  const tools = page
+    .locator(".administration-grid")
+    .first()
+    .getByRole("button");
+  const first = (await tools.nth(0).boundingBox())!;
+  const second = (await tools.nth(1).boundingBox())!;
+  if (tablet) expect(first.y).toBeCloseTo(second.y);
+  else expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
   await expect(page.locator(".touch-nav .touch-tab-label").first()).toHaveText(
     "الإدارة",
   );
@@ -309,7 +320,7 @@ test("tablet landscape shows the patient beside the visit", async ({
   test.skip(page.viewportSize()!.width < 600, "Tablets only");
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({
-    width: Math.max(width, height),
+    width: 960,
     height: Math.min(width, height),
   });
   await doctorInRoom(page);
@@ -317,7 +328,12 @@ test("tablet landscape shows the patient beside the visit", async ({
   await page
     .locator(`.clinical-room-option[data-visit-id="${designVisit.id}"]`)
     .tap();
-  await expect(page.locator(".clinical-patient-summary")).toBeVisible();
+  await expect(
+    page.locator('.clinical-room-option[aria-pressed="true"]'),
+  ).toHaveAttribute("data-visit-id", designVisit.id);
+  await expect(
+    page.locator(".clinical-patient-summary").getByText("Routine follow-up"),
+  ).toBeVisible();
   const panels = (await page
     .locator(".clinical-patient-panels")
     .boundingBox())!;
@@ -328,6 +344,9 @@ test("tablet landscape shows the patient beside the visit", async ({
       visit.x + visit.width <= panels.x + 1,
   ).toBe(true);
   expect(Math.abs(panels.y - visit.y)).toBeLessThan(4);
+  const tabs = page.locator(".clinical-workflow-tabs > button");
+  expect((await tabs.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectTouchShell(page);
   await shot(page, "doctor-tablet-landscape");
 });
 
@@ -407,6 +426,18 @@ test("a short landscape screen keeps navigation compact and tappable", async ({
   expect(
     (await touchTab(page, "More").boundingBox())!.height,
   ).toBeGreaterThanOrEqual(44);
+  const header = page.locator(".system-header.topbar");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+  await expect.poll(async () => (await header.boundingBox())?.y).toBeCloseTo(0);
+  await header.locator(".notifications > button").tap();
+  const notifications = header.locator(".notification-panel");
+  await expect(notifications).toBeVisible();
+  const panel = (await notifications.boundingBox())!;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y);
+  await notifications.locator(".notification-close").tap();
   await touchTab(page, "More").tap();
   const menu = page.getByRole("dialog", { name: "More" });
   await expect(menu).toBeVisible();
@@ -416,29 +447,128 @@ test("a short landscape screen keeps navigation compact and tappable", async ({
   await expect(menu.locator(".touch-sheet")).toBeInViewport({ ratio: 1 });
 });
 
-test("doctor home keeps the first two shortcuts compact and readable on phones", async ({
+test("phone reception keeps patient actions together and opens a tappable form", async ({
   page,
 }) => {
   test.skip(page.viewportSize()!.width >= 600, "Phones only");
-  await page.setViewportSize({ width: 390, height: 720 });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, { lang: "en", permissions: ["*"] });
+
+  const search = page.locator(".reception-patient-search");
+  const create = search.getByRole("button", {
+    name: "New Patient",
+    exact: true,
+  });
+  const options = search.locator("summary");
+  await expect(create).toBeEnabled();
+  const createBox = (await create.boundingBox())!;
+  const optionsBox = (await options.boundingBox())!;
+  expect(Math.abs(createBox.y - optionsBox.y)).toBeLessThanOrEqual(1);
+  expect(createBox.x + createBox.width).toBeLessThanOrEqual(optionsBox.x);
+  await options.tap();
+  await expect(search.locator(".reception-display-options")).toHaveAttribute(
+    "open",
+    "",
+  );
+  expect((await options.boundingBox())!.y).toBeCloseTo(optionsBox.y);
+
+  await create.tap();
+  const dialog = page.locator("#reception-registration-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  const close = dialog.locator(".modal-close");
+  await expect(close).toBeFocused();
+  const closeBox = (await close.boundingBox())!;
+  expect(Math.min(closeBox.height, closeBox.width)).toBeGreaterThanOrEqual(44);
+  await expect(dialog.locator(".reception-dialog-footer")).toBeInViewport({
+    ratio: 1,
+  });
+  const actions = dialog.locator(".registration-footer-actions > button");
+  expect(
+    await actions.evaluateAll((buttons) =>
+      buttons
+        .filter((button) => {
+          const bounds = button.getBoundingClientRect();
+          const content = document.createRange();
+          content.selectNodeContents(button);
+          const label = content.getBoundingClientRect();
+          return label.left < bounds.left + 4 || label.right > bounds.right - 4;
+        })
+        .map((button) => button.textContent),
+    ),
+  ).toEqual([]);
+  await shot(page, "reception-phone-registration");
+  await close.tap();
+  await expect(dialog).toBeHidden();
+});
+
+for (const lang of ["ar", "en"] as const) {
+  test(`More searches accessible administration applications (${lang})`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      role: "admin",
+      permissions: ["*"],
+      path: "/staff/admin",
+      lang,
+      theme: ar ? "light" : "dark",
+    });
+    const more = touchTab(page, ar ? "المزيد" : "More");
+    await more.tap();
+    const menu = page.getByRole("dialog", { name: ar ? "المزيد" : "More" });
+    const search = menu.getByRole("searchbox", {
+      name: ar ? "البحث في التطبيقات" : "Search Applications",
+    });
+    await expect(search).toBeVisible();
+    await shot(page, "administration-more");
+    await search.fill("unmatched application");
+    await expect(menu.getByRole("status")).toBeVisible();
+    await expect(menu.locator(".touch-sheet-apps button")).toHaveCount(0);
+    const title = ar ? "ساعات العمل" : "Working Hours";
+    await search.fill(ar ? "سَاعات" : "working hours");
+    const result = menu.getByRole("button", { name: title, exact: true });
+    await expect(menu.locator(".touch-sheet-apps button")).toHaveCount(1);
+    await result.tap();
+    await expect(menu).toBeHidden();
+    await expect(page.locator("main")).toHaveAccessibleName(title);
+
+    await more.tap();
+    await expect(search).toHaveValue("");
+    await expect(result).toHaveAttribute("aria-current", "page");
+  });
+}
+
+test("doctor home shows the banner above shortcuts on phones and tablets", async ({
+  page,
+}) => {
+  const phone = page.viewportSize()!.width < 600;
+  if (phone) await page.setViewportSize({ width: 390, height: 720 });
   await doctorInRoom(page);
+  const intro = page.locator(".doctor-home > .workspace-page-heading");
+  await expect(intro).toHaveCSS("border-top-width", "2px");
+  await expect(
+    intro.getByRole("heading", { name: "مساحة الطبيب" }),
+  ).toBeVisible();
+  await expect(intro.locator("time")).toBeVisible();
   const shortcuts = page.getByRole("navigation", { name: "تطبيقات الطبيب" });
   const primary = shortcuts.getByRole("button", {
     name: "الكشف على المرضى",
     exact: true,
   });
-  await expect(primary).toBeVisible();
-  const [first, second] = await shortcuts
-    .getByRole("button")
-    .evaluateAll((buttons) =>
-      buttons
-        .slice(0, 2)
-        .map((button) => button.getBoundingClientRect().toJSON()),
-    );
-  expect(first.width).toBeCloseTo(second.width, 0);
-  expect(first.x).toBeCloseTo(second.x, 0);
-  expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+  await expect(primary).toBeInViewport();
+  const banner = (await intro.boundingBox())!;
+  const first = (await primary.boundingBox())!;
+  expect(first.y).toBeGreaterThanOrEqual(banner.y + banner.height);
   expect(first.height).toBeGreaterThanOrEqual(44);
-  expect(second.bottom - first.top).toBeLessThanOrEqual(190);
-  await shot(page, "doctor-phone-home");
+  if (phone) {
+    const second = (await shortcuts.getByRole("button").nth(1).boundingBox())!;
+    expect(first.width).toBeCloseTo(second.width, 0);
+    expect(first.x).toBeCloseTo(second.x, 0);
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    expect(second.y + second.height - first.y).toBeLessThanOrEqual(190);
+  }
+  await shot(page, phone ? "doctor-phone-home" : "doctor-tablet-home");
 });

@@ -4,12 +4,22 @@
  * unchanged. Rules apply only once a signed-in workspace shows .touch-nav.
  */
 :root {
-  --touch-tabbar-height: 68px;
+  --touch-tabbar-height: 62px;
   --touch-safe-top: env(safe-area-inset-top, 0px);
   --touch-safe-bottom: env(safe-area-inset-bottom, 0px);
   --touch-safe-left: env(safe-area-inset-left, 0px);
   --touch-safe-right: env(safe-area-inset-right, 0px);
+  --touch-safe-start: var(--touch-safe-left);
+  --touch-safe-end: var(--touch-safe-right);
+  --touch-nav-offset: calc(
+    var(--touch-tabbar-height) + var(--touch-safe-bottom)
+  );
   --touch-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[dir="rtl"] {
+  --touch-safe-start: var(--touch-safe-right);
+  --touch-safe-end: var(--touch-safe-left);
 }
 
 .touch-nav {
@@ -55,9 +65,10 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
-  min-height: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom));
-  padding: 3px max(8px, var(--touch-safe-right))
-    calc(3px + var(--touch-safe-bottom)) max(8px, var(--touch-safe-left));
+  min-block-size: var(--touch-nav-offset);
+  padding-block: 3px calc(3px + var(--touch-safe-bottom));
+  padding-inline: max(8px, var(--touch-safe-start))
+    max(8px, var(--touch-safe-end));
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   -webkit-backdrop-filter: saturate(1.5) blur(18px);
   backdrop-filter: saturate(1.5) blur(18px);
@@ -108,6 +119,7 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
 
 .touch-tab[aria-current="page"] {
   color: var(--teal);
+  font-weight: 800;
 }
 
 .touch-tab[aria-current="page"] .touch-tab-icon {
@@ -137,20 +149,38 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tablets: the same bar, its tabs gathered in the middle at a comfortable
-   width instead of spread across the whole screen. */
+/* Center tablet tabs without spreading them across the entire screen. */
 html[data-device="tablet"] .touch-nav {
-  grid-auto-columns: minmax(0, 128px);
+  grid-auto-columns: minmax(0, 144px);
   justify-content: center;
-  gap: 8px;
+  gap: clamp(4px, 1vw, 8px);
 }
 
 html[data-device="tablet"] .touch-nav .touch-tab {
   font-size: 12px;
 }
 
+@media (min-width: 760px) {
+  html[data-device="tablet"] {
+    --touch-tabbar-height: 56px;
+  }
+
+  html[data-device="tablet"] .touch-tab {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  html[data-device="tablet"] .touch-tab-icon {
+    flex: 0 0 34px;
+  }
+
+  html[data-device="tablet"] .touch-tab-badge {
+    inset-inline-end: -4px;
+  }
+}
+
 @media (max-height: 480px) and (orientation: landscape) {
-  :root {
+  html:is([data-device="phone"], [data-device="tablet"]) {
     --touch-tabbar-height: 52px;
   }
 
@@ -187,14 +217,17 @@ html:is([data-device="phone"], [data-device="tablet"])
   margin-inline-start: 0;
   width: 100%;
   /* Leave room for the last row and any sticky actions above the tab bar. */
-  padding-block-end: calc(
-    var(--touch-tabbar-height) + var(--touch-safe-bottom)
-  );
+  padding-block-end: var(--touch-nav-offset);
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
   .workspace-main {
+  padding-inline: max(
+      var(--workspace-content-gutter, 16px),
+      var(--touch-safe-start)
+    )
+    max(var(--workspace-content-gutter, 16px), var(--touch-safe-end));
   padding-block-end: 28px;
 }
 
@@ -202,22 +235,35 @@ html:is([data-device="phone"], [data-device="tablet"])
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
   .global-data-loading {
-  inset-block-end: calc(
-    var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px
-  );
+  inset-block-end: calc(var(--touch-nav-offset) + 12px);
 }
 
-/* ---------- Compact app bar on phones ---------- */
-html[data-device="phone"] body:has(.touch-nav) .system-header.topbar {
+/* ---------- Compact app bar ---------- */
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .system-header.topbar {
   position: sticky;
   inset-block-start: 0;
   flex-wrap: nowrap;
   gap: 8px;
-  min-height: 52px;
-  padding: calc(6px + var(--touch-safe-top))
-    max(var(--workspace-content-gutter, 16px), var(--touch-safe-right)) 6px
-    max(var(--workspace-content-gutter, 16px), var(--touch-safe-left));
+  min-height: 54px;
+  padding-block: calc(4px + var(--touch-safe-top)) 4px;
+  padding-inline: max(
+      var(--workspace-content-gutter, 16px),
+      var(--touch-safe-start)
+    )
+    max(var(--workspace-content-gutter, 16px), var(--touch-safe-end));
   border-bottom-width: 1px;
+}
+
+html[data-device="tablet"]
+  body:has(.touch-nav)
+  .system-header
+  .clinic-header-name {
+  max-inline-size: min(30ch, 34vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 html[data-device="phone"]
@@ -278,6 +324,33 @@ html[data-device="phone"]
   flex: none;
   gap: 6px;
   margin-inline-start: auto;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .notifications
+  .notification-panel {
+  max-block-size: min(
+    660px,
+    calc(100dvh - var(--system-header-height) - var(--touch-nav-offset) - 20px)
+  );
+}
+
+html[data-device="phone"]
+  body:has(.touch-nav)
+  .notifications
+  .notification-panel {
+  inset-inline: max(12px, var(--touch-safe-start))
+    max(12px, var(--touch-safe-end));
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .notification-alert-stack {
+  inset-inline-end: max(16px, var(--touch-safe-end));
+  max-block-size: calc(
+    100dvh - var(--system-header-height) - var(--touch-nav-offset) - 32px
+  );
 }
 
 /* ---------- Page transition ---------- */
@@ -426,6 +499,41 @@ html[data-device="tablet"] .touch-sheet-head {
   padding: 14px 16px 20px;
 }
 
+.touch-sheet-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 16px 0;
+  padding-inline: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--input-bg);
+  color: var(--muted);
+}
+
+.touch-sheet-search:focus-within {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.touch-sheet-search input {
+  min-inline-size: 0;
+  block-size: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.touch-sheet-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .touch-sheet-group {
   overflow: hidden;
   border-radius: 16px;
@@ -484,6 +592,11 @@ html[data-device="tablet"] .touch-sheet-apps .touch-sheet-cell::before {
 
 .touch-sheet-cell[aria-current="page"] {
   color: var(--teal);
+  box-shadow: inset 3px 0 var(--teal);
+}
+
+html[dir="rtl"] .touch-sheet-cell[aria-current="page"] {
+  box-shadow: inset -3px 0 var(--teal);
 }
 
 .touch-sheet-cell[data-danger] {
@@ -591,6 +704,10 @@ html[data-touch-sheet="open"] body {
 }
 
 @media print {
+  html:is([data-device="phone"], [data-device="tablet"]) {
+    --touch-nav-offset: 0px;
+  }
+
   .touch-nav,
   .touch-sheet-layer {
     display: none !important;
@@ -619,14 +736,20 @@ html[data-device="phone"] body:has(.touch-nav) .toast {
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
   .toast {
-  bottom: calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 12px);
+  bottom: calc(var(--touch-nav-offset) + 12px);
 }
 
-/* Focused fields scroll into the visible area between the pinned header and
-   section strip above, and the tab bar and save bar below. */
+/* Scroll focused controls clear of the pinned bars. */
 html:is([data-device="phone"], [data-device="tablet"]):has(.touch-nav) {
-  scroll-padding-block: calc(var(--system-header-height) + 64px)
-    calc(var(--touch-tabbar-height) + var(--touch-safe-bottom) + 96px);
+  scroll-padding-block: calc(var(--system-header-height) + 12px)
+    calc(var(--touch-nav-offset) + 12px);
+}
+
+html:is([data-device="phone"], [data-device="tablet"]):has(.touch-nav):has(
+    .clinical-workflow-tabs
+  ) {
+  scroll-padding-block-start: calc(var(--system-header-height) + 64px);
+  scroll-padding-block-end: calc(var(--touch-nav-offset) + 88px);
 }
 
 /* ---------- App bar title and Back ---------- */
@@ -645,6 +768,7 @@ html[data-device="phone"]
   body:has(.touch-nav)
   .system-header
   .system-header-application {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -650,7 +650,8 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		var patient, status string
-		err := tx.QueryRowContext(ctx, "SELECT patient_id,status FROM appointments WHERE id=?", id).Scan(&patient, &status)
+		var arrived sql.NullString
+		err := tx.QueryRowContext(ctx, "SELECT patient_id,status,arrived_at FROM appointments WHERE id=?", id).Scan(&patient, &status, &arrived)
 		if err != nil {
 			return nil, err
 		}
@@ -664,7 +665,7 @@ func (s *Service) cancelAppointment(w http.ResponseWriter, r *http.Request) {
 		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE appointment_id=?", id).Scan(&n); err != nil {
 			return nil, err
 		}
-		if status != "scheduled" || n > 0 {
+		if status != "scheduled" || arrived.Valid || n > 0 {
 			return nil, core.E("attendance_cancel_required", 409)
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE appointments SET status='cancelled',cancelled_reason=?,version=version+1 WHERE id=?", in.Reason, id); err != nil {

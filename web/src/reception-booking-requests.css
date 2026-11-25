@@ -1,6 +1,6 @@
 .reception-booking-requests {
-  --request-columns: minmax(10rem, 1.4fr) minmax(9.5rem, 1fr)
-    minmax(6.5rem, 0.7fr) minmax(7.5rem, 0.85fr) 11.5rem;
+  --request-base-columns: minmax(10rem, 1.4fr) minmax(8rem, 1fr)
+    minmax(5rem, 0.7fr) minmax(7rem, 0.85fr);
   display: grid;
   min-width: 0;
   gap: 20px;
@@ -65,11 +65,16 @@
   outline: 0;
 }
 .reception-followup-requests {
+  --request-columns: var(--request-base-columns) 15rem;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
+}
+.reception-followup-requests[data-booked-columns] {
+  --request-columns: var(--request-base-columns) minmax(7rem, 0.85fr)
+    minmax(3.5rem, 0.4fr) 7rem;
 }
 .reception-request-list-header,
 .reception-followup-request {
@@ -121,8 +126,7 @@
   color: var(--teal);
   background: var(--teal-soft);
 }
-.reception-followup-request dl,
-.reception-request-disposition {
+.reception-followup-request dl {
   display: contents;
 }
 .reception-followup-request dl > div {
@@ -142,6 +146,14 @@
 }
 .reception-request-date {
   grid-column: 4;
+  grid-row: 1;
+}
+.reception-request-visit-date {
+  grid-column: 5;
+  grid-row: 1;
+}
+.reception-request-position {
+  grid-column: 6;
   grid-row: 1;
 }
 .reception-followup-request dd {
@@ -182,9 +194,15 @@
 .reception-followup-request .reception-request-source > svg {
   color: inherit;
 }
-.reception-request-disposition > button {
-  grid-column: 5;
+.reception-request-disposition {
+  grid-column: -2 / -1;
   grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reception-request-disposition > button {
   min-height: 44px;
   gap: 8px;
   padding-inline: 12px;
@@ -192,20 +210,10 @@
   font-size: var(--font-size-control);
   white-space: nowrap;
 }
-.reception-request-booking,
 .reception-request-changed {
   grid-column: 1 / -1;
   margin: 0;
   font-size: var(--font-size-small);
-}
-.reception-request-booking {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
 }
 .reception-request-changed {
   padding: 10px 12px;
@@ -240,14 +248,6 @@
   margin: 0;
   color: var(--text);
   font-weight: 700;
-}
-/* The icon sits before the message on its line (the shared empty-state
-   layout would stack it above). */
-:root .reception-requests-empty > p[data-empty-state] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
 }
 .reception-requests-empty small {
   max-width: 44ch;
@@ -315,9 +315,6 @@
   .reception-request-disposition {
     grid-column: 2;
     grid-row: 1;
-    display: flex;
-    align-items: center;
-    gap: 12px;
   }
   .reception-requests-empty {
     border: 1px solid var(--border);
@@ -379,20 +376,15 @@
   .reception-request-disposition {
     grid-column: 1;
     grid-row: 3;
-    justify-content: space-between;
     gap: 10px;
     min-width: 0;
   }
-  .reception-request-disposition > button {
+  .reception-request-disposition > button:not(.system-action-icon) {
     width: 100%;
   }
 }
 @media (max-width: 380px) {
   .reception-request-filters {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .reception-request-disposition {
-    align-items: stretch;
-    flex-direction: column;
   }
 }

@@ -250,6 +250,7 @@ export type FollowupBookingRequest = {
   bookingDay: string;
   bookingOrder: number | null;
   appointmentStartAt: string;
+  appointmentActionable?: boolean;
   followupChanged: boolean;
 };
 export type ReceptionBookingRequest =

@@ -463,6 +463,27 @@
   }
 }
 
+html[data-device="phone"] .reception-patients .master-detail {
+  grid-auto-rows: auto;
+}
+
+html[data-device="phone"] .reception-patients .patient-directory-rows,
+html[data-device="phone"]
+  .reception-patients
+  .patient-directory-rows
+  .table-wrap {
+  height: auto;
+}
+
+html[data-device="phone"] .app-shell .reception-patients .patient-profile {
+  contain: none;
+  overflow: visible;
+}
+
+html[data-device="phone"] .reception-patients .patient-directory-visit-list {
+  max-block-size: 65dvh;
+}
+
 @media (max-width: 600px) {
   .app-shell .reception-patients .patient-profile {
     padding: 12px;

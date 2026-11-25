@@ -80,3 +80,47 @@
 .app-modal .reception-dialog-footer {
   background: var(--modal-footer-background);
 }
+
+@media screen {
+  html:is([data-device="phone"], [data-device="tablet"]) .app-modal[open] {
+    --touch-dialog-gutter: 16px;
+    --touch-dialog-top: max(var(--touch-dialog-gutter), var(--touch-safe-top));
+    --touch-dialog-bottom: max(
+      var(--touch-dialog-gutter),
+      var(--touch-safe-bottom)
+    );
+    --touch-dialog-start: max(
+      var(--touch-dialog-gutter),
+      var(--touch-safe-start)
+    );
+    --touch-dialog-end: max(var(--touch-dialog-gutter), var(--touch-safe-end));
+    inset-block: var(--touch-dialog-top) var(--touch-dialog-bottom);
+    inset-inline: var(--touch-dialog-start) var(--touch-dialog-end);
+    max-inline-size: calc(
+      100% - var(--touch-dialog-start) - var(--touch-dialog-end)
+    );
+    max-block-size: calc(
+      100dvh - var(--touch-dialog-top) - var(--touch-dialog-bottom)
+    );
+  }
+
+  html[data-device="phone"] .app-modal[open] {
+    --touch-dialog-gutter: 8px;
+    inline-size: 100%;
+    margin-block: auto 0;
+  }
+
+  html:is([data-device="phone"], [data-device="tablet"])
+    .app-modal
+    .modal-close {
+    flex: none;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  html:is([data-device="phone"], [data-device="tablet"])
+    .app-modal
+    > .modal-content {
+    scroll-padding-block: 12px;
+  }
+}

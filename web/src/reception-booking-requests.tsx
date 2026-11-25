@@ -2,22 +2,18 @@ import { NumericDateInput } from "./numeric-date-input";
 import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  Inbox,
-  Search,
-  UsersRound,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, UsersRound } from "lucide-react";
 import type { Row } from "./api";
+import { ActionButton } from "./action-button";
+import { useApplicationOperation } from "./application-access";
 import { State, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
 import { PatientName } from "./patient-name";
 import { RegistrationDialog } from "./registration-dialog";
+import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
 import { ReceptionPagination } from "./reception-pagination";
 import {
+  receptionAppointmentDay,
   receptionCapabilities,
   type ReceptionBookingRequest,
 } from "./reception-model";
@@ -30,7 +26,7 @@ export function ReceptionBookingRequests({
   clinic: Row;
   source?: "doctor_followup" | "guardian_portal";
 }) {
-  const { actor, lang, receptionAccessPending } = useApp(),
+  const { actor, lang, online, receptionAccessPending } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor);
   const [status, setStatus] = useState("pending"),
@@ -38,12 +34,25 @@ export function ReceptionBookingRequests({
     [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<ReceptionBookingRequest | null>(null),
+    [bookingAction, setBookingAction] = useState<{
+      row: ReceptionBookingRequest;
+      action: "edit" | "cancel";
+    } | null>(null),
     setNotice = useOperationNotice();
+  const canEdit = useApplicationOperation(
+    "appointments.manage",
+    "appointments",
+  );
+  const canCancel = useApplicationOperation(
+    "appointments.delete",
+    "appointments",
+  );
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
   const guardian = source === "guardian_portal";
+  const showBookingColumns = status === "booked";
   const listPath =
     (c.booking || c.review) && !receptionAccessPending
       ? `/staff/reception/followups?status=${status}&limit=25&source=${source}${guardian ? "&includeGuardian=true" : ""}${day ? "&day=" + encodeURIComponent(day) : ""}`
@@ -56,7 +65,47 @@ export function ReceptionBookingRequests({
     { keepPreviousDataFor: listPath ?? undefined },
   );
   const searchPending = search.trim() !== query || requests.showingPreviousData;
+  const activeAction =
+    !receptionAccessPending &&
+    bookingAction &&
+    (bookingAction.action === "edit" ? canEdit : canCancel)
+      ? bookingAction
+      : null;
+  const actionRow = activeAction?.row;
+  const bookingQuery = actionRow
+    ? new URLSearchParams({
+        appointmentId: actionRow.appointmentId,
+        patientId: actionRow.patientId,
+        status: "scheduled",
+      })
+    : null;
+  if (bookingQuery && actionRow && actionRow.appointmentActionable == null) {
+    // Older appointment lists ignore appointmentId, so narrow the lookup by day.
+    const bookedDay = receptionAppointmentDay({
+      bookingDay: actionRow.bookingDay,
+      startAt: actionRow.appointmentStartAt,
+    });
+    if (bookedDay) bookingQuery.set("day", bookedDay);
+  }
+  const linkedBooking = useResource<Row[]>(
+    bookingQuery ? `/staff/appointments?${bookingQuery}` : null,
+    "all",
+  );
+  const appointment = linkedBooking.data?.find(
+    (row) => row.id === actionRow?.appointmentId,
+  );
+  const appointmentAvailable =
+    appointment?.status === "scheduled" &&
+    !appointment.arrivedAt &&
+    !appointment.visitId;
+  const closeAction = () => setBookingAction(null);
+  const saveAction = () => {
+    closeAction();
+    requests.reload();
+  };
   const Arrow = ar ? ArrowLeft : ArrowRight;
+  const editVisitLabel = ar ? "تعديل الزيارة" : "Edit Visit";
+  const cancelVisitLabel = ar ? "إلغاء الزيارة" : "Cancel Visit";
   const searchLabel = ar
     ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
     : "Patient name, file number, phone or address";
@@ -129,6 +178,7 @@ export function ReceptionBookingRequests({
       >
         <div
           className="reception-followup-requests"
+          data-booked-columns={showBookingColumns || undefined}
           aria-busy={searchPending || undefined}
         >
           {!!requests.data?.length && (
@@ -137,7 +187,13 @@ export function ReceptionBookingRequests({
               <span>{ar ? "المصدر" : "Source"}</span>
               <span>{ar ? "نوع الزيارة" : "Visit Type"}</span>
               <span>{ar ? "التاريخ المطلوب" : "Requested Date"}</span>
-              <span>{ar ? "الإجراء" : "Action"}</span>
+              {showBookingColumns && (
+                <>
+                  <span>{ar ? "تاريخ الزيارة" : "Visit Date"}</span>
+                  <span>{ar ? "الدور" : "Position"}</span>
+                </>
+              )}
+              <span>{ar ? "الإجراءات" : "Actions"}</span>
             </div>
           )}
           {(requests.data || []).map((row) => (
@@ -170,15 +226,7 @@ export function ReceptionBookingRequests({
                   <dd>{visitType(row)}</dd>
                 </div>
                 <div className="reception-request-date">
-                  <dt>
-                    {row.source === "guardian_portal"
-                      ? ar
-                        ? "التاريخ المطلوب"
-                        : "Requested Date"
-                      : ar
-                        ? "تاريخ المتابعة"
-                        : "Follow-Up Date"}
-                  </dt>
+                  <dt>{ar ? "التاريخ المطلوب" : "Requested Date"}</dt>
                   <dd>
                     {row.requestedDate ? (
                       <time dateTime={row.requestedDate}>
@@ -189,6 +237,30 @@ export function ReceptionBookingRequests({
                     )}
                   </dd>
                 </div>
+                {showBookingColumns && (
+                  <>
+                    <div className="reception-request-visit-date">
+                      <dt>{ar ? "تاريخ الزيارة" : "Visit Date"}</dt>
+                      <dd>
+                        {row.bookingDay || row.appointmentStartAt ? (
+                          <time
+                            dateTime={row.bookingDay || row.appointmentStartAt}
+                          >
+                            {calendarDate(
+                              row.bookingDay || row.appointmentStartAt,
+                            )}
+                          </time>
+                        ) : (
+                          "—"
+                        )}
+                      </dd>
+                    </div>
+                    <div className="reception-request-position">
+                      <dt>{ar ? "الدور" : "Position"}</dt>
+                      <dd>{row.bookingOrder ?? "—"}</dd>
+                    </div>
+                  </>
+                )}
               </dl>
               {row.bookingStatus === "pending" &&
                 c.bookingCreate &&
@@ -208,20 +280,53 @@ export function ReceptionBookingRequests({
                     </button>
                   </div>
                 )}
-              {row.bookingStatus === "booked" && (
-                <p className="reception-request-booking">
-                  <CalendarDays size={15} aria-hidden="true" />
-                  {ar ? "الحجز: " : "Booking: "}
-                  {calendarDate(row.bookingDay || row.appointmentStartAt)}
-                  {row.bookingOrder != null && (
-                    <>
-                      {" "}
-                      · {ar ? "الدور " : "Position "}
-                      {row.bookingOrder}
-                    </>
-                  )}
-                </p>
-              )}
+              {!guardian &&
+                row.bookingStatus === "booked" &&
+                row.appointmentId &&
+                (row.appointmentActionable ??
+                  row.appointmentStatus === "scheduled") &&
+                (canEdit || canCancel) && (
+                  <div className="reception-request-disposition">
+                    {canEdit && (
+                      <ActionButton
+                        action="edit"
+                        type="button"
+                        primary={false}
+                        iconOnly
+                        aria-label={editVisitLabel}
+                        data-tooltip={editVisitLabel}
+                        disabled={
+                          !online || receptionAccessPending || searchPending
+                        }
+                        onClick={() =>
+                          setBookingAction({
+                            row,
+                            action: "edit",
+                          })
+                        }
+                      />
+                    )}
+                    {canCancel && (
+                      <ActionButton
+                        action="cancel"
+                        type="button"
+                        iconOnly
+                        aria-label={cancelVisitLabel}
+                        data-tooltip={cancelVisitLabel}
+                        className="reception-icon-action-danger"
+                        disabled={
+                          !online || receptionAccessPending || searchPending
+                        }
+                        onClick={() =>
+                          setBookingAction({
+                            row,
+                            action: "cancel",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
+                )}
               {row.followupChanged && (
                 <p className="reception-request-changed">
                   {ar
@@ -233,8 +338,7 @@ export function ReceptionBookingRequests({
           ))}
           {requests.data?.length === 0 && (
             <div className="reception-requests-empty" data-empty-state="true">
-              <p data-empty-state="true">
-                <Inbox size={20} aria-hidden="true" />
+              <p>
                 {emptyDataText(
                   ar,
                   query || day
@@ -259,6 +363,39 @@ export function ReceptionBookingRequests({
           )}
         </div>
       </State>
+      {activeAction && (
+        <State resource={linkedBooking}>
+          {appointmentAvailable ? (
+            activeAction.action === "edit" ? (
+              <RegistrationDialog
+                key={appointment.id}
+                clinic={clinic}
+                appointment={appointment}
+                initialMode="booking"
+                editBookingOnOpen
+                onClose={closeAction}
+                onSaved={saveAction}
+              />
+            ) : (
+              <ReceptionAppointmentCancel
+                key={appointment.id}
+                appointment={appointment}
+                onClose={closeAction}
+                onSaved={saveAction}
+              />
+            )
+          ) : linkedBooking.data ? (
+            <div className="state" role="status">
+              {ar
+                ? "هذا الحجز غير متاح للتعديل أو الإلغاء."
+                : "This booking is unavailable for editing or cancellation."}
+              <ActionButton action="close" type="button" onClick={saveAction}>
+                {ar ? "إغلاق" : "Close"}
+              </ActionButton>
+            </div>
+          ) : null}
+        </State>
+      )}
       {!requests.error && (
         <ReceptionPagination
           page={requests.page}

@@ -6,6 +6,7 @@ import { formatQuantity } from "./i18n";
 import { AdministrationDesignScope } from "./administration-design";
 import {
   administrationGroups,
+  normalizeApplicationSearch,
   visibleAdministrationApplications,
 } from "./administration-model";
 
@@ -16,11 +17,9 @@ export function AdministrationHome() {
   const index = ar ? 0 : 1;
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const visible = visibleAdministrationApplications(actor);
-  const normalize = (text: string) =>
-    text.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
-  const search = normalize(query);
+  const search = normalizeApplicationSearch(query);
   const filtered = visible.filter((application) =>
-    normalize(
+    normalizeApplicationSearch(
       [
         ...application.title,
         ...application.description,

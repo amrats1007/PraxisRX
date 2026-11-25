@@ -15,7 +15,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scrollbar-width: none;
+  scrollbar-width: thin;
   margin-inline: calc(-1 * var(--workspace-content-gutter, 16px));
   padding: 10px var(--workspace-content-gutter, 16px);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
@@ -23,12 +23,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   backdrop-filter: saturate(1.4) blur(16px);
   border: 0;
   border-radius: 0;
-}
-
-html:is([data-device="phone"], [data-device="tablet"])
-  body:has(.touch-nav)
-  .clinical-workflow-tabs::-webkit-scrollbar {
-  display: none;
+  overflow-anchor: none;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
@@ -36,8 +31,8 @@ html:is([data-device="phone"], [data-device="tablet"])
   .clinical-workflow-tabs
   > button {
   flex: none;
-  min-height: 40px;
-  height: 40px;
+  min-height: 44px;
+  height: 44px;
   padding-inline: 14px;
   border-radius: 20px;
   white-space: nowrap;
@@ -50,14 +45,6 @@ html:is([data-device="phone"], [data-device="tablet"])
   .clinical-tabbed-surface {
   overflow: clip;
   overflow-clip-margin: 0;
-}
-
-/* Switching a section from the pinned strip must not make the browser
-   re-anchor the page to other content. */
-html:is([data-device="phone"], [data-device="tablet"])
-  body:has(.touch-nav)
-  .clinical-workflow-tabs {
-  overflow-anchor: none;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
@@ -76,7 +63,7 @@ html:is([data-device="phone"], [data-device="tablet"])
     .prescription-actions
   ) {
   position: sticky;
-  inset-block-end: 12px;
+  inset-block-end: calc(var(--touch-nav-offset) + 10px);
   z-index: 15;
   display: flex;
   gap: 10px;
@@ -89,18 +76,6 @@ html:is([data-device="phone"], [data-device="tablet"])
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent),
     0 10px 30px rgb(10 30 50 / 0.16);
-}
-
-html:is([data-device="phone"], [data-device="tablet"])
-  body:has(.touch-nav)
-  .clinical-tabbed-surface
-  :is(
-    .form-actions:not(.prescription-actions .form-actions),
-    .prescription-actions
-  ) {
-  inset-block-end: calc(
-    var(--touch-tabbar-height) + var(--touch-safe-bottom) + 10px
-  );
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
@@ -252,12 +227,12 @@ html:is([data-device="phone"], [data-device="tablet"])
 /* The room list and visit summary stay in a side column that scrolls on its
    own, while the sections and their content fill the rest, like a list and
    detail split in a tablet app. Portrait keeps one column. */
-@media (min-width: 1000px) {
+@media (min-width: 900px) and (orientation: landscape) {
   html[data-device="tablet"]
     body:has(.touch-nav)
     .clinical-workspace:has(> .clinical-patient-panels) {
     display: grid;
-    grid-template-columns: minmax(300px, 36%) minmax(0, 1fr);
+    grid-template-columns: minmax(280px, 34%) minmax(0, 1fr);
     column-gap: 16px;
     align-items: start;
   }
@@ -280,8 +255,7 @@ html:is([data-device="phone"], [data-device="tablet"])
     grid-row: 1 / span 6;
     grid-template-columns: minmax(0, 1fr);
     max-height: calc(
-      100dvh - var(--system-header-height) - var(--touch-tabbar-height) -
-        var(--touch-safe-bottom) - 24px
+      100dvh - var(--system-header-height) - var(--touch-nav-offset) - 24px
     );
     margin: 0;
     overflow-y: auto;

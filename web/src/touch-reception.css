@@ -1,5 +1,94 @@
 /* Reception on phones and tablets (html[data-device]). Desktop is unchanged. */
 
+/* Keep the patient search wide and both actions visible on one row. */
+html[data-device="phone"] .reception-patient-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "search" "actions";
+  align-items: start;
+  gap: 8px;
+}
+
+html[data-device="phone"] .reception-patient-search > .patient-search {
+  grid-area: search;
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  > :is(.reception-heading-actions, .reception-display-options) {
+  grid-area: actions;
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  > .reception-heading-actions {
+  z-index: 1;
+  justify-self: start;
+  max-inline-size: calc(50% - 4px);
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  .reception-heading-actions
+  > button {
+  min-height: 44px;
+  max-inline-size: 100%;
+  padding: 6px 10px;
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  .reception-display-options
+  > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  margin-inline-start: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-action);
+  line-height: var(--line-control);
+}
+
+html[data-device="phone"]
+  .reception-patient-search:has(> .reception-heading-actions)
+  .reception-display-options
+  > summary {
+  max-inline-size: calc(50% - 4px);
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  .reception-display-options
+  > summary::before {
+  content: "";
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  .reception-display-options[open]
+  > summary::before {
+  transform: translateY(2px) rotate(225deg);
+}
+
+html[data-device="phone"]
+  .reception-patient-search
+  .reception-display-options[open]
+  > .reception-layout-tools {
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
 /* Every patient detail in a queue or booking row is shown, wrapped onto as
    many lines as it needs, instead of a single line paged with arrows. */
 html:is([data-device="phone"], [data-device="tablet"])

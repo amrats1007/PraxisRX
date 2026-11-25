@@ -9,7 +9,7 @@
   line-height: var(--line-body);
   margin: 0;
 }
-.reception-home-intro time {
+:is(.reception-home-intro, .doctor-home-intro) .workspace-heading-date {
   display: inline-flex;
   align-items: center;
   gap: 8px;

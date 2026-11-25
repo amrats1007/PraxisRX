@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-var receptionAppointmentKeys = []string{"status", "visitType", "priority", "source", "search", "fromTime", "toTime", "payment", "preparation", "sort", "countsOnly"}
+var receptionAppointmentKeys = []string{"appointmentId", "status", "visitType", "priority", "source", "search", "fromTime", "toTime", "payment", "preparation", "sort", "countsOnly"}
 
 func receptionAppointmentQuery(r *http.Request) bool {
 	for _, key := range receptionAppointmentKeys {
@@ -48,6 +48,10 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	where, args := " WHERE 1=1", []any{}
+	if appointment := q.Get("appointmentId"); appointment != "" {
+		where += " AND a.id=?"
+		args = append(args, appointment)
+	}
 	if patient := q.Get("patientId"); patient != "" {
 		root, err := canonicalPatient(r.Context(), s.e.DB, patient)
 		if err != nil {

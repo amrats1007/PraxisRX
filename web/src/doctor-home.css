@@ -1,19 +1,8 @@
 .app-shell[data-doctor="true"] .staff-home.doctor-home {
   gap: 24px;
 }
-.app-shell[data-doctor="true"] .doctor-home .staff-home-intro.page-heading h1 {
-  margin: 0;
-}
 .doctor-home-room .doctor-home-room-row[data-priority="urgent"] {
   border-inline-start: 3px solid var(--danger);
-}
-.app-shell[data-doctor="true"] .doctor-home .staff-home-date {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: var(--font-size-small);
 }
 .app-shell[data-doctor="true"] .doctor-home .staff-home-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -25,12 +14,11 @@
   background: transparent;
 }
 .app-shell[data-doctor="true"] .doctor-home .staff-home-stats > div {
-  grid-template-columns: 44px auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto;
   align-content: center;
-  justify-content: center;
-  align-items: center;
-  gap: 6px 12px;
+  justify-items: center;
+  row-gap: 6px;
   min-width: 0;
   padding: 4px 16px;
   border: 0;
@@ -41,10 +29,13 @@
 .app-shell[data-doctor="true"] .doctor-home .staff-home-stats > div + div {
   border-inline-start: 1px solid var(--border);
 }
-.app-shell[data-doctor="true"] .doctor-home .staff-home-stats > div > svg {
+.doctor-home-stat-value {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.doctor-home-stat-value > svg {
   box-sizing: content-box;
-  grid-column: 1;
-  grid-row: 1;
   width: 24px;
   height: 24px;
   padding: 10px;
@@ -53,8 +44,6 @@
   color: var(--teal);
 }
 .app-shell[data-doctor="true"] .doctor-home .staff-home-stats strong {
-  grid-column: 2;
-  grid-row: 1;
   color: var(--navy);
   font-size: var(--font-size-stat);
   line-height: 1.25;
@@ -65,13 +54,6 @@
   grid-row: 2;
   color: var(--muted);
   font-size: var(--font-size-small);
-}
-@media (max-width: 850px) {
-  .app-shell[data-doctor="true"] .doctor-home .staff-home-intro {
-    flex-wrap: wrap;
-    flex-direction: row;
-    align-items: start;
-  }
 }
 @media (max-width: 599px) {
   .app-shell[data-doctor="true"] .staff-home.doctor-home {

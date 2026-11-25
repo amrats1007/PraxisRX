@@ -99,7 +99,7 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
   return (
     <div className="staff-home doctor-home">
       <PageHeading
-        className="staff-home-intro"
+        className="doctor-home-intro"
         Icon={Stethoscope}
         title={ar ? "مساحة الطبيب" : "Doctor Workspace"}
         description={
@@ -107,13 +107,7 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
             ? "كل ما تحتاجه لمتابعة مرضاك اليوم"
             : "Everything you need to care for your patients today"
         }
-        date={
-          <WorkspaceHeadingDate
-            className="staff-home-date"
-            lang={lang}
-            value={new Date(now)}
-          />
-        }
+        date={<WorkspaceHeadingDate lang={lang} value={new Date(now)} />}
       />
       <div className="doctor-home-launch home-app-launch">
         <DoctorApplications />
@@ -132,8 +126,10 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
           <div className="staff-home-stats">
             {metrics.map(([key, label, Icon]) => (
               <div key={key}>
-                <Icon size={24} aria-hidden="true" />
-                <strong>{field(counts, key, "—")}</strong>
+                <div className="doctor-home-stat-value">
+                  <Icon size={24} aria-hidden="true" />
+                  <strong>{field(counts, key, "—")}</strong>
+                </div>
                 <span>{label}</span>
               </div>
             ))}

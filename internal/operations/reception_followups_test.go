@@ -244,7 +244,7 @@ func TestReceptionFollowupBookingIsAtomicVersionedAndCannotBeDuplicated(t *testi
 	h.post("appointments", input("p", "f", 1), "duplicate", 409)
 	_, out := h.call("staff", "GET", "reception/followups?status=booked", "", "")
 	row := out["data"].([]any)[0].(map[string]any)
-	if row["appointmentId"] != saved["id"] || row["bookingDay"] != "2026-10-07" {
+	if row["appointmentId"] != saved["id"] || row["bookingDay"] != "2026-10-07" || row["appointmentActionable"] != true {
 		t.Fatal(out)
 	}
 	h.db.QueryRow(`SELECT COUNT(*) FROM appointment_followup_requests`).Scan(&n)
@@ -270,6 +270,21 @@ func TestReceptionFollowupBookingIsAtomicVersionedAndCannotBeDuplicated(t *testi
 	}
 	h.post("appointments", input("p", "revision", 1), "duplicate-revision", 409)
 	id := saved["id"].(string)
+	code, detail := h.call("staff", "GET", "appointments?appointmentId="+id, "", "")
+	if code != 200 || len(detail["data"].([]any)) != 1 || detail["data"].([]any)[0].(map[string]any)["id"] != id {
+		t.Fatal("linked booking lookup failed", code, detail)
+	}
+	if _, err := h.db.Exec(`UPDATE appointments SET arrived_at='2026-10-07T10:00:00Z' WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	_, out = h.call("staff", "GET", "reception/followups?status=booked", "", "")
+	if out["data"].([]any)[0].(map[string]any)["appointmentActionable"] != false {
+		t.Fatal("follow-up offered booking actions after attendance", out)
+	}
+	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Family requested cancellation"}`, "cancel-attended", 409)
+	if _, err := h.db.Exec(`UPDATE appointments SET arrived_at=NULL WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
 	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Family requested cancellation"}`, "cancel", 200)
 	_, out = h.call("staff", "GET", "reception/followups?status=pending", "", "")
 	if len(out["data"].([]any)) != 1 {

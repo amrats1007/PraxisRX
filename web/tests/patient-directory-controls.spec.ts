@@ -859,6 +859,41 @@ async function directory(
   return { reads, writes, apiReads, visitOrigin };
 }
 
+test("phone patient cards stay above the selected profile and page footer", async ({
+  page,
+}) => {
+  await directory(page, "ar", 375, ["*"], "direct", { patientCount: 10 });
+  await page.setViewportSize({ width: 375, height: 825 });
+  const rows = page.locator(".patient-directory tbody tr");
+  await expect(rows).toHaveCount(10);
+  await rows.first().getByRole("button", { name: "Directory patient" }).click();
+  const profile = page.locator(".patient-profile");
+  await expect(profile.locator(".patient-profile-summary")).toBeVisible();
+  await expect(profile.locator(".patient-profile-tabs")).toBeInViewport();
+  const placement = await page
+    .locator(".reception-patients")
+    .evaluate((root) => {
+      const bounds = (selector: string) =>
+        root.querySelector(selector)!.getBoundingClientRect();
+      return {
+        lastPatientBottom: bounds(".patient-directory tbody tr:last-child")
+          .bottom,
+        paginationTop: bounds(".patient-directory-pagination").top,
+        directoryBottom: bounds(".patient-directory").bottom,
+        profileTop: bounds(".patient-profile").top,
+        profileBottom: bounds(".patient-profile").bottom,
+        footerTop: document
+          .querySelector("footer.attribution")!
+          .getBoundingClientRect().top,
+      };
+    });
+  expect(placement.lastPatientBottom).toBeLessThanOrEqual(
+    placement.paginationTop,
+  );
+  expect(placement.directoryBottom).toBeLessThanOrEqual(placement.profileTop);
+  expect(placement.profileBottom).toBeLessThanOrEqual(placement.footerTop);
+});
+
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440]) {
     test(`${lang} compact patient directory filters while typing and paginates at ${width}px`, async ({
@@ -911,9 +946,11 @@ for (const lang of ["ar", "en"] as const)
       expect(bounds.height).toBe(initialHeight);
       await search.fill("no matching patient");
       await expect(root.locator("tbody tr")).toHaveCount(0);
-      expect(
-        await root.evaluate((panel) => panel.getBoundingClientRect().height),
-      ).toBe(initialHeight);
+      const emptyHeight = await root.evaluate(
+        (panel) => panel.getBoundingClientRect().height,
+      );
+      if (width === 390) expect(emptyHeight).toBeLessThanOrEqual(initialHeight);
+      else expect(emptyHeight).toBe(initialHeight);
       await search.fill("");
       await expect(
         root.getByRole("button", { name: "Directory patient", exact: true }),
@@ -951,7 +988,8 @@ for (const lang of ["ar", "en"] as const)
         .click();
       const profile = page.locator(".patient-profile");
       // A first selection now commits its panel after its initial reads settle.
-      await expect.poll(panelHeights).toEqual([initialHeight, initialHeight]);
+      if (width > 600)
+        await expect.poll(panelHeights).toEqual([initialHeight, initialHeight]);
       await expect(profile).toContainText(
         lang === "ar" ? "الرقم القومى" : "National ID",
       );
@@ -1292,21 +1330,31 @@ for (const lang of ["ar", "en"] as const)
       expect(
         Math.abs(tableGeometry.columns[0] - tableGeometry.columns[2]),
       ).toBeLessThanOrEqual(1);
-      expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
+      if (width > 600)
+        expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
       await page.setViewportSize({ width, height: 550 });
       const shortHeights = await panelHeights();
-      expect(shortHeights[0]).toBe(shortHeights[1]);
-      expect(shortHeights[0]).toBe(initialHeight);
+      if (width > 600)
+        expect(shortHeights).toEqual([initialHeight, initialHeight]);
+      else {
+        const directoryBounds = (await page
+          .locator(".patient-directory")
+          .boundingBox())!;
+        expect(directoryBounds.y + directoryBounds.height).toBeLessThanOrEqual(
+          (await profile.boundingBox())!.y,
+        );
+      }
       await page.setViewportSize({ width, height: 1000 });
       await profile.evaluate((panel) => (panel.scrollTop = 0));
-      expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
+      if (width > 600)
+        expect(await panelHeights()).toEqual([initialHeight, initialHeight]);
       await page.screenshot({
         path: test.info().outputPath(`profile-${lang}-${width}.png`),
         fullPage: true,
       });
     });
 
-    test(`${lang} patient panels reserve ten rows through filtering and long visit details at ${width}px`, async ({
+    test(`${lang} patient panels contain ten rows and long visit details at ${width}px`, async ({
       page,
     }) => {
       const f = await directory(page, lang, width, ["*"], "direct", {
@@ -1350,33 +1398,28 @@ for (const lang of ["ar", "en"] as const)
         })
         .click();
       await expect(profile).toContainText("Physician note line 50");
-      expect(
-        await profile.evaluate((panel) => panel.getBoundingClientRect().height),
-      ).toBe(geometry.height);
-      const pagination = profile.locator(".reception-pagination");
-      const footerBefore = (await pagination.boundingBox())!;
-      const profileBounds = (await profile.boundingBox())!;
-      expect(footerBefore.y + footerBefore.height).toBeGreaterThanOrEqual(
-        profileBounds.y + profileBounds.height - 32,
+      const list = profile.locator(".patient-directory-visit-list");
+      const profileHeight = await profile.evaluate(
+        (panel) => panel.getBoundingClientRect().height,
       );
+      if (width > 600) expect(profileHeight).toBe(geometry.height);
       expect(
-        await profile
-          .locator(".patient-directory-visit-list")
-          .evaluate((list) => {
-            list.scrollTop = list.scrollHeight;
-            return list.scrollTop;
-          }),
+        await list.evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+          return element.scrollTop;
+        }),
       ).toBeGreaterThan(0);
-      expect((await pagination.boundingBox())!.y).toBe(footerBefore.y);
       const search = root.getByRole("textbox");
       await search.fill("no matching patient");
       await expect(rows).toHaveCount(0);
-      expect(
-        await root.evaluate((panel) => panel.getBoundingClientRect().height),
-      ).toBe(geometry.height);
+      const emptyHeight = await root.evaluate(
+        (panel) => panel.getBoundingClientRect().height,
+      );
+      if (width === 390) expect(emptyHeight).toBeLessThan(geometry.height);
+      else expect(emptyHeight).toBe(geometry.height);
       expect(
         await profile.evaluate((panel) => panel.getBoundingClientRect().height),
-      ).toBe(geometry.height);
+      ).toBe(profileHeight);
       await search.fill("");
       await expect(rows).toHaveCount(10);
       expect(

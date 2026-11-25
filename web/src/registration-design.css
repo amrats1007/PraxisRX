@@ -1106,12 +1106,20 @@
   #reception-registration-dialog.registration-design
     .registration-footer-actions {
     width: 100%;
+    gap: 6px;
   }
 
   #reception-registration-dialog.registration-design
     .registration-footer-actions
-    .registration-save {
-    flex: 1;
+    > button {
+    flex: 1 0 auto;
+    max-inline-size: 100%;
+  }
+
+  #reception-registration-dialog.registration-design
+    .registration-footer-actions
+    > .system-action {
+    padding-inline: 8px;
   }
 }
 

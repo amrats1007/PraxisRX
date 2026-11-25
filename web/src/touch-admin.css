@@ -1,6 +1,29 @@
 /* Administration and shared list controls on phones and tablets
    (html[data-device]). Desktop is unchanged. */
 
+html:is([data-device="phone"], [data-device="tablet"])
+  .administration-home
+  .administration-welcome {
+  display: none;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .administration-home
+  .administration-grid {
+  gap: 10px;
+}
+
+html[data-device="tablet"] .administration-home .administration-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .administration-home
+  .administration-tool {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Page arrows under every catalog and list: full-size tap targets. */
 html:is([data-device="phone"], [data-device="tablet"])
   .reception-pagination
@@ -11,7 +34,8 @@ html:is([data-device="phone"], [data-device="tablet"])
 
 /* Diagnosis tree: each branch is a full-height row and its expand toggle a
    proper target, instead of 28px chevrons between 34px rows. */
-html:is([data-device="phone"], [data-device="tablet"]) .diagnosis-branch-select {
+html:is([data-device="phone"], [data-device="tablet"])
+  .diagnosis-branch-select {
   min-block-size: 44px;
 }
 
