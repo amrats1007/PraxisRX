@@ -155,13 +155,6 @@
   font-size: var(--font-size-section);
   overflow-wrap: anywhere;
 }
-.guardian-linked-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--teal);
-  font-size: var(--font-size-small);
-}
 .guardian-child-dob {
   display: flex;
   gap: 8px;
@@ -172,18 +165,6 @@
 }
 .guardian-child-dob span {
   color: var(--text);
-}
-.guardian-child-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.guardian-child-actions button {
-  font-size: var(--font-size-action);
-  min-height: 42px;
-  padding: 7px 10px;
-  flex: 1 1 120px;
-  white-space: normal;
 }
 .guardian-start {
   padding: 16px 0;
@@ -254,48 +235,6 @@
   color: var(--muted);
   font-size: var(--font-size-small);
 }
-.guardian-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.guardian-home .guardian-shortcut {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  text-align: start;
-  padding: 22px;
-  min-height: 126px;
-  border-radius: 15px;
-  white-space: normal;
-}
-.guardian-shortcut-icon {
-  flex-shrink: 0;
-  color: var(--teal);
-}
-.guardian-shortcut > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
-.guardian-shortcut strong,
-.guardian-shortcut small {
-  display: block;
-}
-.guardian-shortcut strong {
-  font-size: var(--font-size-body);
-  margin-bottom: 7px;
-}
-.guardian-shortcut small {
-  font-size: var(--font-size-small);
-  color: var(--muted);
-  font-weight: 400;
-  line-height: var(--line-label);
-}
-.guardian-shortcut > svg {
-  flex-shrink: 0;
-  margin-top: 4px;
-  color: var(--muted);
-}
 .guardian-help {
   display: flex;
   gap: 28px;
@@ -331,12 +270,6 @@
   .guardian-home-columns {
     grid-template-columns: 1fr;
   }
-  .guardian-shortcuts {
-    grid-template-columns: 1fr;
-  }
-  .guardian-home .guardian-shortcut {
-    min-height: 0;
-  }
 }
 @media (max-width: 600px) {
   .guardian-home {
@@ -358,17 +291,8 @@
   .guardian-child-card {
     padding: 16px;
   }
-  .guardian-child-actions button {
-    flex: 1 1 calc(50% - 8px);
-  }
   .guardian-help {
     padding: 18px 2px;
     gap: 18px;
-  }
-  .guardian-shortcuts {
-    gap: 12px;
-  }
-  .guardian-home .guardian-shortcut {
-    padding: 18px;
   }
 }

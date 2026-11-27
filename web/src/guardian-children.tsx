@@ -1,34 +1,81 @@
 import { fileDate } from "./patient-file-date";
-import { useState, type ReactElement } from "react";
+import { type ReactElement } from "react";
 import {
+  Cake,
   CalendarDays,
   FileHeart,
-  FileText,
-  Pencil,
-  ShieldCheck,
-  Wallet,
+  Hash,
+  HeartHandshake,
+  Hourglass,
+  IdCard,
+  MapPin,
+  Phone,
+  UserRound,
+  UsersRound,
+  type LucideIcon,
 } from "lucide-react";
-import { api, children, field, type Row } from "./api";
-import { ApplicationScope } from "./application-access";
+import { children, field, list, parse, type Row } from "./api";
 import { guardianPageAccess } from "./guardian-permissions";
-import { GuardianPatientSummary } from "./guardian-patient-context";
 import { PatientName } from "./patient-name";
-import { PatientNationalIdBadge } from "./patient-national-id-badge";
-import Modal from "./modal";
-import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
+import { patientNationalId } from "./patient-national-id-badge";
+import { receptionAge, receptionPatientReference } from "./reception-model";
+import { Card, State, day, useApp, useResource } from "./ui";
 import "./guardian-children.css";
+
+const factIcons: Record<string, LucideIcon> = {
+  fileNumber: Hash,
+  nationalId: IdCard,
+  gender: UserRound,
+  age: Hourglass,
+  dob: Cake,
+  relationship: HeartHandshake,
+  phone: Phone,
+  address: MapPin,
+};
 
 export function GuardianChildren(): ReactElement {
   const { t, lang, actor, navigate } = useApp(),
     ar = lang === "ar";
   const patients = useResource<Row>("/guardian/children?limit=25");
-  const [editing, setEditing] = useState<string | null>(null);
   const linked = children(patients.data);
-  const patient = linked.find((row) => row.id === editing);
   const birthDate = (value: string) => fileDate(value, lang);
+  const relationships: Record<string, string> = {
+    parent: ar ? "أحد الوالدين" : "Parent",
+    mother: ar ? "الأم" : "Mother",
+    father: ar ? "الأب" : "Father",
+    guardian: ar ? "ولي الأمر" : "Guardian",
+    grandparent: ar ? "أحد الأجداد" : "Grandparent",
+  };
+  const guardianChildFacts = (row: Row) => {
+    const estimated = Boolean(row.dob && row.dobEstimated);
+    const age = row.dob ? receptionAge(row.dob, day(), lang) : "";
+    const dob = row.dob ? birthDate(row.dob) : "";
+    return [
+      [
+        "fileNumber",
+        ar ? "رقم الملف" : "File Number",
+        receptionPatientReference(row),
+      ],
+      [
+        "nationalId",
+        ar ? "الرقم القومى" : "National ID",
+        patientNationalId(row),
+      ],
+      ["gender", t("gender"), row.gender ? t(String(row.gender)) : ""],
+      ["age", ar ? "السن" : "Age", age],
+      ["dob", t("dob"), dob],
+      [
+        "relationship",
+        t("relationship"),
+        relationships[row.relationship] || t(field(row, "relationship", "—")),
+      ],
+      ["phone", t("phone"), row.phone],
+      ["address", t("address"), row.address],
+    ] as const;
+  };
   return (
     <div className="guardian-children">
-      <Card title={ar ? "المرضى المرتبطون" : "Linked Patients"}>
+      <Card>
         <State
           resource={{
             ...patients,
@@ -45,35 +92,82 @@ export function GuardianChildren(): ReactElement {
                     <h3>
                       <PatientName>{row.name}</PatientName>
                     </h3>
-                    <PatientNationalIdBadge patient={row} />
                   </div>
-                  <span className="guardian-child-verified">
-                    <ShieldCheck size={16} aria-hidden="true" />
-                    {ar ? "ارتباط موثّق بالعيادة" : "Verified Clinic Link"}
-                  </span>
                   <dl>
-                    <div>
-                      <dt>{t("dob")}</dt>
-                      <dd>
-                        <bdi>{birthDate(row.dob)}</bdi>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("relationship")}</dt>
-                      <dd dir="auto">
-                        {(
-                          {
-                            parent: ar ? "أحد الوالدين" : "Parent",
-                            mother: ar ? "الأم" : "Mother",
-                            father: ar ? "الأب" : "Father",
-                            guardian: ar ? "ولي الأمر" : "Guardian",
-                            grandparent: ar ? "أحد الأجداد" : "Grandparent",
-                          } as Record<string, string>
-                        )[row.relationship] ||
-                          t(field(row, "relationship", "—"))}
-                      </dd>
-                    </div>
+                    {guardianChildFacts(row).map(([key, label, value]) => {
+                      const Icon = factIcons[key];
+                      return (
+                        <div key={key} data-field={key}>
+                          <dt>
+                            <Icon size={14} aria-hidden="true" />
+                            {label}
+                          </dt>
+                          <dd>
+                            {key === "dob" && value && row.dobEstimated && "≈ "}
+                            <bdi
+                              dir={
+                                [
+                                  "fileNumber",
+                                  "nationalId",
+                                  "phone",
+                                  "dob",
+                                ].includes(key)
+                                  ? "ltr"
+                                  : "auto"
+                              }
+                            >
+                              {value || "—"}
+                            </bdi>
+                          </dd>
+                        </div>
+                      );
+                    })}
                   </dl>
+                  <section
+                    className="guardian-child-contacts"
+                    data-field="contacts"
+                    aria-label={ar ? "جهات الاتصال" : "Contacts"}
+                  >
+                    <h4>
+                      <UsersRound size={14} aria-hidden="true" />
+                      {ar ? "جهات الاتصال" : "Contacts"}
+                    </h4>
+                    {list(parse(row.contacts)).length ? (
+                      <ul>
+                        {list(parse(row.contacts)).map((contact, index) => (
+                          <li key={index}>
+                            {contact.name && (
+                              <bdi className="guardian-contact-name" dir="auto">
+                                {contact.name}
+                              </bdi>
+                            )}
+                            {contact.relationship && (
+                              <bdi
+                                className="guardian-contact-relationship"
+                                dir="auto"
+                              >
+                                {contact.relationship}
+                              </bdi>
+                            )}
+                            {contact.phone && (
+                              <span className="guardian-contact-detail">
+                                <Phone size={12} aria-hidden="true" />
+                                <bdi dir="ltr">{contact.phone}</bdi>
+                              </span>
+                            )}
+                            {contact.address && (
+                              <span className="guardian-contact-detail">
+                                <MapPin size={12} aria-hidden="true" />
+                                <bdi dir="auto">{contact.address}</bdi>
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>{ar ? "لا توجد جهات اتصال" : "No contacts"}</p>
+                    )}
+                  </section>
                   <div className="guardian-child-actions">
                     {[
                       { page: "records", label: t("records"), Icon: FileHeart },
@@ -82,12 +176,6 @@ export function GuardianChildren(): ReactElement {
                         label: t("book"),
                         Icon: CalendarDays,
                       },
-                      {
-                        page: "documents",
-                        label: ar ? "المستندات" : "Documents",
-                        Icon: FileText,
-                      },
-                      { page: "finance", label: t("finance"), Icon: Wallet },
                     ]
                       .filter(
                         ({ page }) =>
@@ -97,6 +185,7 @@ export function GuardianChildren(): ReactElement {
                         <button
                           type="button"
                           key={page}
+                          className={page === "records" ? "primary" : undefined}
                           aria-label={`${label} ${ar ? "للمريض" : "for"} ${row.name}`}
                           onClick={() =>
                             navigate?.(page, {
@@ -110,18 +199,6 @@ export function GuardianChildren(): ReactElement {
                           {label}
                         </button>
                       ))}
-                    <button
-                      type="button"
-                      aria-label={
-                        ar
-                          ? `تعديل بيانات التواصل للمريض ${row.name}`
-                          : `Edit Contact Information for ${row.name}`
-                      }
-                      onClick={() => setEditing(row.id)}
-                    >
-                      <Pencil size={16} aria-hidden="true" />
-                      {ar ? "تعديل بيانات التواصل" : "Edit Contact Information"}
-                    </button>
                   </div>
                 </article>
               ))}
@@ -135,52 +212,6 @@ export function GuardianChildren(): ReactElement {
           )}
         </State>
       </Card>
-      {patient && (
-        <Modal
-          title={
-            ar
-              ? "تحديث بيانات التواصل للمريض"
-              : "Update Patient Contact Information"
-          }
-          onClose={() => setEditing(null)}
-          closeLabel={t("close")}
-        >
-          <GuardianPatientSummary patient={patient} />
-          <ApplicationScope id="patients">
-            <CommandForm
-              key={patient.id + ":" + patient.version}
-              showCancel
-              onCancel={() => setEditing(null)}
-              onSubmit={async (values) => {
-                await api(
-                  "/guardian/children/" + patient.id + "/demographics",
-                  "PUT",
-                  {
-                    version: patient.version,
-                    phone: values.phone,
-                    address: values.address,
-                  },
-                );
-                setEditing(null);
-                patients.reload();
-              }}
-            >
-              <Field
-                name="phone"
-                label={t("phone")}
-                type="tel"
-                defaultValue={patient.phone}
-              />
-              <Field
-                name="address"
-                label={t("address")}
-                type="textarea"
-                defaultValue={patient.address}
-              />
-            </CommandForm>
-          </ApplicationScope>
-        </Modal>
-      )}
     </div>
   );
 }

@@ -9,7 +9,14 @@ import { useSummaryHistoryScan } from "./clinical-summary-history";
 import { currentSummaryRecords } from "./clinical-summary-history-model";
 import { diagnosisTypeLabel } from "./diagnosis-display";
 
-export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
+export function ClinicalEncounterSummary({
+  patientId,
+  complaint = false,
+}: {
+  patientId: string;
+  /** Show the diagnosis visit's chief complaint with the diagnosis. */
+  complaint?: boolean;
+}) {
   const { lang } = useApp();
   return (
     <div
@@ -18,7 +25,11 @@ export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
         lang === "ar" ? "التشخيص وخطة العلاج" : "Diagnosis and Treatment Plan"
       }
     >
-      <EncounterSummaryCard kind="diagnosis" patientId={patientId} />
+      <EncounterSummaryCard
+        kind="diagnosis"
+        patientId={patientId}
+        complaint={complaint}
+      />
       <EncounterSummaryCard kind="treatment_plan" patientId={patientId} />
     </div>
   );
@@ -27,9 +38,11 @@ export function ClinicalEncounterSummary({ patientId }: { patientId: string }) {
 function EncounterSummaryCard({
   kind,
   patientId,
+  complaint = false,
 }: {
   kind: "diagnosis" | "treatment_plan";
   patientId: string;
+  complaint?: boolean;
 }) {
   const { lang, actor } = useApp();
   const ar = lang === "ar";
@@ -51,6 +64,15 @@ function EncounterSummaryCard({
   const current = entries[0];
   useSummaryHistoryScan(records, entries.length);
   const body = parse(current?.body) || {};
+  const visitId = complaint && diagnosis ? String(current?.visitId || "") : "";
+  const visit = useResource<Row[]>(
+    visitId
+      ? `/staff/visits?id=${encodeURIComponent(visitId)}&patientId=${encodeURIComponent(patientId)}`
+      : null,
+  );
+  const chiefComplaint = String(
+    visit.data?.find((row) => row.id === visitId)?.chiefComplaint ?? "",
+  ).trim();
   const name =
     (ar ? body.diagnosisNameAr : body.diagnosisNameEn) ||
     body.diagnosisNameAr ||
@@ -61,7 +83,7 @@ function EncounterSummaryCard({
           diagnosisTypeLabel(body.diagnosisType, ar),
           name || "—",
           body.description || "—",
-        ].join(" | ")
+        ].join(" · ")
       : ""
     : body.instructions;
   const Icon = diagnosis ? ClipboardList : FilePenLine;
@@ -87,11 +109,13 @@ function EncounterSummaryCard({
               ...records,
               loading:
                 records.loading ||
-                (!current && records.hasMore && !records.error),
+                (!current && records.hasMore && !records.error) ||
+                (!!visitId && visit.loading),
               hasMore: false,
             }}
           >
             <ClinicalSummaryValue
+              forceDetails={!!chiefComplaint}
               hasData={
                 diagnosis ? !!current : !!String(body.instructions ?? "").trim()
               }
@@ -110,6 +134,17 @@ function EncounterSummaryCard({
               details={
                 diagnosis && current ? (
                   <dl className="clinical-summary-diagnosis-details">
+                    {complaint && (
+                      <div>
+                        <dt>{ar ? "الشكوى الرئيسية" : "Chief Complaint"}</dt>
+                        <dd
+                          dir="auto"
+                          {...emptyValueProps(chiefComplaint, lang)}
+                        >
+                          {chiefComplaint || "—"}
+                        </dd>
+                      </div>
+                    )}
                     <div>
                       <dt>{ar ? "نوع التشخيص" : "Diagnosis Type"}</dt>
                       <dd dir="auto">

@@ -109,7 +109,8 @@ func (s *Service) registration(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		_, _, _, err = visitPrice(c, in.VisitType, in.Priority)
+		retained, _ := old["visitType"].(string)
+		_, _, _, err = retainedVisitPrice(c, in.VisitType, in.Priority, retained)
 		if err != nil {
 			return nil, err
 		}

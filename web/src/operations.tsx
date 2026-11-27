@@ -349,6 +349,8 @@ export function VerifyBinding({
           <State
             resource={{
               error: visits.error,
+
+              errorCode: visits.errorCode,
               loading: visits.loading,
               reload: visits.reload,
             }}
@@ -815,6 +817,7 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
               resource={{
                 loading: r.loading,
                 error: r.error,
+                errorCode: r.errorCode,
                 reload: r.reload,
               }}
             >

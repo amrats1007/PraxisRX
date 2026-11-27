@@ -54,8 +54,10 @@ const roleIcons = {
   admin: ShieldCheck,
   guardian: UserRound,
 };
+// The administrator and guardian roles are fixed and cannot be edited.
+const fixedRoleIds = ["admin", "guardian"];
 function roleKind(id: string) {
-  if (id === "admin") return "fixed";
+  if (fixedRoleIds.includes(id)) return "fixed";
   return roleOrder.includes(id) ? "built-in" : "custom";
 }
 
@@ -219,7 +221,7 @@ function RoleDetails({
   const { actor, lang, online } = useApp();
   const ar = lang === "ar";
   const [levels, setLevels] = useState(role.levels);
-  const fixedRole = role.id === "admin";
+  const fixedRole = fixedRoleIds.includes(role.id);
   const [applicationScopes, setApplicationScopes] = useState(() =>
     seedApplicationScopes(
       role.levels,
@@ -238,17 +240,13 @@ function RoleDetails({
   const mutable = useApplicationMutation("roles");
   const canEdit =
     mutable &&
-    (role.id !== "guardian" ||
-      (actor?.applicationLevels
-        ? (actor.applicationLevels.guardians || 0) >= 3
-        : hasOperation(actor, "guardians.manage"))) &&
     (actor?.applicationLevels
       ? (actor.applicationLevels.roles || 0) >= 3
       : hasOperation(actor, "users.manage"));
   const guardian = role.id === "guardian";
   const RoleIcon =
     roleIcons[(role.baseRole || role.id) as keyof typeof roleIcons] || Users;
-  const protectedRole = role.id === "admin" || guardian || role.protected;
+  const protectedRole = fixedRole || role.protected;
   const workspace = role.baseRole || role.id;
   const workspaceLabel =
     workspace === "doctor"
@@ -371,8 +369,8 @@ function RoleDetails({
         <p>
           {guardian
             ? ar
-              ? "حدد التطبيقات المتاحة لولي الأمر للاطلاع على بيانات الأطفال المرتبطين بالحساب."
-              : "Choose the guardian's available applications for children linked to the account."
+              ? "صلاحيات ثابتة: يطّلع ولي الأمر على جميع التطبيقات المتاحة للأطفال المرتبطين بحسابه."
+              : "Fixed permissions: the guardian can view every available application for children linked to the account."
             : fixedRole
               ? ar
                 ? "صلاحيات ثابتة بأعلى مستوى متاح لكل تطبيق."
@@ -490,7 +488,7 @@ function RoleDetails({
                 ...(!protectedRole
                   ? { nameAr: values.nameAr, nameEn: values.nameEn }
                   : {}),
-                ...(guardian ? {} : { applicationScopes }),
+                applicationScopes,
               },
             );
             await onSaved();

@@ -178,11 +178,10 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         }),
       ).toHaveAttribute("href", "https://misktech.vercel.app/");
-      for (const [kind, label] of [
-        ["terms", lang === "ar" ? "شروط الاستخدام" : "Terms of Use"],
-        ["privacy", lang === "ar" ? "الخصوصية" : "Privacy"],
-        ["refund", lang === "ar" ? "الاسترداد" : "Refund"],
-      ]) {
+      // Each link reads as the clinic's published title, not the policy kind.
+      for (const kind of ["terms", "privacy", "refund"]) {
+        const label =
+          lang === "ar" ? "سياسة العيادة " + kind : "Clinic " + kind;
         const link = footer.getByRole("button", { name: label, exact: true });
         await link.scrollIntoViewIfNeeded();
         const footerHeight = (await footer.boundingBox())!.height;
@@ -248,10 +247,72 @@ test("an unpublished clinic policy is explained without fabricating policy text"
 }) => {
   await shell(page, { setup: true, policies: [] });
   const footer = page.locator("footer.attribution");
-  await footer.getByRole("button", { name: "Privacy", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Privacy" })).toContainText(
+  await footer
+    .getByRole("button", { name: "Privacy and Data Security", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Privacy and Data Security" }),
+  ).toContainText(
     "This policy will be available after the clinic publishes it.",
   );
+});
+
+test("footer leaves out a published policy the clinic hid from it", async ({
+  page,
+}) => {
+  const hiddenArabicPrivacy = policies.map((policy) => ({
+    ...policy,
+    footer: !(policy.kind === "privacy" && policy.language === "ar"),
+  }));
+  await shell(page, { lang: "ar", policies: hiddenArabicPrivacy });
+  const footer = page.locator("footer.attribution");
+  await expect(
+    footer.getByRole("button", { name: "سياسة العيادة terms", exact: true }),
+  ).toBeVisible();
+  await expect(
+    footer.getByRole("button", { name: "سياسة العيادة refund", exact: true }),
+  ).toBeVisible();
+  await expect(
+    footer.getByRole("button", { name: "سياسة العيادة privacy", exact: true }),
+  ).toHaveCount(0);
+  // The choice belongs to the Arabic version; the English footer keeps it.
+  await page.evaluate(() => localStorage.setItem("praxisrx-language", "en"));
+  await page.reload();
+  await expect(
+    footer.getByRole("button", { name: "Clinic privacy", exact: true }),
+  ).toBeVisible();
+});
+
+test("footer links read as the published policy titles", async ({ page }) => {
+  await shell(page, { lang: "ar" });
+  const links = page.locator("footer.attribution .footer-policy-links button");
+  await expect(links).toHaveText([
+    "سياسة العيادة terms",
+    "سياسة العيادة privacy",
+    "سياسة العيادة refund",
+  ]);
+  // A kind without a published version keeps its generic name.
+  await shell(page, {
+    lang: "ar",
+    policies: policies.filter((policy) => policy.kind !== "refund"),
+  });
+  await expect(links).toHaveText([
+    "سياسة العيادة terms",
+    "سياسة العيادة privacy",
+    "شروط الاسترداد",
+  ]);
+});
+
+test("footer drops the policy links when every published policy is hidden", async ({
+  page,
+}) => {
+  await shell(page, {
+    lang: "ar",
+    policies: policies.map((policy) => ({ ...policy, footer: false })),
+  });
+  const footer = page.locator("footer.attribution");
+  await expect(footer.locator(".footer-copyright")).toBeVisible();
+  await expect(footer.locator(".footer-policy-links")).toHaveCount(0);
 });
 
 test("footer uses the published alternative language when the selected policy has no translation", async ({
@@ -262,7 +323,13 @@ test("footer uses the published alternative language when the selected policy ha
     policies: policies.filter((policy) => policy.language === "en"),
   });
   const footer = page.locator("footer.attribution");
-  await footer.getByRole("button", { name: "الخصوصية", exact: true }).click();
+  const link = footer.getByRole("button", {
+    name: "Clinic privacy",
+    exact: true,
+  });
+  await expect(link).toHaveAttribute("lang", "en");
+  await expect(link).toHaveAttribute("dir", "ltr");
+  await link.click();
   await expect(page.getByRole("dialog").locator(".policy-text")).toContainText(
     "Published clinic policy privacy",
   );
@@ -286,7 +353,10 @@ test("long published policies scroll inside the modal and close by button or bac
     setup: true,
     policies: policies.map((policy) => ({ ...policy, content: longContent })),
   });
-  const trigger = page.getByRole("button", { name: "Privacy", exact: true });
+  const trigger = page.getByRole("button", {
+    name: "Clinic privacy",
+    exact: true,
+  });
   await trigger.click();
   const dialog = page.getByRole("dialog", {
     name: "Clinic privacy",

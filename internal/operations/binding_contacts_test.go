@@ -10,7 +10,7 @@ import (
 
 func TestBindingListShowsPatientContactOnlyWithRegistryRead(t *testing.T) {
 	h := setup(t)
-	if _, err := h.db.Exec(`UPDATE patients SET phone='01000000009',address='Synthetic Street 9' WHERE id='p'`); err != nil {
+	if _, err := h.db.Exec(`UPDATE patients SET phone='01000000009',address='Synthetic Street 9',dob_estimated=1 WHERE id='p'`); err != nil {
 		t.Fatal(err)
 	}
 	list := func(permissions ...string) []any {
@@ -33,6 +33,9 @@ func TestBindingListShowsPatientContactOnlyWithRegistryRead(t *testing.T) {
 		row := raw.(map[string]any)
 		if row["patientId"] == "p" && (row["patientPhone"] != "01000000009" || row["patientAddress"] != "Synthetic Street 9") {
 			t.Fatal("linked patient contact missing", row)
+		}
+		if row["patientId"] == "p" && row["patientDobEstimated"] != float64(1) {
+			t.Fatal("linked patient needs its estimated birth date flag", row)
 		}
 	}
 	for _, raw := range list("guardians.manage") {

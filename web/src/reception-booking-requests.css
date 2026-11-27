@@ -167,6 +167,16 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.reception-followup-request dd.reception-request-type-change {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.reception-request-type-change > small {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
 .reception-followup-request dd > svg {
   flex-shrink: 0;
   color: var(--muted);

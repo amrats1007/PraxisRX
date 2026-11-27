@@ -95,6 +95,7 @@ test("every phone kind retains its optional description on unrelated edits", () 
     { number: "01012345678", kind: "mobile", label: " Physician " },
     { number: "0212345678", kind: "landline", label: " Reception " },
     { number: "+201012345678", kind: "whatsapp", label: " Bookings " },
+    { number: "+201012345679", kind: "telegram", label: " Messages " },
     { number: "0200000000", kind: "other", label: " Extension " },
   ];
   expect(clinicContactValue(phones, "", "en").phones).toEqual(

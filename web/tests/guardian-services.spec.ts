@@ -160,28 +160,6 @@ async function services(
   return { reads, posts };
 }
 
-for (const area of ["documents", "finance"] as const) {
-  test(`${area} restores patient on Back and Forward while the same page stays mounted`, async ({
-    page,
-  }) => {
-    await services(page, area);
-    const patient = page.getByLabel("Patient", { exact: true });
-    await patient.selectOption("first");
-    await page
-      .locator(".sidebar nav")
-      .getByRole("button", {
-        name: area === "documents" ? /Documents/ : /Finance|Accounts/,
-        exact: true,
-      })
-      .click();
-    await patient.selectOption("second");
-    await page.goBack();
-    await expect(patient).toHaveValue("first");
-    await page.goForward();
-    await expect(patient).toHaveValue("second");
-  });
-}
-
 test("documents explains the empty selection and keeps older issued files reachable", async ({
   page,
 }) => {
@@ -296,62 +274,4 @@ test("child fetch failure stays an error on documents", async ({ page }) => {
   await expect(
     page.getByText("Choose a Patient to Continue", { exact: true }),
   ).toHaveCount(0);
-});
-
-test("documents carries a second-page patient into accounts and restores it on return", async ({
-  page,
-}) => {
-  const { reads } = await services(page, "documents", { secondPage: true });
-  await page
-    .getByRole("button", { name: "Load More Patients", exact: true })
-    .click();
-  await page.getByLabel("Patient", { exact: true }).selectOption("second");
-  await page
-    .locator(".sidebar nav")
-    .getByRole("button", { name: /Finance|Accounts/ })
-    .click();
-  await expect(
-    page.locator(".guardian-finance .guardian-patient-summary"),
-  ).toContainText("Second Child");
-  await expect
-    .poll(() =>
-      reads.some((path) => path.includes("financial-summary?patientId=second")),
-    )
-    .toBeTruthy();
-  await page.goBack();
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
-    "second",
-  );
-  await expect(
-    page.locator(".guardian-documents .guardian-patient-summary"),
-  ).toContainText("Second Child");
-});
-
-test("accounts blocks a context patient whose current link is unavailable", async ({
-  page,
-}) => {
-  const { reads } = await services(page, "documents");
-  await page.getByLabel("Patient", { exact: true }).selectOption("first");
-  await page.route("**/api/v1/guardian/children**", (route) =>
-    route.fulfill({
-      json: { data: { patients: [patients[1]], requests: [] } },
-    }),
-  );
-  await page
-    .locator(".sidebar nav")
-    .getByRole("button", { name: /Finance|Accounts/ })
-    .click();
-  await expect(
-    page.getByText(/The selected patient is unavailable in your current links/),
-  ).toBeVisible();
-  await expect(page.locator(".guardian-finance .finance-context")).toHaveCount(
-    0,
-  );
-  expect(
-    reads.some((path) => path.includes("financial-summary?patientId=first")),
-  ).toBeFalsy();
-  await page.getByLabel("Patient", { exact: true }).selectOption("second");
-  await expect(
-    page.locator(".guardian-finance .guardian-patient-summary"),
-  ).toContainText("Second Child");
 });

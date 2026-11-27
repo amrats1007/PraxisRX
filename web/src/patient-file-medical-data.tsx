@@ -1,10 +1,7 @@
 import {
+  BarChart3,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
-  FileText,
-  FlaskConical,
   Syringe,
   Table2,
 } from "lucide-react";
@@ -17,12 +14,9 @@ import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { ClinicalVaccinationDetails } from "./clinical-vaccination-details";
 import { MeasurementComparisonContent } from "./measurement-comparison";
-import { PatientFileEmpty, PatientFilePanel } from "./patient-file-panel";
-import { ReceptionPill } from "./reception-record";
+import { PatientFilePanel } from "./patient-file-panel";
+import { GrowthPanel } from "./growth";
 import { fileDate } from "./patient-file-date";
-import { visitDateValue } from "./visit-date";
-import { resultText } from "./result-content";
-import type { ExternalResult } from "./external-result-form";
 import {
   vaccinationKinds,
   vaccinationPreview,
@@ -40,18 +34,13 @@ import "./patient-file-medical-data.css";
 export function PatientFileMedicalData({
   patientId,
   patient,
-  onOpenTests,
 }: {
   patientId: string;
   patient?: Row;
-  onOpenTests?: () => void;
 }) {
   const { actor, lang } = useApp(),
     ar = lang === "ar";
   const clinicalRead = hasPermission(actor, "clinical.read");
-  const resultsRead = ["clinical.read", "results.read", "results.capture"].some(
-    (permission) => hasPermission(actor, permission),
-  );
   const profile = useResource<Row>(
     clinicalRead
       ? "/staff/clinical-profiles?patientId=" + encodeURIComponent(patientId)
@@ -87,8 +76,7 @@ export function PatientFileMedicalData({
                   canRead={clinicalRead}
                 />
               </div>
-              <ClinicalEncounterSummary patientId={patientId} />
-              <PatientComplaints patientId={patientId} />
+              <ClinicalEncounterSummary patientId={patientId} complaint />
             </PatientFilePanel>
             <PatientFilePanel
               className="clinical-patient-summary file-medical-data-vaccines"
@@ -102,80 +90,26 @@ export function PatientFileMedicalData({
             className="file-medical-data-comparison"
             icon={Table2}
             title={
-              ar
-                ? "مقارنة القياسات والعلامات الحيوية"
-                : "Measurement and Vital Sign Comparison"
+              ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs"
             }
           >
             <MeasurementComparisonContent
               patientId={patientId}
               revision={0}
               dirty={false}
+              layout="split"
             />
+          </PatientFilePanel>
+          <PatientFilePanel
+            className="file-medical-data-growth"
+            icon={BarChart3}
+            title={ar ? "النمو" : "Growth"}
+          >
+            <GrowthPanel patientId={patientId} patient={patient} />
           </PatientFilePanel>
         </>
       )}
-      {resultsRead && (
-        <PatientTestResults patientId={patientId} onOpenTests={onOpenTests} />
-      )}
     </div>
-  );
-}
-
-function PatientComplaints({ patientId }: { patientId: string }) {
-  const { lang } = useApp(),
-    ar = lang === "ar";
-  const visits = useResource<Row[]>(
-    `/staff/visits?patientId=${encodeURIComponent(patientId)}&limit=25`,
-  );
-  const complaints = (visits.data || [])
-    .filter((visit) => String(visit.chiefComplaint ?? "").trim())
-    .sort((a, b) =>
-      String(visitDateValue(b) || "").localeCompare(
-        String(visitDateValue(a) || ""),
-      ),
-    );
-  const title = ar ? "شكاوى المريض" : "Patient Complaints";
-  const latest = complaints[0];
-  return (
-    <section
-      className="clinical-complaint clinical-intake-summary-card"
-      aria-label={title}
-    >
-      <strong>
-        <FileText size={16} aria-hidden="true" />
-        {title}
-      </strong>
-      <State resource={{ ...visits, hasMore: false }}>
-        <ClinicalSummaryValue
-          title={title}
-          hasData={!!latest}
-          forceDetails={complaints.length > 1}
-          detailsDialog={{
-            titleIcon: <FileText size={22} aria-hidden="true" />,
-          }}
-          text={
-            latest
-              ? String(latest.chiefComplaint)
-              : emptyDataText(ar, "patientChiefComplaints")
-          }
-          details={
-            latest ? (
-              <ul className="file-medical-data-list">
-                {complaints.map((visit) => (
-                  <li key={visit.id}>
-                    <bdi className="file-medical-data-date">
-                      {fileDate(visitDateValue(visit), lang)}
-                    </bdi>
-                    <span dir="auto">{visit.chiefComplaint}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : undefined
-          }
-        />
-      </State>
-    </section>
   );
 }
 
@@ -216,6 +150,10 @@ function PatientVaccinations({
       catalog.reload();
     },
   };
+  const doseAmount = (amount: unknown, unit: unknown) =>
+    amount != null && amount !== ""
+      ? `${amount}${unit ? ` ${vaccinationDoseUnitLabel(String(unit), ar)}` : ""}`
+      : "—";
   const latestFields = latest
     ? [
         {
@@ -239,10 +177,7 @@ function PatientVaccinations({
         },
         {
           label: ar ? "مقدار الجرعة" : "Dose Amount",
-          value:
-            latest.doseAmount != null
-              ? `${latest.doseAmount}${latest.doseUnit ? ` ${vaccinationDoseUnitLabel(latest.doseUnit, ar)}` : ""}`
-              : "—",
+          value: doseAmount(latest.doseAmount, latest.doseUnit),
         },
         { label: ar ? "مكان الجرعة" : "Dose Site", value: latest.site || "—" },
         {
@@ -251,6 +186,11 @@ function PatientVaccinations({
         },
       ]
     : [];
+  const recommendedBody = recommended?.body || {};
+  const recommendedValue = (key: string) =>
+    recommendedBody.answers?.[key] ??
+    recommendedBody[key] ??
+    recommendedBody.scheduleDose?.[key];
   const nextFields = recommended
     ? [
         {
@@ -269,6 +209,17 @@ function PatientVaccinations({
           label: ar ? "التاريخ المستهدف" : "Target Date",
           value: fileDate(recommended.date, lang),
           date: true,
+        },
+        {
+          label: ar ? "مقدار الجرعة" : "Dose Amount",
+          value: doseAmount(
+            recommendedValue("doseAmount"),
+            recommendedValue("doseUnit"),
+          ),
+        },
+        {
+          label: ar ? "مكان الجرعة" : "Dose Site",
+          value: String(recommendedValue("site") || "—"),
         },
       ]
     : scheduled
@@ -298,6 +249,14 @@ function PatientVaccinations({
             value: fileDate(scheduled.targetDate, lang),
             date: true,
           },
+          {
+            label: ar ? "مقدار الجرعة" : "Dose Amount",
+            value: doseAmount(scheduled.doseAmount, scheduled.doseUnit),
+          },
+          {
+            label: ar ? "مكان الجرعة" : "Dose Site",
+            value: String(scheduled.site || "—"),
+          },
         ]
       : [];
   const card = (
@@ -308,14 +267,15 @@ function PatientVaccinations({
     empty: string,
     Icon: typeof Syringe,
   ) => {
-    const preview = fields
-      .slice(0, 2)
+    // The next vaccination's target date shares the line with its name and
+    // dose; the latest vaccination shows only its name and dose.
+    const preview = [
+      ...fields.slice(0, 2),
+      ...(key === "next" ? fields.filter((field) => field.date) : []),
+    ]
       .map((field) => field.value)
       .filter((value) => value !== "—")
       .join(" · ");
-    const targetDate = fields.find(
-      (field) => field.date && field.value !== "—",
-    );
     return (
       <section
         className={`clinical-intake-summary-card file-medical-data-vaccine-${key}`}
@@ -338,12 +298,6 @@ function PatientVaccinations({
               ) : undefined
             }
           />
-          {targetDate && (
-            <p className="file-medical-data-vaccine-date">
-              <span>{targetDate.label}</span>
-              <bdi className="file-medical-data-date">{targetDate.value}</bdi>
-            </p>
-          )}
         </State>
       </section>
     );
@@ -369,105 +323,5 @@ function PatientVaccinations({
         CalendarClock,
       )}
     </div>
-  );
-}
-
-function PatientTestResults({
-  patientId,
-  onOpenTests,
-}: {
-  patientId: string;
-  onOpenTests?: () => void;
-}) {
-  const { lang } = useApp(),
-    ar = lang === "ar";
-  const Arrow = ar ? ChevronLeft : ChevronRight;
-  const query = `patientId=${encodeURIComponent(patientId)}&limit=25`;
-  const orders = useResource<Row[]>(`/staff/test-orders?${query}`);
-  const external = useResource<ExternalResult[]>(
-    `/staff/external-results?${query}`,
-  );
-  const results = [
-    ...(orders.data || [])
-      .filter((order) => order.status === "resulted")
-      .map((order) => ({
-        id: "order:" + order.id,
-        name: String(order.name || "—"),
-        date: String(order.visitDate || order.createdAt || ""),
-        text: resultText(order.result),
-        external: false,
-      })),
-    ...(external.data || [])
-      .filter((result) => result.status === "captured")
-      .map((result) => ({
-        id: "external:" + result.id,
-        name: result.name || "—",
-        date: String(result.testDate || ""),
-        text: resultText(result.result),
-        external: true,
-      })),
-  ].sort(
-    (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name),
-  );
-  const shown = results.slice(0, 8);
-  const state = {
-    loading: orders.loading || external.loading,
-    error: orders.error || external.error,
-    reload: () => {
-      orders.reload();
-      external.reload();
-    },
-  };
-  return (
-    <PatientFilePanel
-      className="file-medical-data-tests"
-      icon={FlaskConical}
-      title={ar ? "نتائج الفحوصات" : "Test Results"}
-      aside={
-        onOpenTests && results.length > 0 ? (
-          <button
-            type="button"
-            className="file-medical-data-tests-link"
-            onClick={onOpenTests}
-          >
-            {ar ? "عرض كل الفحوصات" : "View All Tests"}
-            <Arrow size={16} aria-hidden="true" />
-          </button>
-        ) : undefined
-      }
-    >
-      <State resource={state}>
-        {shown.length ? (
-          <ul className="file-medical-data-results">
-            {shown.map((result) => (
-              <li key={result.id}>
-                <span className="file-medical-data-result-name" dir="auto">
-                  {result.name}
-                </span>
-                <ReceptionPill tone={result.external ? "blue" : "teal"}>
-                  {result.external
-                    ? ar
-                      ? "نتيجة خارجية"
-                      : "External Result"
-                    : ar
-                      ? "فحص مطلوب"
-                      : "Ordered Test"}
-                </ReceptionPill>
-                <bdi className="file-medical-data-date">
-                  {fileDate(result.date, lang)}
-                </bdi>
-                <span className="file-medical-data-result-text" dir="auto">
-                  {result.text.trim() || "—"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <PatientFileEmpty>
-            {emptyDataText(ar, "patientTestResults")}
-          </PatientFileEmpty>
-        )}
-      </State>
-    </PatientFilePanel>
   );
 }

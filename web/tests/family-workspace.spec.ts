@@ -6,24 +6,38 @@ import {
 
 test.use({ serviceWorkers: "block" });
 
-test("Back restores an empty records patient selection", async ({ page }) => {
-  const patientsLoaded = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/v1/guardian/children" &&
-      response.request().method() === "GET",
-  );
+test("records open only from a patient's button and Change Patient returns to the patients page", async ({
+  page,
+}) => {
   await guardianWorkspaceFixture(page, { path: "/guardian/records" });
-  await patientsLoaded;
-  const patient = page.getByLabel("Patient", { exact: true });
-  await expect(patient).toHaveValue("");
+  await expect(
+    page.getByRole("heading", { name: "No Patient Selected", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Patient", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".guardian-selection-empty button")).toHaveCount(0);
   await page
     .locator(".sidebar nav")
-    .getByRole("button", { name: "Medical Records", exact: true })
+    .getByRole("button", { name: "Patients", exact: true })
     .click();
-  await patient.selectOption(child.id);
-  await expect(patient).toHaveValue(child.id);
+  await page
+    .getByRole("button", {
+      name: `Medical Records for ${child.name}`,
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(/\/guardian\/records$/);
+  await expect(page.locator(".guardian-patient-summary")).toContainText(
+    child.name,
+  );
+  await page
+    .getByRole("button", { name: "Change Patient", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/guardian\/children$/);
   await page.goBack();
-  await expect(patient).toHaveValue("");
+  await expect(page).toHaveURL(/\/guardian\/records$/);
+  await expect(page.locator(".guardian-patient-summary")).toContainText(
+    child.name,
+  );
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -106,9 +120,17 @@ for (const lang of ["ar", "en"] as const) {
       "finance",
       "profile",
     ]) {
-      await page.goto(`/guardian/${area}`);
+      await page.goto(`/guardian/${area === "records" ? "children" : area}`);
       await expect(page.locator(".family-workspace")).toBeVisible();
-      if (["appointments", "records", "documents", "finance"].includes(area)) {
+      if (area === "records") {
+        await page
+          .locator(".guardian-children .guardian-child-card", {
+            hasText: child.name,
+          })
+          .locator(".guardian-child-actions button.primary")
+          .click();
+        await expect(page.locator(".guardian-patient-summary")).toBeVisible();
+      } else if (["appointments", "documents", "finance"].includes(area)) {
         await page
           .getByLabel(lang === "ar" ? "المريض" : "Patient", { exact: true })
           .selectOption(child.id);
@@ -147,14 +169,11 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
-test("family home opens issued documents for the chosen patient", async ({
+test("family documents page can be scoped to the chosen patient", async ({
   page,
 }) => {
-  await guardianWorkspaceFixture(page);
-  await page
-    .getByRole("button", { name: `Documents for ${child.name}`, exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/guardian\/documents$/);
+  await guardianWorkspaceFixture(page, { path: "/guardian/documents" });
+  await page.getByLabel("Patient", { exact: true }).selectOption(child.id);
   await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
     child.id,
   );
@@ -184,6 +203,7 @@ test("family test results preserve zero values and display structured fields wit
       },
     }),
   );
+  await page.goto("/guardian/children");
   await page
     .getByRole("button", {
       name: `Medical Records for ${child.name}`,

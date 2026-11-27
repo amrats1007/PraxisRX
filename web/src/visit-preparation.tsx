@@ -19,6 +19,7 @@ import { VisitResults } from "./visit-results";
 import { PatientName } from "./patient-name";
 import { RoomExitForm } from "./room-exit";
 import { useRegistrationSources } from "./registration-sources";
+import { visitTypeChoiceLabel, visitTypeChoices } from "./visit-type-choices";
 import "./visit-preparation.css";
 export function VisitPreparation({
   clinic,
@@ -113,9 +114,14 @@ export function VisitPreparation({
   };
   const footer = (
     <div className="reception-dialog-footer reception-preparation-footer">
-      {(entryOnly || cancelOnly || exitOnly) && (
+      {(entryOnly || exitOnly) && (
         <ActionButton action="cancel" type="button" onClick={onClose}>
           {ar ? "إلغاء" : "Cancel"}
+        </ActionButton>
+      )}
+      {cancelOnly && (
+        <ActionButton action="close" type="button" onClick={onClose}>
+          {ar ? "رجوع" : "Back"}
         </ActionButton>
       )}
       {!fixedFooter && (
@@ -222,9 +228,12 @@ export function VisitPreparation({
                     name="visitType"
                     label={ar ? "نوع الزيارة" : "Visit Type"}
                     required
-                    options={list(clinic.visitTypes).map((x) => ({
+                    options={visitTypeChoices(
+                      list(clinic.visitTypes),
+                      current,
+                    ).map((x) => ({
                       value: x.id,
-                      label: x[ar ? "nameAr" : "nameEn"],
+                      label: visitTypeChoiceLabel(x, ar),
                     }))}
                   />
                   <Field
@@ -305,14 +314,17 @@ export function VisitPreparation({
                 section="cancel"
                 version={current.version}
                 path={"/staff/visits/" + current.visitId + "/cancel"}
-                label={ar ? "حفظ" : "Save"}
+                label={ar ? "تأكيد الإلغاء" : "Confirm Cancellation"}
                 body={(v) => ({ version: v.__version, reason: v.reason })}
-                onSaved={() => onClose()}
+                onSaved={() => {
+                  notify(ar ? "تم إلغاء الزيارة" : "Visit cancelled");
+                  onClose();
+                }}
               >
                 <div className="wide">
                   <Field
                     name="reason"
-                    label={ar ? "سبب إالغاء الزيارة" : "Cancellation Reason"}
+                    label={ar ? "سبب إلغاء الزيارة" : "Cancellation Reason"}
                     required
                   />
                 </div>

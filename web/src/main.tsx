@@ -63,6 +63,11 @@ import {
   type Actor,
   type Row,
 } from "./api";
+import {
+  clearSessionSnapshot,
+  readSessionSnapshot,
+  saveSessionSnapshot,
+} from "./session-snapshot";
 import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useApp, useResource } from "./ui";
 import { ApplicationBoundary, ApplicationScope } from "./application-access";
@@ -118,6 +123,7 @@ import "./style.css";
 import "./landing.css";
 import "./workspace-shell.css";
 import "./family-workspace.css";
+import { FamilyMenuClinic, FamilyMenuToday } from "./family-menu";
 import "./system-header.css";
 import "./design-system.css";
 import "./patient-directory.css";
@@ -272,6 +278,10 @@ function App() {
   const [epochs, setEpochs] = useState<Record<string, number>>({});
   const [clinicalContext, setClinicalContext] = useState<Row | null>(null);
   const [workflowContext, setWorkflowContext] = useState<Row | null>(null);
+  // Bumped whenever patient selection is reset on the way into the patient
+  // file. A Back press can cancel a pending page transition, which would
+  // otherwise leave the patient file mounted with its previous patient.
+  const [patientFileReset, setPatientFileReset] = useState(0);
   const historyContexts = useRef(new Map<string, Row | null>());
   // Browser history keeps only an opaque token; patient context stays in memory.
   const rememberContext = (selected: Row | null) => {
@@ -406,6 +416,7 @@ function App() {
     setSetup(false);
   };
   const signOutLocal = () => {
+    clearSessionSnapshot(actor?.portal);
     setActor(null);
     setProfileOpen(false);
     setCSRF("");
@@ -422,6 +433,9 @@ function App() {
     receptionDrafts.current = {};
     setReceptionAccessPending(false);
   };
+  useEffect(() => {
+    if (actor) saveSessionSnapshot(actor, policiesAcknowledged);
+  }, [actor, policiesAcknowledged]);
   const live = useLive(
     actor?.portal === "guardian" && !policiesAcknowledged ? null : actor,
     online,
@@ -583,12 +597,26 @@ function App() {
           } catch (e) {
             if (!["unauthorized", "unauthenticated"].includes((e as any).code))
               throw e;
+            // A workspace reopened during an outage ends once the server
+            // reports that its session is gone.
+            clearSessionSnapshot(portal);
+            setActor(null);
           }
         }
       }
     } catch (e) {
       setError((e as Error).message);
       setErrorCode(e instanceof ApiError ? e.code || "" : "");
+      // A signed-in tab reloaded while the clinic server is unreachable keeps
+      // its workspace layout; the outage shows inside it and the session is
+      // confirmed again on reconnect.
+      if (portal && e instanceof ApiError && e.code === "disconnected") {
+        const snapshot = readSessionSnapshot(portal);
+        if (snapshot) {
+          setActor(snapshot.actor);
+          setPoliciesAcknowledged(snapshot.policiesAcknowledged);
+        }
+      }
     } finally {
       setLoading(false);
       setBootstrapped(true);
@@ -686,6 +714,8 @@ function App() {
           : historyContexts.current.get(target.state?.praxisrxEntry) || null;
       setWorkflowContext(selected);
       if (next.page === "clinical") setClinicalContext(selected);
+      if (next.page === "patient-file")
+        setPatientFileReset((value) => value + 1);
       setView(next);
     };
     window.addEventListener("popstate", pop);
@@ -695,6 +725,14 @@ function App() {
     };
   }, [actor]);
   const nav = workspaceNavigation(actor, location.surface, workRole);
+  // Guardians reach their profile from the header and documents/finance from
+  // each patient's card on home, so the menu leaves those pages out.
+  const menuNav =
+    actor?.portal === "guardian"
+      ? nav.filter(
+          (item) => !["documents", "finance", "profile"].includes(item.id),
+        )
+      : nav;
   const active = page;
   const pageTitle = workspacePageTitle(active, lang, t);
   const policyReviewRequired =
@@ -829,6 +867,8 @@ function App() {
       if (selected || resetPatientSelection) {
         setWorkflowContext(nextContext);
         if (destination === "clinical") setClinicalContext(nextContext);
+        if (next.page === "patient-file")
+          setPatientFileReset((value) => value + 1);
       }
       setView(next);
       setMobile(false);
@@ -1388,7 +1428,7 @@ function App() {
         items={
           location.surface === "admin"
             ? pinTouchItems(nav, adminTouchTabs)
-            : nav
+            : menuNav
         }
         active={active}
         doctorBadges={
@@ -1485,7 +1525,11 @@ function App() {
                     )}
                   </State>
                 </main>
-                <Attribution publicPage dark={dark} />
+                <Attribution
+                  publicPage
+                  dark={dark}
+                  policies={clinic.policies}
+                />
               </>
             ) : (
               <>
@@ -1507,65 +1551,92 @@ function App() {
                   data-doctor={doctor || undefined}
                   data-account={profileOpen || undefined}
                 >
-                  {!profileOpen && !administrative && !reception && !doctor && (
-                    <>
-                      <div
-                        className={"mobile-overlay " + (mobile ? "show" : "")}
-                        onClick={() => setMobile(false)}
-                      />
-                      <aside
-                        id="workspace-navigation"
-                        className={"sidebar " + (mobile ? "show" : "")}
-                      >
-                        <div className="sidebar-heading">
-                          <ActionButton
-                            action="close"
-                            iconOnly
-                            className="mobile-close"
-                            data-tooltip={
-                              lang === "ar" ? "إغلاق القائمة" : "Close Menu"
-                            }
-                            aria-description={
-                              lang === "ar" ? "إغلاق القائمة" : "Close Menu"
-                            }
-                            aria-label={
-                              lang === "ar" ? "إغلاق القائمة" : "Close Menu"
-                            }
-                            onClick={() => setMobile(false)}
-                          ></ActionButton>
-                        </div>
-                        <span className="sidebar-nav-label">
-                          {lang === "ar"
-                            ? administrative
-                              ? "مهام الإدارة"
-                              : actor.portal === "guardian"
-                                ? "رعاية العائلة"
-                                : "مهام يومك"
-                            : administrative
-                              ? "Management Tools"
-                              : actor.portal === "guardian"
-                                ? "Family Care"
-                                : "Your Daily Work"}
-                        </span>
-                        <nav aria-label={surfaceTitle}>
-                          {nav.map((n) => (
-                            <button
-                              key={n.id}
-                              className={active === n.id ? "active" : ""}
-                              aria-current={
-                                active === n.id ? "page" : undefined
+                  {/* Guardians keep their menu on the profile page; staff profiles hide it. */}
+                  {(!profileOpen || actor.portal === "guardian") &&
+                    !administrative &&
+                    !reception &&
+                    !doctor && (
+                      <>
+                        <div
+                          className={"mobile-overlay " + (mobile ? "show" : "")}
+                          onClick={() => setMobile(false)}
+                        />
+                        <aside
+                          id="workspace-navigation"
+                          className={"sidebar " + (mobile ? "show" : "")}
+                        >
+                          <div className="sidebar-heading">
+                            {actor.portal === "guardian" && (
+                              <FamilyMenuToday lang={lang} />
+                            )}
+                            <ActionButton
+                              action="close"
+                              iconOnly
+                              className="mobile-close"
+                              data-tooltip={
+                                lang === "ar" ? "إغلاق القائمة" : "Close Menu"
                               }
-                              onClick={() => navigate(n.id)}
-                            >
-                              <n.icon size={20} />
-                              <span>{workspacePageTitle(n.id, lang, t)}</span>
-                              {active === n.id && <ChevronLeft size={15} />}
-                            </button>
-                          ))}
-                        </nav>
-                      </aside>
-                    </>
-                  )}
+                              aria-description={
+                                lang === "ar" ? "إغلاق القائمة" : "Close Menu"
+                              }
+                              aria-label={
+                                lang === "ar" ? "إغلاق القائمة" : "Close Menu"
+                              }
+                              onClick={() => setMobile(false)}
+                            ></ActionButton>
+                          </div>
+                          {actor.portal !== "guardian" && (
+                            <span className="sidebar-nav-label">
+                              {lang === "ar"
+                                ? administrative
+                                  ? "مهام الإدارة"
+                                  : "مهام يومك"
+                                : administrative
+                                  ? "Management Tools"
+                                  : "Your Daily Work"}
+                            </span>
+                          )}
+                          <nav aria-label={surfaceTitle}>
+                            {menuNav.map((n) => (
+                              <button
+                                key={n.id}
+                                className={
+                                  active === n.id && !profileOpen
+                                    ? "active"
+                                    : ""
+                                }
+                                aria-current={
+                                  active === n.id && !profileOpen
+                                    ? "page"
+                                    : undefined
+                                }
+                                onClick={() => {
+                                  setProfileOpen(false);
+                                  void navigate(n.id);
+                                }}
+                              >
+                                <span
+                                  className="sidebar-nav-icon"
+                                  aria-hidden="true"
+                                >
+                                  <n.icon size={20} />
+                                </span>
+                                <span>{workspacePageTitle(n.id, lang, t)}</span>
+                                {/* Guardians see the current page by its marker bar instead. */}
+                                {active === n.id &&
+                                  !profileOpen &&
+                                  actor.portal !== "guardian" && (
+                                    <ChevronLeft size={15} />
+                                  )}
+                              </button>
+                            ))}
+                          </nav>
+                          {actor.portal === "guardian" && (
+                            <FamilyMenuClinic clinic={clinic} lang={lang} />
+                          )}
+                        </aside>
+                      </>
+                    )}
                   <div className="workspace">
                     {pagePending && <PageModuleLoading />}
                     <main
@@ -1583,26 +1654,43 @@ function App() {
                           banner={!actor.mustChangePassword}
                           collapsed={applicationInHeader}
                           home={
-                            (reception ||
-                              doctor ||
-                              (profileOpen && actor.portal === "staff")) &&
-                            (active !== "dashboard" || profileOpen)
-                              ? {
-                                  label:
-                                    lang === "ar"
-                                      ? "العودة إلى الرئيسية"
-                                      : "Back to Home",
-                                  rtl: lang === "ar",
-                                  onClick: () => {
-                                    setProfileOpen(false);
-                                    navigate(
-                                      administrative
-                                        ? "administration"
-                                        : "dashboard",
-                                    );
-                                  },
-                                }
-                              : undefined
+                            actor.portal === "guardian"
+                              ? (active !== "home" || profileOpen) &&
+                                !actor.mustChangePassword &&
+                                !policyReviewRequired
+                                ? {
+                                    label:
+                                      lang === "ar"
+                                        ? "العودة إلى الرئيسية"
+                                        : "Back to Home",
+                                    rtl: lang === "ar",
+                                    onClick: () => {
+                                      setProfileOpen(false);
+                                      navigate("home");
+                                    },
+                                  }
+                                : undefined
+                              : (reception ||
+                                    doctor ||
+                                    (profileOpen &&
+                                      actor.portal === "staff")) &&
+                                  (active !== "dashboard" || profileOpen)
+                                ? {
+                                    label:
+                                      lang === "ar"
+                                        ? "العودة إلى الرئيسية"
+                                        : "Back to Home",
+                                    rtl: lang === "ar",
+                                    onClick: () => {
+                                      setProfileOpen(false);
+                                      navigate(
+                                        administrative
+                                          ? "administration"
+                                          : "dashboard",
+                                      );
+                                    },
+                                  }
+                                : undefined
                           }
                         >
                           {!ownsPageHeading && (
@@ -1614,6 +1702,7 @@ function App() {
                                 !policyReviewRequired &&
                                 !administrative &&
                                 !reception &&
+                                actor.portal !== "guardian" &&
                                 (device !== "phone" || active !== "home") &&
                                 active !== "patients" &&
                                 active !== "patient-file" &&
@@ -1629,9 +1718,9 @@ function App() {
                               }
                               date={
                                 (administrative ||
-                                  (device === "phone" &&
-                                    actor.portal === "guardian" &&
-                                    active === "home")) &&
+                                  (actor.portal === "guardian" &&
+                                    active === "home" &&
+                                    !profileOpen)) &&
                                 !actor.mustChangePassword &&
                                 !policyReviewRequired ? (
                                   <WorkspaceHeadingDate
@@ -1696,6 +1785,7 @@ function App() {
                               <Content
                                 key={actor.id + "|" + accessRevision}
                                 page={active}
+                                patientFileReset={patientFileReset}
                                 guardian={false}
                                 clinic={clinic}
                                 administrative={false}
@@ -1706,6 +1796,7 @@ function App() {
                             <Content
                               key={actor.id + "|" + accessRevision}
                               page={active}
+                              patientFileReset={patientFileReset}
                               guardian={actor.portal === "guardian"}
                               clinic={clinic}
                               administrative={administrative}
@@ -1727,7 +1818,7 @@ function App() {
                         </PageHeadingScope>
                       </PageModuleBoundary>
                     </main>
-                    <Attribution dark={dark} />
+                    <Attribution dark={dark} policies={clinic.policies} />
                   </div>
                 </div>
                 {touchNavigation}
@@ -1767,6 +1858,7 @@ function App() {
 }
 function Content({
   page,
+  patientFileReset = 0,
   guardian,
   clinic,
   administrative,
@@ -1775,6 +1867,7 @@ function Content({
   onAuthUpdated,
 }: {
   page: string;
+  patientFileReset?: number;
   guardian: boolean;
   clinic: Row;
   administrative: boolean;
@@ -1797,7 +1890,7 @@ function Content({
         />
       );
     case "patient-file":
-      return <PatientFile clinic={clinic} />;
+      return <PatientFile key={patientFileReset} clinic={clinic} />;
     case "patient-merge":
       return (
         <ApplicationBoundary id="patients">
@@ -1894,9 +1987,11 @@ function Content({
 function Attribution({
   publicPage = false,
   dark,
+  policies: publishedPolicies,
 }: {
   publicPage?: boolean;
   dark: boolean;
+  policies?: Row[];
 }) {
   const { lang, t, actor } = React.useContext(AppContext);
   const staffWorkspace = actor?.portal === "staff";
@@ -1913,8 +2008,33 @@ function Attribution({
   const labels: Record<string, string> = {
     terms: t("terms"),
     privacy: t("privacy"),
-    refund: lang === "ar" ? "الاسترداد" : "Refund",
+    refund: t("refund"),
   };
+  // Before setup the clinic details are not loaded, so the footer reads the
+  // published policies itself to name its links.
+  const listedPolicies = useResource<Row[]>(
+    !staffWorkspace && !publishedPolicies ? "/public/policies" : null,
+  );
+  const footerPolicies = publishedPolicies || listedPolicies.data;
+  // The policy shown for a kind is the one in the interface language, else its
+  // translation. Its link reads as the clinic's own title, and the clinic can
+  // keep it out of the footer; an unpublished kind keeps its generic name.
+  const footerLinks = Object.keys(labels)
+    .map((kind) => {
+      const shown =
+        footerPolicies?.find(
+          (entry) => entry.kind === kind && entry.language === lang,
+        ) || footerPolicies?.find((entry) => entry.kind === kind);
+      return {
+        kind,
+        label: String(shown?.title || "").trim() || labels[kind],
+        language: shown && shown.language !== lang ? shown.language : undefined,
+        visible: shown?.footer !== false,
+      };
+    })
+    .filter((link) => link.visible);
+  const footerLabel = (kind: string) =>
+    footerLinks.find((link) => link.kind === kind)?.label || labels[kind];
   return (
     <footer
       className={"attribution " + (publicPage ? "public-attribution" : "")}
@@ -1942,15 +2062,17 @@ function Attribution({
             </span>
           </div>
         </div>
-        {!staffWorkspace && (
+        {!staffWorkspace && footerLinks.length > 0 && (
           <nav
             className="footer-policy-links"
             aria-label={lang === "ar" ? "سياسات العيادة" : "Clinic Policies"}
           >
-            {Object.entries(labels).map(([kind, label]) => (
+            {footerLinks.map(({ kind, label, language }) => (
               <button
                 type="button"
                 key={kind}
+                lang={language}
+                dir={language ? (language === "ar" ? "rtl" : "ltr") : undefined}
                 aria-haspopup="dialog"
                 aria-expanded={selected === kind}
                 aria-controls="clinic-footer-policy"
@@ -1983,7 +2105,7 @@ function Attribution({
       {!staffWorkspace && selected && (
         <Modal
           id="clinic-footer-policy"
-          title={policy?.title || labels[selected]}
+          title={policy?.title || footerLabel(selected)}
           closeLabel={lang === "ar" ? "إغلاق السياسة" : "Close Policy"}
           onClose={() => setSelected(null)}
         >

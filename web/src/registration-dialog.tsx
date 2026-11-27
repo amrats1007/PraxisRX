@@ -54,6 +54,14 @@ import {
 } from "./intake-measurements";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { ReceptionBookingEditFields } from "./reception-booking-edit";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
+import {
+  visitTypeChoiceLabel,
+  visitTypeChoices as visitTypeChoicesFor,
+} from "./visit-type-choices";
 import { RegistrationBookingConflict } from "./registration-booking-conflict";
 import {
   HolidayDateField,
@@ -374,6 +382,11 @@ function RegularRegistrationDialog({
     ]),
     patientOnly ? "patients" : mode === "booking" ? "appointments" : "visits",
   );
+  const rescheduleBlocked = registrationPolicyBlock(
+    useRegistrationPolicy(),
+    "reschedule",
+    ar,
+  );
   const edited = (patch: Row) => {
     if (
       bookingEdit.locked ||
@@ -492,6 +505,35 @@ function RegularRegistrationDialog({
       "",
     priority = fields.priority || "normal";
   const selectedType = types.find((type) => type.id === visitType);
+  const visitTypeChoices = visitTypeChoicesFor(
+    types,
+    pinned && !editingBooking ? pinned : undefined,
+  );
+  // A requested type (a doctor's follow-up, a guardian request or a restored
+  // draft) may be disabled since. Show it as it is, unselectable, instead of
+  // letting the select display another type than the one that would be sent.
+  const unavailableVisitType =
+    visitType && !visitTypeChoices.some((type) => type.id === visitType)
+      ? (() => {
+          const requested =
+            followupRequest?.visitType === visitType
+              ? followupRequest
+              : undefined;
+          const nameAr =
+            selectedType?.nameAr || requested?.visitTypeNameAr || "";
+          const nameEn =
+            selectedType?.nameEn || requested?.visitTypeNameEn || "";
+          const name = ar ? nameAr || nameEn : nameEn || nameAr;
+          return {
+            id: visitType,
+            label: name
+              ? `${name} (${ar ? "غير متاح" : "Unavailable"})`
+              : ar
+                ? "نوع زيارة غير متاح"
+                : "Visit Type Unavailable",
+          };
+        })()
+      : null;
   const requiredMeasurements = new Set([
     ...intakeDefinitions.filter((f) => f.required).map((f) => f.key),
     ...(list(intakeSettings.data?.visitTypes).find(
@@ -2003,6 +2045,9 @@ function RegularRegistrationDialog({
       className={`reception-dialog-footer${editingBooking ? " reception-preparation-footer" : ""}`}
     >
       {errorFeedback}
+      {editingBooking && bookingEdit.locked && rescheduleBlocked && (
+        <small role="status">{rescheduleBlocked}</small>
+      )}
       {!editingBooking && (
         <small>
           {busy
@@ -2054,7 +2099,8 @@ function RegularRegistrationDialog({
               receptionAccessPending ||
               !online ||
               !applicationWritable("appointments") ||
-              !c.booking
+              !c.booking ||
+              (editingBooking && !!rescheduleBlocked)
             }
           />
         ) : (
@@ -2465,13 +2511,16 @@ function RegularRegistrationDialog({
                       disabled={!!pinned && !editingBooking}
                       onChange={(e) => edited({ visitType: e.target.value })}
                     >
-                      {types
-                        .filter((type) => type.enabled !== false)
-                        .map((type) => (
-                          <option key={type.id} value={type.id}>
-                            {type[ar ? "nameAr" : "nameEn"] || type.id}
-                          </option>
-                        ))}
+                      {unavailableVisitType && (
+                        <option value={unavailableVisitType.id} disabled>
+                          {unavailableVisitType.label}
+                        </option>
+                      )}
+                      {visitTypeChoices.map((type) => (
+                        <option key={type.id} value={type.id}>
+                          {visitTypeChoiceLabel(type, ar)}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
@@ -2762,9 +2811,12 @@ function RegularRegistrationDialog({
           <div className="callout" role="status">
             <p>
               {bookingDescription(review)} ·{" "}
-              {types.find((type) => type.id === review.visitType)?.[
-                ar ? "nameAr" : "nameEn"
-              ] || review.visitType}{" "}
+              {visitTypeChoiceLabel(
+                visitTypeChoicesFor(types, review).find(
+                  (type) => type.id === review.visitType,
+                ) || {},
+                ar,
+              )}{" "}
               · · {receptionLabel(review.priority, lang)} · {review.notes}
             </p>
             {review.doctorNote?.trim() && (

@@ -55,7 +55,17 @@ func schedule(ctx context.Context, q queryer) (config.Schedule, error) {
 	return out, nil
 }
 func visitPrice(c config.Schedule, id, priority string) (config.VisitType, int, int64, error) {
+	return retainedVisitPrice(c, id, priority, "")
+}
+
+// retainedVisitPrice also accepts retained, the type an existing booking or
+// visit already has, after that type is disabled. Every other id must be an
+// enabled type, so disabling still removes a type from new choices.
+func retainedVisitPrice(c config.Schedule, id, priority, retained string) (config.VisitType, int, int64, error) {
 	v, ok := c.Type(id)
+	if !ok && id != "" && id == retained {
+		v, ok = c.ConfiguredType(id)
+	}
 	if !ok || (priority != "normal" && priority != "urgent") {
 		return v, 0, 0, core.E("invalid_visit_type", 400)
 	}
@@ -137,6 +147,9 @@ type reservationOptions struct {
 	PreserveEndAt   string
 	// Existing trusted intake is used for policy validation only, never rewritten.
 	PolicyComplaint *string
+	// RetainedVisitType is the edited booking's saved type. It may be kept
+	// after the type is disabled; switching to another type needs an enabled one.
+	RetainedVisitType string
 }
 
 func canonicalPatient(ctx context.Context, q queryer, id string) (string, error) {
@@ -196,7 +209,7 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 	if err != nil {
 		return nil, err
 	}
-	_, duration, price, err := visitPrice(c, in.VisitType, in.Priority)
+	_, duration, price, err := retainedVisitPrice(c, in.VisitType, in.Priority, opts.RetainedVisitType)
 	if err != nil {
 		return nil, err
 	}

@@ -79,12 +79,16 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "POST", "staff/visits/{id}/cancel", "queue.manage|visits.manage", s.cancelVisit)
 	s.route(m, mw, "GET", "staff/dashboard", "patients.read", s.dashboard)
 }
+
+// requiredFields reads the type's intake requirements whether or not it is
+// still enabled: attendance of an existing booking keeps the booked type.
+// Callers that accept a newly chosen type check it with visitPrice first.
 func (s *Service) requiredFields(ctx context.Context, q queryer, kind string) ([]string, error) {
 	c, err := schedule(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	v, ok := c.Type(kind)
+	v, ok := c.ConfiguredType(kind)
 	if !ok {
 		return nil, core.E("invalid_visit_type", 400)
 	}

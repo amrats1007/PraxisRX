@@ -375,3 +375,26 @@ func TestReceptionFollowupVisitRestoreCannotDuplicateRebookedRequest(t *testing.
 		t.Fatal("visit restore duplicated active follow-up bookings", count)
 	}
 }
+
+func TestReceptionFollowupListShowsTheBookedVisitTypeAfterAnEdit(t *testing.T) {
+	h := setup(t)
+	if _, err := h.db.Exec(`UPDATE settings SET value=json_insert(value,'$.visitTypes[#]',json('{"id":"followup","nameAr":"متابعة","nameEn":"Follow-up","durationMinutes":15,"priceMinor":5000,"enabled":true}')) WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-07")
+	booked := h.post("appointments", core.JSON(map[string]any{"patientId": "p", "day": "2026-10-07", "visitType": "consult", "priority": "normal", "source": "doctor-followup", "followupRecordId": "f", "followupRecordVersion": 1}), "book", 200)["data"].(map[string]any)
+	edit := core.JSON(map[string]any{"version": 1, "day": "2026-10-07", "visitType": "followup", "priority": "normal", "source": "doctor-followup", "notes": "", "reason": "type"})
+	if code, out := h.call("staff", "PUT", "appointments/"+booked["id"].(string), edit, "edit-type"); code != 200 {
+		t.Fatal(code, out)
+	}
+	for _, query := range []string{"status=booked", "status=booked&source=all&includeGuardian=true"} {
+		code, out := h.call("staff", "GET", "reception/followups?"+query, "", "")
+		if code != 200 || len(out["data"].([]any)) != 1 {
+			t.Fatal(query, code, out)
+		}
+		row := out["data"].([]any)[0].(map[string]any)
+		if row["visitType"] != "consult" || row["appointmentVisitType"] != "followup" || row["appointmentVisitTypeNameAr"] != "متابعة" || row["appointmentVisitTypeNameEn"] != "Follow-up" {
+			t.Fatal("booked follow-ups must report the booking's own visit type next to the doctor's request", query, row)
+		}
+	}
+}

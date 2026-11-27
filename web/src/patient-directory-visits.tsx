@@ -31,6 +31,7 @@ export function PatientDirectoryVisits({
         resource={{
           loading: visits.loading,
           error: visits.error,
+          errorCode: visits.errorCode,
           reload: visits.reload,
         }}
       >

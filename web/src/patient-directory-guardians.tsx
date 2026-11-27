@@ -28,6 +28,7 @@ export function PatientDirectoryGuardians({
         resource={{
           loading: profile.loading,
           error: profile.error,
+          errorCode: profile.errorCode,
           reload: profile.reload,
         }}
       >

@@ -69,6 +69,7 @@ func (s *Service) updateAppointment(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		opts := reservationOptions{ExcludeAppointmentID: id, CancelledEdit: status == "cancelled", HolidayAction: holidays.Reschedule}
+		opts.RetainedVisitType, _ = old["visitType"].(string)
 		oldDay, _ := old["bookingDay"].(string)
 		oldStart, _ := old["startAt"].(string)
 		if oldDay == "" && oldStart != "" && in.Day != "" && in.StartAt == "" && in.BookingOrder == nil {

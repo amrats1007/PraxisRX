@@ -202,7 +202,7 @@ test("comparison columns fit their contents and scroll inside the table on phone
   expect((await weight.boundingBox())!.width).toBeLessThan(
     (await custom.boundingBox())!.width,
   );
-  expect((await grid.boundingBox())!.width).toBeLessThan(
+  expect((await grid.boundingBox())!.width).toBeLessThanOrEqual(
     (await content.boundingBox())!.width,
   );
   const unusedWeightSpace = await weight.evaluate((cell) => {
@@ -227,6 +227,44 @@ test("comparison columns fit their contents and scroll inside the table on phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
+});
+
+test("comparison panel lists every visit at full height and is as wide as its table", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await fixture(page, { count: 23 });
+  await page.addStyleTag({
+    content:
+      ":root{--border:#ddd;--surface:white}" +
+      readFileSync(
+        resolve(process.cwd(), "src/measurement-comparison.css"),
+        "utf8",
+      ),
+  });
+  await open(page);
+  const panel = page.locator(".measurement-comparison-panel");
+  await expect(
+    panel.locator(".measurement-comparison-content"),
+  ).toHaveAttribute("aria-busy", "false");
+  const grid = panel.locator(".measurement-comparison-grid");
+  await expect(grid.locator("tbody tr[data-visit-id]")).toHaveCount(23);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  const overflow = await grid.evaluate((el) => ({
+    y: el.scrollHeight - el.clientHeight,
+    x: el.scrollWidth - el.clientWidth,
+  }));
+  expect(overflow).toEqual({ x: 0, y: 0 });
+  const contentBox = (await panel
+      .locator(".measurement-comparison-content")
+      .boundingBox())!,
+    tableBox = (await grid.getByRole("table").boundingBox())!;
+  // The panel and its table share one width (plus the grid's 1px border).
+  expect(Math.abs(contentBox.width - tableBox.width - 2)).toBeLessThan(1);
+  await page.screenshot({
+    path: testInfo.outputPath("panel.png"),
+    fullPage: true,
+  });
 });
 
 for (const delayed of ["history", "definitions"] as const)
@@ -396,9 +434,7 @@ for (const { lang, width, theme } of [
     await expect(
       grid.locator('tr[data-visit-id="v1"]').getByRole("img", {
         name:
-          lang === "ar"
-            ? "وضع قياس الطول: واقف"
-            : "Height Posture: Standing",
+          lang === "ar" ? "وضع قياس الطول: واقف" : "Height Posture: Standing",
         exact: true,
       }),
     ).toHaveCount(1);

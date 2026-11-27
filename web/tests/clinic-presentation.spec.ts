@@ -80,6 +80,11 @@ test("public contact descriptions follow language switches with legacy and kind 
           label: "Legacy description",
         },
         { number: "+201000000005", kind: "mobile", labelAr: "اتصال الطبيب" },
+        {
+          number: "+201000000006",
+          kind: "telegram",
+          labelEn: "Clinic chat",
+        },
       ],
     },
   });
@@ -90,6 +95,7 @@ test("public contact descriptions follow language switches with legacy and kind 
     "WhatsApp · Appointment messages",
     "Phone · Legacy description",
     "Mobile",
+    "Telegram · Clinic chat",
   ]);
   await page.locator(".public-header .lucide-globe").locator("..").click();
   await expect(descriptions).toHaveText([
@@ -98,10 +104,14 @@ test("public contact descriptions follow language switches with legacy and kind 
     "واتساب",
     "هاتف · Legacy description",
     "محمول · اتصال الطبيب",
+    "تليجرام",
   ]);
   await expect(
     page.locator('a[href="https://wa.me/201000000003"] bdi'),
   ).toHaveText("+201000000003");
+  await expect(
+    page.locator('a[href="https://t.me/+201000000006"] bdi'),
+  ).toHaveText("+201000000006");
   await page.locator(".public-header .lucide-globe").locator("..").click();
   await expect(descriptions).toHaveText([
     "Mobile · Clinic reception",
@@ -109,6 +119,7 @@ test("public contact descriptions follow language switches with legacy and kind 
     "WhatsApp · Appointment messages",
     "Phone · Legacy description",
     "Mobile",
+    "Telegram · Clinic chat",
   ]);
 });
 
@@ -277,10 +288,14 @@ test("Arabic phone digits normalize safely while unknown numbers and non-HTTPS m
         { number: "+٢٠١٠٠٠٠٠٠٠٠٤", kind: "whatsapp", label: "Arabic WhatsApp" },
         { number: "۰۲ ۳۳۳۳ ۴۴۴۴", kind: "landline", label: "Eastern digits" },
         { number: "01000000005", kind: "whatsapp", label: "Local WhatsApp" },
+        { number: "01000000006", kind: "telegram", label: "Local Telegram" },
         { number: "123;ext=456", kind: "other", label: "Legacy format" },
       ],
     },
   });
+  await expect(page.locator('a[href="tel:01000000006"]')).toContainText(
+    "Local Telegram",
+  );
   await expect(
     page.locator('a[href="https://wa.me/201000000004"]'),
   ).toContainText("+٢٠١٠٠٠٠٠٠٠٠٤");

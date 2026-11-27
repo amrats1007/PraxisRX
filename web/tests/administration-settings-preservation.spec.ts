@@ -1142,6 +1142,25 @@ test("cancelling contact edits restores the saved value in place without saving"
   expect(writes).toHaveLength(0);
 });
 
+test("a rejected clinic save is reported only by the toast", async ({
+  page,
+}) => {
+  const message = "راجع إعدادات العيادة المطلوبة قبل متابعة هذا الإجراء";
+  await isolatedSettings(page, "/staff/admin/clinic?section=contact", "ar");
+  await page.route("**/api/v1/staff/settings/clinic", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({
+          status: 400,
+          json: { error: { code: "invalid_configuration", message } },
+        })
+      : route.fallback(),
+  );
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText(message);
+  await expect(page.locator("main .callout.error")).toBeHidden();
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} clinic tab edit permission is independent and saved fields relock`, async ({
     page,

@@ -361,6 +361,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("PUT /api/v1/staff/settings/{key}", s.Middleware("settings.manage", s.saveSetting))
 	m.Handle("GET /api/v1/staff/policies", s.Middleware("settings.manage", s.policies))
 	m.Handle("POST /api/v1/staff/policies", s.Middleware("settings.manage", s.savePolicy))
+	m.Handle("PUT /api/v1/staff/policies/footer", s.Middleware("settings.manage", s.savePolicyFooter))
 	m.Handle("GET /api/v1/guardian/profile", s.Middleware("", s.profile))
 	m.Handle("PUT /api/v1/guardian/profile", s.Middleware("", s.updateProfile))
 	m.Handle("PUT /api/v1/guardian/profile/avatar", s.Middleware("", s.saveAccountAvatar))
@@ -715,11 +716,13 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 	core.Reply(w, 200, result)
 }
 func (s *Service) policyList(ctx context.Context, published bool) []any {
-	q := "SELECT id,kind,language,title,content,version,published,created_at FROM policies"
+	// Footer visibility belongs to a kind and language, not to one version, so a
+	// newly published version keeps the clinic's choice. It never affects consent.
+	q := "SELECT p.id,p.kind,p.language,p.title,p.content,p.version,p.published,p.created_at,COALESCE(f.visible,1) FROM policies p LEFT JOIN policy_footer f ON f.kind=p.kind AND f.language=p.language"
 	if published {
-		q += " WHERE published=1"
+		q += " WHERE p.published=1"
 	}
-	q += " ORDER BY kind,language,version DESC"
+	q += " ORDER BY p.kind,p.language,p.version DESC"
 	rows, err := s.e.DB.QueryContext(ctx, q)
 	if err != nil {
 		return []any{}
@@ -729,8 +732,8 @@ func (s *Service) policyList(ctx context.Context, published bool) []any {
 	seen := map[string]bool{}
 	for rows.Next() {
 		var id, kind, lang, title, content, created string
-		var version, pub int
-		if rows.Scan(&id, &kind, &lang, &title, &content, &version, &pub, &created) != nil {
+		var version, pub, footer int
+		if rows.Scan(&id, &kind, &lang, &title, &content, &version, &pub, &created, &footer) != nil {
 			continue
 		}
 		key := kind + lang
@@ -738,9 +741,41 @@ func (s *Service) policyList(ctx context.Context, published bool) []any {
 			continue
 		}
 		seen[key] = true
-		out = append(out, map[string]any{"id": id, "kind": kind, "language": lang, "title": title, "content": content, "version": version, "published": pub == 1, "createdAt": created})
+		out = append(out, map[string]any{"id": id, "kind": kind, "language": lang, "title": title, "content": content, "version": version, "published": pub == 1, "footer": footer == 1, "createdAt": created})
 	}
 	return out
+}
+func (s *Service) savePolicyFooter(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Kind     string `json:"kind"`
+		Language string `json:"language"`
+		Visible  *bool  `json:"visible"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if (b.Kind != "terms" && b.Kind != "privacy" && b.Kind != "refund") || (b.Language != "ar" && b.Language != "en") || b.Visible == nil {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	a := core.ActorFrom(r.Context())
+	res, err := s.e.Command(r.Context(), a, core.Key(r), "policy.footer", b.Kind, b, func(tx *sql.Tx) (any, error) {
+		// Only a published policy appears in the footer, so only its visibility
+		// can be chosen; drafts and absent translations stay out of the choice.
+		var published int
+		if err := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM policies WHERE kind=? AND language=? AND published=1", b.Kind, b.Language).Scan(&published); err != nil {
+			return nil, err
+		}
+		if published == 0 {
+			return nil, core.E("invalid_input", 400)
+		}
+		if _, err := tx.ExecContext(r.Context(), "INSERT INTO policy_footer(kind,language,visible,updated_at) VALUES(?,?,?,?) ON CONFLICT(kind,language) DO UPDATE SET visible=excluded.visible,updated_at=excluded.updated_at", b.Kind, b.Language, *b.Visible, core.Time(s.e.Now())); err != nil {
+			return nil, err
+		}
+		return map[string]any{"kind": b.Kind, "language": b.Language, "visible": *b.Visible}, nil
+	})
+	core.Handle(w, r, res, err)
 }
 func (s *Service) publicPolicies(w http.ResponseWriter, r *http.Request) {
 	core.Reply(w, 200, s.policyList(r.Context(), true))

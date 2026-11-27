@@ -90,7 +90,7 @@ export function ClinicalHistorySummary({
             : "clinicalChronicConditionDetails",
         );
   const text = names.length
-    ? names.join(" | ")
+    ? names.join(" · ")
     : resource.error || resource.loading
       ? ""
       : empty(sources.at(-1)?.assessment || {});

@@ -391,6 +391,36 @@ html {
   }
 }
 
+/* The guardian menu runs the full window height; the header and the page sit
+   beside it instead of the header spanning above it. */
+@media (min-width: 851px) {
+  body:has(.app-shell[data-workspace="guardian"] > .sidebar) {
+    --guardian-sidebar-width: 253px;
+  }
+  body:has(.app-shell[data-workspace="guardian"] > .sidebar)
+    .system-header.topbar {
+    width: auto;
+    margin-inline-start: var(--guardian-sidebar-width);
+  }
+  .app-shell[data-workspace="guardian"] > .sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--guardian-sidebar-width);
+    height: 100vh;
+    height: 100dvh;
+  }
+  .app-shell[data-workspace="guardian"]:has(> .sidebar) > .workspace {
+    margin-inline-start: var(--guardian-sidebar-width);
+    width: calc(100% - var(--guardian-sidebar-width));
+  }
+}
+@media (min-width: 851px) and (max-width: 1180px) {
+  body:has(.app-shell[data-workspace="guardian"] > .sidebar) {
+    --guardian-sidebar-width: 224px;
+  }
+}
+
 @media (max-width: 700px) {
   .system-header .brand,
   html[lang="ar"] .system-header .brand {

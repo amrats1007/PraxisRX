@@ -520,6 +520,66 @@ for (const changeDay of [false, true])
   });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} booking edit keeps a visit type disabled after booking`, async ({
+    page,
+  }) => {
+    const f = await fixture(page, { lang });
+    f.setRows([
+      {
+        id: "position-booking",
+        patientId: f.patient.id,
+        patientName: f.patient.name,
+        bookingDay: f.serverDay,
+        bookingOrder: 4,
+        startAt: "",
+        status: "scheduled",
+        visitType: "3a572d2d-8ccd-449f-ad28-71861d19b5a3",
+        visitTypeNameAr: "متابعة موقوفة",
+        visitTypeNameEn: "Retired follow-up",
+        priority: "normal",
+        source: "phone",
+        paymentMode: "later",
+        version: 7,
+      },
+    ]);
+    const bookings = await f.showDay(f.serverDay);
+    await bookings.locator(".reception-action-menu > summary").first().click();
+    await page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", {
+        name: f.ar ? "تعديل الزيارة" : "Edit Visit",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const type = dialog.getByLabel(f.ar ? "نوع الزيارة" : "Visit Type", {
+      exact: true,
+    });
+    await expect(type).toHaveValue("3a572d2d-8ccd-449f-ad28-71861d19b5a3");
+    await expect(type.locator("option:checked")).toHaveText(
+      f.ar ? "متابعة موقوفة" : "Retired follow-up",
+    );
+    await dialog
+      .getByRole("button", { name: f.ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await dialog
+      .getByLabel(f.ar ? "ملاحظات" : "Notes", { exact: true })
+      .fill("Kept retired type");
+    await dialog.locator(".registration-save").click();
+    await expect(dialog).toHaveCount(0);
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0]).toMatchObject({
+      method: "PUT",
+      path: "/api/v1/staff/appointments/position-booking",
+      body: {
+        visitType: "3a572d2d-8ccd-449f-ad28-71861d19b5a3",
+        notes: "Kept retired type",
+        version: 7,
+      },
+    });
+  });
+
+for (const lang of ["ar", "en"] as const)
   for (const conflict of [false, true])
     test(`${lang} booking edit ${conflict ? "reviews a conflict automatically before explicit retry" : "saves payment and notes after a rejected request"} without the latest-appointment button`, async ({
       page,

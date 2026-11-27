@@ -117,6 +117,11 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
           resource={{
             loading: dashboard.loading || (useDay && day.loading),
             error: dashboard.error || (useDay ? day.error : ""),
+            errorCode: dashboard.error
+              ? dashboard.errorCode
+              : useDay
+                ? day.errorCode
+                : undefined,
             reload: () => {
               dashboard.reload();
               if (useDay) day.reload();

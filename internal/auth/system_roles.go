@@ -137,7 +137,7 @@ func (s *Service) saveSystemRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if core.IsFixedSystemRole(id) || id == "guardian" && (b.NameAr != nil || b.NameEn != nil) {
+	if core.IsFixedSystemRole(id) {
 		core.Fail(w, r, core.E("protected_system_role", 403))
 		return
 	}

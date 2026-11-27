@@ -1041,8 +1041,8 @@ for (const lang of ["ar", "en"] as const)
     await expect(timeline).toContainText("Future booking receptionist");
     await expect(timeline.locator(".visit-event-meta")).toHaveText(
       lang === "ar"
-        ? "إضافة: 2030/01/01 · 10:00 ص، بواسطة: Future booking receptionist."
-        : "Added: 01/01/2030 · 10:00, by: Future booking receptionist.",
+        ? "إضافة/تعديل: 2030/01/01 · 10:00 ص، بواسطة: Future booking receptionist."
+        : "Added/Updated: 01/01/2030 · 10:00, by: Future booking receptionist.",
     );
     const bookingEvent = timeline.locator('[data-event-id="future-booked"]');
     await bookingEvent.locator("summary").click();
@@ -1967,7 +1967,7 @@ test("selected visit timeline presents booking actors and readable historical ch
   await expect(bookingSummary.locator("time")).toContainText("12/01/2030");
   await expect(bookingSummary.locator("time")).toContainText("10:15");
   await expect(booking.locator(".visit-event-meta")).toHaveText(
-    "Added: 12/01/2030 · 10:15, by: Mona Reception.",
+    "Added/Updated: 12/01/2030 · 10:15, by: Mona Reception.",
   );
   await expect(booking).toContainText("Mona Reception");
   await expect(
@@ -3376,6 +3376,9 @@ for (const lang of ["ar", "en"] as const)
                 nameEn: "Future vaccine",
                 age: 12,
                 ageUnit: "years",
+                doseAmount: 0.5,
+                doseUnit: "ml",
+                site: "Left thigh",
               },
               { ...birthDose, id: "disabled", enabled: false },
             ],
@@ -3466,8 +3469,33 @@ for (const lang of ["ar", "en"] as const)
       const next = overview.getByRole("region", {
         name: ar ? "التطعيم القادم" : "Next Vaccination",
       });
-      await expect(next).toContainText(ar ? "تطعيم قادم" : "Future vaccine");
-      await expect(next).toContainText(ar ? "2032/05/12" : "12/05/2032");
+      await expect(
+        overview.getByRole("region", {
+          name: ar ? "آخر تطعيم" : "Latest Vaccination",
+        }),
+      ).not.toContainText(ar ? "التاريخ المستهدف" : "Target Date");
+      await overview.locator(".file-medical-data-vaccines").screenshot({
+        path: info.outputPath(`medical-data-vaccines-${lang}.png`),
+      });
+      // Name, dose and target date share the next vaccination's one line.
+      const nextLine = next.locator(".clinical-summary-preview");
+      await expect(nextLine).toContainText(
+        ar ? "تطعيم قادم" : "Future vaccine",
+      );
+      await expect(nextLine).toContainText(ar ? "2032/05/12" : "12/05/2032");
+      await next
+        .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+        .click();
+      const nextDialog = page.getByRole("dialog");
+      for (const label of ar
+        ? ["مقدار الجرعة", "مكان الجرعة"]
+        : ["Dose Amount", "Dose Site"])
+        await expect(nextDialog.locator("dt", { hasText: label })).toHaveCount(
+          1,
+        );
+      await expect(nextDialog).toContainText("0.5");
+      await expect(nextDialog).toContainText("Left thigh");
+      await page.keyboard.press("Escape");
       expect(f.posts).toEqual([]);
     });
 
@@ -3711,24 +3739,19 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} medical data keeps results readable on narrow screens`, async ({
+  test(`${lang} medical data keeps its sections readable on narrow screens`, async ({
     page,
   }) => {
     const ar = lang === "ar";
     await page.setViewportSize({ width: 320, height: 900 });
     const f = await fixture(page, { lang, nativeTimers: true });
-    const resultText = ar
-      ? "أُعيدت مراجعة عينة المختبر ومقارنتها بنتيجة الزيارة السابقة. تم تسجيل جميع ملاحظات المختبر في ملف المريض."
-      : "The laboratory sample was reviewed and compared with the result from the previous visit. All laboratory observations were recorded in the patient file.";
-    f.resources["/staff/test-orders"] = [
+    f.resources["/staff/records"] = [
       {
-        id: "complete-blood-count",
-        patientId: f.patient.id,
-        visitId: f.visit.id,
-        name: "Complete blood count",
-        status: "resulted",
-        visitDate: f.visit.arrivedAt,
-        result: { text: resultText },
+        ...f.record,
+        id: "diagnosis",
+        visitId: "older-complaint",
+        kind: "diagnosis",
+        body: { description: "Recorded diagnosis" },
       },
     ];
     f.resources["/staff/visits"] = [
@@ -3753,12 +3776,9 @@ for (const lang of ["ar", "en"] as const)
     const tab = ar ? "البيانات الطبية" : "Medical Data";
     await page.getByRole("tab", { name: tab, exact: true }).click();
     const panel = page.getByRole("tabpanel", { name: tab });
-    const result = panel.getByText(resultText, { exact: true });
-    await expect(result).toBeVisible();
-    expect(
-      await result.evaluate((node) => node.scrollWidth - node.clientWidth),
-    ).toBeLessThanOrEqual(1);
-    await expect(panel.getByRole("table")).toContainText("119");
+    await expect(
+      panel.locator(".measurement-comparison-grid table"),
+    ).toContainText("119");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -3783,32 +3803,202 @@ for (const lang of ["ar", "en"] as const)
         ),
       )
       .toBeLessThanOrEqual(2);
-    const complaints = panel.getByRole("region", {
-      name: ar ? "شكاوى المريض" : "Patient Complaints",
-    });
+    // Complaints are part of the diagnosis: no separate card, and the
+    // diagnosis dialog shows its visit's chief complaint.
     await expect(
-      complaints.getByText(f.visit.chiefComplaint, { exact: true }),
-    ).toBeVisible();
-    await complaints.getByRole("button").click();
+      panel.getByRole("region", {
+        name: ar ? "شكاوى المريض" : "Patient Complaints",
+      }),
+    ).toHaveCount(0);
+    await panel
+      .getByRole("region", { name: ar ? "التشخيص" : "Diagnosis", exact: true })
+      .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+      .click();
     const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByText("Earlier complaint", { exact: true }),
-    ).toBeVisible();
+    const complaint = dialog
+      .locator(".clinical-summary-diagnosis-details > div")
+      .first();
+    await expect(complaint.locator("dt")).toHaveText(
+      ar ? "الشكوى الرئيسية" : "Chief Complaint",
+    );
+    await expect(complaint.locator("dd")).toHaveText("Earlier complaint");
+    await expect(dialog).toContainText("Recorded diagnosis");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
-    await panel
-      .getByRole("button", {
-        name: ar ? "عرض كل الفحوصات" : "View All Tests",
-      })
-      .click();
+    // Growth replaces Test Results as the last section.
+    await expect(panel.locator(".file-section > .card-title h2")).toHaveText([
+      ar ? "الملخص السريري" : "Clinical Summary",
+      ar ? "التطعيمات" : "Vaccinations",
+      ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs",
+      ar ? "النمو" : "Growth",
+    ]);
     await expect(
-      page.getByRole("tab", {
-        name: ar ? "الفحوصات" : "Tests",
-        selected: true,
-      }),
+      panel.locator(".file-medical-data-growth .growth-panel"),
     ).toBeVisible();
+    await expect(
+      panel.getByRole("button", {
+        name: ar ? "عرض كل الفحوصات" : "View All Tests",
+      }),
+    ).toHaveCount(0);
+    expect(f.reads.some((path) => /^\/staff\/test-orders\?/.test(path))).toBe(
+      false,
+    );
   });
+
+for (const lang of ["ar", "en"] as const)
+  for (const width of [390, 1440])
+    test(`${lang} medical data lists every measurement visit beside the chart at ${width}px`, async ({
+      page,
+    }, info) => {
+      const ar = lang === "ar";
+      await page.setViewportSize({ width, height: 1000 });
+      const f = await fixture(page, { lang, nativeTimers: true });
+      f.resources["/staff/reception/intake-settings"] = {
+        fields: [
+          { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
+          {
+            key: "height",
+            nameAr: "الطول / القامة",
+            nameEn: "Length / Height",
+            unit: "cm",
+          },
+          {
+            key: "headCircumference",
+            nameAr: "محيط الرأس",
+            nameEn: "Head Circumference",
+            unit: "cm",
+          },
+        ],
+      };
+      // More visits than the old 20-row page, newest first.
+      f.resources["/staff/visits"] = Array.from({ length: 26 }, (_, index) => {
+        const day = new Date(Date.UTC(2029, 11, 20) - index * 14 * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        return {
+          ...f.visit,
+          id: `measured-${index}`,
+          slotAt: `${day}T08:00:00Z`,
+          arrivedAt: `${day}T08:00:00Z`,
+          observations: {
+            weight: { value: 22 - index * 0.25, unit: "kg" },
+            height: { value: 118 - index * 0.5, unit: "cm" },
+            headCircumference: { value: 51 - index * 0.1, unit: "cm" },
+          },
+        };
+      });
+      await select(page, lang);
+      const tab = ar ? "البيانات الطبية" : "Medical Data";
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      const panel = page.getByRole("tabpanel", { name: tab });
+      await expect(
+        panel.getByRole("heading", {
+          name: ar
+            ? "القياسات والعلامات الحيوية"
+            : "Measurements and Vital Signs",
+          exact: true,
+        }),
+      ).toBeVisible();
+      // Every Medical Data section keeps its content close to its heading.
+      const headingGaps = await panel.evaluate((root) =>
+        Array.from(root.querySelectorAll(".file-section > .card-title")).map(
+          (title) =>
+            title.nextElementSibling!.getBoundingClientRect().top -
+            title.querySelector("h2")!.getBoundingClientRect().bottom,
+        ),
+      );
+      expect(headingGaps).toHaveLength(4);
+      for (const gap of headingGaps) expect(gap).toBeLessThanOrEqual(13);
+      const section = panel.locator(".file-medical-data-comparison");
+      await expect(
+        section.locator(".measurement-comparison-content"),
+      ).toHaveAttribute("aria-busy", "false");
+      const grid = section.locator(".measurement-comparison-grid");
+      await expect(grid.locator("tbody tr[data-visit-id]")).toHaveCount(26);
+      await expect(
+        section.locator(".measurement-comparison-pagination"),
+      ).toHaveCount(0);
+      const chart = section.locator(".measurement-comparison-chart");
+      await expect(chart.locator("circle")).toHaveCount(26);
+      const gridBox = (await grid.boundingBox())!,
+        chartArea = (await section
+          .locator(".measurement-comparison-chart-area")
+          .boundingBox())!;
+      // The whole table shows at its full height: no scroll box inside it.
+      expect(
+        await grid.evaluate((node) => node.scrollHeight - node.clientHeight),
+      ).toBeLessThanOrEqual(1);
+      const lastRow = (await grid
+        .locator("tbody tr[data-visit-id]")
+        .last()
+        .boundingBox())!;
+      expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(
+        gridBox.y + gridBox.height + 1,
+      );
+      if (width === 1440) {
+        // Side by side: the table on the reading-start side, tops aligned.
+        expect(Math.abs(gridBox.y - chartArea.y)).toBeLessThanOrEqual(2);
+        if (ar)
+          expect(gridBox.x).toBeGreaterThanOrEqual(
+            chartArea.x + chartArea.width,
+          );
+        else
+          expect(chartArea.x).toBeGreaterThanOrEqual(gridBox.x + gridBox.width);
+        expect(gridBox.height).toBeGreaterThan(chartArea.height);
+        expect(
+          await grid.evaluate(
+            (node) =>
+              node.querySelector("table")!.getBoundingClientRect().width -
+              node.clientWidth,
+          ),
+        ).toBeGreaterThanOrEqual(-1);
+      } else {
+        expect(chartArea.y).toBeGreaterThanOrEqual(gridBox.y + gridBox.height);
+      }
+      await section.screenshot({
+        path: info.outputPath(`medical-data-measurements-${lang}-${width}.png`),
+        animations: "disabled",
+      });
+      if (width === 1440)
+        await panel.screenshot({
+          path: info.outputPath(`medical-data-tab-${lang}.png`),
+          animations: "disabled",
+        });
+      if (width === 1440) {
+        // Reading further down the table keeps the chart in view beside it.
+        await grid
+          .locator('tr[data-visit-id="measured-12"]')
+          .evaluate((row) => row.scrollIntoView({ block: "start" }));
+        const viewport = page.viewportSize()!;
+        await expect
+          .poll(async () => {
+            const box = (await section
+              .locator(".measurement-comparison-chart-area")
+              .boundingBox())!;
+            return box.y >= 0 && box.y + box.height <= viewport.height;
+          })
+          .toBe(true);
+        expect((await grid.boundingBox())!.y).toBeLessThan(0);
+        await page.screenshot({
+          path: info.outputPath(
+            `medical-data-measurements-${lang}-scrolled.png`,
+          ),
+          animations: "disabled",
+        });
+      }
+      // Points crowd together on a phone, so choose by keyboard focus.
+      await chart.locator("circle").first().focus();
+      await expect(
+        grid.locator('tr[data-visit-id="measured-25"]'),
+      ).toHaveAttribute("data-highlighted", "true");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      expect(f.posts).toEqual([]);
+    });
 
 test("medical data retains older measurement visits and independent test result pages", async ({
   page,
@@ -4078,14 +4268,9 @@ test("results-only file readers see only the authorized medical subsection", asy
   await select(page);
   await expect(page.locator(".patient-file-tabs").getByRole("tab")).toHaveText([
     "Basic Information",
-    "Medical Data",
     "Medical Records",
   ]);
-  await page.getByRole("tab", { name: "Medical Data", exact: true }).click();
-  const overview = page.getByRole("tabpanel", { name: "Medical Data" });
-  await expect(overview.getByRole("heading")).toHaveText(["Test Results"]);
-  await expect(overview.getByText("Recorded laboratory result")).toBeVisible();
-  await overview.getByRole("button", { name: "View All Tests" }).click();
+  await page.getByRole("tab", { name: "Medical Records", exact: true }).click();
   await expect(
     page.locator(".patient-file-medical-tabs").getByRole("tab"),
   ).toHaveText(["Tests"]);
@@ -4503,7 +4688,7 @@ for (const lang of ["ar", "en"] as const)
     });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} visit cards pair short fields across groups and expand updated notes`, async ({
+  test(`${lang} visit cards pair short fields within groups and expand updated notes`, async ({
     page,
   }, info) => {
     const ar = lang === "ar";
@@ -4545,18 +4730,21 @@ for (const lang of ["ar", "en"] as const)
     await page.evaluate(() => document.fonts.ready.then(() => {}));
     const registered = page.locator('[data-visit-id="visit"] table');
     const booked = page.locator('[data-kind="appointment"] table');
-    for (const [table, count] of [
-      [registered, 8],
-      [booked, 10],
+    // Each field group starts its own row; short fields pair inside a group
+    // and a lone short field keeps an empty filler cell instead of a wide one.
+    for (const [table, layout] of [
+      [registered, [2, 1, 2, 2, 1]],
+      [booked, [2, 2, 2, 2, 2]],
     ] as const) {
       const body = table.locator("tbody").first();
-      await expect(body.getByRole("rowheader")).toHaveCount(count);
-      await expect(body.getByRole("row")).toHaveCount(count / 2);
-      for (const row of await body.getByRole("row").all()) {
-        await expect(row.getByRole("rowheader")).toHaveCount(2);
-        await expect(
-          row.locator("td[colspan='3'],td[aria-hidden]"),
-        ).toHaveCount(0);
+      await expect(body.getByRole("row")).toHaveCount(layout.length);
+      const rows = await body.getByRole("row").all();
+      for (const [index, row] of rows.entries()) {
+        await expect(row.getByRole("rowheader")).toHaveCount(layout[index]);
+        await expect(row.locator("td[colspan='3']")).toHaveCount(0);
+        await expect(row.locator("td[aria-hidden]")).toHaveCount(
+          layout[index] === 1 ? 1 : 0,
+        );
       }
     }
     await expect(
@@ -5739,7 +5927,7 @@ for (const lang of ["ar", "en"] as const)
         "placeholder",
         lang === "ar"
           ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-          : "Patient Name, file number, phone or address",
+          : "Patient name, file number, phone or address",
       );
       const field = page.locator(".file-search-field .patient-search");
       await expect(field).toHaveAttribute(
@@ -6431,7 +6619,9 @@ test("patient file updates identity and the open record live while retaining ori
   const before = timelineReads().length;
   f.emit("profile.create");
   await expect.poll(() => timelineReads().length).toBeGreaterThan(before);
-  await page.getByRole("tab", { name: "Basic Information", exact: true }).click();
+  await page
+    .getByRole("tab", { name: "Basic Information", exact: true })
+    .click();
   await expect(page.getByRole("tabpanel")).toContainText(f.patient.phone);
   await expect(page.getByRole("tabpanel")).toContainText(f.patient.address);
   expect(f.posts).toEqual([]);

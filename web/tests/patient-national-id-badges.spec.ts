@@ -243,7 +243,7 @@ for (const lang of ["ar", "en"] as const) {
     const f = await setup(page, lang, "assistant", "staff", "/staff/dashboard");
     const waiting = page.locator(".reception-home-waiting tbody tr").first();
     await expect(waiting).toContainText(patient.name);
-    await expect(waiting.locator(".patient-name-icon")).toBeVisible();
+    await expect(waiting.locator(".patient-name-icon")).toHaveCount(0);
     await expect(waiting.locator(".patient-national-id-badge")).toHaveCount(0);
     f.setDay({ ...f.day(), room: { ...f.day().rows[0], status: "in_room" } });
     await page.reload();

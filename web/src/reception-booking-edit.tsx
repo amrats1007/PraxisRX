@@ -7,6 +7,7 @@ import { useApp } from "./ui";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import "./visit-preparation.css";
 import { HolidayDateField } from "./holiday-availability";
+import { visitTypeChoiceLabel, visitTypeChoices } from "./visit-type-choices";
 
 export function ReceptionBookingEditFields({
   values,
@@ -47,13 +48,11 @@ export function ReceptionBookingEditFields({
               <option value="" data-field-placeholder="true">
                 {fieldPlaceholder(t("visitType"), "select")}
               </option>
-              {types
-                .filter((type) => type.enabled !== false)
-                .map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type[ar ? "nameAr" : "nameEn"] || type.id}
-                  </option>
-                ))}
+              {visitTypeChoices(types, recorded).map((type) => (
+                <option key={type.id} value={type.id}>
+                  {visitTypeChoiceLabel(type, ar)}
+                </option>
+              ))}
             </select>
           </label>
           <label className="field">

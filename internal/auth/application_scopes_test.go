@@ -100,7 +100,7 @@ func TestSystemRoleScopeValidationIsAtomic(t *testing.T) {
 		out := f.request(owner, "PUT", "/api/v1/staff/system-roles/doctor", core.JSON(i), `{"version":0,"levels":{"patients":1},"applicationScopes":`+scopes+`}`)
 		wantStatus(t, out, 400)
 	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "guardian-scopes", `{"version":0,"levels":{},"applicationScopes":{"doctor/patients":{"patients":1}}}`), 400)
+	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "guardian-scopes", `{"version":0,"levels":{},"applicationScopes":{"doctor/patients":{"patients":1}}}`), 403)
 	var count int
 	if err := f.db.QueryRow("SELECT COUNT(*) FROM system_roles").Scan(&count); err != nil || count != 0 {
 		t.Fatal("invalid scope saved role", count, err)

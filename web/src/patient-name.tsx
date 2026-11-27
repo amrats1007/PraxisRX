@@ -13,10 +13,16 @@ export function PatientNameIcon({ className = "" }: { className?: string }) {
   );
 }
 
-export function PatientName({ children }: { children: ReactNode }) {
+export function PatientName({
+  children,
+  icon = true,
+}: {
+  children: ReactNode;
+  icon?: boolean;
+}) {
   return (
     <span className="patient-name-label">
-      <PatientNameIcon />
+      {icon && <PatientNameIcon />}
       <bdi className="patient-name-text" dir="auto">
         {children}
       </bdi>

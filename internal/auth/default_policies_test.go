@@ -49,8 +49,8 @@ func TestDefaultPoliciesSeedPublishedBilingualCatalogAndRemainStable(t *testing.
 	}
 	titles := map[string]string{
 		"terms/ar": "شروط الاستخدام", "terms/en": "Terms of Use",
-		"privacy/ar": "الخصوصية", "privacy/en": "Privacy Policy",
-		"refund/ar": "الاسترداد", "refund/en": "Refund Policy",
+		"privacy/ar": "الخصوصية وتأمين البيانات", "privacy/en": "Privacy and Data Security",
+		"refund/ar": "شروط الاسترداد", "refund/en": "Refund Terms",
 	}
 	for _, policy := range first {
 		key := policy.Kind + "/" + policy.Language

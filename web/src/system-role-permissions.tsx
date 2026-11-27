@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 import { AdministrationDisclosureActions } from "./administration-design";
 import type { Actor } from "./api";
-import { accessLevelLabel, type ApplicationDefinition } from "./application-levels";
+import {
+  accessLevelLabel,
+  type ApplicationDefinition,
+} from "./application-levels";
 import {
   applicationScopeLevel,
   systemRolePermissionGroups,
@@ -258,41 +261,41 @@ function PermissionRows({
                 />
               </strong>
             </div>
-            <label
-              className="field system-role-permission-field"
-              data-fixed={disabled}
-            >
-              {disabled && (
-                <LockKeyhole
-                  className="system-role-permission-lock"
-                  size={14}
-                  aria-hidden="true"
-                />
-              )}
-              <select
-                aria-label={name}
-                value={levels[app.id] || ""}
-                disabled={disabled || limit < 1 || !levels[app.id]}
-                onChange={(event) =>
-                  onChange(app.id, Number(event.target.value))
-                }
+            {/* Guardians only view their children's data, so there is no
+                access level to choose. */}
+            {!guardian && (
+              <label
+                className="field system-role-permission-field"
+                data-fixed={disabled}
               >
-                {!levels[app.id] && (
-                  <option value="" disabled hidden>
-                    {ar ? "اختر الصلاحية" : "Choose Permission"}
-                  </option>
+                {disabled && (
+                  <LockKeyhole
+                    className="system-role-permission-lock"
+                    size={14}
+                    aria-hidden="true"
+                  />
                 )}
-                {[1, 2, 3, 5].map((level) => (
-                  <option
-                    key={level}
-                    value={level}
-                    disabled={level > limit}
-                  >
-                    {accessLevelLabel(level, ar)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <select
+                  aria-label={name}
+                  value={levels[app.id] || ""}
+                  disabled={disabled || limit < 1 || !levels[app.id]}
+                  onChange={(event) =>
+                    onChange(app.id, Number(event.target.value))
+                  }
+                >
+                  {!levels[app.id] && (
+                    <option value="" disabled hidden>
+                      {ar ? "اختر الصلاحية" : "Choose Permission"}
+                    </option>
+                  )}
+                  {[1, 2, 3, 5].map((level) => (
+                    <option key={level} value={level} disabled={level > limit}>
+                      {accessLevelLabel(level, ar)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         );
       })}

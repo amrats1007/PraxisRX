@@ -246,6 +246,7 @@ function NotificationCentre() {
                 resource={{
                   loading: resource.loading,
                   error: resource.error,
+                  errorCode: resource.errorCode,
                   reload: resource.reload,
                 }}
               >

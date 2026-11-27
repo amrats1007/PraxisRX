@@ -2,18 +2,21 @@ package auth
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-func TestGuardianRolePermissionsCanBeEditedAndRestored(t *testing.T) {
+// The guardian role is fixed like the administrator role: every portal feature
+// stays enabled and no permission, name or deletion request can change it.
+func TestGuardianRoleIsFixed(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("guardian-role-manager", "staff", []string{"*"})
-	parent := f.actor("editable-parent", "guardian", nil)
+	parent := f.actor("fixed-parent", "guardian", nil)
 	for _, kind := range []string{"terms", "privacy", "refund"} {
 		publishPolicyFixture(t, f, kind, kind, 1)
-		if _, err := f.db.Exec("INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES('editable-parent',?,'now')", kind); err != nil {
+		if _, err := f.db.Exec("INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES('fixed-parent',?,'now')", kind); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -23,65 +26,43 @@ func TestGuardianRolePermissionsCanBeEditedAndRestored(t *testing.T) {
 	}
 	levels := core.DefaultSystemRoleLevels("guardian")
 	levels["guardian-records"] = 0
-	body := core.JSON(map[string]any{"version": 1, "levels": levels})
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "disable-records", body), 200)
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "disable-records", body), 200)
-	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/records", "", ""), 403)
-	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/profile", "", ""), 200)
-	wantStatus(t, f.request(parent, "GET", "/api/v1/staff/system-roles", "", ""), 401)
-	me := f.request(parent, "GET", "/api/v1/guardian/auth/me", "", "")
-	wantStatus(t, me, 200)
-	actor := data(t, me)["actor"].(map[string]any)
-	if actor["applicationLevels"].(map[string]any)["guardian-records"] != float64(0) || len(actor["permissions"].([]any)) != 0 {
-		t.Fatalf("saved guardian permissions were not applied to the existing session: %s", me.Body.String())
-	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "stale-guardian", body), 409)
-	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	role, err := core.ReadSystemRole(t.Context(), f.db, "guardian")
-	if err != nil || role.Version != 2 || role.Levels["guardian-records"] != 0 || !role.Protected {
-		t.Fatalf("initialization changed the saved guardian role: %+v %v", role, err)
-	}
-	levels["guardian-records"] = 1
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "restore-records", core.JSON(map[string]any{"version": 2, "levels": levels})), 200)
-	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/records", "", ""), 200)
-}
-
-func TestGuardianRoleEditingRetainsValidation(t *testing.T) {
-	f := fixture(t)
-	owner := f.actor("guardian-role-manager", "staff", []string{"*"})
-	f.actor("role-parent", "guardian", nil)
-	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	rolesOnly := f.actor("roles-only", "staff", []string{"users.manage"})
-	guardiansOnly := f.actor("guardians-only", "staff", []string{"guardians.manage"})
-	if _, err := f.db.Exec(`INSERT INTO system_role_grants(role_id,application_id,level) VALUES('doctor','roles',3); INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('roles-only','doctor')`); err != nil {
-		t.Fatal(err)
-	}
-	me := f.request(rolesOnly, "GET", "/api/v1/staff/auth/me", "", "")
-	wantStatus(t, me, 200)
-	grants := data(t, me)["actor"].(map[string]any)["applicationLevels"].(map[string]any)
-	if grants["roles"] != float64(3) || grants["guardians"] != float64(0) {
-		t.Fatalf("fixture must have role editing without guardian management: %v", grants)
-	}
-	for _, manager := range []authClient{rolesOnly, guardiansOnly} {
-		wantStatus(t, f.request(manager, "PUT", "/api/v1/staff/system-roles/guardian", "limited-guardian-editor", `{"version":1,"levels":{}}`), 403)
-	}
-	for _, body := range []string{
-		`{"version":1,"levels":{"patients":5}}`,
-		`{"version":1,"levels":{"guardian-records":2}}`,
-		`{"version":1,"levels":{},"applicationScopes":{"doctor/clinical":{"patients":1}}}`,
+	for key, body := range map[string]string{
+		"disable-records": core.JSON(map[string]any{"version": 1, "levels": levels}),
+		"rename-nameAr":   core.JSON(map[string]any{"version": 1, "levels": map[string]int{}, "nameAr": "Changed"}),
+		"rename-nameEn":   core.JSON(map[string]any{"version": 1, "levels": map[string]int{}, "nameEn": "Changed"}),
+		"guardian-scopes": `{"version":1,"levels":{},"applicationScopes":{"doctor/clinical":{"patients":1}}}`,
 	} {
-		wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "invalid-guardian", body), 400)
-	}
-	for _, name := range []string{"nameAr", "nameEn"} {
-		wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "rename-"+name, core.JSON(map[string]any{"version": 1, "levels": map[string]int{}, name: "Changed"})), 403)
+		out := f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", key, body)
+		wantStatus(t, out, 403)
+		if !strings.Contains(out.Body.String(), "protected_system_role") {
+			t.Fatalf("%s failed for another reason: %s", key, out.Body.String())
+		}
 	}
 	wantStatus(t, f.request(owner, "DELETE", "/api/v1/staff/system-roles/guardian", "delete-guardian", `{"version":1}`), 403)
+	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/records", "", ""), 200)
 	role, err := core.ReadSystemRole(t.Context(), f.db, "guardian")
-	if err != nil || role.Version != 1 || role.Levels["guardian-records"] != 1 {
-		t.Fatalf("rejected edit changed the guardian role: %+v %v", role, err)
+	if err != nil || role.Version != 1 || !role.Protected {
+		t.Fatalf("rejected edits changed the guardian role: %+v %v", role, err)
+	}
+	for _, app := range core.GuardianApplicationCatalog() {
+		if role.Levels[app.ID] != 1 {
+			t.Errorf("guardian role %s=%d, want 1", app.ID, role.Levels[app.ID])
+		}
+	}
+}
+
+// Grant rows saved while the role was editable must not keep revoking access.
+func TestGuardianRoleIgnoresEarlierCustomization(t *testing.T) {
+	f := fixture(t)
+	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`INSERT OR IGNORE INTO system_role_customizations(role_id) VALUES('guardian');
+INSERT OR REPLACE INTO system_role_grants(role_id,application_id,level) VALUES('guardian','guardian-records',0)`); err != nil {
+		t.Fatal(err)
+	}
+	role, err := core.ReadSystemRole(t.Context(), f.db, "guardian")
+	if err != nil || role.Levels["guardian-records"] != 1 {
+		t.Fatalf("earlier customization still revokes guardian records: %+v %v", role, err)
 	}
 }

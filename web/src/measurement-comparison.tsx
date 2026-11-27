@@ -151,11 +151,14 @@ export function MeasurementComparisonContent({
   visit,
   revision,
   dirty,
+  layout = "stacked",
 }: {
   patientId: string;
   visit?: Row;
   revision: number;
   dirty: boolean;
+  /** "split" lists every visit in one table with the chart beside it. */
+  layout?: "stacked" | "split";
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
@@ -166,7 +169,6 @@ export function MeasurementComparisonContent({
       ? comparisonVisits(history.rows, visit)
       : [];
   const columns = comparisonColumns(visits, fields.data?.fields || []);
-  const [page, setPage] = useState(0);
   const [highlight, setHighlight] = useState("");
   const [measurement, setMeasurement] = useState("");
   const [chosenUnit, setUnit] = useState<string | null>(null);
@@ -193,18 +195,9 @@ export function MeasurementComparisonContent({
       ? chosenUnit
       : (preferredUnit ?? units[0] ?? "");
   const series = comparisonSeries(visits, key, unit);
-  const pageSize = 20,
-    pageCount = Math.max(1, Math.ceil(visits.length / pageSize));
-  const currentPage = Math.min(page, pageCount - 1);
-  const select = (id: string) => {
-    setHighlight(id);
-    const at = visits.findIndex((row) => row.id === id);
-    if (at >= 0) setPage(Math.floor(at / pageSize));
-  };
-  useEffect(() => {
-    const at = visits.findIndex((row) => row.id === visit?.id);
-    if (at >= 0) setPage(Math.floor(at / pageSize));
-  }, [visit?.id, history.rows.length]);
+  // Every visit is listed in one table at its full height; the chart only
+  // marks the chosen row.
+  const select = (id: string) => setHighlight(id);
   const initialLoading =
     (history.loading && !history.authorized) || fields.loading;
   if (initialLoading)
@@ -220,7 +213,11 @@ export function MeasurementComparisonContent({
       </div>
     );
   return (
-    <div className="measurement-comparison-content" aria-busy={history.loading}>
+    <div
+      className="measurement-comparison-content"
+      data-layout={layout}
+      aria-busy={history.loading}
+    >
       {dirty && (
         <p role="status" className="measurement-comparison-notice">
           {ar
@@ -259,29 +256,28 @@ export function MeasurementComparisonContent({
         </p>
       ) : (
         !!visits.length && (
-          <>
-            <div
-              className="measurement-comparison-grid"
-              tabIndex={0}
-              aria-label={
-                ar ? "جدول مقارنة القياسات" : "Measurement Comparison Table"
-              }
-            >
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{ar ? "الزيارة" : "Visit"}</th>
-                    {columns.map((field) => (
-                      <th key={field.key} scope="col">
-                        {comparisonLabel(field, lang)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visits
-                    .slice(currentPage * pageSize, (currentPage + 1) * pageSize)
-                    .map((row) => (
+          <div className="measurement-comparison-body">
+            <div className="measurement-comparison-table-area">
+              <div
+                className="measurement-comparison-grid"
+                tabIndex={0}
+                aria-label={
+                  ar ? "جدول مقارنة القياسات" : "Measurement Comparison Table"
+                }
+              >
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{ar ? "الزيارة" : "Visit"}</th>
+                      {columns.map((field) => (
+                        <th key={field.key} scope="col">
+                          {comparisonLabel(field, lang)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visits.map((row) => (
                       <tr
                         key={row.id}
                         data-visit-id={row.id}
@@ -321,95 +317,74 @@ export function MeasurementComparisonContent({
                         })}
                       </tr>
                     ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             </div>
-            {pageCount > 1 && (
-              <nav
-                className="measurement-comparison-pagination"
-                aria-label={ar ? "صفحات المقارنة" : "Comparison Pages"}
-              >
-                <button
-                  type="button"
-                  disabled={!currentPage}
-                  onClick={() => setPage(currentPage - 1)}
-                >
-                  {ar ? "السابق" : "Previous"}
-                </button>
-                <span>
-                  {currentPage + 1} / {pageCount}
-                </span>
-                <button
-                  type="button"
-                  disabled={currentPage + 1 >= pageCount}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  {ar ? "التالي" : "Next"}
-                </button>
-              </nav>
-            )}
-            <div className="measurement-comparison-chart-controls">
-              {numeric.length > 0 && (
-                <label>
-                  {ar ? "القياس المعروض" : "Measurement to Display"}
-                  <select
-                    aria-label={
-                      ar ? "القياس المعروض" : "Measurement to Display"
-                    }
-                    value={key}
-                    onChange={(event) => {
-                      setMeasurement(event.target.value);
-                      setUnit(null);
-                      setHighlight("");
-                    }}
-                  >
-                    {numeric.map((field) => (
-                      <option key={field.key} value={field.key}>
-                        {comparisonLabel(field, lang)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {units.length > 1 && (
-                <label>
-                  {ar ? "وحدة القياس" : "Measurement Unit"}
-                  <select
-                    aria-label={ar ? "وحدة القياس" : "Measurement Unit"}
-                    value={unit}
-                    onChange={(event) => setUnit(event.target.value)}
-                  >
-                    {units.map((value) => (
-                      <option key={value} value={value}>
-                        {value
-                          ? measurementUnitOptionLabel(value, lang)
-                          : ar
-                            ? "دون وحدة مسجلة"
-                            : "No Saved Unit"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-            {numeric.length ? (
-              <ComparisonChart
-                series={series}
-                label={comparisonLabel(
-                  columns.find((field) => field.key === key) || { key },
-                  lang,
+            <div className="measurement-comparison-chart-area">
+              <div className="measurement-comparison-chart-controls">
+                {numeric.length > 0 && (
+                  <label>
+                    {ar ? "القياس المعروض" : "Measurement to Display"}
+                    <select
+                      aria-label={
+                        ar ? "القياس المعروض" : "Measurement to Display"
+                      }
+                      value={key}
+                      onChange={(event) => {
+                        setMeasurement(event.target.value);
+                        setUnit(null);
+                        setHighlight("");
+                      }}
+                    >
+                      {numeric.map((field) => (
+                        <option key={field.key} value={field.key}>
+                          {comparisonLabel(field, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
-                unit={unit}
-                current={visit?.id}
-                highlight={highlight}
-                onSelect={select}
-              />
-            ) : (
-              <p data-empty-state="true">
-                {emptyDataText(ar, "clinicalComparisonNumericMeasurements")}
-              </p>
-            )}
-          </>
+                {units.length > 1 && (
+                  <label>
+                    {ar ? "وحدة القياس" : "Measurement Unit"}
+                    <select
+                      aria-label={ar ? "وحدة القياس" : "Measurement Unit"}
+                      value={unit}
+                      onChange={(event) => setUnit(event.target.value)}
+                    >
+                      {units.map((value) => (
+                        <option key={value} value={value}>
+                          {value
+                            ? measurementUnitOptionLabel(value, lang)
+                            : ar
+                              ? "دون وحدة مسجلة"
+                              : "No Saved Unit"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {numeric.length ? (
+                <ComparisonChart
+                  series={series}
+                  label={comparisonLabel(
+                    columns.find((field) => field.key === key) || { key },
+                    lang,
+                  )}
+                  unit={unit}
+                  current={visit?.id}
+                  highlight={highlight}
+                  onSelect={select}
+                />
+              ) : (
+                <p data-empty-state="true">
+                  {emptyDataText(ar, "clinicalComparisonNumericMeasurements")}
+                </p>
+              )}
+            </div>
+          </div>
         )
       )}
     </div>

@@ -250,6 +250,10 @@ export type FollowupBookingRequest = {
   bookingDay: string;
   bookingOrder: number | null;
   appointmentStartAt: string;
+  // The booking's own type; reception may book or edit it to another type.
+  appointmentVisitType?: string;
+  appointmentVisitTypeNameAr?: string;
+  appointmentVisitTypeNameEn?: string;
   appointmentActionable?: boolean;
   followupChanged: boolean;
 };

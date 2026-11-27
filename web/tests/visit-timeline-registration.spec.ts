@@ -134,6 +134,9 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator(".visit-event-summary h4")).toHaveText(
       ar ? "تسجيل زيارة" : "Visit Registered",
     );
+    await expect(page.locator(".visit-event-meta")).toContainText(
+      ar ? "إضافة/تعديل: " : "Added/Updated: ",
+    );
     await expect(snapshot).toContainText(
       ar ? "وقت التسجيل" : "Registration Time",
     );

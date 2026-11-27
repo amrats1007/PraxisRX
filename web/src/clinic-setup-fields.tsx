@@ -10,7 +10,7 @@ import "./clinic-setup-fields.css";
 export type ClinicPhone = Record<string, unknown> & {
   id?: string;
   number: string;
-  kind: "mobile" | "landline" | "whatsapp" | "other";
+  kind: "mobile" | "landline" | "whatsapp" | "telegram" | "other";
   label?: string;
   labelAr?: string;
   labelEn?: string;
@@ -21,7 +21,13 @@ export type WorkingDay = {
   opens: string;
   closes: string;
 };
-const phoneKinds = ["mobile", "landline", "whatsapp", "other"] as const;
+const phoneKinds = [
+  "mobile",
+  "landline",
+  "whatsapp",
+  "telegram",
+  "other",
+] as const;
 
 export function clinicPhones(current: Row = {}): ClinicPhone[] {
   if (Array.isArray(current.phones) && current.phones.length)
@@ -302,11 +308,18 @@ export function ClinicContactFields({
   const { lang } = useApp();
   const labels =
     lang === "ar"
-      ? { mobile: "محمول", landline: "أرضي", whatsapp: "واتساب", other: "أخرى" }
+      ? {
+          mobile: "محمول",
+          landline: "أرضي",
+          whatsapp: "واتساب",
+          telegram: "تليجرام",
+          other: "أخرى",
+        }
       : {
           mobile: "Mobile",
           landline: "Landline",
           whatsapp: "WhatsApp",
+          telegram: "Telegram",
           other: "Other",
         };
   const update = (index: number, value: Partial<ClinicPhone>) =>

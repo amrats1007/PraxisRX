@@ -106,6 +106,8 @@ export function ReceptionHome({ clinic }: { clinic: Row }) {
         <State
           resource={{
             error: day.error,
+
+            errorCode: day.errorCode,
             loading: day.loading,
             reload: day.reload,
           }}

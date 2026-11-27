@@ -239,3 +239,45 @@ for (const lang of ["ar", "en"] as const)
       for (const control of await dialog.locator("input,select,textarea").all())
         await expect(control).toBeDisabled();
     });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} visit edit shows a visit type disabled after booking`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const f = await receptionFixture(page, { permissions: ["*"], lang });
+    const current = {
+      ...f.day().rows[0],
+      visitType: "3a572d2d-8ccd-449f-ad28-71861d19b5a3",
+      visitTypeNameAr: "متابعة موقوفة",
+      visitTypeNameEn: "Retired follow-up",
+    };
+    f.setDay({ ...f.day(), rows: [current] });
+    await page.route(
+      "**/api/v1/staff/reception/visits/v1/preparation",
+      (route) => route.fulfill({ json: { data: { visit: current } } }),
+    );
+    await page.reload();
+    const row = page.locator(".reception-queue-panel tbody tr").first();
+    await row.locator("details.reception-action-menu > summary").click();
+    await page
+      .locator(".reception-action-menu-items")
+      .getByRole("button", {
+        name: ar ? "تعديل الزيارة" : "Edit Visit",
+        exact: true,
+      })
+      .click();
+    const type = page
+      .getByRole("dialog", {
+        name: ar ? "تعديل الزيارة" : "Edit Visit",
+        exact: true,
+      })
+      .locator("[name=visitType]");
+    await expect(type).toHaveValue("3a572d2d-8ccd-449f-ad28-71861d19b5a3");
+    await expect(type.locator("option:checked")).toHaveText(
+      ar ? "متابعة موقوفة" : "Retired follow-up",
+    );
+    await expect(type.locator('option:not([value=""])')).toHaveText(
+      ar ? ["كشف", "متابعة موقوفة"] : ["Examination", "Retired follow-up"],
+    );
+  });

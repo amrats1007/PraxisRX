@@ -19,7 +19,7 @@ func TestClinicContactValidationSupportsMultiplePhonesAndLegacySettings(t *testi
 	}{
 		{"legacy", "old clinic extension", "", nil, true},
 		{"missing phone", "", "", nil, false},
-		{"typed phones without legacy value", "", "https://www.google.com/maps?q=Cairo", []any{map[string]any{"number": "+20 (10) 0000-0000", "kind": "mobile"}, map[string]any{"number": "02 12345678", "kind": "landline"}, map[string]any{"number": "01000000001", "kind": "whatsapp"}, map[string]any{"number": "12345", "kind": "other", "label": "Reception"}}, true},
+		{"typed phones without legacy value", "", "https://www.google.com/maps?q=Cairo", []any{map[string]any{"number": "+20 (10) 0000-0000", "kind": "mobile"}, map[string]any{"number": "02 12345678", "kind": "landline"}, map[string]any{"number": "01000000001", "kind": "whatsapp"}, map[string]any{"number": "+201000000002", "kind": "telegram"}, map[string]any{"number": "12345", "kind": "other", "label": "Reception"}}, true},
 		{"Google Maps short link", "01000000000", "https://maps.app.goo.gl/AbCd123", nil, true},
 		{"legacy Maps short link", "01000000000", "https://goo.gl/maps/AbCd123", nil, true},
 		{"relative maps link", "01000000000", "/maps/Cairo", nil, false},

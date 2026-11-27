@@ -57,6 +57,7 @@ export function PortalEntry({
   const arabic = lang === "ar";
   const guardian = portal === "guardian";
   const Arrow = arabic ? ArrowLeft : ArrowRight;
+  const BackArrow = arabic ? ArrowRight : ArrowLeft;
   const name = field(clinic, arabic ? "nameAr" : "nameEn") || t("systemName");
   const features = guardian
     ? [
@@ -103,6 +104,10 @@ export function PortalEntry({
 
   return (
     <div className={`portal-entry portal-entry-${portal}`}>
+      <a className="portal-entry-home" href="/">
+        <BackArrow size={16} aria-hidden="true" />
+        {arabic ? "العودة إلى الصفحة الرئيسية" : "Back to Homepage"}
+      </a>
       <div className="auth-page portal-entry-grid">
         <section
           className="auth-story portal-entry-story"

@@ -207,7 +207,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		if actor.ID != "installation" {
 			add("clinic")
 		}
-	case "policy.version":
+	case "policy.version", "policy.footer":
 		add("policies")
 	case "user.create":
 		account(text("portal"), text("workspaceRole"))

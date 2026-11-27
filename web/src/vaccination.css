@@ -346,7 +346,7 @@
 }
 .vaccination-registration-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
   gap: 10px;
   margin: 10px 0 0;
   padding-block-start: 10px;
@@ -360,6 +360,11 @@
   border: 0;
   overflow-wrap: anywhere;
 }
+.vaccination-registration-label {
+  display: block;
+  margin-block-end: 3px;
+}
+.vaccination-registration-label,
 .vaccination-registration-facts dt,
 .vaccination-registration-notes > strong {
   color: var(--muted);

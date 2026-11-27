@@ -2,6 +2,25 @@
   max-width: var(--public-content-width);
   margin: 8px auto 24px;
 }
+.portal-entry-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 4px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--teal);
+  text-decoration: none;
+}
+.portal-entry-home:hover {
+  text-decoration: underline;
+}
+.portal-entry-home:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
 .portal-entry .portal-entry-grid {
   max-width: none;
   min-height: 0;

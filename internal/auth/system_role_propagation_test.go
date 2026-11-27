@@ -128,7 +128,7 @@ func TestSystemRoleRejectedAdministratorChangePreservesEverySession(t *testing.T
 	}
 }
 
-func TestEditedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) {
+func TestFixedGuardianRoleRejectsChangesAndKeepsEverySession(t *testing.T) {
 	f := fixture(t)
 	owner := f.actor("owner", "staff", []string{"*"})
 	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
@@ -143,36 +143,40 @@ func TestEditedGuardianRoleAppliesToEveryExistingAndFutureSession(t *testing.T) 
 		createPropagationMember(t, f, owner, "guardian", "first-guardian"),
 		createPropagationMember(t, f, owner, "guardian", "second-guardian"),
 	}
-	// Older inert grant rows retain the current defaults until the first edit.
+	// Older grant rows saved while the role was editable no longer apply.
 	if _, err := f.db.Exec("UPDATE system_role_grants SET level=0 WHERE role_id='guardian'"); err != nil {
 		t.Fatal(err)
 	}
 	original := readPropagationRole(t, f, "guardian")
 	for _, app := range core.GuardianApplicationCatalog() {
 		if original.Levels[app.ID] != 1 {
-			t.Fatalf("historical grant reduced canonical guardian %s: %+v", app.ID, original)
+			t.Fatalf("historical grant reduced fixed guardian %s: %+v", app.ID, original)
 		}
 	}
 	levels := clonePropagationLevels(original.Levels)
 	levels["guardian-payments"] = 0
-	saved := savePropagationRole(t, f, owner, "guardian", original.Version, levels, "reduce-guardian")
+	out := f.request(owner, "PUT", "/api/v1/staff/system-roles/guardian", "reduce-guardian", core.JSON(map[string]any{"version": original.Version, "levels": levels}))
+	wantStatus(t, out, 403)
+	if !strings.Contains(out.Body.String(), "protected_system_role") {
+		t.Fatalf("guardian change failed for another reason: %s", out.Body.String())
+	}
 	members = append(members, createPropagationMember(t, f, owner, "guardian", "future-guardian"))
 	for _, member := range members {
-		assertPropagationMember(t, f, member, saved.Levels, 403)
 		for _, session := range member.sessions {
 			me := f.request(session, "GET", "/api/v1/guardian/auth/me", "", "")
 			wantStatus(t, me, 200)
-			if permissions := data(t, me)["actor"].(map[string]any)["permissions"].([]any); len(permissions) != 0 {
+			actor := data(t, me)["actor"].(map[string]any)
+			if permissions := actor["permissions"].([]any); len(permissions) != 0 {
 				t.Fatalf("guardian inherited staff permissions: %v", permissions)
+			}
+			if actor["applicationLevels"].(map[string]any)["guardian-payments"] != float64(1) {
+				t.Fatalf("guardian %s lost a fixed feature: %v", member.id, actor["applicationLevels"])
 			}
 			wantStatus(t, f.request(session, "GET", "/api/v1/staff/system-roles", "", ""), 401)
 		}
 	}
-	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if got := readPropagationRole(t, f, "guardian"); !reflect.DeepEqual(got, saved) {
-		t.Fatalf("restart changed edited guardian authority: before=%+v after=%+v", saved, got)
+	if got := readPropagationRole(t, f, "guardian"); !reflect.DeepEqual(got, original) {
+		t.Fatalf("rejected change altered the guardian role: before=%+v after=%+v", original, got)
 	}
 }
 

@@ -60,12 +60,13 @@ for (const lang of ["ar", "en"] as const) {
         },
       });
     });
+    await page.goto("/guardian/children");
     await page
       .getByRole("button", {
         name:
           lang === "ar"
-            ? "السجل الطبي للمريض Synthetic Child"
-            : "Medical records for Synthetic Child",
+            ? "السجلات الطبية للمريض Synthetic Child"
+            : "Medical Records for Synthetic Child",
         exact: true,
       })
       .click();
@@ -320,69 +321,56 @@ test("guardian home shows verified children, no addition requests and actual Cai
     path: `../.local/portal-workspaces/guardian-home-en-${testInfo.project.name}.png`,
     fullPage: true,
   });
-  await home
-    .getByRole("button", {
-      name: "Medical records for Synthetic Child",
-      exact: true,
-    })
-    .click();
-  await expect(page).toHaveURL(/\/guardian\/records$/);
-  await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
-    "synthetic-child",
-  );
+  // Home patient cards are summaries only; actions live on the Patients page.
+  await expect(
+    home.locator(".guardian-child-card").getByRole("button"),
+  ).toHaveCount(0);
 });
 
 test("Back and Forward restore the child selected for each guardian records entry", async ({
   page,
 }) => {
-  await portal(page, { twoChildren: true });
-  const home = page.locator(".guardian-home");
-  const patient = page.getByLabel("Patient", { exact: true });
-  await home
+  await portal(page, { twoChildren: true, path: "/guardian/children" });
+  const cards = page.locator(".guardian-children");
+  const patient = page.locator(".guardian-patient-summary");
+  await cards
     .getByRole("button", {
-      name: "Medical records for Synthetic Child",
+      name: "Medical Records for Synthetic Child",
       exact: true,
     })
     .click();
-  await expect(patient).toHaveValue("synthetic-child");
+  await expect(patient).toContainText("Synthetic Child");
   await page
     .locator(".sidebar nav")
-    .getByRole("button", { name: "Home", exact: true })
+    .getByRole("button", { name: "Patients", exact: true })
     .click();
-  await home
+  await cards
     .getByRole("button", {
-      name: "Medical records for Second Child",
+      name: "Medical Records for Second Child",
       exact: true,
     })
     .click();
-  await expect(patient).toHaveValue("second-child");
+  await expect(patient).toContainText("Second Child");
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/guardian\/home$/);
-  await expect(home).toBeVisible();
+  await expect(page).toHaveURL(/\/guardian\/children$/);
+  await expect(cards).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/guardian\/records$/);
-  await expect(patient).toHaveValue("synthetic-child");
+  await expect(patient).toContainText("Synthetic Child");
 
   await page.goForward();
-  await expect(page).toHaveURL(/\/guardian\/home$/);
+  await expect(page).toHaveURL(/\/guardian\/children$/);
   await page.goForward();
   await expect(page).toHaveURL(/\/guardian\/records$/);
-  await expect(patient).toHaveValue("second-child");
+  await expect(patient).toContainText("Second Child");
 });
 
-test("child payments action carries the selected child into accounts", async ({
-  page,
-}) => {
-  await portal(page);
+test("accounts page can be scoped to the selected child", async ({ page }) => {
+  await portal(page, { path: "/guardian/finance" });
   await page
-    .locator(".guardian-home")
-    .getByRole("button", {
-      name: "Patient account for Synthetic Child",
-      exact: true,
-    })
-    .click();
-  await expect(page).toHaveURL(/\/guardian\/finance$/);
+    .getByLabel("Patient", { exact: true })
+    .selectOption("synthetic-child");
   await expect(page.getByLabel("Patient", { exact: true })).toHaveValue(
     "synthetic-child",
   );
@@ -450,8 +438,7 @@ test("Arabic guardian home keeps child actions accessible within a narrow viewpo
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const home = page.locator(".guardian-home");
   await expect(
-    home.getByRole("button", {
-      name: "السجل الطبي للمريض Synthetic Child",
+    home.locator(".guardian-child-card").getByText("Synthetic Child", {
       exact: true,
     }),
   ).toBeVisible();

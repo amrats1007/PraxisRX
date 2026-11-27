@@ -634,8 +634,11 @@ test("follow-up actions use the linked booking and hide after attendance", async
   await dialog
     .getByLabel("Cancellation Reason")
     .fill("Patient requested cancellation");
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Confirm Cancellation", exact: true })
+    .click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("Visit cancelled");
   await expect(pastRow).toHaveCount(0);
 });
 
@@ -1024,4 +1027,142 @@ test("a guardian's day request is booked at a time staff choose on that day", as
   expect(new Date(approvals[0].startAt).toISOString()).toBe(
     "2026-10-26T08:30:00.000Z",
   );
+});
+
+test("booked follow-ups show the booking's own visit type beside the request", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page, "en");
+  const changed = {
+    ...f.followup,
+    id: "f-changed",
+    patientName: "Changed Type",
+    bookingStatus: "booked",
+    appointmentId: "a-changed",
+    appointmentStatus: "scheduled",
+    appointmentActionable: true,
+    bookingDay: "2026-10-25",
+    appointmentVisitType: "exam-urgent",
+    appointmentVisitTypeNameAr: "كشف مستعجل",
+    appointmentVisitTypeNameEn: "Urgent Exam",
+  };
+  const same = {
+    ...changed,
+    id: "f-same",
+    patientName: "Same Type",
+    appointmentId: "a-same",
+    appointmentVisitType: "exam",
+    appointmentVisitTypeNameAr: "متابعة",
+    appointmentVisitTypeNameEn: "Review",
+  };
+  f.setRows([changed, same]);
+  await page
+    .getByRole("button", { name: "Follow-Up Booking Requests", exact: true })
+    .click();
+  await page
+    .getByLabel("Booking Status", { exact: true })
+    .selectOption("booked");
+  const cards = page.locator(".reception-followup-request");
+  const changedType = cards
+    .filter({ hasText: "Changed Type" })
+    .locator(".reception-request-visit-type dd");
+  await expect(changedType.locator("span")).toHaveText("Urgent Exam");
+  await expect(changedType.locator("small")).toHaveText("Requested: Review");
+  const sameType = cards
+    .filter({ hasText: "Same Type" })
+    .locator(".reception-request-visit-type dd");
+  await expect(sameType).toHaveText("Review");
+  await expect(sameType.locator("small")).toHaveCount(0);
+});
+
+for (const lang of ["ar", "en"])
+  test(`${lang} completing a follow-up whose requested type is no longer offered shows it as unavailable`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar",
+      f = await requestsFixture(page, lang);
+    f.setRows([
+      {
+        ...f.followup,
+        visitType: "retired",
+        visitTypeNameAr: "كشف",
+        visitTypeNameEn: "Consult",
+      },
+    ]);
+    await page
+      .getByRole("button", {
+        name: ar ? "طلبات حجز المتابعة" : "Follow-Up Booking Requests",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: ar ? "استكمال الحجز" : "Complete Booking",
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const type = dialog.getByLabel(ar ? "نوع الزيارة" : "Visit Type", {
+      exact: true,
+    });
+    await expect(type).toHaveValue("retired");
+    const shown = type.locator("option:checked");
+    await expect(shown).toHaveText(
+      ar ? "كشف (غير متاح)" : "Consult (Unavailable)",
+    );
+    await expect(shown).toHaveAttribute("disabled", "");
+    await type.selectOption("exam");
+    await expect(type).toHaveValue("exam");
+    await expect(type.locator('option[value="retired"]')).toHaveCount(0);
+    await dialog
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      f.writes.find((w) => w.path === "/staff/appointments")?.body,
+    ).toMatchObject({ visitType: "exam", followupRecordId: "f1" });
+  });
+
+test("follow-up edit and cancel explain when the clinic switched them off", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page, "en");
+  await page.route("**/api/v1/staff/reception/registration-policy", (route) =>
+    route.fulfill({
+      json: { data: { disableCancellation: true, disableRescheduling: true } },
+    }),
+  );
+  f.setRows([
+    {
+      ...f.followup,
+      bookingStatus: "booked",
+      appointmentId: "a-blocked",
+      appointmentStatus: "scheduled",
+      appointmentActionable: true,
+      bookingDay: "2026-10-25",
+    },
+  ]);
+  await page
+    .getByRole("button", { name: "Follow-Up Booking Requests", exact: true })
+    .click();
+  await page
+    .getByLabel("Booking Status", { exact: true })
+    .selectOption("booked");
+  const card = page.locator(".reception-followup-request");
+  const edit = card.getByRole("button", { name: "Edit Visit", exact: true });
+  const cancel = card.getByRole("button", {
+    name: "Cancel Visit",
+    exact: true,
+  });
+  await expect(edit).toBeDisabled();
+  await expect(edit).toHaveAttribute(
+    "data-tooltip",
+    "Booking edits are turned off in Registration & Booking Rules.",
+  );
+  await expect(cancel).toBeDisabled();
+  await expect(cancel).toHaveAttribute(
+    "data-tooltip",
+    "Cancellation is turned off in Registration & Booking Rules.",
+  );
+  expect(f.writes).toHaveLength(0);
 });

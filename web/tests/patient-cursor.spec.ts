@@ -74,7 +74,7 @@ for (const lang of ["ar", "en"] as const) {
     const search = page.getByPlaceholder(
       lang === "ar"
         ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-        : "Patient Name, file number, phone or address",
+        : "Patient name, file number, phone or address",
     );
     await search.fill("unique");
     await expect(

@@ -417,6 +417,9 @@ export function VaccinationScheduleEncounter({
           >
             <div className="vaccination-registration-heading">
               <div>
+                <span className="vaccination-registration-label">
+                  {ar ? "التطعيم" : "Vaccine"}
+                </span>
                 <h3>{selected[ar ? "nameAr" : "nameEn"]}</h3>
               </div>
             </div>
@@ -437,6 +440,12 @@ export function VaccinationScheduleEncounter({
                       ? `${selected.doseAmount}${selected.doseUnit ? ` ${vaccinationDoseUnitLabel(selected.doseUnit, ar)}` : ""}`
                       : "—"}
                   </bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{ar ? "مكان الجرعة" : "Dose Site"}</dt>
+                <dd>
+                  <bdi dir="auto">{selected.site || "—"}</bdi>
                 </dd>
               </div>
             </dl>

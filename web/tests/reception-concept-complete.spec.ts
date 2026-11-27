@@ -848,11 +848,14 @@ test("booking cancellation documents reason and preserves appointment version", 
   const dialog = page.locator("#reception-cancel-booking-dialog");
   await expect(dialog).toContainText("ليلى عمر");
   const save = dialog.getByRole("button", {
-    name: "حفظ",
+    name: "تأكيد الإلغاء",
     exact: true,
   });
   await expect(save).toBeDisabled();
   await expect(save.locator("svg.lucide-calendar-x2")).toHaveCount(1);
+  await expect(
+    dialog.getByRole("button", { name: "رجوع", exact: true }),
+  ).toBeVisible();
   await dialog
     .getByLabel("سبب إلغاء الزيارة", { exact: true })
     .fill("طلب ولي الأمر تغيير يوم الزيارة");

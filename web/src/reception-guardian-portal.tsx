@@ -201,6 +201,8 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       <State
         resource={{
           error: guardians.error,
+
+          errorCode: guardians.errorCode,
           loading: guardians.loading,
           reload: guardians.reload,
         }}
@@ -689,6 +691,7 @@ function LinkedPatientCard({ link, ar }: { link: Row; ar: boolean }) {
           name: link.patientName,
           patientNumber: link.patientNumber,
           dob: link.patientDob,
+          dobEstimated: link.patientDobEstimated,
           gender: link.patientGender,
           phone: link.patientPhone,
           address: link.patientAddress,

@@ -29,7 +29,7 @@ export function HomeVisitRowCells({
   const orderBadge = (
     <span className="reception-home-queue-order">{order}</span>
   );
-  const patient = <PatientName>{name}</PatientName>;
+  const patient = <PatientName icon={false}>{name}</PatientName>;
   const bookedAt =
     detail.kind === "booking-time" &&
     typeof detail.createdAt === "string" &&

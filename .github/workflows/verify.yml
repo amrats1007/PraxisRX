@@ -31,13 +31,15 @@ jobs:
       PRAXISRX_E2E_BUILD_DIR: ${{ github.workspace }}/.local/ci-web
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      # Actions are pinned to full commit SHAs because tags can be moved.
+      # Keep the version comment in step with the SHA when upgrading.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         id: go_setup
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         id: node_setup
         with:
           node-version: "24"
@@ -174,7 +176,7 @@ jobs:
           if (Test-Path -LiteralPath .local/ci-artifacts/clinic-server.exe) { $taskArguments += @('--artifact','.local/ci-artifacts/clinic-server.exe') }
           node @taskArguments
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: windows-verification-${{ github.sha }}

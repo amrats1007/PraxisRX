@@ -248,6 +248,62 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`reception ${lang} home lists name disabled visit types instead of their IDs`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const disabledType = {
+      visitType: "3a572d2d-8ccd-449f-ad28-71861d19b5a3",
+      visitTypeNameAr: "متابعة موقوفة",
+      visitTypeNameEn: "Retired follow-up",
+    };
+    const fixture = await receptionFixture(page, {
+      permissions: ["*"],
+      lang,
+      path: "/staff",
+      prepareDay: (day) => ({
+        ...day,
+        rows: day.rows.map((row: any) => ({ ...row, ...disabledType })),
+      }),
+      appointmentRows: [
+        {
+          id: "a2",
+          patientId: "p2",
+          patientName: "Little Adam",
+          startAt: "2026-10-13T09:00:00Z",
+          status: "scheduled",
+          bookingOrder: 1,
+          version: 1,
+          ...disabledType,
+        },
+        {
+          id: "a3",
+          patientId: "p3",
+          patientName: "Little Salma",
+          startAt: "2026-10-13T09:30:00Z",
+          status: "scheduled",
+          bookingOrder: 2,
+          version: 1,
+          visitType: "deleted-type",
+        },
+      ],
+    });
+    const name = ar ? "متابعة موقوفة" : "Retired follow-up";
+    const visitCells = (panel: string) =>
+      page.locator(`${panel} tbody .reception-home-visit-column`);
+    await expect(visitCells(".reception-home-waiting")).toHaveText([name]);
+    await expect(visitCells(".reception-home-bookings")).toHaveText([
+      name,
+      ar ? "نوع زيارة غير متاح" : "Visit Type Unavailable",
+    ]);
+    await expect(page.locator(".reception-home")).not.toContainText(
+      disabledType.visitType,
+    );
+    expect(fixture.mutations).toHaveLength(0);
+  });
+}
+
 for (const permission of [
   "appointments.manage",
   "patients.read",

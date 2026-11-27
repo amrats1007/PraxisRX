@@ -53,7 +53,7 @@ test("linked patient cards page on their own and no addition requests are offere
 });
 
 for (const lang of ["en", "ar"] as const) {
-  test(`${lang} linked children list only clinic links and contact edits are explicit`, async ({
+  test(`${lang} linked children cards offer only records and booking`, async ({
     page,
   }) => {
     await bookingRequestFixture(page, {
@@ -77,6 +77,17 @@ for (const lang of ["en", "ar"] as const) {
                 relationship: "parent",
                 phone: "01011111111",
                 address: "Original address",
+                gender: "female",
+                patientNumber: "1042",
+                nationalId: "32307151201015",
+                contacts: [
+                  {
+                    name: "Aunt Mona",
+                    relationship: "خالة",
+                    address: "Contact street",
+                    phone: "01033333333",
+                  },
+                ],
                 verified: true,
                 version: 7,
               },
@@ -102,30 +113,48 @@ for (const lang of ["en", "ar"] as const) {
     await expect(
       page.getByLabel(lang === "ar" ? "الهاتف" : "Phone", { exact: true }),
     ).toHaveCount(0);
-    await page
-      .getByRole("button", {
-        name:
-          lang === "ar"
-            ? "تعديل بيانات التواصل للمريض Linked Child"
-            : "Edit Contact Information for Linked Child",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByLabel(lang === "ar" ? "الهاتف" : "Phone", { exact: true })
-      .fill("01022222222");
-    await page
-      .getByRole("button", {
-        name: lang === "ar" ? "حفظ" : "Save",
-        exact: true,
-      })
-      .click();
-    await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0]).toEqual({
-      version: 7,
-      phone: "01022222222",
-      address: "Original address",
-    });
+    const card = page.locator(".guardian-child-card");
+    for (const removed of lang === "ar"
+      ? [
+          "ارتباط موثّق بالعيادة",
+          "المستندات",
+          "الحسابات",
+          "تعديل بيانات التواصل",
+        ]
+      : [
+          "Verified Clinic Link",
+          "Documents",
+          "Finance",
+          "Edit Contact Information",
+        ])
+      await expect(card.getByText(removed)).toHaveCount(0);
+    expect(writes).toHaveLength(0);
+    for (const field of [
+      "fileNumber",
+      "nationalId",
+      "gender",
+      "age",
+      "phone",
+      "address",
+    ])
+      await expect(card.locator(`[data-field="${field}"] dd`)).not.toHaveText(
+        "—",
+      );
+    await expect(card.locator('[data-field="nationalId"] dd')).toHaveText(
+      "32307151201015",
+    );
+    await expect(card.locator('[data-field="phone"] dd')).toHaveText(
+      "01011111111",
+    );
+    await expect(card.locator('[data-field="address"] dd')).toHaveText(
+      "Original address",
+    );
+    await expect(card.locator('[data-field="contacts"] li')).toContainText(
+      "Aunt Mona",
+    );
+    await expect(card.locator('[data-field="contacts"] li')).toContainText(
+      "01033333333",
+    );
     await expect(
       page.getByRole("textbox", {
         name: lang === "ar" ? "الاسم" : "Name",

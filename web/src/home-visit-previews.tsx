@@ -20,6 +20,27 @@ import { HomeVisitRowCells } from "./home-visit-row-cells";
 
 type Workspace = "reception" | "doctor";
 
+// The server sends each record's stored names, including types disabled after
+// booking; the clinic's list only holds enabled ones. Never show a raw type ID.
+export function homeVisitTypeName(
+  record: Row,
+  visitType: (id: string) => string,
+  ar: boolean,
+) {
+  const label = visitType(record.visitType || "");
+  return (
+    record[ar ? "visitTypeNameAr" : "visitTypeNameEn"] ||
+    record[ar ? "visitTypeNameEn" : "visitTypeNameAr"] ||
+    (label && label !== record.visitType
+      ? label
+      : record.visitType
+        ? ar
+          ? "نوع زيارة غير متاح"
+          : "Visit Type Unavailable"
+        : "—")
+  );
+}
+
 export function HomeRoomPreview({
   rooms,
   count,
@@ -35,20 +56,6 @@ export function HomeRoomPreview({
   const ar = lang === "ar";
   const numbers = new Intl.NumberFormat(displayLocale(lang));
   const titleId = `${workspace}-home-room-title`;
-  const typeName = (visit: Row) => {
-    const label = visitType(visit.visitType || "");
-    return (
-      visit[ar ? "visitTypeNameAr" : "visitTypeNameEn"] ||
-      visit[ar ? "visitTypeNameEn" : "visitTypeNameAr"] ||
-      (label && label !== visit.visitType
-        ? label
-        : visit.visitType
-          ? ar
-            ? "نوع زيارة غير متاح"
-            : "Visit Type Unavailable"
-          : "—")
-    );
-  };
   return (
     <section
       className={`reception-home-panel reception-home-room${workspace === "doctor" ? " doctor-home-room" : ""}`}
@@ -82,7 +89,9 @@ export function HomeRoomPreview({
                   Icon={Stethoscope}
                   title={ar ? "نوع الزيارة" : "Visit Type"}
                 >
-                  <bdi dir="auto">{typeName(visit)}</bdi>
+                  <bdi dir="auto">
+                    {homeVisitTypeName(visit, visitType, ar)}
+                  </bdi>
                 </ReceptionPill>
               </div>
             </div>
@@ -211,7 +220,7 @@ export function HomeWaitingPreview({
                         : "") +
                       receptionAge(row.patientDob || row.dob, day, lang, phone)
                     }
-                    visitType={visitType(row.visitType)}
+                    visitType={homeVisitTypeName(row, visitType, ar)}
                     detail={{
                       kind: "duration",
                       value: waitingDuration(row.arrivedAt),

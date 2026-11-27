@@ -16708,6 +16708,44 @@
         }
       }
     },
+    "/api/v1/staff/reception/registration-policy": {
+      "get": {
+        "operationId": "GET_staff_reception_registration_policy",
+        "tags": [
+          "staff"
+        ],
+        "summary": "Clinic registration policy for reception screens",
+        "description": "Read-only copy of the clinic's registration and booking policy so reception screens can disable actions the clinic switched off (for example cancellation or rescheduling) and say why. Commands still enforce the policy; this read grants nothing.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "x-permission": "appointments.manage|appointments.review|queue.manage|visits.manage|visits.intake|patients.read",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid stored configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/reception/preferences": {
       "get": {
         "operationId": "GET_staff_reception_preferences",

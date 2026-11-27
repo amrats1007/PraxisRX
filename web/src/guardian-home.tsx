@@ -7,11 +7,8 @@ import {
   CalendarDays,
   CircleCheck,
   Clock3,
-  FileHeart,
-  FileText,
   ShieldCheck,
   Users,
-  Wallet,
 } from "lucide-react";
 import { children, field, list, type Row } from "./api";
 import { ClinicContactDetails } from "./clinic-presentation";
@@ -33,9 +30,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
   const arabic = lang === "ar";
   const canManageChildren = guardianFeatureAccess(actor, "guardian-children");
   const canBook = guardianFeatureAccess(actor, "guardian-appointments");
-  const canReadRecords = guardianFeatureAccess(actor, "guardian-records");
-  const canReadDocuments = guardianFeatureAccess(actor, "guardian-documents");
-  const canUsePayments = guardianFeatureAccess(actor, "guardian-payments");
   const childResource = useResource<Row>(
     canManageChildren ? "/guardian/children?limit=25" : null,
   );
@@ -144,12 +138,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                           <div>
                             <h3>{child.name}</h3>
                             <PatientNationalIdBadge patient={child} />
-                            <span className="guardian-linked-label">
-                              <CircleCheck size={13} aria-hidden="true" />
-                              {arabic
-                                ? "مرتبط بحسابك"
-                                : "Linked to Your Account"}
-                            </span>
                           </div>
                         </div>
                         <p className="guardian-child-dob">
@@ -159,60 +147,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                             {birthDate(child.dob)}
                           </span>
                         </p>
-                        <div className="guardian-child-actions">
-                          {canReadRecords && (
-                            <button
-                              aria-label={
-                                arabic
-                                  ? `السجل الطبي للمريض ${child.name}`
-                                  : `Medical Records for ${child.name}`
-                              }
-                              onClick={() => go("records", child)}
-                            >
-                              <FileHeart size={17} aria-hidden="true" />
-                              {arabic ? "السجل الطبي" : "Medical Records"}
-                            </button>
-                          )}
-                          {canUsePayments && (
-                            <button
-                              aria-label={
-                                arabic
-                                  ? `الحسابات للمريض ${child.name}`
-                                  : `Patient Account for ${child.name}`
-                              }
-                              onClick={() => go("finance", child)}
-                            >
-                              <Wallet size={17} aria-hidden="true" />
-                              {arabic ? "الحسابات" : "Patient Account"}
-                            </button>
-                          )}
-                          {canReadDocuments && (
-                            <button
-                              aria-label={
-                                arabic
-                                  ? `المستندات للمريض ${child.name}`
-                                  : `Documents for ${child.name}`
-                              }
-                              onClick={() => go("documents", child)}
-                            >
-                              <FileText size={17} aria-hidden="true" />
-                              {arabic ? "المستندات" : "Documents"}
-                            </button>
-                          )}
-                          {canBook && (
-                            <button
-                              aria-label={
-                                arabic
-                                  ? `حجز موعد للمريض ${child.name}`
-                                  : `Book an Appointment for ${child.name}`
-                              }
-                              onClick={() => go("appointments", child)}
-                            >
-                              <CalendarDays size={17} aria-hidden="true" />
-                              {arabic ? "حجز موعد" : "Book"}
-                            </button>
-                          )}
-                        </div>
                       </article>
                     ))}
                   </div>
@@ -354,56 +288,6 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
             </button>
           </State>
         </Card>
-      )}
-      {(canReadRecords || canReadDocuments || canUsePayments) && (
-        <section
-          className="guardian-shortcuts"
-          aria-label={arabic ? "خدمات حسابك" : "Your Account Services"}
-        >
-          {[
-            {
-              page: "records",
-              icon: FileHeart,
-              title: arabic ? "السجلات الطبية" : "Medical Records",
-              body: arabic
-                ? "السجلات المحفوظة ونتائج الفحوصات."
-                : "Saved records and test results.",
-            },
-            {
-              page: "documents",
-              icon: FileText,
-              title: arabic ? "المستندات والتصدير" : "Documents and Export",
-              body: arabic
-                ? "تنزيل المستندات الصادرة وتصدير السجل الزمني."
-                : "Download issued documents and export the clinical timeline.",
-            },
-            {
-              page: "finance",
-              icon: Wallet,
-              title: arabic ? "حسابات المرضى" : "Patient Accounts",
-              body: arabic
-                ? "الرسوم والمدفوعات المؤكدة."
-                : "Charges and confirmed payments.",
-            },
-          ]
-            .filter((item) => guardianPageAccess(actor, item.page))
-            .map((item) => (
-              <button
-                className="guardian-shortcut"
-                key={item.page}
-                onClick={() => go(item.page)}
-              >
-                <span className="guardian-shortcut-icon">
-                  <item.icon size={24} aria-hidden="true" />
-                </span>
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.body}</small>
-                </span>
-                <Arrow size={18} aria-hidden="true" />
-              </button>
-            ))}
-        </section>
       )}
       <section className="guardian-help" aria-labelledby="guardian-help-title">
         <div>

@@ -246,7 +246,7 @@ export function ClinicalPatientSummary({
               observations.length
                 ? observations
                     .map(([key, value]) => measurement(key, value).title)
-                    .join(" | ")
+                    .join(" · ")
                 : !intakeRead
                   ? ar
                     ? "القياسات غير متاحة لهذا الحساب"

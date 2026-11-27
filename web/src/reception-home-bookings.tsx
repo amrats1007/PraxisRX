@@ -9,6 +9,7 @@ import { useListPage } from "./list-page";
 import { NumericDateInput } from "./numeric-date-input";
 import { useDeviceClass } from "./device-class";
 import { HomeVisitRowCells } from "./home-visit-row-cells";
+import { homeVisitTypeName } from "./home-visit-previews";
 
 export function HomeBookingPreview({
   day,
@@ -74,6 +75,7 @@ export function HomeBookingPreview({
       <State
         resource={{
           error: bookings.error || counts.error,
+          errorCode: bookings.error ? bookings.errorCode : counts.errorCode,
           loading: bookings.loading || counts.loading,
           reload: () => {
             bookings.reload();
@@ -129,7 +131,7 @@ export function HomeBookingPreview({
                           (row.dobEstimated ? "≈ " : "") +
                           receptionAge(row.dob, day, lang, phone)
                         }
-                        visitType={visitType(row.visitType)}
+                        visitType={homeVisitTypeName(row, visitType, ar)}
                         detail={{
                           kind: "booking-time",
                           createdAt: row.createdAt,

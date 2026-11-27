@@ -33,6 +33,307 @@
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
+/* ---------- Guardian menu ----------
+   A navy column that continues the header: the space title shares the
+   header's row and accent line, and the current page carries a marker bar
+   and a filled icon. */
+.app-shell[data-workspace="guardian"] > aside.sidebar {
+  --family-menu-gutter: 14px;
+  color: var(--header-text);
+  background:
+    radial-gradient(
+      140% 55% at 50% 112%,
+      color-mix(in srgb, var(--header-accent) 18%, transparent),
+      transparent 70%
+    ),
+    var(--header-bg);
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--header-border) 60%, transparent);
+  padding: 0 var(--family-menu-gutter) 20px;
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar > .sidebar-heading {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--system-header-height, 54px);
+  margin-inline: calc(-1 * var(--family-menu-gutter));
+  padding: 4px var(--family-menu-gutter);
+  border-block-end: 2px solid var(--header-accent);
+}
+/* Today's date: a small calendar page beside the weekday and full date,
+   compact enough to keep the band within the header's single-row height. */
+.family-menu-today {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.family-menu-calendar {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 40px;
+  overflow: hidden;
+  color: var(--header-bg);
+  background: var(--header-text);
+  border-radius: 10px;
+  box-shadow: 0 3px 10px #0003;
+  text-align: center;
+}
+.family-menu-calendar > span {
+  padding-block: 2px 1px;
+  background: var(--header-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.family-menu-calendar > strong {
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+.family-menu-today-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.family-menu-today-text > strong {
+  color: var(--header-text);
+  font-size: var(--font-size-section);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.family-menu-today-text > small {
+  color: var(--header-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar .mobile-close {
+  color: var(--header-text);
+  background: var(--header-surface);
+  border-color: var(--header-border);
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar .mobile-close:hover {
+  background: var(--header-bg);
+  border-color: var(--header-accent);
+}
+/* The nav spans the full column so the marker bar at the window edge is not
+   clipped by its scroll box. */
+.app-shell[data-workspace="guardian"] > aside.sidebar nav {
+  gap: 6px;
+  margin-inline: calc(-1 * var(--family-menu-gutter));
+  padding: 18px var(--family-menu-gutter) 12px;
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar nav button {
+  position: relative;
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 6px;
+  padding-inline: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--header-muted);
+  background: transparent;
+  font-weight: 600;
+  text-align: start;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar .sidebar-nav-icon {
+  width: 38px;
+  height: 38px;
+  color: var(--header-accent);
+  background: color-mix(in srgb, var(--header-text) 7%, transparent);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--header-text) 9%, transparent);
+  transition: inherit;
+}
+.app-shell[data-workspace="guardian"]
+  > aside.sidebar
+  nav
+  button:hover:not(.active) {
+  color: var(--header-text);
+  background: color-mix(in srgb, var(--header-text) 6%, transparent);
+}
+.app-shell[data-workspace="guardian"]
+  > aside.sidebar
+  nav
+  button:hover:not(.active)
+  .sidebar-nav-icon {
+  background: color-mix(in srgb, var(--header-text) 12%, transparent);
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar nav button.active {
+  color: var(--header-text);
+  background: color-mix(in srgb, var(--header-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--header-accent) 28%, transparent);
+  font-weight: 700;
+}
+.app-shell[data-workspace="guardian"]
+  > aside.sidebar
+  nav
+  button.active
+  .sidebar-nav-icon {
+  color: var(--header-bg);
+  background: var(--header-accent);
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, var(--header-accent) 30%, transparent);
+}
+.app-shell[data-workspace="guardian"]
+  > aside.sidebar
+  nav
+  button.active::before {
+  content: "";
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: calc(-1 * var(--family-menu-gutter));
+  width: 4px;
+  background: var(--header-accent);
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+.app-shell[data-workspace="guardian"]
+  > aside.sidebar
+  :is(button, a):focus-visible {
+  outline: 2px solid var(--header-accent);
+  outline-offset: 2px;
+}
+/* The whole column scrolls on short windows, so the clinic card never
+   squeezes the menu itself. */
+.app-shell[data-workspace="guardian"] > aside.sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--header-text) 22%, transparent)
+    transparent;
+}
+.app-shell[data-workspace="guardian"] > aside.sidebar > nav {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+/* ---------- Clinic card under the guardian menu ---------- */
+.family-menu-clinic {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 10px;
+  margin-block-start: 4px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid
+    color-mix(in srgb, var(--header-border) 45%, transparent);
+}
+.family-menu-caption {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 8px;
+  color: var(--header-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: var(--line-label);
+}
+.family-menu-caption > svg {
+  flex: 0 0 auto;
+  color: var(--header-accent);
+}
+.family-menu-hours {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--header-text) 6%, transparent);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--header-text) 9%, transparent);
+}
+/* A range wraps only at its dash, never between a time and its period. */
+.family-menu-hours bdi > span {
+  white-space: nowrap;
+}
+.family-menu-hours small {
+  color: var(--header-muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+}
+.family-menu-hours strong {
+  color: var(--header-text);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  line-height: var(--line-label);
+  overflow-wrap: anywhere;
+}
+/* Buttons share a row while their labels fit, and wrap rather than clip when
+   the clinic offers more ways to reach it than the menu is wide. */
+.family-menu-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.family-menu-contact a,
+.family-menu-map {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--header-text);
+  background: var(--header-surface);
+  border: 1px solid var(--header-border);
+  border-radius: 12px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: var(--line-label);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.family-menu-contact a > svg,
+.family-menu-map > svg {
+  flex: 0 0 auto;
+  color: var(--header-accent);
+}
+.family-menu-contact a {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+.family-menu-contact a:hover {
+  background: var(--header-bg);
+  border-color: var(--header-accent);
+}
+.family-menu-map {
+  justify-content: flex-start;
+  color: var(--header-muted);
+  background: transparent;
+  border-color: transparent;
+}
+.family-menu-map:hover {
+  color: var(--header-text);
+  background: color-mix(in srgb, var(--header-text) 6%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell[data-workspace="guardian"]
+    > aside.sidebar
+    :is(
+      nav button,
+      .sidebar-nav-icon,
+      .family-menu-contact a,
+      .family-menu-map
+    ) {
+    transition: none;
+  }
+}
 .guardian-patient-summary {
   display: flex;
   flex-wrap: wrap;

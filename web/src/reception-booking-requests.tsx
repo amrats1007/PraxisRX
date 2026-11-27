@@ -17,6 +17,10 @@ import {
   receptionCapabilities,
   type ReceptionBookingRequest,
 } from "./reception-model";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
 import "./reception-booking-requests.css";
 
 export function ReceptionBookingRequests({
@@ -47,6 +51,9 @@ export function ReceptionBookingRequests({
     "appointments.delete",
     "appointments",
   );
+  const policy = useRegistrationPolicy();
+  const editBlocked = registrationPolicyBlock(policy, "reschedule", ar);
+  const cancelBlocked = registrationPolicyBlock(policy, "cancel", ar);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
@@ -116,16 +123,28 @@ export function ReceptionBookingRequests({
           timeZone: "Africa/Cairo",
         }).format(new Date(value))
       : "—";
-  const visitType = (row: ReceptionBookingRequest) => {
+  const typeName = (id: string, nameAr?: string, nameEn?: string) => {
     const current = (clinic.visitTypes || []).find(
-      (type: Row) => type.id === row.visitType,
+      (type: Row) => type.id === id,
     );
     return (
-      (ar
-        ? row.visitTypeNameAr || current?.nameAr
-        : row.visitTypeNameEn || current?.nameEn) || row.visitType
+      (ar ? nameAr || current?.nameAr : nameEn || current?.nameEn) ||
+      (ar ? nameEn || current?.nameEn : nameAr || current?.nameAr) ||
+      (id ? (ar ? "نوع زيارة غير متاح" : "Visit Type Unavailable") : "—")
     );
   };
+  const requestedType = (row: ReceptionBookingRequest) =>
+    typeName(row.visitType, row.visitTypeNameAr, row.visitTypeNameEn);
+  // A booked request shows its booking's type, which reception may have
+  // changed while booking or editing; the original request stays beside it.
+  const bookedType = (row: ReceptionBookingRequest) =>
+    row.bookingStatus === "booked" && row.appointmentVisitType
+      ? typeName(
+          row.appointmentVisitType,
+          row.appointmentVisitTypeNameAr,
+          row.appointmentVisitTypeNameEn,
+        )
+      : "";
   return (
     <section
       className="reception-booking-requests"
@@ -172,6 +191,7 @@ export function ReceptionBookingRequests({
       <State
         resource={{
           error: requests.error,
+          errorCode: requests.errorCode,
           loading: requests.loading,
           reload: requests.reload,
         }}
@@ -223,7 +243,18 @@ export function ReceptionBookingRequests({
                 </div>
                 <div className="reception-request-visit-type">
                   <dt>{ar ? "نوع الزيارة" : "Visit Type"}</dt>
-                  <dd>{visitType(row)}</dd>
+                  {bookedType(row) &&
+                  row.appointmentVisitType !== row.visitType ? (
+                    <dd className="reception-request-type-change">
+                      <span>{bookedType(row)}</span>
+                      <small>
+                        {ar ? "المطلوب: " : "Requested: "}
+                        {requestedType(row)}
+                      </small>
+                    </dd>
+                  ) : (
+                    <dd>{bookedType(row) || requestedType(row)}</dd>
+                  )}
                 </div>
                 <div className="reception-request-date">
                   <dt>{ar ? "التاريخ المطلوب" : "Requested Date"}</dt>
@@ -294,9 +325,13 @@ export function ReceptionBookingRequests({
                         primary={false}
                         iconOnly
                         aria-label={editVisitLabel}
-                        data-tooltip={editVisitLabel}
+                        aria-description={editBlocked || undefined}
+                        data-tooltip={editBlocked || editVisitLabel}
                         disabled={
-                          !online || receptionAccessPending || searchPending
+                          !online ||
+                          receptionAccessPending ||
+                          searchPending ||
+                          !!editBlocked
                         }
                         onClick={() =>
                           setBookingAction({
@@ -312,10 +347,14 @@ export function ReceptionBookingRequests({
                         type="button"
                         iconOnly
                         aria-label={cancelVisitLabel}
-                        data-tooltip={cancelVisitLabel}
+                        aria-description={cancelBlocked || undefined}
+                        data-tooltip={cancelBlocked || cancelVisitLabel}
                         className="reception-icon-action-danger"
                         disabled={
-                          !online || receptionAccessPending || searchPending
+                          !online ||
+                          receptionAccessPending ||
+                          searchPending ||
+                          !!cancelBlocked
                         }
                         onClick={() =>
                           setBookingAction({

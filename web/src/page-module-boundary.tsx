@@ -1,4 +1,5 @@
 import { Component, Suspense, type ReactNode } from "react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { useApp } from "./ui";
 import { loadingDataText } from "./i18n";
 import { ResourceLoadingText } from "./resource-loading-boundary";
@@ -31,14 +32,21 @@ class ModuleErrorBoundary extends Component<
   render() {
     if (this.state.failed)
       return (
-        <div role="alert">
-          <p>
-            {this.props.ar
-              ? "تعذر تحميل الصفحة. تحقق من الاتصال ثم أعد تحميل التطبيق."
-              : "The page could not load. Check the connection and reload the application."}
-          </p>
+        <div className="state error page-module-error" role="alert">
+          <AlertCircle aria-hidden="true" />
+          <div className="state-error-copy">
+            <strong>
+              {this.props.ar ? "تعذر تحميل الصفحة" : "Page Could Not Load"}
+            </strong>
+            <span>
+              {this.props.ar
+                ? "تحقق من الاتصال ثم أعد تحميل التطبيق."
+                : "Check the connection and reload the application."}
+            </span>
+          </div>
           <button type="button" onClick={() => window.location.reload()}>
-            {this.props.ar ? "إعادة تحميل التطبيق" : "Reload application"}
+            <RefreshCw size={16} aria-hidden="true" />
+            {this.props.ar ? "إعادة تحميل التطبيق" : "Reload Application"}
           </button>
         </div>
       );

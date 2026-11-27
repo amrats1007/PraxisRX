@@ -211,7 +211,13 @@ async function fixture(
   return { show, requests };
 }
 
-async function expectHeaderFits(page: Page, width: number, lang: Lang) {
+async function expectHeaderFits(
+  page: Page,
+  width: number,
+  lang: Lang,
+  // Width taken by a full-height sidebar beside the bar (guardian desktop).
+  inset = 0,
+) {
   const bar = header(page);
   await expect(bar).toHaveCount(1);
   if ((await bar.getAttribute("data-header-surface")) === "public") {
@@ -240,10 +246,11 @@ async function expectHeaderFits(page: Page, width: number, lang: Lang) {
     expect(box.height, name).toBeGreaterThanOrEqual(44 - 0.001);
   }
   const barBox = (await bar.boundingBox())!;
-  expect(barBox.x).toBeGreaterThanOrEqual(-1);
-  expect(barBox.x).toBeLessThanOrEqual(1);
-  expect(barBox.width).toBeGreaterThanOrEqual(width - 1);
-  expect(barBox.width).toBeLessThanOrEqual(width + 1);
+  const barStart = lang === "ar" ? 0 : inset;
+  expect(barBox.x).toBeGreaterThanOrEqual(barStart - 1);
+  expect(barBox.x).toBeLessThanOrEqual(barStart + 1);
+  expect(barBox.width).toBeGreaterThanOrEqual(width - inset - 1);
+  expect(barBox.width).toBeLessThanOrEqual(width - inset + 1);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(width);
@@ -486,7 +493,15 @@ for (const lang of ["ar", "en"] as const) {
       for (const surface of Object.keys(paths) as Surface[]) {
         await test.step(surface, async () => {
           await show(surface);
-          await expectHeaderFits(page, width, lang);
+          const fullHeightSidebar = surface === "guardian" && width > 850;
+          await expectHeaderFits(
+            page,
+            width,
+            lang,
+            fullHeightSidebar
+              ? (await page.locator(".sidebar").boundingBox())!.width
+              : 0,
+          );
           const bar = header(page);
           await expect(bar).toHaveAttribute(
             "data-header-surface",
@@ -507,15 +522,14 @@ for (const lang of ["ar", "en"] as const) {
               .locator(".workspace")
               .boundingBox())!;
             const barBox = (await bar.boundingBox())!;
-            expect(sidebarBox.y).toBeGreaterThanOrEqual(
-              barBox.y + barBox.height - 1,
-            );
-            expect(
-              Math.min(
-                sidebarBox.x + sidebarBox.width,
-                workspaceBox.x + workspaceBox.width,
-              ) - Math.max(sidebarBox.x, workspaceBox.x),
-            ).toBeLessThanOrEqual(1);
+            // The guardian menu runs the full window height beside the bar.
+            expect(sidebarBox.y).toBeLessThanOrEqual(1);
+            expect(sidebarBox.height).toBeGreaterThanOrEqual(900 - 1);
+            for (const box of [workspaceBox, barBox])
+              expect(
+                Math.min(sidebarBox.x + sidebarBox.width, box.x + box.width) -
+                  Math.max(sidebarBox.x, box.x),
+              ).toBeLessThanOrEqual(1);
           }
           const menu = bar.getByRole("button", {
             name: labels[lang].menu,

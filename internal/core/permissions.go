@@ -489,6 +489,8 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			return one("settings.manage")
 		}
 		return one("settings.create")
+	case "policy.footer":
+		return one("settings.manage")
 	case "settings.update":
 		if replay {
 			return PermissionRequirements{"settings.create", "settings.manage", "settings.delete"}, nil

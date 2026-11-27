@@ -182,7 +182,11 @@ async function queueFixture(
 ) {
   const requests: string[] = [];
   await page.route("https://queue-actions.praxisrx.invalid/**", (route) => {
-    if (new URL(route.request().url()).pathname.startsWith("/api/")) {
+    const path = new URL(route.request().url()).pathname;
+    // The panel reads the clinic's rules to disable switched-off actions.
+    if (path === "/api/v1/staff/reception/registration-policy")
+      return route.fulfill({ json: { data: {} } });
+    if (path.startsWith("/api/")) {
       requests.push(route.request().url());
       return route.fulfill({ json: { data: [] } });
     }
@@ -948,7 +952,7 @@ test("focused measurements save and cancellation confirmation target the current
   expect(calls.filter((call) => call.method !== "GET")).toHaveLength(2);
   await cancellation
     .getByRole("button", {
-      name: "Save",
+      name: "Confirm Cancellation",
       exact: true,
     })
     .click();

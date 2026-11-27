@@ -2,7 +2,10 @@ import { ActionButton } from "./action-button";
 import { fileDate } from "./patient-file-date";
 import { visitDateValue } from "./visit-date";
 import { RequiredMark } from "./required-mark";
-import { guardianFeatureAccess } from "./guardian-permissions";
+import {
+  guardianFeatureAccess,
+  guardianPageAccess,
+} from "./guardian-permissions";
 import {
   GuardianPatientSummary,
   GuardianSelectionEmpty,
@@ -44,6 +47,7 @@ import {
   Pill,
   Stethoscope,
   Syringe,
+  UsersRound,
 } from "lucide-react";
 import {
   ClinicalPatientSummary,
@@ -197,10 +201,15 @@ function ClinicalWorkspace({
     notify,
     online,
     changed,
+    navigate,
   } = useApp();
   const can = (permission: string) =>
     actor?.permissions.some((p) => p === "*" || p === permission);
   const mayReadClinical = guardian || can("clinical.read");
+  // Guardians open records from a patient's button on the patients page; only
+  // a role without that page keeps an in-page picker so records stay reachable.
+  const guardianPicksFromPatientsPage =
+    guardian && Boolean(navigate) && guardianPageAccess(actor, "children");
   const mayReadDocuments =
     !guardian || guardianFeatureAccess(actor, "guardian-documents");
   const role = useActiveWorkspaceRole();
@@ -423,6 +432,17 @@ function ClinicalWorkspace({
       : null,
   );
   const patientOptions = [...children(patients.data)];
+  const selectPatient = (nextPatientId: string) => {
+    setPatient(nextPatientId);
+    setVisit("");
+    updateWorkflowContext?.({
+      patientId: nextPatientId,
+      patientName: patientOptions.find(
+        (patient) => patient.id === nextPatientId,
+      )?.name,
+      visitId: "",
+    });
+  };
   useEffect(() => {
     if (
       guardian &&
@@ -849,7 +869,7 @@ function ClinicalWorkspace({
             </small>
           </div>
         )}
-        {!doctor && (
+        {!doctor && !guardianPicksFromPatientsPage && (
           <div className="toolbar">
             <State
               resource={
@@ -863,17 +883,7 @@ function ClinicalWorkspace({
                 value={patientId}
                 clinical={doctor}
                 searchable={!doctor}
-                onChange={(v) => {
-                  setPatient(v);
-                  setVisit("");
-                  updateWorkflowContext?.({
-                    patientId: v,
-                    patientName: patientOptions.find(
-                      (patient) => patient.id === v,
-                    )?.name,
-                    visitId: "",
-                  });
-                }}
+                onChange={selectPatient}
               />
             </State>
             {!guardian && !doctor && (
@@ -994,14 +1004,29 @@ function ClinicalWorkspace({
         {guardian && patientId && (
           <GuardianPatientSummary
             patient={patientOptions.find((patient) => patient.id === patientId)}
-          />
+          >
+            {guardianPicksFromPatientsPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  selectPatient("");
+                  navigate?.("children");
+                }}
+              >
+                <UsersRound size={18} aria-hidden="true" />
+                {lang === "ar" ? "تغيير المريض" : "Change Patient"}
+              </button>
+            )}
+          </GuardianPatientSummary>
         )}
         {guardian && patientId && (
           <p className="callout">{t("savedRecordsVisible")}</p>
         )}
         {!patientId && !doctor ? (
           guardian ? (
-            <GuardianSelectionEmpty />
+            <GuardianSelectionEmpty
+              fromPatientsPage={guardianPicksFromPatientsPage}
+            />
           ) : (
             <Card>
               <Empty context="clinicalPatientSelection" />

@@ -53,6 +53,10 @@ import {
   ReceptionVisitNotes,
   type ReceptionPresentation,
 } from "./reception-record";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
 const visitActions = [
   {
     action: "measurements",
@@ -128,6 +132,11 @@ export function QueuePanel({
 }) {
   const { actor, lang, t, receptionAccessPending } = useApp();
   const sourceSettings = useRegistrationSources();
+  const cancelBlocked = registrationPolicyBlock(
+    useRegistrationPolicy(),
+    "cancel",
+    lang === "ar",
+  );
   const capabilities = receptionCapabilities(actor);
   const actionPermissions = receptionVisitActionPermissions(actor);
   const reorder = useReceptionListReorder({
@@ -433,12 +442,15 @@ export function QueuePanel({
     const actionButton = (item: (typeof visitActions)[number]) => {
       const { action, ar, en, Icon } = item;
       const label = lang === "ar" ? ar : en;
+      const blocked = action === "cancel" ? cancelBlocked : "";
       const props = {
         type: "button" as const,
         className: `reception-menu-action${action === "cancel" ? " reception-icon-action-danger" : ""}`,
         "aria-label": label,
-        "data-tooltip": label,
+        "aria-description": blocked || undefined,
+        "data-tooltip": blocked || label,
         disabled:
+          !!blocked ||
           receptionAccessPending ||
           (row.status === "cancelled" &&
             action !== "edit" &&

@@ -903,14 +903,8 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? "ولي الأمر" : "Guardian", exact: true })
       .click();
     await expect(
-      details
-        .getByRole("combobox", {
-          includeHidden: true,
-          name: ar ? "الأطفال وبياناتهم" : "Children and demographics",
-          exact: true,
-        })
-        .first(),
-    ).toHaveValue("1");
+      details.getByRole("combobox", { includeHidden: true }),
+    ).toHaveCount(0);
     await expect(details.getByRole("switch")).toHaveCount(0);
     await details
       .getByRole("button", {
@@ -1010,168 +1004,49 @@ test("a conflicting role save retains the permission draft and reports the failu
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} guardian permissions can be edited and saved while role identity stays protected`, async ({
+  test(`${lang} guardian role is fixed like the administrator role, without access levels`, async ({
     page,
   }) => {
     const ar = lang === "ar";
     const { writes } = await roleFixture(page, lang);
+    const navigation = page.locator(".system-role-navigation");
+    const guardianRow = navigation.getByRole("button", {
+      name: ar ? "ولي الأمر" : "Guardian",
+      exact: true,
+    });
+    // The Fixed Role filter lists the guardian role beside the administrator.
     await page
-      .locator(".system-role-navigation")
-      .getByRole("button", {
-        name: ar ? "ولي الأمر" : "Guardian",
-        exact: true,
-      })
-      .click();
+      .getByRole("combobox", { name: ar ? "نوع الدور" : "Role Type" })
+      .selectOption("fixed");
+    await guardianRow.click();
     const details = page.locator(".system-role-details");
-    await expandPermissionWorkspaces(page);
-    for (const action of ar ? ["إغلاق", "حذف"] : ["Close", "Delete"])
+    await expect(details.locator(".system-role-kind")).toHaveText(
+      ar ? "دور ثابت" : "Fixed Role",
+    );
+    for (const action of ar
+      ? ["تعديل", "حفظ", "إلغاء", "حذف"]
+      : ["Edit", "Save", "Cancel", "Delete"])
       await expect(
         details.getByRole("button", { name: action, exact: true }),
       ).toHaveCount(0);
-    await expect(
-      details.getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true }),
-    ).toBeEnabled();
+    await expandPermissionWorkspaces(page);
     await expect(
       details.getByRole("combobox", { includeHidden: true }),
-    ).toHaveCount(5);
+    ).toHaveCount(0);
     await expect(details.getByRole("checkbox")).toHaveCount(5);
     for (const selection of await details.getByRole("checkbox").all()) {
       await expect(selection).toBeChecked();
       await expect(selection).toBeDisabled();
     }
-    for (const name of ar
-      ? [
-          "الأطفال وبياناتهم",
-          "الحجوزات والمواعيد",
-          "السجل الطبي والنتائج",
-          "المستندات والتصدير",
-          "المدفوعات والاسترداد",
-        ]
-      : [
-          "Children and demographics",
-          "Bookings and appointments",
-          "Medical records and results",
-          "Documents and Export",
-          "Payments and refunds",
-        ]) {
-      const feature = details.getByRole("combobox", {
-        name,
-        exact: true,
-        includeHidden: true,
-      });
-      await expect(feature).toHaveValue("1");
-      await expect(feature).toBeDisabled();
-    }
     await expect(
-      details.getByRole("combobox", {
+      details.getByRole("checkbox", {
         name: ar ? "المحادثات" : "Conversations",
         exact: true,
-        includeHidden: true,
       }),
     ).toHaveCount(0);
-    await details
-      .getByRole("button", {
-        name: ar ? "الحسابات المرتبطة" : "Linked Accounts",
-        exact: true,
-      })
-      .click();
-    const accountsDialog = page.getByRole("dialog", {
-      name: ar ? "الحسابات المرتبطة: ولي الأمر" : "Linked Accounts: Guardian",
-      exact: true,
-    });
-    await expect(
-      accountsDialog.getByRole("cell", {
-        name: "Guardian Account",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await accountsDialog
-      .getByRole("button", { name: ar ? "إغلاق" : "Close", exact: true })
-      .click();
-    await expect(accountsDialog).toHaveCount(0);
-    const recordsName = ar
-      ? "السجل الطبي والنتائج"
-      : "Medical records and results";
-    const records = details.getByRole("checkbox", {
-      name: recordsName,
-      exact: true,
-    });
-    await details
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
-    await records.uncheck();
-    await details
-      .getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })
-      .click();
-    await expandPermissionWorkspaces(page);
-    await expect(records).toBeChecked();
     expect(writes).toEqual([]);
-    await details
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
-    await records.uncheck();
-    await details
-      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
-      .click();
-    await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0]).toEqual({
-      path: "/api/v1/staff/system-roles/guardian",
-      body: {
-        version: 2,
-        levels: {
-          "guardian-children": 1,
-          "guardian-appointments": 1,
-          "guardian-records": 0,
-          "guardian-documents": 1,
-          "guardian-payments": 1,
-        },
-      },
-    });
-    await page.reload();
-    await page
-      .locator(".system-role-navigation")
-      .getByRole("button", {
-        name: ar ? "ولي الأمر" : "Guardian",
-        exact: true,
-      })
-      .click();
-    const features = details.getByRole("combobox", { includeHidden: true });
-    await expect(features).toHaveCount(5);
-    for (const feature of await features.all()) {
-      await expect(feature).toHaveValue(
-        (await feature.getAttribute("aria-label")) === recordsName ? "" : "1",
-      );
-      await expect(feature).toBeDisabled();
-    }
-    await expandPermissionWorkspaces(page);
-    await expect(records).not.toBeChecked();
-    await details
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
-    await records.check();
-    await details
-      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
-      .click();
-    await expect.poll(() => writes.length).toBe(2);
-    expect(writes[1].body.version).toBe(3);
-    expect(writes[1].body.levels["guardian-records"]).toBe(1);
   });
 }
-
-test("guardian role editing requires guardian account management authority", async ({
-  page,
-}) => {
-  await roleFixture(page, "en", false, { actorLevels: { guardians: 1 } });
-  await page
-    .locator(".system-role-navigation")
-    .getByRole("button", { name: "Guardian", exact: true })
-    .click();
-  await expect(
-    page
-      .locator(".system-role-details")
-      .getByRole("button", { name: "Edit", exact: true }),
-  ).toBeDisabled();
-});
 
 for (const role of [
   {

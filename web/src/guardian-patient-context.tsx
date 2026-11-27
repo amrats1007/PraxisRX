@@ -35,8 +35,30 @@ export function GuardianPatientSummary({
   );
 }
 
-export function GuardianSelectionEmpty() {
+/**
+ * fromPatientsPage: the page opens only for a patient chosen on the patients
+ * page, so it explains that instead of offering its own patient picker.
+ */
+export function GuardianSelectionEmpty({
+  fromPatientsPage = false,
+}: {
+  fromPatientsPage?: boolean;
+}) {
   const { actor, lang, navigate } = useApp();
+  if (fromPatientsPage)
+    return (
+      <div className="guardian-selection-empty" data-empty-state="true">
+        <span className="guardian-empty-icon">
+          <HeartHandshake size={30} aria-hidden="true" />
+        </span>
+        <h2>{lang === "ar" ? "لم يتم اختيار مريض" : "No Patient Selected"}</h2>
+        <p>
+          {lang === "ar"
+            ? "لعرض السجلات الطبية، اضغط على زر السجلات الطبية للمريض من صفحة المرضى."
+            : "To view medical records, use the patient's Medical Records button on the patients page."}
+        </p>
+      </div>
+    );
   return (
     <div className="guardian-selection-empty" data-empty-state="true">
       <span className="guardian-empty-icon">

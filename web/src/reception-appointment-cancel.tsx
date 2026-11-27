@@ -122,7 +122,7 @@ export function ReceptionAppointmentCancel({
                 live.current.allowed &&
                 live.current.actorId === owner
               ) {
-                notify(t("success"));
+                notify(ar ? "تم إلغاء الزيارة" : "Visit cancelled");
                 onSaved();
               }
             } catch (failure) {
@@ -178,12 +178,12 @@ export function ReceptionAppointmentCancel({
         {inlineError && <p role="alert">{inlineError}</p>}
         <div className="reception-dialog-footer reception-preparation-footer">
           <ActionButton
-            action="cancel"
+            action="close"
             type="button"
             disabled={busy}
             onClick={onClose}
           >
-            {ar ? "إلغاء" : "Cancel"}
+            {ar ? "رجوع" : "Back"}
           </ActionButton>
           <div className="reception-preparation-save-action">
             <ActionButton
@@ -203,8 +203,8 @@ export function ReceptionAppointmentCancel({
             >
               {busy
                 ? ar
-                  ? "جارٍ الحفظ…"
-                  : "Saving…"
+                  ? "جارٍ الإلغاء…"
+                  : "Cancelling…"
                 : pending
                   ? ar
                     ? "متابعة الإلغاء"
@@ -214,8 +214,8 @@ export function ReceptionAppointmentCancel({
                       ? "إعادة محاولة الإلغاء"
                       : "Retry Cancellation"
                     : ar
-                      ? "حفظ"
-                      : "Save"}
+                      ? "تأكيد الإلغاء"
+                      : "Confirm Cancellation"}
             </ActionButton>
           </div>
         </div>

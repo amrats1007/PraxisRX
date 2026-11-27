@@ -11,6 +11,10 @@ import { useReceptionWorkday } from "./reception-day-clock";
 import type { ReceptionDay } from "./reception-model";
 import { PatientName } from "./patient-name";
 import { ReceptionAppointmentCancel } from "./reception-appointment-cancel";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
 import { ReceptionBookingRestore } from "./reception-booking-restore";
 import { ReceptionRefundDialog } from "./reception-refund-dialog";
 import { ReceptionEventTimeBadge } from "./reception-event-time";
@@ -182,6 +186,11 @@ export function AppointmentsPanel({
     ? "تم تسجيل حضور المريض لهذا الحجز. راجع الزيارة المرتبطة من قائمة الانتظار."
     : "Attendance has already been recorded for this booking. Review the linked visit in the waiting list.";
   const [cancelling, setCancelling] = useState<Row | null>(null);
+  const cancelBlocked = registrationPolicyBlock(
+    useRegistrationPolicy(),
+    "cancel",
+    ar,
+  );
   const [refunding, setRefunding] = useState<Row | null>(null);
   const canRefund = receptionVisitActionPermissions(actor).refund;
   const select = (row: Row) => {
@@ -642,11 +651,14 @@ export function AppointmentsPanel({
             action="cancel"
             type="button"
             className="reception-menu-action reception-icon-action-danger"
+            data-tooltip={cancelBlocked || undefined}
+            aria-description={cancelBlocked || undefined}
             disabled={
               fetching ||
               !!r.error ||
               receptionAccessPending ||
-              row.status === "cancelled"
+              row.status === "cancelled" ||
+              !!cancelBlocked
             }
             onClick={() => setCancelling(row)}
           >
@@ -771,6 +783,7 @@ export function AppointmentsPanel({
         resource={{
           loading: r.loading,
           error: r.error,
+          errorCode: r.errorCode,
           reload: r.reload,
         }}
       >

@@ -157,6 +157,7 @@ export function AccountProfile({
               resource={{
                 loading: !profile.data && profile.loading,
                 error: profile.error,
+                errorCode: profile.errorCode,
                 reload: profile.reload,
               }}
             >

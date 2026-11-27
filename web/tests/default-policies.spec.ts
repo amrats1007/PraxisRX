@@ -8,8 +8,8 @@ test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
 
 const titles = {
   terms: { ar: "شروط الاستخدام", en: "Terms of Use" },
-  privacy: { ar: "الخصوصية", en: "Privacy policy" },
-  refund: { ar: "الاسترداد", en: "Refund policy" },
+  privacy: { ar: "الخصوصية وتأمين البيانات", en: "Privacy and Data Security" },
+  refund: { ar: "شروط الاسترداد", en: "Refund Terms" },
 };
 const kinds = ["terms", "privacy", "refund"] as const;
 const defaults = kinds.flatMap((kind) =>
@@ -167,14 +167,7 @@ for (const lang of ["ar", "en"] as const) {
         const row = defaults.find(
           (policy) => policy.kind === kind && policy.language === lang,
         )!;
-        const label =
-          lang === "ar"
-            ? titles[kind].ar
-            : kind === "privacy"
-              ? "Privacy"
-              : kind === "refund"
-                ? "Refund"
-                : titles.terms.en;
+        const label = titles[kind][lang];
         const link = page
           .locator("footer.attribution")
           .getByRole("button", { name: label, exact: true });
@@ -303,10 +296,11 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator("form")).toHaveCount(0);
     expect(fixture.writes).toHaveLength(1);
     await fixture.openPublicPage();
+    // The footer link reads as the newly published title.
     await page
       .locator("footer.attribution")
       .getByRole("button", {
-        name: lang === "ar" ? "شروط الاستخدام" : "Terms of Use",
+        name: title,
         exact: true,
       })
       .click();
@@ -365,7 +359,10 @@ for (const lang of ["ar", "en"] as const) {
     await page
       .locator("footer.attribution")
       .getByRole("button", {
-        name: lang === "ar" ? "الخصوصية" : "Privacy",
+        name:
+          lang === "ar"
+            ? "الخصوصية وتأمين البيانات"
+            : "Privacy and Data Security",
         exact: true,
       })
       .click();

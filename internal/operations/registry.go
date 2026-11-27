@@ -61,7 +61,7 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 		if core.ActorFrom(r.Context()).Can("patients.read") {
 			contact = ",p.phone AS patient_phone,p.address AS patient_address"
 		}
-		out, err := pageRows(w, r, s.e.DB, "SELECT b.*,u.name AS guardian_name,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,p.dob AS patient_dob,p.gender AS patient_gender"+contact+" FROM bindings b JOIN users u ON u.id=b.guardian_id JOIN patients p ON p.id=b.patient_id LEFT JOIN patient_numbers n ON n.patient_id=p.id WHERE "+where+" ORDER BY b.verified_at DESC,b.id DESC", args...)
+		out, err := pageRows(w, r, s.e.DB, "SELECT b.*,u.name AS guardian_name,p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender"+contact+" FROM bindings b JOIN users u ON u.id=b.guardian_id JOIN patients p ON p.id=b.patient_id LEFT JOIN patient_numbers n ON n.patient_id=p.id WHERE "+where+" ORDER BY b.verified_at DESC,b.id DESC", args...)
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "POST", "staff/bindings", "guardians.manage", s.createBinding)
@@ -574,7 +574,6 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request) {
 	for _, p := range patients {
 		delete(p, "identityReason")
 		delete(p, "guardians")
-		delete(p, "contacts")
 	}
 	core.SetPageHeaders(w, limit, offset, patientsMore)
 	core.Handle(w, r, map[string]any{"patients": patients, "patientsHasMore": patientsMore}, nil)

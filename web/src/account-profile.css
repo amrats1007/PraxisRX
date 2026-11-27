@@ -349,6 +349,12 @@
 .app-shell[data-account="true"] .workspace {
   grid-column: 1 / -1;
 }
+/* Without a sidebar the profile page and its footer take the full width
+   instead of leaving the sidebar's space empty. */
+.app-shell[data-account="true"]:not(:has(> .sidebar)) > .workspace {
+  margin-inline-start: 0;
+  width: 100%;
+}
 @media (max-width: 900px) {
   .account-profile-layout {
     grid-template-columns: minmax(0, 1fr);

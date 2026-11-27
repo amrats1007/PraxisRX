@@ -8,6 +8,7 @@ import (
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/workday"
+	"net/http"
 )
 
 func registrationPolicy(ctx context.Context, q queryer) (config.RegistrationPolicy, error) {
@@ -57,6 +58,13 @@ func bookingPolicyComplaint(ctx context.Context, q queryer, id string) (string, 
 		return "", nil
 	}
 	return complaint, err
+}
+
+// receptionRegistrationPolicy lets reception screens show which actions the
+// clinic switched off. It is for display only: commands still enforce it.
+func (s *Service) receptionRegistrationPolicy(w http.ResponseWriter, r *http.Request) {
+	policy, err := registrationPolicy(r.Context(), s.e.DB)
+	core.Handle(w, r, policy, err)
 }
 
 func (s *Service) requireRegistrationAction(ctx context.Context, tx *sql.Tx, action string) error {

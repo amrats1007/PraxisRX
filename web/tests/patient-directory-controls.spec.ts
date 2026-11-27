@@ -215,7 +215,12 @@ test("guardian details offer retry after a read failure and reflect a removed li
     return reads === 1
       ? directoryFixtureReply(route, {
           status: 503,
-          json: { error: { message: "Guardian details unavailable" } },
+          json: {
+            error: {
+              code: "unavailable",
+              message: "Guardian details unavailable",
+            },
+          },
         })
       : directoryFixtureReply(route, {
           headers: { "X-Has-More": "true" },
@@ -394,19 +399,19 @@ for (const lang of ["ar", "en"] as const)
         table.locator("tbody").first().getByRole("rowheader"),
       ).toHaveText([
         ar ? "نوع الزيارة" : "Visit Type",
-        ar ? "حالة الزيارة" : "Visit Status",
         ar ? "أولوية الزيارة" : "Visit Priority",
+        ar ? "حالة الزيارة" : "Visit Status",
         ar ? "المصدر" : "Source",
+        ar ? "طريقة الدفع" : "Payment Method",
         ar ? "وقت الحجز" : "Booking Time",
         ar ? "وقت الحضور" : "Arrival Time",
+        ar ? "وقت الانتظار" : "Waiting Time",
         ar ? "دخول الغرفة" : "Room Entry",
         ar ? "الخروج من الغرفة" : "Room Exit",
-        ar ? "وقت الانتظار" : "Waiting Time",
         ar ? "وقت الكشف" : "Examination Time",
-        ar ? "طريقة الدفع" : "Payment Method",
-        ar ? "الشكوى" : "Complaint",
         ar ? "ملاحظات الزيارة" : "Visit Notes",
         ar ? "ملاحظة للطبيب" : "Note to Doctor",
+        ar ? "الشكوى" : "Complaint",
       ]);
       expect(
         await page.evaluate(
@@ -907,7 +912,7 @@ for (const lang of ["ar", "en"] as const)
       const search = root.getByPlaceholder(
         lang === "ar"
           ? "اسم المريض، رقم المريض، الهاتف أو العنوان"
-          : "Patient Name, file number, phone or address",
+          : "Patient name, file number, phone or address",
       );
       await expect(root.locator("th")).toHaveText(
         lang === "ar"
@@ -1484,6 +1489,10 @@ test("directory add patient uses the desk patient-only registration dialog", asy
     .evaluate(fieldGeometry);
   const fields = dialog.locator("#registration-new-patient-fields");
   await fields.locator('[name="name"]').fill("New directory patient");
+  // New patients start on age entry; switch to the exact date of birth.
+  await fields
+    .getByRole("radio", { name: "استخدام تاريخ الميلاد", exact: true })
+    .check();
   await fields
     .getByPlaceholder("YYYY/MM/DD", { exact: true })
     .fill("2023/02/15");
@@ -1608,8 +1617,8 @@ for (const lang of ["ar", "en"] as const)
     await expect(visits).toHaveCount(5);
     await expect(visits.first().getByRole("rowheader")).toHaveText(
       lang === "ar"
-        ? ["حالة الزيارة", "أولوية الزيارة"]
-        : ["Visit Status", "Visit Priority"],
+        ? ["أولوية الزيارة", "حالة الزيارة"]
+        : ["Visit Priority", "Visit Status"],
     );
     const expectedStatuses =
       lang === "ar"
@@ -1628,9 +1637,12 @@ for (const lang of ["ar", "en"] as const)
             "Open (Cancelled)",
           ];
     for (const [index, status] of expectedStatuses.entries())
-      await expect(visits.nth(index).getByRole("cell").first()).toHaveText(
-        status,
-      );
+      await expect(
+        visitValue(
+          visits.nth(index),
+          lang === "ar" ? "حالة الزيارة" : "Visit Status",
+        ),
+      ).toHaveText(status);
     await expect(visits.first().locator("tbody")).toHaveCount(1);
     await expect(visits.nth(1)).toContainText("Recorded complaint");
     await expect(visits.nth(1)).toContainText("Recorded doctor note");

@@ -3,6 +3,7 @@ import {
   MessageCircle,
   Phone,
   PhoneCall,
+  Send,
   Smartphone,
   type LucideIcon,
 } from "lucide-react";
@@ -15,22 +16,25 @@ const phoneIcons: Record<string, LucideIcon> = {
   mobile: Smartphone,
   landline: Phone,
   whatsapp: MessageCircle,
+  telegram: Send,
   other: PhoneCall,
 };
 
-function phoneTarget(number: string, kind: string): string | undefined {
+export function phoneTarget(number: string, kind: string): string | undefined {
   const ascii = westernDigits(number).trim();
   if (!/^\+?[\d \u00a0().-]+$/.test(ascii)) return;
   let normalized = ascii.replace(/[\s().-]/g, "");
   if (normalized.startsWith("00")) normalized = "+" + normalized.slice(2);
   if (!/^\+?\d{3,15}$/.test(normalized)) return;
   const international = normalized.replace(/^\+/, "");
-  if (kind === "whatsapp" && /^[1-9]\d{6,14}$/.test(international))
-    return "https://wa.me/" + international;
+  if (/^[1-9]\d{6,14}$/.test(international)) {
+    if (kind === "whatsapp") return "https://wa.me/" + international;
+    if (kind === "telegram") return "https://t.me/+" + international;
+  }
   return "tel:" + normalized;
 }
 
-function mapsTarget(value: unknown): string | undefined {
+export function mapsTarget(value: unknown): string | undefined {
   if (typeof value !== "string" || !value.trim()) return;
   try {
     const url = new URL(value.trim());
@@ -49,25 +53,37 @@ export function ClinicSpecialty({ clinic, lang }: ClinicProps) {
   );
 }
 
-export function ClinicPhones({ clinic, lang }: ClinicProps) {
+/** The clinic's phone numbers, falling back to its single legacy number. */
+export function clinicPhoneList(clinic: Row): Row[] {
   const configured = Array.isArray(clinic.phones)
     ? clinic.phones.filter(
         (phone: Row) =>
           typeof phone?.number === "string" && phone.number.trim(),
       )
     : [];
-  const phones: Row[] = configured.length
+  return configured.length
     ? configured
     : clinic.phone
       ? [{ number: String(clinic.phone), kind: "other" }]
       : [];
+}
+
+export function ClinicPhones({ clinic, lang }: ClinicProps) {
+  const phones = clinicPhoneList(clinic);
   const kinds: Record<string, string> =
     lang === "ar"
-      ? { mobile: "محمول", landline: "أرضي", whatsapp: "واتساب", other: "هاتف" }
+      ? {
+          mobile: "محمول",
+          landline: "أرضي",
+          whatsapp: "واتساب",
+          telegram: "تليجرام",
+          other: "هاتف",
+        }
       : {
           mobile: "Mobile",
           landline: "Landline",
           whatsapp: "WhatsApp",
+          telegram: "Telegram",
           other: "Phone",
         };
   if (!phones.length) return null;
@@ -162,7 +178,7 @@ export function ClinicContactDetails({
   );
 }
 
-function clinicTime(value: unknown, lang: Lang): string {
+export function clinicTime(value: unknown, lang: Lang): string {
   if (typeof value !== "string") return "";
   const time = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value);
   if (!time) return value;
@@ -173,43 +189,41 @@ function clinicTime(value: unknown, lang: Lang): string {
   return `${lang === "ar" ? displayHour.padStart(2, "0") : displayHour}:${time[2]} ${period}`;
 }
 
+/** Opening hours per weekday (0 = Sunday), from either schedule format. */
+export function clinicWeeklyHours(clinic: Row): Row[] {
+  const schedule = clinic.schedule || {};
+  return Array.isArray(schedule.weeklyHours) && schedule.weeklyHours.length
+    ? schedule.weeklyHours
+    : Array.isArray(schedule.days)
+      ? schedule.days.map((day: number) => ({
+          day,
+          opens: schedule.opens,
+          closes: schedule.closes,
+        }))
+      : [];
+}
+
+export const clinicDayNames = (lang: Lang) =>
+  lang === "ar"
+    ? ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+    : [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ];
+
 export function ClinicWeeklyHours({
   clinic,
   lang,
   description,
 }: ClinicProps & { description?: string }) {
-  const schedule = clinic.schedule || {};
-  const weekly: Row[] =
-    Array.isArray(schedule.weeklyHours) && schedule.weeklyHours.length
-      ? schedule.weeklyHours
-      : Array.isArray(schedule.days)
-        ? schedule.days.map((day: number) => ({
-            day,
-            opens: schedule.opens,
-            closes: schedule.closes,
-          }))
-        : [];
+  const weekly = clinicWeeklyHours(clinic);
   if (!weekly.length) return null;
-  const days =
-    lang === "ar"
-      ? [
-          "الأحد",
-          "الاثنين",
-          "الثلاثاء",
-          "الأربعاء",
-          "الخميس",
-          "الجمعة",
-          "السبت",
-        ]
-      : [
-          "Sunday",
-          "Monday",
-          "Tuesday",
-          "Wednesday",
-          "Thursday",
-          "Friday",
-          "Saturday",
-        ];
+  const days = clinicDayNames(lang);
   return (
     <section
       className="clinic-weekly-hours"

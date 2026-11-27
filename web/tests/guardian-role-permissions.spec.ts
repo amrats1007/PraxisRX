@@ -191,7 +191,8 @@ test("a guardian home with no optional features makes no feature data requests",
   const calls = await portal(page, {});
   await expect(page.locator(".guardian-home")).toBeVisible();
   await expect(page.locator(".guardian-help")).toBeVisible();
-  await expect(page.locator(".sidebar nav button")).toHaveCount(2);
+  // Profile lives in the header, so a guardian with no features sees Home only.
+  await expect(page.locator(".sidebar nav button")).toHaveCount(1);
   await expect(page.locator(".guardian-shortcut")).toHaveCount(0);
   expect(
     calls.filter(
@@ -249,16 +250,11 @@ test("patient access keeps clinical and financial actions disabled", async ({
       .locator(".guardian-children .guardian-child-actions")
       .getByRole("button", { name: /Medical Records|Finance|Book|Documents/ }),
   ).toHaveCount(0);
+  // Patient cards no longer offer contact edits or addition requests.
   await expect(
-    page.getByRole("button", {
-      name: "Edit contact information for Role Child",
-      exact: true,
-    }),
-  ).toBeEnabled();
-  await page.locator(".guardian-child-registration > summary").click();
-  await expect(
-    page.getByRole("button", { name: "Save", exact: true }),
-  ).toBeEnabled();
+    page.locator(".guardian-children .guardian-child-card").getByRole("button"),
+  ).toHaveCount(0);
+  await expect(page.locator(".guardian-child-registration")).toHaveCount(0);
 });
 
 test("guardian profile editing remains available with no optional features", async ({

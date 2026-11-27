@@ -92,7 +92,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
         id: "medicalData",
         label: ar ? "البيانات الطبية" : "Medical Data",
         icon: HeartPulse,
-        allowed: c.clinicalRead || c.resultsRead,
+        allowed: c.clinicalRead,
       },
       {
         id: "appointments",
@@ -216,7 +216,7 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
         (
           {
             visits: "clinical",
-            medicalData: c.clinicalRead ? "clinical" : "results",
+            medicalData: "clinical",
             appointments: "appointments",
             results: "results",
           } as Record<string, string>
@@ -371,14 +371,6 @@ function PatientFileWorkspace({ clinic }: { clinic: Row }) {
                       <PatientFileMedicalData
                         patientId={selection.patientId}
                         patient={patient.data || undefined}
-                        onOpenTests={
-                          medicalTabs.some((tab) => tab.id === "test")
-                            ? () => {
-                                setMedicalTab("test");
-                                selectTab("medical");
-                              }
-                            : undefined
-                        }
                       />
                     )}
                   </section>

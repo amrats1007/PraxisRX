@@ -121,6 +121,129 @@ for (const lang of ["ar", "en"] as const) {
     );
   });
 
+  test(`${lang} guardian page heading shows the date like the team portal`, async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, { permissions: ["*"], lang });
+    await page.route("**/api/v1/public/clinic", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            clinic: {},
+            guardianPortalEnabled: true,
+            visitTypes: [],
+            policies: [],
+          },
+        },
+      }),
+    );
+    await page.route("**/api/v1/guardian/auth/me", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            actor: {
+              id: "guardian",
+              name: "Synthetic account",
+              portal: "guardian",
+              permissions: ["*"],
+              mustChangePassword: false,
+            },
+            csrf: "test",
+            policiesAcknowledged: true,
+          },
+        },
+      }),
+    );
+    await page.goto("/guardian/home");
+    const heading = page.locator(".workspace-page-heading").first();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const menu = page.locator(".sidebar nav button");
+    await expect(menu).toHaveText(
+      lang === "ar"
+        ? ["الرئيسية", "المرضى", "المواعيد", "السجلات الطبية"]
+        : ["Home", "Patients", "Appointments", "Medical Records"],
+    );
+    const sidebarBox = (await page.locator(".sidebar").boundingBox())!;
+    const headerBox = (await page
+      .locator("header.system-header")
+      .boundingBox())!;
+    expect(sidebarBox.y).toBe(0);
+    expect(sidebarBox.height).toBe(900);
+    if (lang === "ar")
+      expect(headerBox.x + headerBox.width).toBeLessThanOrEqual(sidebarBox.x);
+    else expect(headerBox.x).toBeGreaterThanOrEqual(sidebarBox.width);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(
+        heading.locator(".page-heading-actions .administration-heading-date"),
+      ).toBeVisible();
+      await expect(
+        heading.locator(".administration-heading-date > svg"),
+      ).toHaveCount(1);
+      await expect(heading.locator(".page-heading-eyebrow")).toHaveCount(0);
+      if (test.info().project.name === "chromium")
+        await heading.screenshot({
+          path: test.info().outputPath(`guardian-heading-${lang}-${width}.png`),
+        });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const backHome = heading.locator(".page-heading-home");
+    await expect(backHome).toHaveCount(0);
+    await page
+      .locator("header.system-header")
+      .getByRole("button", {
+        name: lang === "ar" ? "الملف الشخصي" : "My Profile",
+        exact: true,
+      })
+      .click();
+    await expect(backHome).toBeVisible();
+    await expect(heading.locator(".administration-heading-date")).toHaveCount(
+      0,
+    );
+    // The guardian menu stays on the profile page with nothing marked current,
+    // and the page and footer sit beside it.
+    await expect(menu).toHaveCount(4);
+    await expect(page.locator(".sidebar nav button.active")).toHaveCount(0);
+    const profileSidebar = (await page.locator(".sidebar").boundingBox())!;
+    expect(profileSidebar.y).toBe(0);
+    expect(profileSidebar.height).toBe(900);
+    for (const selector of [
+      ".app-shell > .workspace",
+      ".workspace > .attribution",
+    ]) {
+      const box = (await page.locator(selector).boundingBox())!;
+      expect(Math.round(box.width + profileSidebar.width)).toBe(1280);
+      if (lang === "ar")
+        expect(box.x + box.width).toBeLessThanOrEqual(profileSidebar.x + 1);
+      else expect(box.x).toBeGreaterThanOrEqual(profileSidebar.width - 1);
+    }
+    if (test.info().project.name === "chromium")
+      await page.screenshot({
+        path: test.info().outputPath(`guardian-profile-page-${lang}.png`),
+      });
+    if (test.info().project.name === "chromium")
+      await heading.screenshot({
+        path: test.info().outputPath(`guardian-profile-heading-${lang}.png`),
+      });
+    await backHome.click();
+    await expect(page).toHaveURL(/\/guardian\/home$/);
+    await expect(backHome).toHaveCount(0);
+    // A menu item opened from the profile leaves the profile for that page.
+    await page
+      .locator("header.system-header")
+      .getByRole("button", {
+        name: lang === "ar" ? "الملف الشخصي" : "My Profile",
+        exact: true,
+      })
+      .click();
+    await expect(backHome).toBeVisible();
+    await menu.nth(2).click();
+    await expect(page).toHaveURL(/\/guardian\/appointments$/);
+    await expect(menu.nth(2)).toHaveClass(/active/);
+    await expect(page.locator(".app-shell[data-account]")).toHaveCount(0);
+  });
+
   test(`${lang} reception applications live on home and the workspace title returns there`, async ({
     page,
   }) => {

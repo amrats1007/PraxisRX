@@ -729,6 +729,11 @@ function SettingEditor({
           (values._versions?.[key] ?? 0)
         }
         reset={false}
+        errorMode={
+          key === "clinic" || (key === "schedule" && applicationId === "hours")
+            ? "toast"
+            : "both"
+        }
         onSubmit={async (v) => {
           let value: Row | Row[] = {};
           if (key === "clinic") {
@@ -1122,10 +1127,43 @@ function EditRow({
   );
 }
 function Policies({ view }: { view?: "versions" | "new" } = {}) {
-  const { t, lang } = useApp();
+  const { t, lang, notify } = useApp();
   const r = useResource<Row[]>(view === "new" ? null : "/staff/policies");
   const [editing, setEditing] = useState<Row | null>(null);
+  const canChangeFooter = useApplicationOperation("settings.manage");
+  const [footerSaving, setFooterSaving] = useState<Record<string, boolean>>({});
+  const [footerChoice, setFooterChoice] = useState<Record<string, boolean>>({});
   useEffect(() => setEditing(null), [view]);
+  // Only the version readers currently see has a footer choice; it belongs to
+  // the policy and language, so publishing a later version keeps it.
+  const currentVersion = (row: Row) =>
+    !!row.published &&
+    !(r.data || []).some(
+      (other) =>
+        other.published &&
+        other.kind === row.kind &&
+        other.language === row.language &&
+        other.version > row.version,
+    );
+  async function changeFooter(row: Row, visible: boolean) {
+    const key = row.kind + "/" + row.language;
+    setFooterChoice((choices) => ({ ...choices, [key]: visible }));
+    setFooterSaving((saving) => ({ ...saving, [key]: true }));
+    try {
+      await api("/staff/policies/footer", "PUT", {
+        kind: row.kind,
+        language: row.language,
+        visible,
+      });
+      r.reload();
+    } catch (error) {
+      setFooterChoice(({ [key]: _, ...choices }) => choices);
+      notify((error as Error).message, true);
+    } finally {
+      setFooterSaving(({ [key]: _, ...saving }) => saving);
+    }
+  }
+  useEffect(() => setFooterChoice({}), [r.data]);
   return (
     <>
       {view !== "new" && (
@@ -1152,6 +1190,34 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
                     ) : (
                       <Badge>{t("draft")}</Badge>
                     ),
+                },
+                {
+                  key: "footer",
+                  title: lang === "ar" ? "الظهور في التذييل" : "Footer Display",
+                  render: (row) => {
+                    if (!currentVersion(row)) return null;
+                    const key = row.kind + "/" + row.language;
+                    const visible = footerChoice[key] ?? row.footer !== false;
+                    return (
+                      <label className="check system-toggle">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={visible}
+                          disabled={!canChangeFooter || !!footerSaving[key]}
+                          aria-label={
+                            lang === "ar"
+                              ? `إظهار ${row.title} في تذييل النظام`
+                              : `Show ${row.title} in the System Footer`
+                          }
+                          onChange={(event) =>
+                            changeFooter(row, event.target.checked)
+                          }
+                        />
+                        <ToggleState ar={lang === "ar"} enabled={visible} />
+                      </label>
+                    );
+                  },
                 },
                 {
                   key: "actions",

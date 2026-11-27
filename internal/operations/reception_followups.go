@@ -22,7 +22,7 @@ const followupChains = `WITH RECURSIVE followup_chain(root_id,id) AS (
 
 // Reception receives the booking projection, never the clinical body or other
 // sections of a patient's record. Saved follow-ups become actionable on save.
-const followupRequestsSQL = followupChains + `, requests AS (
+var followupRequestsSQL = followupChains + `, requests AS (
  SELECT r.id,c.root_id AS root_record_id,r.version AS record_version,
  'doctor_followup' AS source,f.root_id AS patient_id,r.patient_id AS source_patient_id,
  p.name AS patient_name,COALESCE(CAST(n.number AS TEXT),'') AS patient_number,
@@ -35,6 +35,7 @@ const followupRequestsSQL = followupChains + `, requests AS (
  CASE WHEN a.id IS NULL THEN 'pending' ELSE 'booked' END AS booking_status,
  COALESCE(a.id,'') AS appointment_id,COALESCE(a.status,'') AS appointment_status,
  COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order,COALESCE(a.start_at,'') AS appointment_start_at,
+ COALESCE(a.visit_type,'') AS appointment_visit_type,` + visitTypeNamesAsSQL("a.visit_type", "appointment_visit_type") + `,
  CASE WHEN a.status='scheduled' AND a.arrived_at IS NULL AND NOT EXISTS(SELECT 1 FROM visits av WHERE av.appointment_id=a.id) THEN 1 ELSE 0 END AS appointment_actionable,
  CASE WHEN a.id IS NOT NULL AND (link.requested_date<>trim(COALESCE(json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.targetDate'),json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.date'),'')) OR link.visit_type<>trim(COALESCE(json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.type'),''))) THEN 1 ELSE 0 END AS followup_changed,
  COALESCE(t.normalized_text,'') AS search_text
@@ -57,17 +58,18 @@ const followupRequestsSQL = followupChains + `, requests AS (
  AND date(requested_date,'+0 days')=requested_date))
 )`
 
-const receptionRequestColumns = `id,root_record_id,record_version,source,patient_id,source_patient_id,patient_name,patient_number,source_visit_id,saved_at,doctor_name,requested_date,visit_type,visit_type_name_ar,visit_type_name_en,booking_status,appointment_id,appointment_status,booking_day,booking_order,appointment_start_at,appointment_actionable,followup_changed`
+const receptionRequestColumns = `id,root_record_id,record_version,source,patient_id,source_patient_id,patient_name,patient_number,source_visit_id,saved_at,doctor_name,requested_date,visit_type,visit_type_name_ar,visit_type_name_en,booking_status,appointment_id,appointment_status,booking_day,booking_order,appointment_start_at,appointment_visit_type,appointment_visit_type_name_ar,appointment_visit_type_name_en,appointment_actionable,followup_changed`
 
 // Keep each origin's booking workflow and immutable guardian identity. The
 // combined projection is filtered and paginated once, before returning rows.
-const receptionGuardianRequestsSQL = `, display_requests AS (
+var receptionGuardianRequestsSQL = `, display_requests AS (
  SELECT ` + receptionRequestColumns + `,search_text,'' AS guardian_request FROM valid_requests
  UNION ALL
  SELECT r.id,'',r.version,'guardian_portal',r.patient_id,r.patient_id,p.name,
  COALESCE(CAST(n.number AS TEXT),''),'',r.created_at,'',r.start_at,r.visit_type,'','',
  CASE WHEN r.status='approved' THEN 'booked' ELSE 'pending' END,
- COALESCE(a.id,''),COALESCE(a.status,''),COALESCE(bp.booking_day,''),bp.booking_order,COALESCE(a.start_at,''),0,0,
+ COALESCE(a.id,''),COALESCE(a.status,''),COALESCE(bp.booking_day,''),bp.booking_order,COALESCE(a.start_at,''),
+ COALESCE(a.visit_type,''),` + visitTypeNamesAsSQL("a.visit_type", "appointment_visit_type") + `,0,0,
  COALESCE(t.normalized_text,''),
  json_object('id',r.id,'patientId',r.patient_id,'patientName',p.name,'patientNumber',COALESCE(CAST(n.number AS TEXT),''),
  'guardianId',r.guardian_id,'guardianName',g.name,'startAt',r.start_at,'visitType',r.visit_type,'priority',r.priority,

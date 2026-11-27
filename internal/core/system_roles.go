@@ -23,12 +23,15 @@ type SystemRole struct {
 	Applications                []ApplicationCatalogEntry `json:"applications"`
 }
 
+// Fixed roles follow the current catalog and cannot be edited: administrators
+// keep full authority and guardians keep every portal feature (patient bindings
+// still decide which children each guardian may see).
 func IsFixedSystemRole(id string) bool {
-	return id == "admin"
+	return id == "admin" || id == "guardian"
 }
 
 func IsProtectedSystemRole(id string) bool {
-	return IsFixedSystemRole(id) || id == "guardian"
+	return IsFixedSystemRole(id)
 }
 
 func GuardianApplicationCatalog() []ApplicationCatalogEntry {
@@ -106,19 +109,12 @@ func ReadSystemRole(ctx context.Context, q AccessQueryer, id string) (SystemRole
 	if builtin {
 		err = q.QueryRowContext(ctx, "SELECT version FROM system_roles WHERE id=?", id).Scan(&role.Version)
 	}
-	guardianCustomized := false
-	if id == "guardian" && err == nil {
-		if e := q.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM system_role_customizations WHERE role_id=?)", id).Scan(&guardianCustomized); e != nil {
-			return role, e
-		}
-	}
-	if IsFixedSystemRole(id) || id == "guardian" && !guardianCustomized {
+	if IsFixedSystemRole(id) {
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return role, err
 		}
-		// Administrator authority follows the current catalog. Guardian roles
-		// retain their effective defaults until explicitly saved in the editor;
-		// obsolete grant rows must not silently revoke existing portal access.
+		// Fixed roles follow the current catalog; grant rows saved while the
+		// guardian role was still editable no longer change portal access.
 		role.Configured = err == nil
 		if id == "admin" {
 			role.ApplicationScopes = SeedApplicationScopes(role.Levels)

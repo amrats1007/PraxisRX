@@ -10571,10 +10571,10 @@ for (const lang of ["ar", "en"] as const)
         ).toBeFocused();
       }
       for (const [selector, names, full] of [
-        [".clinical-allergies", "Allergen 1 | Allergen 2", "Full reaction 8"],
+        [".clinical-allergies", "Allergen 1 · Allergen 2", "Full reaction 8"],
         [
           ".clinical-chronic-conditions",
-          "Condition 1 | Condition 2",
+          "Condition 1 · Condition 2",
           "Full condition notes 8",
         ],
       ]) {
@@ -10918,7 +10918,7 @@ test("the latest diagnosis remains available after a page of superseded records"
   await page.reload();
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await expect(page.locator(".clinical-diagnosis-summary")).toContainText(
-    "Final | Last active diagnosis | Full saved details",
+    "Final · Last active diagnosis · Full saved details",
   );
   expect(diagnosisReads).toContain(25);
   expect(f.writes).toEqual([]);
@@ -11162,8 +11162,8 @@ for (const lang of ["ar", "en"] as const)
       ).not.toContainText(ar ? "99 كيلوجرام" : "99 kg");
       await expect(page.locator(".clinical-diagnosis-summary")).toContainText(
         ar
-          ? "نهائى | التشخيص الأحدث | Latest diagnosis details"
-          : "Final | Latest diagnosis | Latest diagnosis details",
+          ? "نهائى · التشخيص الأحدث · Latest diagnosis details"
+          : "Final · Latest diagnosis · Latest diagnosis details",
       );
       await expect(page.locator(".clinical-plan-summary")).toContainText(
         "Latest treatment plan",

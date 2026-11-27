@@ -641,8 +641,8 @@ export function PatientVisitEventTimeline({
                       <span className="visit-event-meta">
                         {creationActions.has(event.action)
                           ? ar
-                            ? "إضافة: "
-                            : "Added: "
+                            ? "إضافة/تعديل: "
+                            : "Added/Updated: "
                           : updateActions.has(event.action)
                             ? ar
                               ? "تعديل: "

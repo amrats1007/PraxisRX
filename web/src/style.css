@@ -440,6 +440,12 @@ html[lang="ar"] .sidebar .brand-name {
 .sidebar nav button.active > svg:last-child {
   margin-inline-start: auto;
 }
+.sidebar-nav-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
 .workspace {
   margin-inline-start: 253px;
   width: calc(100% - 253px);

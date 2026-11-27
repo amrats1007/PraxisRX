@@ -67,6 +67,7 @@ export async function receptionFixture(
     prepareDay,
     paginateDay = false,
     applicationScopes,
+    appointmentRows,
   }: {
     permissions: string[];
     lang?: string;
@@ -77,6 +78,7 @@ export async function receptionFixture(
     prepareDay?: (day: any) => any;
     paginateDay?: boolean;
     applicationScopes?: Record<string, Record<string, number>>;
+    appointmentRows?: any[];
   },
 ) {
   await page.addInitScript(
@@ -267,7 +269,7 @@ export async function receptionFixture(
       data =
         url.searchParams.get("countsOnly") === "true"
           ? { scheduled: 1, cancelled: 0 }
-          : [
+          : appointmentRows || [
               {
                 id: "a2",
                 patientId: "p2",

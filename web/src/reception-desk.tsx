@@ -970,6 +970,7 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
                 resource={{
                   loading: day.loading,
                   error: day.error,
+                  errorCode: day.errorCode,
                   reload: day.reload,
                 }}
               >
