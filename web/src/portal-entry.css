@@ -252,6 +252,37 @@
   }
 }
 
+/* Guardian sign-up: the three-step card is far taller than the clinic story,
+   so the guide moves up into the story's column beside the card instead of
+   leaving that column empty. On one column it simply follows the card. */
+.portal-entry-signup > .portal-guide {
+  margin-top: 0;
+}
+@media (min-width: 601px) {
+  .portal-entry .portal-entry-signup {
+    /* The card spans both rows; 1fr keeps it from stretching the story row. */
+    grid-template-rows: auto 1fr;
+    row-gap: 24px;
+  }
+  .portal-entry-signup > .portal-entry-story {
+    grid-area: 1 / 1;
+  }
+  .portal-entry-signup > .portal-login-card {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .portal-entry-signup > .portal-guide {
+    grid-area: 2 / 1;
+    padding: 22px;
+  }
+  .portal-entry-signup .portal-guide-heading {
+    margin-bottom: 18px;
+  }
+  .portal-entry-signup .portal-guide-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
 .portal-login-card input[aria-invalid="true"] {
   border-color: var(--danger);
 }

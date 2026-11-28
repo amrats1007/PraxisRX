@@ -291,6 +291,11 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 	switch action {
 	case "certificate.renew":
 		return one("settings.manage")
+	case "conversation.message":
+		// Accounts without managed application levels keep the shared inbox
+		// through their patient-facing grants; managed accounts also need the
+		// messages application level checked by command access.
+		return one("messages.send|" + LegacyMessagingPermissions)
 	case "access_role.create", "system_role.create":
 		return one("users.create")
 	case "access_role.update", "system_role.update":
@@ -332,9 +337,11 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 	case "appointment.swap", "appointment.reorder", "appointment.no_show", "appointment.restore":
 		return one("appointments.manage")
 	case "booking_request.approve":
-		return PermissionRequirements{"appointments.review", "appointments.create"}, nil
-	case "booking_request.reject":
-		return one("appointments.review")
+		r := PermissionRequirements{"appointments.review", "appointments.create"}
+		if text("chiefComplaint") != "" {
+			r = append(r, "visits.intake.create|clinical.create")
+		}
+		return r, nil
 	case "visit.arrive":
 		r := PermissionRequirements{"visits.create"}
 		if text("chiefComplaint") != "" || len(JSON(p["observations"])) > 2 && p["observations"] != nil {
@@ -489,7 +496,7 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			return one("settings.manage")
 		}
 		return one("settings.create")
-	case "policy.footer":
+	case "policy.footer", "policy.requirement":
 		return one("settings.manage")
 	case "settings.update":
 		if replay {

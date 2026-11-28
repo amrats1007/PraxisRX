@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const bundle = buildSync({
   stdin: {
     contents:
-      'export { AppContext, Field, money, date } from "./src/ui"; export { ReceptionPagination } from "./src/reception-pagination"; export { AdministrationHome } from "./src/administration-home"; export { GrowthPlot } from "./src/growth"; export { ClinicPhones } from "./src/clinic-presentation"; export { BookingRequestDialog } from "./src/booking-request-dialog";',
+      'export { AppContext, Field, money, date } from "./src/ui"; export { ReceptionPagination } from "./src/reception-pagination"; export { AdministrationHome } from "./src/administration-home"; export { GrowthPlot } from "./src/growth"; export { ClinicPhones } from "./src/clinic-presentation";',
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -36,7 +36,6 @@ const {
   AdministrationHome,
   GrowthPlot,
   ClinicPhones,
-  BookingRequestDialog,
 } = compiled.exports;
 const easternDigits = /[\u0660-\u0669\u06f0-\u06f9]/;
 
@@ -73,32 +72,6 @@ test("Arabic currency retains its Arabic currency label with Western digits", ()
   expect(rendered).toMatch(/ج\.م\./);
   expect(rendered).not.toMatch(easternDigits);
   expect(money(123450, "en")).toContain("1,234.50");
-});
-
-test("booking reviewers without patient-read permission see the original numeric patient reference", () => {
-  const id = "01a1411b-299e-75f7-8261-947760841052";
-  const html = markup(
-    createElement(BookingRequestDialog, {
-      clinic: {},
-      request: {
-        id: "synthetic-request",
-        patientId: id,
-        patientNumber: "12345",
-        canonicalPatientNumber: "67890",
-        patientName: "طفل للاختبار",
-        startAt: "2030-01-14T09:00:00Z",
-        status: "pending",
-        version: 1,
-      },
-      onClose: () => {},
-      onSaved: () => {},
-    }),
-    "ar",
-    ["appointments.review"],
-  );
-  expect(html).toContain("12345");
-  expect(html).not.toContain(id);
-  expect(html).not.toContain("67890");
 });
 
 test("Arabic dates retain Cairo time and Arabic day periods with Western digits", () => {

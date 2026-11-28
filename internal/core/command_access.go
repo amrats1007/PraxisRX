@@ -95,7 +95,7 @@ func applicationPermissionLevel(id, p string) int {
 
 func defaultCommandApplicationLevel(action, id string) int {
 	switch action {
-	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "diagnosis.catalog.add", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload":
+	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "diagnosis.catalog.add", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload", "conversation.message":
 		return 2
 	case "visit.arrive":
 		if id == "visits" || id == "intake" {

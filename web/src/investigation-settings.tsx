@@ -532,15 +532,6 @@ export function InvestigationSettings({
               },
             ]}
           >
-            {!visible.length && filtering && (
-              <button
-                type="button"
-                disabled={selectionDisabled}
-                onClick={() => setFilters(allFilters)}
-              >
-                {ar ? "مسح البحث والتصفية" : "Clear Search and Filters"}
-              </button>
-            )}
             {draft && (
               <p className="muted">
                 {ar

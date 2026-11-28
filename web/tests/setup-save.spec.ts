@@ -182,7 +182,12 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     const second = page.locator(".clinic-phone-row").nth(1);
     await second.locator('input[type="tel"]').fill("+201011223344");
-    await second.locator("select").selectOption("whatsapp");
+    await second
+      .getByRole("combobox", {
+        name: lang === "ar" ? "نوع وسيلة الإتصال" : "Contact Method Type",
+        exact: true,
+      })
+      .selectOption("whatsapp");
     await second
       .getByLabel(descriptions.en, { exact: true })
       .fill("Appointment messages");
@@ -191,13 +196,13 @@ for (const lang of ["ar", "en"] as const) {
     expect(calls).toHaveLength(1);
     expect(calls[0].body.clinic.phones).toEqual([
       {
-        number: "01012345678",
+        number: "+20 1012345678",
         kind: "mobile",
         labelAr: "استقبال",
         labelEn: "Reception",
       },
       {
-        number: "+201011223344",
+        number: "+20 1011223344",
         kind: "whatsapp",
         labelEn: "Appointment messages",
       },
@@ -755,15 +760,15 @@ for (const lang of ["ar", "en"] as const) {
       "doctor@example.test",
     ]);
     expect(calls[0].body.clinic.email).toBe("reception@example.test");
-    expect(calls[0].body.phone).toBe("+201022334455");
+    expect(calls[0].body.phone).toBe("+20 1022334455");
     expect(calls[0].body.email).toBe("admin@example.test");
-    await expect(administratorPhone).toHaveValue(" +201022334455 ");
+    await expect(administratorPhone).toHaveValue("1022334455");
     await expect(administratorEmail).toHaveValue("admin@example.test");
     await expect(email.nth(1)).toHaveValue("doctor@example.test");
     await page.locator('button[type="submit"]').click();
     await expect.poll(() => calls.length).toBe(2);
     expect(calls[1].body.clinic.emails).toEqual(calls[0].body.clinic.emails);
-    expect(calls[1].body.phone).toBe("+201022334455");
+    expect(calls[1].body.phone).toBe("+20 1022334455");
     expect(calls[1].body.email).toBe("admin@example.test");
     await expect(page.locator(".setup-page")).toHaveCount(0);
   });

@@ -94,7 +94,7 @@ async function fillPatient(dialog: Locator) {
     await fields
       .locator('input[type="radio"][name="gender"][value="female"]')
       .check();
-  await fields.locator('[name="phone"]').fill("01099999999");
+  await fields.locator('[data-phone-name="phone"]').fill("01099999999");
 }
 
 for (const lang of ["ar", "en"] as const) {

@@ -38,9 +38,11 @@ func GuardianApplicationCatalog() []ApplicationCatalogEntry {
 	return []ApplicationCatalogEntry{
 		{"guardian-children", "الأطفال وبياناتهم", "Children and Demographics", true},
 		{"guardian-appointments", "الحجوزات والمواعيد", "Bookings and Appointments", true},
+		{"guardian-visits", "الزيارات", "Visits", true},
 		{"guardian-records", "السجل الطبي والنتائج", "Medical Records and Results", true},
 		{"guardian-documents", "المستندات والتصدير", "Documents and Export", true},
 		{"guardian-payments", "المدفوعات والاسترداد", "Payments and Refunds", true},
+		{"guardian-messages", "مراسلة العيادة", "Clinic Messages", true},
 	}
 }
 
@@ -86,6 +88,7 @@ func DefaultSystemRoleLevels(id string) map[string]int {
 		for _, app := range []string{"report-visits", "report-clinical"} {
 			levels[app] = 1
 		}
+		levels["messages"] = 3
 		return levels
 	}
 	if id == "assistant" {
@@ -95,6 +98,7 @@ func DefaultSystemRoleLevels(id string) map[string]int {
 		levels["refunds"] = 2
 		levels["report-visits"] = 1
 		levels["report-queue"] = 1
+		levels["messages"] = 3
 	}
 	return levels
 }
@@ -232,6 +236,8 @@ func GuardianRouteFeature(path string) string {
 		return "guardian-appointments"
 	case "queue":
 		return "guardian-queue"
+	case "visits":
+		return "guardian-visits"
 	case "records":
 		if strings.Contains(path, "export") {
 			return "guardian-documents"
@@ -243,6 +249,8 @@ func GuardianRouteFeature(path string) string {
 		return "guardian-documents"
 	case "charges", "refunds", "payments", "financial-summary":
 		return "guardian-payments"
+	case "messages":
+		return "guardian-messages"
 	}
 	return ""
 }

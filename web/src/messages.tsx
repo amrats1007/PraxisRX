@@ -1,0 +1,1303 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCheck,
+  Clock3,
+  FileText,
+  Inbox,
+  MessageSquarePlus,
+  MessagesSquare,
+  Paperclip,
+  Phone,
+  Search,
+  SendHorizontal,
+  Stethoscope,
+  X,
+} from "lucide-react";
+import { api, applicationScopeHeaders, ApiError } from "./api";
+import { displayLocale } from "./i18n";
+import { messagesScope, messagingLevel } from "./messages-access";
+import { useActiveWorkspaceRole } from "./active-workspace";
+import { useApp, useResource } from "./ui";
+import "./messages.css";
+
+type Lang = "ar" | "en";
+type Portal = "staff" | "guardian";
+type Child = { id: string; name: string };
+type Guardian = {
+  id: string;
+  name: string;
+  nameEn: string;
+  phone: string;
+  active: boolean;
+  children: Child[];
+};
+type MessageFile = {
+  id: string;
+  name: string;
+  mediaType: string;
+  size: number;
+};
+type Message = {
+  id: string;
+  seq: number;
+  authorId: string;
+  authorPortal: Portal;
+  authorName: string;
+  authorNameEn: string;
+  body: string;
+  patientId?: string;
+  patientName?: string;
+  file?: MessageFile;
+  createdAt: string;
+  own: boolean;
+};
+type Detail = {
+  conversation: {
+    id: string;
+    lastSeq: number;
+    lastMessageAt: string;
+  } | null;
+  guardian?: Guardian;
+  children: Child[];
+  messages: Message[];
+  hasMore: boolean;
+  readSeq: number;
+  counterpartReadSeq: number;
+  unread: number;
+};
+type InboxItem = {
+  id: string;
+  guardian: Guardian;
+  lastSeq: number;
+  lastMessageAt: string;
+  lastMessage: {
+    body: string;
+    authorPortal: Portal;
+    authorName: string;
+    authorNameEn: string;
+    fileName?: string;
+  } | null;
+  unread: number;
+  awaitingReply: boolean;
+};
+type Pending = {
+  key: string;
+  body: string;
+  fileName?: string;
+  patientName?: string;
+  createdAt: string;
+};
+type Pulse = {
+  action: string;
+  resource: string;
+  guardianId: string;
+  actorId: string;
+  portal: Portal;
+  name?: string;
+};
+
+const TIME_ZONE = "Africa/Cairo";
+
+function personName(lang: Lang, name?: string, nameEn?: string) {
+  return (lang === "ar" ? name || nameEn : nameEn || name) || "";
+}
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] || "") + (parts.length > 1 ? parts[1][0] : "");
+}
+function dayKey(value: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
+}
+function clock(value: string, lang: Lang) {
+  return new Intl.DateTimeFormat(displayLocale(lang), {
+    timeZone: TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+function dayLabel(value: string, lang: Lang) {
+  const key = dayKey(value);
+  const today = dayKey(new Date().toISOString());
+  const yesterday = dayKey(new Date(Date.now() - 864e5).toISOString());
+  if (key === today) return lang === "ar" ? "اليوم" : "Today";
+  if (key === yesterday) return lang === "ar" ? "أمس" : "Yesterday";
+  return new Intl.DateTimeFormat(displayLocale(lang), {
+    timeZone: TIME_ZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(value));
+}
+function listTime(value: string, lang: Lang) {
+  if (!value) return "";
+  const key = dayKey(value);
+  if (key === dayKey(new Date().toISOString())) return clock(value, lang);
+  if (key === dayKey(new Date(Date.now() - 864e5).toISOString()))
+    return lang === "ar" ? "أمس" : "Yesterday";
+  return new Intl.DateTimeFormat(displayLocale(lang), {
+    timeZone: TIME_ZONE,
+    day: "numeric",
+    month: "short",
+  }).format(new Date(value));
+}
+function fileSize(size: number, lang: Lang) {
+  const kb = size / 1024;
+  const value =
+    kb < 1024
+      ? `${Math.max(1, Math.round(kb))} ${lang === "ar" ? "ك.ب" : "KB"}`
+      : `${(kb / 1024).toFixed(1)} ${lang === "ar" ? "م.ب" : "MB"}`;
+  return value;
+}
+function errorText(error: unknown, lang: Lang) {
+  if (error instanceof ApiError || error instanceof Error) return error.message;
+  return lang === "ar" ? "تعذر إتمام الطلب" : "The request failed";
+}
+
+/** Fetches a protected file once and exposes it as an object URL. */
+function useFileURL(path: string | null, scope: string | null | undefined) {
+  const [url, setURL] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    let created: string | null = null;
+    const controller = new AbortController();
+    fetch("/api/v1" + path, {
+      credentials: "include",
+      cache: "no-store",
+      signal: controller.signal,
+      headers: applicationScopeHeaders(path, scope),
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        return response.blob();
+      })
+      .then((blob) => {
+        if (!active) return;
+        created = URL.createObjectURL(blob);
+        setURL(created);
+      })
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+      controller.abort();
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [path, scope]);
+  return { url, failed };
+}
+
+async function saveFile(path: string, name: string, scope?: string | null) {
+  const response = await fetch("/api/v1" + path, {
+    credentials: "include",
+    cache: "no-store",
+    headers: applicationScopeHeaders(path, scope),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Attachment({
+  file,
+  path,
+  scope,
+  lang,
+  onLoad,
+}: {
+  file: MessageFile;
+  path: string;
+  scope?: string | null;
+  lang: Lang;
+  onLoad?: () => void;
+}) {
+  const image = file.mediaType.startsWith("image/");
+  const { url, failed } = useFileURL(image ? path + "?inline=1" : null, scope);
+  const { notify } = useApp();
+  const download = () =>
+    saveFile(path, file.name, scope).catch(() =>
+      notify(
+        lang === "ar" ? "تعذر تنزيل الملف" : "Could not download the file",
+        true,
+      ),
+    );
+  if (image)
+    return (
+      <button
+        type="button"
+        className="message-image"
+        onClick={() =>
+          url ? window.open(url, "_blank", "noopener") : download()
+        }
+        aria-label={(lang === "ar" ? "عرض الصورة " : "View image ") + file.name}
+      >
+        {url ? (
+          <img src={url} alt={file.name} onLoad={onLoad} />
+        ) : (
+          <span className="message-image-placeholder">
+            {failed
+              ? lang === "ar"
+                ? "تعذر عرض الصورة"
+                : "Image unavailable"
+              : lang === "ar"
+                ? "جارٍ تحميل الصورة…"
+                : "Loading image…"}
+          </span>
+        )}
+      </button>
+    );
+  return (
+    <button type="button" className="message-file" onClick={download}>
+      <span className="message-file-icon" aria-hidden="true">
+        <FileText size={20} />
+      </span>
+      <span>
+        <strong dir="auto">{file.name}</strong>
+        <small>
+          PDF · {fileSize(file.size, lang)} ·{" "}
+          {lang === "ar" ? "تنزيل" : "Download"}
+        </small>
+      </span>
+    </button>
+  );
+}
+
+/** A stable palette slot per name so each family is easy to spot in the inbox. */
+function avatarHue(name: string) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return hash % 6;
+}
+
+function Avatar({
+  name,
+  tone,
+  size,
+}: {
+  name: string;
+  tone?: "clinic";
+  size?: "large";
+}) {
+  return (
+    <span
+      className="message-avatar"
+      data-tone={tone}
+      data-hue={tone ? undefined : avatarHue(name)}
+      data-size={size}
+      aria-hidden="true"
+    >
+      {tone === "clinic" ? (
+        <Stethoscope size={size ? 20 : 18} />
+      ) : (
+        initials(name) || "؟"
+      )}
+    </span>
+  );
+}
+
+/** A live conversation: history, read receipts, typing and the composer. */
+function ConversationThread({
+  basePath,
+  viewer,
+  guardianId,
+  canSend,
+  scope,
+  header,
+  intro,
+}: {
+  basePath: string;
+  viewer: Portal;
+  guardianId: string;
+  canSend: boolean;
+  scope?: string | null;
+  header?: (detail: Detail | null) => ReactNode;
+  intro?: ReactNode;
+}) {
+  const { lang, actor, notify, online } = useApp();
+  const ar = lang === "ar";
+  const resource = useResource<Detail>(basePath, "append", {
+    applicationScope: scope,
+  });
+  const detail = resource.data;
+  const [older, setOlder] = useState<Message[]>([]);
+  const [olderMore, setOlderMore] = useState<boolean | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [typing, setTyping] = useState<{ name: string; until: number } | null>(
+    null,
+  );
+  const [body, setBody] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [patientId, setPatientId] = useState("");
+  const [sending, setSending] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const stick = useRef(true);
+  const lastTyping = useRef(0);
+  const readSent = useRef(0);
+
+  useEffect(() => {
+    setOlder([]);
+    setOlderMore(null);
+    setPending([]);
+    setTyping(null);
+    setBody("");
+    setFile(null);
+    setPatientId("");
+    stick.current = true;
+    readSent.current = 0;
+  }, [basePath]);
+
+  const messages = useMemo(() => {
+    const seen = new Set<string>();
+    return [...older, ...(detail?.messages || [])].filter((message) =>
+      seen.has(message.id) ? false : (seen.add(message.id), true),
+    );
+  }, [older, detail?.messages]);
+  const children = detail?.children || detail?.guardian?.children || [];
+  const hasMore = olderMore ?? detail?.hasMore ?? false;
+  const lastSeq = detail?.conversation?.lastSeq || 0;
+
+  // Keep the newest message in view unless the reader scrolled up.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element && stick.current) element.scrollTop = element.scrollHeight;
+  }, [messages.length, pending.length, typing?.name, basePath]);
+  // Images load after layout; keep the reader at the newest message.
+  const keepLatestInView = () => {
+    const element = scroller.current;
+    if (element && stick.current) element.scrollTop = element.scrollHeight;
+  };
+  const onScroll = () => {
+    const element = scroller.current;
+    if (!element) return;
+    stick.current =
+      element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+  };
+
+  // Read receipts: mark the latest message read while the page is visible.
+  const markRead = useCallback(() => {
+    if (
+      !lastSeq ||
+      document.visibilityState !== "visible" ||
+      lastSeq <= Math.max(readSent.current, detail?.readSeq || 0)
+    )
+      return;
+    readSent.current = lastSeq;
+    void api(
+      basePath + "/read",
+      "POST",
+      { seq: lastSeq },
+      undefined,
+      undefined,
+      { applicationScope: scope, background: true },
+    ).catch(() => {
+      readSent.current = 0;
+    });
+  }, [basePath, lastSeq, detail?.readSeq, scope]);
+  useEffect(() => {
+    markRead();
+    document.addEventListener("visibilitychange", markRead);
+    window.addEventListener("focus", markRead);
+    return () => {
+      document.removeEventListener("visibilitychange", markRead);
+      window.removeEventListener("focus", markRead);
+    };
+  }, [markRead]);
+
+  // Typing indicators arrive as live pulses for this guardian's conversation.
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const pulse = (event as CustomEvent<Pulse>).detail;
+      if (!pulse || pulse.guardianId !== guardianId) return;
+      if (pulse.action === "conversation.typing" && pulse.actorId !== actor?.id)
+        setTyping({
+          name:
+            pulse.portal === "staff" && viewer === "guardian"
+              ? pulse.name || (ar ? "فريق العيادة" : "Clinic team")
+              : pulse.name || "",
+          until: Date.now() + 5000,
+        });
+      if (pulse.action === "conversation.updated") setTyping(null);
+    };
+    window.addEventListener("praxisrx-conversation", listener);
+    return () => window.removeEventListener("praxisrx-conversation", listener);
+  }, [guardianId, actor?.id, viewer, ar]);
+  useEffect(() => {
+    if (!typing) return;
+    const timer = setTimeout(
+      () => setTyping(null),
+      Math.max(0, typing.until - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [typing]);
+
+  const loadOlder = async () => {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    const element = scroller.current;
+    const previousHeight = element?.scrollHeight || 0;
+    try {
+      const page = await api<Detail>(
+        `${basePath}${basePath.includes("?") ? "&" : "?"}before=${first.seq}`,
+        "GET",
+        undefined,
+        undefined,
+        undefined,
+        { applicationScope: scope },
+      );
+      stick.current = false;
+      setOlder((current) => [...page.messages, ...current]);
+      setOlderMore(page.hasMore);
+      requestAnimationFrame(() => {
+        if (element) element.scrollTop += element.scrollHeight - previousHeight;
+      });
+    } catch (error) {
+      notify(errorText(error, lang), true);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const signalTyping = () => {
+    if (Date.now() - lastTyping.current < 3000) return;
+    lastTyping.current = Date.now();
+    void api(basePath + "/typing", "POST", {}, undefined, undefined, {
+      applicationScope: scope,
+      background: true,
+    }).catch(() => {});
+  };
+
+  const send = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const text = body.trim();
+    if ((!text && !file) || sending || !canSend) return;
+    const key = crypto.randomUUID();
+    const data = new FormData();
+    data.append("body", text);
+    if (patientId) data.append("patientId", patientId);
+    if (file) data.append("file", file);
+    const entry: Pending = {
+      key,
+      body: text,
+      fileName: file?.name,
+      patientName: children.find((child) => child.id === patientId)?.name,
+      createdAt: new Date().toISOString(),
+    };
+    const previous = { body, file, patientId };
+    setPending((current) => [...current, entry]);
+    setBody("");
+    setFile(null);
+    stick.current = true;
+    setSending(true);
+    try {
+      await api(basePath, "POST", data, { "Idempotency-Key": key }, undefined, {
+        applicationScope: scope,
+      });
+      resource.reload();
+    } catch (error) {
+      setBody(previous.body);
+      setFile(previous.file);
+      setPatientId(previous.patientId);
+      notify(errorText(error, lang), true);
+    } finally {
+      setPending((current) => current.filter((item) => item.key !== key));
+      setSending(false);
+      textarea.current?.focus();
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      void send();
+    }
+  };
+  useLayoutEffect(() => {
+    const element = textarea.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = Math.min(element.scrollHeight, 160) + "px";
+  }, [body]);
+
+  const outgoing = (message: Message) => message.authorPortal === viewer;
+  const counterpartRead = detail?.counterpartReadSeq || 0;
+  const rows: ReactNode[] = [];
+  let lastDay = "";
+  messages.forEach((message, index) => {
+    const day = dayKey(message.createdAt);
+    if (day !== lastDay) {
+      lastDay = day;
+      rows.push(
+        <div className="message-day" key={"day-" + day} role="separator">
+          <span>{dayLabel(message.createdAt, lang)}</span>
+        </div>,
+      );
+    }
+    const previous = messages[index - 1];
+    const grouped =
+      previous &&
+      previous.authorId === message.authorId &&
+      dayKey(previous.createdAt) === day &&
+      new Date(message.createdAt).getTime() -
+        new Date(previous.createdAt).getTime() <
+        5 * 60 * 1000;
+    const out = outgoing(message);
+    const author = personName(lang, message.authorName, message.authorNameEn);
+    const showAuthor =
+      !grouped && (!out || (viewer === "staff" && !message.own)) && !!author;
+    const seen = out && counterpartRead >= message.seq;
+    rows.push(
+      <div
+        key={message.id}
+        className="message-row"
+        data-direction={out ? "out" : "in"}
+        data-grouped={grouped || undefined}
+      >
+        <article
+          className="message-bubble"
+          aria-label={`${author} ${clock(message.createdAt, lang)}`}
+        >
+          {showAuthor && (
+            <header className="message-author">
+              {author}
+              {message.authorPortal === "staff" && viewer === "guardian" && (
+                <span> · {ar ? "فريق العيادة" : "Clinic team"}</span>
+              )}
+            </header>
+          )}
+          {message.patientName && (
+            <span className="message-child">
+              {ar ? "بخصوص: " : "About: "}
+              {message.patientName}
+            </span>
+          )}
+          {message.file && (
+            <Attachment
+              file={message.file}
+              path={`${basePath}/files/${message.file.id}`}
+              scope={scope}
+              lang={lang}
+              onLoad={keepLatestInView}
+            />
+          )}
+          {message.body && (
+            <p dir="auto" className="message-text">
+              {message.body}
+            </p>
+          )}
+          <footer className="message-meta">
+            <time dateTime={message.createdAt}>
+              {clock(message.createdAt, lang)}
+            </time>
+            {out &&
+              (seen ? (
+                <CheckCheck
+                  size={15}
+                  className="message-seen"
+                  aria-label={ar ? "تمت القراءة" : "Seen"}
+                />
+              ) : (
+                <Check size={15} aria-label={ar ? "تم الإرسال" : "Sent"} />
+              ))}
+          </footer>
+        </article>
+      </div>,
+    );
+  });
+  for (const item of pending)
+    rows.push(
+      <div
+        key={item.key}
+        className="message-row"
+        data-direction="out"
+        data-pending
+      >
+        <article className="message-bubble">
+          {item.patientName && (
+            <span className="message-child">
+              {ar ? "بخصوص: " : "About: "}
+              {item.patientName}
+            </span>
+          )}
+          {item.fileName && (
+            <span className="message-file" data-pending>
+              <span className="message-file-icon" aria-hidden="true">
+                <Paperclip size={18} />
+              </span>
+              <span>
+                <strong dir="auto">{item.fileName}</strong>
+              </span>
+            </span>
+          )}
+          {item.body && (
+            <p dir="auto" className="message-text">
+              {item.body}
+            </p>
+          )}
+          <footer className="message-meta">
+            <time>{clock(item.createdAt, lang)}</time>
+            <Clock3 size={14} aria-label={ar ? "جارٍ الإرسال" : "Sending"} />
+          </footer>
+        </article>
+      </div>,
+    );
+
+  const disabled = !canSend || !online;
+  return (
+    <section
+      className="message-thread"
+      aria-label={ar ? "المحادثة" : "Conversation"}
+    >
+      {header?.(detail)}
+      <div
+        className="message-scroll"
+        ref={scroller}
+        onScroll={onScroll}
+        aria-live="polite"
+        aria-busy={resource.loading || undefined}
+      >
+        {hasMore && (
+          <button
+            type="button"
+            className="message-older"
+            onClick={loadOlder}
+            disabled={loadingOlder}
+          >
+            {loadingOlder
+              ? ar
+                ? "جارٍ التحميل…"
+                : "Loading…"
+              : ar
+                ? "عرض الرسائل الأقدم"
+                : "Show Earlier Messages"}
+          </button>
+        )}
+        {resource.error ? (
+          <div className="message-empty" role="alert">
+            <p>{resource.error}</p>
+            <button type="button" onClick={resource.reload}>
+              {ar ? "إعادة المحاولة" : "Try Again"}
+            </button>
+          </div>
+        ) : !resource.loading && !messages.length && !pending.length ? (
+          <div className="message-empty">{intro}</div>
+        ) : (
+          rows
+        )}
+        {typing && (
+          <div className="message-row" data-direction="in">
+            <div className="message-typing" aria-live="polite">
+              <span className="message-typing-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              {typing.name
+                ? ar
+                  ? `${typing.name} يكتب الآن…`
+                  : `${typing.name} is typing…`
+                : ar
+                  ? "يكتب الآن…"
+                  : "Typing…"}
+            </div>
+          </div>
+        )}
+      </div>
+      {canSend ? (
+        <form className="message-composer" onSubmit={send}>
+          {(children.length > 0 || file) && (
+            <div className="message-composer-context">
+              {children.length > 0 && (
+                <label className="message-about">
+                  <span>{ar ? "بخصوص" : "About"}</span>
+                  <select
+                    value={patientId}
+                    onChange={(event) => setPatientId(event.target.value)}
+                    disabled={disabled}
+                  >
+                    <option value="">
+                      {ar ? "استفسار عام" : "General Question"}
+                    </option>
+                    {children.map((child) => (
+                      <option key={child.id} value={child.id}>
+                        {child.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {file && (
+                <span className="message-attachment-chip">
+                  <Paperclip size={15} aria-hidden="true" />
+                  <span dir="auto">{file.name}</span>
+                  <button
+                    type="button"
+                    data-action="delete"
+                    onClick={() => setFile(null)}
+                    aria-label={ar ? "إزالة المرفق" : "Remove Attachment"}
+                  >
+                    <X size={15} />
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
+          <div className="message-composer-row">
+            <input
+              ref={fileInput}
+              type="file"
+              hidden
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(event) => {
+                const chosen = event.target.files?.[0];
+                event.target.value = "";
+                if (!chosen) return;
+                if (chosen.size > 25 * 1024 * 1024) {
+                  notify(
+                    ar
+                      ? "اختر ملفاً لا يزيد عن 25 ميجابايت"
+                      : "Choose a file up to 25 MB",
+                    true,
+                  );
+                  return;
+                }
+                setFile(chosen);
+              }}
+            />
+            <div
+              className="message-field"
+              data-disabled={disabled || undefined}
+            >
+              <button
+                type="button"
+                className="message-icon-button"
+                onClick={() => fileInput.current?.click()}
+                disabled={disabled}
+                aria-label={
+                  ar ? "إرفاق صورة أو ملف PDF" : "Attach a Photo or PDF"
+                }
+                data-tooltip={
+                  ar ? "إرفاق صورة أو ملف PDF" : "Attach a Photo or PDF"
+                }
+              >
+                <Paperclip size={20} />
+              </button>
+              <textarea
+                ref={textarea}
+                rows={1}
+                dir="auto"
+                value={body}
+                maxLength={4000}
+                disabled={disabled}
+                aria-label={ar ? "نص الرسالة" : "Message"}
+                placeholder={
+                  online
+                    ? ar
+                      ? "اكتب رسالتك…"
+                      : "Write a message…"
+                    : ar
+                      ? "لا يوجد اتصال بخادم العيادة"
+                      : "Not connected to the clinic server"
+                }
+                onChange={(event) => {
+                  setBody(event.target.value);
+                  if (event.target.value.trim()) signalTyping();
+                }}
+                onKeyDown={onKeyDown}
+              />
+            </div>
+            <button
+              type="submit"
+              className="message-send"
+              disabled={disabled || sending || (!body.trim() && !file)}
+              aria-label={ar ? "إرسال" : "Send"}
+            >
+              <SendHorizontal size={20} />
+            </button>
+          </div>
+          <small className="message-hint">
+            {ar
+              ? "اضغط Enter للإرسال و Shift+Enter لسطر جديد"
+              : "Press Enter to send, Shift+Enter for a new line"}
+          </small>
+        </form>
+      ) : (
+        <p className="message-readonly">
+          {ar
+            ? "صلاحيتك تسمح بقراءة الرسائل فقط."
+            : "Your access lets you read messages only."}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * On phones and tablets the chat fills the space between its top edge and the
+ * bottom tab bar, so the composer always stays visible above it.
+ */
+function useTouchFill() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const device = document.documentElement.dataset.device;
+    if (!element || !device || device === "desktop") return;
+    const fit = () => {
+      const tabBar = document.querySelector(".touch-nav");
+      const bottom = tabBar ? tabBar.getBoundingClientRect().top : innerHeight;
+      const top = element.getBoundingClientRect().top;
+      element.style.height = Math.max(360, bottom - top - 12) + "px";
+    };
+    fit();
+    addEventListener("resize", fit);
+    return () => {
+      removeEventListener("resize", fit);
+      element.style.height = "";
+    };
+  }, []);
+  return ref;
+}
+
+/** The guardian's single conversation with the clinic team. */
+function GuardianMessages() {
+  const { lang, actor } = useApp();
+  const ar = lang === "ar";
+  const fill = useTouchFill();
+  return (
+    <div className="messages-app" data-portal="guardian" ref={fill}>
+      <ConversationThread
+        basePath="/guardian/messages"
+        viewer="guardian"
+        guardianId={actor?.id || ""}
+        canSend
+        header={() => (
+          <header className="message-thread-header">
+            <Avatar name="" tone="clinic" size="large" />
+            <div className="message-thread-title">
+              <strong>{ar ? "فريق العيادة" : "Clinic Team"}</strong>
+              <small>
+                {ar
+                  ? "يرد عليك الطبيب أو فريق الاستقبال خلال مواعيد العمل"
+                  : "A doctor or the reception team replies during working hours"}
+              </small>
+            </div>
+          </header>
+        )}
+        intro={
+          <>
+            <span className="message-illustration" aria-hidden="true">
+              <MessagesSquare size={34} />
+            </span>
+            <strong>
+              {ar ? "راسل فريق العيادة" : "Message the Clinic Team"}
+            </strong>
+            <p>
+              {ar
+                ? "اسأل عن المواعيد أو الأدوية أو النتائج، وأرفق صورة أو ملف PDF عند الحاجة. للحالات الطارئة اتصل بالعيادة أو توجه إلى أقرب طوارئ."
+                : "Ask about appointments, medicines or results, and attach a photo or PDF when needed. For emergencies, call the clinic or go to the nearest emergency department."}
+            </p>
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+const filters = [
+  { id: "all", ar: "الكل", en: "All" },
+  { id: "awaiting", ar: "بانتظار الرد", en: "Awaiting Reply" },
+  { id: "unread", ar: "غير مقروءة", en: "Unread" },
+] as const;
+
+function useDebounced<T>(value: T, delay: number) {
+  const [current, setCurrent] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setCurrent(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return current;
+}
+
+function GuardianPicker({
+  scope,
+  onPick,
+  onClose,
+}: {
+  scope?: string | null;
+  onPick: (guardian: Guardian) => void;
+  onClose: () => void;
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const [search, setSearch] = useState("");
+  const query = useDebounced(search.trim(), 300);
+  const results = useResource<Guardian[]>(
+    "/staff/messages/guardians?q=" + encodeURIComponent(query),
+    "append",
+    { applicationScope: scope, keepPreviousDataFor: "message-guardians" },
+  );
+  return (
+    <div
+      className="message-picker"
+      role="dialog"
+      aria-label={ar ? "رسالة جديدة" : "New Message"}
+    >
+      <div className="message-picker-head">
+        <strong>{ar ? "رسالة جديدة" : "New Message"}</strong>
+        <button
+          type="button"
+          className="message-icon-button"
+          onClick={onClose}
+          aria-label={ar ? "إغلاق" : "Close"}
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <label className="message-search">
+        <Search size={17} aria-hidden="true" />
+        <input
+          type="search"
+          autoFocus
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={
+            ar ? "اسم ولي الأمر أو الطفل أو الهاتف" : "Guardian, child or phone"
+          }
+          aria-label={ar ? "البحث عن ولي أمر" : "Find a Guardian"}
+        />
+      </label>
+      <ul className="message-picker-list">
+        {(results.data || []).map((guardian) => {
+          const name = personName(lang, guardian.name, guardian.nameEn);
+          return (
+            <li key={guardian.id}>
+              <button type="button" onClick={() => onPick(guardian)}>
+                <Avatar name={name} />
+                <span>
+                  <strong>{name}</strong>
+                  <small>
+                    {guardian.children
+                      .map((child) => child.name)
+                      .join(ar ? "، " : ", ")}
+                    {guardian.phone ? ` · ${guardian.phone}` : ""}
+                  </small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {results.data && !results.data.length && (
+          <li className="message-picker-empty">
+            {ar
+              ? "لا يوجد ولي أمر موثّق مطابق للبحث"
+              : "No verified guardian matches this search"}
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/** The clinic team's shared inbox of guardian conversations. */
+function StaffMessages() {
+  const { lang, actor, applicationScope, online } = useApp();
+  const ar = lang === "ar";
+  const role = useActiveWorkspaceRole();
+  const level = messagingLevel(actor, messagesScope(role));
+  const scope = applicationScope;
+  const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
+  const [search, setSearch] = useState("");
+  const query = useDebounced(search.trim(), 300);
+  const [selected, setSelected] = useState<Guardian | null>(null);
+  const [picking, setPicking] = useState(false);
+  const fill = useTouchFill();
+  const inbox = useResource<InboxItem[]>(
+    `/staff/messages?filter=${filter}${query ? "&q=" + encodeURIComponent(query) : ""}`,
+    "append",
+    { applicationScope: scope, keepPreviousDataFor: "message-inbox" },
+  );
+  const Back = ar ? ArrowRight : ArrowLeft;
+  const items = inbox.data || [];
+
+  return (
+    <div
+      ref={fill}
+      className="messages-app"
+      data-portal="staff"
+      data-selected={selected ? "true" : undefined}
+    >
+      <aside
+        className="message-inbox"
+        aria-label={ar ? "صندوق الرسائل" : "Inbox"}
+      >
+        <div className="message-inbox-head">
+          <div className="message-inbox-title">
+            <h2>{ar ? "المحادثات" : "Conversations"}</h2>
+            {level >= 2 && (
+              <button
+                type="button"
+                className="message-new"
+                onClick={() => setPicking(true)}
+                disabled={!online}
+              >
+                <MessageSquarePlus size={18} aria-hidden="true" />
+                {ar ? "رسالة جديدة" : "New Message"}
+              </button>
+            )}
+          </div>
+          <label className="message-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={
+                ar
+                  ? "ابحث بولي الأمر أو الطفل أو الهاتف"
+                  : "Search guardian, child or phone"
+              }
+              aria-label={ar ? "البحث في المحادثات" : "Search Conversations"}
+            />
+          </label>
+        </div>
+        <div
+          className="message-filters"
+          role="tablist"
+          aria-label={ar ? "تصفية المحادثات" : "Filter Conversations"}
+        >
+          {filters.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === item.id}
+              onClick={() => setFilter(item.id)}
+            >
+              {ar ? item.ar : item.en}
+            </button>
+          ))}
+        </div>
+        {picking && (
+          <GuardianPicker
+            scope={scope}
+            onClose={() => setPicking(false)}
+            onPick={(guardian) => {
+              setSelected(guardian);
+              setPicking(false);
+            }}
+          />
+        )}
+        <ul className="message-inbox-list">
+          {items.map((item) => {
+            const name = personName(
+              lang,
+              item.guardian.name,
+              item.guardian.nameEn,
+            );
+            const preview = item.lastMessage;
+            const author =
+              preview?.authorPortal === "staff"
+                ? ar
+                  ? "العيادة: "
+                  : "Clinic: "
+                : "";
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="message-inbox-item"
+                  aria-current={selected?.id === item.guardian.id || undefined}
+                  data-unread={item.unread > 0 || undefined}
+                  onClick={() => setSelected(item.guardian)}
+                >
+                  <Avatar name={name} />
+                  <span className="message-inbox-copy">
+                    <span className="message-inbox-line">
+                      <strong>{name}</strong>
+                      <time dateTime={item.lastMessageAt}>
+                        {listTime(item.lastMessageAt, lang)}
+                      </time>
+                    </span>
+                    {item.guardian.children.length > 0 && (
+                      <small className="message-inbox-children">
+                        {item.guardian.children
+                          .map((child) => child.name)
+                          .join(ar ? "، " : ", ")}
+                      </small>
+                    )}
+                    <span className="message-inbox-line">
+                      <span className="message-inbox-preview" dir="auto">
+                        {author}
+                        {preview?.body ||
+                          (preview?.fileName
+                            ? (ar ? "📎 مرفق: " : "📎 Attachment: ") +
+                              preview.fileName
+                            : "")}
+                      </span>
+                      {item.unread > 0 ? (
+                        <span
+                          className="message-unread"
+                          aria-label={
+                            ar
+                              ? `${item.unread} غير مقروءة`
+                              : `${item.unread} unread`
+                          }
+                        >
+                          {item.unread}
+                        </span>
+                      ) : item.awaitingReply ? (
+                        <span className="message-awaiting">
+                          {ar ? "بانتظار الرد" : "Awaiting"}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {!inbox.loading && !inbox.error && !items.length && (
+            <li className="message-inbox-empty">
+              <span className="message-illustration" aria-hidden="true">
+                <Inbox size={26} />
+              </span>
+              <span>
+                {query || filter !== "all"
+                  ? ar
+                    ? "لا توجد محادثات مطابقة"
+                    : "No matching conversations"
+                  : ar
+                    ? "لا توجد رسائل من أولياء الأمور بعد"
+                    : "No guardian messages yet"}
+              </span>
+            </li>
+          )}
+          {inbox.error && (
+            <li className="message-inbox-empty" role="alert">
+              <span>{inbox.error}</span>
+              <button type="button" onClick={inbox.reload}>
+                {ar ? "إعادة المحاولة" : "Try Again"}
+              </button>
+            </li>
+          )}
+        </ul>
+      </aside>
+      {selected ? (
+        <ConversationThread
+          key={selected.id}
+          basePath={`/staff/messages/${selected.id}`}
+          viewer="staff"
+          guardianId={selected.id}
+          canSend={level >= 2}
+          scope={scope}
+          header={(detail) => {
+            const guardian = detail?.guardian || selected;
+            const name = personName(lang, guardian.name, guardian.nameEn);
+            return (
+              <header className="message-thread-header">
+                <button
+                  type="button"
+                  className="message-icon-button message-back"
+                  onClick={() => setSelected(null)}
+                  aria-label={
+                    ar ? "العودة إلى المحادثات" : "Back to Conversations"
+                  }
+                >
+                  <Back size={20} />
+                </button>
+                <Avatar name={name} size="large" />
+                <div className="message-thread-title">
+                  <strong>{name}</strong>
+                  <small>
+                    {guardian.phone && (
+                      <a href={`tel:${guardian.phone}`} dir="ltr">
+                        <Phone size={13} aria-hidden="true" /> {guardian.phone}
+                      </a>
+                    )}
+                    {!guardian.active && (
+                      <span className="message-awaiting">
+                        {ar ? "الحساب موقوف" : "Account Inactive"}
+                      </span>
+                    )}
+                  </small>
+                  {guardian.children.length > 0 && (
+                    <span className="message-children">
+                      {guardian.children.map((child) => (
+                        <span key={child.id} className="message-child">
+                          {child.name}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              </header>
+            );
+          }}
+          intro={
+            <>
+              <span className="message-illustration" aria-hidden="true">
+                <MessagesSquare size={34} />
+              </span>
+              <strong>{ar ? "ابدأ المحادثة" : "Start the Conversation"}</strong>
+              <p>
+                {ar
+                  ? "ستصل رسالتك إلى ولي الأمر فوراً في بوابته، مع إشعار بها."
+                  : "Your message reaches the guardian's portal instantly, with a notification."}
+              </p>
+            </>
+          }
+        />
+      ) : (
+        <section className="message-thread message-placeholder">
+          <span className="message-illustration" aria-hidden="true">
+            <MessagesSquare size={40} />
+          </span>
+          <strong>{ar ? "رسائل أولياء الأمور" : "Guardian Messages"}</strong>
+          <p>
+            {ar
+              ? "اختر محادثة من القائمة للرد، أو ابدأ رسالة جديدة لولي أمر موثّق."
+              : "Choose a conversation to reply, or start a new message to a verified guardian."}
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function Messages() {
+  const { actor } = useApp();
+  return actor?.portal === "guardian" ? (
+    <GuardianMessages />
+  ) : (
+    <StaffMessages />
+  );
+}

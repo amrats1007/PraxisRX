@@ -132,7 +132,7 @@ for (const lang of ["ar", "en"] as const)
       "placeholder",
       "name@example.com",
     );
-    await expect(page.locator('[name="blank-custom"]')).toHaveAttribute(
+    await expect(page.locator('[data-phone-name="blank-custom"]')).toHaveAttribute(
       "placeholder",
       ar ? "أدخل رقم الهاتف" : "Enter phone number",
     );
@@ -236,7 +236,7 @@ for (const lang of ["ar", "en"] as const)
         "weight",
       ]) {
         const appearance = await page
-          .locator(`[name="${name}"]`)
+          .locator(`[name="${name}"]:not([type="hidden"]), [data-phone-name="${name}"]`)
           .evaluate((element) => {
             const hint = getComputedStyle(element, "::placeholder");
             return {

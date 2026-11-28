@@ -129,6 +129,7 @@ async function portal(
     twoChildren?: boolean;
     mustChangePassword?: boolean;
     policiesAcknowledged?: boolean;
+    clinicInfo?: boolean;
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -167,8 +168,45 @@ async function portal(
           specialtyEn: "Pediatrics",
           phone: "+201000000001",
           address: "Synthetic street",
+          ...(options.clinicInfo
+            ? {
+                emails: [
+                  "care@synthetic-clinic.test",
+                  "office@synthetic-clinic.test",
+                ],
+                mapsUrl: "https://maps.example.test/clinic",
+                services: [
+                  {
+                    id: "s1",
+                    nameAr: "متابعة النمو",
+                    nameEn: "Growth Follow-Up",
+                    enabled: true,
+                  },
+                  {
+                    id: "s2",
+                    nameAr: "التطعيمات",
+                    nameEn: "Vaccinations",
+                    enabled: true,
+                  },
+                  {
+                    id: "s3",
+                    nameAr: "خدمة متوقفة",
+                    nameEn: "Disabled Service",
+                    enabled: false,
+                  },
+                ],
+              }
+            : {}),
         },
-        schedule: {},
+        schedule: options.clinicInfo
+          ? {
+              weeklyHours: [6, 0, 1, 2, 3, 4].map((day) => ({
+                day,
+                opens: "10:00",
+                closes: "18:00",
+              })),
+            }
+          : {},
         policies: [],
         visitTypes: [
           {
@@ -298,9 +336,9 @@ test("guardian home shows verified children, no addition requests and actual Cai
     }),
   ).toBeVisible();
   await expect(
-    home.getByText(
-      /Unconfirmed requests; reception approval confirms the time/,
-    ),
+    home.getByText("1 booking request awaiting reception approval", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     home.getByText("Synthetic Guardian", { exact: false }),
@@ -325,6 +363,50 @@ test("guardian home shows verified children, no addition requests and actual Cai
   await expect(
     home.locator(".guardian-child-card").getByRole("button"),
   ).toHaveCount(0);
+});
+
+test("guardian home shows the clinic week, services and child facts, and the menu offers the clinic email", async ({
+  page,
+}) => {
+  await portal(page, { clinicInfo: true });
+  const home = page.locator(".guardian-home");
+  const hours = home.locator(".guardian-clinic-hours");
+  await expect(
+    hours.getByRole("heading", { name: "Clinic Hours", exact: true }),
+  ).toBeVisible();
+  // The fixture clock is Monday 12 October in Cairo, just after midnight.
+  await expect(hours.locator("[data-today]")).toContainText("Monday");
+  await expect(hours.locator("[data-today]")).toContainText("10:00 AM");
+  await expect(hours.getByText("Closed Now", { exact: true })).toBeVisible();
+  await expect(
+    hours.locator("div").filter({ hasText: "Friday" }).locator("dd"),
+  ).toHaveText("Closed");
+  const services = home.locator(".guardian-clinic-services");
+  await expect(services.getByText("Growth Follow-Up")).toBeVisible();
+  await expect(services.getByText("Disabled Service")).toHaveCount(0);
+  // Visit types and prices belong to booking, not to the services list.
+  await expect(services.getByText("Consultation")).toHaveCount(0);
+  const card = home.locator(".guardian-child-card");
+  await expect(card.locator('[data-field="gender"] dd')).toHaveText("Female");
+  await expect(card.locator('[data-field="relationship"] dd')).toHaveText(
+    "Parent",
+  );
+  await expect(card.locator('[data-field="age"] dd')).toHaveText(
+    "3 years 5 months",
+  );
+  // Every clinic email is listed, and the map link sits under the address.
+  await expect(home.locator(".guardian-help .clinic-email a")).toHaveText([
+    /care@synthetic-clinic\.test/,
+    /office@synthetic-clinic\.test/,
+  ]);
+  await expect(
+    home.locator(".guardian-help .clinic-address + .clinic-map-link"),
+  ).toBeVisible();
+  await expect(
+    page.locator(".family-menu-clinic").getByRole("link", { name: "Email" }),
+  ).toHaveAttribute("href", "mailto:care@synthetic-clinic.test");
+  await home.getByRole("button", { name: "Linked Patients: 1" }).click();
+  await expect(page).toHaveURL(/\/guardian\/children$/);
 });
 
 test("Back and Forward restore the child selected for each guardian records entry", async ({
@@ -505,16 +587,25 @@ test("registration Back returns to guardian sign-in and allows starting again", 
   await page
     .getByRole("button", { name: "Create Guardian Account", exact: true })
     .click();
-  const registration = page.locator(".register-page");
-  await expect(registration.getByLabel("Name", { exact: true })).toBeVisible();
-  await registration.getByRole("button", { name: "Back", exact: true }).click();
+  const registration = page.locator(".guardian-signup");
+  await expect(
+    registration.getByLabel("Full Name", { exact: true }),
+  ).toBeVisible();
+  // Sign-up replaces only the sign-in card; the portal page stays.
+  await expect(page.locator(".portal-entry-story")).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await registration
+    .getByRole("button", { name: "Back to Sign In", exact: true })
+    .click();
   await expect(page.locator(".portal-entry-guardian")).toBeVisible();
   await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Create Guardian Account", exact: true })
     .click();
-  await expect(registration.getByLabel("Name", { exact: true })).toBeVisible();
+  await expect(
+    registration.getByLabel("Full Name", { exact: true }),
+  ).toBeVisible();
 });
 
 test("guardian home stays behind the current-policy gate", async ({ page }) => {

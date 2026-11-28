@@ -29,8 +29,6 @@ export type ReceptionCommandStage =
   | "appointment.reorder"
   | "appointment.restore"
   | "booking_request.approve"
-  | "booking_request.reject"
-  | "booking_request.cancel"
   | "visit.arrive"
   | "visit.registration.financial"
   | "visit.payment-choice"
@@ -71,8 +69,6 @@ export function receptionCommandPermissions(
     "appointment.reorder": can("appointments.manage"),
     "appointment.restore": can("appointments.manage"),
     "booking_request.approve": c.review && c.bookingCreate,
-    "booking_request.reject": c.review,
-    "booking_request.cancel": c.bookingDelete,
     "visit.arrive": c.visitCreate,
     "visit.registration.financial": c.queueManage && c.recordPayment,
     "visit.registration": c.queueManage,
@@ -163,13 +159,10 @@ export function sanitizeReceptionDrafts(
     appointmentSwap: commands["appointment.swap"],
     appointmentReorder: commands["appointment.reorder"],
     appointmentRestore: commands["appointment.restore"],
-    requestReview: c.review || c.bookingDelete,
     fileContext: patientFileAccess(actor),
     mergeSelection: commands["patient.merge"],
     mergeFields: commands["patient.merge"],
     mergeReview: commands["patient.merge"],
-    requestApproval: commands["booking_request.approve"],
-    requestDisposition: c.review || c.bookingDelete,
     arrival: commands["visit.arrive"],
     registrationFinancial: commands["visit.registration.financial"],
     registration: commands["visit.registration"],

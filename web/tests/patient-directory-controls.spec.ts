@@ -1075,7 +1075,7 @@ for (const lang of ["ar", "en"] as const)
         "32305010112347",
       );
       await expect(edit.locator('[name="dob"]')).toHaveValue("2023-05-01");
-      await expect(edit.locator('[name="phone"]')).toHaveValue("01000000001");
+      await expect(edit.locator('[data-phone-name="phone"]')).toHaveValue("1000000001");
       await expect(edit.locator('[name="address"]')).toHaveValue("Alexandria");
       await expect(
         edit.locator('input[name="gender"][value="female"]'),
@@ -1497,7 +1497,7 @@ test("directory add patient uses the desk patient-only registration dialog", asy
     .getByPlaceholder("YYYY/MM/DD", { exact: true })
     .fill("2023/02/15");
   await fields.locator('input[name="gender"][value="male"]').check();
-  await fields.locator('[name="phone"]').fill("01022222222");
+  await fields.locator('[data-phone-name="phone"]').fill("01022222222");
   await fields.locator('[name="address"]').fill("New patient address");
   await dialog.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(dialog).toHaveCount(0);

@@ -52,7 +52,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     const dialog = page.getByRole("dialog");
     await dialog.locator('input[name="name"]').fill("Synthetic new child");
-    await dialog.locator('input[name="phone"]').fill("01099999999");
+    await dialog.locator('input[data-phone-name="phone"]').fill("01099999999");
     const national = dialog.getByLabel(ar ? "الرقم القومى" : "National ID", {
       exact: true,
     });

@@ -23,7 +23,10 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []strin
 	if err := applyPaymentMethodChoices(ctx, tx); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM patients WHERE id NOT IN (SELECT patient_id FROM patient_search_terms)`)
+	// Search terms now carry every spelling of each phone number ("+20 101…",
+	// "0101…"); refresh existing patients once so older records match either.
+	const phoneFormsMigration = "patient-search-phone-forms-v1"
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM patients WHERE id NOT IN (SELECT patient_id FROM patient_search_terms) OR NOT EXISTS (SELECT 1 FROM data_migrations WHERE key=?)`, phoneFormsMigration)
 	if err != nil {
 		return err
 	}
@@ -52,6 +55,9 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []strin
 		if err = identity.RefreshPatientSearch(ctx, tx, id); err != nil {
 			return err
 		}
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO data_migrations(key,applied_at) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`, phoneFormsMigration); err != nil {
+		return err
 	}
 	loc, err := time.LoadLocation("Africa/Cairo")
 	if err != nil {

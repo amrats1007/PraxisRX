@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, type Row } from "./api";
 import { CommandForm, State, useApp, useResource } from "./ui";
+import { PhoneInput } from "./contact-phone-input";
 import { PasswordChange } from "./auth";
 import { staffWorkspaceRole } from "./workspace-model";
 import { PageHeading } from "./page-heading";
@@ -515,16 +516,15 @@ function PersonalDetails({
               *
             </b>
           </span>
-          <input
+          <PhoneInput
+            label={ar ? "رقم الهاتف" : "Phone Number"}
             placeholder={fieldPlaceholder(
               ar ? "رقم الهاتف" : "Phone number",
               "tel",
             )}
             name="phone"
-            type="tel"
-            dir="ltr"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onValue={setPhone}
             autoComplete="tel"
             required
           />

@@ -15,6 +15,7 @@ import { ReceptionPagination } from "./reception-pagination";
 import {
   receptionAppointmentDay,
   receptionCapabilities,
+  receptionLabel,
   type ReceptionBookingRequest,
 } from "./reception-model";
 import {
@@ -145,6 +146,12 @@ export function ReceptionBookingRequests({
           row.appointmentVisitTypeNameEn,
         )
       : "";
+  // A guardian request stays approved after its visit is cancelled or
+  // missed; say so instead of showing a queue position that no longer holds.
+  const bookingEnded = (row: ReceptionBookingRequest) =>
+    row.bookingStatus === "booked" &&
+    (row.appointmentStatus === "cancelled" ||
+      row.appointmentStatus === "no_show");
   return (
     <section
       className="reception-booking-requests"
@@ -272,7 +279,13 @@ export function ReceptionBookingRequests({
                   <>
                     <div className="reception-request-visit-date">
                       <dt>{ar ? "تاريخ الزيارة" : "Visit Date"}</dt>
-                      <dd>
+                      <dd
+                        className={
+                          bookingEnded(row)
+                            ? "reception-request-booking-ended"
+                            : undefined
+                        }
+                      >
                         {row.bookingDay || row.appointmentStartAt ? (
                           <time
                             dateTime={row.bookingDay || row.appointmentStartAt}
@@ -284,11 +297,18 @@ export function ReceptionBookingRequests({
                         ) : (
                           "—"
                         )}
+                        {bookingEnded(row) && (
+                          <small>
+                            {receptionLabel(row.appointmentStatus, lang)}
+                          </small>
+                        )}
                       </dd>
                     </div>
                     <div className="reception-request-position">
                       <dt>{ar ? "الدور" : "Position"}</dt>
-                      <dd>{row.bookingOrder ?? "—"}</dd>
+                      <dd>
+                        {bookingEnded(row) ? "—" : (row.bookingOrder ?? "—")}
+                      </dd>
                     </div>
                   </>
                 )}

@@ -18,7 +18,7 @@ const guardianApplicationFeatures: Record<string, GuardianFeature[]> = {
   guardians: ["guardian-children"],
   patients: ["guardian-children"],
   appointments: ["guardian-appointments"],
-  visits: ["guardian-appointments"],
+  visits: ["guardian-appointments", "guardian-visits"],
   clinical: ["guardian-records"],
   results: ["guardian-records"],
   documents: ["guardian-documents"],

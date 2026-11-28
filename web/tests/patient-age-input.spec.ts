@@ -73,7 +73,7 @@ async function fillIdentity(dialog: Locator) {
   await dialog
     .locator('input[type="radio"][name="gender"][value="male"]')
     .check();
-  await dialog.locator('[name="phone"]').fill("01000000001");
+  await dialog.locator('[data-phone-name="phone"]').fill("01000000001");
 }
 
 async function savePatient(dialog: Locator, lang: "ar" | "en" = "en") {

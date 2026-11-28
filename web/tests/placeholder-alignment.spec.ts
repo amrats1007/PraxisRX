@@ -30,12 +30,18 @@ for (const lang of ["ar", "en"] as const)
       .click();
     const dialog = page.locator("#reception-registration-dialog");
     await expectFieldHints(page.locator("body"));
-    const phone = dialog.locator('input[name="phone"]');
+    const phone = dialog.locator('input[data-phone-name="phone"]');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       for (const name of ["name", "phone", "address"])
         await expect
-          .poll(() => side(dialog.locator(`input[name="${name}"]`)))
+          .poll(() =>
+            side(
+              dialog.locator(
+                `input[name="${name}"]:not([type="hidden"]), input[data-phone-name="${name}"]`,
+              ),
+            ),
+          )
           .toBe(ar ? "right" : "left");
     }
     await phone.fill("01012345678");

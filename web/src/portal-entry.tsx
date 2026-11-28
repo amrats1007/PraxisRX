@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileHeart,
   Hospital,
+  MessagesSquare,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -46,16 +47,21 @@ export function PortalEntry({
   clinic,
   onLogin,
   onRegister,
+  signUp,
 }: {
   portal: "staff" | "guardian";
   clinic: Row;
   onLogin: (data: any) => void;
   onRegister: () => void;
+  /** Guardian sign-up, shown in place of the sign-in card's contents so the
+   * rest of the portal page stays as it is. */
+  signUp?: ReactNode;
 }) {
   const { t, lang } = useApp();
   const [logoFailed, setLogoFailed] = useState(false);
   const arabic = lang === "ar";
   const guardian = portal === "guardian";
+  const signingUp = Boolean(signUp);
   const Arrow = arabic ? ArrowLeft : ArrowRight;
   const BackArrow = arabic ? ArrowRight : ArrowLeft;
   const name = field(clinic, arabic ? "nameAr" : "nameEn") || t("systemName");
@@ -74,6 +80,13 @@ export function PortalEntry({
           body: arabic
             ? "السجلات المحفوظة ونتائج الفحوصات."
             : "Saved records and test results.",
+        },
+        {
+          icon: MessagesSquare,
+          title: arabic ? "الرسائل" : "Messages",
+          body: arabic
+            ? "تواصل مع العيادة وتابع ردودها."
+            : "Contact the clinic and follow its replies.",
         },
       ]
     : [
@@ -108,7 +121,9 @@ export function PortalEntry({
         <BackArrow size={16} aria-hidden="true" />
         {arabic ? "العودة إلى الصفحة الرئيسية" : "Back to Homepage"}
       </a>
-      <div className="auth-page portal-entry-grid">
+      <div
+        className={`auth-page portal-entry-grid${signingUp ? " portal-entry-signup" : ""}`}
+      >
         <section
           className="auth-story portal-entry-story"
           aria-labelledby="portal-entry-title"
@@ -163,76 +178,85 @@ export function PortalEntry({
             ))}
           </div>
         </section>
-        <Card className="auth-card portal-login-card">
-          <div className="portal-login-heading">
-            <span className="portal-login-icon">
-              <ShieldCheck size={26} aria-hidden="true" />
-            </span>
-            <div>
-              <h2>{t("login")}</h2>
-              <p className="portal-login-intro">
-                {guardian
-                  ? arabic
-                    ? "أهلًا بعودتك. ادخل إلى حساب ولي الأمر."
-                    : "Welcome back. Sign in to your guardian account."
-                  : arabic
-                    ? "استخدم حساب فريق العيادة الخاص بك."
-                    : "Use your individual clinic staff account."}
-              </p>
-            </div>
-          </div>
-          <CommandForm
-            submitAction="login"
-            reset={false}
-            notifySuccess={false}
-            errorMode="toast"
-            errorPosition="after-fields"
-            errorFields={(failure) =>
-              failure instanceof ApiError &&
-              failure.code === "invalid_credentials"
-                ? ["username", "password"]
-                : []
-            }
-            submitLabel={t("login")}
-            onSubmit={async (values) =>
-              onLogin(await api(`/${portal}/auth/login`, "POST", values))
-            }
-          >
-            <Field
-              name="username"
-              autoComplete="username"
-              label={t("username")}
-              required
-            />
-            <Field
-              autoComplete="current-password"
-              name="password"
-              label={t("password")}
-              type="password"
-              required
-            />
-          </CommandForm>
-          {guardian && (
-            <div className="portal-register-prompt">
-              <p>
+        <Card
+          className={`auth-card portal-login-card${signingUp ? " portal-signup-card" : ""}`}
+        >
+          {signUp || (
+            <>
+              <div className="portal-login-heading">
+                <span className="portal-login-icon">
+                  <ShieldCheck size={26} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2>{t("login")}</h2>
+                  <p className="portal-login-intro">
+                    {guardian
+                      ? arabic
+                        ? "أهلًا بعودتك. ادخل إلى حساب ولي الأمر."
+                        : "Welcome back. Sign in to your guardian account."
+                      : arabic
+                        ? "استخدم حساب فريق العيادة الخاص بك."
+                        : "Use your individual clinic staff account."}
+                  </p>
+                </div>
+              </div>
+              <CommandForm
+                submitAction="login"
+                reset={false}
+                notifySuccess={false}
+                errorMode="toast"
+                errorPosition="after-fields"
+                errorFields={(failure) =>
+                  failure instanceof ApiError &&
+                  failure.code === "invalid_credentials"
+                    ? ["username", "password"]
+                    : []
+                }
+                submitLabel={t("login")}
+                onSubmit={async (values) =>
+                  onLogin(await api(`/${portal}/auth/login`, "POST", values))
+                }
+              >
+                <Field
+                  name="username"
+                  autoComplete="username"
+                  label={t("username")}
+                  required
+                />
+                <Field
+                  autoComplete="current-password"
+                  name="password"
+                  label={t("password")}
+                  type="password"
+                  required
+                />
+              </CommandForm>
+              {guardian && (
+                <div className="portal-register-prompt">
+                  <p>
+                    {arabic
+                      ? "تستخدم البوابة للمرة الأولى؟"
+                      : "Using the portal for the first time?"}
+                  </p>
+                  <button className="link-button" onClick={onRegister}>
+                    {t("register")}
+                    <Arrow size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              <p className="portal-account-help">
                 {arabic
-                  ? "تستخدم البوابة للمرة الأولى؟"
-                  : "Using the portal for the first time?"}
+                  ? "للمساعدة في الدخول أو استعادة حسابك، تواصل مع العيادة."
+                  : "Contact the clinic for help signing in or recovering your account."}
               </p>
-              <button className="link-button" onClick={onRegister}>
-                {t("register")}
-                <Arrow size={16} aria-hidden="true" />
-              </button>
-            </div>
+            </>
           )}
-          <p className="portal-account-help">
-            {arabic
-              ? "للمساعدة في الدخول أو استعادة حسابك، تواصل مع العيادة."
-              : "Contact the clinic for help signing in or recovering your account."}
-          </p>
         </Card>
+        {/* The sign-up card is far taller than the clinic story, so the guide
+            moves up beside it, into the story's column (portal-entry.css). */}
+        {signingUp && <PortalGuide portal={portal} />}
       </div>
-      <PortalGuide portal={portal} />
+      {!signingUp && <PortalGuide portal={portal} />}
     </div>
   );
 }

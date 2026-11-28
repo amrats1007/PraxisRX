@@ -224,7 +224,7 @@ async function beginNewChild(dialog: Locator, query: string) {
 async function fillIdentity(dialog: Locator, name: string, phone: string) {
   await dialog.locator('[name="name"]').fill(name);
   await dialog.locator('[name="dob"]').fill("2023-02-15");
-  await dialog.locator('[name="phone"]').fill(phone);
+  await dialog.locator('[data-phone-name="phone"]').fill(phone);
   await dialog.locator(`input[name="gender"][value="female"]`).check();
 }
 
@@ -403,7 +403,7 @@ test("explicit new-patient search starts blank after a patient succeeded and its
   await page.keyboard.press("Escape");
   const next = await newChildFromSearch(page, "Second synthetic child");
   await expect(next.locator('[name="name"]')).toHaveValue("");
-  await expect(next.locator('[name="phone"]')).toHaveValue("");
+  await expect(next.locator('[data-phone-name="phone"]')).toHaveValue("");
   await expect(next).not.toContainText("First synthetic child");
   await fillIdentity(next, "Second synthetic child", "01000000002");
   await next.getByRole("button", { name: "Save", exact: true }).click();
@@ -508,7 +508,7 @@ test("an unsaved legacy generic new-child intent reopens its entered identity be
   await expect(continuation.locator('[name="name"]')).toHaveValue(
     "Unsaved synthetic child",
   );
-  await expect(continuation.locator('[name="phone"]')).toHaveValue(
+  await expect(continuation.locator('[data-phone-name="phone"]')).toHaveValue(
     "01000000005",
   );
   expect(f.writes).toHaveLength(0);

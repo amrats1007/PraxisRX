@@ -372,14 +372,14 @@ for (const lang of ["ar", "en"] as const) {
           card.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
         ).toBeEnabled();
         await edit.click();
-        await card.locator('input[name="phone"]').fill("01022222222");
+        await card.locator('input[data-phone-name="phone"]').fill("01022222222");
         await card
           .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
           .first()
           .click();
         await expect.poll(() => writes.length).toBe(1);
         expect(writes[0].body).toMatchObject({
-          phone: "01022222222",
+          phone: "+20 1022222222",
           accessVersion: 3,
         });
       } else {
@@ -589,12 +589,12 @@ test("account identity changes retain access version and never submit permission
   await card.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(await inheritedPatients(card)).toBeDisabled();
   await expect(card.locator('select[name="accessRole"]')).toHaveCount(0);
-  await card.locator('input[name="phone"]').fill("01022222222");
+  await card.locator('input[data-phone-name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).toMatchObject({
     accessVersion: 3,
-    phone: "01022222222",
+    phone: "+20 1022222222",
     workspaceRole: "assistant",
   });
   expect(writes[0].body).not.toHaveProperty("applicationAccess");
@@ -607,12 +607,12 @@ test("account identity changes retain access version and never submit permission
   await page.getByRole("button", { name: "Nour", exact: true }).click();
   await expect(await inheritedPatients(card)).toHaveValue("3");
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card.locator('input[name="phone"]').fill("01033333333");
+  await card.locator('input[data-phone-name="phone"]').fill("01033333333");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1].body).toMatchObject({
     accessVersion: 5,
-    phone: "01033333333",
+    phone: "+20 1033333333",
     workspaceRole: "assistant",
   });
   expect(writes[1].body).not.toHaveProperty("applicationAccess");
@@ -638,13 +638,13 @@ test("a custom account retains its role identity while assignment catalogs are u
   await expect(
     card.getByRole("combobox", { name: "Role", exact: true }),
   ).toHaveValue("custom-role");
-  await card.locator('input[name="phone"]').fill("01022222222");
+  await card.locator('input[data-phone-name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).toMatchObject({
     workspaceRole: "doctor",
     systemRoleId: "custom-role",
-    phone: "01022222222",
+    phone: "+20 1022222222",
   });
 });
 
@@ -665,7 +665,7 @@ test("account managers without role access can create and edit identities while 
   await page.goto("/staff/admin/team?section=accounts");
   const card = await selectedCard(page);
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card.locator('input[name="phone"]').fill("01022222222");
+  await card.locator('input[data-phone-name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1].body).not.toHaveProperty("applicationAccess");
@@ -694,7 +694,7 @@ test("existing accounts automatically inherit shared permissions even while raw 
     }),
   ).toHaveCount(0);
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card.locator('input[name="phone"]').fill("01022222222");
+  await card.locator('input[data-phone-name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).not.toHaveProperty("applicationAccess");
@@ -719,7 +719,7 @@ test("automatically assigned administrator membership stays selected during iden
   const role = card.getByRole("combobox", { name: "Role", exact: true });
   await expect(role).toHaveValue("admin");
   await expect(role.locator("option")).toHaveText(["System Administrator"]);
-  await card.locator('input[name="phone"]').fill("01022222222");
+  await card.locator('input[data-phone-name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].body).toMatchObject({
@@ -809,14 +809,14 @@ test("identity conflict retains the account draft", async ({ page }) => {
   await page.goto("/staff/admin/team?section=accounts");
   const card = await selectedCard(page);
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card.locator('input[name="phone"]').fill("01022222222");
+  await card.locator('input[data-phone-name="phone"]').fill("01022222222");
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     card
       .getByRole("alert")
       .filter({ hasText: "Changed elsewhere; refresh before saving." }),
   ).toBeVisible();
-  await expect(card.locator('input[name="phone"]')).toHaveValue("01022222222");
+  await expect(card.locator('input[data-phone-name="phone"]')).toHaveValue("01022222222");
 });
 
 test("deactivation and temporary password reissue keep their existing account actions", async ({

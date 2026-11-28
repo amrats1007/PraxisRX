@@ -1,5 +1,6 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (/^\/(?:staff|guardian)\/messages(?:[/?]|$)/.test(path)) return "messages";
   if (path.includes("/notification-settings")) return "notification-settings";
   if (path.includes("/holidays/availability")) return "holiday-availability";
   if (/\/(?:visits|appointments)\/[^/?]+\/timeline(?:\?|$)/.test(path))
@@ -51,6 +52,8 @@ export function resourceScope(path: string | null) {
   return "identity";
 }
 function baseEventScopes(action: string): string[] {
+  if (action === "conversation.typing") return [];
+  if (action.startsWith("conversation.")) return ["messages"];
   if (action.startsWith("system_role."))
     return ["settings", "identity", "attachments"];
   if (action === "notification.policy.update")

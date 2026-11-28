@@ -124,7 +124,7 @@ func TestReceptionRequestSourcesShareFiltersAndPaginationWithoutBooking(t *testi
 	guardian := createBookingRequest(t, h, "p", "2026-10-07T13:00:00+03:00", "guardian-request")
 	other := createBookingRequest(t, h, "p", "2026-10-08T13:00:00+03:00", "other-day")
 	// This UTC date belongs to October 7 in Cairo, including after midnight.
-	if _, err := h.db.Exec(`UPDATE booking_requests SET start_at='2026-10-06T22:30:00Z' WHERE id=?`, guardian["id"]); err != nil {
+	if _, err := h.db.Exec(`UPDATE booking_requests SET start_at='2026-10-06T22:30:00Z',day_only=1 WHERE id=?`, guardian["id"]); err != nil {
 		t.Fatal(err)
 	}
 	read := func(query string) []any {
@@ -143,6 +143,19 @@ func TestReceptionRequestSourcesShareFiltersAndPaginationWithoutBooking(t *testi
 	original := row["guardianRequest"].(map[string]any)
 	if original["id"] != guardian["id"] || original["patientId"] != "p" || original["guardianId"] != "g" || original["version"] != float64(1) || original["startAt"] != "2026-10-06T22:30:00Z" {
 		t.Fatal("guardian review lost its original identity or version", original)
+	}
+	// The review dialog opens from this row: it must tell a day request from
+	// a timed one exactly as the request detail does.
+	code, detail := h.call("staff", "GET", "booking-requests/"+guardian["id"].(string), "", "")
+	if code != 200 {
+		t.Fatal(code, detail)
+	}
+	want := detail["data"].(map[string]any)
+	if original["dayOnly"] != true || original["dayOnly"] != want["dayOnly"] || original["canonicalPatientNumber"] != want["canonicalPatientNumber"] {
+		t.Fatal("guardian review row differs from the request detail", original, want)
+	}
+	if other := read("status=pending&day=2026-10-08")[0].(map[string]any)["guardianRequest"].(map[string]any); other["dayOnly"] != false {
+		t.Fatal("timed request read as a day request", other)
 	}
 	second := read("status=pending&day=2026-10-07&limit=1&offset=1")
 	if len(second) != 1 || second[0].(map[string]any)["source"] != "doctor_followup" || second[0].(map[string]any)["id"] != "doctor-request" {

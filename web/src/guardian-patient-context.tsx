@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { HeartHandshake, UsersRound } from "lucide-react";
 import type { Row } from "./api";
-import { PatientName, PatientNameIcon } from "./patient-name";
-import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import { PatientName } from "./patient-name";
 import { useApp } from "./ui";
 import { guardianPageAccess } from "./guardian-permissions";
 
@@ -20,7 +19,6 @@ export function GuardianPatientSummary({
       className="guardian-patient-summary"
       aria-label={lang === "ar" ? "المريض المختار" : "Selected Patient"}
     >
-      <PatientNameIcon className="guardian-context-avatar" />
       <div className="guardian-context-identity">
         <span className="guardian-context-label">
           {lang === "ar" ? "الرعاية الخاصة بـ" : "Care for"}
@@ -28,7 +26,6 @@ export function GuardianPatientSummary({
         <strong>
           <PatientName>{patient.name}</PatientName>
         </strong>
-        <PatientNationalIdBadge patient={patient} />
       </div>
       {children && <div className="guardian-context-actions">{children}</div>}
     </section>

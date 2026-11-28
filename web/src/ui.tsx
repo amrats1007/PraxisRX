@@ -6,6 +6,7 @@ import {
 import { settingsFormSnapshot } from "./unsaved-settings";
 import { operationErrorMessage, ToastOnlyError } from "./operation-errors";
 import { RequiredMark } from "./required-mark";
+import { PhoneInput } from "./contact-phone-input";
 import { notifyOperationError } from "./operation-errors";
 import { ActionButton, type SystemAction } from "./action-button";
 import { emptyDataText, type EmptyMessageContext } from "./i18n";
@@ -775,6 +776,18 @@ export function Field({
           onChange={(e) => onValue?.(e.target.value)}
           {...rest}
         />
+      ) : type === "tel" ? (
+        <PhoneInput
+          placeholder={hint}
+          aria-describedby={description}
+          aria-invalid={invalid || undefined}
+          label={label}
+          name={name}
+          required={required}
+          defaultValue={defaultValue ?? ""}
+          onValue={onValue}
+          {...rest}
+        />
       ) : type === "date" || type === "datetime-local" ? (
         type === "date" ? (
           <NumericDateInput
@@ -1338,9 +1351,11 @@ export function SelectPatient({
           </select>
         </span>
       </label>
-      <PatientNationalIdBadge
-        patient={choices.find((patient) => patient.id === value)}
-      />
+      {actor?.portal !== "guardian" && (
+        <PatientNationalIdBadge
+          patient={choices.find((patient) => patient.id === value)}
+        />
+      )}
       {searchable && query && (
         <More
           resource={results}

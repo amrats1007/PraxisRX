@@ -57,6 +57,7 @@ const workspaces: WorkspaceDefinition[] = [
       },
       patientRegistry,
       patientFiles,
+      { id: "messages", permissions: ["messages"] },
     ],
   },
   {
@@ -103,6 +104,7 @@ const workspaces: WorkspaceDefinition[] = [
       patientRegistry,
       patientFiles,
       { id: "patient-merge", permissions: ["patients", "guardians"] },
+      { id: "messages", permissions: ["messages"] },
     ],
   },
   {

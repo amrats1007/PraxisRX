@@ -393,6 +393,18 @@
 .portal-linked-patient > .admin-status {
   flex: none;
 }
+/* The relationship badge with the unlink action under it, at the card's far
+   end. */
+.portal-linked-patient-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2, 8px);
+}
+.portal-activation-confirm textarea {
+  resize: vertical;
+}
 .portal-activation-confirm {
   display: grid;
   gap: var(--space-3, 12px);
@@ -532,6 +544,24 @@
   button.system-action.portal-guardian-activation[data-action="deactivate"]:hover:not(
     :disabled
   ) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+:root
+  button.system-action:is(
+    .portal-linked-patient-unlink,
+    .portal-unlink-confirm
+  )[data-action="unlink"] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+:root
+  button.system-action:is(
+    .portal-linked-patient-unlink,
+    .portal-unlink-confirm
+  )[data-action="unlink"]:hover:not(:disabled) {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--surface);

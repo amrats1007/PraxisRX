@@ -347,7 +347,6 @@
   border-radius: 14px;
   background: var(--surface);
 }
-.guardian-context-avatar,
 .guardian-empty-icon {
   display: inline-grid;
   place-items: center;

@@ -10,7 +10,9 @@ import (
 )
 
 // GuardianPoliciesAcknowledged reports consent to the current published version
-// of each required policy in a language the guardian actually acknowledged.
+// of each policy the clinic requires at sign-up, in a language the guardian
+// actually acknowledged. A policy kind is required unless the clinic chose
+// otherwise, so a kind without any published version still blocks consent.
 func (s *Service) GuardianPoliciesAcknowledged(ctx context.Context, id string) (bool, error) {
 	return guardianPoliciesAcknowledged(ctx, s.e.DB, id)
 }
@@ -26,9 +28,26 @@ type policyQueryer interface {
 }
 
 func guardianPoliciesAcknowledged(ctx context.Context, q policyQueryer, id string) (bool, error) {
-	var count int
-	err := q.QueryRowContext(ctx, `SELECT COUNT(DISTINCT p.kind) FROM acknowledgements a JOIN policies p ON p.id=a.policy_id WHERE a.user_id=? AND p.kind IN ('terms','privacy','refund') AND p.published=1 AND p.version=(SELECT MAX(current.version) FROM policies current WHERE current.kind=p.kind AND current.language=p.language AND current.published=1)`, id).Scan(&count)
-	return count == 3, err
+	var missing int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 'terms' AS kind UNION ALL SELECT 'privacy' UNION ALL SELECT 'refund') k LEFT JOIN policy_requirements r ON r.kind=k.kind WHERE COALESCE(r.required,1)=1 AND NOT EXISTS (SELECT 1 FROM acknowledgements a JOIN policies p ON p.id=a.policy_id WHERE a.user_id=? AND p.kind=k.kind AND p.published=1 AND p.version=(SELECT MAX(current.version) FROM policies current WHERE current.kind=p.kind AND current.language=p.language AND current.published=1))`, id).Scan(&missing)
+	return missing == 0, err
+}
+
+// requiredPolicyKinds lists the policy kinds a guardian must accept; a kind
+// the clinic never configured stays required.
+func requiredPolicyKinds(ctx context.Context, tx *sql.Tx) ([]string, error) {
+	kinds := []string{}
+	for _, kind := range []string{"terms", "privacy", "refund"} {
+		required := 1
+		err := tx.QueryRowContext(ctx, "SELECT required FROM policy_requirements WHERE kind=?", kind).Scan(&required)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if required == 1 {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds, nil
 }
 
 func guardianPolicyExempt(r *http.Request) bool {
@@ -70,7 +89,11 @@ func validateCurrentPolicySelection(ctx context.Context, tx *sql.Tx, ids []strin
 		}
 		seenKinds[kind] = true
 	}
-	for _, kind := range []string{"terms", "privacy", "refund"} {
+	required, err := requiredPolicyKinds(ctx, tx)
+	if err != nil {
+		return err
+	}
+	for _, kind := range required {
 		if !seenKinds[kind] {
 			return core.E("policy_acknowledgement_required", 400)
 		}

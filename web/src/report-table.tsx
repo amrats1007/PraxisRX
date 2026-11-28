@@ -106,11 +106,6 @@ export function ReportTable({
                 ? "لا توجد بيانات لهذه الفترة."
                 : "No data for this period."}
           </p>
-          {query && (
-            <button type="button" onClick={() => setQuery("")}>
-              {ar ? "مسح البحث" : "Clear Search"}
-            </button>
-          )}
         </div>
       ) : (
         <div className="report-table-scroll">

@@ -64,6 +64,9 @@ func grantsForApplication(id string) applicationGrants {
 		return applicationGrants{"records.read", "attachments.upload", "attachments.upload", "attachments.delete"}
 	case "documents":
 		return applicationGrants{"records.read", "records.print", "records.print", "documents.delete"}
+	case "messages":
+		// Read the shared inbox and send replies; Edit adds nothing beyond Create.
+		return applicationGrants{"messages.read", "messages.send", "messages.send", "messages.delete"}
 	case "report-visits", "report-queue", "report-finance", "report-clinical":
 		return applicationGrants{read: "reports.read"}
 	case "system-health":

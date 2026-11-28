@@ -1,0 +1,99 @@
+/*
+ * A phone number with its country calling code: one joined control, always LTR.
+ * Screens style their inputs and selects with strong selectors (an ID in the
+ * registration dialog, every disabled select in system-theme.css), so the few
+ * rules that keep this control in one piece are marked !important.
+ */
+.phone-input {
+  --phone-input-radius: var(--radius-control);
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  direction: ltr;
+}
+
+/* The registration dialog rounds its controls less than the rest of the app. */
+#reception-registration-dialog.registration-design .phone-input {
+  --phone-input-radius: 8px;
+}
+
+.phone-input > input[type="tel"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-top-right-radius: var(--phone-input-radius) !important;
+  border-bottom-right-radius: var(--phone-input-radius) !important;
+}
+
+.phone-input-country {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin: 0 -1px 0 0;
+}
+
+.phone-input-country-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--control-height);
+  padding: 0 9px 0 11px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--phone-input-radius) 0 0 var(--phone-input-radius);
+  background: color-mix(in srgb, var(--teal-soft) 55%, var(--input-bg));
+  color: var(--text);
+  font-size: var(--font-size-control);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.phone-input-country-text small {
+  color: var(--muted);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.phone-input-country-text svg {
+  color: var(--muted);
+}
+
+/* The real picker covers the visible code so it stays keyboard and touch accessible. */
+.phone-input .phone-input-country select {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  opacity: 0 !important;
+  cursor: pointer;
+}
+
+.phone-input .phone-input-country select:disabled {
+  cursor: default;
+}
+
+.phone-input-country:focus-within .phone-input-country-text {
+  position: relative;
+  z-index: 1;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent);
+}
+
+.phone-input > input[type="tel"]:focus {
+  position: relative;
+  z-index: 1;
+}
+
+/* Locked forms show the saved code like any other read-only value. */
+.phone-input[data-disabled="true"] .phone-input-country-text svg {
+  display: none;
+}

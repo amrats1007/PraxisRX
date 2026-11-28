@@ -502,16 +502,17 @@ func addClinicTemplateValues(ctx context.Context, q interface {
 	if err := json.Unmarshal([]byte(raw), &clinic); err != nil {
 		return err
 	}
-	phone := clinic.Phone
+	phone := printedPhone(clinic.Phone)
 	var contacts []string
 	for _, contact := range clinic.Phones {
 		if strings.TrimSpace(contact.Number) == "" {
 			continue
 		}
+		number := printedPhone(contact.Number)
 		if len(contacts) == 0 {
-			phone = contact.Number
+			phone = number
 		}
-		line := contact.Number
+		line := number
 		label := strings.TrimSpace(contact.Label)
 		if label == "" {
 			label = contact.Kind
@@ -530,6 +531,16 @@ func addClinicTemplateValues(ctx context.Context, q interface {
 		}
 	}
 	return nil
+}
+
+// printedPhone keeps "+20 1012345678" in reading order inside right-to-left
+// lines: left-to-right marks stop the code and number from swapping sides.
+func printedPhone(number string) string {
+	number = strings.TrimSpace(number)
+	if number == "" {
+		return ""
+	}
+	return "\u200e" + number + "\u200e"
 }
 
 func clinicalText(v any) string {

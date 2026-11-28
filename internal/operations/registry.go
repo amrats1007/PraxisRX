@@ -44,8 +44,23 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "GET", "staff/patients/{id}/merge-preview", "patients.merge", s.mergePreview)
 	s.route(m, mw, "GET", "staff/patients/{id}/merge-visits", "patients.merge", s.mergeVisits)
 	s.route(m, mw, "GET", "staff/guardians", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
-		search := "%" + r.URL.Query().Get("search") + "%"
-		out, err := pageRows(w, r, s.e.DB, "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR username LIKE ?) ORDER BY created_at DESC,id DESC", search, search, search)
+		// view=matches: accounts with exactly this phone or ID number, so a
+		// new account can be checked for duplicates before it is created.
+		if r.URL.Query().Get("view") == "matches" {
+			out, err := identity.GuardianMatches(r.Context(), s.e.DB, r.URL.Query().Get("phone"), r.URL.Query().Get("identity"))
+			core.Handle(w, r, out, err)
+			return
+		}
+		query := r.URL.Query().Get("search")
+		search := "%" + query + "%"
+		// A local "0101…" also finds "+20 101…", and "+20101…" finds either spelling.
+		phoneSearch := search
+		if forms := identity.PhoneForms(query); forms != nil {
+			if national := strings.TrimPrefix(forms[0], "+"+identity.DefaultDialCode); national != "" {
+				phoneSearch = "%" + national + "%"
+			}
+		}
+		out, err := pageRows(w, r, s.e.DB, "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR REPLACE(phone,' ','') LIKE ? OR username LIKE ? OR identity LIKE ?) ORDER BY created_at DESC,id DESC", search, search, phoneSearch, search, search)
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "GET", "staff/bindings", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +220,13 @@ func validContactPhone(value string) bool {
 	return digits >= 8 && digits <= 15
 }
 func duplicateRows(ctx context.Context, q queryer, id, name, dob, phone, nationalID string) ([]map[string]any, error) {
-	return rows(ctx, q, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id<>? AND p.canonical_id IS NULL AND ((p.name=? AND p.dob=? AND p.dob<>'') OR (p.phone=? AND p.phone<>'') OR (p.national_id=? AND p.national_id<>'')) ORDER BY p.name,p.id", id, name, dob, phone, nationalID)
+	// The same number may be stored as "+20 1012345678" or the older local
+	// "01012345678"; compare every spelling with the stored spaces removed.
+	forms := identity.PhoneForms(phone)
+	for len(forms) < 3 {
+		forms = append(forms, phone)
+	}
+	return rows(ctx, q, "SELECT p.*,"+patientNumberFields+" FROM patients p WHERE p.id<>? AND p.canonical_id IS NULL AND ((p.name=? AND p.dob=? AND p.dob<>'') OR (p.phone<>'' AND (p.phone=? OR REPLACE(p.phone,' ','') IN (?,?,?))) OR (p.national_id=? AND p.national_id<>'')) ORDER BY p.name,p.id", id, name, dob, phone, forms[0], forms[1], forms[2], nationalID)
 }
 func (s *Service) createPatient(w http.ResponseWriter, r *http.Request) {
 	var in patientInput
@@ -540,7 +561,8 @@ func (s *Service) revokeBinding(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("reason_required", 400)
 		}
 		var revoked sql.NullString
-		err := tx.QueryRowContext(r.Context(), "SELECT revoked_at FROM bindings WHERE id=?", id).Scan(&revoked)
+		var patientID, guardianID string
+		err := tx.QueryRowContext(r.Context(), "SELECT revoked_at,patient_id,guardian_id FROM bindings WHERE id=?", id).Scan(&revoked, &patientID, &guardianID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, core.E("not_found", 404)
 		}
@@ -550,8 +572,15 @@ func (s *Service) revokeBinding(w http.ResponseWriter, r *http.Request) {
 		if revoked.Valid {
 			return nil, core.E("conflict", 409)
 		}
-		_, err = tx.ExecContext(r.Context(), "UPDATE bindings SET revoked_at=?,reason=? WHERE id=?", s.now(), in.Reason, id)
-		return map[string]any{"id": id}, err
+		if _, err = tx.ExecContext(r.Context(), "UPDATE bindings SET revoked_at=?,reason=? WHERE id=?", s.now(), in.Reason, id); err != nil {
+			return nil, err
+		}
+		// The patient's registry history records who removed the link and why,
+		// like the in-person verification that created it.
+		if err := s.history(r.Context(), tx, patientID, map[string]any{"action": "binding_revoke", "bindingId": id, "guardianId": guardianID, "reason": in.Reason}); err != nil {
+			return nil, err
+		}
+		return map[string]any{"id": id}, nil
 	})
 }
 func (s *Service) children(w http.ResponseWriter, r *http.Request) {

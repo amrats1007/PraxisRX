@@ -109,6 +109,7 @@ export function useLive(
           "printing",
           "backup",
           "identity",
+          "messages",
         ]);
       };
       socket.onmessage = (message) => {
@@ -123,6 +124,13 @@ export function useLive(
           typeof event.resource !== "string"
         )
           return;
+        if (event.action.startsWith("conversation.")) {
+          // Chat views react to typing and receipts without a full refresh.
+          window.dispatchEvent(
+            new CustomEvent("praxisrx-conversation", { detail: event }),
+          );
+          if (event.action === "conversation.typing") return;
+        }
         if (event.action === "session.changed") {
           callbacks.current.onAccessChange();
           void backgroundRead("/" + actor.portal + "/auth/me")

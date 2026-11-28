@@ -651,7 +651,7 @@ test("public pages, Arabic and English, and dark forms stay readable", async ({
     await page
       .getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true })
       .click();
-    await expect(page.locator(".register-page")).toBeVisible();
+    await expect(page.locator(".guardian-signup")).toBeVisible();
     for (const [name, value] of Object.entries({
       name: "ولي أمر تجريبي",
       phone: "01012345678",
@@ -662,14 +662,14 @@ test("public pages, Arabic and English, and dark forms stay readable", async ({
     expect(
       (await capture(page, `${width}-guardian-register-identity`)).overflow,
     ).toBeLessThanOrEqual(1);
-    await page.locator('.register-page button[type="submit"]').click();
+    await page.locator('.guardian-signup button[type="submit"]').click();
     await page.locator('[name="username"]').fill("syntheticguardian");
     await page.locator('[name="password"]').fill("SyntheticPassword123!");
     await page.locator('[name="confirm"]').fill("SyntheticPassword123!");
     expect(
       (await capture(page, `${width}-guardian-register-account`)).overflow,
     ).toBeLessThanOrEqual(1);
-    await page.locator('.register-page button[type="submit"]').click();
+    await page.locator('.guardian-signup button[type="submit"]').click();
     expect(
       (await capture(page, `${width}-guardian-register-policies`)).overflow,
     ).toBeLessThanOrEqual(1);

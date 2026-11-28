@@ -39,6 +39,7 @@ const tabLabels: Record<string, [string, string]> = {
   "booking-requests": ["طلبات الحجز", "Requests"],
   "guardian-portal": ["البوابة", "Portal"],
   "patient-merge": ["دمج الملفات", "Merge"],
+  messages: ["الرسائل", "Messages"],
   children: ["المرضى", "Patients"],
   appointments: ["المواعيد", "Appointments"],
   records: ["السجل", "Records"],

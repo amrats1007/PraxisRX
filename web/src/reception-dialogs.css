@@ -44,8 +44,7 @@
   font-size: var(--font-size-small);
   color: var(--muted);
 }
-.app-modal[id^="reception-"]
-  :is(.booking-request-identity, .reception-dialog-identity) {
+.app-modal[id^="reception-"] .reception-dialog-identity {
   display: flex;
   align-items: center;
   gap: 10px 22px;
@@ -187,9 +186,11 @@
 #reception-followup-dialog .modal-content > fieldset {
   display: block;
 }
-.booking-request-controls
-  > :is(.registration-price, .reception-dialog-footer, .callout, .check) {
-  grid-column: 1 / -1;
+.registration-guardian-complaint {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: var(--line-body);
 }
 .registration-post-fields {
   display: block;
@@ -335,11 +336,6 @@
   justify-content: flex-start;
   margin-top: 8px;
   text-align: start;
-}
-.app-modal[id^="reception-"] .booking-request-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
 }
 .reception-booking-history-details {
   display: grid;

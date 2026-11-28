@@ -342,6 +342,7 @@ func (s *Service) Register(m *http.ServeMux) {
 		m.HandleFunc("POST /api/v1/"+p+"/auth/change-password", func(w http.ResponseWriter, r *http.Request) { s.changePassword(w, r, p) })
 	}
 	m.HandleFunc("POST /api/v1/guardian/auth/register", s.registerGuardian)
+	m.HandleFunc("POST /api/v1/guardian/auth/register/check", s.checkGuardianRegistration)
 	m.HandleFunc("GET /api/v1/staff/auth/profile", s.staffAccountProfile)
 	m.HandleFunc("PUT /api/v1/staff/auth/profile", s.staffAccountProfile)
 	m.Handle("PUT /api/v1/staff/auth/profile/avatar", s.Middleware("", s.saveAccountAvatar))
@@ -362,6 +363,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("GET /api/v1/staff/policies", s.Middleware("settings.manage", s.policies))
 	m.Handle("POST /api/v1/staff/policies", s.Middleware("settings.manage", s.savePolicy))
 	m.Handle("PUT /api/v1/staff/policies/footer", s.Middleware("settings.manage", s.savePolicyFooter))
+	m.Handle("PUT /api/v1/staff/policies/requirement", s.Middleware("settings.manage", s.savePolicyRequirement))
 	m.Handle("GET /api/v1/guardian/profile", s.Middleware("", s.profile))
 	m.Handle("PUT /api/v1/guardian/profile", s.Middleware("", s.updateProfile))
 	m.Handle("PUT /api/v1/guardian/profile/avatar", s.Middleware("", s.saveAccountAvatar))
@@ -644,7 +646,9 @@ func (s *Service) registerGuardian(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if !validUsername(b.Username) || strings.TrimSpace(b.Name) == "" || !validPhone(b.Phone) || strings.TrimSpace(b.Identity) == "" || strings.TrimSpace(b.Address) == "" {
+	b.Name, b.Username, b.Phone = strings.TrimSpace(b.Name), strings.TrimSpace(b.Username), strings.TrimSpace(b.Phone)
+	b.Identity, b.Address = strings.TrimSpace(b.Identity), strings.TrimSpace(b.Address)
+	if !validUsername(b.Username) || b.Name == "" || !validPhone(b.Phone) || b.Identity == "" || b.Address == "" {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
@@ -658,10 +662,15 @@ func (s *Service) registerGuardian(w http.ResponseWriter, r *http.Request) {
 		if err := validateCurrentPolicySelection(r.Context(), tx, b.PolicyIDs); err != nil {
 			return nil, err
 		}
-		var n int
-		tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='guardian' AND username=?", strings.ToLower(b.Username)).Scan(&n)
-		if n > 0 {
-			return nil, core.E("username_unavailable", 409)
+		if taken, err := guardianIdentityTaken(r.Context(), tx, b.Identity); err != nil {
+			return nil, err
+		} else if taken {
+			return nil, errGuardianAccountExists()
+		}
+		if taken, err := guardianUsernameTaken(r.Context(), tx, b.Username); err != nil {
+			return nil, err
+		} else if taken {
+			return nil, errGuardianUsernameUnavailable()
 		}
 		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,phone,address,identity,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), b.Name, b.Phone, b.Address, b.Identity, hash, "[]", core.Time(s.e.Now())); err != nil {
 			return nil, err
@@ -718,7 +727,9 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 func (s *Service) policyList(ctx context.Context, published bool) []any {
 	// Footer visibility belongs to a kind and language, not to one version, so a
 	// newly published version keeps the clinic's choice. It never affects consent.
-	q := "SELECT p.id,p.kind,p.language,p.title,p.content,p.version,p.published,p.created_at,COALESCE(f.visible,1) FROM policies p LEFT JOIN policy_footer f ON f.kind=p.kind AND f.language=p.language"
+	// Sign-up acceptance belongs to the kind: consent is counted per kind in any
+	// language, so both translations share one choice.
+	q := "SELECT p.id,p.kind,p.language,p.title,p.content,p.version,p.published,p.created_at,COALESCE(f.visible,1),COALESCE(req.required,1) FROM policies p LEFT JOIN policy_footer f ON f.kind=p.kind AND f.language=p.language LEFT JOIN policy_requirements req ON req.kind=p.kind"
 	if published {
 		q += " WHERE p.published=1"
 	}
@@ -732,8 +743,8 @@ func (s *Service) policyList(ctx context.Context, published bool) []any {
 	seen := map[string]bool{}
 	for rows.Next() {
 		var id, kind, lang, title, content, created string
-		var version, pub, footer int
-		if rows.Scan(&id, &kind, &lang, &title, &content, &version, &pub, &created, &footer) != nil {
+		var version, pub, footer, required int
+		if rows.Scan(&id, &kind, &lang, &title, &content, &version, &pub, &created, &footer, &required) != nil {
 			continue
 		}
 		key := kind + lang
@@ -741,7 +752,7 @@ func (s *Service) policyList(ctx context.Context, published bool) []any {
 			continue
 		}
 		seen[key] = true
-		out = append(out, map[string]any{"id": id, "kind": kind, "language": lang, "title": title, "content": content, "version": version, "published": pub == 1, "footer": footer == 1, "createdAt": created})
+		out = append(out, map[string]any{"id": id, "kind": kind, "language": lang, "title": title, "content": content, "version": version, "published": pub == 1, "footer": footer == 1, "required": required == 1, "createdAt": created})
 	}
 	return out
 }
@@ -774,6 +785,37 @@ func (s *Service) savePolicyFooter(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return map[string]any{"kind": b.Kind, "language": b.Language, "visible": *b.Visible}, nil
+	})
+	core.Handle(w, r, res, err)
+}
+func (s *Service) savePolicyRequirement(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Kind     string `json:"kind"`
+		Required *bool  `json:"required"`
+	}
+	if err := core.Decode(r, &b); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if (b.Kind != "terms" && b.Kind != "privacy" && b.Kind != "refund") || b.Required == nil {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	a := core.ActorFrom(r.Context())
+	res, err := s.e.Command(r.Context(), a, core.Key(r), "policy.requirement", b.Kind, b, func(tx *sql.Tx) (any, error) {
+		// Only a published policy can be shown at sign-up, so only its
+		// requirement can be chosen; an unpublished kind stays required.
+		var published int
+		if err := tx.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM policies WHERE kind=? AND published=1", b.Kind).Scan(&published); err != nil {
+			return nil, err
+		}
+		if published == 0 {
+			return nil, core.E("invalid_input", 400)
+		}
+		if _, err := tx.ExecContext(r.Context(), "INSERT INTO policy_requirements(kind,required,updated_at) VALUES(?,?,?) ON CONFLICT(kind) DO UPDATE SET required=excluded.required,updated_at=excluded.updated_at", b.Kind, *b.Required, core.Time(s.e.Now())); err != nil {
+			return nil, err
+		}
+		return map[string]any{"kind": b.Kind, "required": *b.Required}, nil
 	})
 	core.Handle(w, r, res, err)
 }

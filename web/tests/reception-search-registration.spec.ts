@@ -146,7 +146,7 @@ async function fillNewPatientIdentity(dialog: Locator, ar: boolean) {
     .locator('[name="name"]')
     .fill(ar ? "طفل جديد للاختبار" : "New synthetic patient");
   await fields.locator('[name="dob"]').fill("2023-02-15");
-  await fields.locator('[name="phone"]').fill("01099999999");
+  await fields.locator('[data-phone-name="phone"]').fill("01099999999");
   await fields.locator(`input[name="gender"][value="female"]`).check();
 }
 

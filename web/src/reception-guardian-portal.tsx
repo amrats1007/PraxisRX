@@ -42,6 +42,13 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   // sign-in needs edit authority.
   const canDeactivate = hasOperation(actor, "guardians.delete");
   const canReactivate = hasOperation(actor, "guardians.manage");
+  // Removing a verified child link is a delete-level action, as in the
+  // patient file's guardian links.
+  const canUnlink = hasOperation(actor, "guardians.delete");
+  const [unlinkTarget, setUnlinkTarget] = useState<Row | null>(null);
+  const [unlinkReason, setUnlinkReason] = useState("");
+  const [unlinkBusy, setUnlinkBusy] = useState(false);
+  const [unlinkError, setUnlinkError] = useState("");
   const [activation, setActivation] = useState<
     "deactivate" | "activate" | null
   >(null);
@@ -145,6 +152,43 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       setActivationBusy(false);
     }
   };
+  const closeUnlink = () => {
+    if (unlinkBusy) return;
+    setUnlinkTarget(null);
+    setUnlinkReason("");
+    setUnlinkError("");
+  };
+  const unlinkPatient = async () => {
+    if (!unlinkTarget) return;
+    const reason = unlinkReason.trim();
+    if (!reason) {
+      setUnlinkError(
+        ar ? "اكتب سبب إلغاء الربط." : "Enter the reason for unlinking.",
+      );
+      return;
+    }
+    setUnlinkBusy(true);
+    setUnlinkError("");
+    try {
+      await api(
+        `/staff/bindings/${encodeURIComponent(unlinkTarget.id)}/revoke`,
+        "POST",
+        { reason },
+      );
+      setUnlinkTarget(null);
+      setUnlinkReason("");
+      links.reload();
+      notify(
+        ar
+          ? "تم إلغاء ربط المريض بولي الأمر"
+          : "Patient unlinked from the guardian",
+      );
+    } catch (error) {
+      setUnlinkError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setUnlinkBusy(false);
+    }
+  };
   if (!allowed) return null;
   const rows = guardians.data || [];
   const tabs = [
@@ -175,7 +219,9 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
             value={search}
             aria-label={ar ? "البحث عن ولي أمر" : "Search Guardians"}
             placeholder={
-              ar ? "الاسم أو الهاتف أو اسم المستخدم" : "Name, phone or username"
+              ar
+                ? "الاسم أو الهاتف أو رقم الهوية أو اسم المستخدم"
+                : "Name, phone, ID number or username"
             }
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -193,11 +239,6 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           </button>
         )}
       </div>
-      {search && (
-        <button type="button" onClick={() => setSearch("")}>
-          {ar ? "مسح البحث" : "Clear Search"}
-        </button>
-      )}
       <State
         resource={{
           error: guardians.error,
@@ -393,7 +434,20 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                       {(links.data || [])
                         .filter((row) => !row.revokedAt)
                         .map((row) => (
-                          <LinkedPatientCard key={row.id} link={row} ar={ar} />
+                          <LinkedPatientCard
+                            key={row.id}
+                            link={row}
+                            ar={ar}
+                            onUnlink={
+                              canUnlink && !receptionAccessPending
+                                ? () => {
+                                    setUnlinkReason("");
+                                    setUnlinkError("");
+                                    setUnlinkTarget(row);
+                                  }
+                                : undefined
+                            }
+                          />
                         ))}
                     </div>
                     {!links.data?.some((row) => !row.revokedAt) && (
@@ -573,6 +627,70 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           </div>
         </Modal>
       )}
+      {selected && unlinkTarget && (
+        <Modal
+          id="reception-guardian-unlink-dialog"
+          title={ar ? "إلغاء ربط المريض" : "Unlink Patient"}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={closeUnlink}
+        >
+          <form
+            className="portal-activation-confirm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void unlinkPatient();
+            }}
+          >
+            <p>
+              {ar
+                ? `لن يظهر «${unlinkTarget.patientName}» في بوابة «${selected.name}» بعد الآن، ولن يتمكن من متابعة ملفه أو طلب الحجز له. يمكن إعادة الربط لاحقًا بعد تحقق حضوري جديد.`
+                : `“${unlinkTarget.patientName}” will no longer appear in the guardian portal of “${selected.name}”, who can no longer follow the patient or request bookings for them. The link can be made again later after a new in-person verification.`}
+            </p>
+            <label className="field">
+              <span>{ar ? "سبب إلغاء الربط" : "Reason for Unlinking"}</span>
+              <textarea
+                name="reason"
+                required
+                rows={3}
+                maxLength={500}
+                value={unlinkReason}
+                disabled={unlinkBusy}
+                placeholder={
+                  ar
+                    ? "مثال: تم الربط بطفل خاطئ"
+                    : "For example: linked to the wrong child"
+                }
+                onChange={(event) => setUnlinkReason(event.target.value)}
+              />
+            </label>
+            {unlinkError && (
+              <p role="alert" className="error">
+                {unlinkError}
+              </p>
+            )}
+            <div className="form-actions">
+              <ActionButton
+                action="cancel"
+                type="button"
+                disabled={unlinkBusy}
+                onClick={closeUnlink}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </ActionButton>
+              <ActionButton
+                action="unlink"
+                type="submit"
+                className="portal-unlink-confirm"
+                primary
+                busy={unlinkBusy}
+                disabled={unlinkBusy || !unlinkReason.trim()}
+              >
+                {ar ? "إلغاء الربط" : "Unlink Patient"}
+              </ActionButton>
+            </div>
+          </form>
+        </Modal>
+      )}
       {canCreate && createOpen && (
         <Modal
           id="reception-guardian-create-dialog"
@@ -602,6 +720,17 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
             variant="modal"
             actionsTarget={createActionsTarget}
             onCancel={closeCreate}
+            clinic={clinic}
+            onOpenExisting={(guardian) => {
+              closeCreate();
+              // Show the existing account even when the current search
+              // would not list it.
+              setSearch("");
+              choose(guardian);
+              window.setTimeout(() =>
+                document.getElementById(panelId("bindings"))?.focus(),
+              );
+            }}
             onLink={(guardian) => {
               closeCreate();
               choose(guardian);
@@ -680,8 +809,16 @@ function GuardianState({ guardian, ar }: { guardian: Row; ar: boolean }) {
 }
 
 /** A linked patient shown like a patient search result, with the guardian's
- * relationship as a badge. */
-function LinkedPatientCard({ link, ar }: { link: Row; ar: boolean }) {
+ * relationship as a badge and, with delete authority, an unlink action. */
+function LinkedPatientCard({
+  link,
+  ar,
+  onUnlink,
+}: {
+  link: Row;
+  ar: boolean;
+  onUnlink?: () => void;
+}) {
   const relationship = String(link.relationship ?? "").trim();
   return (
     <article className="portal-linked-patient">
@@ -697,11 +834,27 @@ function LinkedPatientCard({ link, ar }: { link: Row; ar: boolean }) {
           address: link.patientAddress,
         }}
       />
-      {relationship && (
-        <AdministrationStatus showDot={false}>
-          {ar ? "صلة القرابة:" : "Relationship:"}{" "}
-          <bdi dir="auto">{relationship}</bdi>
-        </AdministrationStatus>
+      {(relationship || onUnlink) && (
+        <div className="portal-linked-patient-side">
+          {relationship && (
+            <AdministrationStatus showDot={false}>
+              {ar ? "صلة القرابة:" : "Relationship:"}{" "}
+              <bdi dir="auto">{relationship}</bdi>
+            </AdministrationStatus>
+          )}
+          {onUnlink && (
+            <ActionButton
+              action="unlink"
+              type="button"
+              className="portal-guardian-activation portal-linked-patient-unlink"
+              aria-label={`${ar ? "إلغاء ربط" : "Unlink"} ${link.patientName}`}
+              aria-haspopup="dialog"
+              onClick={onUnlink}
+            >
+              {ar ? "إلغاء الربط" : "Unlink"}
+            </ActionButton>
+          )}
+        </div>
       )}
     </article>
   );

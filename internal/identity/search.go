@@ -75,6 +75,7 @@ func refreshSearchTerms(ctx context.Context, tx *sql.Tx, id string) error {
 			return err
 		}
 		text = append(text, values[:4]...)
+		text = append(text, PhoneForms(values[2])...)
 		text = append(text, values[6])
 		for _, raw := range values[4:6] {
 			var contacts []map[string]any
@@ -85,6 +86,9 @@ func refreshSearchTerms(ctx context.Context, tx *sql.Tx, id string) error {
 				for _, key := range []string{"name", "phone", "address", "identity"} {
 					if value, ok := contact[key].(string); ok {
 						text = append(text, value)
+						if key == "phone" {
+							text = append(text, PhoneForms(value)...)
+						}
 					}
 				}
 			}

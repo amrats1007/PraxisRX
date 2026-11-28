@@ -80,7 +80,7 @@ test("doctor note Clear resets a selected patient's visit without writing", asyn
 
 async function identity(dialog: Locator, name = "Synthetic clear patient") {
   await dialog.locator('[name="name"]').fill(name);
-  await dialog.locator('[name="phone"]').fill("01044444444");
+  await dialog.locator('[data-phone-name="phone"]').fill("01044444444");
   await dialog.locator('[name="address"]').fill("Synthetic address to clear");
 }
 
@@ -228,7 +228,7 @@ test("combined Clear returns to blank creation and removes both arrival and book
     dialog.getByRole("button", { name: "Register Visit", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.locator('[name="name"]')).toHaveValue("");
-  await expect(dialog.locator('[name="phone"]')).toHaveValue("");
+  await expect(dialog.locator('[data-phone-name="phone"]')).toHaveValue("");
   await expect(dialog.getByLabel("Date of Birth", { exact: true })).toHaveValue(
     "",
   );

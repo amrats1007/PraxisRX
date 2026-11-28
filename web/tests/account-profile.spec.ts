@@ -224,7 +224,7 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         })
         .click();
-      await form.locator('[name="phone"]').fill(phone);
+      await form.locator('[data-phone-name="phone"]').fill(phone);
       await form.locator('[type="submit"]').click();
       const toast = page.locator(".toast");
       await expect(toast).toBeVisible();
@@ -232,7 +232,7 @@ for (const lang of ["ar", "en"] as const)
       await expect(close).toHaveCount(1);
       await close.click();
       await expect(toast).toHaveCount(0);
-      await expect(form.locator('[name="phone"]')).toHaveValue(phone);
+      await expect(form.locator('[data-phone-name="phone"]')).toHaveValue(phone);
     }
   });
 
@@ -393,7 +393,7 @@ for (const lang of ["ar", "en"] as const)
         exact: true,
       })
       .click();
-    await personal.locator('[name="phone"]').focus();
+    await personal.locator('[data-phone-name="phone"]').focus();
     await page.keyboard.press("Tab");
     const username = personal.locator('[name="username"]');
     await expect(username).toBeFocused();
@@ -404,7 +404,7 @@ for (const lang of ["ar", "en"] as const)
     await personal.locator('[name="nameAr"]').fill("Updated account name");
     await personal.locator('[name="nameEn"]').fill("Updated Account Name");
     await personal.locator('[name="email"]').fill("updated@example.com");
-    await personal.locator('[name="phone"]').fill("01000000009");
+    await personal.locator('[data-phone-name="phone"]').fill("01000000009");
     await root
       .getByRole("tab", {
         name: lang === "ar" ? "الأمان وكلمة المرور" : "Security and Password",
@@ -434,7 +434,7 @@ for (const lang of ["ar", "en"] as const)
         nameAr: "Updated account name",
         nameEn: "Updated Account Name",
         email: "updated@example.com",
-        phone: "01000000009",
+        phone: "+20 1000000009",
       },
       csrf: "session-csrf",
     });
@@ -634,7 +634,7 @@ for (const portal of ["staff", "guardian"] as const)
       .getByRole("button", { name: "Edit", exact: true })
       .click();
     await page
-      .locator('.account-personal-form [name="phone"]')
+      .locator('.account-personal-form [data-phone-name="phone"]')
       .fill("01000000008");
     await page.locator('.account-personal-form [type="submit"]').click();
     await expect.poll(() => f.writes.at(-1)?.csrf).toBe("rotated-csrf");
@@ -668,7 +668,7 @@ test("background read failure and retry retain unsaved personal details", async 
   const form = page.locator(".account-personal-form");
   await form.getByRole("button", { name: "Edit", exact: true }).click();
   await form.locator('[name="nameAr"]').fill("Unsaved name");
-  await form.locator('[name="phone"]').fill("01000000007");
+  await form.locator('[data-phone-name="phone"]').fill("01000000007");
   f.setFailure(true);
   f.sockets[0].send(
     JSON.stringify({ action: "patient.merge", resource: "synthetic" }),
@@ -681,7 +681,7 @@ test("background read failure and retry retain unsaved personal details", async 
   await page.locator('.account-profile [role="alert"] button').click();
   await expect(page.locator('.account-profile [role="alert"]')).toHaveCount(0);
   await expect(form.locator('[name="nameAr"]')).toHaveValue("Unsaved name");
-  await expect(form.locator('[name="phone"]')).toHaveValue("01000000007");
+  await expect(form.locator('[data-phone-name="phone"]')).toHaveValue("01000000007");
 });
 
 test("an expired server session still signs out the profile", async ({
@@ -748,8 +748,8 @@ for (const portal of ["staff", "guardian"] as const)
         await page.setViewportSize({ width, height: 768 });
         await account(page, { portal, lang });
         await expect(
-          page.locator('.account-personal-form [name="phone"]'),
-        ).toHaveValue("01000000001");
+          page.locator('.account-personal-form [data-phone-name="phone"]'),
+        ).toHaveValue("1000000001");
         await page.evaluate(() => document.fonts.ready);
         const geometry = () =>
           page.evaluate(() =>
@@ -815,8 +815,8 @@ for (const width of [320, 390, 1487])
     await page.setViewportSize({ width, height: 1058 });
     await account(page, { lang: "ar" });
     await expect(
-      page.locator('.account-personal-form [name="phone"]'),
-    ).toHaveValue("01000000001");
+      page.locator('.account-personal-form [data-phone-name="phone"]'),
+    ).toHaveValue("1000000001");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

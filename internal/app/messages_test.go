@@ -1,0 +1,276 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
+	"mime/multipart"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
+)
+
+func messageSend(t *testing.T, a *App, c fileClient, path, key string, fields map[string]string, attach bool) *httptest.ResponseRecorder {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for name, value := range fields {
+		if err := mw.WriteField(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if attach {
+		var content bytes.Buffer
+		if err := png.Encode(&content, image.NewNRGBA(image.Rect(0, 0, 3, 3))); err != nil {
+			t.Fatal(err)
+		}
+		part, err := mw.CreateFormFile("file", "rash.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = part.Write(content.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", path, &body)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	r.Header.Set("Idempotency-Key", key)
+	r.Header.Set("X-CSRF-Token", c.csrf)
+	r.AddCookie(c.cookie)
+	w := httptest.NewRecorder()
+	a.Handler("development").ServeHTTP(w, r)
+	return w
+}
+
+func messageList(t *testing.T, w *httptest.ResponseRecorder) []map[string]any {
+	t.Helper()
+	var v struct{ Data []map[string]any }
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Fatal(err)
+	}
+	return v.Data
+}
+
+func TestGuardianAndClinicTeamExchangeMessages(t *testing.T) {
+	a, doctor, guardian := fileFixture(t)
+
+	empty := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/messages", "", "")
+	fileStatus(t, empty, 200)
+	if fileData(t, empty)["conversation"] != nil {
+		t.Fatal("a guardian without messages already has a conversation")
+	}
+
+	sent := messageSend(t, a, guardian, "/api/v1/guardian/messages", "first-message", map[string]string{"body": "  Is the clinic open on Friday?  ", "patientId": "child"}, false)
+	fileStatus(t, sent, 200)
+	first := fileData(t, sent)
+	if first["seq"].(float64) != 1 {
+		t.Fatal("first message sequence", first)
+	}
+	replay := messageSend(t, a, guardian, "/api/v1/guardian/messages", "first-message", map[string]string{"body": "  Is the clinic open on Friday?  ", "patientId": "child"}, false)
+	fileStatus(t, replay, 200)
+	if fileData(t, replay)["id"] != first["id"] {
+		t.Fatal("an idempotent retry created another message")
+	}
+
+	inbox := fileJSON(t, a, doctor, "GET", "/api/v1/staff/messages", "", "")
+	fileStatus(t, inbox, 200)
+	items := messageList(t, inbox)
+	if len(items) != 1 || items[0]["unread"].(float64) != 1 || items[0]["awaitingReply"] != true {
+		t.Fatal("inbox does not show the waiting guardian", inbox.Body.String())
+	}
+	children := items[0]["guardian"].(map[string]any)["children"].([]any)
+	if len(children) != 1 || children[0].(map[string]any)["name"] != "Child" {
+		t.Fatal("inbox does not identify the guardian's children", items[0])
+	}
+	summary := fileJSON(t, a, doctor, "GET", "/api/v1/staff/messages/summary", "", "")
+	fileStatus(t, summary, 200)
+	if s := fileData(t, summary); s["unread"].(float64) != 1 || s["awaiting"].(float64) != 1 {
+		t.Fatal("summary", s)
+	}
+
+	thread := fileJSON(t, a, doctor, "GET", "/api/v1/staff/messages/guardian", "", "")
+	fileStatus(t, thread, 200)
+	detail := fileData(t, thread)
+	messages := detail["messages"].([]any)
+	if len(messages) != 1 || messages[0].(map[string]any)["body"] != "Is the clinic open on Friday?" || messages[0].(map[string]any)["patientName"] != "Child" {
+		t.Fatal("conversation detail", thread.Body.String())
+	}
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/messages/guardian/read", "", `{"seq":1}`), 200)
+
+	reply := messageSend(t, a, doctor, "/api/v1/staff/messages/guardian", "reply", map[string]string{"body": "Yes, from 10:00. Please send a photo."}, true)
+	fileStatus(t, reply, 200)
+	replyID := fileData(t, reply)["id"].(string)
+
+	view := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/messages", "", "")
+	fileStatus(t, view, 200)
+	detail = fileData(t, view)
+	messages = detail["messages"].([]any)
+	if len(messages) != 2 || detail["unread"].(float64) != 1 || detail["counterpartReadSeq"].(float64) < 1 {
+		t.Fatal("guardian view", view.Body.String())
+	}
+	file, _ := messages[1].(map[string]any)["file"].(map[string]any)
+	if file == nil || file["mediaType"] != "image/png" || messages[1].(map[string]any)["own"] != false {
+		t.Fatal("clinic attachment missing", messages[1])
+	}
+	download := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/messages/files/"+replyID, "", "")
+	fileStatus(t, download, 200)
+	if download.Header().Get("Content-Type") != "image/png" || download.Body.Len() == 0 {
+		t.Fatal("guardian could not download the clinic attachment")
+	}
+
+	// Each side's bell rings only for the other side's messages.
+	g := core.Actor{ID: "guardian", Portal: "guardian"}
+	staff := core.Actor{ID: "doctor", Portal: "staff", Permissions: []string{"*"}}
+	colleague := core.Actor{ID: "colleague", Portal: "staff", Permissions: []string{"*"}}
+	event := Event{Action: "conversation.message", Resource: "guardian"}
+	if _, visible, _ := a.conversationEvent(g, "doctor", event); !visible {
+		t.Fatal("guardian is not notified of the clinic reply")
+	}
+	if _, visible, _ := a.conversationEvent(staff, "guardian", event); !visible {
+		t.Fatal("team is not notified of the guardian message")
+	}
+	if _, visible, _ := a.conversationEvent(colleague, "doctor", event); visible {
+		t.Fatal("a colleague's reply rings the whole team's bell")
+	}
+	if _, visible, _ := a.conversationEvent(core.Actor{ID: "other", Portal: "guardian"}, "doctor", event); visible {
+		t.Fatal("another guardian is notified of this conversation")
+	}
+
+	// Resolving conversations is retired: the endpoint and filter are gone.
+	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/messages/guardian/status", "close", `{"status":"closed"}`), 404)
+	fileStatus(t, fileJSON(t, a, doctor, "GET", "/api/v1/staff/messages?filter=closed", "", ""), 400)
+	fileStatus(t, messageSend(t, a, guardian, "/api/v1/guardian/messages", "follow-up", map[string]string{"body": "Thank you"}, false), 200)
+	awaiting := fileJSON(t, a, doctor, "GET", "/api/v1/staff/messages?filter=awaiting&q=Chi", "", "")
+	fileStatus(t, awaiting, 200)
+	if list := messageList(t, awaiting); len(list) != 1 || list[0]["awaitingReply"] != true || list[0]["status"] != nil {
+		t.Fatal("the guardian's follow-up is not awaiting a reply", awaiting.Body.String())
+	}
+}
+
+func TestMessagesStayWithinEachGuardiansConversation(t *testing.T) {
+	a, doctor, guardian := fileFixture(t)
+	other := fileActor(t, a, "other", "guardian", []string{})
+	for _, kind := range []string{"terms", "privacy", "refund"} {
+		execFixture(t, a, "INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES('other',?,?)", kind, core.Now())
+	}
+	outsider := fileActor(t, a, "outsider", "staff", []string{"reports.read"})
+
+	sent := messageSend(t, a, guardian, "/api/v1/guardian/messages", "private", map[string]string{"body": "Private question"}, true)
+	fileStatus(t, sent, 200)
+	id := fileData(t, sent)["id"].(string)
+
+	own := fileJSON(t, a, other, "GET", "/api/v1/guardian/messages", "", "")
+	fileStatus(t, own, 200)
+	if fileData(t, own)["conversation"] != nil {
+		t.Fatal("another guardian sees this conversation")
+	}
+	fileStatus(t, fileJSON(t, a, other, "GET", "/api/v1/guardian/messages/files/"+id, "", ""), 404)
+	fileStatus(t, messageSend(t, a, other, "/api/v1/guardian/messages", "tag-child", map[string]string{"body": "About my child", "patientId": "child"}, false), 400)
+	fileStatus(t, messageSend(t, a, guardian, "/api/v1/guardian/messages", "blank", map[string]string{"body": "   "}, false), 400)
+
+	fileStatus(t, messageSend(t, a, doctor, "/api/v1/staff/messages/other", "unlinked", map[string]string{"body": "Hello"}, false), 400)
+	fileStatus(t, messageSend(t, a, doctor, "/api/v1/staff/messages/doctor", "staff-target", map[string]string{"body": "Hello"}, false), 404)
+
+	fileStatus(t, fileJSON(t, a, outsider, "GET", "/api/v1/staff/messages", "", ""), 403)
+	fileStatus(t, fileJSON(t, a, outsider, "GET", "/api/v1/staff/messages/guardian", "", ""), 403)
+	fileStatus(t, messageSend(t, a, outsider, "/api/v1/staff/messages/guardian", "outsider-reply", map[string]string{"body": "Hi"}, false), 403)
+
+	guardians := fileJSON(t, a, doctor, "GET", "/api/v1/staff/messages/guardians?q=Chi", "", "")
+	fileStatus(t, guardians, 200)
+	if list := messageList(t, guardians); len(list) != 1 || list[0]["id"] != "guardian" {
+		t.Fatal("directory must list only guardians with verified children", guardians.Body.String())
+	}
+}
+
+func TestConversationPulsesReachOnlyTheirAudience(t *testing.T) {
+	g := core.Actor{ID: "guardian", Portal: "guardian"}
+	other := core.Actor{ID: "other", Portal: "guardian"}
+	staff := core.Actor{ID: "doctor", Portal: "staff", Permissions: []string{"*"}}
+	outsider := core.Actor{ID: "outsider", Portal: "staff", Permissions: []string{"reports.read"}}
+	update := conversationPulse{Action: "conversation.updated", Resource: "c", GuardianID: "guardian", ActorID: "doctor", Portal: "staff"}
+	if !pulseVisible(g, update) || pulseVisible(other, update) || !pulseVisible(staff, update) || pulseVisible(outsider, update) {
+		t.Fatal("update pulse audience")
+	}
+	typing := conversationPulse{Action: "conversation.typing", Resource: "c", GuardianID: "guardian", ActorID: "doctor", Portal: "staff", Name: "Dr"}
+	if !pulseVisible(g, typing) || pulseVisible(staff, typing) {
+		t.Fatal("typing pulse must reach the guardian but not echo to its author")
+	}
+	hub := &pulseHub{wake: make(chan struct{})}
+	start, wake := hub.cursor()
+	hub.publish(update)
+	select {
+	case <-wake:
+	default:
+		t.Fatal("publish does not wake waiting sockets")
+	}
+	if pulses, cursor := hub.since(start); len(pulses) != 1 || cursor != start+1 {
+		t.Fatal("pulse history", pulses, cursor)
+	}
+}
+
+func scopedMessageRequest(t *testing.T, a *App, c fileClient, method, path, scope, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+	r.Header.Set("Idempotency-Key", "scoped-"+method+path+scope)
+	r.Header.Set("X-CSRF-Token", c.csrf)
+	if scope != "" {
+		r.Header.Set("X-PraxisRX-Application", scope)
+	}
+	r.AddCookie(c.cookie)
+	w := httptest.NewRecorder()
+	a.Handler("development").ServeHTTP(w, r)
+	return w
+}
+
+func TestManagedRolesUseTheMessagesWorkspaceApplication(t *testing.T) {
+	a, _, guardian := fileFixture(t)
+	execFixture(t, a, "INSERT INTO system_roles(id,version) VALUES('assistant',1),('doctor',1)")
+	execFixture(t, a, "INSERT INTO system_role_grants(role_id,application_id,level) VALUES('assistant','patients',3),('assistant','messages',3),('doctor','patients',3),('doctor','messages',1)")
+	execFixture(t, a, "INSERT INTO system_role_scope_grants(role_id,scope_id,application_id,level) VALUES('assistant','reception/patients','patients',3),('assistant','reception/messages','messages',3),('doctor','doctor/patients','patients',3),('doctor','doctor/messages','messages',1)")
+	reception := fileActor(t, a, "reception", "staff", []string{})
+	reader := fileActor(t, a, "reader", "staff", []string{})
+	execFixture(t, a, "INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('reception','assistant'),('reader','doctor')")
+	fileStatus(t, messageSend(t, a, guardian, "/api/v1/guardian/messages", "managed-question", map[string]string{"body": "Question"}, false), 200)
+
+	fileStatus(t, scopedMessageRequest(t, a, reception, "GET", "/api/v1/staff/messages", "", ""), 403)
+	fileStatus(t, scopedMessageRequest(t, a, reception, "GET", "/api/v1/staff/messages", "reception/patients", ""), 403)
+	inbox := scopedMessageRequest(t, a, reception, "GET", "/api/v1/staff/messages", "reception/messages", "")
+	fileStatus(t, inbox, 200)
+	if len(messageList(t, inbox)) != 1 {
+		t.Fatal("managed reception account does not see the inbox", inbox.Body.String())
+	}
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	mw.WriteField("body", "Answer")
+	mw.Close()
+	send := func(c fileClient, key string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/api/v1/staff/messages/guardian", bytes.NewReader(body.Bytes()))
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		r.Header.Set("Idempotency-Key", key)
+		r.Header.Set("X-CSRF-Token", c.csrf)
+		r.Header.Set("X-PraxisRX-Application", map[bool]string{true: "reception/messages", false: "doctor/messages"}[c.cookie == reception.cookie])
+		r.AddCookie(c.cookie)
+		w := httptest.NewRecorder()
+		a.Handler("development").ServeHTTP(w, r)
+		return w
+	}
+	fileStatus(t, send(reception, "managed-answer"), 200)
+
+	// A read-only grant shows the conversation but cannot reply.
+	fileStatus(t, scopedMessageRequest(t, a, reader, "GET", "/api/v1/staff/messages/guardian", "doctor/messages", ""), 200)
+	fileStatus(t, send(reader, "read-only-answer"), 403)
+
+	staff := core.Actor{ID: "reader", Portal: "staff", ApplicationLevels: map[string]int{"messages": 1}}
+	if _, visible, _ := a.conversationEvent(staff, "guardian", Event{Action: "conversation.message", Resource: "guardian"}); !visible {
+		t.Fatal("read-only team member is not notified of guardian messages")
+	}
+	if _, visible, _ := a.conversationEvent(core.Actor{ID: "x", Portal: "staff", ApplicationLevels: map[string]int{"patients": 3}}, "guardian", Event{Action: "conversation.message", Resource: "guardian"}); visible {
+		t.Fatal("account without the messages application is notified")
+	}
+}

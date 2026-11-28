@@ -5,6 +5,7 @@ import { AdministrationStatus } from "./administration-design";
 import type { Row } from "./api";
 import { displayLocale, type Lang } from "./i18n";
 import { Field, useApp } from "./ui";
+import { PhoneInput } from "./contact-phone-input";
 import "./clinic-setup-fields.css";
 
 export type ClinicPhone = Record<string, unknown> & {
@@ -426,17 +427,14 @@ export function ClinicContactFields({
                       *
                     </b>
                   </span>
-                  <input
-                    type="tel"
-                    dir="ltr"
-                    lang="en"
+                  <PhoneInput
+                    label={`${lang === "ar" ? "رقم الهاتف" : "Phone Number"} ${i + 1}`}
                     autoComplete="tel"
-                    placeholder="01012345678"
+                    placeholder="1012345678"
+                    minNationalDigits={3}
                     required
                     value={phone.number}
-                    onChange={(event) =>
-                      update(i, { number: event.target.value })
-                    }
+                    onValue={(number) => update(i, { number })}
                   />
                 </label>
                 <label className="field">

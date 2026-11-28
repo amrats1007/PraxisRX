@@ -44,6 +44,15 @@ const quantityLabels = {
     },
     en: { one: "{count} year", other: "{count} years" },
   },
+  bookingRequest: {
+    ar: {
+      one: "طلب حجز واحد",
+      two: "طلبا حجز",
+      few: "{count} طلبات حجز",
+      other: "{count} طلب حجز",
+    },
+    en: { one: "{count} booking request", other: "{count} booking requests" },
+  },
   administrativeTool: {
     ar: {
       one: "أداة إدارية واحدة",

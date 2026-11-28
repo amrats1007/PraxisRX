@@ -116,7 +116,7 @@ test("cancel discards recovered uncontrolled patient fields", async ({
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.locator('[name="name"]')).toHaveValue("Child");
-  await expect(page.locator('[name="phone"]')).toHaveValue("01000000001");
+  await expect(page.locator('[data-phone-name="phone"]')).toHaveValue("1000000001");
   await expect(page.locator('[name="name"]')).toBeDisabled();
 });
 

@@ -280,6 +280,7 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 			core.Handle(w, r, out, err)
 		})
 	}
+	s.route(mux, mw, "GET", "guardian/visits", "visits.read", true, s.guardianVisits)
 	s.route(mux, mw, "POST", "staff/records", "clinical.write", false, s.createRecord)
 	s.route(mux, mw, "POST", "staff/visits/{id}/finish", "visits.finish", false, s.finish)
 	s.route(mux, mw, "POST", "staff/test-orders", "clinical.write", false, s.createOrder)

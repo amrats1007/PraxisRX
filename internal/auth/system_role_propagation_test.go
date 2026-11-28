@@ -188,7 +188,7 @@ func createPropagationMember(t *testing.T, f *authFixture, owner authClient, rol
 	body := map[string]any{"portal": portal, "workspaceRole": roleID, "username": username, "name": label, "password": password}
 	if roleID == "guardian" {
 		portal, path = "guardian", "/api/v1/staff/guardian-accounts"
-		body = map[string]any{"name": label, "phone": "01011111111", "identity": "synthetic-" + label, "address": "Synthetic address"}
+		body = map[string]any{"name": label, "phone": "01011111111", "identity": "synthetic-" + label, "address": "Synthetic address", "allowSharedPhone": true}
 	}
 	created := f.request(owner, "POST", path, "create-"+roleID+"-"+label, core.JSON(body))
 	wantStatus(t, created, 200)

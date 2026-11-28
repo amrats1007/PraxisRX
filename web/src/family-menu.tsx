@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Clock3, MapPin, MessageCircle, Phone, Send } from "lucide-react";
+import { Clock3, Mail, MapPin, MessageCircle, Phone, Send } from "lucide-react";
 import type { Row } from "./api";
 import {
   clinicDayNames,
+  clinicEmail,
   clinicPhoneList,
   clinicTime,
   clinicWeeklyHours,
@@ -98,7 +99,9 @@ export function FamilyMenuClinic({
   const telegram =
     telegramPhone && phoneTarget(telegramPhone.number, "telegram");
   const maps = mapsTarget(clinic.mapsUrl);
-  if (!weekly.length && !call && !chat && !telegram && !maps) return null;
+  const email = clinicEmail(clinic);
+  if (!weekly.length && !call && !chat && !telegram && !email && !maps)
+    return null;
   const time = (value: unknown) => (
     <span dir={ar ? "rtl" : "ltr"}>{clinicTime(value, lang)}</span>
   );
@@ -146,7 +149,7 @@ export function FamilyMenuClinic({
           )}
         </div>
       )}
-      {(call || chat || telegram) && (
+      {(call || chat || telegram || email) && (
         <div className="family-menu-contact">
           {call && (
             <a
@@ -177,6 +180,12 @@ export function FamilyMenuClinic({
             >
               <Send size={17} aria-hidden="true" />
               <span>{ar ? "تليجرام" : "Telegram"}</span>
+            </a>
+          )}
+          {email && (
+            <a href={"mailto:" + email} data-tooltip={email}>
+              <Mail size={17} aria-hidden="true" />
+              <span>{ar ? "البريد الإلكتروني" : "Email"}</span>
             </a>
           )}
         </div>

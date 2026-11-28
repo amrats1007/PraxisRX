@@ -1,0 +1,475 @@
+/* Guardian sign-up inside the portal page's sign-in card: the clinic story
+   and the guide around it stay in place; only the card's contents change. */
+.guardian-signup {
+  min-width: 0;
+}
+.guardian-signup .guardian-signup-heading {
+  margin-bottom: 20px;
+}
+
+/* Compact stepper: numbers joined by a line, each step named below. */
+.guardian-signup-steps {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.guardian-signup-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--muted);
+}
+.guardian-signup-steps li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  inset-inline-start: calc(50% + 21px);
+  inset-inline-end: calc(-50% + 21px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+  opacity: 0.6;
+}
+.guardian-signup-steps li.done:not(:last-child)::before {
+  background: var(--teal);
+  opacity: 1;
+}
+.guardian-signup-step-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-weight: 700;
+  font-size: var(--font-size-small);
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+.guardian-signup-steps li.current .guardian-signup-step-mark {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-primary);
+  box-shadow: 0 0 0 4px var(--teal-soft);
+}
+.guardian-signup-steps li.done .guardian-signup-step-mark {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.guardian-signup-step-title {
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.guardian-signup-steps li.current .guardian-signup-step-title,
+.guardian-signup-steps li.done .guardian-signup-step-title {
+  color: var(--text);
+}
+
+/* Forms: one column in the narrow card. */
+.guardian-signup .guardian-signup-form {
+  margin: 0;
+}
+.guardian-signup .guardian-signup-form fieldset {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 19px;
+}
+.guardian-signup .guardian-signup-form > .callout.error {
+  margin: 0 0 18px;
+}
+.guardian-signup-carried {
+  margin: 0;
+}
+.guardian-signup [aria-invalid="true"],
+.guardian-signup .phone-input:has([aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+/* Previous at the start, the forward action at the end of the reading
+   direction. */
+.guardian-signup .guardian-signup-form .form-actions {
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+/* The forward action fills the row like the sign-in button does. */
+.guardian-signup .guardian-signup-form .form-actions .primary {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 46px;
+  margin-top: 0;
+  justify-content: center;
+}
+.guardian-signup .guardian-signup-form .form-actions .guardian-signup-previous {
+  flex: 0 0 auto;
+  min-height: 46px;
+}
+
+/* Password inputs with the show/hide eye on the inline-end side. */
+.guardian-signup-secret {
+  position: relative;
+  min-width: 0;
+}
+/* The input is left-to-right, so pad the physical side the eye sits on. */
+.guardian-signup-secret:dir(rtl) input {
+  padding-left: 48px;
+}
+.guardian-signup-secret:dir(ltr) input {
+  padding-right: 48px;
+}
+.guardian-signup .guardian-signup-secret .guardian-signup-reveal {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: var(--control-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.guardian-signup .guardian-signup-secret .guardian-signup-reveal:hover,
+.guardian-signup .guardian-signup-secret .guardian-signup-reveal[aria-pressed="true"] {
+  color: var(--teal);
+}
+
+/* Password feedback */
+.guardian-signup-password {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.guardian-signup-meter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.guardian-signup-meter span {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  opacity: 0.55;
+  transition:
+    background 0.2s,
+    opacity 0.2s;
+}
+.guardian-signup-meter[data-strength="1"] span:nth-child(-n + 1) {
+  background: var(--danger);
+  opacity: 1;
+}
+.guardian-signup-meter[data-strength="2"] span:nth-child(-n + 2) {
+  background: var(--warning-text);
+  opacity: 1;
+}
+.guardian-signup-meter[data-strength="3"] span {
+  background: var(--teal);
+  opacity: 1;
+}
+.guardian-signup-password ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.guardian-signup-password li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.guardian-signup-password li > svg {
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0.7;
+}
+.guardian-signup-password li.met {
+  color: var(--text);
+}
+.guardian-signup-password li.met > svg {
+  opacity: 1;
+  background: var(--teal);
+  color: var(--on-primary);
+}
+/* Review */
+.guardian-signup-summary h3,
+.guardian-signup-policies h3 {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+.guardian-signup-summary dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 10px 0 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--border);
+}
+.guardian-signup-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  align-content: center;
+  padding: 8px 14px;
+  border-bottom: 0;
+  background: var(--surface);
+  min-width: 0;
+}
+.guardian-signup-summary dl > div.full {
+  grid-column: 1 / -1;
+}
+.guardian-signup-summary dl.measuring dt,
+.guardian-signup-summary dl.measuring dd {
+  width: max-content;
+  white-space: nowrap;
+}
+.guardian-signup-summary dt {
+  grid-column: 1;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.guardian-signup-summary dd {
+  grid-column: 1;
+  grid-row: 2;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.guardian-signup-policies {
+  display: grid;
+  gap: 10px;
+}
+.guardian-signup-policies-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guardian-signup-count {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.guardian-signup-count.done {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.guardian-signup .guardian-signup-policy {
+  display: grid;
+  gap: 4px;
+  padding: 2px 14px 8px;
+  border-radius: 12px;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.guardian-signup .guardian-signup-policy.accepted {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
+}
+.guardian-signup-policy details {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.guardian-signup-policy summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  cursor: pointer;
+  list-style: none;
+}
+.guardian-signup-policy summary::-webkit-details-marker {
+  display: none;
+}
+.guardian-signup-policy summary > svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.guardian-signup-policy-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--font-size-body);
+}
+.guardian-signup-policy-title small {
+  font-weight: 500;
+  color: var(--muted);
+}
+.guardian-signup-policy-read {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--teal);
+}
+.guardian-signup-policy-read::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s;
+}
+.guardian-signup-policy details[open] .guardian-signup-policy-read::after {
+  transform: translateY(1px) rotate(225deg);
+}
+.guardian-signup-policy .policy-text {
+  max-height: 220px;
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: var(--font-size-small);
+}
+.guardian-signup-policy .check {
+  min-height: 40px;
+}
+
+/* Back to sign-in */
+.portal-entry .guardian-signup-signin button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Welcome */
+.guardian-signup-welcome {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 6px 0 0;
+}
+.guardian-signup-welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--teal-soft);
+  color: var(--teal);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--teal-soft) 50%, transparent);
+}
+.guardian-signup-welcome h2 {
+  margin: 20px 0 6px;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+}
+.guardian-signup-welcome h2:focus {
+  outline: none;
+}
+.guardian-signup-welcome > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.guardian-signup-username-value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text);
+}
+.guardian-signup-welcome h3 {
+  justify-self: stretch;
+  margin: 24px 0 10px;
+  font-size: var(--font-size-body);
+  text-align: start;
+}
+.guardian-signup-next {
+  justify-self: stretch;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  text-align: start;
+}
+.guardian-signup-next li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.guardian-signup-next li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.guardian-signup-next li > div {
+  min-width: 0;
+}
+.guardian-signup-next p {
+  margin: 3px 0 0;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+  line-height: var(--line-body);
+}
+.guardian-signup .guardian-signup-enter {
+  justify-self: stretch;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 22px;
+}
+
+.guardian-signup button:focus-visible,
+.guardian-signup summary:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .guardian-signup .guardian-signup-policy {
+    padding: 2px 12px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guardian-signup-step-mark,
+  .guardian-signup-meter span,
+  .guardian-signup-policy-read::after {
+    transition: none;
+  }
+}

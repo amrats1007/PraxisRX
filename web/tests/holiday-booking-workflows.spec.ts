@@ -6,8 +6,8 @@ import { defaultRegistrationSources } from "../src/registration-sources-model";
 
 const code = buildSync({
   stdin: {
-    contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {AppContext} from './src/ui';import {RegistrationDialog} from './src/registration-dialog';import {BookingRequestDialog} from './src/booking-request-dialog';import {dictionary} from './src/i18n';
-const patient={id:'child',name:'Synthetic child',dob:'2022-01-01',gender:'female',phone:'01000000000'};const request={id:'request',patientId:'child',patientName:patient.name,guardianId:'guardian',guardianName:'Synthetic guardian',startAt:'2030-01-15T09:00:00Z',visitType:'exam',priority:'normal',chiefComplaint:'Synthetic complaint',notes:'Original guardian note',status:'pending',effectiveStatus:'pending',version:1};const clinic={visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500}]};const drafts={current:{}};window.drafts=drafts;window.request=request;const context={lang:'en',t:key=>dictionary.en[key]||key,actor:{id:'staff',portal:'staff',permissions:['*']},online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:()=>{}};createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}>{location.search.includes('approval')?<BookingRequestDialog clinic={clinic} request={request} onClose={()=>{}} onSaved={value=>window.saved=value}/>:<RegistrationDialog clinic={clinic} patient={patient} initialMode="booking" onClose={()=>{}} onSaved={value=>window.saved=value}/>}</AppContext.Provider>);`,
+    contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {AppContext} from './src/ui';import {RegistrationDialog} from './src/registration-dialog';import {dictionary} from './src/i18n';
+const patient={id:'child',name:'Synthetic child',dob:'2022-01-01',gender:'female',phone:'01000000000'};const request={id:'request',patientId:'child',patientName:patient.name,guardianId:'guardian',guardianName:'Synthetic guardian',startAt:'2030-01-15T09:00:00Z',visitType:'exam',priority:'normal',chiefComplaint:'Synthetic complaint',notes:'Original guardian note',status:'pending',effectiveStatus:'pending',version:1};const clinic={visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500}]};const drafts={current:{}};window.drafts=drafts;window.request=request;const context={lang:'en',t:key=>dictionary.en[key]||key,actor:{id:'staff',portal:'staff',permissions:['*']},online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:message=>{const toast=document.createElement('div');toast.setAttribute('role','alert');toast.textContent=message;document.body.append(toast);}};createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}>{location.search.includes('approval')?<RegistrationDialog clinic={clinic} patient={patient} bookingRequest={request} initialMode="booking" onClose={()=>{}} onSaved={value=>window.saved=value}/>:<RegistrationDialog clinic={clinic} patient={patient} initialMode="booking" onClose={()=>{}} onSaved={value=>window.saved=value}/>}</AppContext.Provider>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -87,7 +87,7 @@ test("fresh reception booking uses current reception policy and preserves its un
 }) => {
   const api = await fixture(page);
   await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
-  await page.getByLabel("Date", { exact: true }).fill("2030-01-15");
+  await page.getByLabel("Date", { exact: true }).fill("15/01/2030");
   await page
     .getByLabel("Organizational Notes", { exact: true })
     .fill("Preserve this reception draft");
@@ -115,9 +115,11 @@ test("fresh guardian-request approval uses bookingApproval and retains request a
   await page
     .getByLabel("Note to Doctor", { exact: true })
     .fill("Preserve this approval draft");
-  await page
-    .getByRole("button", { name: "Confirm Appointment", exact: true })
-    .click();
+  // The request opens the ordinary booking form on the guardian's day.
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(
+    "15/01/2030",
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "booking approval is unavailable",
   );
@@ -132,7 +134,8 @@ test("fresh guardian-request approval uses bookingApproval and retains request a
     api.reads.some(
       (url) =>
         url.searchParams.get("action") === "bookingApproval" &&
-        url.searchParams.get("startAt") === "2030-01-15T09:00:00Z" &&
+        url.searchParams.get("from") === "2030-01-15" &&
+        url.searchParams.get("to") === "2030-01-15" &&
         url.searchParams.get("visitType") === "exam",
     ),
   ).toBe(true);

@@ -191,7 +191,7 @@ for (const viewport of [
       });
       const dialog = await openCreation(page, patientOnly);
       const fields = dialog.locator("#registration-new-patient-fields");
-      const phone = fields.locator('input[name="phone"]');
+      const phone = fields.locator('input[data-phone-name="phone"]');
       const address = fields.locator('input[name="address"]');
       await fields.locator('input[name="name"]').fill("مريض تصميم اصطناعي");
       await phone.fill("01011111111");
@@ -521,7 +521,7 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         })
         .check();
-      const phone = fields.locator('input[name="phone"]');
+      const phone = fields.locator('input[data-phone-name="phone"]');
       const units = ar
         ? ["السنوات", "الشهور", "الأيام"]
         : ["Years", "Months", "Days"];
@@ -649,7 +649,7 @@ test("compact age booking retains patient age and family contact payloads", asyn
     .fill("4");
   await fields.getByRole("spinbutton", { name: "Days", exact: true }).fill("5");
   await fields.locator(`input[name="gender"][value="female"]`).check();
-  await fields.locator('input[name="phone"]').fill("01033333333");
+  await fields.locator('input[data-phone-name="phone"]').fill("01033333333");
   const contacts = fields.locator(".registration-contact-details");
   await expect(contacts).toHaveAttribute("open", "");
   await contacts

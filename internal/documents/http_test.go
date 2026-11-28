@@ -152,7 +152,7 @@ func TestSavedClinicMultilineFieldsAndAllPhonesReachPreviewAndIssuedPDF(t *testi
 	if preview.Code != 200 {
 		t.Fatalf("preview %d %s", preview.Code, preview.Body.String())
 	}
-	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Clinic Street", "English address", "Reception: +201000000001", "Office: 0220000002", "Messages: +201000000003"} {
+	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Clinic Street", "English address", "Reception: \u200e+201000000001\u200e", "Office: \u200e0220000002\u200e", "Messages: \u200e+201000000003\u200e"} {
 		if !strings.Contains(preview.Body.String(), `aria-label="`+line+`"`) {
 			t.Fatalf("saved clinic preview line missing: %s", line)
 		}
@@ -164,7 +164,7 @@ func TestSavedClinicMultilineFieldsAndAllPhonesReachPreviewAndIssuedPDF(t *testi
 	}
 	artifact := dataID(t, h.call("staff", "POST", "records/clinic-print/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Clinic Street", "English address", "Reception: +201000000001", "Office: 0220000002", "Messages: +201000000003"} {
+	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Clinic Street", "English address", "Reception: \u200e+201000000001\u200e", "Office: \u200e0220000002\u200e", "Messages: \u200e+201000000003\u200e"} {
 		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
 			t.Fatalf("issued PDF line missing: %s (%d)", line, pdf.Code)
 		}

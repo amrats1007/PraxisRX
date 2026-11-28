@@ -220,7 +220,7 @@ test("combined registration keeps a long duplicate list scrollable and supports 
     .locator('input[name="name"]')
     .fill("Synthetic duplicate registration");
   await dialog.locator('input[name="nationalId"]').fill("32305010112347");
-  await dialog.locator('input[name="phone"]').fill("01011111111");
+  await dialog.locator('input[data-phone-name="phone"]').fill("01011111111");
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   const initialPosition = await save.boundingBox();
   await save.click();
@@ -289,7 +289,7 @@ test("duplicate warning without patient-read access reveals no records and still
     .locator('input[name="name"]')
     .fill("Synthetic limited registration");
   await dialog.locator('input[name="nationalId"]').fill("32305010112347");
-  await dialog.locator('input[name="phone"]').fill("01011111111");
+  await dialog.locator('input[data-phone-name="phone"]').fill("01011111111");
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   await save.click();
   const notice = dialog.locator(".patient-duplicate-notice");

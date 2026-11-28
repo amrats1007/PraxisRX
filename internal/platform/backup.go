@@ -277,7 +277,7 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	if invalidReferences || checkErr != nil {
 		return "", ErrIntegrity
 	}
-	rows, err := snapshotDB.QueryContext(ctx, "SELECT blob_key FROM attachments UNION SELECT blob_key FROM print_artifacts")
+	rows, err := snapshotDB.QueryContext(ctx, "SELECT blob_key FROM attachments UNION SELECT blob_key FROM print_artifacts UNION SELECT file_blob_key FROM family_conversation_messages WHERE file_blob_key IS NOT NULL")
 	if err != nil {
 		return "", err
 	}

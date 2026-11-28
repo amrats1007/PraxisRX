@@ -3,6 +3,7 @@ import { type ReactElement } from "react";
 import {
   Cake,
   CalendarDays,
+  ClipboardList,
   FileHeart,
   Hash,
   HeartHandshake,
@@ -21,6 +22,7 @@ import { patientNationalId } from "./patient-national-id-badge";
 import { receptionAge, receptionPatientReference } from "./reception-model";
 import { Card, State, day, useApp, useResource } from "./ui";
 import "./guardian-children.css";
+import { guardianRelationship } from "./guardian-relationship";
 
 const factIcons: Record<string, LucideIcon> = {
   fileNumber: Hash,
@@ -39,13 +41,6 @@ export function GuardianChildren(): ReactElement {
   const patients = useResource<Row>("/guardian/children?limit=25");
   const linked = children(patients.data);
   const birthDate = (value: string) => fileDate(value, lang);
-  const relationships: Record<string, string> = {
-    parent: ar ? "أحد الوالدين" : "Parent",
-    mother: ar ? "الأم" : "Mother",
-    father: ar ? "الأب" : "Father",
-    guardian: ar ? "ولي الأمر" : "Guardian",
-    grandparent: ar ? "أحد الأجداد" : "Grandparent",
-  };
   const guardianChildFacts = (row: Row) => {
     const estimated = Boolean(row.dob && row.dobEstimated);
     const age = row.dob ? receptionAge(row.dob, day(), lang) : "";
@@ -64,11 +59,7 @@ export function GuardianChildren(): ReactElement {
       ["gender", t("gender"), row.gender ? t(String(row.gender)) : ""],
       ["age", ar ? "السن" : "Age", age],
       ["dob", t("dob"), dob],
-      [
-        "relationship",
-        t("relationship"),
-        relationships[row.relationship] || t(field(row, "relationship", "—")),
-      ],
+      ["relationship", t("relationship"), guardianRelationship(row, lang, t)],
       ["phone", t("phone"), row.phone],
       ["address", t("address"), row.address],
     ] as const;
@@ -171,6 +162,11 @@ export function GuardianChildren(): ReactElement {
                   <div className="guardian-child-actions">
                     {[
                       { page: "records", label: t("records"), Icon: FileHeart },
+                      {
+                        page: "visits",
+                        label: t("visits"),
+                        Icon: ClipboardList,
+                      },
                       {
                         page: "appointments",
                         label: t("book"),

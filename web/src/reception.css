@@ -532,27 +532,6 @@
   }
 }
 
-.booking-request-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 16px 0;
-}
-.booking-request-summary dt {
-  color: var(--muted);
-}
-.booking-request-summary dd {
-  margin: 4px 0;
-  overflow-wrap: anywhere;
-}
-.booking-request-identity p {
-  margin: 6px 0;
-}
-.booking-request-controls {
-  border: 0;
-  padding: 0;
-  min-width: 0;
-}
 .current-booking-state {
   display: block;
   margin-top: 6px;
@@ -566,21 +545,12 @@
 .guardian-booking-requests .form-grid > fieldset {
   min-width: 0;
 }
-.booking-request-controls textarea {
-  min-height: 90px;
-}
 .booking-review,
 .guardian-booking-requests {
   min-width: 0;
 }
 @media (max-width: 600px) {
-  .booking-request-summary {
-    grid-template-columns: 1fr;
-  }
   .booking-review .toolbar {
-    flex-wrap: wrap;
-  }
-  .booking-request-controls .row-actions {
     flex-wrap: wrap;
   }
   .booking-request-alternatives button {

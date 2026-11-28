@@ -3,9 +3,11 @@ import type { Actor } from "./api";
 export type GuardianFeature =
   | "guardian-children"
   | "guardian-appointments"
+  | "guardian-visits"
   | "guardian-records"
   | "guardian-documents"
-  | "guardian-payments";
+  | "guardian-payments"
+  | "guardian-messages";
 
 export function guardianFeatureAccess(
   actor: Actor | null,
@@ -20,9 +22,11 @@ export function guardianFeatureAccess(
 const pageFeatures: Record<string, GuardianFeature> = {
   children: "guardian-children",
   appointments: "guardian-appointments",
+  visits: "guardian-visits",
   records: "guardian-records",
   documents: "guardian-documents",
   finance: "guardian-payments",
+  messages: "guardian-messages",
 };
 
 export function guardianPageAccess(actor: Actor | null, page: string) {

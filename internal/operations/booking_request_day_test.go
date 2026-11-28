@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Guardians ask for a clinic day; the clinic team chooses the time when it
-// books. Any time on the requested day is the request itself; only another
+// Guardians ask for a clinic day. Older clients could still approve with a
+// clock time: any time on the requested day is the request itself; only another
 // day is an alternative that needs a recorded reason.
 func TestGuardianDayRequestLetsStaffChooseTheTime(t *testing.T) {
 	h := bookingRequestHarness(t)
@@ -67,5 +67,74 @@ func TestGuardianDayRequestRejectsPastClosedAndMalformedDays(t *testing.T) {
 	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`, "day-after-hours")
 	if code != 409 || out["error"].(map[string]any)["code"] != "clinic_closed" {
 		t.Fatal("closed clinic day accepted", code, out)
+	}
+}
+
+// The review dialog books an approved request by daily position, like a
+// reception booking, and staff decisions need no written reason.
+func TestStaffApprovesDayRequestByPositionWithoutReason(t *testing.T) {
+	h := bookingRequestHarness(t)
+	newRequest := func(key string) string {
+		code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`, key)
+		if code != 200 {
+			t.Fatal(code, out)
+		}
+		return out["data"].(map[string]any)["id"].(string)
+	}
+	approve := "booking-requests/" + newRequest("approve-request") + "/approve"
+	code, out := h.call("staff", "POST", approve, `{"version":1,"day":"2026-10-06","startAt":"2026-10-06T13:00:00+03:00"}`, "day-and-time")
+	if code != 400 {
+		t.Fatal("day and time together", code, out)
+	}
+	approved := h.post(approve, `{"version":1,"day":"2026-10-07"}`, "by-day", 200)["data"].(map[string]any)
+	appointment := approved["appointment"].(map[string]any)
+	if approved["outcome"] != "approved" || appointment["bookingDay"] != "2026-10-07" {
+		t.Fatal("approval not booked by day position", approved)
+	}
+}
+
+// Reception completes a guardian request in the same booking form as other
+// visits, so the approval may adjust what the guardian asked for.
+func TestStaffApprovalAdjustsRequestedBookingDetails(t *testing.T) {
+	h := bookingRequestHarness(t)
+	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","chiefComplaint":"Cough","notes":"Parent note"}`, "adjust-request")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	id := out["data"].(map[string]any)["id"].(string)
+	approved := h.post("booking-requests/"+id+"/approve", `{"version":1,"day":"2026-10-06","visitType":"consult","priority":"urgent","notes":"Reception note","chiefComplaint":"Cough and fever","paymentMode":"later"}`, "adjust-approve", 200)["data"].(map[string]any)
+	appointment := approved["appointment"].(map[string]any)
+	if approved["outcome"] != "approved" || appointment["priority"] != "urgent" || appointment["notes"] != "Reception note" || appointment["source"] != "guardian" {
+		t.Fatal("approval ignored the adjusted booking details", appointment)
+	}
+	var complaint string
+	if err := h.db.QueryRow(`SELECT chief_complaint FROM appointment_intake WHERE appointment_id=?`, appointment["id"]).Scan(&complaint); err != nil || complaint != "Cough and fever" {
+		t.Fatal("approval did not save the reviewed complaint", complaint, err)
+	}
+	request := approved["request"].(map[string]any)
+	if request["priority"] != "normal" || request["notes"] != "Parent note" || request["chiefComplaint"] != "Cough" {
+		t.Fatal("the guardian's original request was rewritten", request)
+	}
+}
+
+// Staff no longer reject or cancel guardian requests; only the guardian who
+// sent a request may withdraw it.
+func TestStaffCannotRejectOrCancelGuardianRequests(t *testing.T) {
+	h := bookingRequestHarness(t)
+	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`, "withdrawn-request")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	id := out["data"].(map[string]any)["id"].(string)
+	for _, action := range []string{"reject", "cancel"} {
+		if code, out = h.call("staff", "POST", "booking-requests/"+id+"/"+action, `{"version":1}`, "staff-"+action); code == 200 {
+			t.Fatal("staff decision still available:", action, out)
+		}
+	}
+	if code, out = h.call("guardian", "POST", "booking-requests/"+id+"/cancel", `{"version":1,"day":"2026-10-06","reason":"Changed plans"}`, "guardian-cancel-day"); code != 400 {
+		t.Fatal("a guardian cancellation carried booking details", code, out)
+	}
+	if code, out = h.call("guardian", "POST", "booking-requests/"+id+"/cancel", `{"version":1,"reason":"Changed plans"}`, "guardian-cancel"); code != 200 || out["data"].(map[string]any)["outcome"] != "cancelled" {
+		t.Fatal("the guardian could not withdraw the request", code, out)
 	}
 }

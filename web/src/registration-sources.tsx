@@ -74,12 +74,14 @@ export function RegistrationSourceSelect({
   onChange,
   label,
   showPlaceholder = true,
+  disabled = false,
 }: {
   value: string;
   current?: string;
   onChange: (value: string) => void;
   label: string;
   showPlaceholder?: boolean;
+  disabled?: boolean;
 }) {
   const source = useRegistrationSources(),
     { lang } = useApp();
@@ -89,7 +91,7 @@ export function RegistrationSourceSelect({
         aria-label={label}
         required
         value={value}
-        disabled={!source.ready}
+        disabled={disabled || !source.ready}
         onChange={(event) => onChange(event.target.value)}
       >
         {showPlaceholder && (

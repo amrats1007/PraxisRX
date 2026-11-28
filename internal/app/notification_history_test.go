@@ -10,6 +10,8 @@ func TestNotificationHistoryReadAndPresentationFilters(t *testing.T) {
 	a := testApp(t)
 	admin := fileActor(t, a, "admin", "staff", []string{"*"})
 	reader := fileActor(t, a, "reader", "staff", []string{"patients.read"})
+	// Fixture events are dated in the past; the account must predate them.
+	execFixture(t, a, `UPDATE users SET created_at='2026-01-01T00:00:00Z' WHERE id='reader'`)
 	p := notifications.DefaultPolicy()
 	p.Defaults.Popup = true
 	p.Defaults.Sound = true

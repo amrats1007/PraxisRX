@@ -3,6 +3,7 @@ import { fieldPlaceholder } from "./field-placeholder";
 import { useState, useEffect } from "react";
 import { field, list, parse, type Row } from "./api";
 import { CommandForm, Field, useApp } from "./ui";
+import { PhoneInput } from "./contact-phone-input";
 import { usePatientMatches, PatientIdentity } from "./patient-search";
 import {
   PatientBirthFields,
@@ -275,25 +276,37 @@ export function PatientDemographics({
                       {t(key)}
                       <RequiredMark required={key === "name"} />
                     </span>
-                    <input
-                      aria-label={t(key)}
-                      placeholder={fieldPlaceholder(
-                        t(key),
-                        key === "phone" ? "tel" : "text",
-                      )}
-                      type={key === "phone" ? "tel" : "text"}
-                      value={contact[key] || ""}
-                      required={key === "name"}
-                      onChange={(event) =>
-                        setContacts(
-                          contacts.map((item, i) =>
-                            i === index
-                              ? { ...item, [key]: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
+                    {key === "phone" ? (
+                      <PhoneInput
+                        label={t(key)}
+                        placeholder={fieldPlaceholder(t(key), "tel")}
+                        value={contact[key] || ""}
+                        onValue={(phone) =>
+                          setContacts(
+                            contacts.map((item, i) =>
+                              i === index ? { ...item, phone } : item,
+                            ),
+                          )
+                        }
+                      />
+                    ) : (
+                      <input
+                        aria-label={t(key)}
+                        placeholder={fieldPlaceholder(t(key), "text")}
+                        type="text"
+                        value={contact[key] || ""}
+                        required={key === "name"}
+                        onChange={(event) =>
+                          setContacts(
+                            contacts.map((item, i) =>
+                              i === index
+                                ? { ...item, [key]: event.target.value }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    )}
                   </label>
                 ))}
                 <button

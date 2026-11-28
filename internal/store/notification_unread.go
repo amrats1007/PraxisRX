@@ -63,6 +63,9 @@ func applyNotificationUnread(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
+	if err := applyNotificationAccountStart(ctx, tx); err != nil {
+		return err
+	}
 	var applied bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM data_migrations WHERE key='notification-unread-index-v1')`).Scan(&applied); err != nil || applied {
 		return err
@@ -72,6 +75,25 @@ func applyNotificationUnread(ctx context.Context, tx *sql.Tx) error {
  SELECT d.user_id,d.event_id,d.seq FROM notification_decisions d WHERE d.decision='delivered' AND d.bell=1 AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.user_id=d.user_id AND r.event_id=d.event_id);
  INSERT INTO data_migrations(key,applied_at) VALUES('notification-unread-index-v1',strftime('%Y-%m-%dT%H:%M:%fZ','now'));
  `)
+	return err
+}
+
+// Accounts created after notification history began used to replay events from
+// before they existed. Remove those deliveries once; new cursors start at creation.
+func applyNotificationAccountStart(ctx context.Context, tx *sql.Tx) error {
+	const marker = "notification-account-start-v1"
+	var applied bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM data_migrations WHERE key=?)`, marker).Scan(&applied); err != nil || applied {
+		return err
+	}
+	predates := `SELECT d.user_id,d.event_id FROM notification_decisions d JOIN outbox o ON o.id=d.event_id JOIN users u ON u.id=d.user_id WHERE julianday(o.created_at)<julianday(u.created_at)`
+	if _, err := tx.ExecContext(ctx, `DELETE FROM notification_unread WHERE (user_id,event_id) IN (`+predates+`)`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM notification_decisions WHERE (user_id,event_id) IN (`+predates+`)`); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO data_migrations(key,applied_at) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`, marker)
 	return err
 }
 

@@ -901,7 +901,7 @@ test("failed versioned identity save keeps draft and cancel restores saved value
   await card.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
     card.getByRole("textbox", { name: "Phone Number", exact: true }),
-  ).toHaveValue("01011111111");
+  ).toHaveValue("1011111111");
   await expect(
     card.getByRole("textbox", { name: "Phone Number", exact: true }),
   ).toBeDisabled();
@@ -912,7 +912,7 @@ test("failed versioned identity save keeps draft and cancel restores saved value
   await page.getByRole("button", { name: "Nour", exact: true }).click();
   await expect(
     card.getByRole("textbox", { name: "Phone Number", exact: true }),
-  ).toHaveValue("01033333333");
+  ).toHaveValue("1033333333");
 });
 for (const lang of ["ar", "en"] as const)
   for (const group of ["team", "administrators"])
@@ -1123,7 +1123,7 @@ for (const lang of ["ar", "en"] as const)
         name: "New person",
         nameEn: "New Person English",
         username: "new.person",
-        phone: "01022222222",
+        phone: "+20 1022222222",
         email: "new.person@example.test",
         temporary: group === "team",
       });

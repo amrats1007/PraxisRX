@@ -92,6 +92,8 @@ func managedReadAllowed(a core.Actor, r *http.Request) bool {
 		apps = []string{"system-health"}
 	case "policies":
 		apps = []string{"policies"}
+	case "messages":
+		apps = []string{"messages"}
 	case "growth-standards":
 		apps = []string{"growth-standards", "clinical"}
 	case "registration-sources":

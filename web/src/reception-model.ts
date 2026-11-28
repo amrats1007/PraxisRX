@@ -343,6 +343,7 @@ export type BookingRequest = {
   patientId: string;
   guardianId: string;
   patientName: string;
+  patientNumber?: string;
   guardianName: string;
   startAt: string;
   visitType: string;

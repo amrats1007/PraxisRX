@@ -49,6 +49,10 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
       "مراجعة السجلات المكررة ودمجها",
       "Review and merge duplicate records",
     ],
+    messages: [
+      "محادثات أولياء الأمور مع فريق العيادة",
+      "Conversations between guardians and the clinic team",
+    ],
   };
   return (
     <nav

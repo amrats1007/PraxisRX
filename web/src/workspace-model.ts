@@ -12,6 +12,7 @@ import {
   FileText,
   GitMerge,
   House,
+  MessagesSquare,
   Settings,
   ShieldCheck,
   UsersRound,
@@ -21,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Actor } from "./api";
+import { messagingLevel } from "./messages-access";
 import { guardianPageAccess } from "./guardian-permissions";
 import {
   receptionAliases,
@@ -93,7 +95,9 @@ const guardian: WorkspaceItem[] = [
   { id: "home", icon: House },
   { id: "children", icon: Users },
   { id: "appointments", icon: CalendarDays },
+  { id: "visits", icon: ClipboardList },
   { id: "records", icon: Stethoscope },
+  { id: "messages", icon: MessagesSquare },
   { id: "documents", icon: FileText },
   { id: "finance", icon: Wallet },
   { id: "profile", icon: Settings },
@@ -133,6 +137,9 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
       : []),
     ...(merge.registryRead && merge.merge
       ? [{ id: "patient-merge", icon: GitMerge }]
+      : []),
+    ...(messagingLevel(actor, "reception/messages") > 0
+      ? [{ id: "messages", icon: MessagesSquare }]
       : []),
   ];
   return [{ id: "dashboard", icon: House }, ...items];
@@ -193,6 +200,9 @@ export function workspaceNavigation(
       : []),
     ...(patientFileAccess(projectApplicationActor(actor, "doctor/patient-file"))
       ? [{ id: "patient-file", icon: ContactRound }]
+      : []),
+    ...(messagingLevel(actor, "doctor/messages") > 0
+      ? [{ id: "messages", icon: MessagesSquare }]
       : []),
   ];
 }
@@ -366,6 +376,7 @@ export function workspacePageTitle(
     clinical: ["الكشف على المرضى", "Clinical Workspace"],
     collections: ["التحصيل والزيارات", "Collections and Visits"],
     documents: ["المستندات والتصدير", "Documents and Export"],
+    messages: ["الرسائل", "Messages"],
   };
   return titles[page]?.[lang === "ar" ? 0 : 1] || translate(page);
 }

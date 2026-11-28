@@ -290,7 +290,7 @@ for (const lang of ["ar", "en"] as const) {
       } else if (section === "contact") {
         expect(saved.body.value).toMatchObject({
           address: clinic.address,
-          phone: "01000000000",
+          phone: "+20 1000000000",
         });
         expect(saved.body.value).not.toHaveProperty("nameAr");
       } else expect(saved.body.value).toEqual({ services: [] });
@@ -462,7 +462,7 @@ test("editing one phone preserves metadata with the correct row and retains othe
   const saved = await save(page, writes);
   expect(saved.stored).toEqual({
     ...clinic,
-    phones: [clinic.phones[0], { ...clinic.phones[1], number: "+20200000003" }],
+    phones: [clinic.phones[0], { ...clinic.phones[1], number: "+20 200000003" }],
   });
 });
 
@@ -491,7 +491,7 @@ test("clinic phone edits retain persisted row IDs and new phones omit generated 
   const saved = await save(page, writes);
   expect(saved.body.value.phones[0]).toMatchObject({
     id: "phone-1",
-    number: "+201000000009",
+    number: "+20 1000000009",
   });
   expect(saved.body.value.phones[1].id).toBe("phone-2");
   expect(saved.body.value.phones[2]).not.toHaveProperty("id");

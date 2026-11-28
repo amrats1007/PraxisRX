@@ -229,6 +229,13 @@ export async function api<T = any>(
             "patient_open_visit",
             "patient_registered_same_day",
             "patient_already_arrived",
+            // A closed day is a schedule rule, not a record version conflict.
+            "clinic_closed",
+            // Duplicate accounts are not record versions to compare.
+            "username_unavailable",
+            "guardian_account_exists",
+            "guardian_identity_exists",
+            "guardian_phone_exists",
           ].includes(result.error?.code || "")
             ? language === "ar"
               ? " احتفظ بمدخلاتك وقارن السجل الحالي ونسخته قبل حفظ قرارك من جديد."

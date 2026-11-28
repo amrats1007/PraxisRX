@@ -14,6 +14,10 @@ export function guardianPageDescription(page: string, lang: Lang) {
       "اطلب موعدًا وتابع رد العيادة وراجع حجوزاتك المؤكدة.",
       "Request an appointment, follow the clinic’s response and review confirmed bookings.",
     ],
+    visits: [
+      "راجع زيارات العيادة السابقة والحالية وتفاصيل كل زيارة.",
+      "Review past and current clinic visits and the details of each one.",
+    ],
     records: [
       "اطّلع على السجلات المحفوظة والتاريخ المرضي ونتائج الفحوصات.",
       "Review saved records, medical history and received test results.",

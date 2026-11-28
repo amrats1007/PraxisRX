@@ -343,7 +343,7 @@ for (const lang of ["ar", "en"] as const) {
           )
           .check();
         await fields
-          .locator('[name="phone"]')
+          .locator('[data-phone-name="phone"]')
           .fill(`01000000${lang === "ar" ? "1" : "2"}0${index}`);
         await fields
           .locator('[name="address"]')

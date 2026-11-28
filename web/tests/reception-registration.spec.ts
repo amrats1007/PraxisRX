@@ -542,7 +542,7 @@ test("new registration exposes contact addresses without an identity selector", 
       .getByLabel("Address 1", { exact: true }),
   ).toBeVisible();
   await page.locator('[name="name"]').fill("Synthetic New Child");
-  await page.locator('[name="phone"]').fill("01000000000");
+  await page.locator('[data-phone-name="phone"]').fill("01000000000");
   await expect(page.locator(".registration-duplicates")).toHaveCount(0);
   await expect(page.getByText(/Similar records/)).toHaveCount(0);
   await expect(page.locator('[name="duplicateReason"]')).toHaveCount(0);
@@ -554,7 +554,7 @@ test("patient creation succeeds before unavailable booking and retry reuses pati
   await page.getByText("Register new booking", { exact: true }).click();
   await page.locator('[name="name"]').fill("Synthetic New Child");
   await page.locator('[name="dob"]').fill("2021-04-02");
-  await page.locator('[name="phone"]').fill("01000000001");
+  await page.locator('[data-phone-name="phone"]').fill("01000000001");
   await page.locator(`input[name="gender"][value="male"]`).check();
   await page.getByLabel("Visit Type", { exact: true }).selectOption("exam");
   await bookingFields(page);
@@ -1389,7 +1389,7 @@ test("one registration saves identity intake and source without overriding the a
   await page.getByText("Register new arrival", { exact: true }).click();
   await page.locator('[name="name"]').fill("Synthetic New Patient");
   await page.locator('[name="dob"]').fill("2021-04-02");
-  await page.locator('[name="phone"]').fill("01000000099");
+  await page.locator('[data-phone-name="phone"]').fill("01000000099");
   await page.locator(`input[name="gender"][value="male"]`).check();
   await visitFields(page);
   await page

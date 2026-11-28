@@ -42,6 +42,7 @@ test("guardian roles expose only enabled features and keep account access", () =
     "home",
     "children",
     "appointments",
+    "messages",
     "records",
     "documents",
     "finance",
@@ -53,6 +54,7 @@ test("disabled guardian deep links resolve to home before resource components mo
   for (const page of [
     "children",
     "appointments",
+    "messages",
     "records",
     "documents",
     "finance",

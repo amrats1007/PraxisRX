@@ -164,7 +164,7 @@ test("password requirements are described by the input and block premature progr
     .getByRole("button", { name: "Create Guardian Account", exact: true })
     .click();
   await page.locator('[name="name"]').fill("Synthetic guardian");
-  await page.locator('[name="phone"]').fill("01000000000");
+  await page.locator('[data-phone-name="phone"]').fill("01000000000");
   await page.locator('[name="identity"]').fill("12345678901234");
   await page.locator('[name="address"]').fill("Synthetic address");
   await page.getByRole("button", { name: "Continue", exact: true }).click();

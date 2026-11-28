@@ -62,6 +62,8 @@ const receptionRequestColumns = `id,root_record_id,record_version,source,patient
 
 // Keep each origin's booking workflow and immutable guardian identity. The
 // combined projection is filtered and paginated once, before returning rows.
+// The embedded guardian request matches the booking-request detail, so the
+// review dialog knows a day-only request from a timed one.
 var receptionGuardianRequestsSQL = `, display_requests AS (
  SELECT ` + receptionRequestColumns + `,search_text,'' AS guardian_request FROM valid_requests
  UNION ALL
@@ -76,11 +78,13 @@ var receptionGuardianRequestsSQL = `, display_requests AS (
  'chiefComplaint',r.chief_complaint,'notes',r.notes,'status',r.status,'effectiveStatus',r.status,'version',r.version,
  'reason',r.reason,'appointmentId',COALESCE(a.id,''),'appointmentStatus',COALESCE(a.status,''),
  'appointmentStartAt',COALESCE(a.start_at,''),'appointmentBookingDay',COALESCE(bp.booking_day,''),
- 'appointmentBookingOrder',bp.booking_order,'createdAt',r.created_at,'updatedAt',r.updated_at)
+ 'appointmentBookingOrder',bp.booking_order,'createdAt',r.created_at,'updatedAt',r.updated_at,
+ 'canonicalPatientNumber',COALESCE(CAST(cn.number AS TEXT),''),'dayOnly',json(CASE WHEN r.day_only THEN 'true' ELSE 'false' END))
  FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
  JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id
  LEFT JOIN patient_numbers n ON n.patient_id=p.id
  JOIN families f ON f.id=r.patient_id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id
+ LEFT JOIN patient_numbers cn ON cn.patient_id=f.root_id
  LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  WHERE r.status IN ('pending','approved')
 )`

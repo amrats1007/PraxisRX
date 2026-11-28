@@ -118,6 +118,12 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyRegistrationPolicySplit(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyGuardianMessagesGrant(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = retireConversationStatus(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyHistorySettingsAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}

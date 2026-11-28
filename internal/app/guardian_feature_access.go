@@ -50,13 +50,15 @@ func guardianEventAllowed(user core.Actor, action string) bool {
 	case "appointment", "booking_request", "holiday":
 		return guardianFeatureEnabled(user, "guardian-appointments")
 	case "visit", "room", "queue":
-		return guardianFeatureEnabled(user, "guardian-appointments")
+		return guardianFeatureEnabled(user, "guardian-appointments", "guardian-visits")
 	case "payment", "charge", "refund", "register":
 		return guardianFeatureEnabled(user, "guardian-payments")
 	case "attachment":
 		return guardianFeatureEnabled(user, "guardian-records", "guardian-payments")
 	case "print", "template":
 		return guardianFeatureEnabled(user, "guardian-documents")
+	case "conversation":
+		return guardianFeatureEnabled(user, "guardian-messages")
 	}
 	return true
 }

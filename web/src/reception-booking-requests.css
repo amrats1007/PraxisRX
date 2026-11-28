@@ -172,6 +172,20 @@
   align-items: flex-start;
   gap: 2px;
 }
+.reception-followup-request dd.reception-request-booking-ended {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.reception-request-booking-ended > time {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.reception-request-booking-ended > small {
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
 .reception-request-type-change > small {
   color: var(--muted);
   font-size: var(--font-size-small);

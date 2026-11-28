@@ -23,7 +23,7 @@ for (const lang of ["ar", "en"] as const)
     const dialog = page.getByRole("dialog");
     await dialog.locator('[name="name"]').fill("Synthetic validation patient");
     await dialog.locator('input[name="gender"][value="male"]').check();
-    const phone = dialog.locator('[name="phone"]');
+    const phone = dialog.locator('[data-phone-name="phone"]');
     await phone.fill("456456");
     const save = dialog.getByRole("button", {
       name: ar ? "حفظ" : "Save",
@@ -45,8 +45,8 @@ for (const lang of ["ar", "en"] as const)
     await expect(alerts).toHaveCount(1);
     await expect(alerts).toHaveText(
       ar
-        ? "«الهاتف»: أدخل رقم هاتف من 8 إلى 15 رقمًا، ويمكن أن يبدأ بعلامة +."
-        : "Phone: Enter a phone number of 8 to 15 digits; it may start with +.",
+        ? "«الهاتف»: أدخل رقم هاتف صحيحًا بعد رمز الدولة (+20)."
+        : "Phone: Enter a valid phone number after the country code (+20).",
     );
     await expect(phone).toBeFocused();
     await expect(dialog.locator(".registration-feedback")).toHaveCount(0);

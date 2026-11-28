@@ -119,11 +119,24 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 	if start < 0 {
 		start = 0
 	}
-	if _, err = a.Engine.Exec(ctx, `INSERT OR IGNORE INTO notification_cursors(user_id,seq) VALUES(?,?)`, user.ID, start); err != nil {
-		return 0, err
-	}
 	var cursor, high int64
-	if err = a.Engine.DB.QueryRowContext(ctx, `SELECT seq FROM notification_cursors WHERE user_id=?`, user.ID).Scan(&cursor); err != nil {
+	err = a.Engine.DB.QueryRowContext(ctx, `SELECT seq FROM notification_cursors WHERE user_id=?`, user.ID).Scan(&cursor)
+	if errors.Is(err, sql.ErrNoRows) {
+		// An account never receives events that happened before it existed. The
+		// legacy window above only applies to accounts older than that history.
+		var created int64
+		if err = a.Engine.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(o.seq),0) FROM outbox o JOIN users u ON u.id=? WHERE o.seq>? AND julianday(o.created_at)<julianday(u.created_at)`, user.ID, start).Scan(&created); err != nil {
+			return 0, err
+		}
+		if created > start {
+			start = created
+		}
+		if _, err = a.Engine.Exec(ctx, `INSERT OR IGNORE INTO notification_cursors(user_id,seq) VALUES(?,?)`, user.ID, start); err != nil {
+			return 0, err
+		}
+		err = a.Engine.DB.QueryRowContext(ctx, `SELECT seq FROM notification_cursors WHERE user_id=?`, user.ID).Scan(&cursor)
+	}
+	if err != nil {
 		return 0, err
 	}
 	if err = a.Engine.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0) FROM outbox`).Scan(&high); err != nil {

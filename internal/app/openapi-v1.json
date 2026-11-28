@@ -1243,6 +1243,92 @@
         }
       }
     },
+    "/api/v1/guardian/auth/register/check": {
+      "post": {
+        "operationId": "POST_api_v1_guardian_auth_register_check",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "guardian auth register check",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.registerGuardian"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/guardian/charges": {
       "get": {
         "operationId": "GET_api_v1_guardian_charges",
@@ -2725,6 +2811,142 @@
           },
           {
             "name": "visitId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            },
+            "headers": {
+              "X-Has-More": {
+                "description": "Further authorized records exist",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "X-Page-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Page-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/guardian/visits": {
+      "get": {
+        "operationId": "GET_api_v1_guardian_visits",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "guardian visits",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
             "in": "query",
             "schema": {
               "type": "string",
@@ -17654,136 +17876,6 @@
         "description": "Read original booking requests without reserving time or quota. Staff use current review authority; guardians require their original verified binding."
       }
     },
-    "/api/v1/staff/booking-requests/{id}/cancel": {
-      "post": {
-        "operationId": "POST_staff_booking-requests_id_cancel",
-        "tags": [
-          "staff"
-        ],
-        "summary": "Cancel the original pending request with a reason and current version; does not cancel an approved appointment",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "appointments.review",
-        "description": "Cancel the original pending request with a reason and current version; does not cancel an approved appointment.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/operations.bookingDecision"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/guardian/booking-requests": {
       "get": {
         "operationId": "GET_guardian_booking-requests",
@@ -18323,7 +18415,7 @@
         "tags": [
           "staff"
         ],
-        "summary": "Review the original pending request",
+        "summary": "Book the original pending request",
         "security": [
           {
             "StaffSession": []
@@ -18442,7 +18534,7 @@
           }
         },
         "x-permission": "appointments.review",
-        "description": "Review the original pending request. Approval atomically validates current time/capacity and creates one original guardian appointment; review AND booking rights are checked before cached replay.",
+        "description": "Book the original pending request through the reception booking form. Approval atomically validates the current day, visit type, capacity and policy and creates one original guardian appointment; review AND booking rights are checked before cached replay. Staff no longer reject or cancel guardian requests; only the guardian may withdraw one.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18456,147 +18548,6 @@
         "x-required-all-permissions": [
           "appointments.review",
           "appointments.manage"
-        ]
-      }
-    },
-    "/api/v1/staff/booking-requests/{id}/reject": {
-      "post": {
-        "operationId": "POST_staff_booking-requests_id_reject",
-        "tags": [
-          "staff"
-        ],
-        "summary": "Review the original pending request",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/BookingRequest"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Original resource or authorized projection unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "appointments.review",
-        "description": "Review the original pending request. Approval atomically validates current time/capacity and creates one original guardian appointment; review AND booking rights are checked before cached replay.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/operations.bookingDecision"
-              }
-            }
-          }
-        },
-        "x-required-all-permissions": [
-          "appointments.review"
         ]
       }
     },
@@ -26168,7 +26119,7 @@
           },
           "reason": {
             "type": "string",
-            "minLength": 1
+            "description": "Required only when a guardian withdraws a request, or when an approval moves a timed request to another day."
           },
           "paymentMode": {
             "type": "string",
@@ -26177,13 +26128,47 @@
               "cash"
             ],
             "description": "New payment-method metadata accepts cash or unpaid only. Omission preserves the existing historical choice; it creates no ledger receipt or settlement."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Book by daily position on this clinic day instead of a clock time."
+          },
+          "visitType": {
+            "type": "string",
+            "description": "Visit type to book; omission keeps the guardian's requested type."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "urgent"
+            ],
+            "description": "Priority to book; omission keeps the guardian's requested priority."
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Organizational notes for the booking; omission keeps the guardian's notes."
+          },
+          "doctorNote": {
+            "type": "string",
+            "description": "Note to the doctor saved with the booking."
+          },
+          "chiefComplaint": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Reviewed chief complaint saved as booking intake; requires intake-create rights. Omission carries the guardian's submitted complaint to attendance."
+          },
+          "transferType": {
+            "type": "string"
           }
         },
         "required": [
           "version",
           "reason"
         ],
-        "description": "Approval may explicitly choose a different available time. Current review AND booking authority is required for approval, including cached replay."
+        "description": "Approval books the request on a chosen day (or, for older clients, a different available time) and may adjust the visit type, priority, notes, doctor note, chief complaint and payment choice. Current review AND booking authority is required for approval, including cached replay. A guardian's withdrawal carries only the version and a reason."
       },
       "clinic.externalResultInput": {
         "type": "object",

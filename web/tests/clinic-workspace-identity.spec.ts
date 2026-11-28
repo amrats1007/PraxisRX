@@ -121,9 +121,7 @@ for (const lang of ["ar", "en"] as const) {
     );
   });
 
-  test(`${lang} guardian page heading shows the date like the team portal`, async ({
-    page,
-  }) => {
+  test(`${lang} guardian pages carry no page banner`, async ({ page }) => {
     await serveRegistrationBuild(page);
     await receptionFixture(page, { permissions: ["*"], lang });
     await page.route("**/api/v1/public/clinic", (route) =>
@@ -156,13 +154,29 @@ for (const lang of ["ar", "en"] as const) {
       }),
     );
     await page.goto("/guardian/home");
-    const heading = page.locator(".workspace-page-heading").first();
+    // Guardians navigate from the menu; pages keep only a hidden title.
+    const heading = page.locator(".workspace-page-heading");
+    const title = page.locator("main h1");
     await page.setViewportSize({ width: 1280, height: 900 });
     const menu = page.locator(".sidebar nav button");
     await expect(menu).toHaveText(
       lang === "ar"
-        ? ["الرئيسية", "المرضى", "المواعيد", "السجلات الطبية"]
-        : ["Home", "Patients", "Appointments", "Medical Records"],
+        ? [
+            "الرئيسية",
+            "المرضى",
+            "المواعيد",
+            "الزيارات",
+            "السجلات الطبية",
+            "الرسائل",
+          ]
+        : [
+            "Home",
+            "Patients",
+            "Appointments",
+            "Visits",
+            "Medical Records",
+            "Messages",
+          ],
     );
     const sidebarBox = (await page.locator(".sidebar").boundingBox())!;
     const headerBox = (await page
@@ -175,21 +189,13 @@ for (const lang of ["ar", "en"] as const) {
     else expect(headerBox.x).toBeGreaterThanOrEqual(sidebarBox.width);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await expect(
-        heading.locator(".page-heading-actions .administration-heading-date"),
-      ).toBeVisible();
-      await expect(
-        heading.locator(".administration-heading-date > svg"),
-      ).toHaveCount(1);
-      await expect(heading.locator(".page-heading-eyebrow")).toHaveCount(0);
-      if (test.info().project.name === "chromium")
-        await heading.screenshot({
-          path: test.info().outputPath(`guardian-heading-${lang}-${width}.png`),
-        });
+      await expect(heading).toHaveCount(0);
+      await expect(title).toHaveCount(1);
+      await expect(title).toHaveClass(/visually-hidden/);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    const backHome = heading.locator(".page-heading-home");
-    await expect(backHome).toHaveCount(0);
+    const backHome = page.locator(".page-heading-home");
+    const account = page.locator(".app-shell[data-account]");
     await page
       .locator("header.system-header")
       .getByRole("button", {
@@ -197,13 +203,14 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
-    await expect(backHome).toBeVisible();
-    await expect(heading.locator(".administration-heading-date")).toHaveCount(
-      0,
-    );
+    await expect(account).toHaveCount(1);
+    await expect(heading).toHaveCount(0);
+    await expect(backHome).toHaveCount(0);
+    await expect(title).toHaveCount(1);
+    await expect(title).toHaveClass(/visually-hidden/);
     // The guardian menu stays on the profile page with nothing marked current,
     // and the page and footer sit beside it.
-    await expect(menu).toHaveCount(4);
+    await expect(menu).toHaveCount(6);
     await expect(page.locator(".sidebar nav button.active")).toHaveCount(0);
     const profileSidebar = (await page.locator(".sidebar").boundingBox())!;
     expect(profileSidebar.y).toBe(0);
@@ -222,13 +229,9 @@ for (const lang of ["ar", "en"] as const) {
       await page.screenshot({
         path: test.info().outputPath(`guardian-profile-page-${lang}.png`),
       });
-    if (test.info().project.name === "chromium")
-      await heading.screenshot({
-        path: test.info().outputPath(`guardian-profile-heading-${lang}.png`),
-      });
-    await backHome.click();
+    await menu.nth(0).click();
     await expect(page).toHaveURL(/\/guardian\/home$/);
-    await expect(backHome).toHaveCount(0);
+    await expect(account).toHaveCount(0);
     // A menu item opened from the profile leaves the profile for that page.
     await page
       .locator("header.system-header")
@@ -237,7 +240,7 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
-    await expect(backHome).toBeVisible();
+    await expect(account).toHaveCount(1);
     await menu.nth(2).click();
     await expect(page).toHaveURL(/\/guardian\/appointments$/);
     await expect(menu.nth(2)).toHaveClass(/active/);

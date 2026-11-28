@@ -370,42 +370,9 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("attachment_size", 400))
 		return
 	}
-	media := http.DetectContentType(content)
-	switch media {
-	case "image/jpeg", "image/png", "image/webp":
-		cfg, _, err := image.DecodeConfig(bytes.NewReader(content))
-		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 20000000 {
-			core.Fail(w, r, core.E("invalid_image", 400))
-			return
-		}
-		im, _, err := image.Decode(bytes.NewReader(content))
-		if err != nil {
-			core.Fail(w, r, core.E("invalid_image", 400))
-			return
-		}
-		var normalized bytes.Buffer
-		if media == "image/jpeg" {
-			err = jpeg.Encode(&normalized, im, &jpeg.Options{Quality: 95})
-		} else {
-			media = "image/png"
-			err = png.Encode(&normalized, im)
-		}
-		if err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-		content = normalized.Bytes()
-	case "application/pdf":
-		if err := documents.ValidateUploadedPDFContext(r.Context(), content); err != nil {
-			core.Fail(w, r, err)
-			return
-		}
-	default:
-		core.Fail(w, r, core.E("attachment_type", 400))
-		return
-	}
-	if len(content) > 25<<20 {
-		core.Fail(w, r, core.E("attachment_size", 400))
+	media, content, err := validateUploadedFile(r.Context(), content)
+	if err != nil {
+		core.Fail(w, r, err)
 		return
 	}
 	patient, record, order := r.FormValue("patientId"), r.FormValue("recordId"), r.FormValue("testOrderId")
@@ -612,4 +579,46 @@ func (a *App) attachOrderResult(ctx context.Context, tx *sql.Tx, user core.Actor
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO records(id,patient_id,visit_id,kind,body,status,restricted,source_id,created_by,created_at) VALUES(?,?,?,'test_result',?,'saved',?,?,?,?)", core.ID(), patient, nullable(visit), core.JSON(body), restricted, nullable(source), user.ID, core.Time(a.Engine.Now()))
 	return err
+}
+
+// validateUploadedFile admits only the clinic's supported document types.
+// Images are decoded and re-encoded so only their pixels are stored; PDFs pass
+// the isolated hostile-document validator.
+func validateUploadedFile(ctx context.Context, content []byte) (string, []byte, error) {
+	if len(content) == 0 || len(content) > 25<<20 {
+		return "", nil, core.E("attachment_size", 400)
+	}
+	media := http.DetectContentType(content)
+	switch media {
+	case "image/jpeg", "image/png", "image/webp":
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(content))
+		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 20000000 {
+			return "", nil, core.E("invalid_image", 400)
+		}
+		im, _, err := image.Decode(bytes.NewReader(content))
+		if err != nil {
+			return "", nil, core.E("invalid_image", 400)
+		}
+		var normalized bytes.Buffer
+		if media == "image/jpeg" {
+			err = jpeg.Encode(&normalized, im, &jpeg.Options{Quality: 95})
+		} else {
+			media = "image/png"
+			err = png.Encode(&normalized, im)
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		content = normalized.Bytes()
+	case "application/pdf":
+		if err := documents.ValidateUploadedPDFContext(ctx, content); err != nil {
+			return "", nil, err
+		}
+	default:
+		return "", nil, core.E("attachment_type", 400)
+	}
+	if len(content) > 25<<20 {
+		return "", nil, core.E("attachment_size", 400)
+	}
+	return media, content, nil
 }

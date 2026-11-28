@@ -76,7 +76,7 @@ export function PatientRegistrationFields({
             placeholder={ar ? "أدخل رقم الهاتف" : "Enter the phone number"}
             required={requiredIdentity}
             value={values.phone || ""}
-            onChange={(e) => onChange({ phone: e.target.value })}
+            onValue={(phone) => onChange({ phone })}
           />
         </label>
         <label className="field registration-address-field">

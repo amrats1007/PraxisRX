@@ -146,6 +146,7 @@ import {
   type TouchMoreAction,
 } from "./touch-shell";
 import { installTouchTables } from "./touch-tables";
+import { MessagesNavBadge } from "./messages-badge";
 
 // Declare at module scope so navigation preserves component identities and drafts.
 // First-run setup is shown once per installation, so it stays out of the
@@ -200,6 +201,9 @@ const Profile = lazyPage("communication", "Profile", () =>
 const Reports = lazyPage("reports", "Reports", () =>
   import("./reports").then((m) => ({ default: m.Reports })),
 );
+const GuardianVisits = lazyPage("guardian-visits", "GuardianVisits", () =>
+  import("./guardian-visits").then((m) => ({ default: m.GuardianVisits })),
+);
 const GuardianChildren = lazyPage("guardian-children", "GuardianChildren", () =>
   import("./guardian-children").then((m) => ({ default: m.GuardianChildren })),
 );
@@ -235,6 +239,9 @@ const ReceptionGuardianPortal = lazyPage(
 );
 const GuardianHome = lazyPage("guardian-home", "GuardianHome", () =>
   import("./guardian-home").then((m) => ({ default: m.GuardianHome })),
+);
+const Messages = lazyPage("messages", "Messages", () =>
+  import("./messages").then((m) => ({ default: m.Messages })),
 );
 // The header shows the account name written in the interface language and
 // falls back to the other language only when that name is empty.
@@ -1622,6 +1629,7 @@ function App() {
                                   <n.icon size={20} />
                                 </span>
                                 <span>{workspacePageTitle(n.id, lang, t)}</span>
+                                {n.id === "messages" && <MessagesNavBadge />}
                                 {/* Guardians see the current page by its marker bar instead. */}
                                 {active === n.id &&
                                   !profileOpen &&
@@ -1652,7 +1660,14 @@ function App() {
                         <PageHeadingScope
                           title={displayedPageTitle}
                           banner={!actor.mustChangePassword}
-                          collapsed={applicationInHeader}
+                          collapsed={
+                            applicationInHeader ||
+                            // Guardians navigate from the sidebar; the page
+                            // banner only repeated its label and a Home link.
+                            (actor.portal === "guardian" &&
+                              !actor.mustChangePassword &&
+                              !policyReviewRequired)
+                          }
                           home={
                             actor.portal === "guardian"
                               ? (active !== "home" || profileOpen) &&
@@ -1706,7 +1721,8 @@ function App() {
                                 (device !== "phone" || active !== "home") &&
                                 active !== "patients" &&
                                 active !== "patient-file" &&
-                                active !== "clinical"
+                                active !== "clinical" &&
+                                active !== "messages"
                                   ? new Intl.DateTimeFormat(
                                       displayLocale(lang),
                                       {
@@ -1925,6 +1941,8 @@ function Content({
           <ReceptionBookingRequests clinic={clinic} />
         </ApplicationBoundary>
       );
+    case "messages":
+      return <Messages />;
     case "guardian-portal":
       return (
         <ApplicationBoundary id="guardians">
@@ -1964,6 +1982,12 @@ function Content({
       return <Reports />;
     case "settings":
       return <Settings initialSection={section} />;
+    case "visits":
+      return guardian ? (
+        <ApplicationBoundary id="visits">
+          <GuardianVisits clinic={clinic} />
+        </ApplicationBoundary>
+      ) : null;
     case "children":
       return (
         <ApplicationBoundary id="guardians">

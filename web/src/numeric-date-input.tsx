@@ -196,6 +196,10 @@ export function syncNumericDates(form: HTMLFormElement) {
   form
     .querySelectorAll<HTMLInputElement>("[data-clinic-date-value][name]")
     .forEach((input) => input.dispatchEvent(new Event("clinic-date-sync")));
+  // Phone inputs keep their country and number apart from the hidden value too.
+  form
+    .querySelectorAll<HTMLInputElement>("[data-phone-value][name]")
+    .forEach((input) => input.dispatchEvent(new Event("clinic-phone-sync")));
 }
 
 export function NumericDateTimeInput({

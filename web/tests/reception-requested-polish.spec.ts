@@ -396,7 +396,7 @@ for (const [lang, width] of [
       });
     });
     await dialog.locator('[name="name"]').fill("Synthetic polish patient");
-    await dialog.locator('[name="phone"]').fill("01044444444");
+    await dialog.locator('[data-phone-name="phone"]').fill("01044444444");
     await dialog.locator('input[name="gender"][value="female"]').check();
     await save.click();
     await expect(dialog).toHaveCount(0);

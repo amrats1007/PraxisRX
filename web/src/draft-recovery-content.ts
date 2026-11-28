@@ -24,10 +24,12 @@ const manualStages: Record<string, string[]> = {
   patientEdit: ["patient.update"],
   mergeFields: ["patient.merge"],
   appointmentCancel: ["appointment.cancel"],
-  requestApproval: ["booking_request.approve"],
-  requestDisposition: ["booking_request.reject", "booking_request.cancel"],
   arrival: ["visit.arrive"],
-  booking: ["appointment.book", "appointment.update"],
+  booking: [
+    "appointment.book",
+    "booking_request.approve",
+    "appointment.update",
+  ],
   intakeManual: ["visit.intake.manual"],
 };
 

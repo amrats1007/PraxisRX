@@ -118,7 +118,7 @@ async function fillPatient(page: Page) {
     await fields
       .locator('input[type="radio"][name="gender"][value="male"]')
       .check();
-  await fields.locator('[name="phone"]').fill("01000000001");
+  await fields.locator('[data-phone-name="phone"]').fill("01000000001");
   await fields.locator('[name="address"]').fill("Patient home address");
 }
 

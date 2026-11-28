@@ -500,7 +500,7 @@ for (const lang of ["ar", "en"] as const) {
       fields = dialog.locator("#registration-new-patient-fields");
     await expect(fields).toBeVisible();
     await expect(fields.locator('[name="name"]')).toHaveValue("");
-    await expect(fields.locator('[name="phone"]')).toHaveValue("");
+    await expect(fields.locator('[data-phone-name="phone"]')).toHaveValue("");
     await expect(
       dialog.locator(".reception-registration-identity"),
     ).toHaveCount(0);

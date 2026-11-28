@@ -1,0 +1,246 @@
+.guardian-visits,
+.guardian-visit-details {
+  --hairline: color-mix(in srgb, var(--border) 55%, transparent);
+  --tile: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.guardian-visits .card {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Patient filter */
+.guardian-visit-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guardian-visit-filter button {
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: 999px;
+  overflow-wrap: anywhere;
+}
+.guardian-visit-filter button[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--surface);
+}
+
+/* Visit list */
+.guardian-visit-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guardian-visit-list > li {
+  display: flex;
+  min-width: 0;
+}
+.guardian-visit-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--hairline);
+  border-inline-start: 4px solid var(--teal);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: start;
+}
+.guardian-visit-card[data-status="cancelled"],
+.guardian-visit-summary[data-status="cancelled"] {
+  border-inline-start-color: var(--danger);
+}
+.guardian-visit-card[data-status="waiting"],
+.guardian-visit-card[data-status="in_room"],
+.guardian-visit-summary[data-status="waiting"],
+.guardian-visit-summary[data-status="in_room"] {
+  border-inline-start-color: var(--warning-text);
+}
+.guardian-visit-card header,
+.guardian-visit-summary header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guardian-visit-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.guardian-visit-date > svg,
+.guardian-visit-patient > svg,
+.guardian-visit-section-title > svg {
+  flex: 0 0 auto;
+  color: var(--teal);
+}
+.guardian-visit-card h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-section);
+  overflow-wrap: anywhere;
+}
+.guardian-visit-patient {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.guardian-visit-card > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block-start: auto;
+  border-radius: 12px;
+}
+
+/* Visit details */
+.guardian-visit-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 40px;
+  border-radius: 999px;
+}
+.guardian-visit-summary {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--hairline);
+  border-inline-start: 4px solid var(--teal);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: start;
+}
+.guardian-visit-summary header {
+  align-items: flex-start;
+}
+.guardian-visit-summary header > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.guardian-visit-summary h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-section);
+  overflow-wrap: anywhere;
+}
+.guardian-visit-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.guardian-visit-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tile);
+}
+.guardian-visit-summary dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+.guardian-visit-summary dt > svg {
+  flex: 0 0 auto;
+  color: var(--teal);
+}
+.guardian-visit-summary dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.guardian-visit-section {
+  margin: 0;
+  min-width: 0;
+}
+.guardian-visit-section .empty {
+  margin: 0;
+  padding: 12px 0;
+  min-height: 0;
+}
+.guardian-visit-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.guardian-visit-records,
+.guardian-visit-tests,
+.guardian-visit-charges {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guardian-visit-record,
+.guardian-visit-tests > li {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  text-align: start;
+}
+.guardian-visit-record h3,
+.guardian-visit-tests h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-body, 1rem);
+}
+.guardian-visit-tests p {
+  margin: 0;
+}
+.guardian-visit-charges > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--tile);
+}
+.guardian-visit-charges > li > span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .guardian-visit-summary {
+    padding: 14px;
+  }
+  .guardian-visit-card {
+    padding: 14px;
+  }
+}

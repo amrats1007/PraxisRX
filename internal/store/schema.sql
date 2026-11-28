@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS account_photos(user_id TEXT PRIMARY KEY REFERENCES us
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), csrf TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS policies(id TEXT PRIMARY KEY, kind TEXT NOT NULL, language TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, version INTEGER NOT NULL, published INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, UNIQUE(kind,language,version));
 CREATE TABLE IF NOT EXISTS policy_footer(kind TEXT NOT NULL, language TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, PRIMARY KEY(kind,language));
+CREATE TABLE IF NOT EXISTS policy_requirements(kind TEXT PRIMARY KEY, required INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS acknowledgements(user_id TEXT NOT NULL REFERENCES users(id), policy_id TEXT NOT NULL REFERENCES policies(id), acknowledged_at TEXT NOT NULL, PRIMARY KEY(user_id,policy_id));
 CREATE TABLE IF NOT EXISTS credential_deliveries(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),actor_id TEXT NOT NULL,reason TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, name TEXT NOT NULL, dob TEXT NOT NULL DEFAULT '', dob_estimated INTEGER NOT NULL DEFAULT 0, gender TEXT NOT NULL DEFAULT 'unknown', national_id TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', guardians TEXT NOT NULL DEFAULT '[]', contacts TEXT NOT NULL DEFAULT '[]', temporary INTEGER NOT NULL DEFAULT 0, identity_reason TEXT NOT NULL DEFAULT '', canonical_id TEXT REFERENCES patients(id), version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
@@ -108,3 +109,10 @@ CREATE INDEX IF NOT EXISTS registry_timeline ON registry_history(patient_id,crea
 
 
 CREATE TABLE IF NOT EXISTS measurement_catalog_history(key TEXT PRIMARY KEY,body TEXT NOT NULL,applied_at TEXT NOT NULL);
+-- Guardian messages: one conversation per guardian account with the shared clinic team.
+-- Names deliberately differ from the retired chat_* storage removed by its upgrade.
+CREATE TABLE IF NOT EXISTS family_conversations(id TEXT PRIMARY KEY, guardian_id TEXT NOT NULL UNIQUE REFERENCES users(id), last_seq INTEGER NOT NULL DEFAULT 0, last_message_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS family_conversation_recent ON family_conversations(last_message_at DESC,id);
+CREATE TABLE IF NOT EXISTS family_conversation_messages(id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES family_conversations(id), seq INTEGER NOT NULL CHECK(seq>0), author_id TEXT NOT NULL REFERENCES users(id), author_portal TEXT NOT NULL CHECK(author_portal IN ('staff','guardian')), body TEXT NOT NULL DEFAULT '', patient_id TEXT REFERENCES patients(id), file_name TEXT NOT NULL DEFAULT '', file_media_type TEXT NOT NULL DEFAULT '', file_size INTEGER NOT NULL DEFAULT 0, file_blob_key TEXT UNIQUE, created_at TEXT NOT NULL, UNIQUE(conversation_id,seq));
+CREATE TABLE IF NOT EXISTS family_conversation_reads(conversation_id TEXT NOT NULL REFERENCES family_conversations(id), user_id TEXT NOT NULL REFERENCES users(id), seq INTEGER NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY(conversation_id,user_id));
+CREATE INDEX IF NOT EXISTS family_conversation_reader ON family_conversation_reads(user_id,conversation_id);

@@ -168,6 +168,8 @@ async function portalFixture(
     version: 1,
   };
   const requests: SeenRequest[] = [];
+  // Links revoked through the portal, kept like the server for later reads.
+  const revokedLinks = new Set<string>();
   // Every API path is intercepted. These checks never contact a clinic service.
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -198,7 +200,23 @@ async function portalFixture(
       data = { closed: false, version: 0, canClose: false, canOpen: false };
     else if (path === "/staff/application-access")
       data = openApplicationStates(["*"]);
-    else if (path === "/staff/guardians") {
+    else if (
+      path === "/staff/guardians" &&
+      url.searchParams.get("view") === "matches"
+    ) {
+      // Exact ID or phone matches, as the server's duplicate check.
+      const identity = url.searchParams.get("identity") || "";
+      const phone = (url.searchParams.get("phone") || "").replace(/\D/g, "");
+      data = [
+        ...(identity === firstGuardian.identity
+          ? [{ ...firstGuardian, field: "identity" }]
+          : []),
+        ...(identity !== firstGuardian.identity &&
+        phone.endsWith(firstGuardian.phone.slice(1))
+          ? [{ ...firstGuardian, field: "phone" }]
+          : []),
+      ];
+    } else if (path === "/staff/guardians") {
       const later = Number(url.searchParams.get("offset") || 0) > 0;
       data = [later ? laterGuardian : firstGuardian];
       more = !later;
@@ -258,10 +276,17 @@ async function portalFixture(
           patientPhone: "01000000077",
           patientAddress: "Synthetic Road 7",
           relationship: "Mother",
+          revokedAt: revokedLinks.has("synthetic-linked")
+            ? "2026-11-01T09:00:00Z"
+            : null,
         },
       ];
     else if (path === "/staff/bindings") data = { id: "synthetic-binding" };
-    else if (path.endsWith("/active")) {
+    else if (/^\/staff\/bindings\/[^/]+\/revoke$/.test(path)) {
+      const id = decodeURIComponent(path.split("/")[3]);
+      revokedLinks.add(id);
+      data = { id };
+    } else if (path.endsWith("/active")) {
       // Remember the change, as the server does, for the following reload.
       firstGuardian.active = request.postDataJSON()?.active;
       data = { id: firstGuardian.id, active: firstGuardian.active };
@@ -738,7 +763,7 @@ test("Arabic guardian account creation keeps its layout readable in both themes"
     name: "إنشاء حساب ولي أمر في العيادة",
   });
   const name = dialog.locator('[name="name"]');
-  const phone = dialog.locator('[name="phone"]');
+  const phone = dialog.locator('[data-phone-name="phone"]');
   await expect(name).toBeFocused();
   const nameBox = (await name.boundingBox())!;
   const phoneBox = (await phone.boundingBox())!;
@@ -781,7 +806,7 @@ test("guardian account creation opens a dialog, sends its application scope and 
     "Creating an account does not automatically link a child.",
   );
   const name = create.locator('input[name="name"]');
-  const phone = create.locator('input[name="phone"]');
+  const phone = create.locator('input[data-phone-name="phone"]');
   const username = create.locator('input[name="username"]');
   const submit = create.locator('button[type="submit"]');
   await expect(name).toBeFocused();
@@ -813,7 +838,7 @@ test("guardian account creation opens a dialog, sends its application scope and 
     .getByRole("button", { name: "Create Account", exact: true })
     .click();
   await create.locator('input[name="name"]').fill("New Synthetic Guardian");
-  await create.locator('input[name="phone"]').fill("01000000002");
+  await create.locator('input[data-phone-name="phone"]').fill("01000000002");
   await create.locator('input[name="identity"]').fill("SYNTHETIC-NEW-IDENTITY");
   await create
     .locator('input[name="address"]')
@@ -829,7 +854,7 @@ test("guardian account creation opens a dialog, sends its application scope and 
   )!;
   expect(saved.body).toEqual({
     name: "New Synthetic Guardian",
-    phone: "01000000002",
+    phone: "+20 1000000002",
     identity: "SYNTHETIC-NEW-IDENTITY",
     address: "Synthetic clinic test address",
     username: "synthetic.new",
@@ -847,6 +872,94 @@ test("guardian account creation opens a dialog, sends its application scope and 
   await expect(
     section(page, "bindings").locator("[name=relationship]"),
   ).toHaveValue("");
+});
+
+test("guardian account creation finds an existing account by ID number and opens it instead of creating a duplicate", async ({
+  page,
+}) => {
+  const fixture = await portalFixture(page);
+  await page
+    .getByRole("button", { name: "Create Account", exact: true })
+    .click();
+  const create = page.locator("#reception-guardian-create-dialog");
+  await create.locator('input[name="name"]').fill("Mariam Again");
+  await create
+    .locator('input[name="identity"]')
+    .fill(fixture.firstGuardian.identity);
+  const duplicate = create.locator('[data-duplicate="identity"]');
+  await expect(duplicate).toContainText(
+    "A guardian account with this ID number already exists.",
+  );
+  await expect(duplicate).toContainText(fixture.firstGuardian.name);
+  await expect(create.locator('button[type="submit"]')).toBeDisabled();
+  await duplicate
+    .getByRole("button", {
+      name: `Open Account of ${fixture.firstGuardian.name}`,
+    })
+    .click();
+  await expect(create).toHaveCount(0);
+  await expect(page.locator(".portal-account-summary")).toContainText(
+    fixture.firstGuardian.name,
+  );
+  expect(
+    fixture.requests.some(
+      (request) =>
+        request.path === "/staff/guardian-accounts" &&
+        request.method === "POST",
+    ),
+  ).toBe(false);
+  const lookup = fixture.requests.find((request) =>
+    request.path.startsWith("/staff/guardians?view=matches"),
+  );
+  expect(lookup?.headers["x-praxisrx-application"]).toBe(scope);
+});
+
+test("guardian account creation asks to confirm a phone shared with another guardian", async ({
+  page,
+}) => {
+  const fixture = await portalFixture(page);
+  await page
+    .getByRole("button", { name: "Create Account", exact: true })
+    .click();
+  const create = page.locator("#reception-guardian-create-dialog");
+  await create.locator('input[name="name"]').fill("Father Synthetic");
+  await create
+    .locator('input[data-phone-name="phone"]')
+    .fill(fixture.firstGuardian.phone);
+  await create.locator('input[name="identity"]').fill("SYNTHETIC-FATHER-ID");
+  await create.locator('input[name="address"]').fill("Synthetic Street 1");
+  const duplicate = create.locator('[data-duplicate="phone"]');
+  await expect(duplicate).toContainText(fixture.firstGuardian.name);
+  const submit = create.locator('button[type="submit"]');
+  await expect(submit).toBeDisabled();
+  await duplicate
+    .getByRole("checkbox", {
+      name: "This is a different person who shares this phone number",
+    })
+    .check();
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(create.locator(".portal-guardian-created")).toContainText(
+    "Account created for Father Synthetic",
+  );
+  await expect(
+    create.locator(".portal-guardian-created-credentials"),
+  ).toContainText("Valid Until");
+  const saved = fixture.requests.find(
+    (request) =>
+      request.path === "/staff/guardian-accounts" && request.method === "POST",
+  )!;
+  expect(saved.body).toMatchObject({
+    name: "Father Synthetic",
+    identity: "SYNTHETIC-FATHER-ID",
+    allowSharedPhone: true,
+  });
+  // A second account starts from an empty form.
+  await create
+    .getByRole("button", { name: "Create Another Account", exact: true })
+    .click();
+  await expect(create.locator('input[name="name"]')).toHaveValue("");
+  await expect(create.locator(".portal-guardian-created")).toHaveCount(0);
 });
 
 test("a delayed credential response cannot reappear after leaving and reopening recovery", async ({
@@ -1128,9 +1241,9 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
   await expect(
     linked.locator('.patient-search-result-detail[data-field="address"]'),
   ).toContainText("Synthetic Road 7");
-  await expect(linked.locator(":scope > .admin-status")).toHaveText(
-    "Relationship: Mother",
-  );
+  await expect(
+    linked.locator(".portal-linked-patient-side > .admin-status"),
+  ).toHaveText("Relationship: Mother");
   // Deactivation (on the list card) asks first, then calls the
   // guardian-only endpoint.
   const result = portal.locator(".portal-guardian-result").filter({
@@ -1213,6 +1326,77 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
   });
   await expect(unavailable).toHaveClass("callout warning");
   await expect(unavailable).toHaveCSS("background-color", "rgb(255, 247, 231)");
+});
+
+test("a linked patient can be unlinked from the selected guardian with a recorded reason", async ({
+  page,
+}) => {
+  const fixture = await portalFixture(page, { guardians: 5 });
+  const portal = page.locator(".reception-guardian-portal");
+  await portal
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  const summary = portal.locator(".portal-account-summary");
+  const linked = summary.locator(".portal-linked-patient");
+  await expect(linked).toHaveCount(1);
+  const unlink = linked.getByRole("button", {
+    name: `Unlink ${fixture.patient.name}`,
+    exact: true,
+  });
+  await expect(unlink).toBeVisible();
+  // The action sits under the relationship badge and reads as destructive.
+  const badgeBox = (await linked
+    .locator(".portal-linked-patient-side > .admin-status")
+    .boundingBox())!;
+  const unlinkBox = (await unlink.boundingBox())!;
+  expect(unlinkBox.y).toBeGreaterThanOrEqual(badgeBox.y + badgeBox.height);
+  await expect(unlink).toHaveCSS("color", "rgb(179, 68, 68)");
+  await unlink.click();
+  const dialog = page.getByRole("dialog", { name: "Unlink Patient" });
+  await expect(dialog).toContainText(fixture.patient.name);
+  await expect(dialog).toContainText(fixture.firstGuardian.name);
+  const confirm = dialog.getByRole("button", {
+    name: "Unlink Patient",
+    exact: true,
+  });
+  // A reason is required before anything is sent.
+  await expect(confirm).toBeDisabled();
+  await dialog
+    .getByRole("textbox", { name: "Reason for Unlinking" })
+    .fill("Linked to the wrong child");
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  const call = fixture.requests.find((request) =>
+    request.path.endsWith("/revoke"),
+  );
+  expect(call).toMatchObject({
+    method: "POST",
+    path: "/staff/bindings/synthetic-linked/revoke",
+    body: { reason: "Linked to the wrong child" },
+  });
+  expect(call!.headers["x-praxisrx-application"]).toBe(scope);
+  // The reloaded list no longer shows the patient.
+  await expect(linked).toHaveCount(0);
+  await expect(summary.locator(".portal-linked-patients-empty")).toBeVisible();
+});
+
+test("unlinking is hidden without the guardian app's delete level", async ({
+  page,
+}) => {
+  const fixture = await portalFixture(page, { guardians: 4 });
+  const portal = page.locator(".reception-guardian-portal");
+  await portal
+    .getByRole("button", {
+      name: `Select ${fixture.firstGuardian.name}`,
+      exact: true,
+    })
+    .click();
+  const linked = portal.locator(".portal-linked-patient");
+  await expect(linked).toHaveCount(1);
+  await expect(linked.getByRole("button", { name: /Unlink/ })).toHaveCount(0);
 });
 
 test("Arabic portal keeps numeric names visible, tight sidebar spacing, a steady binding form and a visit list that fits the window", async ({

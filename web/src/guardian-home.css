@@ -1,36 +1,87 @@
 .guardian-home {
+  --guardian-radius: 18px;
+  --guardian-tile-radius: 14px;
+  --guardian-accent-line: color-mix(in srgb, var(--teal) 55%, transparent);
   display: grid;
-  gap: 20px;
+  gap: var(--space-6);
 }
+
+/* ---------------------------------------------------------------- Welcome */
 .guardian-welcome {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 28px;
+  gap: 20px 32px;
   padding: 24px 28px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: linear-gradient(120deg, var(--surface), var(--teal-soft));
+  border: 1px solid color-mix(in srgb, var(--teal) 28%, var(--border));
+  border-radius: var(--guardian-radius);
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in srgb, var(--teal) 14%, transparent) 0,
+      transparent 45%
+    ),
+    linear-gradient(
+      125deg,
+      var(--surface) 20%,
+      color-mix(in srgb, var(--teal-soft) 80%, var(--surface)) 100%
+    );
+  box-shadow: var(--shadow);
 }
-.guardian-welcome > div:first-child {
-  position: relative;
-  z-index: 1;
-  max-width: 700px;
+[dir="rtl"] .guardian-welcome {
+  background:
+    radial-gradient(
+      circle at 0% 0%,
+      color-mix(in srgb, var(--teal) 14%, transparent) 0,
+      transparent 45%
+    ),
+    linear-gradient(
+      235deg,
+      var(--surface) 20%,
+      color-mix(in srgb, var(--teal-soft) 80%, var(--surface)) 100%
+    );
+}
+.guardian-welcome[data-glance] {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr);
+}
+/* A faint illustration behind the greeting instead of a separate picture. */
+.guardian-welcome-watermark {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -36px;
+  inset-inline-end: 34%;
+  color: var(--teal);
+  opacity: 0.06;
+  pointer-events: none;
+}
+.guardian-welcome:not([data-glance]) .guardian-welcome-watermark {
+  inset-inline-end: -20px;
+  opacity: 0.08;
+}
+.guardian-welcome-text {
+  min-width: 0;
+  max-width: 680px;
 }
 .guardian-kicker {
   display: inline-flex;
-  gap: 8px;
+  gap: 7px;
   align-items: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--teal) 30%, transparent);
   color: var(--teal);
   font-size: var(--font-size-small);
   font-weight: 600;
 }
 .guardian-welcome h2 {
-  margin: 12px 0 8px;
-  font-size: var(--font-size-section);
+  margin: 10px 0 4px;
+  font-size: var(--font-size-display);
   line-height: var(--line-heading);
+  color: var(--navy);
   overflow-wrap: anywhere;
 }
 .guardian-welcome p {
@@ -38,73 +89,144 @@
   max-width: 600px;
   color: var(--muted);
 }
-.guardian-welcome button {
+.guardian-welcome-actions button {
   min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.guardian-welcome-actions button:not(.primary) {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
 }
 .guardian-welcome-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
-.guardian-welcome-art {
-  position: relative;
-  width: 132px;
-  height: 128px;
-  flex-shrink: 0;
+
+/* At-a-glance counts: each opens the page it summarises. */
+.guardian-glance {
   display: grid;
-  place-items: center;
-  color: var(--teal);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.guardian-welcome-art > div {
-  height: 114px;
-  width: 114px;
+.guardian-glance > li {
+  min-width: 0;
+}
+.guardian-glance :is(button, div) {
   display: grid;
-  place-items: center;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon value label arrow";
+  align-items: center;
+  justify-content: stretch;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 18%, var(--border));
+  border-radius: var(--guardian-tile-radius);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--text);
+  text-align: start;
+  font-weight: 400;
+}
+.guardian-glance button {
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+.guardian-glance button:hover {
+  border-color: var(--teal);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 30px;
-  transform: rotate(-8deg);
   box-shadow: var(--shadow);
 }
-.guardian-welcome-art > span {
-  position: absolute;
+.guardian-glance-icon {
+  grid-area: icon;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 15px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--teal-soft);
+  color: var(--teal);
 }
-.guardian-welcome-check {
-  top: 0;
-  inset-inline-start: 0;
+.guardian-glance-value {
+  grid-area: value;
+  min-width: 1.5ch;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
 }
-.guardian-welcome-calendar {
-  bottom: 0;
-  inset-inline-end: 0;
+.guardian-glance-label {
+  grid-area: label;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
 }
+.guardian-glance-arrow {
+  grid-area: arrow;
+  color: var(--teal);
+  opacity: 0.7;
+}
+.guardian-glance button:hover .guardian-glance-arrow {
+  opacity: 1;
+}
+.guardian-glance > li[data-tone="attention"] .guardian-glance-icon {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.guardian-glance > li[data-tone="attention"] :is(button, div) {
+  border-color: color-mix(in srgb, var(--warning-text) 35%, var(--border));
+}
+
+/* ------------------------------------------------------------- Columns */
 .guardian-home-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: var(--space-6);
   align-items: start;
 }
-.guardian-home-columns > .card:only-child {
+.guardian-home-main,
+.guardian-home-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+/* Without family panels the clinic panels share the full width. */
+.guardian-home-side:only-child {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.guardian-home-main:only-child {
   grid-column: 1 / -1;
 }
 .guardian-home .card {
   min-width: 0;
   margin: 0;
+  border-radius: var(--guardian-radius);
 }
 .guardian-home .card-title {
   gap: 14px;
   flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 .guardian-home .card-title h2 {
   font-size: var(--font-size-section);
 }
 .guardian-home .guardian-text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
   color: var(--teal);
   padding: 6px 0;
   border: 0;
@@ -113,21 +235,65 @@
   font-size: var(--font-size-small);
   text-align: start;
 }
-.guardian-text-action:hover {
+.guardian-home .guardian-text-action:hover {
+  background: transparent;
   text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.guardian-home .guardian-text-action > svg {
+  transition: transform 0.15s ease;
+}
+.guardian-home .guardian-text-action:hover > svg {
+  transform: translateX(3px);
+}
+[dir="rtl"] .guardian-home .guardian-text-action:hover > svg {
+  transform: translateX(-3px);
 }
 .guardian-panel-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--teal-soft);
   color: var(--teal);
 }
+
+/* Linked children */
 .guardian-child-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 14px;
 }
 .guardian-child-card {
-  padding: 20px;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px;
   border: 1px solid var(--border);
-  border-radius: 13px;
-  background: var(--bg);
+  border-radius: var(--guardian-tile-radius);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--teal-soft) 45%, var(--surface)),
+    var(--surface) 70%
+  );
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.guardian-child-card::before {
+  content: "";
+  position: absolute;
+  inset-block: 16px;
+  inset-inline-start: -1px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--guardian-accent-line);
+}
+.guardian-child-card:hover {
+  border-color: color-mix(in srgb, var(--teal) 55%, var(--border));
+  box-shadow: var(--shadow);
 }
 .guardian-child-identity {
   display: flex;
@@ -136,116 +302,389 @@
   min-width: 0;
 }
 .guardian-child-identity > div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
   min-width: 0;
 }
-.guardian-child-avatar {
+/* Outranks the shared .patient-name-icon avatar treatment. */
+.guardian-home .guardian-child-avatar {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  height: 47px;
-  width: 47px;
-  border-radius: 15px;
-  background: var(--teal-soft);
-  color: var(--teal);
-  font-size: var(--font-size-section);
-  font-weight: 700;
+  height: 48px;
+  width: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--on-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 16%, transparent);
 }
 .guardian-child-card h3 {
   margin: 0;
   font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
-.guardian-child-dob {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  color: var(--muted);
+.guardian-child-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
   font-size: var(--font-size-small);
-  margin: 15px 0;
+  font-weight: 600;
 }
-.guardian-child-dob span {
+.guardian-child-file > bdi {
+  font-variant-numeric: tabular-nums;
+}
+.guardian-child-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 70%, transparent);
+}
+/* Overrides the global two-column, ruled dl > div layout. */
+.guardian-child-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.guardian-child-facts dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: var(--line-label);
+}
+.guardian-child-facts dt > svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.guardian-child-facts dd {
+  margin: 0;
   color: var(--text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
+
+/* Empty states keep the shared centred layout (empty-states.css). */
 .guardian-start {
-  padding: 16px 0;
+  padding: 20px;
+  border: 1px dashed color-mix(in srgb, var(--teal) 40%, var(--border));
+  border-radius: var(--guardian-tile-radius);
+  background: color-mix(in srgb, var(--teal-soft) 40%, var(--surface));
 }
 .guardian-start-icon {
   display: inline-grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
   background: var(--teal-soft);
   color: var(--teal);
 }
 .guardian-start h3 {
-  margin: 15px 0 8px;
   font-size: var(--font-size-section);
 }
 .guardian-start p {
-  margin: 0 0 18px;
   color: var(--muted);
   font-size: var(--font-size-small);
+  max-width: 640px;
 }
-.guardian-start button {
-  min-height: 44px;
-}
+
+/* Today's appointments */
 .guardian-today-list {
+  list-style: none;
   display: grid;
-  gap: 14px;
-  margin-bottom: 17px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
 }
 .guardian-today-list article {
-  padding: 16px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "time status"
+    "body body";
+  gap: 10px 12px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--guardian-tile-radius);
+  background: var(--surface);
+}
+.guardian-today-list article::before {
+  content: "";
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: -1px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--teal);
 }
 .guardian-appointment-time {
-  display: flex;
+  grid-area: time;
+  justify-self: start;
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: var(--font-size-small);
+  max-width: 100%;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--teal-soft);
   color: var(--teal);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.guardian-appointment-time > svg {
+  flex-shrink: 0;
+}
+.guardian-today-list article > .badge {
+  grid-area: status;
+  align-self: center;
+}
+.guardian-appointment-body {
+  grid-area: body;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
 }
 .guardian-today-list h3 {
-  margin: 10px 0 4px;
+  margin: 0;
   font-size: var(--font-size-section);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 .guardian-today-list p {
   color: var(--muted);
   font-size: var(--font-size-small);
-  margin: 0 0 10px;
+  margin: 0;
 }
 .guardian-today-empty {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  padding: 25px 8px;
-}
-.guardian-today-empty > svg {
-  color: var(--teal);
+  padding: 14px 8px;
 }
 .guardian-today-empty h3 {
   font-size: var(--font-size-section);
-  margin: 16px 0 6px;
 }
 .guardian-today-empty p {
-  margin: 0;
   color: var(--muted);
   font-size: var(--font-size-small);
 }
+
+/* Booking requests, the footer of today's appointments */
+.guardian-requests {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+.guardian-requests h3 {
+  margin: 0 0 10px;
+  font-size: var(--font-size-label);
+  color: var(--muted);
+  font-weight: 600;
+}
+.guardian-requests-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: var(--guardian-tile-radius);
+  background: var(--bg);
+}
+.guardian-requests-summary > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.guardian-requests-summary p,
+.guardian-requests-summary p[data-empty-state] {
+  flex: 1 1 220px;
+  margin: 0;
+  text-align: start;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+.guardian-requests-summary .guardian-requests-count {
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+}
+.guardian-requests-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.guardian-requests-summary[data-tone="attention"] {
+  background: var(--warning-bg);
+}
+.guardian-requests-summary[data-tone="attention"]
+  :is(p, .guardian-requests-icon) {
+  color: var(--warning-text);
+}
+.guardian-requests-summary[data-tone="attention"] .guardian-requests-count {
+  color: var(--warning-text);
+}
+
+/* ---------------------------------------------------- Clinic panels */
+.guardian-open-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.guardian-open-state > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.guardian-open-state[data-open="true"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.guardian-hours-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.guardian-hours-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: var(--font-size-small);
+}
+.guardian-hours-list dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 500;
+}
+.guardian-hours-list dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.guardian-hours-list > div[data-closed] :is(dt, dd) {
+  color: var(--muted);
+}
+.guardian-hours-list > div[data-today] {
+  background: var(--teal-soft);
+}
+.guardian-hours-list > div[data-today] :is(dt, dd) {
+  color: var(--teal);
+  font-weight: 700;
+}
+.guardian-today-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--on-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.guardian-service-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guardian-service-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--teal) 25%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--teal-soft) 55%, var(--surface));
+  color: var(--text);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+.guardian-service-list li > svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.guardian-clinic-services > .guardian-text-action {
+  margin-top: 14px;
+}
+
+/* ------------------------------------------------------------- Help */
 .guardian-help {
   display: flex;
-  gap: 28px;
+  gap: 20px 32px;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  padding: 22px 25px;
-  border-top: 1px solid var(--border);
+  padding: 22px 26px;
+  border: 1px solid color-mix(in srgb, var(--teal) 25%, var(--border));
+  border-radius: var(--guardian-radius);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--teal-soft) 70%, var(--surface)),
+    var(--surface)
+  );
+}
+[dir="rtl"] .guardian-help {
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--teal-soft) 70%, var(--surface)),
+    var(--surface)
+  );
+}
+.guardian-help-intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.guardian-help-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--teal);
+  color: var(--on-primary);
 }
 .guardian-help h2 {
   font-size: var(--font-size-section);
-  margin: 0 0 5px;
+  margin: 0 0 4px;
 }
 .guardian-help p {
   font-size: var(--font-size-small);
@@ -254,45 +693,148 @@
   max-width: 550px;
 }
 .guardian-help .clinic-contact-details {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--guardian-tile-radius);
+  background: var(--surface);
   font-size: var(--font-size-small);
 }
+.guardian-help .clinic-contact-details:empty {
+  display: none;
+}
 .guardian-help .clinic-address {
-  margin: 0 0 7px;
+  margin: 0 0 6px;
 }
 .guardian-help .clinic-phones {
   margin: 0;
 }
+/* The box stacks its parts 12px apart; emails continue the phone list. */
+.guardian-help .clinic-phones + .clinic-email {
+  margin-top: -5px;
+}
+/* Contact links read as plain teal text; underline only on hover. */
+.guardian-help .clinic-contact-details a {
+  text-decoration: none;
+}
+.guardian-help .clinic-contact-details a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guardian-help .clinic-address:has(+ .clinic-map-link) {
+  margin-bottom: 0;
+}
+.guardian-help .clinic-address + .clinic-map-link {
+  align-self: flex-start;
+  margin-top: -9px;
+}
+/* On touch screens the link keeps its 44px tap height (touch-portal.css), so
+   it rises further to stay visually under the address. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .guardian-help
+  .clinic-address
+  + .clinic-map-link {
+  margin-top: -20px;
+}
+.guardian-help .clinic-email bdi {
+  overflow-wrap: anywhere;
+}
+
 .guardian-home button:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guardian-child-card,
+  .guardian-glance button,
+  .guardian-home .guardian-text-action > svg {
+    transition: none;
+  }
+}
+
+@media (max-width: 1280px) {
+  .guardian-welcome[data-glance] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guardian-glance {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  }
+  .guardian-welcome-watermark {
+    inset-inline-end: -20px;
+  }
 }
 @media (max-width: 1100px) {
   .guardian-home-columns {
     grid-template-columns: 1fr;
   }
+  .guardian-home-side {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    align-items: start;
+  }
 }
 @media (max-width: 600px) {
-  .guardian-home {
-    gap: 18px;
+  .guardian-home,
+  .guardian-home-columns,
+  .guardian-home-main,
+  .guardian-home-side {
+    gap: 16px;
   }
   .guardian-welcome {
-    padding: 24px;
-    gap: 10px;
+    padding: 20px 18px 18px;
+    gap: 16px;
   }
-  .guardian-welcome-art {
-    display: none;
+  .guardian-welcome-watermark {
+    width: 160px;
+    height: 160px;
+    inset-block-start: -20px;
   }
   .guardian-welcome p {
     font-size: var(--font-size-small);
+    margin-bottom: 14px;
   }
-  .guardian-home-columns {
-    gap: 18px;
+  .guardian-welcome-actions > button {
+    flex: 1 1 100%;
+  }
+  .guardian-glance {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .guardian-glance :is(button, div) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "icon value"
+      "label label";
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 10px;
+    height: 100%;
+    align-content: start;
+  }
+  .guardian-glance-arrow {
+    display: none;
+  }
+  .guardian-glance-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .guardian-glance-value {
+    font-size: 1.25rem;
+  }
+  .guardian-glance-label {
+    font-size: 0.75rem;
+    line-height: 1.4;
   }
   .guardian-child-card {
     padding: 16px;
   }
   .guardian-help {
-    padding: 18px 2px;
-    gap: 18px;
+    padding: 18px;
+    gap: 16px;
+  }
+  .guardian-help .clinic-contact-details {
+    flex-basis: 100%;
   }
 }

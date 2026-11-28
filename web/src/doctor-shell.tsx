@@ -27,6 +27,10 @@ export function DoctorApplications() {
       "بحث واستعراض ملف المريض",
       "Find and review patient files",
     ],
+    messages: [
+      "محادثات أولياء الأمور مع فريق العيادة",
+      "Conversations between guardians and the clinic team",
+    ],
   };
   return (
     <nav

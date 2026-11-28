@@ -52,19 +52,13 @@ func (s *Service) bookingRequestCommand(w http.ResponseWriter, r *http.Request, 
 	ctx := r.Context()
 	actor := core.ActorFrom(ctx)
 	if actor.Portal == "staff" {
-		required := "appointments.review"
-		if action == "booking_request.cancel" {
-			required = "appointments.delete"
-		}
-		if !actor.Can(required) || action == "booking_request.approve" && !actor.Can("appointments.create") {
+		// Staff complete a guardian request by booking it; they no longer
+		// reject or cancel requests, so approval is the only staff decision.
+		if action != "booking_request.approve" || !actor.Can("appointments.review") || !actor.Can("appointments.create") {
 			core.Fail(w, r, core.E("forbidden", 403))
 			return
 		}
-		if action == "booking_request.approve" {
-			ctx = receptionCommandAuthority(ctx, actor, "appointments.review", "appointments.create")
-		} else {
-			ctx = receptionCommandAuthority(ctx, actor, required)
-		}
+		ctx = receptionCommandAuthority(ctx, actor, "appointments.review", "appointments.create")
 	}
 	ctx = core.WithCommandAuthorization(ctx, func(tx *sql.Tx) error {
 		if action == "booking_request.create" {

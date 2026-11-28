@@ -1,5 +1,6 @@
 import {
   Clock3,
+  Mail,
   MessageCircle,
   Phone,
   PhoneCall,
@@ -66,6 +67,48 @@ export function clinicPhoneList(clinic: Row): Row[] {
     : clinic.phone
       ? [{ number: String(clinic.phone), kind: "other" }]
       : [];
+}
+
+/** The clinic's first contact email, when it looks like an address. */
+/** The clinic's contact emails that look like addresses, without repeats. */
+export function clinicEmails(clinic: Row): string[] {
+  const emails = Array.isArray(clinic.emails) ? clinic.emails : [];
+  const valid = [...emails, clinic.email]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
+  return [...new Set(valid)];
+}
+
+/** The clinic's first contact email, for a single email action. */
+export function clinicEmail(clinic: Row): string | undefined {
+  return clinicEmails(clinic)[0];
+}
+
+/** Every clinic email as more contact lines, styled like the phone lines. */
+export function ClinicEmail({ clinic, lang }: ClinicProps) {
+  const emails = clinicEmails(clinic);
+  if (!emails.length) return null;
+  return (
+    <ul className="clinic-phones clinic-email">
+      {emails.map((email) => (
+        <li className="clinic-multiline" key={email}>
+          <a href={"mailto:" + email}>
+            <span className="clinic-phone-label">
+              <Mail className="clinic-phone-icon" aria-hidden="true" />
+              <span className="clinic-phone-text">
+                {lang === "ar" ? "البريد الإلكتروني" : "Email"}
+              </span>
+            </span>
+            <span className="clinic-phone-divider" aria-hidden="true">
+              {" "}
+              ·{" "}
+            </span>
+            <bdi dir="ltr">{email}</bdi>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function ClinicPhones({ clinic, lang }: ClinicProps) {
@@ -143,7 +186,14 @@ export function ClinicContactDetails({
   lang,
   showMaps = true,
   mapsBesideAddress = false,
-}: ClinicProps & { showMaps?: boolean; mapsBesideAddress?: boolean }) {
+  mapsBelowAddress = false,
+  showEmail = false,
+}: ClinicProps & {
+  showMaps?: boolean;
+  mapsBesideAddress?: boolean;
+  mapsBelowAddress?: boolean;
+  showEmail?: boolean;
+}) {
   const maps = showMaps ? mapsTarget(clinic.mapsUrl) : undefined;
   const address =
     lang === "en"
@@ -172,8 +222,10 @@ export function ClinicContactDetails({
             </div>
           )
         : addressDetails}
+      {mapsBelowAddress && !mapsBesideAddress && mapLink}
       <ClinicPhones clinic={clinic} lang={lang} />
-      {!mapsBesideAddress && mapLink}
+      {showEmail && <ClinicEmail clinic={clinic} lang={lang} />}
+      {!mapsBesideAddress && !mapsBelowAddress && mapLink}
     </div>
   );
 }

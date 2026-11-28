@@ -316,6 +316,13 @@
     "delete": "documents.delete"
   },
   {
+    "id": "messages",
+    "nameAr": "رسائل أولياء الأمور",
+    "nameEn": "Guardian Messages",
+    "edit": "messages.send",
+    "delete": "messages.delete"
+  },
+  {
     "id": "report-visits",
     "nameAr": "تقارير الزيارات والحضور",
     "nameEn": "Visits & Attendance Reports",

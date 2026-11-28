@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 )
 
 type accountInput struct {
@@ -27,6 +29,9 @@ type accountInput struct {
 	Temporary         *bool                   `json:"temporary"`
 	Permissions       []string                `json:"permissions"`
 	ApplicationAccess *applicationAccessInput `json:"applicationAccess,omitempty"`
+	// AllowSharedPhone confirms that a new guardian is a different person who
+	// shares a phone number already on another guardian account.
+	AllowSharedPhone bool `json:"allowSharedPhone,omitempty"`
 }
 
 func (s *Service) createUser(w http.ResponseWriter, r *http.Request) { s.createAccount(w, r, false) }
@@ -55,6 +60,15 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 			return
 		}
 		b.Portal = "guardian"
+	}
+	if b.AllowSharedPhone && b.Portal != "guardian" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	if b.Portal == "guardian" {
+		b.Identity = identity.ASCIIDigits(b.Identity)
+		b.Address = strings.TrimSpace(b.Address)
+		b.Phone = strings.TrimSpace(b.Phone)
 	}
 	b.Username = strings.ToLower(strings.TrimSpace(b.Username))
 	b.Name = strings.TrimSpace(b.Name)
@@ -98,6 +112,9 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 	}
 	if roleBased {
 		payload["inheritSystemRole"] = true
+	}
+	if b.AllowSharedPhone {
+		payload["allowSharedPhone"] = true
 	}
 	if b.WorkspaceRole != "" {
 		payload["workspaceRole"] = b.WorkspaceRole
@@ -161,9 +178,16 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 				return nil, err
 			}
 		}
+		if b.Portal == "guardian" {
+			if err := rejectDuplicateGuardian(r.Context(), tx, b.Phone, b.Identity, b.AllowSharedPhone); err != nil {
+				return nil, err
+			}
+		}
 		username := b.Username
 		if username == "" {
-			username = "guardian." + strings.ToLower(randomToken()[:22])
+			if username, err = generatedGuardianUsername(tx, b.Phone); err != nil {
+				return nil, err
+			}
 		}
 		var n int
 		if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal=? AND username=?", b.Portal, username).Scan(&n); err != nil {
@@ -249,6 +273,54 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		out["temporaryPassword"] = delivered
 	}
 	core.Reply(w, 200, out)
+}
+
+// rejectDuplicateGuardian keeps one portal account per guardian. The same
+// identity number is never a second person; a shared phone may be, so it is
+// accepted only once the caller confirms it. The matches go back to staff who
+// may already search guardians, so they can open the existing account instead.
+func rejectDuplicateGuardian(ctx context.Context, tx *sql.Tx, phone, id string, allowSharedPhone bool) error {
+	matches, err := identity.GuardianMatches(ctx, tx, phone, id)
+	if err != nil {
+		return err
+	}
+	var byIdentity, byPhone []identity.GuardianMatch
+	for _, m := range matches {
+		if m.Field == "identity" {
+			byIdentity = append(byIdentity, m)
+		} else {
+			byPhone = append(byPhone, m)
+		}
+	}
+	if len(byIdentity) > 0 {
+		return core.WithDetails(core.E("guardian_identity_exists", 409), map[string]any{"matches": byIdentity})
+	}
+	if len(byPhone) > 0 && !allowSharedPhone {
+		return core.WithDetails(core.E("guardian_phone_exists", 409), map[string]any{"matches": byPhone})
+	}
+	return nil
+}
+
+// generatedGuardianUsername gives a guardian without a chosen username one
+// they can type: their phone number ("01012345678"), with "-2", "-3"... when
+// family members share it, and a random name only as a last resort.
+func generatedGuardianUsername(tx *sql.Tx, phone string) (string, error) {
+	if base := identity.GuardianPhoneUsername(phone); base != "" && validUsername(base) {
+		for i := 1; i <= 9; i++ {
+			candidate := base
+			if i > 1 {
+				candidate += "-" + strconv.Itoa(i)
+			}
+			var n int
+			if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE portal='guardian' AND username=?", candidate).Scan(&n); err != nil {
+				return "", err
+			}
+			if n == 0 {
+				return candidate, nil
+			}
+		}
+	}
+	return "guardian." + strings.ToLower(randomToken()[:22]), nil
 }
 
 // Dominance applies to the target's existing grants, not just the proposed grants.

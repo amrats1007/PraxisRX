@@ -56,7 +56,22 @@ type bookingRequestDecisionInput struct {
 	TransferType string  `json:"transferType,omitempty"`
 	Version      int64   `json:"version"`
 	StartAt      string  `json:"startAt,omitempty"`
-	Reason       string  `json:"reason"`
+	// Day books the approval by daily position instead of a clock time.
+	Day    string `json:"day,omitempty"`
+	Reason string `json:"reason"`
+	// Approval books the request through the same booking form reception
+	// uses for other visits, so staff may adjust what the guardian asked for.
+	// Absent values keep the guardian's request.
+	VisitType      string  `json:"visitType,omitempty"`
+	Priority       string  `json:"priority,omitempty"`
+	Notes          *string `json:"notes,omitempty"`
+	ChiefComplaint *string `json:"chiefComplaint,omitempty"`
+}
+
+// adjusted reports whether a decision carries booking details, which only an
+// approval may.
+func (in bookingRequestDecisionInput) adjusted() bool {
+	return in.StartAt != "" || in.Day != "" || in.DoctorNote != nil || in.PaymentMode != nil || in.TransferType != "" || in.VisitType != "" || in.Priority != "" || in.Notes != nil || in.ChiefComplaint != nil
 }
 
 // Version-one history preserves the immutable original identity. Reads and
@@ -104,15 +119,12 @@ func (s *Service) bookingRequestRoutes(m *http.ServeMux, mw core.Middleware) {
 		}
 		s.route(m, mw, "GET", portal+"/booking-requests", permission, s.bookingRequests)
 		s.route(m, mw, "GET", portal+"/booking-requests/{id}", permission, s.bookingRequestDetail)
-		cancelPermission := permission
-		if portal == "staff" {
-			cancelPermission = "appointments.delete"
-		}
-		s.route(m, mw, "POST", portal+"/booking-requests/{id}/cancel", cancelPermission, s.decideBookingRequest("cancelled"))
 	}
+	// Staff complete a pending request by booking it. Only the guardian who
+	// sent a request may withdraw it; staff neither reject nor cancel requests.
 	s.route(m, mw, "POST", "guardian/booking-requests", "", s.createBookingRequest)
+	s.route(m, mw, "POST", "guardian/booking-requests/{id}/cancel", "", s.decideBookingRequest("cancelled"))
 	s.route(m, mw, "POST", "staff/booking-requests/{id}/approve", "appointments.review", s.decideBookingRequest("approved"))
-	s.route(m, mw, "POST", "staff/booking-requests/{id}/reject", "appointments.review", s.decideBookingRequest("rejected"))
 }
 
 func (s *Service) bookingRequestReadTx(r *http.Request) (*sql.Tx, error) {
@@ -372,13 +384,15 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 			core.Fail(w, r, err)
 			return
 		}
-		if in.Version < 1 || len(in.Reason) > 10000 || len(in.StartAt) > 100 || target != "approved" && (!req(in.Reason) || in.StartAt != "" || in.DoctorNote != nil) {
+		actor := core.ActorFrom(r.Context())
+		// Staff approvals carry no mandatory reason; a guardian's own
+		// cancellation still states one.
+		if in.Version < 1 || len(in.Reason) > 10000 || len(in.StartAt) > 100 || len(in.Day) > 100 || in.Day != "" && in.StartAt != "" || len(in.VisitType) > 100 || len(in.Priority) > 100 || in.Notes != nil && len(*in.Notes) > 10000 || in.ChiefComplaint != nil && len(*in.ChiefComplaint) > 10000 || target != "approved" && (in.adjusted() || !req(in.Reason)) {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
 		id := r.PathValue("id")
-		action := map[string]string{"approved": "booking_request.approve", "rejected": "booking_request.reject", "cancelled": "booking_request.cancel"}[target]
-		actor := core.ActorFrom(r.Context())
+		action := map[string]string{"approved": "booking_request.approve", "cancelled": "booking_request.cancel"}[target]
 		s.bookingRequestCommand(w, r, action, id, in, func(tx *sql.Tx) (any, error) {
 			request, err := s.bookingRequest(r.Context(), tx, id, s.e.Now())
 			if err != nil {
@@ -397,7 +411,12 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 				outcome = "expired"
 			} else if target == "approved" {
 				start := request.StartAt
-				if request.DayOnly && in.StartAt == "" {
+				if in.Day != "" {
+					// Staff book the request by daily position, as reception
+					// bookings are; the guardian's agreement to another day is
+					// confirmed in the review dialog.
+					start = ""
+				} else if request.DayOnly && in.StartAt == "" {
 					// The guardian asked for a day; staff choose the time.
 					return nil, core.E("booking_time_required", 400)
 				}
@@ -422,8 +441,24 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					}
 					start = in.StartAt
 				}
+				visitType, priority, notes := request.VisitType, request.Priority, request.Notes
+				if in.VisitType != "" {
+					visitType = in.VisitType
+				}
+				if in.Priority != "" {
+					priority = in.Priority
+				}
+				if in.Notes != nil {
+					notes = *in.Notes
+				}
+				// An explicit complaint is a staff intake write; without one the
+				// guardian's submitted complaint still carries to attendance.
+				policyComplaint := &request.ChiefComplaint
+				if in.ChiefComplaint != nil {
+					policyComplaint = in.ChiefComplaint
+				}
 				origin := core.Actor{ID: request.GuardianID, Portal: "guardian"}
-				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, VisitType: request.VisitType, Priority: request.Priority, Source: "guardian", Notes: request.Notes, DoctorNote: in.DoctorNote, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval, PolicyComplaint: &request.ChiefComplaint})
+				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, Day: in.Day, VisitType: visitType, Priority: priority, Source: "guardian", Notes: notes, DoctorNote: in.DoctorNote, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval, PolicyComplaint: policyComplaint})
 				if reserveErr != nil {
 					return nil, reserveErr
 				}

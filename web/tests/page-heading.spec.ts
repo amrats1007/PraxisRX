@@ -137,6 +137,56 @@ test("guardian profile keeps one correct heading while policy acknowledgement is
   );
 });
 
+// Guardians navigate from the menu: no page banner or Back to Home link,
+// only a hidden title for assistive technology.
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} guardian pages carry no page banner`, async ({ page }) => {
+    test.setTimeout(90000);
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      permissions: ["*"],
+      lang,
+      portal: "guardian",
+      path: "/guardian/home",
+    });
+    await page.route("**/api/v1/public/clinic", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            guardianPortalEnabled: true,
+            clinic: { nameAr: "عيادة الاختبار", nameEn: "Synthetic clinic" },
+            visitTypes: [],
+            policies: [],
+          },
+        },
+      }),
+    );
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const path of [
+        "/guardian/home",
+        "/guardian/children",
+        "/guardian/appointments",
+        "/guardian/records",
+        "/guardian/finance",
+        "/guardian/profile",
+      ]) {
+        await page.goto(path);
+        const context = `${path} at ${width}px`;
+        const title = page.locator("main h1");
+        await expect(title, context).toHaveCount(1);
+        await expect(title, context).toHaveClass(/visually-hidden/);
+        await expect(
+          page.locator("main .workspace-page-heading"),
+          context,
+        ).toHaveCount(0);
+        await expect(page.locator(".page-heading-home"), context).toHaveCount(
+          0,
+        );
+      }
+    }
+  });
+
 const surfaces = [
   {
     role: "assistant",
@@ -174,18 +224,6 @@ const surfaces = [
       "/staff/admin/clinic?section=identity",
       "/staff/admin/clinic?section=services",
       "/staff/admin/vitals",
-    ],
-  },
-  {
-    role: "assistant",
-    portal: "guardian",
-    paths: [
-      "/guardian/home",
-      "/guardian/children",
-      "/guardian/appointments",
-      "/guardian/records",
-      "/guardian/finance",
-      "/guardian/profile",
     ],
   },
 ] as const;
@@ -235,22 +273,6 @@ for (const lang of ["ar", "en"] as const)
         portal: surface.portal,
         path: surface.paths[0],
       });
-      if (surface.portal === "guardian")
-        await page.route("**/api/v1/public/clinic", (route) =>
-          route.fulfill({
-            json: {
-              data: {
-                guardianPortalEnabled: true,
-                clinic: {
-                  nameAr: "عيادة الاختبار",
-                  nameEn: "Synthetic clinic",
-                },
-                visitTypes: [],
-                policies: [],
-              },
-            },
-          }),
-        );
       const heading = page.locator(
         "main .workspace-page-heading:has(h1):visible",
       );
@@ -337,30 +359,6 @@ for (const lang of ["ar", "en"] as const)
         portal: surface.portal,
         path: surface.paths[0],
       });
-      if (surface.portal === "guardian") {
-        await page.route("**/api/v1/public/clinic", (route) =>
-          route.fulfill({
-            json: {
-              data: {
-                guardianPortalEnabled: true,
-                clinic: {
-                  nameAr: "عيادة الاختبار",
-                  nameEn: "Synthetic clinic",
-                },
-                visitTypes: [
-                  {
-                    id: "exam",
-                    nameAr: "كشف",
-                    nameEn: "Examination",
-                    enabled: true,
-                  },
-                ],
-                policies: [],
-              },
-            },
-          }),
-        );
-      }
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         for (const path of surface.paths) {

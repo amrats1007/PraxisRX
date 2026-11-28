@@ -6,6 +6,12 @@ import {
 
 // Keep resource grant projection aligned with core.ProjectApplicationPermissions.
 const scopedResourceGrants: Record<string, string[]> = {
+  messages: [
+    "messages.read",
+    "messages.send",
+    "messages.send",
+    "messages.delete",
+  ],
   patients: [
     "patients.read",
     "patients.create",

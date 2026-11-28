@@ -54,6 +54,8 @@ type App struct {
 	certificateMu       sync.Mutex
 	certificateProvider *platform.TLSCertificateProvider
 	internet            *internetAccess
+	pulseOnce           sync.Once
+	pulses              *pulseHub
 }
 
 func New(ctx context.Context, c platform.Runtime, assets fs.FS) (*App, error) {
@@ -155,6 +157,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	clinic.New(e).Register(a.mux, a.Auth.Middleware)
 	documents.New(e, v).Register(a.mux, a.Auth.Middleware)
 	a.registerFiles()
+	a.registerMessages()
 	a.registerOperations()
 	a.registerInternetAccess()
 	a.mux.HandleFunc("GET /api/v1/public/openapi", a.contract)
@@ -558,7 +561,7 @@ func (a *App) visibleEvent(ctx context.Context, user core.Actor, actor, action, 
 		}
 		return core.CanAny(user, core.ReadPermissionEntry("settings.manage"))
 	}
-	if action == "policy.version" {
+	if action == "policy.version" || action == "policy.requirement" {
 		// Public-policy metadata prompts the guardian client to recheck acknowledgements.
 		return true
 	}
@@ -655,6 +658,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	ctx := conn.CloseRead(r.Context())
 	var cursor int64
 	a.Engine.DB.QueryRow("SELECT COALESCE(MAX(seq),0) FROM outbox").Scan(&cursor)
+	pulseCursor, pulseWake := a.messagePulses().cursor()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -663,6 +667,16 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-a.lifetime.Done():
 			return
+		case <-pulseWake:
+			// Conversation pulses (new message, read receipt, typing) are
+			// delivered at once under the session last verified by the ticker.
+			_, pulseWake = a.messagePulses().cursor()
+			if !policiesReady {
+				continue
+			}
+			if pulseCursor, err = a.deliverMessagePulses(ctx, conn, user, pulseCursor); err != nil {
+				return
+			}
 		case <-ticker.C:
 			if !a.updateWorkAllowed() {
 				conn.Close(websocket.StatusTryAgainLater, "update maintenance")
@@ -694,6 +708,9 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 			policiesReady = currentPolicies
 			if !policiesReady {
 				continue
+			}
+			if pulseCursor, err = a.deliverMessagePulses(ctx, conn, user, pulseCursor); err != nil {
+				return
 			}
 			events, scanned, err := a.eventList(ctx, user, cursor)
 			if err != nil {

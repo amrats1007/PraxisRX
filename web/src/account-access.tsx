@@ -754,6 +754,7 @@ function NewAccount({
                 <Field
                   name="phone"
                   label={ar ? "رقم الهاتف" : "Phone Number"}
+                  type="tel"
                   defaultValue={draft.phone}
                 />
                 <Field
@@ -1097,6 +1098,7 @@ function AccountDetails({
           <Field
             name="phone"
             label={ar ? "رقم الهاتف" : "Phone Number"}
+            type="tel"
             defaultValue={selected.phone || ""}
           />
           <Field

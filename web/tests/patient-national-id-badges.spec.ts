@@ -310,15 +310,12 @@ for (const lang of ["ar", "en"] as const) {
     page,
   }) => {
     await setup(page, lang, "guardian", "guardian", "/guardian");
-    await checkBadge(
-      page.locator(".guardian-child-card").filter({ hasText: patient.name }),
-      lang,
-    );
+    // Home summary cards leave the national ID to the Patients page.
     await expect(
-      page
-        .locator(".guardian-child-card")
-        .filter({ hasText: withoutId.name })
-        .locator(".patient-national-id-badge"),
+      page.locator(".guardian-child-card").filter({ hasText: patient.name }),
+    ).toBeVisible();
+    await expect(
+      page.locator(".guardian-child-card .patient-national-id-badge"),
     ).toHaveCount(0);
     if (lang === "ar")
       await page.screenshot({
@@ -342,6 +339,11 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       picker.locator(".patient-picker-selection > .patient-name-icon"),
     ).toBeVisible();
+    // The picker and the selected patient summary leave the ID to the table.
+    await expect(picker.locator(".patient-national-id-badge")).toHaveCount(0);
+    await expect(
+      page.locator(".guardian-patient-summary .patient-national-id-badge"),
+    ).toHaveCount(0);
   });
 
   test(`${lang} operational accounts without patient read never display a national ID badge`, async ({

@@ -258,10 +258,10 @@ test("guardian registration wizard and mobile keyboard access", async ({
     .getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true })
     .click();
   await page
-    .getByLabel("الاسم", { exact: true })
+    .getByLabel("الاسم الكامل", { exact: true })
     .fill("ولي أمر المسار " + nonce);
   await page
-    .getByLabel("الهاتف", { exact: true })
+    .getByLabel("رقم الهاتف المحمول", { exact: true })
     .fill("010" + String(nonce).slice(-8));
   await page
     .getByLabel("رقم الهوية", { exact: true })
@@ -276,12 +276,19 @@ test("guardian registration wizard and mobile keyboard access", async ({
   await page.getByLabel("تأكيد كلمة المرور", { exact: true }).fill(password);
   await page.getByRole("button", { name: "متابعة", exact: true }).click();
   await expect(
-    page.locator(".register-page").getByRole("checkbox"),
+    page.locator(".guardian-signup").getByRole("checkbox"),
   ).toHaveCount(3);
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.check();
   await page
     .getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "تم إنشاء حسابك", level: 2 }),
+  ).toBeVisible();
+  await page
+    .locator(".guardian-signup-welcome")
+    .getByRole("button", { name: "الدخول إلى حسابي", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "الرئيسية", level: 1 }),

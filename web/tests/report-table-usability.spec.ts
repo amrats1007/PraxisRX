@@ -47,13 +47,8 @@ for (const lang of ["ar", "en"]) {
     expect(Math.abs((await header.boundingBox())!.y - top)).toBeLessThan(2);
     await page.getByRole("searchbox").fill("missing patient");
     await expect(page.getByRole("table")).toHaveCount(0);
-    await page
-      .getByRole("button", {
-        name: lang === "ar" ? "مسح البحث" : "Clear Search",
-        exact: true,
-      })
-      .click();
-    await expect(page.getByRole("searchbox")).toHaveValue("");
+    await expect(page.getByRole("button")).toHaveCount(0);
+    await page.getByRole("searchbox").fill("");
     await expect(page.getByRole("row")).toHaveCount(11);
   });
 }

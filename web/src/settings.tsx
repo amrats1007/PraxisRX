@@ -1164,6 +1164,32 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
     }
   }
   useEffect(() => setFooterChoice({}), [r.data]);
+  // Sign-up acceptance belongs to the policy kind (consent counts a kind in
+  // any language), so both translations show and change one choice.
+  const [requiredSaving, setRequiredSaving] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [requiredChoice, setRequiredChoice] = useState<Record<string, boolean>>(
+    {},
+  );
+  async function changeRequired(row: Row, required: boolean) {
+    const key = row.kind;
+    setRequiredChoice((choices) => ({ ...choices, [key]: required }));
+    setRequiredSaving((saving) => ({ ...saving, [key]: true }));
+    try {
+      await api("/staff/policies/requirement", "PUT", {
+        kind: row.kind,
+        required,
+      });
+      r.reload();
+    } catch (error) {
+      setRequiredChoice(({ [key]: _, ...choices }) => choices);
+      notify((error as Error).message, true);
+    } finally {
+      setRequiredSaving(({ [key]: _, ...saving }) => saving);
+    }
+  }
+  useEffect(() => setRequiredChoice({}), [r.data]);
   return (
     <>
       {view !== "new" && (
@@ -1215,6 +1241,39 @@ function Policies({ view }: { view?: "versions" | "new" } = {}) {
                           }
                         />
                         <ToggleState ar={lang === "ar"} enabled={visible} />
+                      </label>
+                    );
+                  },
+                },
+                {
+                  key: "required",
+                  title:
+                    lang === "ar"
+                      ? "إلزامية عند إنشاء الحساب"
+                      : "Required at Sign-up",
+                  render: (row) => {
+                    if (!currentVersion(row)) return null;
+                    const required =
+                      requiredChoice[row.kind] ?? row.required !== false;
+                    return (
+                      <label className="check system-toggle">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={required}
+                          disabled={
+                            !canChangeFooter || !!requiredSaving[row.kind]
+                          }
+                          aria-label={
+                            lang === "ar"
+                              ? `إلزام أولياء الأمور بالموافقة على ${row.title} عند إنشاء الحساب`
+                              : `Require Guardians to Accept ${row.title} at Sign-up`
+                          }
+                          onChange={(event) =>
+                            changeRequired(row, event.target.checked)
+                          }
+                        />
+                        <ToggleState ar={lang === "ar"} enabled={required} />
                       </label>
                     );
                   },

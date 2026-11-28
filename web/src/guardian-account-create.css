@@ -1,0 +1,89 @@
+/* Guardian account creation: duplicate check and the created-account step. */
+.portal-guardian-duplicate {
+  display: grid;
+  gap: var(--space-2);
+}
+.portal-guardian-duplicate > .callout {
+  margin: 0;
+}
+.portal-guardian-matches {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-guardian-matches > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: var(--radius-card);
+}
+.portal-guardian-matches > li > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.portal-guardian-match-details {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.portal-guardian-match-details .portal-guardian-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.portal-guardian-duplicate .check {
+  margin: 0;
+}
+
+.portal-guardian-created {
+  display: grid;
+  gap: var(--space-3);
+}
+.portal-guardian-created-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 600;
+}
+.portal-guardian-created-heading > svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.portal-guardian-created-credentials > h3 {
+  margin: 0;
+}
+.portal-guardian-credential-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+.portal-guardian-credential-list dt {
+  color: var(--muted);
+}
+.portal-guardian-credential-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.portal-guardian-credential-list bdi {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  user-select: all;
+}
+.portal-guardian-created-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .portal-guardian-create-actions > .portal-guardian-created-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-guardian-matches > li {
+    flex-wrap: wrap;
+  }
+}

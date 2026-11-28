@@ -95,7 +95,9 @@ func TestGuardianPortalAccountActionsCannotBorrowOtherContexts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, scope := range []string{"", "administration/guardians"} {
-		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardian-accounts", scope, "global-create-"+core.JSON(i), portalGuardianInput), 200)
+		// Each account is a different guardian: one account per ID number.
+		input := `{"name":"Portal parent","phone":"0101111112` + core.JSON(i) + `","identity":"synthetic-parent-id-` + core.JSON(i) + `","address":"Synthetic address"}`
+		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardian-accounts", scope, "global-create-"+core.JSON(i), input), 200)
 		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/temporary-password", scope, "global-recover-"+core.JSON(i), `{"reason":"Verified identity"}`), 200)
 	}
 }

@@ -19,7 +19,6 @@ import {
   UserCheck,
   UsersRound,
 } from "lucide-react";
-import { BookingRequestDialog } from "./booking-request-dialog";
 import type { BookingRequest, FollowupBookingRequest } from "./reception-model";
 import { api, ApiError, field, list, parse, type Row } from "./api";
 import { useApp, useResource, day, date, timestamp, money } from "./ui";
@@ -91,6 +90,7 @@ import {
   receptionLabel,
   receptionPatientReference,
   receptionAppointmentDay,
+  requestBookingDay,
   type ReceptionRow,
 } from "./reception-model";
 function newRegistrationVisitSections(): ReceptionDraft["sections"] {
@@ -114,16 +114,7 @@ type RegistrationDialogProps = {
   onSaved: (context: Row) => void;
 };
 export function RegistrationDialog(props: RegistrationDialogProps) {
-  return !props.patientOnly && props.bookingRequest ? (
-    <BookingRequestDialog
-      clinic={props.clinic}
-      request={props.bookingRequest}
-      onClose={props.onClose}
-      onSaved={props.onSaved}
-    />
-  ) : (
-    <RegularRegistrationDialog {...props} />
-  );
+  return <RegularRegistrationDialog {...props} />;
 }
 
 function RegularRegistrationDialog({
@@ -131,6 +122,7 @@ function RegularRegistrationDialog({
   patient,
   appointment,
   visit,
+  bookingRequest,
   followupRequest,
   initialMode,
   editBookingOnOpen = false,
@@ -143,6 +135,7 @@ function RegularRegistrationDialog({
   patient?: Row;
   appointment?: Row;
   visit?: ReceptionRow;
+  bookingRequest?: BookingRequest;
   followupRequest?: FollowupBookingRequest;
   initialMode: "arrival" | "booking";
   editBookingOnOpen?: boolean;
@@ -151,6 +144,13 @@ function RegularRegistrationDialog({
   onClose: () => void;
   onSaved: (context: Row) => void;
 }) {
+  // A guardian's portal request is booked in the same form as a doctor's
+  // follow-up; saving approves the request and books its visit.
+  const guardianRequest = patientOnly ? undefined : bookingRequest;
+  const requestLinked = !!(followupRequest || guardianRequest);
+  const bookStage: ReceptionCommandStage = guardianRequest
+    ? "booking_request.approve"
+    : "appointment.book";
   const {
       actor,
       lang,
@@ -173,15 +173,17 @@ function RegularRegistrationDialog({
       ? "registration:patient-only:create"
       : followupRequest
         ? `registration:followup:${followupRequest.id}:${followupRequest.recordVersion}`
-        : visit
-          ? `registration:visit:${visit.visitId}`
-          : appointment
-            ? `registration:appointment:${appointment.id}`
-            : patient
-              ? `registration:patient:${patient.id}`
-              : newPatient
-                ? "registration:create"
-                : "registration:new",
+        : guardianRequest
+          ? `registration:guardian-request:${guardianRequest.id}:${guardianRequest.version}`
+          : visit
+            ? `registration:visit:${visit.visitId}`
+            : appointment
+              ? `registration:appointment:${appointment.id}`
+              : patient
+                ? `registration:patient:${patient.id}`
+                : newPatient
+                  ? "registration:create"
+                  : "registration:new",
   ).current;
   const owner = useRef(actor?.id).current;
   const [draft] = useState<ReceptionDraft>(() => {
@@ -209,6 +211,13 @@ function RegularRegistrationDialog({
     const stored = (freshLookup ? undefined : previous) || {
       key,
       context: {
+        ...(guardianRequest
+          ? {
+              patientId: guardianRequest.patientId,
+              patientNumber: guardianRequest.patientNumber,
+              patientName: guardianRequest.patientName,
+            }
+          : {}),
         ...(patient
           ? {
               patientId: patient.id,
@@ -245,9 +254,20 @@ function RegularRegistrationDialog({
               source: "doctor-followup",
             },
           }
-        : appointment || visit || patientOnly
-          ? {}
-          : newRegistrationVisitSections(),
+        : guardianRequest
+          ? {
+              booking: {
+                ...newRegistrationVisitSections().booking,
+                day: requestBookingDay(guardianRequest.startAt),
+                visitType: guardianRequest.visitType,
+                priority: guardianRequest.priority || "normal",
+                notes: guardianRequest.notes || "",
+                source: "guardian",
+              },
+            }
+          : appointment || visit || patientOnly
+            ? {}
+            : newRegistrationVisitSections(),
       attempts: {},
     };
     receptionDrafts.current[key] = stored;
@@ -255,11 +275,7 @@ function RegularRegistrationDialog({
   });
   const [resetRevision, setResetRevision] = useState(0);
   const [mode, setMode] = useState<"arrival" | "booking">(() => {
-      const stages = [
-        "visit.arrive",
-        "appointment.book",
-        "appointment.update",
-      ] as const;
+      const stages = ["visit.arrive", bookStage, "appointment.update"] as const;
       const saved = stages.filter((stage) => draft.attempts[stage]);
       const resume =
         stages.find((stage) => {
@@ -427,7 +443,7 @@ function RegularRegistrationDialog({
     }
   }, []);
   const patientRecord = useResource<Row>(
-    (followupRequest ||
+    (requestLinked ||
       !selected ||
       receptionPatientReference(selected) === "—") &&
       draft.context.patientId &&
@@ -452,7 +468,7 @@ function RegularRegistrationDialog({
       mode === "booking"
         ? editingBooking
           ? "appointment.update"
-          : "appointment.book"
+          : bookStage
         : "visit.arrive"
     ];
   const attemptedSource =
@@ -471,13 +487,14 @@ function RegularRegistrationDialog({
   const sourceChoices = sourceSettings.options(
     attemptedSource || pinned?.source,
   );
-  const registrationSource = sourceChoices.some(
-    (source) => source.id === sourceCandidate,
-  )
-    ? sourceCandidate
-    : followupRequest && sourceCandidate === "doctor-followup"
-      ? sourceSettings.value.defaultBooking
-      : "";
+  // An approved guardian request is always recorded as a guardian booking.
+  const registrationSource = guardianRequest
+    ? "guardian"
+    : sourceChoices.some((source) => source.id === sourceCandidate)
+      ? sourceCandidate
+      : followupRequest && sourceCandidate === "doctor-followup"
+        ? sourceSettings.value.defaultBooking
+        : "";
   const registrationMetadataNeedsSave = (result: Row) => {
     const recorded = result.registration;
     if (recorded)
@@ -584,7 +601,7 @@ function RegularRegistrationDialog({
     !patientOnly &&
     !visit &&
     (draft.completedStages.includes("visit.arrive") ||
-      draft.completedStages.includes("appointment.book") ||
+      draft.completedStages.includes(bookStage) ||
       draft.completedStages.includes("appointment.update"));
   const registrationResult = draft.attempts["visit.arrive"]?.result;
   const resultFiles = useRef<File[]>([]);
@@ -707,7 +724,7 @@ function RegularRegistrationDialog({
           : visit
             ? "patient.update"
             : mode === "booking"
-              ? "appointment.book"
+              ? bookStage
               : "visit.arrive",
       )
     )
@@ -800,7 +817,9 @@ function RegularRegistrationDialog({
         ? !!actor?.permissions.some(
             (p) => p === "*" || p === "appointments.manage",
           )
-        : c.bookingCreate
+        : guardianRequest
+          ? c.review && c.bookingCreate
+          : c.bookingCreate
       : visit
         ? c.queueManage
         : c.visitCreate;
@@ -935,7 +954,7 @@ function RegularRegistrationDialog({
     [
       "patient.create",
       "patient.update",
-      "appointment.book",
+      bookStage,
       "visit.arrive",
     ] as ReceptionCommandStage[]
   ).find(
@@ -1046,7 +1065,7 @@ function RegularRegistrationDialog({
             "/staff/patients/" + encodeURIComponent(draft.context.patientId),
           ),
         ];
-      } else if (stage === "appointment.book")
+      } else if (stage === bookStage)
         rows = await read<Row[]>(
           "/staff/appointments?patientId=" +
             encodeURIComponent(draft.context.patientId),
@@ -1124,7 +1143,7 @@ function RegularRegistrationDialog({
       delete draft.versions["reviewRequired:" + recoveryStage];
       finish(recoveryStage, row);
       if (
-        ["visit.arrive", "appointment.book", "appointment.update"].includes(
+        ["visit.arrive", bookStage, "appointment.update"].includes(
           recoveryStage,
         )
       )
@@ -1233,14 +1252,21 @@ function RegularRegistrationDialog({
     const canContinue = (expected: typeof attempt) =>
       ownsStage(stage) && draft.attempts[stage] === expected;
     try {
-      const result = await runReceptionAttempt<Row>(attempt);
+      const response = await runReceptionAttempt<Row>(attempt);
       if (!canContinue(attempt)) return;
+      // Approving a guardian request answers with the request and the
+      // appointment it booked; the dialog continues with the appointment.
+      const result =
+        stage === "booking_request.approve"
+          ? bookingRequestAppointment(response, ar)
+          : response;
       if (
         [
           "patient.create",
           "patient.update",
           "visit.arrive",
           "appointment.book",
+          "booking_request.approve",
           "appointment.update",
         ].includes(stage)
       )
@@ -1260,9 +1286,12 @@ function RegularRegistrationDialog({
       }
       if (
         exact &&
-        ["visit.arrive", "appointment.book", "appointment.update"].includes(
-          stage,
-        )
+        [
+          "visit.arrive",
+          "appointment.book",
+          "booking_request.approve",
+          "appointment.update",
+        ].includes(stage)
       ) {
         const needsContinuation =
           mode === "arrival" &&
@@ -1282,7 +1311,11 @@ function RegularRegistrationDialog({
           ["patient_booking_pending", "patient_booking_same_day"].includes(
             e.code,
           ) &&
-          ["visit.arrive", "appointment.book"].includes(stage)
+          [
+            "visit.arrive",
+            "appointment.book",
+            "booking_request.approve",
+          ].includes(stage)
         ) {
           // A new sequence re-announces the conflict toast on every rejection.
           setBookingConflict((current) => ({
@@ -1420,11 +1453,15 @@ function RegularRegistrationDialog({
             await requireHolidayAvailability(
               editingBooking
                 ? "reschedule"
-                : followupRequest
-                  ? "followupBooking"
-                  : "receptionBooking",
+                : guardianRequest
+                  ? "bookingApproval"
+                  : followupRequest
+                    ? "followupBooking"
+                    : "receptionBooking",
               bookingDay,
               lang,
+              "staff",
+              guardianRequest ? { visitType, priority } : undefined,
             );
         } else {
           await requireHolidayAvailability(
@@ -1446,7 +1483,7 @@ function RegularRegistrationDialog({
             mode === "booking"
               ? editingBooking
                 ? "appointment.update"
-                : "appointment.book"
+                : bookStage
               : "visit.arrive",
           )
         )
@@ -1499,7 +1536,7 @@ function RegularRegistrationDialog({
         mode === "booking"
           ? editingBooking
             ? "appointment.update"
-            : "appointment.book"
+            : bookStage
           : "visit.arrive";
       const body: Row = {
         ...(!editingBooking ? { patientId: draft.context.patientId } : {}),
@@ -1566,17 +1603,25 @@ function RegularRegistrationDialog({
       }
       const saved = registered
         ? draft.attempts[stage]?.result
-        : await execute(
-            stage,
-            mode === "booking"
-              ? editingBooking
-                ? "/staff/appointments/" + encodeURIComponent(appointment!.id)
-                : "/staff/appointments"
-              : "/staff/visits",
-            body,
-            false,
-            editingBooking ? "PUT" : "POST",
-          );
+        : guardianRequest
+          ? await execute(
+              stage,
+              "/staff/booking-requests/" +
+                encodeURIComponent(guardianRequest.id) +
+                "/approve",
+              guardianApprovalBody(guardianRequest, body),
+            )
+          : await execute(
+              stage,
+              mode === "booking"
+                ? editingBooking
+                  ? "/staff/appointments/" + encodeURIComponent(appointment!.id)
+                  : "/staff/appointments"
+                : "/staff/visits",
+              body,
+              false,
+              editingBooking ? "PUT" : "POST",
+            );
       if (!saved || !ownsStage(stage)) return;
       if (mode === "arrival") {
         if (registrationMetadataNeedsSave(saved)) {
@@ -1878,7 +1923,7 @@ function RegularRegistrationDialog({
     return null;
   const hasSaveFooter = !visit && allowed && !editing;
   const showPatientLookup =
-    !followupRequest &&
+    !requestLinked &&
     !patientOnly &&
     !visit &&
     !pinned &&
@@ -1915,7 +1960,7 @@ function RegularRegistrationDialog({
             </div>
           </div>
         )}
-        {!followupRequest &&
+        {!requestLinked &&
           c.registryCreate &&
           !showPatientLookup &&
           (editing ? (
@@ -2161,7 +2206,7 @@ function RegularRegistrationDialog({
                       : "Save"}
           </ActionButton>
         )}
-        {!followupRequest && !registered && !pinned && (
+        {!requestLinked && !registered && !pinned && (
           <button
             type="button"
             className="registration-clear"
@@ -2462,7 +2507,7 @@ function RegularRegistrationDialog({
                 </div>
               )}
               <div className="row-actions registration-mode-choice">
-                {c.visitCreate && !followupRequest && (
+                {c.visitCreate && !requestLinked && (
                   <button
                     type="button"
                     disabled={!!uncertain || busy || !!pinned || registered}
@@ -2542,9 +2587,11 @@ function RegularRegistrationDialog({
                     <>
                       <HolidayDateField
                         action={
-                          followupRequest
-                            ? "followupBooking"
-                            : "receptionBooking"
+                          guardianRequest
+                            ? "bookingApproval"
+                            : followupRequest
+                              ? "followupBooking"
+                              : "receptionBooking"
                         }
                         label={t("date")}
                         required
@@ -2574,7 +2621,12 @@ function RegularRegistrationDialog({
                           : "Registration / Booking Source"
                       }
                       value={registrationSource}
-                      current={attemptedSource || pinned?.source}
+                      current={
+                        guardianRequest
+                          ? "guardian"
+                          : attemptedSource || pinned?.source
+                      }
+                      disabled={!!guardianRequest}
                       onChange={(source) => edited({ source })}
                     />
                   </label>
@@ -2678,7 +2730,11 @@ function RegularRegistrationDialog({
                         ? "الشكوى كما أفاد بها ولي الأمر"
                         : "Complaint as reported by the guardian"
                     }
-                    value={intakeFields.chiefComplaint || ""}
+                    value={
+                      intakeFields.chiefComplaint ??
+                      guardianRequest?.chiefComplaint ??
+                      ""
+                    }
                     onChange={(e) =>
                       intakeEdited({ chiefComplaint: e.target.value })
                     }
@@ -2744,6 +2800,12 @@ function RegularRegistrationDialog({
                   </>
                 )}
               </fieldset>
+            ) : guardianRequest?.chiefComplaint ? (
+              // The guardian's own words stay readable to the colleague
+              // completing the request; editing them needs intake rights.
+              <p className="registration-guardian-complaint">
+                {guardianRequest.chiefComplaint}
+              </p>
             ) : (
               <p className="muted">
                 {mode === "booking"
@@ -2861,5 +2923,36 @@ function RegularRegistrationDialog({
           </div>
         )}
     </Modal>
+  );
+}
+
+// Approval books the guardian's request with what reception reviewed in the
+// form; untouched intake keeps the guardian's complaint without a staff write.
+function guardianApprovalBody(request: BookingRequest, booking: Row): Row {
+  return {
+    version: request.version,
+    reason: "",
+    day: booking.day,
+    visitType: booking.visitType,
+    priority: booking.priority,
+    notes: booking.notes,
+    paymentMode: booking.paymentMode,
+    ...(booking.transferType ? { transferType: booking.transferType } : {}),
+    ...(booking.doctorNote !== undefined
+      ? { doctorNote: booking.doctorNote }
+      : {}),
+    ...(booking.chiefComplaint !== undefined
+      ? { chiefComplaint: booking.chiefComplaint }
+      : {}),
+  };
+}
+
+function bookingRequestAppointment(response: Row, ar: boolean): Row {
+  if (response?.outcome === "approved" && response.appointment?.id)
+    return response.appointment;
+  throw new Error(
+    ar
+      ? "لم يُحجز الطلب؛ راجع حالته الحالية"
+      : "The request was not booked; review its current status",
   );
 }

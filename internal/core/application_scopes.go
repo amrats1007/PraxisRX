@@ -207,7 +207,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		if actor.ID != "installation" {
 			add("clinic")
 		}
-	case "policy.version", "policy.footer":
+	case "policy.version", "policy.footer", "policy.requirement":
 		add("policies")
 	case "user.create":
 		account(text("portal"), text("workspaceRole"))
@@ -243,7 +243,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "binding.verify", "binding.revoke":
 		add("guardians")
-	case "appointment.book", "appointment.update":
+	case "appointment.book", "appointment.update", "booking_request.approve":
 		add("appointments")
 		// A nil/absent complaint preserves existing private intake; an explicit
 		// empty value clears it and therefore still targets the intake app.
@@ -257,7 +257,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		}
 	case "appointment.restore":
 		add("appointments")
-	case "appointment.swap", "appointment.reorder", "appointment.no_show", "booking_request.approve", "booking_request.reject", "booking_request.cancel":
+	case "appointment.swap", "appointment.reorder", "appointment.no_show", "booking_request.cancel":
 		add("appointments")
 	case "booking_request.create":
 		add("appointments")
@@ -401,7 +401,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		// Preserve a safe owner for newly added actions in established domains.
 		// Authentication and infrastructure actions intentionally have no owner.
 		for prefix, applications := range map[string][]string{
-			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "payment.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "attachment.": {"attachments"}, "print_": {"print-templates"},
+			"patient.": {"patients"}, "binding.": {"guardians"}, "appointment.": {"appointments"}, "booking_request.": {"appointments"}, "visit.": {"visits"}, "record.": {"clinical"}, "profile.": {"clinical"}, "test.": {"clinical", "results"}, "external.": {"results", "clinical"}, "payment.": {"payments"}, "register.": {"payments"}, "charge.": {"charges"}, "refund.": {"refunds"}, "attachment.": {"attachments"}, "print_": {"print-templates"}, "conversation.": {"messages"},
 			"backup.": {"backups-local", "backups-cloud", "recovery-package"}, "user.": {"team", "administrators", "guardians"}, "policy.": {"policies"}, "branding.": {"clinic"},
 		} {
 			if strings.HasPrefix(action, prefix) {
