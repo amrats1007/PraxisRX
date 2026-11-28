@@ -436,6 +436,13 @@ export function useResource<T = any>(
     paginationMode: mode,
     hasPrevious: mode === "page" && pages > 1,
     page: pages,
+    resetPage: () =>
+      setPageRequest({
+        path,
+        access: accessRevision,
+        scope: applicationScope,
+        count: 1,
+      }),
     previousPage: () =>
       setPageRequest({
         path,
@@ -1520,13 +1527,13 @@ export function time(value: any, lang: Lang) {
         timeZone: "Africa/Cairo",
       }).format(d);
 }
-export const day = () =>
+export const day = (now = new Date()) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(now);
 export const timestamp = (dateTime: string) => {
   const intended = new Date(dateTime + ":00Z");
   const parts = new Intl.DateTimeFormat("en-US", {

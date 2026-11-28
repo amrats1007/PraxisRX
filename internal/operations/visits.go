@@ -290,7 +290,7 @@ func (s *Service) visitList(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := pageRows(w, r, s.e.DB, visitHistoryProjection+" WHERE "+where+" ORDER BY v.created_at DESC,v.id DESC", args...)
 	if err == nil {
-		err = addVisitRoomSessions(r.Context(), s.e.DB, out)
+		err = core.AddVisitRoomSessions(r.Context(), s.e.DB, out)
 	}
 	if err == nil {
 		err = addPatientNationalIDs(r.Context(), s.e.DB, core.ActorFrom(r.Context()), out)

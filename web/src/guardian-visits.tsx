@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Clock3,
   DoorOpen,
+  ExternalLink,
   FileText,
   FlaskConical,
   Hash,
@@ -27,7 +28,12 @@ import { GuardianTestResult } from "./guardian-test-result";
 import { fileDate, fileTime } from "./patient-file-date";
 import { PatientName } from "./patient-name";
 import { PatientRecordBody } from "./patient-record-card";
+import {
+  PatientVisitDetails,
+  useVisitRoomClock,
+} from "./patient-visit-details";
 import { visitTypeName } from "./patient-visit-type-name";
+import { ReceptionPagination } from "./reception-pagination";
 import { Badge, Card, State, money, useApp, useResource } from "./ui";
 import { visitDateValue } from "./visit-date";
 import "./guardian-visits.css";
@@ -218,18 +224,19 @@ function GuardianVisitList({
   clinic: Row;
   onOpen: (visit: Row) => void;
 }) {
-  const { lang } = useApp(),
+  const { lang, online } = useApp(),
     ar = lang === "ar";
   const visits = useResource<Row[]>(
-    "/guardian/visits?limit=25" +
-      (patientId ? "&patientId=" + encodeURIComponent(patientId) : ""),
+    patientId
+      ? "/guardian/visits?limit=10&patientId=" + encodeURIComponent(patientId)
+      : null,
+    "page",
   );
+  const items = visits.data || [];
+  const now = useVisitRoomClock(items);
   return (
-    <State
-      resource={visits}
-      moreLabel={ar ? "تحميل زيارات أقدم" : "Load Older Visits"}
-    >
-      {!(visits.data || []).length ? (
+    <State resource={{ ...visits, paginationMode: undefined, hasMore: false }}>
+      {visits.data && items.length === 0 && (
         <div className="guardian-selection-empty" data-empty-state="true">
           <span className="guardian-empty-icon">
             <ClipboardList size={30} aria-hidden="true" />
@@ -241,45 +248,57 @@ function GuardianVisitList({
               : "Clinic visits and their details appear here once attendance is registered."}
           </p>
         </div>
-      ) : (
-        <ol className="guardian-visit-list">
-          {(visits.data || []).map((visit) => {
-            const status = guardianVisitStatus(visit, lang);
-            const date = fileDate(visitDateValue(visit), lang);
-            return (
-              <li key={visit.id}>
-                <article
-                  className="guardian-visit-card"
-                  data-status={status.key}
-                >
-                  <header>
-                    <span className="guardian-visit-date">
-                      <CalendarDays size={18} aria-hidden="true" />
-                      <bdi dir="ltr">{date}</bdi>
-                    </span>
-                    <h3>{visitTypeName(visit, clinic, ar)}</h3>
-                  </header>
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => onOpen(visit)}
-                    aria-label={`${ar ? "تفاصيل زيارة" : "Visit Details"} ${date}`}
-                  >
-                    {ar ? "تفاصيل الزيارة" : "Visit Details"}
-                    {ar ? (
-                      <ArrowLeft size={16} aria-hidden="true" />
-                    ) : (
-                      <ArrowRight size={16} aria-hidden="true" />
-                    )}
-                  </button>
-                </article>
-              </li>
-            );
-          })}
-        </ol>
+      )}
+      {(items.length > 0 || visits.hasPrevious) && (
+        <Card className="guardian-visit-history">
+          <div className="guardian-visit-list">
+            {items.map((visit, index) => {
+              const date = fileDate(visitDateValue(visit), lang);
+              return (
+                <Fragment key={visit.id}>
+                  {index > 0 && <hr className="guardian-visit-separator" />}
+                  <article className="guardian-visit-card">
+                    <PatientVisitDetails
+                      visit={visit}
+                      clinic={clinic}
+                      now={now}
+                      guardian
+                      showMeasurements={false}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onOpen(visit)}
+                      aria-label={`${ar ? "تفاصيل زيارة" : "Visit Details"} ${date}`}
+                    >
+                      <ExternalLink size={16} aria-hidden="true" />
+                      {ar ? "تفاصيل الزيارة" : "Visit Details"}
+                    </button>
+                  </article>
+                </Fragment>
+              );
+            })}
+          </div>
+          <ReceptionPagination
+            page={visits.page}
+            hasMore={visits.hasMore}
+            loading={visits.fetching || !online}
+            onPrevious={visits.previousPage}
+            onNext={visits.loadMore}
+          />
+        </Card>
       )}
     </State>
   );
+}
+
+function visitPriority(visit: Row, ar: boolean) {
+  return visit.priority === "urgent"
+    ? ar
+      ? "عاجلة"
+      : "Urgent"
+    : ar
+      ? "عادية"
+      : "Normal";
 }
 
 function GuardianVisitDetails({
@@ -510,13 +529,7 @@ function VisitSummary({ visit, clinic }: { visit: Row; clinic: Row }) {
       </header>
       <dl>
         <VisitFact icon={ClipboardList} label={ar ? "الأولوية" : "Priority"}>
-          {visit.priority === "urgent"
-            ? ar
-              ? "عاجلة"
-              : "Urgent"
-            : ar
-              ? "عادية"
-              : "Normal"}
+          {visitPriority(visit, ar)}
         </VisitFact>
         {visit.bookingOrder != null && visit.bookingOrder !== "" && (
           <VisitFact

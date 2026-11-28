@@ -217,9 +217,13 @@ async function portalFixture(
           : []),
       ];
     } else if (path === "/staff/guardians") {
-      const later = Number(url.searchParams.get("offset") || 0) > 0;
-      data = [later ? laterGuardian : firstGuardian];
-      more = !later;
+      const offset = Number(url.searchParams.get("offset") || 0);
+      const status = url.searchParams.get("status");
+      const matching = [firstGuardian, laterGuardian].filter(
+        (guardian) => !status || guardian.active === (status === "active"),
+      );
+      data = matching.slice(offset, offset + 1);
+      more = matching.length > offset + 1;
       pageLimit = 1;
     } else if (path === "/staff/patients") data = [patient];
     else if (path === "/staff/visits" || path.endsWith("/attended-visits"))
@@ -464,6 +468,36 @@ for (const lang of ["ar", "en"] as const) {
       });
     await page.setViewportSize({ width: 320, height: 800 });
     await expect(portal).toBeVisible();
+    const search = (await portal
+      .getByRole("searchbox", {
+        name: ar ? "البحث عن ولي أمر" : "Search Guardians",
+      })
+      .boundingBox())!;
+    const filter = (await portal
+      .getByRole("combobox", {
+        name: ar ? "حالة الحساب" : "Account Status",
+      })
+      .boundingBox())!;
+    const create = (await portal
+      .getByRole("button", {
+        name: ar ? "إنشاء حساب" : "Create Account",
+        exact: true,
+      })
+      .boundingBox())!;
+    expect(Math.abs(search.y - filter.y)).toBeLessThanOrEqual(2);
+    expect(create.y).toBeGreaterThanOrEqual(
+      Math.max(search.y + search.height, filter.y + filter.height),
+    );
+    expect(
+      Math.abs(create.x - Math.min(search.x, filter.x)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        create.x +
+          create.width -
+          Math.max(search.x + search.width, filter.x + filter.width),
+      ),
+    ).toBeLessThanOrEqual(1);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(320);
@@ -496,6 +530,7 @@ test("guardian lookup searches the server and pages through the guardian directo
   page,
 }) => {
   const fixture = await portalFixture(page);
+  fixture.laterGuardian.active = false;
   const portal = page.locator(".reception-guardian-portal");
   await portal
     .getByRole("searchbox", { name: "Search Guardians" })
@@ -528,6 +563,16 @@ test("guardian lookup searches the server and pages through the guardian directo
   await expect(portal.locator(".portal-account-summary")).toContainText(
     fixture.laterGuardian.name,
   );
+  const status = portal.getByRole("combobox", { name: "Account Status" });
+  const cards = portal.locator(".portal-guardian-result");
+  await status.selectOption("active");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText(fixture.firstGuardian.name);
+  await status.selectOption("inactive");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText(fixture.laterGuardian.name);
+  await status.selectOption("");
+  await expect(cards).toContainText(fixture.firstGuardian.name);
   const lookup = fixture.requests.filter((request) =>
     request.path.startsWith("/staff/guardians?"),
   );
@@ -538,6 +583,17 @@ test("guardian lookup searches the server and pages through the guardian directo
         "1",
     ),
   ).toBe(true);
+  for (const status of ["active", "inactive"])
+    expect(
+      lookup.some((request) => {
+        const params = new URL(request.path, "http://synthetic").searchParams;
+        return (
+          params.get("status") === status &&
+          params.get("search") === "Mariam Synthetic" &&
+          !Number(params.get("offset"))
+        );
+      }),
+    ).toBe(true);
   for (const request of lookup)
     expect(request.headers["x-praxisrx-application"]).toBe(scope);
 });
@@ -563,18 +619,20 @@ test("binding without general visit access requires in-person evidence and submi
   await expect(contact.locator("svg")).toHaveCount(2);
   await expect(contact.locator(".visually-hidden")).toHaveCount(2);
   await expect(result).not.toContainText(fixture.firstGuardian.address);
-  // ID, phone and the account state share one row; the state sits at the
-  // row's far end.
-  const status = card.locator(".portal-guardian-badges > .admin-status");
+  const status = card.getByText("Active", { exact: true });
   await expect(status).toHaveText("Active");
   const statusBox = (await status.boundingBox())!;
+  const nameBox = (await card.locator("strong").boundingBox())!;
   const cardBox = (await result.boundingBox())!;
   const rowCenter = (box: { y: number; height: number }) =>
     box.y + box.height / 2;
+  expect(
+    Math.abs(rowCenter(nameBox) - rowCenter(statusBox)),
+  ).toBeLessThanOrEqual(2);
   for (const badge of await contact.all())
-    expect(
-      Math.abs(rowCenter((await badge.boundingBox())!) - rowCenter(statusBox)),
-    ).toBeLessThanOrEqual(2);
+    expect((await badge.boundingBox())!.y).toBeGreaterThanOrEqual(
+      statusBox.y + statusBox.height,
+    );
   // English is left-to-right: the state badge ends at the card's far side.
   expect(statusBox.x).toBeGreaterThan(cardBox.x + cardBox.width / 2);
   // Hovering tints the whole card, not just the selection button inside it.
@@ -604,15 +662,22 @@ test("binding without general visit access requires in-person evidence and submi
   await expect(card).not.toContainText(fixture.firstGuardian.username);
   await expect(card.locator("button")).toHaveCount(0);
   await expect(card).toHaveAttribute("aria-pressed", "false");
-  // "Create Account" sits on the search field's row, aligned with the box.
   const searchBox = (await page
     .getByRole("searchbox", { name: "Search Guardians", exact: true })
     .boundingBox())!;
   const create = (await page
     .getByRole("button", { name: "Create Account", exact: true })
     .boundingBox())!;
+  const filter = (await page
+    .getByRole("combobox", { name: "Account Status" })
+    .boundingBox())!;
+  expect(Math.abs(searchBox.y - filter.y)).toBeLessThanOrEqual(1);
+  expect(create.y).toBeGreaterThanOrEqual(
+    Math.max(searchBox.y + searchBox.height, filter.y + filter.height),
+  );
+  expect(Math.abs(create.x - searchBox.x)).toBeLessThanOrEqual(1);
   expect(
-    Math.abs(searchBox.y + searchBox.height - (create.y + create.height)),
+    Math.abs(create.x + create.width - filter.x - filter.width),
   ).toBeLessThanOrEqual(1);
   await card.click();
   await expect(card).toHaveAttribute("aria-pressed", "true");
@@ -1211,7 +1276,6 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
     }))!;
     expect(Math.abs(middle(box) - middle(summaryBox))).toBeLessThanOrEqual(2);
   }
-  // The account action lives on the guardian's list card, not here.
   await expect(
     summary.getByRole("button", {
       name: /Activate Account|Deactivate Account/,
@@ -1244,35 +1308,32 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
   await expect(
     linked.locator(".portal-linked-patient-side > .admin-status"),
   ).toHaveText("Relationship: Mother");
-  // Deactivation (on the list card) asks first, then calls the
-  // guardian-only endpoint.
   const result = portal.locator(".portal-guardian-result").filter({
     hasText: fixture.firstGuardian.name,
   });
-  const action = result.getByRole("button", {
+  await expect(result.getByRole("button")).toHaveCount(1);
+  const accountStatus = section(page, "activation");
+  await expect(accountStatus.getByRole("heading")).toHaveText("Account Status");
+  const statusBox = (await accountStatus.boundingBox())!;
+  const recoveryBox = (await section(page, "recovery").boundingBox())!;
+  expect(statusBox.y + statusBox.height).toBeLessThan(recoveryBox.y);
+  const action = accountStatus.getByRole("button", {
     name: "Deactivate Account",
     exact: true,
   });
-  // A compact button sits above the account state on the card's far side.
-  const actionBox = (await action.boundingBox())!;
-  const stateBox = (await result
-    .locator(".portal-guardian-badges > .admin-status")
-    .boundingBox())!;
-  expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(stateBox.y);
-  // The button faces the guardian's name on the opposite side of the card.
-  const nameBox = (await result.locator("strong").boundingBox())!;
-  expect(
-    Math.abs(
-      actionBox.y + actionBox.height / 2 - (nameBox.y + nameBox.height / 2),
-    ),
-  ).toBeLessThanOrEqual(2);
-  expect(actionBox.height).toBeLessThanOrEqual(34);
-  // With the button present the ID, phone and state badges still share the
-  // row under the name, and the name never runs under the button.
+  const reason = accountStatus.getByRole("textbox", { name: "Reason" });
+  const notice = accountStatus.locator(".callout");
+  await expect(notice).toContainText("signs the guardian out");
+  await expect(accountStatus.locator(".admin-status")).toHaveCount(0);
+  await expect(reason).toBeVisible();
+  await expect(action).toBeDisabled();
+  await reason.fill("  ");
+  await expect(action).toBeDisabled();
+  await reason.fill("  Guardian requested suspension  ");
   const rowBadges = await result
     .locator(".portal-guardian-badges .admin-status")
     .all();
-  expect(rowBadges).toHaveLength(3);
+  expect(rowBadges).toHaveLength(2);
   const centers = await Promise.all(
     rowBadges.map(async (badge) => {
       const box = (await badge.boundingBox())!;
@@ -1280,12 +1341,6 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
     }),
   );
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
-  const nameTextEnd = await result.locator("strong").evaluate((node) => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    return range.getBoundingClientRect().right;
-  });
-  expect(nameTextEnd).toBeLessThanOrEqual(actionBox.x);
   await action.click();
   const dialog = page.getByRole("dialog", {
     name: "Deactivate Guardian Account",
@@ -1301,7 +1356,7 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
   expect(call).toMatchObject({
     method: "POST",
     path: `/staff/guardians/${fixture.firstGuardian.id}/active`,
-    body: { active: false },
+    body: { active: false, reason: "Guardian requested suspension" },
   });
   expect(call!.headers["x-praxisrx-application"]).toBe(
     "reception/guardian-portal",
@@ -1309,23 +1364,52 @@ test("selected guardian summary shows badges, linked patient cards and deactivat
   await expect(
     summary.locator(".admin-status", { hasText: "Inactive" }),
   ).toHaveCount(0);
-  const activate = result.getByRole("button", {
+  const activate = accountStatus.getByRole("button", {
     name: "Activate Account",
     exact: true,
   });
   await expect(activate).toBeVisible();
+  await expect(notice).toContainText("sign in again");
+  await expect(reason).toHaveValue("");
+  await expect(activate).toBeDisabled();
+  await reason.fill("Identity verified");
   // Reactivating is solid teal, apart from Create (teal on white) and
   // Deactivate (red).
   await expect(activate).toHaveCSS("background-color", "rgb(0, 116, 118)");
   await expect(activate).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(
-    result.locator(".portal-guardian-badges > .admin-status"),
-  ).toHaveText("Inactive"); // An inactive account cannot be linked: a yellow notice says so.
+  const inactive = result.getByText("Inactive", { exact: true });
+  await expect(inactive).toBeVisible();
+  const inactiveBox = (await inactive.boundingBox())!;
+  const nameBox = (await result.locator("strong").boundingBox())!;
+  expect(
+    Math.abs(
+      inactiveBox.y + inactiveBox.height / 2 - nameBox.y - nameBox.height / 2,
+    ),
+  ).toBeLessThanOrEqual(2);
+  expect(inactiveBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
   const unavailable = portal.locator(".portal-guardian-binding .callout", {
     hasText: "Linking is unavailable for this account or your permissions.",
   });
   await expect(unavailable).toHaveClass("callout warning");
   await expect(unavailable).toHaveCSS("background-color", "rgb(255, 247, 231)");
+  await activate.click();
+  const activateDialog = page.getByRole("dialog", {
+    name: "Activate Guardian Account",
+  });
+  await activateDialog
+    .getByRole("button", { name: "Activate Account" })
+    .click();
+  await expect(activateDialog).toHaveCount(0);
+  expect(
+    fixture.requests
+      .filter((request) => request.path.endsWith("/active"))
+      .map((request) => request.body),
+  ).toEqual([
+    { active: false, reason: "Guardian requested suspension" },
+    { active: true, reason: "Identity verified" },
+  ]);
+  await expect(action).toBeVisible();
+  await expect(reason).toHaveValue("");
 });
 
 test("a linked patient can be unlinked from the selected guardian with a recorded reason", async ({
@@ -1403,17 +1487,11 @@ test("Arabic portal keeps numeric names visible, tight sidebar spacing, a steady
   page,
 }) => {
   const fixture = await portalFixture(page, { lang: "ar", guardians: 5 });
-  // A name of digits only must not slide under the card's button.
   fixture.firstGuardian.name = "666";
   await page.reload();
   const result = page
     .locator(".portal-guardian-result")
     .filter({ hasText: "666" });
-  const action = result.getByRole("button", {
-    name: "إيقاف الحساب",
-    exact: true,
-  });
-  const actionBox = (await action.boundingBox())!;
   const nameText = await result.locator("strong").evaluate((node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -1421,8 +1499,15 @@ test("Arabic portal keeps numeric names visible, tight sidebar spacing, a steady
     return { left: rect.left, width: rect.width };
   });
   expect(nameText.width).toBeGreaterThan(0);
-  // Right-to-left: the button is on the left, the name ends before it.
-  expect(nameText.left).toBeGreaterThanOrEqual(actionBox.x + actionBox.width);
+  const badgeBox = (await result
+    .getByText("نشط", { exact: true })
+    .boundingBox())!;
+  const nameBox = (await result.locator("strong").boundingBox())!;
+  expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(nameText.left);
+  expect(
+    Math.abs(badgeBox.y + badgeBox.height / 2 - nameBox.y - nameBox.height / 2),
+  ).toBeLessThanOrEqual(2);
+  await expect(result.getByRole("button")).toHaveCount(1);
   // The directory card keeps its fields and cards close to its border.
   const directory = page.locator(".portal-guardian-directory");
   await expect(directory).toHaveCSS("padding-top", "16px");
@@ -1439,8 +1524,6 @@ test("Arabic portal keeps numeric names visible, tight sidebar spacing, a steady
   await expect(
     page.getByRole("button", { name: "إنشاء حساب", exact: true }),
   ).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(action).toHaveCSS("background-color", "rgb(252, 235, 236)");
-  await expect(action).toHaveCSS("color", "rgb(179, 68, 68)");
   const directoryBox = (await directory.boundingBox())!;
   const resultBox = (await result.boundingBox())!;
   expect(resultBox.x - directoryBox.x).toBeLessThanOrEqual(18);
@@ -1458,6 +1541,18 @@ test("Arabic portal keeps numeric names visible, tight sidebar spacing, a steady
       : route.fallback(),
   );
   await result.locator(".portal-guardian-select").click();
+  const activation = section(page, "activation");
+  await expect(activation.getByRole("heading")).toHaveText("حالة الحساب");
+  const action = activation.getByRole("button", {
+    name: "إيقاف الحساب",
+    exact: true,
+  });
+  await expect(activation.locator(".callout")).toContainText("تسجيل خروج");
+  await activation
+    .getByRole("textbox", { name: "السبب" })
+    .fill("طلب ولي الأمر");
+  await expect(action).toHaveCSS("background-color", "rgb(252, 235, 236)");
+  await expect(action).toHaveCSS("color", "rgb(179, 68, 68)");
   // With no active links, the message sits in the middle of "Patients",
   // which is open from the start.
   const summary = page.locator(".portal-account-summary");

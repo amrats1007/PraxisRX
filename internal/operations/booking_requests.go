@@ -286,8 +286,8 @@ func (s *Service) bookingRequestDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 // A guardian asks for a clinic day, not a time: the clinic team books the
-// time when it completes the request. The day must be today or later, a
-// working day the clinic is still open on, and not closed by a holiday.
+// time when it completes the request. Requests for today must arrive before
+// opening. The requested day must be a working day that allows guardian requests.
 // The returned instant is the end of that clinic day, when the request lapses.
 func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in bookingRequestInput) (time.Time, error) {
 	if !req(in.PatientID) || len(in.PatientID) > 200 || len(in.Day) > 10 || len(in.VisitType) > 100 || len(in.Notes) > 10000 || len(in.ChiefComplaint) > 10000 {
@@ -298,8 +298,9 @@ func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in boo
 	if err != nil || day.Format("2006-01-02") != in.Day {
 		return time.Time{}, core.E("invalid_input", 400)
 	}
-	now := s.e.Now()
-	if in.Day < now.In(location).Format("2006-01-02") {
+	now := s.operationTime(tx)
+	today := now.In(location).Format("2006-01-02")
+	if in.Day < today {
 		return time.Time{}, core.E("past_appointment", 400)
 	}
 	config, err := schedule(ctx, tx)
@@ -311,8 +312,11 @@ func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in boo
 		return time.Time{}, err
 	}
 	open, close, allowed := window(config, day)
-	if !allowed || !close.After(now) || open.Add(time.Duration(duration)*time.Minute).After(close) {
+	if !allowed || open.Add(time.Duration(duration)*time.Minute).After(close) {
 		return time.Time{}, core.E("clinic_closed", 409)
+	}
+	if in.Day == today && !now.Before(open) {
+		return time.Time{}, core.E("guardian_booking_cutoff", 409)
 	}
 	result, err := s.holidayCivilDayResult(ctx, tx, config, in.Day)
 	if err != nil {
@@ -441,7 +445,8 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					}
 					start = in.StartAt
 				}
-				visitType, priority, notes := request.VisitType, request.Priority, request.Notes
+				visitType, priority := request.VisitType, request.Priority
+				notes := ""
 				if in.VisitType != "" {
 					visitType = in.VisitType
 				}

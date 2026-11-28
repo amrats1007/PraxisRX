@@ -10,7 +10,7 @@ import (
 func setPortalLimits(t *testing.T, h *harness, limits string) {
 	t.Helper()
 	setDailyLimits(t, h, "")
-	if _, err := h.db.Exec("UPDATE settings SET value=json_set(value,'$.portalLimits',json(?)) WHERE key='schedule'", limits); err != nil {
+	if _, err := h.db.Exec("UPDATE settings SET value=json_set(value,'$.opens','09:00','$.portalLimits',json(?)) WHERE key='schedule'", limits); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.Exec("INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('bq','g','q','parent','s','2026-10-06T08:00:00Z','verified identity')"); err != nil {
@@ -38,7 +38,7 @@ func TestPortalLimitsCombineDailyTypeAndFutureAcrossPriorities(t *testing.T) {
 		{"null caps unlimited", `{"daily":null,"total":null}`, "consult", "urgent", "2026-10-06T14:00:00+03:00", 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h := setup(t)
+			h := setupBeforeClinicOpening(t)
 			setPortalLimits(t, h, tc.limits)
 			expectPortalApprovalResponse(t, h, capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "normal", false), "first", 200, "")
 			expectGuardianSlotsForBooking(t, h, capacityBooking("q", tc.start, tc.kind, tc.priority, false), tc.want)
@@ -57,7 +57,7 @@ func TestPortalLimitsZeroBlocksOnlyGuardianAndCannotBeOverridden(t *testing.T) {
 }
 
 func TestPortalLimitsStaffSourceTextDoesNotConsumePortalQuota(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	setPortalLimits(t, h, `{"daily":1,"total":1,"visitTypes":[{"visitType":"consult","daily":1}]}`)
 	seedPortalAppointment(t, h, "staff-booking", "2026-10-06T10:00:00Z", "2026-10-06T10:20:00Z", "scheduled", "consult", "normal", "guardian", "s")
 	expectPortalApprovalResponse(t, h, capacityBooking("q", "2026-10-06T14:00:00+03:00", "consult", "normal", false), "portal", 200, "")
@@ -78,7 +78,7 @@ func TestPortalLimitsAggregateAcrossGuardianAccountsAndHideFullSlots(t *testing.
 }
 
 func TestPortalLimitsCancellationReleasesQuotaAndReplayDoesNotRecount(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	setPortalLimits(t, h, `{"daily":1,"total":1,"visitTypes":[{"visitType":"consult","daily":1}]}`)
 	body := capacityBooking("p", "2026-10-06T13:00:00+03:00", "consult", "urgent", false)
 	out := expectPortalApprovalResponse(t, h, body, "first", 200, "")
@@ -172,7 +172,7 @@ func TestPortalLimitsSlotsHideCapacityOnlyFromGuardians(t *testing.T) {
 }
 
 func TestStaffApprovalAllowsConcurrentBookingsBeyondPortalLimit(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	setPortalLimits(t, h, `{"total":1}`)
 	statuses := make(chan int, 2)
 	var wg sync.WaitGroup

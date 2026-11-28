@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
+import { bookingRequestFixture } from "./booking-request-fixture";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 const bundle = buildSync({
   stdin: {
@@ -175,28 +177,31 @@ test("declining capacity confirmation keeps the booking unsaved", async ({
 test("a guardian submits an unconfirmed request without a capacity override", async ({
   page,
 }) => {
-  const { attempts, paths } = await bookingFixture(page, { guardian: true });
+  await serveRegistrationBuild(page);
+  const { posts } = await bookingRequestFixture(page, { guardian: true });
   let confirmations = 0;
   page.on("dialog", async (dialog) => {
     confirmations++;
     await dialog.dismiss();
   });
-  await page.locator('button[type="submit"]').click();
-  await expect(page.locator("[data-notification]")).toHaveCount(1);
+  await page.locator(".patient-picker select").selectOption("child");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
+  await page
+    .getByRole("button", { name: "Send Booking Request", exact: true })
+    .click();
+  await expect.poll(() => posts.length).toBe(1);
   expect(confirmations).toBe(0);
-  expect(attempts).toHaveLength(1);
-  expect(attempts[0]).not.toHaveProperty("capacityOverride");
-  expect(paths).toEqual(["/api/v1/guardian/booking-requests"]);
+  expect(posts[0].body).not.toHaveProperty("capacityOverride");
+  expect(posts[0].path).toBe("/guardian/booking-requests");
   await expect(
-    page.getByText(
-      "Booking request awaiting clinic review; the time is unconfirmed",
-      { exact: true },
-    ),
+    page
+      .locator('.guardian-booking-request-item[data-status="pending"]')
+      .getByText("نورا محمد", { exact: true }),
   ).toBeVisible();
   await expect(
     page
       .locator(".guardian-confirmed-bookings")
-      .getByText("Synthetic child", { exact: true }),
+      .getByText("نورا محمد", { exact: true }),
   ).toHaveCount(0);
 });
 

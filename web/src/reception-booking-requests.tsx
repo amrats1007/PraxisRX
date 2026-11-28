@@ -60,6 +60,7 @@ export function ReceptionBookingRequests({
     return () => clearTimeout(timer);
   }, [search]);
   const guardian = source === "guardian_portal";
+  const notesLabel = ar ? "الملاحظات" : "Notes";
   const showBookingColumns = status === "booked";
   const listPath =
     (c.booking || c.review) && !receptionAccessPending
@@ -206,6 +207,7 @@ export function ReceptionBookingRequests({
         <div
           className="reception-followup-requests"
           data-booked-columns={showBookingColumns || undefined}
+          data-guardian-notes={guardian || undefined}
           aria-busy={searchPending || undefined}
         >
           {!!requests.data?.length && (
@@ -220,6 +222,7 @@ export function ReceptionBookingRequests({
                   <span>{ar ? "الدور" : "Position"}</span>
                 </>
               )}
+              {guardian && <span>{notesLabel}</span>}
               <span>{ar ? "الإجراءات" : "Actions"}</span>
             </div>
           )}
@@ -312,6 +315,18 @@ export function ReceptionBookingRequests({
                     </div>
                   </>
                 )}
+                {guardian && (
+                  <div className="reception-request-notes">
+                    <dt>{notesLabel}</dt>
+                    <dd>
+                      <bdi>
+                        {(row.source === "guardian_portal" &&
+                          row.guardianRequest.notes?.trim()) ||
+                          "—"}
+                      </bdi>
+                    </dd>
+                  </div>
+                )}
               </dl>
               {row.bookingStatus === "pending" &&
                 c.bookingCreate &&
@@ -331,8 +346,7 @@ export function ReceptionBookingRequests({
                     </button>
                   </div>
                 )}
-              {!guardian &&
-                row.bookingStatus === "booked" &&
+              {row.bookingStatus === "booked" &&
                 row.appointmentId &&
                 (row.appointmentActionable ??
                   row.appointmentStatus === "scheduled") &&

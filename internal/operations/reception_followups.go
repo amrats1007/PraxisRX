@@ -20,6 +20,8 @@ const followupChains = `WITH RECURSIVE followup_chain(root_id,id) AS (
  UNION SELECT f.root_id,p.id FROM patients p JOIN families f ON p.canonical_id=f.id
 )`
 
+const receptionAppointmentActionableSQL = `CASE WHEN a.status='scheduled' AND a.arrived_at IS NULL AND NOT EXISTS(SELECT 1 FROM visits av WHERE av.appointment_id=a.id) THEN 1 ELSE 0 END`
+
 // Reception receives the booking projection, never the clinical body or other
 // sections of a patient's record. Saved follow-ups become actionable on save.
 var followupRequestsSQL = followupChains + `, requests AS (
@@ -36,7 +38,7 @@ var followupRequestsSQL = followupChains + `, requests AS (
  COALESCE(a.id,'') AS appointment_id,COALESCE(a.status,'') AS appointment_status,
  COALESCE(bp.booking_day,'') AS booking_day,bp.booking_order,COALESCE(a.start_at,'') AS appointment_start_at,
  COALESCE(a.visit_type,'') AS appointment_visit_type,` + visitTypeNamesAsSQL("a.visit_type", "appointment_visit_type") + `,
- CASE WHEN a.status='scheduled' AND a.arrived_at IS NULL AND NOT EXISTS(SELECT 1 FROM visits av WHERE av.appointment_id=a.id) THEN 1 ELSE 0 END AS appointment_actionable,
+ ` + receptionAppointmentActionableSQL + ` AS appointment_actionable,
  CASE WHEN a.id IS NOT NULL AND (link.requested_date<>trim(COALESCE(json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.targetDate'),json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.date'),'')) OR link.visit_type<>trim(COALESCE(json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.type'),''))) THEN 1 ELSE 0 END AS followup_changed,
  COALESCE(t.normalized_text,'') AS search_text
  FROM followup_chain c JOIN records r ON r.id=c.id
@@ -71,7 +73,7 @@ var receptionGuardianRequestsSQL = `, display_requests AS (
  COALESCE(CAST(n.number AS TEXT),''),'',r.created_at,'',r.start_at,r.visit_type,'','',
  CASE WHEN r.status='approved' THEN 'booked' ELSE 'pending' END,
  COALESCE(a.id,''),COALESCE(a.status,''),COALESCE(bp.booking_day,''),bp.booking_order,COALESCE(a.start_at,''),
- COALESCE(a.visit_type,''),` + visitTypeNamesAsSQL("a.visit_type", "appointment_visit_type") + `,0,0,
+ COALESCE(a.visit_type,''),` + visitTypeNamesAsSQL("a.visit_type", "appointment_visit_type") + `,` + receptionAppointmentActionableSQL + `,0,
  COALESCE(t.normalized_text,''),
  json_object('id',r.id,'patientId',r.patient_id,'patientName',p.name,'patientNumber',COALESCE(CAST(n.number AS TEXT),''),
  'guardianId',r.guardian_id,'guardianName',g.name,'startAt',r.start_at,'visitType',r.visit_type,'priority',r.priority,

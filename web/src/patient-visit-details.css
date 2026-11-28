@@ -1,7 +1,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   table.patient-visit-details {
   width: 100%;
@@ -18,7 +19,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   :is(th, td) {
   padding: 4px 6px;
@@ -32,7 +34,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   .visit-detail-label {
   width: 21%;
@@ -41,7 +44,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   td.visit-detail-value {
   white-space: pre-wrap;
@@ -50,7 +54,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   th {
   color: var(--muted);
@@ -60,7 +65,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   :is(th, td) {
   border-bottom: 1px solid var(--border);
@@ -69,7 +75,8 @@
 :is(
     .patient-directory-visits,
     .patient-file .file-timeline-panel .file-timeline-entry,
-    .visit-event-content
+    .visit-event-content,
+    .guardian-visit-card
   )
   tbody:last-child
   tr:last-child

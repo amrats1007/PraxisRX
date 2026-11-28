@@ -364,7 +364,10 @@ export function workspacePageTitle(
   page: string,
   lang: "ar" | "en",
   translate: (key: string) => string,
+  surface?: WorkspaceSurface,
 ) {
+  if (surface === "guardian" && page === "appointments")
+    return lang === "ar" ? "حجز زيارة" : "Book a Visit";
   if (receptionTitles[page])
     return receptionTitles[page][lang === "ar" ? 0 : 1];
   const application = administrationApplication(page);

@@ -741,7 +741,9 @@ function App() {
         )
       : nav;
   const active = page;
-  const pageTitle = workspacePageTitle(active, lang, t);
+  const titleForPage = (id: string) =>
+    workspacePageTitle(id, lang, t, location.surface);
+  const pageTitle = titleForPage(active);
   const policyReviewRequired =
     !profileOpen && actor?.portal === "guardian" && !policiesAcknowledged;
   const displayedPageTitle = actor?.mustChangePassword
@@ -1444,7 +1446,7 @@ function App() {
             : undefined
         }
         moreActive={profileOpen}
-        title={(id) => workspacePageTitle(id, lang, t)}
+        title={titleForPage}
         label={surfaceTitle}
         onNavigate={(id) => {
           setProfileOpen(false);
@@ -1628,7 +1630,7 @@ function App() {
                                 >
                                   <n.icon size={20} />
                                 </span>
-                                <span>{workspacePageTitle(n.id, lang, t)}</span>
+                                <span>{titleForPage(n.id)}</span>
                                 {n.id === "messages" && <MessagesNavBadge />}
                                 {/* Guardians see the current page by its marker bar instead. */}
                                 {active === n.id &&

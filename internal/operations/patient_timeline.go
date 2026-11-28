@@ -131,7 +131,7 @@ func (s *Service) patientTimeline(w http.ResponseWriter, r *http.Request) {
 		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(visitIDs)), ",")
 		visits, readErr := rows(r.Context(), tx, visitHistoryProjection+" WHERE v.id IN ("+placeholders+")", visitIDs...)
 		if readErr == nil {
-			readErr = addVisitRoomSessions(r.Context(), tx, visits)
+			readErr = core.AddVisitRoomSessions(r.Context(), tx, visits)
 		}
 		if readErr == nil {
 			readErr = addPatientNationalIDs(r.Context(), tx, actor, visits)

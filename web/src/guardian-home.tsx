@@ -587,8 +587,8 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                         </h3>
                         <p>
                           {arabic
-                            ? "يمكنك مراجعة حجوزاتك واختيار وقت متاح من صفحة المواعيد."
-                            : "Review your bookings and choose an available time on the appointments page."}
+                            ? "يمكنك مراجعة حجوزاتك واختيار يوم متاح من صفحة «حجز زيارة»."
+                            : "Review your bookings and choose an available day on the Book a Visit page."}
                         </p>
                       </div>
                     )}

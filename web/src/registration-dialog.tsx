@@ -261,7 +261,6 @@ function RegularRegistrationDialog({
                 day: requestBookingDay(guardianRequest.startAt),
                 visitType: guardianRequest.visitType,
                 priority: guardianRequest.priority || "normal",
-                notes: guardianRequest.notes || "",
                 source: "guardian",
               },
             }

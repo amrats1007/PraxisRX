@@ -20,6 +20,14 @@ import (
 func bookingRequestHarness(t *testing.T) *harness {
 	return bookingRequestHarnessWithPolicy(t, func(context.Context, *sql.Tx, string) (bool, error) { return true, nil })
 }
+
+func setupBeforeClinicOpening(t *testing.T) *harness {
+	t.Helper()
+	h := setup(t)
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 5, 59, 0, 0, time.UTC) }
+	return h
+}
+
 func registerBookingRequestService(h *harness, check func(context.Context, *sql.Tx, string) (bool, error)) {
 	service := New(h.e)
 	service.SetGuardianPolicyCheck(check)
@@ -27,7 +35,7 @@ func registerBookingRequestService(h *harness, check func(context.Context, *sql.
 	service.Register(h.mux, func(_ string, handler http.HandlerFunc) http.Handler { return handler })
 }
 func bookingRequestHarnessWithPolicy(t *testing.T, check func(context.Context, *sql.Tx, string) (bool, error)) *harness {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	registerBookingRequestService(h, check)
 	return h
 }
@@ -111,6 +119,13 @@ func TestStaffBookingRequestApprovalKeepsGuardianOriginWithoutQuotaGate(t *testi
 	ap := approved["appointment"].(map[string]any)
 	if approved["outcome"] != "approved" || ap["patientId"] != "p" || ap["source"] != "guardian" || ap["actorId"] != "g" {
 		t.Fatalf("lost original guardian: %v", approved)
+	}
+	var visitNotes, requestNotes string
+	if err := h.db.QueryRow(`SELECT a.notes,r.notes FROM booking_requests r JOIN appointments a ON a.id=r.appointment_id WHERE r.id=?`, id).Scan(&visitNotes, &requestNotes); err != nil {
+		t.Fatal(err)
+	}
+	if visitNotes != "" || requestNotes != "Parent supplied" {
+		t.Fatalf("approval notes: appointment=%q request=%q", visitNotes, requestNotes)
 	}
 	var audited, visits int
 	if err := h.db.QueryRow("SELECT COUNT(*) FROM audit WHERE actor_id='s' AND action='booking_request.approve' AND resource=?", id).Scan(&audited); err != nil {

@@ -9,7 +9,7 @@ import {
   Phone,
 } from "lucide-react";
 import { hasOperation, resourceAccess } from "./permissions";
-import { Card, Empty, State, useApp, useResource } from "./ui";
+import { Card, Empty, Field, State, useApp, useResource } from "./ui";
 import Modal from "./modal";
 import {
   GuardianCredentialRecovery,
@@ -29,7 +29,7 @@ import {
 } from "./administration-design";
 
 export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
-  const { actor, lang, receptionAccessPending, accessRevision, notify } =
+  const { actor, lang, t, receptionAccessPending, accessRevision, notify } =
     useApp();
   const ar = lang === "ar";
   const canAccounts = resourceAccess(actor, "guardians.manage");
@@ -54,8 +54,13 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
   >(null);
   const [activationBusy, setActivationBusy] = useState(false);
   const [activationError, setActivationError] = useState("");
+  const [activationDraft, setActivationDraft] = useState<{
+    key: string;
+    reason: string;
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [accountStatus, setAccountStatus] = useState("");
   const [activeTab, setActiveTab] = useState("bindings");
   const [selection, setSelection] = useState<{
     row: Row;
@@ -66,12 +71,20 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
     selection?.revision === accessRevision && selection.actorId === actor?.id
       ? selection.row
       : null;
+  const selectedInactive = selected?.active === false || selected?.active === 0;
+  const canChangeSelectedStatus = selectedInactive
+    ? canReactivate
+    : canDeactivate;
+  const activationKey = `${accessRevision}:${selected?.id}:${selectedInactive}`;
+  const activationReason =
+    activationDraft?.key === activationKey ? activationDraft.reason : "";
   const [createOpen, setCreateOpen] = useState(false);
   const [createActionsTarget, setCreateActionsTarget] =
     useState<HTMLDivElement | null>(null);
   const closeCreate = () => setCreateOpen(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const choose = (row: Row) => {
+    if (row.id !== selected?.id) setActivationDraft(null);
     setSelection({ row, revision: accessRevision, actorId: actor?.id });
   };
   const linksAreaRef = useRef<HTMLDivElement>(null);
@@ -90,9 +103,11 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
+  const guardianFilters = new URLSearchParams({ limit: "10", search: query });
+  if (accountStatus) guardianFilters.set("status", accountStatus);
   const guardians = useResource<Row[]>(
     canAccounts && !receptionAccessPending
-      ? "/staff/guardians?limit=10&search=" + encodeURIComponent(query)
+      ? `/staff/guardians?${guardianFilters}`
       : null,
     "page",
   );
@@ -118,7 +133,8 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       list.scrollIntoView({ block: "start" });
   }, [guardians.page]);
   const changeActivation = async () => {
-    if (!selected || !activation) return;
+    const reason = activationReason.trim();
+    if (!selected || !activation || !reason || activationBusy) return;
     const active = activation === "activate";
     setActivationBusy(true);
     setActivationError("");
@@ -126,13 +142,14 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
       await api(
         `/staff/guardians/${encodeURIComponent(selected.id)}/active`,
         "POST",
-        { active },
+        { active, reason },
       );
       setSelection({
         row: { ...selected, active },
         revision: accessRevision,
         actorId: actor?.id,
       });
+      setActivationDraft(null);
       setActivation(null);
       guardians.reload();
       notify(
@@ -210,8 +227,6 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
     : tabs[0].id;
   const renderGuardianSearch = () => (
     <Card className="portal-guardian-directory">
-      {/* Search and "Create Account" share one row, the button aligned
-          with the search box rather than its label. */}
       <div className="portal-guardian-search-row">
         <label className="field">
           <input
@@ -226,19 +241,31 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        {canCreate && (
-          <button
-            type="button"
-            className="portal-guardian-create"
-            aria-haspopup="dialog"
-            aria-expanded={createOpen}
-            onClick={() => setCreateOpen(true)}
-          >
-            <UserPlus size={16} aria-hidden="true" />
-            {ar ? "إنشاء حساب" : "Create Account"}
-          </button>
-        )}
+        <select
+          aria-label={ar ? "حالة الحساب" : "Account Status"}
+          value={accountStatus}
+          onChange={(event) => {
+            guardians.resetPage();
+            setAccountStatus(event.target.value);
+          }}
+        >
+          <option value="">{ar ? "كل الحالات" : "All Statuses"}</option>
+          <option value="active">{ar ? "نشط" : "Active"}</option>
+          <option value="inactive">{ar ? "غير نشط" : "Inactive"}</option>
+        </select>
       </div>
+      {canCreate && (
+        <button
+          type="button"
+          className="portal-guardian-create"
+          aria-haspopup="dialog"
+          aria-expanded={createOpen}
+          onClick={() => setCreateOpen(true)}
+        >
+          <UserPlus size={16} aria-hidden="true" />
+          {ar ? "إنشاء حساب" : "Create Account"}
+        </button>
+      )}
       <State
         resource={{
           error: guardians.error,
@@ -258,71 +285,39 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
           aria-live="polite"
           aria-busy={search.trim() !== query || guardians.fetching}
         >
-          {rows.map((g) => {
-            // The whole card selects the guardian; there is no separate
-            // "Select" button.
-            const inactive = g.active === false || g.active === 0;
-            const canChange = inactive ? canReactivate : canDeactivate;
-            return (
-              <div
-                key={g.id}
-                className="portal-guardian-result"
-                data-selected={selected?.id === g.id}
+          {rows.map((g) => (
+            <div
+              key={g.id}
+              className="portal-guardian-result"
+              data-selected={selected?.id === g.id}
+            >
+              <button
+                type="button"
+                className="portal-guardian-select"
+                aria-label={`${ar ? "اختيار" : "Select"} ${g.name}`}
+                aria-pressed={selected?.id === g.id}
+                disabled={
+                  receptionAccessPending ||
+                  guardians.fetching ||
+                  search.trim() !== query
+                }
+                onClick={() => choose(g)}
               >
-                <button
-                  type="button"
-                  className="portal-guardian-select"
-                  aria-label={`${ar ? "اختيار" : "Select"} ${g.name}`}
-                  aria-pressed={selected?.id === g.id}
-                  disabled={
-                    receptionAccessPending ||
-                    guardians.fetching ||
-                    search.trim() !== query
-                  }
-                  onClick={() => choose(g)}
-                >
-                  <UsersRound size={21} aria-hidden="true" />
-                  <span>
+                <UsersRound size={21} aria-hidden="true" />
+                <span>
+                  <span className="portal-guardian-name-row">
                     <strong>
-                      {/* The name keeps the card's direction (so the room
-                          kept for the button stays on the right side) and
-                          isolates its own text, even when it is digits. */}
                       <bdi dir="auto">{g.name}</bdi>
                     </strong>
-                    <span className="portal-guardian-badges">
-                      <GuardianContact guardian={g} ar={ar} />
-                      <GuardianState guardian={g} ar={ar} />
-                    </span>
+                    <GuardianState guardian={g} ar={ar} />
                   </span>
-                </button>
-                <div className="portal-guardian-result-side">
-                  {canChange && (
-                    <ActionButton
-                      action={inactive ? "unlock" : "deactivate"}
-                      type="button"
-                      className="portal-guardian-activation"
-                      busy={activationBusy && selected?.id === g.id}
-                      disabled={activationBusy || receptionAccessPending}
-                      onClick={() => {
-                        // The confirmation acts on the selected account.
-                        choose(g);
-                        setActivationError("");
-                        setActivation(inactive ? "activate" : "deactivate");
-                      }}
-                    >
-                      {inactive
-                        ? ar
-                          ? "تفعيل الحساب"
-                          : "Activate Account"
-                        : ar
-                          ? "إيقاف الحساب"
-                          : "Deactivate Account"}
-                    </ActionButton>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                  <span className="portal-guardian-badges">
+                    <GuardianContact guardian={g} ar={ar} />
+                  </span>
+                </span>
+              </button>
+            </div>
+          ))}
         </div>
       </State>
       {!guardians.error && !!rows.length && (
@@ -519,15 +514,72 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                   )}
                 </Card>
               )}
-              {canRecover && selected && (
-                <div data-portal-section="recovery">
-                  <GuardianCredentialRecovery
-                    key={`${selected.id}:${accessRevision}`}
-                    guardians={[selected]}
-                    guardian={selected}
-                    active={selectedTab === "bindings"}
-                    alwaysOpen
-                  />
+              {selected && (canChangeSelectedStatus || canRecover) && (
+                <div className="portal-account-access">
+                  {canChangeSelectedStatus && (
+                    <div data-portal-section="activation">
+                      <Card title={ar ? "حالة الحساب" : "Account Status"}>
+                        <div className="portal-account-status-actions">
+                          <p className="callout">
+                            {selectedInactive
+                              ? ar
+                                ? "يتيح تفعيل الحساب لولي الأمر تسجيل الدخول إلى البوابة مرة أخرى."
+                                : "Activating the account lets the guardian sign in again."
+                              : ar
+                                ? "يؤدي إيقاف الحساب إلى تسجيل خروج ولي الأمر من كل الأجهزة، مع بقاء روابط المرضى محفوظة."
+                                : "Deactivating the account signs the guardian out of all devices and keeps patient links."}
+                          </p>
+                          <Field
+                            name="reason"
+                            label={t("reason")}
+                            required
+                            maxLength={500}
+                            value={activationReason}
+                            onValue={(reason) =>
+                              setActivationDraft({ key: activationKey, reason })
+                            }
+                            disabled={activationBusy || receptionAccessPending}
+                          />
+                          <ActionButton
+                            action={selectedInactive ? "unlock" : "deactivate"}
+                            type="button"
+                            className="portal-guardian-activation"
+                            busy={activationBusy}
+                            disabled={
+                              activationBusy ||
+                              receptionAccessPending ||
+                              !activationReason.trim()
+                            }
+                            onClick={() => {
+                              setActivationError("");
+                              setActivation(
+                                selectedInactive ? "activate" : "deactivate",
+                              );
+                            }}
+                          >
+                            {selectedInactive
+                              ? ar
+                                ? "تفعيل الحساب"
+                                : "Activate Account"
+                              : ar
+                                ? "إيقاف الحساب"
+                                : "Deactivate Account"}
+                          </ActionButton>
+                        </div>
+                      </Card>
+                    </div>
+                  )}
+                  {canRecover && (
+                    <div data-portal-section="recovery">
+                      <GuardianCredentialRecovery
+                        key={`${selected.id}:${accessRevision}`}
+                        guardians={[selected]}
+                        guardian={selected}
+                        active={selectedTab === "bindings"}
+                        alwaysOpen
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </section>
@@ -612,7 +664,7 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                 type="button"
                 primary
                 busy={activationBusy}
-                disabled={activationBusy}
+                disabled={activationBusy || !activationReason.trim()}
                 onClick={changeActivation}
               >
                 {activation === "deactivate"

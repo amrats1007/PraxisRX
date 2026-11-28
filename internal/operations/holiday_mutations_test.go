@@ -138,7 +138,7 @@ func TestHolidayGuardianRequestAndApprovalHaveIndependentActions(t *testing.T) {
 }
 
 func TestHolidayApprovalChecksAlternativeDay(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
 	setMutationHoliday(t, h, "2026-10-07", "guardianRequest", "reschedule")
 	code, out := h.call("staff", "POST", "booking-requests/"+request["id"].(string)+"/approve", `{"version":1,"startAt":"2026-10-07T13:00:00+03:00","reason":"Alternative"}`, "approve-alternative")

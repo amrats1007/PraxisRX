@@ -116,19 +116,29 @@ func TestGuardianPortalDeactivatesAndReactivatesOnlyGuardianAccounts(t *testing.
 		}
 		return value
 	}
-	off := scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-deactivate", `{"active":false}`)
+	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-blank-reason", `{"active":false,"reason":"  "}`), 400)
+	if active() != 1 {
+		t.Fatal("a blank reason changed account status")
+	}
+	off := scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-deactivate", `{"active":false,"reason":"  Guardian requested suspension  "}`)
 	wantStatus(t, off, 200)
 	if active() != 0 {
 		t.Fatal("guardian account was not deactivated")
 	}
 	// Deactivation signs the guardian out of every session.
 	wantStatus(t, f.request(parent, "GET", "/api/v1/guardian/auth/me", "", ""), 401)
-	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-reactivate", `{"active":true}`), 200)
+	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-reactivate", `{"active":true,"reason":"Identity verified"}`), 200)
 	if active() != 1 {
 		t.Fatal("guardian account was not reactivated")
 	}
+	for key, expected := range map[string]string{"portal-deactivate": "Guardian requested suspension", "portal-reactivate": "Identity verified"} {
+		var reason string
+		if err := f.db.QueryRow("SELECT json_extract(response,'$.reason') FROM commands WHERE command_key=? AND action='guardian.active' AND resource='portal-parent'", key).Scan(&reason); err != nil || reason != expected {
+			t.Fatalf("stored reason for %s = %q, error = %v", key, reason, err)
+		}
+	}
 	// Staff accounts and malformed requests are refused.
-	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-other-staff/active", "reception/guardian-portal", "portal-staff-off", `{"active":false}`), 403)
+	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-other-staff/active", "reception/guardian-portal", "portal-staff-off", `{"active":false,"reason":"Requested suspension"}`), 403)
 	wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "portal-missing", `{}`), 400)
 }
 
@@ -149,14 +159,14 @@ func TestGuardianPortalActivationRequiresOwnLevelAndContext(t *testing.T) {
 			f := fixture(t)
 			worker := guardianPortalWorker(t, f, tc.level)
 			f.actor("portal-parent", "guardian", []string{})
-			wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "off-level", `{"active":false}`), tc.offStatus)
-			wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "on-level", `{"active":true}`), tc.onStatus)
+			wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "off-level", `{"active":false,"reason":"Requested suspension"}`), tc.offStatus)
+			wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", "reception/guardian-portal", "on-level", `{"active":true,"reason":"Identity verified"}`), tc.onStatus)
 		})
 	}
 	f := fixture(t)
 	worker := guardianPortalWorker(t, f, 5)
 	f.actor("portal-parent", "guardian", []string{})
 	for i, scope := range []string{"", "doctor/patient-file", "reception/patient-file", "reception/dashboard", "administration/guardians"} {
-		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", scope, "active-context-"+core.JSON(i), `{"active":false}`), 403)
+		wantStatus(t, scopedRequest(f, worker, "POST", "/api/v1/staff/guardians/portal-parent/active", scope, "active-context-"+core.JSON(i), `{"active":false,"reason":"Requested suspension"}`), 403)
 	}
 }

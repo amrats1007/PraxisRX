@@ -211,7 +211,7 @@ func TestPatientMergeRequiresBindingResolutionAndRetainsOriginalRecords(t *testi
 }
 
 func TestGuardianIdempotentReplayRechecksBinding(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	body := `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`
 	code, out := h.call("guardian", "POST", "booking-requests", body, "book")
 	if code != 200 {

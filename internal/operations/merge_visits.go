@@ -76,7 +76,7 @@ func (s *Service) mergeVisits(w http.ResponseWriter, r *http.Request) {
 		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(visitIDs)), ",")
 		details, readErr := rows(r.Context(), tx, visitHistoryProjection+" WHERE v.id IN ("+placeholders+")", visitIDs...)
 		if readErr == nil {
-			readErr = addVisitRoomSessions(r.Context(), tx, details)
+			readErr = core.AddVisitRoomSessions(r.Context(), tx, details)
 		}
 		if readErr != nil {
 			core.Fail(w, r, readErr)

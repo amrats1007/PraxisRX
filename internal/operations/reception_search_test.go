@@ -5,6 +5,35 @@ import (
 	"testing"
 )
 
+func TestGuardianDirectoryFiltersStatusBeforePaging(t *testing.T) {
+	h := setup(t)
+	_, err := h.db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,active,created_at)
+		VALUES('g-off','guardian','g-off','Guardian Inactive','x',0,'2026-10-07'),
+		      ('g-on','guardian','g-on','Guardian Active','x',1,'2026-10-08'),
+		      ('staff-off','staff','staff-off','Guardian Staff','x',0,'2026-10-09')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, id := range map[string]string{
+		"guardians?search=Guardian&limit=1":                        "g-on",
+		"guardians?search=Guardian&limit=1&status=inactive":        "g-off",
+		"guardians?search=Guardian&limit=1&status=active&offset=1": "g",
+		"guardians?search=Inactive&status=active":                  "",
+	} {
+		code, out := h.call("staff", "GET", path, "", "")
+		if code != 200 {
+			t.Fatal(path, code, out)
+		}
+		rows := out["data"].([]any)
+		if id == "" && len(rows) == 0 {
+			continue
+		}
+		if id == "" || len(rows) != 1 || rows[0].(map[string]any)["id"] != id {
+			t.Fatalf("%s: expected %q, got %v", path, id, out)
+		}
+	}
+}
+
 func TestPatientSearchNormalizesArabicDigitsAndName(t *testing.T) {
 	h := setup(t)
 	created := h.post("patients", `{"name":"أَحْمَد","dob":"2024-01-01","gender":"male","phone":"01234567890","address":"الإسكندرية","contacts":[{"name":"خَال","relationship":"uncle","phone":"01012345678"}]}`, "arabic", 200)

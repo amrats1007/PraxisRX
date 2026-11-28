@@ -34,6 +34,16 @@ export function usePatientVisitDetails(visits: Row[]) {
       ? "/staff/reception/intake-settings"
       : null,
   );
+  const now = useVisitRoomClock(visits);
+  return {
+    definitions: definitions.data,
+    loading: definitions.loading,
+    showMeasurements,
+    now,
+  };
+}
+
+export function useVisitRoomClock(visits: Row[]) {
   const [now, setNow] = useState(Date.now);
   const hasActiveRoomSession = visits.some(
     (visit) =>
@@ -56,20 +66,16 @@ export function usePatientVisitDetails(visits: Row[]) {
       window.removeEventListener("focus", update);
     };
   }, [hasActiveRoomSession]);
-  return {
-    definitions: definitions.data,
-    loading: definitions.loading,
-    showMeasurements,
-    now,
-  };
+  return now;
 }
 
 export const PatientVisitDetails = memo(function PatientVisitDetails({
   visit,
   clinic,
   definitions,
-  showMeasurements,
+  showMeasurements: allowMeasurements,
   now,
+  guardian = false,
   singleColumnBelow = 0,
 }: {
   visit: Row;
@@ -77,10 +83,16 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
   definitions?: Row | null;
   showMeasurements: boolean;
   now: number;
+  guardian?: boolean;
   singleColumnBelow?: number;
 }) {
   const { lang } = useApp();
   const tableId = useId();
+  const sourceName = guardian
+    ? (lang === "ar" ? visit.sourceNameAr : visit.sourceNameEn) ||
+      visit.sourceNameAr ||
+      visit.sourceNameEn
+    : undefined;
   const directRegistration = visit.registrationOrigin === "direct";
   const visitAt = directRegistration
     ? visit.slotAt
@@ -147,9 +159,9 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     [
       [
         lang === "ar" ? "المصدر" : "Source",
-        hasVisitDetail(visit.source) ? (
-          <RegistrationSourceName value={visit.source} />
-        ) : null,
+        hasVisitDetail(visit.source)
+          ? sourceName || <RegistrationSourceName value={visit.source} />
+          : null,
       ],
       [
         lang === "ar" ? "طريقة الدفع" : "Payment Method",
@@ -194,6 +206,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     height: ["الطول", "Height"],
     temperature: ["درجة الحرارة", "Temperature"],
   };
+  const showMeasurements = !guardian && allowMeasurements;
   const measurements: VisitDetail[] = showMeasurements
     ? orderedMeasurementEntries(
         Object.entries(parse(visit.observations) || {}),
@@ -278,7 +291,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
           [
             [
               lang === "ar" ? "ملاحظات الزيارة" : "Visit Notes",
-              hasVisitDetail(visit.notes) ? (
+              !guardian && hasVisitDetail(visit.notes) ? (
                 <span className="patient-directory-visit-notes">
                   {visit.notes}
                 </span>
@@ -286,7 +299,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
             ],
             [
               lang === "ar" ? "ملاحظة للطبيب" : "Note to Doctor",
-              hasVisitDetail(visit.doctorNote) ? (
+              !guardian && hasVisitDetail(visit.doctorNote) ? (
                 <span className="patient-directory-visit-notes">
                   {visit.doctorNote}
                 </span>

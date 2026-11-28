@@ -62,11 +62,45 @@ func TestGuardianDayRequestRejectsPastClosedAndMalformedDays(t *testing.T) {
 			t.Fatal(tc.name, code, out)
 		}
 	}
-	// Once today's clinic hours are over, today can no longer be requested.
+	// The cutoff still applies after the clinic closes.
 	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 17, 30, 0, 0, time.UTC) }
 	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal"}`, "day-after-hours")
-	if code != 409 || out["error"].(map[string]any)["code"] != "clinic_closed" {
+	if code != 409 || out["error"].(map[string]any)["code"] != "guardian_booking_cutoff" {
 		t.Fatal("closed clinic day accepted", code, out)
+	}
+}
+
+func TestGuardianDayRequestCutoffIsClinicOpeningTime(t *testing.T) {
+	for _, tc := range []struct {
+		name, now, day string
+		status         int
+	}{
+		{"before opening", "2026-11-28T00:59:59+02:00", "2026-11-28", 200},
+		{"at opening", "2026-11-28T01:00:00+02:00", "2026-11-28", 409},
+		{"after opening", "2026-11-28T01:30:00+02:00", "2026-11-28", 409},
+		{"tomorrow after opening", "2026-11-28T01:30:00+02:00", "2026-11-29", 200},
+		{"later after opening", "2026-11-28T01:30:00+02:00", "2026-12-05", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := bookingRequestHarness(t)
+			if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value, '$.weeklyHours',
+				json('[{"day":6,"opens":"01:00","closes":"10:00"},{"day":0,"opens":"02:00","closes":"10:00"}]'))
+				WHERE key='schedule'`); err != nil {
+				t.Fatal(err)
+			}
+			now, err := time.Parse(time.RFC3339, tc.now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.e.Now = func() time.Time { return now.UTC() }
+			code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"`+tc.day+`","visitType":"consult","priority":"normal"}`, "opening-cutoff")
+			if code != tc.status {
+				t.Fatalf("expected %d, got %d: %v", tc.status, code, out)
+			}
+			if code == 409 && out["error"].(map[string]any)["code"] != "guardian_booking_cutoff" {
+				t.Fatalf("expected opening cutoff, got %v", out)
+			}
+		})
 	}
 }
 

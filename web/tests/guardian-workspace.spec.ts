@@ -1,8 +1,180 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
+import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
 
 // Synthetic API responses exercise the real portal shell and components.
 test.use({ serviceWorkers: "block" });
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} guardian shows visit summaries inline for the selected linked patient`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const summaries = [
+      {
+        id: "newest",
+        patientId: child.id,
+        patientName: child.name,
+        bookingOrder: 81,
+        queueOrder: 1,
+        visitType: "consultation",
+        priority: "normal",
+        lifecycle: "closed",
+        registrationOrigin: "direct",
+        slotAt: "2026-10-12T08:00:00Z",
+        source: "walk-in",
+        sourceNameAr: "تسجيل مباشر",
+        sourceNameEn: "Direct Reception",
+        paymentMode: "later",
+        roomSessions: [
+          {
+            enteredAt: "2026-10-12T08:00:11Z",
+            exitedAt: "2026-10-12T08:15:11Z",
+          },
+        ],
+        chiefComplaint: "Synthetic complaint",
+        notes: "Private visit note",
+        doctorNote: "Private doctor note",
+        observations: { weight: { value: 12 } },
+        visitDate: "2026-10-12",
+      },
+      {
+        id: "older",
+        patientId: child.id,
+        patientName: child.name,
+        bookingOrder: 42,
+        registrationOrigin: "booking",
+        bookingCreatedAt: "2026-09-30T13:00:00Z",
+        arrivedAt: "2026-10-01T08:00:00Z",
+        visitDate: "2026-10-01",
+      },
+      {
+        id: "archived",
+        patientId: child.id,
+        patientName: child.name,
+        bookingOrder: 31,
+        visitDate: "2026-09-01",
+      },
+      {
+        id: "second",
+        patientId: "second-child",
+        patientName: "Second Child",
+        bookingOrder: 77,
+        visitDate: "2026-10-08",
+      },
+    ];
+    await page.setViewportSize({ width: ar ? 390 : 1280, height: 900 });
+    await guardianWorkspaceFixture(page, { lang, twoChildren: true });
+    await page.route("**/api/v1/guardian/visits?**", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const results = summaries.filter(
+        (visit) =>
+          visit.patientId === params.get("patientId") &&
+          (!params.has("id") || visit.id === params.get("id")),
+      );
+      const offset = Number(params.get("offset") || 0);
+      const limit = 2;
+      await route.fulfill({
+        json: { data: results.slice(offset, offset + limit) },
+        headers: {
+          "X-Has-More": String(offset + limit < results.length),
+          "X-Page-Limit": String(limit),
+        },
+      });
+    });
+    await page.goto("/guardian/visits");
+
+    const tables = page.getByRole("table", {
+      name: ar ? /^بيانات الزيارة/ : /^Visit Details/,
+    });
+    const summary = page.getByRole("region", {
+      name: ar ? "ملخص الزيارة" : "Visit Summary",
+    });
+    await expect(tables).toHaveCount(2);
+    const newest = tables.first();
+    await expect(newest.getByRole("rowheader")).toHaveText(
+      ar
+        ? [
+            "نوع الزيارة",
+            "أولوية الزيارة",
+            "حالة الزيارة",
+            "الدور",
+            "المصدر",
+            "طريقة الدفع",
+            "وقت التسجيل",
+            "وقت الانتظار",
+            "دخول الغرفة",
+            "الخروج من الغرفة",
+            "وقت الكشف",
+            "الشكوى",
+          ]
+        : [
+            "Visit Type",
+            "Visit Priority",
+            "Visit Status",
+            "Position",
+            "Source",
+            "Payment Method",
+            "Registration Time",
+            "Waiting Time",
+            "Room Entry",
+            "Room Exit",
+            "Examination Time",
+            "Complaint",
+          ],
+    );
+    for (const value of [
+      "1",
+      "00:00:11",
+      "00:15:00",
+      "Synthetic complaint",
+      ar ? "تسجيل مباشر" : "Direct Reception",
+      ar ? "غير مدفوع" : "Unpaid",
+      ar ? "مغلقة" : "Closed",
+    ])
+      await expect(
+        newest.getByRole("cell", { name: value, exact: true }),
+      ).toBeVisible();
+    await expect(
+      newest.getByText(
+        /Private visit note|Private doctor note|القياسات والعلامات الحيوية|Measurements and Vital Signs/,
+      ),
+    ).toHaveCount(0);
+    await expect(tables.last().getByText("42", { exact: true })).toBeVisible();
+    for (const name of ar
+      ? ["وقت الحجز", "وقت الحضور"]
+      : ["Booking Time", "Arrival Time"])
+      await expect(
+        tables.last().getByRole("rowheader", { name }),
+      ).toBeVisible();
+    const first = (await tables.first().boundingBox())!;
+    const second = (await tables.last().boundingBox())!;
+    expect(second.y).toBeGreaterThan(first.y + first.height);
+    expect(first.width).toBe(second.width);
+    const next = page
+      .getByRole("navigation", { name: ar ? "ترقيم الصفحات" : "Pagination" })
+      .getByRole("button")
+      .last();
+    await next.click();
+    await expect(tables.getByText("31", { exact: true })).toBeVisible();
+    await expect(tables.getByText("Synthetic complaint")).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
+      .click();
+    await expect(summary.getByText("31", { exact: true })).toBeVisible();
+    await page
+      .getByRole("button", { name: ar ? "كل الزيارات" : "All Visits" })
+      .click();
+
+    await page
+      .getByRole("button", { name: "Second Child", exact: true })
+      .click();
+    await expect(tables).toHaveCount(1);
+    await expect(tables.getByText("77", { exact: true })).toBeVisible();
+    await expect(tables.getByText("Synthetic complaint")).toHaveCount(0);
+  });
+}
 
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} verified guardian sees ordinary saved records and received results without approval`, async ({

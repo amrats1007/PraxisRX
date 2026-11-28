@@ -47,8 +47,6 @@
 .reception-guardian-portal .callout {
   overflow-wrap: anywhere;
 }
-/* A guardian list a little wider than Accounts & Permissions, so the search
-   box keeps room beside "Create Account". */
 .portal-workspace-grid {
   display: grid;
   grid-template-columns: minmax(400px, 500px) minmax(0, 1fr);
@@ -66,32 +64,24 @@
   gap: var(--space-4);
   align-content: start;
 }
-.portal-guardian-directory > button {
-  justify-self: start;
-}
-/* Search box and "Create Account" share one row. */
 .portal-guardian-search-row {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-2, 0.5rem);
   min-width: 0;
 }
 .portal-guardian-search-row > .field {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2, 0.5rem);
-  min-width: 0;
+  margin: 0;
 }
-.portal-guardian-search-row > .field > input {
-  flex: 1 1 auto;
-  min-width: 0;
+.portal-guardian-search-row :is(input, select) {
+  width: 100%;
+  min-height: var(--control-height);
 }
-.portal-guardian-search-row > button {
+.portal-guardian-directory > .portal-guardian-create {
   display: inline-flex;
-  flex: none;
   align-items: center;
+  justify-content: center;
+  justify-self: stretch;
   gap: var(--space-2, 0.5rem);
   min-height: var(--control-height);
   white-space: nowrap;
@@ -104,9 +94,7 @@
   margin: 0;
   padding: var(--space-4);
 }
-/* Each result is a card whose selection button stretches over all of it, so
-   clicking anywhere selects the guardian; only the activation button in the
-   side column sits above that layer. */
+/* The selection button covers the entire result card. */
 .portal-guardian-result {
   position: relative;
   display: flex;
@@ -175,42 +163,21 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.portal-guardian-select strong {
-  display: block;
+.portal-guardian-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
 }
-/* The activation button faces the guardian's name in the card's top corner;
-   the name line keeps room for it so the badge row can use the full width. */
-.portal-guardian-result-side {
-  position: absolute;
-  inset-block-start: calc(12px + (1lh - 30px) / 2);
-  inset-inline-end: 12px;
-  z-index: 1;
-  pointer-events: none;
+.portal-guardian-name-row > strong {
+  min-width: 0;
 }
-.portal-guardian-result-side > button {
-  pointer-events: auto;
-}
-.portal-guardian-result:has(.portal-guardian-activation)
-  .portal-guardian-select
-  strong {
-  padding-inline-end: calc(var(--guardian-action-space, 0px) + 8px);
-}
-.portal-guardian-result {
-  --guardian-action-space: 10.5rem;
-}
-:root button.system-action.portal-guardian-activation {
-  min-height: 30px;
-  padding: 4px 10px;
-  gap: 6px;
-  font-size: var(--font-size-small);
+.portal-guardian-name-row > .admin-status {
+  flex: none;
+  padding-block: 2px;
+  font-weight: 400;
   white-space: nowrap;
 }
-.portal-guardian-activation svg {
-  width: 15px;
-  height: 15px;
-}
-/* ID, phone (and address in the summary) with the account state at the far
-   end, all on one row; they wrap only when the row is too narrow. */
 .portal-guardian-badges {
   display: flex;
   flex-wrap: nowrap;
@@ -219,9 +186,6 @@
   gap: var(--space-1, 4px) var(--space-2, 8px);
   margin-block-start: var(--space-2, 8px);
   font-weight: 400;
-}
-.portal-guardian-badges > .admin-status {
-  flex: none;
 }
 .portal-guardian-contact {
   display: flex;
@@ -236,9 +200,6 @@
 }
 .portal-guardian-badges .admin-status {
   padding-block: 2px;
-}
-.portal-guardian-badges > .admin-status {
-  white-space: nowrap;
 }
 /* Long phone or ID values wrap inside their badge instead of widening the
    card. */
@@ -506,15 +467,21 @@
     padding-inline: var(--space-2);
   }
 }
-@media (max-width: 480px) {
-  /* On phones the state badge may drop under the phone and ID badges. */
-  .portal-guardian-badges {
-    flex-wrap: wrap;
-  }
-}
 /* Same divider and spacing as the access-recovery card, whose line is its
    details border. */
-[data-portal-section="recovery"] > .card > .card-title,
+.portal-account-access {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.portal-account-status-actions {
+  display: grid;
+  gap: var(--space-3);
+}
+.portal-account-status-actions > button {
+  justify-self: start;
+}
+.portal-account-access > div > .card > .card-title,
 .portal-guardian-binding > .card-title {
   margin-block-end: 17px;
   padding-block-end: var(--space-4);
@@ -522,13 +489,13 @@
 }
 /* Each account action has its own color: creating is teal on white,
    deactivating is a warning, and reactivating is solid teal. */
-:root .portal-guardian-search-row > button.portal-guardian-create {
+:root .portal-guardian-directory > button.portal-guardian-create {
   border-color: var(--teal);
   background: var(--surface);
   color: var(--teal);
 }
 :root
-  .portal-guardian-search-row
+  .portal-guardian-directory
   > button.portal-guardian-create:hover:not(:disabled) {
   border-color: var(--teal);
   background: var(--teal);

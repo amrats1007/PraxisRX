@@ -41,7 +41,6 @@ const tabLabels: Record<string, [string, string]> = {
   "patient-merge": ["دمج الملفات", "Merge"],
   messages: ["الرسائل", "Messages"],
   children: ["المرضى", "Patients"],
-  appointments: ["المواعيد", "Appointments"],
   records: ["السجل", "Records"],
   documents: ["المستندات", "Documents"],
   finance: ["المالية", "Finance"],

@@ -65,7 +65,8 @@
   outline: 0;
 }
 .reception-followup-requests {
-  --request-columns: var(--request-base-columns) 15rem;
+  --request-columns: var(--request-base-columns) var(--request-notes-column,)
+    15rem;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -74,7 +75,15 @@
 }
 .reception-followup-requests[data-booked-columns] {
   --request-columns: var(--request-base-columns) minmax(7rem, 0.85fr)
-    minmax(3.5rem, 0.4fr) 7rem;
+    minmax(3.5rem, 0.4fr) var(--request-notes-column,) 7rem;
+}
+.reception-followup-requests[data-guardian-notes] {
+  --request-base-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr)
+    minmax(0, 0.85fr);
+  --request-notes-column: minmax(6rem, 1.3fr);
+}
+.reception-followup-requests[data-guardian-notes] time {
+  white-space: normal;
 }
 .reception-request-list-header,
 .reception-followup-request {
@@ -166,6 +175,9 @@
   font-size: var(--font-size-control);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.reception-request-notes bdi {
+  white-space: pre-wrap;
 }
 .reception-followup-request dd.reception-request-type-change {
   flex-direction: column;
@@ -283,6 +295,10 @@
   border: 0;
 }
 @media (min-width: 1200px) {
+  .reception-request-notes {
+    grid-column: -3 / -2;
+    grid-row: 1;
+  }
   .reception-followup-request dt {
     position: absolute;
     width: 1px;
@@ -330,6 +346,9 @@
     align-content: start;
     justify-items: start;
     gap: 7px;
+  }
+  .reception-followup-request dl > .reception-request-notes {
+    grid-column: 1 / -1;
   }
   .reception-followup-request dt {
     margin: 0;

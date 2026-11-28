@@ -267,16 +267,14 @@ for (const lang of ["ar", "en"])
       effectiveStatus: "pending",
       version: 3,
     };
-    f.setRows([
-      f.followup,
-      {
-        ...f.followup,
-        id: guardianRequest.id,
-        source: "guardian_portal",
-        requestedDate: guardianRequest.startAt,
-        guardianRequest,
-      },
-    ]);
+    const guardianRow = {
+      ...f.followup,
+      id: guardianRequest.id,
+      source: "guardian_portal",
+      requestedDate: guardianRequest.startAt,
+      guardianRequest,
+    };
+    f.setRows([f.followup, guardianRow]);
     const approvals: any[] = [];
     const approvalScopes: string[] = [];
     await page.route(
@@ -286,6 +284,16 @@ for (const lang of ["ar", "en"])
         approvalScopes.push(
           route.request().headers()["x-praxisrx-application"],
         );
+        f.setRows([
+          f.followup,
+          {
+            ...guardianRow,
+            bookingStatus: "booked",
+            appointmentId: "guardian-appointment",
+            bookingDay: "2026-10-26",
+            bookingOrder: 1,
+          },
+        ]);
         return route.fulfill({
           json: {
             data: {
@@ -316,6 +324,11 @@ for (const lang of ["ar", "en"])
     await expect(rows.nth(0).locator(".reception-request-source")).toHaveText(
       ar ? "متابعة الطبيب" : "Doctor Follow-Up",
     );
+    const notesLabel = ar ? "الملاحظات" : "Notes";
+    const notesHeader = page
+      .locator(".reception-request-list-header")
+      .getByText(notesLabel, { exact: true });
+    await expect(notesHeader).toHaveCount(0);
     expect(
       f.requests.some((path) => path.includes("includeGuardian=true")),
     ).toBe(false);
@@ -350,6 +363,10 @@ for (const lang of ["ar", "en"])
     for (const width of [1440, 1200, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect(rows.locator(".reception-request-source")).toBeVisible();
+      await expect(
+        rows.getByText(guardianRequest.notes, { exact: true }),
+      ).toBeVisible();
+      await expect(notesHeader).toHaveCount(1);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -366,8 +383,6 @@ for (const lang of ["ar", "en"])
         exact: true,
       })
       .click();
-    // The request opens the same booking form as a doctor's follow-up,
-    // filled with what the guardian asked for.
     const dialog = page.getByRole("dialog", {
       name: ar ? "تسجيل/حجز زيارة" : "Register / Book Visit",
     });
@@ -384,11 +399,12 @@ for (const lang of ["ar", "en"])
     );
     await expect(source).toHaveValue("guardian");
     await expect(source).toBeDisabled();
-    await expect(
-      dialog.getByLabel(ar ? "ملاحظات" : "Organizational Notes", {
-        exact: true,
-      }),
-    ).toHaveValue(guardianRequest.notes);
+    const visitNotes = dialog.getByLabel(
+      ar ? "ملاحظات" : "Organizational Notes",
+      { exact: true },
+    );
+    await expect(visitNotes).toHaveValue("");
+    await visitNotes.fill("Reception note");
     // Without intake rights the guardian's complaint is shown, not editable.
     await expect(dialog.locator(".registration-intake-details")).toContainText(
       guardianRequest.chiefComplaint,
@@ -433,7 +449,7 @@ for (const lang of ["ar", "en"])
         day: "2026-10-26",
         visitType: "exam",
         priority: "normal",
-        notes: guardianRequest.notes,
+        notes: "Reception note",
         paymentMode: "later",
       },
     ]);
@@ -441,6 +457,16 @@ for (const lang of ["ar", "en"])
     expect(
       f.writes.filter((write) => write.path === "/staff/appointments"),
     ).toHaveLength(0);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .getByRole("combobox", {
+        name: ar ? "حالة الحجز" : "Booking Status",
+      })
+      .selectOption("booked");
+    await expect(notesHeader).toBeVisible();
+    await expect(
+      rows.getByText(guardianRequest.notes, { exact: true }),
+    ).toBeVisible();
   });
 
 for (const lang of ["ar", "en"])
@@ -546,141 +572,178 @@ for (const lang of ["ar", "en"])
     expect(f.requests.some((p) => p.includes("/staff/records"))).toBe(false);
   });
 
-test("follow-up actions use the linked booking and hide after attendance", async ({
-  page,
-}) => {
-  const f = await requestsFixture(page, "en");
-  const future = {
-    ...f.followup,
-    patientName: "Future Booking",
-    bookingStatus: "booked",
-    appointmentId: "a-future",
-    appointmentStatus: "scheduled",
-    bookingDay: "2026-10-25",
-  };
-  const past = {
-    ...future,
-    id: "f-past",
-    patientName: "Past Booking",
-    appointmentId: "a-past",
-    appointmentActionable: true,
-    bookingDay: "2026-10-19",
-  };
-  const attended = {
-    ...past,
-    id: "f-attended",
-    patientName: "Attended Booking",
-    appointmentId: "a-attended",
-    appointmentStatus: "arrived",
-    appointmentActionable: false,
-  };
-  const rows = [future, past, attended];
-  f.setRows(rows);
-  await page.route("**/api/v1/staff/appointments?appointmentId=*", (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    const id = query.get("appointmentId");
-    const row = rows.find((entry) => entry.appointmentId === id);
-    expect(query.get("status")).toBe("scheduled");
-    expect(query.get("patientId")).toBe(f.followup.patientId);
-    if (row === future) expect(query.get("day")).toBe(future.bookingDay);
-    return route.fulfill({
-      json: {
-        data: row
-          ? [
-              ...(row === future
-                ? [{ id: "a-other", status: "scheduled" }]
-                : []),
-              {
-                id,
-                patientId: row.patientId,
-                patientName: row.patientName,
-                status: "scheduled",
-                visitType: "exam",
-                priority: "normal",
-                source: "doctor-followup",
-                bookingDay: row.bookingDay,
-                version: 4,
-              },
-            ]
-          : [],
+for (const source of ["doctor_followup", "guardian_portal"] as const)
+  test(`${source} actions use the linked booking and hide after attendance`, async ({
+    page,
+  }) => {
+    const guardian = source === "guardian_portal";
+    const f = await requestsFixture(page, "en", true, guardian, 5);
+    const future = {
+      ...f.followup,
+      source,
+      ...(guardian
+        ? {
+            appointmentActionable: true,
+            guardianRequest: { notes: "Parent's booking note" },
+          }
+        : {}),
+      patientName: "Future Booking",
+      bookingStatus: "booked",
+      appointmentId: "a-future",
+      appointmentStatus: "scheduled",
+      bookingDay: "2026-10-25",
+    };
+    const past = {
+      ...future,
+      id: "f-past",
+      patientName: "Past Booking",
+      appointmentId: "a-past",
+      appointmentActionable: true,
+      bookingDay: "2026-10-19",
+    };
+    const attended = {
+      ...past,
+      id: "f-attended",
+      patientName: "Attended Booking",
+      appointmentId: "a-attended",
+      appointmentStatus: "arrived",
+      appointmentActionable: false,
+    };
+    const rows = [future, past, attended];
+    f.setRows(rows);
+    await page.route(
+      "**/api/v1/staff/appointments?appointmentId=*",
+      (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        const id = query.get("appointmentId");
+        const row = rows.find((entry) => entry.appointmentId === id);
+        expect(query.get("status")).toBe("scheduled");
+        expect(query.get("patientId")).toBe(f.followup.patientId);
+        if (row === future && !guardian)
+          expect(query.get("day")).toBe(future.bookingDay);
+        return route.fulfill({
+          json: {
+            data: row
+              ? [
+                  ...(row === future
+                    ? [{ id: "a-other", status: "scheduled" }]
+                    : []),
+                  {
+                    id,
+                    patientId: row.patientId,
+                    patientName: row.patientName,
+                    status: "scheduled",
+                    visitType: "exam",
+                    priority: "normal",
+                    source: guardian ? "guardian" : "doctor-followup",
+                    bookingDay: row.bookingDay,
+                    version: 4,
+                  },
+                ]
+              : [],
+          },
+        });
       },
-    });
-  });
-  await page.route("**/api/v1/staff/appointments/a-future", async (route) => {
-    expect(route.request().method()).toBe("PUT");
-    expect(route.request().postDataJSON()).toMatchObject({
-      day: "2026-10-26",
-      version: 4,
-    });
-    future.bookingDay = "2026-10-26";
-    await route.fulfill({
-      json: {
-        data: {
-          id: future.appointmentId,
-          version: 5,
-          bookingDay: future.bookingDay,
-        },
-      },
-    });
-  });
-  await page.route(
-    "**/api/v1/staff/appointments/a-past/cancel",
-    async (route) => {
-      expect(route.request().postDataJSON()).toEqual({
+    );
+    await page.route("**/api/v1/staff/appointments/a-future", async (route) => {
+      expect(route.request().method()).toBe("PUT");
+      if (guardian)
+        expect(route.request().headers()["x-praxisrx-application"]).toBe(
+          "reception/guardian-portal",
+        );
+      expect(route.request().postDataJSON()).toMatchObject({
+        day: "2026-10-26",
         version: 4,
-        reason: "Patient requested cancellation",
       });
-      past.bookingStatus = "pending";
+      future.bookingDay = "2026-10-26";
       await route.fulfill({
-        json: { data: { id: past.appointmentId, status: "cancelled" } },
+        json: {
+          data: {
+            id: future.appointmentId,
+            version: 5,
+            bookingDay: future.bookingDay,
+          },
+        },
       });
-    },
-  );
-  await page
-    .getByRole("button", { name: "Follow-Up Booking Requests", exact: true })
-    .click();
-  await page
-    .getByLabel("Booking Status", { exact: true })
-    .selectOption("booked");
-  const cards = page.locator(".reception-followup-request");
-  const futureRow = cards.filter({ hasText: future.patientName });
-  const pastRow = cards.filter({ hasText: past.patientName });
-  const attendedRow = cards.filter({ hasText: attended.patientName });
-  await expect(attendedRow).toBeVisible();
-  await expect(attendedRow.getByRole("button")).toHaveCount(0);
-  await expect(
-    pastRow.getByRole("button", { name: "Edit Visit" }),
-  ).toBeVisible();
-  const edit = futureRow.getByRole("button", { name: "Edit Visit" });
-  const cancel = futureRow.getByRole("button", { name: "Cancel Visit" });
-  for (const action of [edit, cancel]) {
-    await expect(action).toBeVisible();
-    await expect(action).toHaveText("");
-    await expect(action.locator("svg")).toBeVisible();
-  }
+    });
+    await page.route(
+      "**/api/v1/staff/appointments/a-past/cancel",
+      async (route) => {
+        expect(route.request().postDataJSON()).toEqual({
+          version: 4,
+          reason: "Patient requested cancellation",
+        });
+        if (guardian) {
+          expect(route.request().headers()["x-praxisrx-application"]).toBe(
+            "reception/guardian-portal",
+          );
+          past.appointmentStatus = "cancelled";
+          past.appointmentActionable = false;
+        } else past.bookingStatus = "pending";
+        await route.fulfill({
+          json: { data: { id: past.appointmentId, status: "cancelled" } },
+        });
+      },
+    );
+    if (guardian) {
+      await page.goto("/staff/guardian-portal");
+      await page
+        .getByRole("tab", { name: "Booking Requests", exact: true })
+        .click();
+    } else {
+      await page
+        .getByRole("button", {
+          name: "Follow-Up Booking Requests",
+          exact: true,
+        })
+        .click();
+    }
+    await page
+      .getByLabel("Booking Status", { exact: true })
+      .selectOption("booked");
+    const cards = page.locator(".reception-followup-request");
+    const futureRow = cards.filter({ hasText: future.patientName });
+    const pastRow = cards.filter({ hasText: past.patientName });
+    const attendedRow = cards.filter({ hasText: attended.patientName });
+    await expect(attendedRow).toBeVisible();
+    await expect(attendedRow.getByRole("button")).toHaveCount(0);
+    if (guardian) await expect(futureRow).toContainText("Parent's booking note");
+    await expect(
+      pastRow.getByRole("button", { name: "Edit Visit" }),
+    ).toBeVisible();
+    const edit = futureRow.getByRole("button", { name: "Edit Visit" });
+    const cancel = futureRow.getByRole("button", { name: "Cancel Visit" });
+    for (const action of [edit, cancel]) {
+      await expect(action).toBeVisible();
+      await expect(action).toHaveText("");
+      await expect(action.locator("svg")).toBeVisible();
+    }
 
-  await edit.click();
-  const dialog = page.getByRole("dialog");
-  const date = dialog.getByLabel("Date", { exact: true });
-  await expect(date).toHaveValue("25/10/2026");
-  await date.fill("26/10/2026");
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(
-    futureRow.locator(".reception-request-visit-date time"),
-  ).toHaveAttribute("datetime", "2026-10-26");
+    await edit.click();
+    const dialog = page.getByRole("dialog");
+    const date = dialog.getByLabel("Date", { exact: true });
+    await expect(date).toHaveValue("25/10/2026");
+    await date.fill("26/10/2026");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      futureRow.locator(".reception-request-visit-date time"),
+    ).toHaveAttribute("datetime", "2026-10-26");
 
-  await pastRow.getByRole("button", { name: "Cancel Visit" }).click();
-  await dialog
-    .getByLabel("Cancellation Reason")
-    .fill("Patient requested cancellation");
-  await dialog
-    .getByRole("button", { name: "Confirm Cancellation", exact: true })
-    .click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.locator(".toast")).toContainText("Visit cancelled");
-  await expect(pastRow).toHaveCount(0);
-});
+    await pastRow.getByRole("button", { name: "Cancel Visit" }).click();
+    await dialog
+      .getByLabel("Cancellation Reason")
+      .fill("Patient requested cancellation");
+    await dialog
+      .getByRole("button", { name: "Confirm Cancellation", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".toast")).toContainText("Visit cancelled");
+    if (guardian) {
+      await expect(pastRow).toContainText("Cancelled");
+      await expect(pastRow.getByRole("button")).toHaveCount(0);
+    } else await expect(pastRow).toHaveCount(0);
+  });
 
 for (const lang of ["ar", "en"])
   test(`${lang} an undated follow-up requires choosing a booking date`, async ({
@@ -1222,9 +1285,7 @@ test("a booked request whose visit was cancelled says so instead of keeping its 
     0,
   );
   const ended = cards.filter({ hasText: "Cancelled Booking" });
-  await expect(ended.locator(".reception-request-position dd")).toHaveText(
-    "—",
-  );
+  await expect(ended.locator(".reception-request-position dd")).toHaveText("—");
   await expect(ended.locator(".reception-request-visit-date small")).toHaveText(
     "Cancelled",
   );

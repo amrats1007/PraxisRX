@@ -187,6 +187,16 @@ func TestReceptionRequestSourcesShareFiltersAndPaginationWithoutBooking(t *testi
 	if len(booked) != 1 || booked[0].(map[string]any)["source"] != "guardian_portal" || booked[0].(map[string]any)["appointmentId"] == "" {
 		t.Fatal("approved guardian request lost its source or booking", booked)
 	}
+	bookedRow := booked[0].(map[string]any)
+	if bookedRow["appointmentActionable"] != true {
+		t.Fatal("scheduled guardian booking should be actionable", bookedRow)
+	}
+	appointmentID := bookedRow["appointmentId"].(string)
+	h.post("appointments/"+appointmentID+"/cancel", `{"version":1,"reason":"Guardian requested cancellation"}`, "cancel-approved", 200)
+	cancelled := read("status=booked&source=guardian_portal")
+	if len(cancelled) != 1 || cancelled[0].(map[string]any)["appointmentActionable"] != false || cancelled[0].(map[string]any)["appointmentStatus"] != "cancelled" {
+		t.Fatal("cancelled guardian request should remain visible without actions", cancelled)
+	}
 }
 
 func TestReceptionGuardianSourcesRequireCurrentGuardianRequestReadAuthority(t *testing.T) {

@@ -382,7 +382,8 @@ func (s *Service) reissueGuardianPassword(w http.ResponseWriter, r *http.Request
 // but the account cannot sign in until it is reactivated.
 func (s *Service) setGuardianActive(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Active *bool `json:"active"`
+		Active *bool  `json:"active"`
+		Reason string `json:"reason"`
 	}
 	if err := core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
@@ -392,13 +393,18 @@ func (s *Service) setGuardianActive(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
+	b.Reason = strings.TrimSpace(b.Reason)
+	if b.Reason == "" || len(b.Reason) > 2000 {
+		core.Fail(w, r, core.E("reason_required", 400))
+		return
+	}
 	a := core.ActorFrom(r.Context())
 	id := r.PathValue("id")
 	if id == a.ID {
 		core.Fail(w, r, core.E("forbidden", 403))
 		return
 	}
-	result, err := s.e.Command(r.Context(), a, core.Key(r), "guardian.active", id, map[string]any{"active": *b.Active}, func(tx *sql.Tx) (any, error) {
+	result, err := s.e.Command(r.Context(), a, core.Key(r), "guardian.active", id, map[string]any{"active": *b.Active, "reason": b.Reason}, func(tx *sql.Tx) (any, error) {
 		target, _, err := accountTarget(tx, id)
 		if err != nil {
 			return nil, err
@@ -414,7 +420,7 @@ func (s *Service) setGuardianActive(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
-		return map[string]any{"id": id, "active": *b.Active}, nil
+		return map[string]any{"id": id, "active": *b.Active, "reason": b.Reason}, nil
 	})
 	core.Handle(w, r, result, err)
 }

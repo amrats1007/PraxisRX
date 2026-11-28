@@ -50,40 +50,6 @@
   margin-block-start: 6px;
 }
 
-/* ------------------------------------------------------------ Notice strip */
-.guardian-booking-notice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--teal) 24%, var(--booking-hairline));
-  border-radius: var(--booking-tile-radius);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--teal-soft) 90%, var(--surface)),
-    color-mix(in srgb, var(--teal-soft) 25%, var(--surface))
-  );
-  color: var(--text);
-  font-weight: 600;
-}
-[dir="rtl"] .guardian-booking-notice {
-  background: linear-gradient(
-    270deg,
-    color-mix(in srgb, var(--teal-soft) 90%, var(--surface)),
-    color-mix(in srgb, var(--teal-soft) 25%, var(--surface))
-  );
-}
-.guardian-booking-notice-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--teal);
-  color: var(--surface);
-}
 .guardian-booking-uncertain {
   display: flex;
   flex-wrap: wrap;
@@ -673,15 +639,6 @@
 @media (max-width: 520px) {
   .guardian-booking-requests form > fieldset {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .guardian-booking-notice {
-    align-items: flex-start;
-    padding: 10px 12px;
-    font-size: var(--font-size-small);
-  }
-  .guardian-booking-notice-icon {
-    width: 30px;
-    height: 30px;
   }
   .guardian-booking-title-icon {
     width: 32px;

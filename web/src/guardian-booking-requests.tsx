@@ -57,6 +57,10 @@ const clinicClock = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   hourCycle: "h23",
 });
+const bookingCutoffMessage = (ar: boolean) =>
+  ar
+    ? "انتهى استقبال طلبات الحجز لهذا اليوم عند فتح العيادة. اختر يومًا لاحقًا."
+    : "Today’s booking requests have closed because the clinic has opened. Choose a later day.";
 const clockValue = (value: unknown) => {
   const match = /^(\d{1,2}):(\d{2})/.exec(String(value ?? ""));
   return match ? `${match[1].padStart(2, "0")}:${match[2]}` : "";
@@ -67,29 +71,33 @@ const shiftDay = (value: string, offset: number) => {
   return next.toISOString().slice(0, 10);
 };
 /**
- * Whether the clinic still takes requests for a day, from its weekly hours —
- * the same rule the server applies (a working weekday whose closing time has
- * not passed). Unknown hours leave the decision to the server.
+ * Today's requests close at opening time. Future working days remain
+ * available, and the server checks the cutoff when a request is submitted.
  */
 function requestDayState(
   clinic: Row,
   selected: string,
-): "open" | "closed" | "ended" {
+  now: Date,
+): "open" | "closed" | "cutoff" | "past" {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(selected)) return "open";
+  const today = day(now);
+  if (selected < today) return "past";
   const weekly = clinicWeeklyHours(clinic);
-  if (!weekly.length || !/^\d{4}-\d{2}-\d{2}$/.test(selected)) return "open";
+  if (!weekly.length) return "open";
   const weekday = new Date(selected + "T12:00:00Z").getUTCDay();
   const hours = weekly.find((entry) => Number(entry.day) === weekday);
   if (!hours) return "closed";
-  const closes = clockValue(hours.closes);
-  if (selected === day() && closes && closes <= clinicClock.format(new Date()))
-    return "ended";
+  const opens = clockValue(hours.opens);
+  if (selected === today && opens && clinicClock.format(now) >= opens)
+    return "cutoff";
   return "open";
 }
-function nextRequestDay(clinic: Row, selected: string) {
-  const start = selected > day() ? selected : day();
-  for (let offset = 1; offset <= 14; offset++) {
+function nextRequestDay(clinic: Row, selected: string, now: Date) {
+  const today = day(now);
+  const start = selected < today ? today : shiftDay(selected, 1);
+  for (let offset = 0; offset < 14; offset++) {
     const candidate = shiftDay(start, offset);
-    if (requestDayState(clinic, candidate) === "open") return candidate;
+    if (requestDayState(clinic, candidate, now) === "open") return candidate;
   }
   return undefined;
 }
@@ -263,7 +271,8 @@ export function GuardianBookingRequests({
     } = useApp(),
     ar = lang === "ar",
     owner = useRef(actor?.id).current;
-  const [selectedDay, setDay] = useState(day()),
+  const [now, setNow] = useState(() => new Date());
+  const [selectedDay, setDay] = useState(() => day()),
     [patientId, setPatient] = useState(
       initialPatient || workflowContext?.patientId || "",
     ),
@@ -286,6 +295,21 @@ export function GuardianBookingRequests({
       mounted.current = false;
     };
   }, []);
+  useEffect(() => {
+    let timer: number;
+    const update = () => {
+      window.clearTimeout(timer);
+      const current = new Date();
+      setNow(current);
+      timer = window.setTimeout(update, 60_000 - (current.getTime() % 60_000));
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
   const linked = useResource<Row>("/guardian/children?limit=25"),
     requests = useResource<BookingRequest[]>(
       "/guardian/booking-requests?limit=25",
@@ -303,10 +327,10 @@ export function GuardianBookingRequests({
   const holidayBlocked =
     holiday.data?.days?.find((entry) => entry.date === selectedDay)?.allowed ===
     false;
-  const dayState = requestDayState(clinic, selectedDay);
+  const dayState = requestDayState(clinic, selectedDay, now);
   const dayBlocked = holidayBlocked || dayState !== "open";
   const nextOpenDay =
-    dayState === "open" ? undefined : nextRequestDay(clinic, selectedDay);
+    dayState === "open" ? undefined : nextRequestDay(clinic, selectedDay, now);
   const verified = children(linked.data).filter((child) =>
     field(child, "verified", true),
   );
@@ -350,7 +374,12 @@ export function GuardianBookingRequests({
       busy ||
       !online ||
       !canContinue() ||
-      (!exact && (!selectedPatient || !visitType || dayBlocked || uncertain))
+      (!exact &&
+        (!selectedPatient ||
+          !visitType ||
+          holidayBlocked ||
+          requestDayState(clinic, selectedDay, new Date()) !== "open" ||
+          uncertain))
     )
       return;
     const next = exact
@@ -394,16 +423,14 @@ export function GuardianBookingRequests({
       requests.reload();
     } catch (e) {
       if (canContinue() && attempt.current === next) {
-        // The shared server wording also covers staff slots and walk-ins;
-        // a guardian only needs to know this day no longer takes requests.
         if (
           e instanceof ApiError &&
           (e.code === "clinic_closed" || e.code === "past_appointment")
         )
           reportError(
             ar
-              ? "لا تستقبل العيادة طلبات لهذا اليوم؛ انتهت مواعيد العمل أو أنه ليس يوم عمل. اختر يومًا آخر."
-              : "The clinic is not taking requests for this day; its hours are over or it is not a working day. Choose another day.",
+              ? "العيادة لا تستقبل طلبات لليوم المختار. اختر يومًا آخر."
+              : "The clinic is not taking requests for the selected day. Choose another day.",
           );
         else reportError(e);
         setUncertain(next.status === "uncertain");
@@ -549,16 +576,6 @@ export function GuardianBookingRequests({
   };
   return (
     <div className="guardian-booking-requests">
-      <p className="guardian-booking-notice" role="status">
-        <span className="guardian-booking-notice-icon" aria-hidden="true">
-          <Hourglass size={18} />
-        </span>
-        <span>
-          {ar
-            ? "طلب حجز بانتظار مراجعة العيادة؛ الوقت غير مؤكد"
-            : "Booking request awaiting clinic review; the time is unconfirmed"}
-        </span>
-      </p>
       {inlineError && <p role="alert">{inlineError}</p>}
 
       {uncertain && (
@@ -578,7 +595,7 @@ export function GuardianBookingRequests({
           className="guardian-booking-form-card"
           title={sectionTitle(
             <CalendarPlus size={18} />,
-            ar ? "طلب موعد للمريض" : "Request an Appointment",
+            ar ? "طلب حجز زيارة" : "Request a Visit",
           )}
           subtitle={
             ar
@@ -705,13 +722,15 @@ export function GuardianBookingRequests({
                   <TriangleAlert size={18} aria-hidden="true" />
                   <div>
                     <p>
-                      {dayState === "ended"
-                        ? ar
-                          ? "انتهت مواعيد عمل العيادة لهذا اليوم. اختر يومًا آخر لطلب الموعد."
-                          : "The clinic’s hours for this day are over. Choose another day to request an appointment."
-                        : ar
-                          ? "العيادة لا تعمل في هذا اليوم. اختر يومًا آخر لطلب الموعد."
-                          : "The clinic is closed on this day. Choose another day to request an appointment."}
+                      {dayState === "cutoff"
+                        ? bookingCutoffMessage(ar)
+                        : dayState === "past"
+                          ? ar
+                            ? "انقضى اليوم المختار. اختر يومًا متاحًا لطلب الموعد."
+                            : "The selected day has passed. Choose an available day to request an appointment."
+                          : ar
+                            ? "العيادة لا تعمل في هذا اليوم. اختر يومًا آخر لطلب الموعد."
+                            : "The clinic is closed on this day. Choose another day to request an appointment."}
                     </p>
                     {nextOpenDay && (
                       <button type="button" onClick={() => setDay(nextOpenDay)}>
@@ -766,10 +785,13 @@ export function GuardianBookingRequests({
             <Card
               title={sectionTitle(
                 <CalendarCheck size={18} />,
-                ar
-                  ? "المواعيد المؤكدة في اليوم المختار"
-                  : "Confirmed Appointments on the Selected Day",
+                ar ? "الحجوزات المؤكدة" : "Confirmed Bookings",
               )}
+              subtitle={
+                ar
+                  ? "تظهر هنا الزيارات المؤكدة للتاريخ المختار."
+                  : "Shows confirmed visits for the selected date."
+              }
               aside={
                 <span className="guardian-booking-day-chip">
                   <CalendarDays size={15} aria-hidden="true" />
@@ -847,8 +869,13 @@ export function GuardianBookingRequests({
             className="guardian-booking-requests-card"
             title={sectionTitle(
               <ClipboardList size={18} />,
-              ar ? "طلبات المواعيد" : "Appointment Requests",
+              ar ? "طلبات حجز الزيارة" : "Visit Booking Requests",
             )}
+            subtitle={
+              ar
+                ? "تابع الطلبات التي أرسلتها ولم تراجعها العيادة بعد."
+                : "Track the requests you’ve sent that are still awaiting clinic review."
+            }
             aside={
               pending.length ? (
                 <span className="guardian-booking-count" data-tone="pending">
@@ -879,7 +906,9 @@ export function GuardianBookingRequests({
                 <summary>
                   <History size={16} aria-hidden="true" />
                   <span>
-                    {ar ? "سجل طلبات المواعيد" : "Appointment Request History"}
+                    {ar
+                      ? "سجل طلبات حجز الزيارة"
+                      : "Visit Booking Request History"}
                   </span>
                   {past.length > 0 && (
                     <span className="guardian-booking-count">

@@ -14,9 +14,15 @@ export async function bookingRequestFixture(
     uncertain?: boolean;
     cancelAfterUncertain?: boolean;
     expireDuringApproval?: boolean;
+    now?: string;
+    schedule?: {
+      weeklyHours: { day: number; opens: string; closes: string }[];
+    };
   } = {},
 ) {
-  await page.clock.install({ time: new Date("2030-01-14T06:00:00Z") });
+  await page.clock.install({
+    time: new Date(options.now ?? "2030-01-14T06:00:00Z"),
+  });
   await page.addInitScript((ar) => {
     localStorage.setItem("praxisrx-language", ar ? "ar" : "en");
     localStorage.setItem("praxisrx-theme", "light");
@@ -236,7 +242,7 @@ export async function bookingRequestFixture(
           nameAr: "عيادة الاختبار للأطفال",
           nameEn: "Synthetic clinic",
         },
-        schedule: {},
+        schedule: options.schedule ?? {},
         policies: [],
         visitTypes: [
           {

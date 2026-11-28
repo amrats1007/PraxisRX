@@ -60,7 +60,14 @@ func (s *Service) registry(m *http.ServeMux, mw core.Middleware) {
 				phoneSearch = "%" + national + "%"
 			}
 		}
-		out, err := pageRows(w, r, s.e.DB, "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR REPLACE(phone,' ','') LIKE ? OR username LIKE ? OR identity LIKE ?) ORDER BY created_at DESC,id DESC", search, search, phoneSearch, search, search)
+		statement := "SELECT id,name,username,phone,address,identity,active,created_at FROM users WHERE portal='guardian' AND (name LIKE ? OR phone LIKE ? OR REPLACE(phone,' ','') LIKE ? OR username LIKE ? OR identity LIKE ?)"
+		switch r.URL.Query().Get("status") {
+		case "active":
+			statement += " AND active=1"
+		case "inactive":
+			statement += " AND active=0"
+		}
+		out, err := pageRows(w, r, s.e.DB, statement+" ORDER BY created_at DESC,id DESC", search, search, phoneSearch, search, search)
 		core.Handle(w, r, out, err)
 	})
 	s.route(m, mw, "GET", "staff/bindings", "guardians.manage", func(w http.ResponseWriter, r *http.Request) {

@@ -11,8 +11,11 @@ func updateBody(version int, start string) string {
 	return fmt.Sprintf(`{"version":%d,"startAt":%q,"visitType":"consult","priority":"normal","source":"edited","notes":"note","reason":"reschedule"}`, version, start)
 }
 func TestStaffAppointmentUpdateBypassesCalendarAndKeepsOrigin(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	setDailyLimits(t, h, `[{"day":2,"normal":1}]`)
+	if _, err := h.db.Exec("UPDATE settings SET value=json_set(value,'$.opens','09:00') WHERE key='schedule'"); err != nil {
+		t.Fatal(err)
+	}
 	code, out := portalRequestReservation(h, `{"patientId":"p","startAt":"2026-10-06T13:00:00+03:00","visitType":"consult","priority":"normal","source":"phone"}`, "guardian-book")
 	if code != 200 {
 		t.Fatal(code, out)
@@ -45,7 +48,7 @@ func TestStaffAppointmentUpdateBypassesCalendarAndKeepsOrigin(t *testing.T) {
 	noAttendance(t, h)
 }
 func TestAppointmentUpdateMergedSourceAndPortalQuota(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.portalLimits',json('{"daily":1,"total":1}')) WHERE key='schedule'`); err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +122,7 @@ func TestAppointmentUpdateRejectsOversizedSourceWithoutMutation(t *testing.T) {
 	}
 }
 func TestStaffAppointmentUpdateRetainsGuardianOriginWithoutPortalQuotaGate(t *testing.T) {
-	h := setup(t)
+	h := setupBeforeClinicOpening(t)
 	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.portalLimits',json('{"daily":1,"total":1}')) WHERE key='schedule'`); err != nil {
 		t.Fatal(err)
 	}
