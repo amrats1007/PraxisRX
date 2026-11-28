@@ -109,15 +109,13 @@ test("guardian requests a day without choosing a time; the clinic team sets it",
 }) => {
   await bookingRequestFixture(page, { guardian: true });
   await page.locator(".patient-picker select").selectOption("child");
-  // No time list or "Booking Time" section; a note explains who sets it.
+  // No time list or "Booking Time" section; the page notice says the time
+  // stays unconfirmed until the clinic reviews the request.
   await expect(page.locator(".slots, .booking-slot-field")).toHaveCount(0);
   await expect(page.getByText("Booking Time", { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByText(
-      "The clinic team sets the appointment time when it confirms the booking.",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(page.locator(".guardian-booking-notice")).toHaveText(
+    "Booking request awaiting clinic review; the time is unconfirmed",
+  );
   const send = page.getByRole("button", {
     name: "Send Booking Request",
     exact: true,

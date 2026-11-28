@@ -143,11 +143,6 @@ test("guardian booking request on touch asks for a day without a time grid", asy
   // The clinic team sets the time, so there is no slot grid to tap.
   await expect(page.locator(".slots button")).toHaveCount(0);
   await expect(
-    page.getByText("يحدد فريق العيادة وقت الموعد عند تأكيد الحجز.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
     page.getByRole("button", { name: "إرسال طلب الحجز", exact: true }),
   ).toBeEnabled();
   await shot(page, "guardian-booking");

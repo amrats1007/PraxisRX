@@ -100,8 +100,8 @@ export function PasswordChange({
         autoComplete="new-password"
         help={
           lang === "ar"
-            ? "استخدم كلمة مرور من ١٢ حرفاً على الأقل"
-            : "Use a password of at least 12 characters"
+            ? "استخدم كلمة مرور من ٦ أحرف على الأقل"
+            : "Use a password of at least 6 characters"
         }
       />
       <Field

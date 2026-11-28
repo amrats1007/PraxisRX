@@ -1582,18 +1582,18 @@ dd {
 }
 .attribution {
   border-top: 1px solid var(--border);
-  padding: 6px 34px;
+  padding: 2px 34px;
   text-align: start;
   color: var(--muted);
   font-size: var(--font-size-small);
   background: var(--surface);
 }
 .footer-overview {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 24px;
+  gap: 0 16px;
   max-width: 1170px;
   margin-inline: auto;
 }
@@ -1612,17 +1612,17 @@ dd {
 html[lang="ar"] .footer-brand {
   display: inline-flex;
   max-width: 100%;
-  min-height: 28px;
+  min-height: 22px;
   font-size: var(--font-size-small);
 }
 .footer-brand .brand-symbol-frame {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
 }
 .footer-brand .brand-symbol {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
 }
 .footer-release {
   white-space: nowrap;
@@ -1648,18 +1648,16 @@ html[lang="ar"] .footer-brand {
   white-space: nowrap;
 }
 .footer-policy-links {
-  grid-column: 1 / -1;
-  grid-row: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
 }
 .footer-policy-links button {
-  padding: 8px 10px;
-  min-height: 44px;
-  font-size: var(--font-size-action);
+  padding: 2px 8px;
+  min-height: 26px;
+  font-size: var(--font-size-small);
   border-color: transparent;
   color: var(--teal);
   background: transparent;
@@ -1668,6 +1666,10 @@ html[lang="ar"] .footer-brand {
 .footer-policy-links button:hover {
   background: var(--teal-soft);
   border-color: var(--border);
+}
+html[data-device="phone"] .footer-policy-links button,
+html[data-device="tablet"] .footer-policy-links button {
+  min-height: 44px;
 }
 .footer-policy-content {
   color: var(--text);
@@ -1685,8 +1687,6 @@ html[lang="ar"] .footer-brand {
   font-size: var(--font-size-small);
 }
 .footer-overview > .footer-copyright {
-  grid-column: 2;
-  grid-row: 1;
   margin: 0;
   max-width: 1170px;
   font-size: var(--font-size-small);
@@ -1711,10 +1711,6 @@ html[lang="ar"] .footer-brand {
   }
 }
 @media (max-width: 700px) {
-  .footer-overview {
-    display: flex;
-    flex-wrap: wrap;
-  }
   .footer-overview > .footer-copyright,
   .footer-policy-links {
     flex-basis: 100%;

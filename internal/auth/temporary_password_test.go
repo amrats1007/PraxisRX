@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-func TestTemporaryPasswordIsTwelveReadableCharacters(t *testing.T) {
+func TestTemporaryPasswordIsSixReadableCharacters(t *testing.T) {
 	seen := map[string]bool{}
 	for i := 0; i < 200; i++ {
 		password := temporaryPassword()
-		if len(password) != TemporaryPasswordLength || TemporaryPasswordLength != 12 {
-			t.Fatalf("temporary password %q has %d characters, want 12", password, len(password))
+		if len(password) != TemporaryPasswordLength || TemporaryPasswordLength != 6 {
+			t.Fatalf("temporary password %q has %d characters, want 6", password, len(password))
 		}
 		for _, r := range password {
 			if !strings.ContainsRune(temporaryPasswordAlphabet, r) {

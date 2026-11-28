@@ -138,7 +138,7 @@ function GuardianClinicHours({ clinic, lang }: { clinic: Row; lang: Lang }) {
               </dt>
               <dd>
                 {hours ? (
-                  <bdi dir="ltr">
+                  <bdi dir={arabic ? "rtl" : "ltr"}>
                     <span dir={arabic ? "rtl" : "ltr"}>
                       {clinicTime(hours.opens, lang)}
                     </span>

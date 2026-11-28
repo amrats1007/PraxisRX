@@ -300,7 +300,7 @@ export function ClinicWeeklyHours({
               <dt>{day}</dt>
               <dd>
                 {hours ? (
-                  <bdi dir="ltr">
+                  <bdi dir={lang === "ar" ? "rtl" : "ltr"}>
                     <span dir={lang === "ar" ? "rtl" : "ltr"}>
                       {clinicTime(hours.opens, lang)}
                     </span>

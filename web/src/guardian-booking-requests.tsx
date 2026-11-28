@@ -8,7 +8,9 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   ChevronDown,
+  ClipboardList,
   Clock3,
   History,
   Hourglass,
@@ -16,6 +18,7 @@ import {
   Stethoscope,
   TriangleAlert,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { ApiError, children, field, list, type Row } from "./api";
 import { clinicWeeklyHours } from "./clinic-presentation";
 import {
@@ -33,7 +36,6 @@ import {
 import Modal from "./modal";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName } from "./patient-name";
-import { GuardianPatientSummary } from "./guardian-patient-context";
 import "./guardian-booking-requests.css";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
@@ -90,6 +92,18 @@ function nextRequestDay(clinic: Row, selected: string) {
     if (requestDayState(clinic, candidate) === "open") return candidate;
   }
   return undefined;
+}
+
+/** A card heading with a small tinted icon chip, as on the guardian home. */
+function sectionTitle(icon: ReactNode, text: string) {
+  return (
+    <span className="guardian-booking-title">
+      <span className="guardian-booking-title-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span>{text}</span>
+    </span>
+  );
 }
 
 function GuardianBookingCancellation({
@@ -336,8 +350,7 @@ export function GuardianBookingRequests({
       busy ||
       !online ||
       !canContinue() ||
-      (!exact &&
-        (!selectedPatient || !visitType || dayBlocked || uncertain))
+      (!exact && (!selectedPatient || !visitType || dayBlocked || uncertain))
     )
       return;
     const next = exact
@@ -407,7 +420,9 @@ export function GuardianBookingRequests({
     return null;
   const visitTypeName = (id: string) => {
     const type = types.find((entry) => entry.id === id);
-    return type ? String(type[ar ? "nameAr" : "nameEn"] || type.nameAr || "") : "";
+    return type
+      ? String(type[ar ? "nameAr" : "nameEn"] || type.nameAr || "")
+      : "";
   };
   // Guardians read "Arrived" about their own child, not the staff "they came".
   const statusLabel = (status: string) =>
@@ -444,31 +459,33 @@ export function GuardianBookingRequests({
                 {receptionLabel(row.effectiveStatus, lang)}
               </span>
             </header>
-            <p className="guardian-booking-request-day">
-              <CalendarDays size={16} aria-hidden="true" />
-              {row.dayOnly ? (
-                <span>
-                  {ar ? "اليوم المطلوب: " : "Requested Day: "}
-                  <bdi>{fileDate(row.startAt, lang)}</bdi>
-                </span>
-              ) : (
-                <span>
-                  {ar ? "الوقت المطلوب: " : "Requested Time: "}
-                  {date(row.startAt, lang)}
-                </span>
-              )}
-            </p>
-            {(type || row.priority === "urgent") && (
-              <p className="guardian-booking-tags">
-                {type && (
-                  <span className="guardian-booking-tag">
-                    <Stethoscope size={14} aria-hidden="true" />
-                    {type}
+            <div className="guardian-booking-request-meta">
+              <p className="guardian-booking-request-day">
+                <CalendarDays size={16} aria-hidden="true" />
+                {row.dayOnly ? (
+                  <span>
+                    {ar ? "اليوم المطلوب: " : "Requested Day: "}
+                    <bdi>{fileDate(row.startAt, lang)}</bdi>
+                  </span>
+                ) : (
+                  <span>
+                    {ar ? "الوقت المطلوب: " : "Requested Time: "}
+                    {date(row.startAt, lang)}
                   </span>
                 )}
-                {row.priority === "urgent" && urgentTag}
               </p>
-            )}
+              {(type || row.priority === "urgent") && (
+                <p className="guardian-booking-tags">
+                  {type && (
+                    <span className="guardian-booking-tag">
+                      <Stethoscope size={14} aria-hidden="true" />
+                      {type}
+                    </span>
+                  )}
+                  {row.priority === "urgent" && urgentTag}
+                </p>
+              )}
+            </div>
             {row.chiefComplaint && (
               <p className="guardian-booking-request-note">
                 {row.chiefComplaint}
@@ -559,7 +576,10 @@ export function GuardianBookingRequests({
       <div className="guardian-booking-layout">
         <Card
           className="guardian-booking-form-card"
-          title={ar ? "طلب موعد للمريض" : "Request an Appointment"}
+          title={sectionTitle(
+            <CalendarPlus size={18} />,
+            ar ? "طلب موعد للمريض" : "Request an Appointment",
+          )}
           subtitle={
             ar
               ? "اختر المريض واليوم ونوع الزيارة، وسيؤكد فريق العيادة الموعد."
@@ -585,6 +605,7 @@ export function GuardianBookingRequests({
                 <SelectPatient
                   patients={verified}
                   value={patientId}
+                  nameIcon={false}
                   onChange={(id) => {
                     setPatient(id);
                     updateWorkflowContext?.({
@@ -608,7 +629,6 @@ export function GuardianBookingRequests({
                       : "The selected patient is not in your current links. Choose a linked patient."}
                   </p>
                 )}
-                <GuardianPatientSummary patient={selectedPatient} />
               </State>
               <HolidayDateField
                 action="guardianRequest"
@@ -702,16 +722,7 @@ export function GuardianBookingRequests({
                     )}
                   </div>
                 </div>
-              ) : (
-                <p className="callout wide guardian-booking-hint">
-                  <Clock3 size={18} aria-hidden="true" />
-                  <span>
-                    {ar
-                      ? "يحدد فريق العيادة وقت الموعد عند تأكيد الحجز."
-                      : "The clinic team sets the appointment time when it confirms the booking."}
-                  </span>
-                </p>
-              )}
+              ) : null}
               <label className="field wide">
                 <span>{ar ? "الشكوى الرئيسية" : "Chief Complaint"}</span>
                 <textarea
@@ -753,11 +764,12 @@ export function GuardianBookingRequests({
         <div className="guardian-booking-side">
           <section className="guardian-confirmed-bookings">
             <Card
-              title={
+              title={sectionTitle(
+                <CalendarCheck size={18} />,
                 ar
                   ? "المواعيد المؤكدة في اليوم المختار"
-                  : "Confirmed Appointments on the Selected Day"
-              }
+                  : "Confirmed Appointments on the Selected Day",
+              )}
               aside={
                 <span className="guardian-booking-day-chip">
                   <CalendarDays size={15} aria-hidden="true" />
@@ -833,7 +845,10 @@ export function GuardianBookingRequests({
           </section>
           <Card
             className="guardian-booking-requests-card"
-            title={ar ? "طلبات المواعيد" : "Appointment Requests"}
+            title={sectionTitle(
+              <ClipboardList size={18} />,
+              ar ? "طلبات المواعيد" : "Appointment Requests",
+            )}
             aside={
               pending.length ? (
                 <span className="guardian-booking-count" data-tone="pending">

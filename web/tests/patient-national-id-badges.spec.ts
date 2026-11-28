@@ -336,14 +336,13 @@ for (const lang of ["ar", "en"] as const) {
     );
     const picker = page.locator(".patient-picker");
     await picker.locator("select").selectOption(patient.id);
+    // The booking form shows only the picker: no name icon, no summary card,
+    // and the ID stays in the table.
     await expect(
       picker.locator(".patient-picker-selection > .patient-name-icon"),
-    ).toBeVisible();
-    // The picker and the selected patient summary leave the ID to the table.
-    await expect(picker.locator(".patient-national-id-badge")).toHaveCount(0);
-    await expect(
-      page.locator(".guardian-patient-summary .patient-national-id-badge"),
     ).toHaveCount(0);
+    await expect(page.locator(".guardian-patient-summary")).toHaveCount(0);
+    await expect(picker.locator(".patient-national-id-badge")).toHaveCount(0);
   });
 
   test(`${lang} operational accounts without patient read never display a national ID badge`, async ({

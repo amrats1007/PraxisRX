@@ -260,7 +260,7 @@ for (const lang of ["ar", "en"] as const) {
         return positions;
       });
       expect(positions).toHaveLength(5);
-      const physicalOrder = lang === "ar" ? [1, 0, 2, 4, 3] : [0, 1, 2, 3, 4];
+      const physicalOrder = lang === "ar" ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4];
       for (let index = 1; index < physicalOrder.length; index++)
         expect(positions[physicalOrder[index - 1]]).toBeLessThan(
           positions[physicalOrder[index]],

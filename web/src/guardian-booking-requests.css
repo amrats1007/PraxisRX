@@ -1,8 +1,13 @@
 /* Guardian portal → Appointments: request form beside the selected day's
-   confirmed appointments and the guardian's own booking requests. */
+   confirmed appointments and the guardian's own booking requests. Same
+   visual language as the guardian home: soft teal surfaces, rounded tiles,
+   hairline borders and a thin status accent instead of heavy side bars. */
 .guardian-booking-requests {
-  --booking-radius: 16px;
+  --booking-radius: 18px;
   --booking-tile-radius: 14px;
+  --booking-hairline: color-mix(in srgb, var(--border) 60%, transparent);
+  --booking-tile: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
+  --booking-accent: 3px;
   display: grid;
   gap: 20px;
   min-width: 0;
@@ -13,7 +18,36 @@
 .guardian-booking-requests .card {
   min-width: 0;
   margin: 0;
+  border-color: var(--booking-hairline);
   border-radius: var(--booking-radius);
+}
+
+/* -------------------------------------------------------- Section headings */
+.guardian-booking-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.guardian-booking-title-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.guardian-booking-requests-card .guardian-booking-title-icon {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.guardian-booking-requests .card-title {
+  align-items: flex-start;
+}
+.guardian-booking-requests .card-title-subtitle {
+  margin-block-start: 6px;
 }
 
 /* ------------------------------------------------------------ Notice strip */
@@ -22,13 +56,13 @@
   align-items: center;
   gap: 12px;
   margin: 0;
-  padding: 10px 16px;
-  border: 1px solid color-mix(in srgb, var(--teal) 28%, var(--border));
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 24%, var(--booking-hairline));
   border-radius: var(--booking-tile-radius);
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--teal-soft) 85%, var(--surface)),
-    var(--surface)
+    color-mix(in srgb, var(--teal-soft) 90%, var(--surface)),
+    color-mix(in srgb, var(--teal-soft) 25%, var(--surface))
   );
   color: var(--text);
   font-weight: 600;
@@ -36,20 +70,19 @@
 [dir="rtl"] .guardian-booking-notice {
   background: linear-gradient(
     270deg,
-    color-mix(in srgb, var(--teal-soft) 85%, var(--surface)),
-    var(--surface)
+    color-mix(in srgb, var(--teal-soft) 90%, var(--surface)),
+    color-mix(in srgb, var(--teal-soft) 25%, var(--surface))
   );
 }
 .guardian-booking-notice-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--teal);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teal) 30%, transparent);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--teal);
+  color: var(--surface);
 }
 .guardian-booking-uncertain {
   display: flex;
@@ -65,7 +98,7 @@
 /* ------------------------------------------------------------------ Layout */
 .guardian-booking-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -79,8 +112,18 @@
 }
 
 /* -------------------------------------------------------------------- Form */
+/* A soft teal wash at the top, like the guardian home welcome card. */
 .guardian-booking-form-card {
-  border-block-start: 4px solid var(--teal);
+  border-color: color-mix(in srgb, var(--teal) 22%, var(--booking-hairline));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--teal-soft) 70%, var(--surface)) 0,
+    var(--surface) 150px
+  );
+}
+.guardian-booking-form-card .guardian-booking-title-icon {
+  background: var(--teal);
+  color: var(--surface);
 }
 .guardian-booking-requests form > fieldset {
   display: grid;
@@ -91,13 +134,19 @@
 .guardian-booking-requests form > fieldset > .patient-picker,
 .guardian-booking-requests form > fieldset > .guardian-patient-summary,
 .guardian-booking-requests form > fieldset > .callout,
+.guardian-booking-requests form > fieldset > .guardian-priority-choice,
 .guardian-booking-requests form > fieldset > .pagination,
 .guardian-booking-requests form > fieldset > .guardian-booking-submit {
   grid-column: 1 / -1;
 }
+.guardian-booking-requests form textarea {
+  min-height: 84px;
+}
 
 /* Priority as two large choices instead of a two-option dropdown. */
 .guardian-priority-choice {
+  /* Not the form's two-column grid: the choices span the whole row. */
+  display: block;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -114,6 +163,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  width: 100%;
+  max-width: 440px;
 }
 .guardian-priority-choice label {
   position: relative;
@@ -139,6 +190,8 @@
   background: var(--input-bg);
   color: var(--muted);
   font-weight: 600;
+  overflow-wrap: normal;
+  white-space: nowrap;
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,
@@ -147,6 +200,9 @@
 }
 .guardian-priority-choice label:hover > span {
   border-color: var(--teal);
+}
+.guardian-priority-choice label[data-value="urgent"]:hover > span {
+  border-color: var(--danger);
 }
 .guardian-priority-choice input:checked + span {
   border-color: var(--teal);
@@ -175,6 +231,7 @@
   align-items: flex-start;
   gap: 10px;
   margin: 0;
+  border-radius: 12px;
 }
 .guardian-booking-hint > svg {
   flex: none;
@@ -208,9 +265,13 @@
 .guardian-booking-submit {
   justify-content: center;
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
+  margin-block-start: 4px;
   border-radius: 12px;
   font-weight: 700;
+}
+.guardian-booking-submit:not(:disabled) {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--teal) 28%, transparent);
 }
 
 /* ------------------------------------------------------------ Shared parts */
@@ -226,7 +287,9 @@
   white-space: nowrap;
 }
 .guardian-booking-day-chip {
+  min-height: 32px;
   padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--teal) 25%, transparent);
   background: var(--teal-soft);
   color: var(--teal);
 }
@@ -239,14 +302,21 @@
   color: var(--muted);
 }
 .guardian-booking-count[data-tone="pending"] {
+  min-width: 30px;
+  height: 30px;
   background: var(--warning-bg);
   color: var(--warning-text);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--warning-text) 30%, transparent);
 }
 .guardian-booking-caption {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg);
   color: var(--muted);
   font-size: var(--font-size-small);
 }
@@ -265,8 +335,9 @@
   gap: 5px;
   max-width: 100%;
   padding: 3px 10px;
+  border: 1px solid var(--booking-hairline);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--muted);
   font-size: var(--font-size-small);
   overflow-wrap: anywhere;
@@ -275,38 +346,65 @@
   flex: none;
 }
 .guardian-booking-tag[data-tone="urgent"] {
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   background: var(--danger-soft);
   color: var(--danger);
   font-weight: 600;
 }
+
+/* Status badges: soft pill with a leading dot in the status colour. */
 .guardian-booking-requests .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border-radius: 999px;
   padding: 3px 11px;
   font-weight: 600;
+  white-space: nowrap;
+}
+.guardian-booking-requests .badge::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .guardian-booking-requests :is(.badge-scheduled, .badge-approved) {
   background: var(--teal-soft);
   color: var(--teal);
 }
+.guardian-booking-requests .badge-pending {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
 .guardian-booking-requests .badge-arrived {
   background: var(--info-bg);
   color: var(--info-text);
 }
+.guardian-booking-requests
+  :is(.badge-rejected, .badge-cancelled, .badge-expired, .badge-no_show) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
 .guardian-booking-empty {
   margin: 0;
-  padding: 16px;
+  padding: 18px 16px;
   border: 1px dashed var(--border);
   border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
   color: var(--muted);
   text-align: center;
 }
 .guardian-booking-cancel {
-  justify-self: start;
-  min-height: 38px;
-  padding: 6px 14px;
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  justify-self: end;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
   border-radius: 10px;
+  background: transparent;
   color: var(--danger);
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .guardian-booking-cancel:hover:not(:disabled) {
@@ -314,10 +412,42 @@
   background: var(--danger-soft);
 }
 
+/* Tiles: hairline border, a thin status accent on the inline-start edge
+   drawn inside the rounded corners, and a slight lift on hover. */
+.guardian-confirmed-item,
+.guardian-booking-request-item {
+  --status-tone: var(--teal);
+  position: relative;
+  border: 1px solid var(--booking-hairline);
+  border-radius: var(--booking-tile-radius);
+  background: var(--surface);
+  box-shadow: 0 1px 2px
+    color-mix(in srgb, var(--navy, #1b3a54) 6%, transparent);
+  min-width: 0;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.guardian-confirmed-item::before,
+.guardian-booking-request-item::before {
+  content: "";
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: -1px;
+  width: var(--booking-accent);
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+  background: var(--status-tone);
+}
+.guardian-confirmed-item:hover,
+.guardian-booking-request-item:hover {
+  border-color: color-mix(in srgb, var(--status-tone) 40%, var(--border));
+}
+
 /* --------------------------------------------- Confirmed appointments list */
 .guardian-confirmed-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -326,17 +456,12 @@
   min-width: 0;
 }
 .guardian-confirmed-item {
-  --status-tone: var(--teal);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
+  align-items: center;
   gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--status-tone);
-  border-radius: var(--booking-tile-radius);
-  background: var(--surface);
-  min-width: 0;
+  padding: 12px;
+  padding-inline-start: 14px;
 }
 .guardian-confirmed-item[data-status="arrived"] {
   --status-tone: var(--info-text);
@@ -352,18 +477,19 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 4px;
-  min-width: 86px;
-  min-height: 72px;
+  gap: 2px;
+  min-width: 88px;
+  min-height: 74px;
   padding: 8px 10px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--status-tone) 12%, var(--surface));
+  background: color-mix(in srgb, var(--status-tone) 11%, var(--surface));
   color: var(--status-tone);
   text-align: center;
 }
 .guardian-confirmed-when > span {
   font-size: var(--font-size-small);
   font-weight: 600;
+  opacity: 0.85;
 }
 .guardian-confirmed-when > strong {
   font-size: 1.15rem;
@@ -371,7 +497,7 @@
   white-space: nowrap;
 }
 .guardian-confirmed-when[data-kind="position"] > strong {
-  font-size: 1.6rem;
+  font-size: 1.7rem;
 }
 .guardian-confirmed-when[data-kind="day"] > strong {
   font-size: var(--font-size-small);
@@ -379,13 +505,13 @@
 }
 .guardian-confirmed-body {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 .guardian-confirmed-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 10px;
 }
@@ -408,19 +534,15 @@
 }
 .guardian-booking-request-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 .guardian-booking-request-item {
   --status-tone: var(--muted);
   display: grid;
   gap: 10px;
   padding: 14px;
-  border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--status-tone);
-  border-radius: var(--booking-tile-radius);
-  background: var(--surface);
+  padding-inline-start: 16px;
   overflow-wrap: anywhere;
-  min-width: 0;
 }
 .guardian-booking-request-item[data-status="pending"] {
   --status-tone: var(--warning-text);
@@ -440,10 +562,19 @@
   flex-wrap: wrap;
   gap: 8px 10px;
   justify-content: space-between;
-  align-items: start;
+  align-items: center;
 }
-.guardian-booking-request-item > p {
+.guardian-booking-request-item p {
   margin: 0;
+}
+/* Requested day and the visit tags share one wrapping row. */
+.guardian-booking-request-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
 }
 .guardian-booking-request-day,
 .guardian-booking-requests .current-booking-state {
@@ -462,10 +593,21 @@
 }
 .guardian-booking-request-note {
   padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--bg);
+  border-inline-start: 3px solid var(--booking-hairline);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   color: var(--text);
   white-space: pre-line;
+}
+.guardian-booking-requests .current-booking-state {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--booking-tile);
+  font-size: var(--font-size-small);
+}
+.guardian-booking-requests .current-booking-state > svg {
+  color: var(--teal);
 }
 .guardian-booking-request-reason {
   color: var(--muted);
@@ -473,17 +615,18 @@
 }
 
 .guardian-booking-history {
-  border-block-start: 1px solid var(--border);
   margin-block-start: 18px;
-  padding-block-start: 8px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--booking-hairline);
 }
 .guardian-booking-history > summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding-inline: 4px;
-  border-radius: 10px;
+  min-height: 46px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   cursor: pointer;
   font-weight: 600;
   list-style: none;
@@ -493,6 +636,11 @@
 }
 .guardian-booking-history > summary:hover {
   color: var(--teal);
+  background: var(--booking-tile);
+}
+.guardian-booking-history > summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--teal) 45%, transparent);
+  outline-offset: 2px;
 }
 .guardian-booking-history > summary > svg:first-child {
   color: var(--muted);
@@ -510,6 +658,13 @@
 }
 
 /* -------------------------------------------------------------- Responsive */
+/* Wide screens keep the request form in view while the lists scroll. */
+@media (min-width: 1101px) and (min-height: 760px) {
+  .guardian-booking-form-card {
+    position: sticky;
+    top: 20px;
+  }
+}
 @media (max-width: 1100px) {
   .guardian-booking-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -528,12 +683,17 @@
     width: 30px;
     height: 30px;
   }
+  .guardian-booking-title-icon {
+    width: 32px;
+    height: 32px;
+  }
   /* The time tile becomes a compact strip above the details so names and
      actions keep the card's full width. */
   .guardian-confirmed-item {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 12px;
+    padding-inline-start: 14px;
   }
   .guardian-confirmed-when {
     display: inline-flex;
@@ -548,10 +708,16 @@
   .guardian-confirmed-when[data-kind="position"] > strong {
     font-size: 1.15rem;
   }
+  .guardian-booking-cancel {
+    justify-self: stretch;
+    justify-content: center;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .guardian-priority-choice label > span,
-  .guardian-booking-history-chevron {
+  .guardian-booking-history-chevron,
+  .guardian-confirmed-item,
+  .guardian-booking-request-item {
     transition: none;
   }
 }

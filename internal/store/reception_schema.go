@@ -23,6 +23,9 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []strin
 	if err := applyPaymentMethodChoices(ctx, tx); err != nil {
 		return err
 	}
+	if err := closeUnlinkedBookingRequests(ctx, tx); err != nil {
+		return err
+	}
 	// Search terms now carry every spelling of each phone number ("+20 101…",
 	// "0101…"); refresh existing patients once so older records match either.
 	const phoneFormsMigration = "patient-search-phone-forms-v1"

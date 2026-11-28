@@ -441,7 +441,7 @@ type NewAccountStep = 1 | 2;
 type DetailsError = { field?: string; message: string };
 /** Mirrors the server's account rules so step 1 rejects what creation would. */
 const USERNAME_PATTERN = "[A-Za-z0-9_.@+\\-]{3,100}";
-const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MIN_LENGTH = 6;
 const usernameRule = (ar: boolean) =>
   ar
     ? "اسم المستخدم يُكتب بأحرف إنجليزية أو أرقام أو الرموز _ . @ + - فقط، من 3 إلى 100 حرف."
@@ -452,7 +452,7 @@ const nameRule = (ar: boolean) =>
     : "Enter the name in Arabic or in English.";
 const passwordRule = (ar: boolean) =>
   ar
-    ? `كلمة المرور يجب ألا تقل عن ${PASSWORD_MIN_LENGTH} حرفًا، أو اتركها فارغة لتوليد كلمة مؤقتة.`
+    ? `كلمة المرور يجب ألا تقل عن ${PASSWORD_MIN_LENGTH} أحرف، أو اتركها فارغة لتوليد كلمة مؤقتة.`
     : `The password must be at least ${PASSWORD_MIN_LENGTH} characters, or leave it empty for a temporary one.`;
 function detailsRuleMessage(field: HTMLInputElement, ar: boolean) {
   const v = field.validity;
@@ -783,8 +783,8 @@ function NewAccount({
                   maxLength={256}
                   help={
                     ar
-                      ? "12 حرفًا على الأقل، أو اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة"
-                      : "At least 12 characters, or leave empty for a temporary password valid for 24 hours"
+                      ? `${PASSWORD_MIN_LENGTH} أحرف على الأقل، أو اتركها فارغة لتوليد كلمة مؤقتة لمدة 24 ساعة`
+                      : `At least ${PASSWORD_MIN_LENGTH} characters, or leave empty for a temporary password valid for 24 hours`
                   }
                 />
               </AdministrationSection>

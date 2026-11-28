@@ -414,10 +414,31 @@ html {
     margin-inline-start: var(--guardian-sidebar-width);
     width: calc(100% - var(--guardian-sidebar-width));
   }
+  /* The offline banner sits outside .app-shell, so line it up with the page
+     column beside the menu instead of centring it under the menu. */
+  body:has(.app-shell[data-workspace="guardian"] > .sidebar)
+    .system-connection-banner {
+    --connection-banner-gutter: var(--guardian-content-gutter, 34px);
+    --guardian-page-width: calc(100% - var(--guardian-sidebar-width));
+    inline-size: calc(
+      min(var(--guardian-page-width), 1600px) - 2 *
+        var(--connection-banner-gutter)
+    );
+    margin-inline-start: calc(
+      var(--guardian-sidebar-width) +
+        max(
+          var(--connection-banner-gutter),
+          (var(--guardian-page-width) - 1600px) / 2 +
+            var(--connection-banner-gutter)
+        )
+    );
+    margin-inline-end: 0;
+  }
 }
 @media (min-width: 851px) and (max-width: 1180px) {
   body:has(.app-shell[data-workspace="guardian"] > .sidebar) {
     --guardian-sidebar-width: 224px;
+    --guardian-content-gutter: 23px;
   }
 }
 

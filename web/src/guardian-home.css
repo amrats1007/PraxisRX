@@ -722,6 +722,14 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Contact lines underline only the number or address, not the label and dot. */
+.guardian-help .clinic-phones a:hover {
+  text-decoration: none;
+}
+.guardian-help .clinic-phones a:hover bdi {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .guardian-help .clinic-address:has(+ .clinic-map-link) {
   margin-bottom: 0;
 }

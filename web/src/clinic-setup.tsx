@@ -346,7 +346,7 @@ export function Setup({
               label={t("password")}
               type="password"
               required
-              help={ar ? "12 حرفاً على الأقل." : "At least 12 characters."}
+              help={ar ? "6 أحرف على الأقل." : "At least 6 characters."}
             />
           </SetupSection>
         </CommandForm>

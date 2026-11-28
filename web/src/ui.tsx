@@ -1260,6 +1260,7 @@ export function SelectPatient({
   required = false,
   clinical = false,
   searchable = true,
+  nameIcon = true,
   selectRef,
 }: {
   patients: Row[];
@@ -1269,6 +1270,8 @@ export function SelectPatient({
   required?: boolean;
   clinical?: boolean;
   searchable?: boolean;
+  /** Show the patient-name icon beside the chosen patient. */
+  nameIcon?: boolean;
   selectRef?: React.Ref<HTMLSelectElement>;
 }) {
   const { t, lang, actor } = useApp();
@@ -1328,7 +1331,9 @@ export function SelectPatient({
           <RequiredMark required={required} />
         </span>
         <span className="patient-picker-selection">
-          {value && choices.some((p) => p.id === value) && <PatientNameIcon />}
+          {nameIcon && value && choices.some((p) => p.id === value) && (
+            <PatientNameIcon />
+          )}
           <select
             ref={selectRef}
             aria-label={t("patient")}

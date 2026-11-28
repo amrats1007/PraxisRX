@@ -22,7 +22,7 @@ import "./guardian-signup.css";
 /** Mirrors validUsername in internal/auth/auth.go. */
 const USERNAME_PATTERN = /^[A-Za-z0-9_.@+-]{3,100}$/;
 /** Mirrors HashPassword in internal/auth/auth.go. */
-const PASSWORD_MIN = 12;
+const PASSWORD_MIN = 6;
 
 type SummaryItem = [string, string, boolean?];
 
@@ -378,8 +378,8 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         if (!longEnough)
           throw new StepError(
             ar
-              ? "كلمة المرور يجب أن تكون 12 حرفًا على الأقل."
-              : "Password must contain at least 12 characters.",
+              ? `كلمة المرور يجب أن تكون ${PASSWORD_MIN} أحرف على الأقل.`
+              : `Password must contain at least ${PASSWORD_MIN} characters.`,
             ["password"],
           );
         if (!matches)
@@ -421,7 +421,7 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         <ul aria-live="polite">
           <li className={longEnough ? "met" : ""}>
             <Check size={15} aria-hidden="true" />
-            {ar ? "12 حرفًا على الأقل" : "At least 12 characters"}
+            {ar ? `${PASSWORD_MIN} أحرف على الأقل` : `At least ${PASSWORD_MIN} characters`}
           </li>
           <li className={matches ? "met" : ""}>
             <Check size={15} aria-hidden="true" />

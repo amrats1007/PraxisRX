@@ -89,7 +89,8 @@ func TestBookingRequestHTTPRechecksOriginBeforeMutationAndReplay(t *testing.T) {
 				case <-time.After(15 * time.Second):
 					t.Fatal("blocked request did not finish")
 				}
-				want := 404
+				// Staff learn why the guardian's request can no longer be booked.
+				want := 409
 				if change == "policy" {
 					want = 403
 				}

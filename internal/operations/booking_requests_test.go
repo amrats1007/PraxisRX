@@ -222,7 +222,7 @@ func TestBookingRequestRechecksBindingPolicyBeforeReplay(t *testing.T) {
 				}
 			}
 			code, out := h.call("staff", "POST", path, `{"version":1}`, "approve")
-			if code != 403 && code != 404 {
+			if code != 403 && code != 404 && code != 409 {
 				t.Fatalf("lost original authority returned receipt: %d %v", code, out)
 			}
 			var count int

@@ -128,7 +128,7 @@ export function FamilyMenuClinic({
         <div className="family-menu-hours">
           <strong>
             {hours ? (
-              <bdi dir="ltr">
+              <bdi dir={ar ? "rtl" : "ltr"}>
                 {time(hours.opens)}
                 {" – "}
                 {time(hours.closes)}

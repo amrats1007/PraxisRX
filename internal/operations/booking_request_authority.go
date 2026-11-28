@@ -48,6 +48,48 @@ func (s *Service) bookingGuardianAuthority(ctx context.Context, tx *sql.Tx, guar
 	return err
 }
 
+// Staff approving a request see why the guardian's authority is gone instead
+// of a bare not_found: an inactive account or a removed link.
+func (s *Service) approvalGuardianAuthority(ctx context.Context, tx *sql.Tx, guardian, patient string) error {
+	var active int
+	err := tx.QueryRowContext(ctx, "SELECT active FROM users WHERE id=? AND portal='guardian'", guardian).Scan(&active)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && active != 1 {
+		return core.E("booking_request_guardian_inactive", 409)
+	}
+	if err != nil {
+		return err
+	}
+	if err = bound(ctx, tx, core.Actor{ID: guardian, Portal: "guardian"}, patient); err != nil {
+		var coded *core.Error
+		if errors.As(err, &coded) && coded.Code == "not_found" {
+			return core.E("booking_request_guardian_unlinked", 409)
+		}
+		return err
+	}
+	return s.bookingGuardianAuthority(ctx, tx, guardian, patient)
+}
+
+// closeUnlinkedBookingRequests withdraws a guardian's pending requests for a
+// child once their link is removed: they can no longer be booked, so they
+// must not wait in the reception list.
+func (s *Service) closeUnlinkedBookingRequests(ctx context.Context, tx *sql.Tx, guardian, patient, reason string) error {
+	ids, err := rows(ctx, tx, "SELECT id FROM booking_requests WHERE guardian_id=? AND patient_id=? AND status='pending'", guardian, patient)
+	if err != nil {
+		return err
+	}
+	actor := core.ActorFrom(ctx).ID
+	for _, row := range ids {
+		id := row["id"].(string)
+		if _, err = tx.ExecContext(ctx, "UPDATE booking_requests SET status='cancelled',reason=?,version=version+1,updated_at=? WHERE id=? AND status='pending'", reason, s.now(), id); err != nil {
+			return err
+		}
+		if err = s.bookingRequestHistory(ctx, tx, id, actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) bookingRequestCommand(w http.ResponseWriter, r *http.Request, action, resource string, payload any, fn func(*sql.Tx) (any, error)) {
 	ctx := r.Context()
 	actor := core.ActorFrom(ctx)
@@ -83,7 +125,7 @@ func (s *Service) bookingRequestCommand(w http.ResponseWriter, r *http.Request, 
 		if action != "booking_request.approve" {
 			return nil
 		}
-		if err = s.bookingGuardianAuthority(r.Context(), tx, request.GuardianID, request.PatientID); err != nil {
+		if err = s.approvalGuardianAuthority(r.Context(), tx, request.GuardianID, request.PatientID); err != nil {
 			return err
 		}
 		if request.AppointmentID != "" {

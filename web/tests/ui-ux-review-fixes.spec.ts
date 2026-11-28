@@ -170,10 +170,10 @@ test("password requirements are described by the input and block premature progr
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
   const password = page.locator('[name="password"]');
-  await expect(password).toHaveAttribute("minlength", "12");
+  await expect(password).toHaveAttribute("minlength", "6");
   const help = await password.getAttribute("aria-describedby");
   expect(help).toBeTruthy();
-  await expect(page.locator(`[id="${help}"]`)).toContainText("12");
+  await expect(page.locator(`[id="${help}"]`)).toContainText("6");
   await page.locator('[name="username"]').fill("synthetic.guardian");
   await password.fill("123");
   await page.locator('[name="confirm"]').fill("123");

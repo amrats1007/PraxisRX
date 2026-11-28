@@ -437,7 +437,7 @@ func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
 				return nil, core.E("merge_review_conflict", 409)
 			}
 		}
-		bindings, err := rows(ctx, tx, "SELECT id FROM bindings WHERE patient_id=? AND revoked_at IS NULL", id)
+		bindings, err := rows(ctx, tx, "SELECT id,guardian_id FROM bindings WHERE patient_id=? AND revoked_at IS NULL", id)
 		if err != nil {
 			return nil, err
 		}
@@ -459,6 +459,9 @@ func (s *Service) merge(w http.ResponseWriter, r *http.Request) {
 			decision := in.BindingResolutions[index-1]
 			if decision.Action == "revoke" {
 				if _, err = tx.ExecContext(ctx, "UPDATE bindings SET revoked_at=?,reason=? WHERE id=?", s.now(), decision.Reason, decision.BindingID); err != nil {
+					return nil, err
+				}
+				if err = s.closeUnlinkedBookingRequests(ctx, tx, b["guardianId"].(string), id, decision.Reason); err != nil {
 					return nil, err
 				}
 			}
@@ -573,6 +576,9 @@ func (s *Service) revokeBinding(w http.ResponseWriter, r *http.Request) {
 			return nil, core.E("conflict", 409)
 		}
 		if _, err = tx.ExecContext(r.Context(), "UPDATE bindings SET revoked_at=?,reason=? WHERE id=?", s.now(), in.Reason, id); err != nil {
+			return nil, err
+		}
+		if err = s.closeUnlinkedBookingRequests(r.Context(), tx, guardianID, patientID, in.Reason); err != nil {
 			return nil, err
 		}
 		// The patient's registry history records who removed the link and why,

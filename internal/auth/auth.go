@@ -75,9 +75,12 @@ func randomToken() string {
 // Letters and digits that cannot be confused when read aloud or retyped.
 const temporaryPasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
 
-// TemporaryPasswordLength is both the generated length and the minimum
-// accepted by HashPassword, so a temporary password is exactly 12 characters.
-const TemporaryPasswordLength = 12
+// MinPasswordLength is the shortest password HashPassword accepts.
+const MinPasswordLength = 6
+
+// TemporaryPasswordLength is the generated length of a temporary password; it
+// matches the minimum, so a temporary password is exactly 6 characters.
+const TemporaryPasswordLength = MinPasswordLength
 
 // temporaryPassword returns a one-time password an administrator hands over.
 func temporaryPassword() string {
@@ -94,7 +97,7 @@ func temporaryPassword() string {
 }
 func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
 func HashPassword(password string) (string, error) {
-	if utf8.RuneCountInString(password) < 12 || len(password) > 256 {
+	if utf8.RuneCountInString(password) < MinPasswordLength || len(password) > 256 {
 		return "", core.E("password_strength", 400)
 	}
 	salt := make([]byte, 16)
