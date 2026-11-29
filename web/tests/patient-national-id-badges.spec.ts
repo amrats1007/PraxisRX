@@ -328,12 +328,13 @@ for (const lang of ["ar", "en"] as const) {
       lang,
     );
     await page.goto("/guardian/appointments");
-    await checkBadge(
-      page
-        .locator(".guardian-confirmed-bookings tbody tr")
-        .filter({ hasText: patient.name }),
-      lang,
-    );
+    // Confirmed bookings, pending requests and request history show the
+    // patient name without the national ID badge.
+    await expect(
+      page.locator(
+        ".guardian-confirmed-list .patient-national-id-badge, .guardian-booking-request-list .patient-national-id-badge",
+      ),
+    ).toHaveCount(0);
     const picker = page.locator(".patient-picker");
     await picker.locator("select").selectOption(patient.id);
     // The booking form shows only the picker: no name icon, no summary card,

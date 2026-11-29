@@ -861,9 +861,18 @@ for (const source of ["doctor_followup", "guardian_portal"] as const) {
     page,
   }) => {
     const f = await requestsFixture(page, "ar", true, true);
+    // Guardian rows always carry the guardian's request, as the API sends.
+    const origin =
+      source === "guardian_portal" ? { guardianRequest: { notes: "" } } : {};
     f.setRows([
-      { ...f.followup, source },
-      { ...f.followup, source, id: "f2", patientName: "مريم الاختبار" },
+      { ...f.followup, source, ...origin },
+      {
+        ...f.followup,
+        source,
+        ...origin,
+        id: "f2",
+        patientName: "مريم الاختبار",
+      },
     ]);
     if (source === "doctor_followup") {
       await page
@@ -1381,4 +1390,85 @@ test("follow-up edit and cancel explain when the clinic switched them off", asyn
     "Cancellation is turned off in Registration & Booking Rules.",
   );
   expect(f.writes).toHaveLength(0);
+});
+
+test("reception reads the external test results a guardian reported", async ({
+  page,
+}) => {
+  const f = await requestsFixture(page, "en", true, true);
+  const guardianRequest = {
+    id: "guardian-results-request",
+    patientId: "p1",
+    patientName: f.patient.name,
+    guardianId: "g1",
+    guardianName: "Synthetic Guardian",
+    startAt: "2026-10-26T17:00:00Z",
+    dayOnly: true,
+    visitType: "exam",
+    priority: "normal",
+    chiefComplaint: "Portal request",
+    notes: "",
+    status: "pending",
+    effectiveStatus: "pending",
+    version: 1,
+    testResults: [
+      {
+        name: "Chest X-ray",
+        category: "imaging",
+        testDate: "2026-10-18",
+        source: "",
+        provider: "Scan Center",
+        result: "No consolidation",
+        attachments: [
+          {
+            id: "report",
+            name: "xray.pdf",
+            mediaType: "application/pdf",
+            size: 9,
+          },
+        ],
+      },
+    ],
+  };
+  f.setRows([
+    {
+      ...f.followup,
+      id: guardianRequest.id,
+      source: "guardian_portal",
+      requestedDate: guardianRequest.startAt,
+      guardianRequest,
+    },
+  ]);
+  await page.goto("/staff/guardian-portal");
+  await page
+    .getByRole("tab", { name: "Booking Requests", exact: true })
+    .click();
+  const row = page.locator(".reception-followup-request");
+  await expect(row.getByText("External test results: 1")).toBeVisible();
+  await row
+    .getByRole("button", { name: "Complete Booking", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Register / Book Visit" });
+  const reported = dialog.getByRole("region", {
+    name: "External Test Results",
+  });
+  await expect(reported.getByText("Chest X-ray", { exact: true })).toBeVisible();
+  await expect(reported.getByText("No consolidation")).toBeVisible();
+  await expect(reported.getByText("Scan Center")).toBeVisible();
+  await expect(reported.getByText("As reported by the guardian")).toBeVisible();
+  await expect(reported.getByText("Imaging")).toBeVisible();
+  // Staff open the guardian's report through the staff file route.
+  await page.route(
+    "**/api/v1/staff/booking-requests/files/report",
+    (route) =>
+      route.fulfill({
+        body: "%PDF-1.4",
+        headers: { "Content-Type": "application/pdf" },
+      }),
+  );
+  const fileRead = page.waitForRequest(
+    "**/api/v1/staff/booking-requests/files/report",
+  );
+  await reported.getByRole("button", { name: /xray\.pdf/ }).click();
+  await fileRead;
 });

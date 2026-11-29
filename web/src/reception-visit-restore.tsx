@@ -4,6 +4,10 @@ import type { ReceptionRow } from "./reception-model";
 import { PreparationForm } from "./visit-preparation-form";
 import { useApp } from "./ui";
 import { PatientName } from "./patient-name";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
 
 export function ReceptionVisitRestore({
   row,
@@ -15,6 +19,12 @@ export function ReceptionVisitRestore({
   onSaved?: () => void;
 }) {
   const { lang } = useApp();
+  const blocked = registrationPolicyBlock(
+    useRegistrationPolicy(),
+    "restore",
+    lang === "ar",
+  );
+  disabled = disabled || !!blocked;
   const label = lang === "ar" ? "إرجاع إلى آخر دور" : "Restore to End of Queue";
   const read = async (id: string) => {
     if (id !== row.visitId)
@@ -41,7 +51,12 @@ export function ReceptionVisitRestore({
     return result;
   };
   return (
-    <fieldset className="reception-visit-restore" disabled={disabled}>
+    <fieldset
+      className="reception-visit-restore"
+      disabled={disabled}
+      data-tooltip={blocked || undefined}
+      aria-description={blocked || undefined}
+    >
       <PreparationForm
         draftKey={`preparation:${row.visitId}`}
         stage="visit.restore"

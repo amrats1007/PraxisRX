@@ -114,6 +114,7 @@ async function portal(
   page: Page,
   levels: Record<string, number>,
   path = "home",
+  extra: (path: string, query: URLSearchParams) => unknown = () => undefined,
 ) {
   await serveRegistrationBuild(page);
   await page.addInitScript(() => {
@@ -125,7 +126,9 @@ async function portal(
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
     calls.push(path);
     let data: unknown = [];
-    if (path === "/setup") data = { required: false, development: true };
+    const override = extra(path, new URL(route.request().url()).searchParams);
+    if (override !== undefined) data = override;
+    else if (path === "/setup") data = { required: false, development: true };
     else if (path === "/public/clinic")
       data = {
         guardianPortalEnabled: true,
@@ -278,21 +281,142 @@ test("record access works without patient management and does not fetch document
   const calls = await portal(page, { "guardian-records": 1 }, "records");
   await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
   await expect(
-    page.getByText("No clinical records are available", { exact: false }),
-  ).toBeVisible();
+    page.locator(".guardian-record-tabs button[aria-pressed='true']"),
+  ).toHaveText("Tests");
   await expect(
     page.getByRole("heading", {
       name: "Export Clinical Timeline",
       exact: true,
     }),
   ).toHaveCount(0);
-  expect(calls).toContain("/guardian/records");
+  expect(calls).toContain("/guardian/test-orders");
   expect(calls).not.toContain("/guardian/print-artifacts");
   await expect(
     page
       .locator(".sidebar nav")
       .getByRole("button", { name: "Patients", exact: true }),
   ).toHaveCount(0);
+});
+
+test("guardian medical records show every visit's tests, prescriptions and follow-ups like the team patient file", async ({
+  page,
+}) => {
+  const visits = [
+    {
+      id: "visit-new",
+      patientId: "role-child",
+      visitDate: "2026-11-20",
+      arrivedAt: "2026-11-20T09:00:00Z",
+      status: "completed",
+    },
+    {
+      id: "visit-old",
+      patientId: "role-child",
+      visitDate: "2026-10-05",
+      arrivedAt: "2026-10-05T09:00:00Z",
+      status: "completed",
+    },
+  ];
+  const records: Record<string, unknown>[] = [
+    {
+      id: "rx-new",
+      patientId: "role-child",
+      visitId: "visit-new",
+      kind: "prescription",
+      status: "saved",
+      createdAt: "2026-11-20T09:30:00Z",
+      body: {
+        medicines: [{ name: "Synthetic Syrup", dose: "5 ml" }],
+        instructions: "After meals",
+        selectedTestOrderIds: [],
+      },
+    },
+    {
+      id: "rx-old",
+      patientId: "role-child",
+      visitId: "visit-old",
+      kind: "prescription",
+      status: "saved",
+      createdAt: "2026-10-05T09:30:00Z",
+      body: {
+        medicines: [{ name: "Older Drops", dose: "2 drops" }],
+        instructions: "Twice daily",
+        selectedTestOrderIds: [],
+      },
+    },
+    {
+      id: "fu-new",
+      patientId: "role-child",
+      visitId: "visit-new",
+      kind: "followup",
+      status: "saved",
+      createdAt: "2026-11-20T09:40:00Z",
+      body: { date: "2026-12-01", notes: "Review the cough" },
+    },
+  ];
+  const orders = [
+    {
+      id: "order-old",
+      patientId: "role-child",
+      visitId: "visit-old",
+      resultVisitId: "visit-old",
+      name: "Synthetic Blood Count",
+      category: "lab",
+      status: "resulted",
+      result: { text: "Within range" },
+      createdAt: "2026-10-05T09:20:00Z",
+    },
+  ];
+  const calls = await portal(
+    page,
+    { "guardian-records": 1 },
+    "records",
+    (path, query) => {
+      if (path === "/guardian/visits")
+        return visits.filter(
+          (visit) => !query.get("id") || visit.id === query.get("id"),
+        );
+      if (path === "/guardian/records") {
+        const kinds = query.get("kind")?.split(",");
+        return records.filter(
+          (record) =>
+            (!kinds || kinds.includes(String(record.kind))) &&
+            (!query.get("visitId") || record.visitId === query.get("visitId")),
+        );
+      }
+      if (path === "/guardian/test-orders")
+        return orders.filter(
+          (order) =>
+            !query.get("visitId") || order.visitId === query.get("visitId"),
+        );
+      return undefined;
+    },
+  );
+  await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
+  const tabs = page.locator(".guardian-record-tabs button");
+  await expect(tabs).toHaveText([
+    "Tests",
+    "Prescription",
+    "Follow-Up",
+  ]);
+
+  await tabs.filter({ hasText: "Prescription" }).click();
+  const history = page.locator(".guardian-visit-history");
+  await expect(history.locator(".clinical-history-visit")).toHaveCount(2);
+  await expect(history).toContainText("Synthetic Syrup");
+  await expect(history).toContainText("Older Drops");
+
+  await tabs.filter({ hasText: "Follow-Up" }).click();
+  await expect(history).toContainText("Review the cough");
+
+  await tabs.filter({ hasText: "Tests" }).click();
+  await expect(history).toContainText("Synthetic Blood Count");
+
+  await page.screenshot({
+    path: test.info().outputPath("guardian-records-tests.png"),
+    fullPage: true,
+  });
+  expect(calls.filter((path) => path.startsWith("/staff/"))).toEqual([]);
 });
 
 test("documents-only guardian can download and export without fetching medical-record screens", async ({

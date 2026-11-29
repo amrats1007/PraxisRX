@@ -15,6 +15,7 @@ import (
 type Service struct {
 	e                   *core.Engine
 	guardianPolicyCheck func(context.Context, *sql.Tx, string) (bool, error)
+	ledgerCache         dashboardLedgerCache
 }
 
 const staffPatientFamily = "(WITH RECURSIVE family(id) AS (SELECT id FROM patients WHERE id=? UNION SELECT p.id FROM patients p JOIN family f ON p.canonical_id=f.id) SELECT id FROM family)"

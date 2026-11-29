@@ -222,6 +222,7 @@ export async function api<T = any>(
           ![
             "patient_booking_pending",
             "patient_booking_same_day",
+            "patient_booking_request_same_day",
             "registration_action_disabled",
             "booking_disabled",
             "direct_registration_disabled",

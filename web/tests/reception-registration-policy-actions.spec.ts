@@ -98,3 +98,77 @@ test("desk actions stay available when the clinic allows them", async ({
   ).toBeDisabled();
   expect(fixture.mutations).toHaveLength(0);
 });
+
+test("desk disables visit edits, reordering and new registrations the clinic switched off", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const fixture = await receptionFixture(page, { permissions: ["*"] });
+  await page.route("**/api/v1/staff/reception/registration-policy", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          disableRegistrationEdit: true,
+          disableReorder: true,
+          disableBooking: true,
+          disableDirectRegistration: true,
+        },
+      },
+    }),
+  );
+  await page.reload();
+  // Queue: Edit Visit says why it is off.
+  await page
+    .locator(".reception-queue-panel tbody tr")
+    .first()
+    .locator("details.reception-action-menu > summary")
+    .click();
+  const edit = page
+    .locator(".reception-action-menu-items")
+    .getByRole("button", { name: "Edit Visit", exact: true });
+  await expect(edit).toBeDisabled();
+  await expect(edit).toHaveAttribute(
+    "data-tooltip",
+    "Visit registration edits are turned off in Registration & Booking Rules.",
+  );
+  await page.keyboard.press("Escape");
+  // Reorder handles are disabled with the reason.
+  const grips = page.locator(".reception-reorder-grip");
+  for (const grip of await grips.all()) {
+    await expect(grip).toBeDisabled();
+    await expect(grip).toHaveAttribute(
+      "aria-description",
+      "Reordering bookings and the queue is turned off in Registration & Booking Rules.",
+    );
+  }
+  // A new walk-in registration cannot be saved and says why.
+  await page.route("**/api/v1/staff/patients?search=**", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "p1",
+            name: "Little Nour",
+            dob: "2023-05-01",
+            phone: "01000000001",
+            address: "Synthetic street",
+          },
+        ],
+      },
+    }),
+  );
+  await page
+    .getByRole("combobox", { name: "Find the Patient First", exact: true })
+    .fill("Nour");
+  await page.getByRole("option").filter({ hasText: "Little Nour" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".registration-policy-blocked")).toHaveText(
+    "Direct registration without a booking is turned off in Registration & Booking Rules.",
+  );
+  await dialog.getByRole("button", { name: "Book Visit", exact: true }).click();
+  await expect(dialog.locator(".registration-policy-blocked")).toHaveText(
+    "New bookings are turned off in Registration & Booking Rules.",
+  );
+  await expect(dialog.locator(".registration-save")).toBeDisabled();
+  expect(fixture.mutations).toHaveLength(0);
+});

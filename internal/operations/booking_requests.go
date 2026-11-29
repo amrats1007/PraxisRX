@@ -40,7 +40,10 @@ type BookingRequest struct {
 	// DayOnly requests name a clinic day; staff choose the time when booking.
 	// StartAt then holds the end of that clinic day, when the request lapses.
 	DayOnly bool `json:"dayOnly"`
+	// TestResults are external results the guardian reported with the request.
+	TestResults []BookingExternalResult `json:"testResults"`
 }
+
 
 type bookingRequestInput struct {
 	PatientID      string `json:"patientId"`
@@ -49,6 +52,7 @@ type bookingRequestInput struct {
 	Priority       string `json:"priority"`
 	ChiefComplaint string `json:"chiefComplaint"`
 	Notes          string `json:"notes"`
+	TestResults    []bookingExternalResultInput `json:"testResults,omitempty"`
 }
 type bookingRequestDecisionInput struct {
 	DoctorNote   *string `json:"doctorNote,omitempty"`
@@ -108,8 +112,15 @@ func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, 
 	return row, nil
 }
 func (s *Service) bookingRequest(ctx context.Context, q queryer, id string, now time.Time) (BookingRequest, error) {
-	return scanBookingRequest(q.QueryRowContext(ctx, bookingRequestSelect+" WHERE r.id=?", id), now, core.ActorFrom(ctx).Portal != "staff")
+	row, err := scanBookingRequest(q.QueryRowContext(ctx, bookingRequestSelect+" WHERE r.id=?", id), now, core.ActorFrom(ctx).Portal != "staff")
+	if err != nil {
+		return row, err
+	}
+	rows := []BookingRequest{row}
+	err = loadBookingExternalResults(ctx, q, rows)
+	return rows[0], err
 }
+
 
 func (s *Service) bookingRequestRoutes(m *http.ServeMux, mw core.Middleware) {
 	for _, portal := range []string{"staff", "guardian"} {
@@ -122,9 +133,27 @@ func (s *Service) bookingRequestRoutes(m *http.ServeMux, mw core.Middleware) {
 	}
 	// Staff complete a pending request by booking it. Only the guardian who
 	// sent a request may withdraw it; staff neither reject nor cancel requests.
+	s.route(m, mw, "GET", "guardian/booking-rules", "", s.guardianBookingRules)
 	s.route(m, mw, "POST", "guardian/booking-requests", "", s.createBookingRequest)
 	s.route(m, mw, "POST", "guardian/booking-requests/{id}/cancel", "", s.decideBookingRequest("cancelled"))
 	s.route(m, mw, "POST", "staff/booking-requests/{id}/approve", "appointments.review", s.decideBookingRequest("approved"))
+}
+
+// guardianBookingRules tells the guardian booking form which clinic rules
+// apply to a new request, so it can say so before the guardian sends one.
+// Only the rules a guardian request is checked against are shared; the
+// create command still enforces every rule on its own.
+func (s *Service) guardianBookingRules(w http.ResponseWriter, r *http.Request) {
+	p, err := registrationPolicy(r.Context(), s.e.DB)
+	core.Handle(w, r, map[string]any{
+		"requestsDisabled":       p.DisableGuardianRequests || p.DisableBooking,
+		"sameDayDisabled":        p.DisableSameDayBooking,
+		"urgentDisabled":         p.DisableUrgent,
+		"complaintRequired":      p.RequireBookingComplaint,
+		"minAdvanceDays":         p.MinAdvanceDays,
+		"maxAdvanceDays":         p.MaxAdvanceDays,
+		"multipleSameDayAllowed": p.AllowMultipleSameDayBookings,
+	}, err)
 }
 
 func (s *Service) bookingRequestReadTx(r *http.Request) (*sql.Tx, error) {
@@ -248,16 +277,19 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 	}
 	err = cursor.Err()
 	cursor.Close()
+	more := len(out) > limit
+	if more {
+		out = out[:limit]
+	}
+	if err == nil {
+		err = loadBookingExternalResults(r.Context(), tx, out)
+	}
 	if err == nil {
 		err = tx.Commit()
 	}
 	if err != nil {
 		core.Fail(w, r, err)
 		return
-	}
-	more := len(out) > limit
-	if more {
-		out = out[:limit]
 	}
 	core.SetPageHeaders(w, limit, offset, more)
 	core.Handle(w, r, out, nil)
@@ -330,6 +362,67 @@ func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in boo
 	return close, nil
 }
 
+// A guardian request still waiting for review holds its clinic day for the
+// patient: neither a second request nor a reception booking may be added on
+// it until the clinic approves, rejects or the guardian cancels the request.
+// root is the canonical patient; the whole merged family is checked.
+func requireNoPendingRequestOnDay(ctx context.Context, tx *sql.Tx, root, day string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT start_at FROM booking_requests WHERE status='pending' AND patient_id IN `+staffPatientFamily, root)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var start string
+		if err := rows.Scan(&start); err != nil {
+			return err
+		}
+		at, err := timeValue(start)
+		if err != nil {
+			return err
+		}
+		if at.In(workday.Location()).Format("2006-01-02") == day {
+			return core.E("patient_booking_request_same_day", 409)
+		}
+	}
+	return rows.Err()
+}
+
+// A patient gets one pending request per clinic day, and none on a day that
+// already holds a confirmed booking: either would only duplicate it.
+// Runs inside the create command transaction, so concurrent requests serialize.
+func requireNoPendingRequestSameDay(ctx context.Context, tx *sql.Tx, patient, day string) error {
+	root, err := canonicalPatient(ctx, tx, patient)
+	if err != nil {
+		return err
+	}
+	if err = requireNoPendingRequestOnDay(ctx, tx, root, day); err != nil {
+		return err
+	}
+	// A confirmed (non-cancelled) booking on that day already covers the patient.
+	bookings, err := tx.QueryContext(ctx, `SELECT COALESCE(bp.booking_day,''),a.start_at
+ FROM appointments a LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
+ WHERE a.patient_id IN `+staffPatientFamily+` AND a.status<>'cancelled'`, root)
+	if err != nil {
+		return err
+	}
+	defer bookings.Close()
+	for bookings.Next() {
+		var savedDay, start string
+		if err := bookings.Scan(&savedDay, &start); err != nil {
+			return err
+		}
+		savedDay, err = appointmentCivilDay(savedDay, start)
+		if err != nil {
+			return err
+		}
+		if savedDay == day {
+			return core.E("patient_booking_same_day", 409)
+		}
+	}
+	return bookings.Err()
+}
+
 func (s *Service) bookingRequestHistory(ctx context.Context, tx *sql.Tx, id, actor string) error {
 	result, err := tx.ExecContext(ctx, `INSERT INTO booking_request_history(id,request_id,version,patient_id,guardian_id,status,appointment_id,reason,actor_id,created_at)
  SELECT ?,id,version,patient_id,guardian_id,status,appointment_id,reason,?,? FROM booking_requests WHERE id=?`, core.ID(), actor, s.now(), id)
@@ -353,8 +446,16 @@ func (s *Service) createBookingRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := core.ActorFrom(r.Context())
+	if len(in.TestResults) > maxBookingExternalResults {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
 	s.bookingRequestCommand(w, r, "booking_request.create", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		start, err := s.validateBookingRequest(r.Context(), tx, in)
+		if err != nil {
+			return nil, err
+		}
+		results, err := cleanBookingExternalResults(in.TestResults, s.operationTime(tx).In(workday.Location()).Format("2006-01-02"))
 		if err != nil {
 			return nil, err
 		}
@@ -368,10 +469,18 @@ func (s *Service) createBookingRequest(w http.ResponseWriter, r *http.Request) {
 		if err = s.requireReservationPolicy(r.Context(), tx, appointmentInput{PatientID: in.PatientID, Priority: in.Priority, ChiefComplaint: &in.ChiefComplaint}, start.In(workday.Location()).Format("2006-01-02"), false); err != nil {
 			return nil, err
 		}
+		if !policy.AllowMultipleSameDayBookings {
+			if err = requireNoPendingRequestSameDay(r.Context(), tx, in.PatientID, in.Day); err != nil {
+				return nil, err
+			}
+		}
 		id := core.ID()
 		stamp := s.now()
 		_, err = tx.ExecContext(r.Context(), `INSERT INTO booking_requests(id,patient_id,guardian_id,start_at,visit_type,priority,chief_complaint,notes,created_at,updated_at,day_only) VALUES(?,?,?,?,?,?,?,?,?,?,1)`, id, in.PatientID, actor.ID, core.Time(start), in.VisitType, in.Priority, in.ChiefComplaint, in.Notes, stamp, stamp)
 		if err != nil {
+			return nil, err
+		}
+		if err = saveBookingExternalResults(r.Context(), tx, id, in.PatientID, actor.ID, stamp, results); err != nil {
 			return nil, err
 		}
 		if err = s.bookingRequestHistory(r.Context(), tx, id, actor.ID); err != nil {
@@ -463,7 +572,7 @@ func (s *Service) decideBookingRequest(target string) http.HandlerFunc {
 					policyComplaint = in.ChiefComplaint
 				}
 				origin := core.Actor{ID: request.GuardianID, Portal: "guardian"}
-				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, Day: in.Day, VisitType: visitType, Priority: priority, Source: "guardian", Notes: notes, DoctorNote: in.DoctorNote, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval, PolicyComplaint: policyComplaint})
+				ap, reserveErr := s.reserveTx(r.Context(), tx, origin, appointmentInput{PatientID: request.PatientID, StartAt: start, Day: in.Day, VisitType: visitType, Priority: priority, Source: "guardian", Notes: notes, DoctorNote: in.DoctorNote, ChiefComplaint: in.ChiefComplaint, PaymentMode: in.PaymentMode, TransferType: in.TransferType}, reservationOptions{HolidayAction: holidays.BookingApproval, PolicyComplaint: policyComplaint, RequestApproval: true})
 				if reserveErr != nil {
 					return nil, reserveErr
 				}

@@ -3,7 +3,6 @@ import { api, type Row } from "./api";
 import { Card, CommandForm, useApp } from "./ui";
 import { useApplicationOperation } from "./application-access";
 import {
-  RegistrationPolicyLinks,
   RegistrationPolicyNavigation,
   RegistrationPolicySettings,
   type RegistrationPolicy,
@@ -101,7 +100,6 @@ export function RegistrationPolicyApplication({
           />
         </CommandForm>
       </Card>
-      <RegistrationPolicyLinks />
     </div>
   );
 }

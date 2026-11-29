@@ -91,7 +91,9 @@ func (s *Service) requireRegistrationAction(ctx context.Context, tx *sql.Tx, act
 	return nil
 }
 
-func (s *Service) requireReservationPolicy(ctx context.Context, tx *sql.Tx, in appointmentInput, day string, walkIn bool) error {
+// existing marks an edit, swap or restore of a booking that is already saved: stopping new
+// bookings does not freeze it, while every other booking rule still applies.
+func (s *Service) requireReservationPolicy(ctx context.Context, tx *sql.Tx, in appointmentInput, day string, walkIn bool, existing ...bool) error {
 	p, err := registrationPolicy(ctx, tx)
 	if err != nil {
 		return err
@@ -105,7 +107,7 @@ func (s *Service) requireReservationPolicy(ctx context.Context, tx *sql.Tx, in a
 		}
 		return nil
 	}
-	if p.DisableBooking {
+	if p.DisableBooking && !(len(existing) > 0 && existing[0]) {
 		return core.E("booking_disabled", 409)
 	}
 	if p.RequireBookingComplaint && (in.ChiefComplaint == nil || !req(*in.ChiefComplaint)) {

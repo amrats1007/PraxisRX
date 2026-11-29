@@ -68,6 +68,7 @@ import {
   readSessionSnapshot,
   saveSessionSnapshot,
 } from "./session-snapshot";
+import { clearMessageFileCache } from "./message-file-cache";
 import { dictionary, displayLocale, type Lang } from "./i18n";
 import { AppContext, State, useApp, useResource } from "./ui";
 import { ApplicationBoundary, ApplicationScope } from "./application-access";
@@ -424,6 +425,7 @@ function App() {
   };
   const signOutLocal = () => {
     clearSessionSnapshot(actor?.portal);
+    clearMessageFileCache();
     setActor(null);
     setProfileOpen(false);
     setCSRF("");

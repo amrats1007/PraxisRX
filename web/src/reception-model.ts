@@ -363,6 +363,18 @@ export type BookingRequest = {
   updatedAt?: string;
   /** The guardian asked for this clinic day; staff choose the time. */
   dayOnly?: boolean;
+  /** External test results the guardian reported with the request. */
+  testResults?: BookingTestResult[];
+};
+/** An external test result as a guardian reported it with a request. */
+export type BookingTestResult = {
+  name: string;
+  category: string;
+  testDate: string;
+  source: string;
+  provider: string;
+  result: string;
+  attachments?: { id: string; name: string; mediaType: string; size: number }[];
 };
 const bookingDayFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Cairo",

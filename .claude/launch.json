@@ -12,6 +12,24 @@
       ],
       "port": 5173,
       "url": "http://localhost:5173"
+    },
+    {
+      "name": "clinic-dev-e2e",
+      "runtimeExecutable": "go",
+      "runtimeArgs": [
+        "run",
+        "./cmd/clinic-server",
+        "serve",
+        "--dev",
+        "--data-dir",
+        ".local/perf-fixes-e2e/clinic",
+        "--backup-dir",
+        ".local/perf-fixes-e2e/backups",
+        "--listen",
+        "127.0.0.1:8090"
+      ],
+      "port": 8090,
+      "url": "http://127.0.0.1:8090"
     }
   ]
 }

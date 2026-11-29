@@ -150,6 +150,13 @@ type reservationOptions struct {
 	// RetainedVisitType is the edited booking's saved type. It may be kept
 	// after the type is disabled; switching to another type needs an enabled one.
 	RetainedVisitType string
+	// BlockPendingRequest refuses a new reception booking or walk-in
+	// registration on a day the patient already has a guardian request
+	// waiting for review.
+	BlockPendingRequest bool
+	// RequestApproval books a guardian request the clinic already received:
+	// stopping new bookings does not freeze requests waiting for review.
+	RequestApproval bool
 }
 
 func canonicalPatient(ctx context.Context, q queryer, id string) (string, error) {
@@ -272,7 +279,24 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 		if err := s.requirePatientBooking(ctx, tx, in.PatientID, day, opts.ExcludeAppointmentID, opts.WalkIn); err != nil {
 			return nil, err
 		}
-		if err := s.requireReservationPolicy(ctx, tx, policyInput, day, opts.WalkIn); err != nil {
+		if opts.BlockPendingRequest {
+			policy, err := registrationPolicy(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			if !policy.AllowMultipleSameDayBookings {
+				root, err := canonicalPatient(ctx, tx, in.PatientID)
+				if err != nil {
+					return nil, err
+				}
+				if err := requireNoPendingRequestOnDay(ctx, tx, root, day); err != nil {
+					return nil, err
+				}
+			}
+		}
+		// Only booking edits pass an excluded appointment: the booking already
+		// exists. An approved guardian request was received before any stop.
+		if err := s.requireReservationPolicy(ctx, tx, policyInput, day, opts.WalkIn, opts.ExcludeAppointmentID != "" || opts.RequestApproval); err != nil {
 			return nil, err
 		}
 	}
@@ -485,7 +509,7 @@ func (s *Service) book(w http.ResponseWriter, r *http.Request) {
 		if followup != nil {
 			action = holidays.FollowupBooking
 		}
-		appointment, err := s.reserveTx(r.Context(), tx, core.ActorFrom(r.Context()), in, reservationOptions{HolidayAction: action})
+		appointment, err := s.reserveTx(r.Context(), tx, core.ActorFrom(r.Context()), in, reservationOptions{HolidayAction: action, BlockPendingRequest: true})
 		if err != nil {
 			return nil, err
 		}

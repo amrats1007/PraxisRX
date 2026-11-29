@@ -20,6 +20,10 @@ import {
 } from "./intake-measurements";
 import { GuardianBookingRequests } from "./guardian-booking-requests";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
 import { PatientName } from "./patient-name";
 import { RoomExitAction } from "./room-exit";
 import { PatientDemographicsDialog } from "./patient-demographics-dialog";
@@ -932,6 +936,10 @@ function LegacyAppointments({
   const can = (permission: string) => hasPermission(actor, permission);
   const role = useActiveWorkspaceRole();
   const doctor = !guardian && role === "doctor";
+  const policy = useRegistrationPolicy(!guardian);
+  const noShowBlocked = registrationPolicyBlock(policy, "noShow", lang === "ar");
+  // When overrides are switched off, a full day is reported, not offered.
+  const overrideAllowed = !guardian && !policy?.disableCapacityOverride;
   const [selectedDay, setDay] = useState(day());
   const [patientId, setPatient] = useState(workflowContext?.patientId || "");
   const [visitType, setType] = useState("");
@@ -1022,12 +1030,18 @@ function LegacyAppointments({
         {!guardian &&
           new Date(field(entry, "endAt")).getTime() + 15 * 60000 <
             Date.now() && (
-            <Action
-              path={"/staff/appointments/" + entry.id + "/no-show"}
-              body={{ version: entry.version }}
+            <span
+              data-tooltip={noShowBlocked || undefined}
+              aria-description={noShowBlocked || undefined}
             >
-              {t("no_show")}
-            </Action>
+              <Action
+                path={"/staff/appointments/" + entry.id + "/no-show"}
+                body={{ version: entry.version }}
+                disabled={!!noShowBlocked}
+              >
+                {t("no_show")}
+              </Action>
+            </span>
           )}
       </div>
     ) : null;
@@ -1347,7 +1361,7 @@ function LegacyAppointments({
                     ...(!guardian ? { doctorNote: v.doctorNote } : {}),
                   },
                   lang,
-                  !guardian,
+                  overrideAllowed,
                 );
               }}
             >
@@ -1549,6 +1563,7 @@ export function Queue({ clinic }: { clinic: Row }) {
     receptionDrafts,
   } = useApp();
   const role = useActiveWorkspaceRole();
+  const overrideAllowed = !useRegistrationPolicy()?.disableCapacityOverride;
   const drafts =
     actor?.portal === "staff" && role === "assistant"
       ? receptionIntakeDrafts(receptionDrafts)
@@ -1650,7 +1665,7 @@ export function Queue({ clinic }: { clinic: Row }) {
                     slotAt: timestamp(v.slotAt),
                   },
                   lang,
-                  true,
+                  overrideAllowed,
                 );
                 setSelected(visit);
                 updateWorkflowContext?.({

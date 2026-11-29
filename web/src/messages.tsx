@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -9,11 +10,14 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { acquireMessageFile } from "./message-file-cache";
+import { prepareMessagePhoto } from "./message-photo";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCheck,
+  ChevronDown,
   Clock3,
   FileText,
   Inbox,
@@ -174,36 +178,61 @@ function errorText(error: unknown, lang: Lang) {
 
 /** Fetches a protected file once and exposes it as an object URL. */
 function useFileURL(path: string | null, scope: string | null | undefined) {
+  const { actor } = useApp();
   const [url, setURL] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!path) return;
     let active = true;
-    let created: string | null = null;
-    const controller = new AbortController();
-    fetch("/api/v1" + path, {
-      credentials: "include",
-      cache: "no-store",
-      signal: controller.signal,
-      headers: applicationScopeHeaders(path, scope),
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.blob();
-      })
-      .then((blob) => {
-        if (!active) return;
-        created = URL.createObjectURL(blob);
-        setURL(created);
-      })
-      .catch(() => active && setFailed(true));
+    setFailed(false);
+    // Shared across mounts in this tab (see message-file-cache), keyed by the
+    // account so one account never reuses another's download.
+    const file = acquireMessageFile(
+      JSON.stringify([actor?.id ?? "", path, scope ?? ""]),
+      () =>
+        fetch("/api/v1" + path, {
+          credentials: "include",
+          cache: "no-store",
+          headers: applicationScopeHeaders(path, scope),
+        }).then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.blob();
+        }),
+    );
+    file.url.then(
+      (created) => active && setURL(created),
+      () => active && setFailed(true),
+    );
     return () => {
       active = false;
-      controller.abort();
-      if (created) URL.revokeObjectURL(created);
+      file.release();
+      setURL(null);
     };
-  }, [path, scope]);
+  }, [path, scope, actor?.id]);
   return { url, failed };
+}
+
+/** True once the element comes within a screen of the viewport, and stays true. */
+function useNearViewport<T extends Element>() {
+  const ref = useRef<T | null>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (near) return;
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (items) => {
+        if (items.some((item) => item.isIntersecting)) setNear(true);
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near]);
+  return [ref, near] as const;
 }
 
 async function saveFile(path: string, name: string, scope?: string | null) {
@@ -235,7 +264,12 @@ function Attachment({
   onLoad?: () => void;
 }) {
   const image = file.mediaType.startsWith("image/");
-  const { url, failed } = useFileURL(image ? path + "?inline=1" : null, scope);
+  // Images download only when scrolled near, not all at once for the thread.
+  const [imageRef, nearViewport] = useNearViewport<HTMLButtonElement>();
+  const { url, failed } = useFileURL(
+    image && nearViewport ? path + "?inline=1" : null,
+    scope,
+  );
   const { notify } = useApp();
   const download = () =>
     saveFile(path, file.name, scope).catch(() =>
@@ -247,6 +281,7 @@ function Attachment({
   if (image)
     return (
       <button
+        ref={imageRef}
         type="button"
         className="message-image"
         onClick={() =>
@@ -319,6 +354,136 @@ function Avatar({
 }
 
 /** A live conversation: history, read receipts, typing and the composer. */
+function MessageSubjectPicker({
+  children,
+  value,
+  onChange,
+  disabled,
+  lang,
+}: {
+  children: Child[];
+  value: string;
+  onChange: (id: string) => void;
+  disabled: boolean;
+  lang: Lang;
+}) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const ar = lang === "ar";
+  const options = [
+    { id: "", name: ar ? "استفسار عام" : "General Question" },
+    ...children,
+  ];
+  const selected = Math.max(
+    0,
+    options.findIndex((option) => option.id === value),
+  );
+  const last = options.length - 1;
+  const active =
+    activeIndex === null || disabled ? null : Math.min(activeIndex, last);
+  const open = active !== null;
+  const activeId = active === null ? undefined : `${id}-option-${active}`;
+
+  useEffect(() => {
+    if (disabled) setActiveIndex(null);
+  }, [disabled]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setActiveIndex(null);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
+  useEffect(() => {
+    if (activeId)
+      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
+  function choose(index: number) {
+    onChange(options[index].id);
+    setActiveIndex(null);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex(
+        active === null ? selected : Math.max(0, Math.min(last, active + step)),
+      );
+    } else if (
+      active !== null &&
+      (event.key === "Home" || event.key === "End")
+    ) {
+      event.preventDefault();
+      setActiveIndex(event.key === "Home" ? 0 : last);
+    } else if (
+      active !== null &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      choose(active);
+    } else if (active !== null && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setActiveIndex(null);
+    }
+  }
+
+  return (
+    <div className="message-subject" ref={root}>
+      <button
+        type="button"
+        role="combobox"
+        className="message-about"
+        aria-labelledby={`${id}-label`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={activeId}
+        disabled={disabled}
+        onBlur={() => setActiveIndex(null)}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          setActiveIndex(active === null ? selected : null);
+        }}
+        onKeyDown={onKeyDown}
+      >
+        <span id={`${id}-label`}>{ar ? "بخصوص" : "About"}</span>
+        <bdi>{options[selected].name}</bdi>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      <div
+        id={`${id}-list`}
+        className="message-subject-list"
+        role="listbox"
+        aria-labelledby={`${id}-label`}
+        hidden={!open}
+      >
+        {options.map((option, index) => (
+          <div
+            id={`${id}-option-${index}`}
+            key={option.id}
+            role="option"
+            aria-selected={index === selected}
+            data-active={index === active || undefined}
+            onPointerDown={(event) => event.preventDefault()}
+            onPointerMove={() => setActiveIndex(index)}
+            onClick={() => choose(index)}
+          >
+            <bdi>{option.name}</bdi>
+            {index === selected && <Check size={15} aria-hidden="true" />}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ConversationThread({
   basePath,
   viewer,
@@ -353,6 +518,8 @@ function ConversationThread({
   const [file, setFile] = useState<File | null>(null);
   const [patientId, setPatientId] = useState("");
   const [sending, setSending] = useState(false);
+  // True while a chosen photo is being resized; sending waits for it.
+  const [preparingFile, setPreparingFile] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -496,7 +663,7 @@ function ConversationThread({
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
     const text = body.trim();
-    if ((!text && !file) || sending || !canSend) return;
+    if ((!text && !file) || sending || preparingFile || !canSend) return;
     const key = crypto.randomUUID();
     const data = new FormData();
     data.append("body", text);
@@ -550,17 +717,14 @@ function ConversationThread({
 
   const outgoing = (message: Message) => message.authorPortal === viewer;
   const counterpartRead = detail?.counterpartReadSeq || 0;
-  const rows: ReactNode[] = [];
-  let lastDay = "";
+  type MessageDay = { key: string; createdAt: string; rows: ReactNode[] };
+  const days: MessageDay[] = [];
+  let currentDay: MessageDay | undefined;
   messages.forEach((message, index) => {
     const day = dayKey(message.createdAt);
-    if (day !== lastDay) {
-      lastDay = day;
-      rows.push(
-        <div className="message-day" key={"day-" + day} role="separator">
-          <span>{dayLabel(message.createdAt, lang)}</span>
-        </div>,
-      );
+    if (day !== currentDay?.key) {
+      currentDay = { key: day, createdAt: message.createdAt, rows: [] };
+      days.push(currentDay);
     }
     const previous = messages[index - 1];
     const grouped =
@@ -575,7 +739,7 @@ function ConversationThread({
     const showAuthor =
       !grouped && (!out || (viewer === "staff" && !message.own)) && !!author;
     const seen = out && counterpartRead >= message.seq;
-    rows.push(
+    currentDay.rows.push(
       <div
         key={message.id}
         className="message-row"
@@ -633,6 +797,14 @@ function ConversationThread({
       </div>,
     );
   });
+  const rows: ReactNode[] = days.map((day) => (
+    <div className="message-day-group" key={day.key}>
+      <div className="message-day" role="separator">
+        <span>{dayLabel(day.createdAt, lang)}</span>
+      </div>
+      {day.rows}
+    </div>
+  ));
   for (const item of pending)
     rows.push(
       <div
@@ -737,35 +909,27 @@ function ConversationThread({
           {(children.length > 0 || file) && (
             <div className="message-composer-context">
               {children.length > 0 && (
-                <label className="message-about">
-                  <span>{ar ? "بخصوص" : "About"}</span>
-                  <select
-                    value={patientId}
-                    onChange={(event) => setPatientId(event.target.value)}
-                    disabled={disabled}
-                  >
-                    <option value="">
-                      {ar ? "استفسار عام" : "General Question"}
-                    </option>
-                    {children.map((child) => (
-                      <option key={child.id} value={child.id}>
-                        {child.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <MessageSubjectPicker
+                  children={children}
+                  value={patientId}
+                  onChange={setPatientId}
+                  disabled={disabled}
+                  lang={lang}
+                />
               )}
               {file && (
                 <span className="message-attachment-chip">
                   <Paperclip size={15} aria-hidden="true" />
-                  <span dir="auto">{file.name}</span>
+                  <span dir="auto" title={file.name}>
+                    {file.name}
+                  </span>
                   <button
                     type="button"
                     data-action="delete"
                     onClick={() => setFile(null)}
                     aria-label={ar ? "إزالة المرفق" : "Remove Attachment"}
                   >
-                    <X size={15} />
+                    <X size={15} aria-hidden="true" />
                   </button>
                 </span>
               )}
@@ -777,10 +941,14 @@ function ConversationThread({
               type="file"
               hidden
               accept="image/jpeg,image/png,image/webp,application/pdf"
-              onChange={(event) => {
-                const chosen = event.target.files?.[0];
+              onChange={async (event) => {
+                const picked = event.target.files?.[0];
                 event.target.value = "";
-                if (!chosen) return;
+                if (!picked) return;
+                setPreparingFile(true);
+                const chosen = await prepareMessagePhoto(picked).finally(() =>
+                  setPreparingFile(false),
+                );
                 if (chosen.size > 25 * 1024 * 1024) {
                   notify(
                     ar
@@ -838,7 +1006,9 @@ function ConversationThread({
             <button
               type="submit"
               className="message-send"
-              disabled={disabled || sending || (!body.trim() && !file)}
+              disabled={
+                disabled || sending || preparingFile || (!body.trim() && !file)
+              }
               aria-label={ar ? "إرسال" : "Send"}
             >
               <SendHorizontal size={20} />

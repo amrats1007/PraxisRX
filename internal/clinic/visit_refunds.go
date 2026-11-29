@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
+	"strings"
 )
 
 type VisitRefundPayment struct {
@@ -176,11 +177,28 @@ func (s *Service) visitRefundRequests(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	for _, group := range groups {
-		requests, err := rows(r.Context(), s.E.DB, "SELECT * FROM refunds WHERE request_group_id=? AND visit_id=? ORDER BY created_at,id", group["id"], visit)
+	// One read for the page's requests instead of one per group.
+	byGroup := map[string][]map[string]any{}
+	if len(groups) > 0 {
+		groupArgs := []any{visit}
+		for _, group := range groups {
+			groupArgs = append(groupArgs, group["id"])
+		}
+		all, err := rows(r.Context(), s.E.DB, "SELECT * FROM refunds WHERE visit_id=? AND request_group_id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(groups)), ",")+") ORDER BY created_at,id", groupArgs...)
 		if err != nil {
 			core.Fail(w, r, err)
 			return
+		}
+		for _, request := range all {
+			id, _ := request["requestGroupId"].(string)
+			byGroup[id] = append(byGroup[id], request)
+		}
+	}
+	for _, group := range groups {
+		id, _ := group["id"].(string)
+		requests := byGroup[id]
+		if requests == nil {
+			requests = []map[string]any{}
 		}
 		group["patientId"] = patient
 		group["requests"] = requests

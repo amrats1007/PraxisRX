@@ -324,6 +324,14 @@ export function ReceptionBookingRequests({
                           row.guardianRequest.notes?.trim()) ||
                           "—"}
                       </bdi>
+                      {row.source === "guardian_portal" &&
+                        !!row.guardianRequest?.testResults?.length && (
+                          <small className="reception-request-test-results">
+                            {ar
+                              ? `نتائج فحوصات خارجية: ${row.guardianRequest.testResults.length}`
+                              : `External test results: ${row.guardianRequest.testResults.length}`}
+                          </small>
+                        )}
                     </dd>
                   </div>
                 )}

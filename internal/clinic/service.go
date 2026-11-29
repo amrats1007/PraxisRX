@@ -253,7 +253,11 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 					where = "patient_id IN (SELECT patient_id FROM bindings WHERE guardian_id=? AND revoked_at IS NULL AND verified_by<>'' AND verified_at<>'')"
 					args = append(args, a.ID)
 				}
-				where += " AND " + visibleOrder
+				if r.URL.Query().Get("requested") == "1" {
+					where += " AND ((" + visibleOrder + ") OR (" + requestedOrder + "))"
+				} else {
+					where += " AND " + visibleOrder
+				}
 			} else if p != "" {
 				root, err := staffFamilyRoot(r.Context(), s.E.DB, p)
 				if err != nil {

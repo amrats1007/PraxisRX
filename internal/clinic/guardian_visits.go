@@ -62,9 +62,6 @@ func (s *Service) guardianVisits(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN appointment_payment_choices payment ON payment.appointment_id=a.id
 		WHERE `+where+" ORDER BY visit_date DESC,COALESCE(NULLIF(v.arrived_at,''),NULLIF(v.slot_at,''),v.created_at) DESC,v.id DESC", args...)
 	if err == nil {
-		err = core.AddVisitRoomSessions(ctx, s.E.DB, out)
-	}
-	if err == nil {
 		err = s.addGuardianVisitSourceNames(ctx, out)
 	}
 	if err == nil {

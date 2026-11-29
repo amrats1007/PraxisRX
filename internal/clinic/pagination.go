@@ -42,7 +42,12 @@ func (s *Service) recordDetail(w http.ResponseWriter, r *http.Request) {
 	core.Handle(w, r, out, err)
 }
 
-const visibleOrder = "status='resulted' AND restricted=0 AND EXISTS(SELECT 1 FROM records WHERE kind='test_result' AND records.patient_id=test_orders.patient_id AND json_extract(body,'$.testOrderId')=test_orders.id AND status='saved') AND NOT EXISTS(SELECT 1 FROM records WHERE json_extract(body,'$.testOrderId')=test_orders.id AND status<>'superseded' AND (restricted=1 OR NOT (" + visibleRecord + ")))"
+// requestedOrder lets a guardian see a still-pending test that a saved,
+// guardian-visible prescription of the same visit asked for. Prescriptions
+// without an explicit selection predate it and request every visit test.
+const requestedOrder = "status='ordered' AND restricted=0 AND test_orders.visit_id IS NOT NULL AND test_orders.visit_id<>'' AND EXISTS(SELECT 1 FROM records WHERE kind='prescription' AND records.patient_id=test_orders.patient_id AND records.visit_id=test_orders.visit_id AND (json_type(records.body,'$.selectedTestOrderIds') IS NULL OR EXISTS(SELECT 1 FROM json_each(records.body,'$.selectedTestOrderIds') WHERE json_each.value=test_orders.id)) AND " + visibleRecord + ")"
+
+const visibleOrder = "status='resulted' AND restricted=0 AND EXISTS(SELECT 1 FROM records WHERE kind='test_result' AND records.patient_id=test_orders.patient_id AND json_extract(body,'$.testOrderId')=test_orders.id AND status='saved') AND NOT EXISTS(SELECT 1 FROM records WHERE records.patient_id=test_orders.patient_id AND json_extract(body,'$.testOrderId')=test_orders.id AND status<>'superseded' AND (restricted=1 OR NOT (" + visibleRecord + ")))"
 
 func (s *Service) orderDetail(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())

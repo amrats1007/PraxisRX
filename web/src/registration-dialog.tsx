@@ -1,3 +1,4 @@
+import { BookingTestResultsList } from "./booking-test-results";
 import { fileDate } from "./patient-file-date";
 import { stageResultFiles, resultContentMessage } from "./result-content";
 import type { StagedResultFile } from "./result-content";
@@ -397,11 +398,14 @@ function RegularRegistrationDialog({
     ]),
     patientOnly ? "patients" : mode === "booking" ? "appointments" : "visits",
   );
-  const rescheduleBlocked = registrationPolicyBlock(
-    useRegistrationPolicy(),
-    "reschedule",
-    ar,
-  );
+  const policy = useRegistrationPolicy();
+  const rescheduleBlocked = registrationPolicyBlock(policy, "reschedule", ar);
+  // New bookings and direct (walk-in) registration switched off in
+  // Registration & Booking Rules disable their mode and say why. Booking
+  // attendance and guardian-request approval keep their own server checks.
+  const bookingBlocked = registrationPolicyBlock(policy, "booking", ar);
+  const directBlocked = registrationPolicyBlock(policy, "direct", ar);
+  const urgentBlocked = registrationPolicyBlock(policy, "urgent", ar);
   const edited = (patch: Row) => {
     if (
       bookingEdit.locked ||
@@ -602,6 +606,20 @@ function RegularRegistrationDialog({
     (draft.completedStages.includes("visit.arrive") ||
       draft.completedStages.includes(bookStage) ||
       draft.completedStages.includes("appointment.update"));
+  // The server refuses these the same way; saying so up front saves a
+  // rejected attempt. Rules that cannot be read leave the form enabled.
+  const policyBlocked =
+    patientOnly || visit || registered
+      ? ""
+      : (mode === "booking"
+          ? // Editing a saved booking or approving a guardian request stays
+            // allowed when new bookings stop.
+            editingBooking || guardianRequest
+            ? ""
+            : bookingBlocked
+          : pinned
+            ? ""
+            : directBlocked) || (priority === "urgent" ? urgentBlocked : "");
   const registrationResult = draft.attempts["visit.arrive"]?.result;
   const resultFiles = useRef<File[]>([]);
   const stagedResultFiles = useRef(new Map<File, StagedResultFile>());
@@ -2092,6 +2110,11 @@ function RegularRegistrationDialog({
       {editingBooking && bookingEdit.locked && rescheduleBlocked && (
         <small role="status">{rescheduleBlocked}</small>
       )}
+      {policyBlocked && !(editingBooking && bookingEdit.locked) && (
+        <small role="status" className="registration-policy-blocked">
+          {policyBlocked}
+        </small>
+      )}
       {!editingBooking && (
         <small>
           {busy
@@ -2176,7 +2199,8 @@ function RegularRegistrationDialog({
               (!patientOnly && !visitType) ||
               (!patientOnly && !sourceSettings.ready) ||
               (!patientOnly && !registrationSource) ||
-              (!patientOnly && mode === "booking" && !bookingDay)
+              (!patientOnly && mode === "booking" && !bookingDay) ||
+              !!policyBlocked
             }
             onClick={() => void save()}
           >
@@ -2510,6 +2534,8 @@ function RegularRegistrationDialog({
                   <button
                     type="button"
                     disabled={!!uncertain || busy || !!pinned || registered}
+                    data-tooltip={(!pinned && directBlocked) || undefined}
+                    aria-description={(!pinned && directBlocked) || undefined}
                     aria-pressed={mode === "arrival"}
                     onClick={() => setMode("arrival")}
                   >
@@ -2525,6 +2551,14 @@ function RegularRegistrationDialog({
                       busy ||
                       (!!pinned && !editingBooking) ||
                       registered
+                    }
+                    data-tooltip={
+                      (!editingBooking && !guardianRequest && bookingBlocked) ||
+                      undefined
+                    }
+                    aria-description={
+                      (!editingBooking && !guardianRequest && bookingBlocked) ||
+                      undefined
                     }
                     aria-pressed={mode === "booking"}
                     onClick={() => setMode("booking")}
@@ -2576,7 +2610,15 @@ function RegularRegistrationDialog({
                       onChange={(e) => edited({ priority: e.target.value })}
                     >
                       {["normal", "urgent"].map((v) => (
-                        <option key={v} value={v}>
+                        <option
+                          key={v}
+                          value={v}
+                          disabled={
+                            v === "urgent" &&
+                            !!urgentBlocked &&
+                            priority !== "urgent"
+                          }
+                        >
                           {receptionLabel(v, lang)}
                         </option>
                       ))}
@@ -2686,6 +2728,14 @@ function RegularRegistrationDialog({
               )}
             </section>
           )
+        )}
+        {!!guardianRequest?.testResults?.length && (
+          <BookingTestResultsList
+            results={guardianRequest.testResults}
+            lang={lang}
+            portal="staff"
+            className="registration-guardian-test-results wide"
+          />
         )}
         {!patientOnly && !visit && !registered && !editingBooking && (
           <details className="registration-intake-details">

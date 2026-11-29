@@ -6,6 +6,45 @@ import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
 test.use({ serviceWorkers: "block" });
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} guardian header aligns with the page and footer`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1919, height: 900 });
+    await guardianWorkspaceFixture(page, { lang });
+    await expect(page.locator(".guardian-home")).toBeVisible();
+
+    for (const width of [1919, 1024, 850, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const edges = await page.locator(".system-header").evaluate((header) => {
+        const contentEdges = (element: Element) => {
+          const { left, right } = element.getBoundingClientRect();
+          const { paddingLeft, paddingRight } = getComputedStyle(element);
+          return [
+            left + parseFloat(paddingLeft),
+            right - parseFloat(paddingRight),
+          ];
+        };
+        return {
+          header: contentEdges(header),
+          page: contentEdges(document.querySelector(".workspace-main")!),
+          footer: contentEdges(
+            document.querySelector(".workspace > .attribution")!,
+          ),
+        };
+      });
+      for (const edge of [0, 1]) {
+        expect(
+          edges.header[edge],
+          `${width}px header edge ${edge}`,
+        ).toBeCloseTo(edges.page[edge]);
+        expect(
+          edges.footer[edge],
+          `${width}px footer edge ${edge}`,
+        ).toBeCloseTo(edges.page[edge]);
+      }
+    }
+  });
+
   test(`${lang} guardian shows visit summaries inline for the selected linked patient`, async ({
     page,
   }) => {
@@ -46,6 +85,12 @@ for (const lang of ["ar", "en"] as const) {
         registrationOrigin: "booking",
         bookingCreatedAt: "2026-09-30T13:00:00Z",
         arrivedAt: "2026-10-01T08:00:00Z",
+        roomSessions: [
+          {
+            enteredAt: "2026-10-01T08:15:00Z",
+            exitedAt: "2026-10-01T08:30:00Z",
+          },
+        ],
         visitDate: "2026-10-01",
       },
       {
@@ -97,40 +142,30 @@ for (const lang of ["ar", "en"] as const) {
         ? [
             "نوع الزيارة",
             "أولوية الزيارة",
-            "حالة الزيارة",
             "الدور",
             "المصدر",
             "طريقة الدفع",
             "وقت التسجيل",
-            "وقت الانتظار",
-            "دخول الغرفة",
-            "الخروج من الغرفة",
-            "وقت الكشف",
             "الشكوى",
           ]
         : [
             "Visit Type",
             "Visit Priority",
-            "Visit Status",
             "Position",
             "Source",
             "Payment Method",
             "Registration Time",
-            "Waiting Time",
-            "Room Entry",
-            "Room Exit",
-            "Examination Time",
             "Complaint",
           ],
     );
+    await expect(
+      newest.locator('time[datetime="2026-10-12T08:00:00Z"]'),
+    ).toBeVisible();
     for (const value of [
       "1",
-      "00:00:11",
-      "00:15:00",
       "Synthetic complaint",
       ar ? "تسجيل مباشر" : "Direct Reception",
       ar ? "غير مدفوع" : "Unpaid",
-      ar ? "مغلقة" : "Closed",
     ])
       await expect(
         newest.getByRole("cell", { name: value, exact: true }),
@@ -141,12 +176,11 @@ for (const lang of ["ar", "en"] as const) {
       ),
     ).toHaveCount(0);
     await expect(tables.last().getByText("42", { exact: true })).toBeVisible();
-    for (const name of ar
-      ? ["وقت الحجز", "وقت الحضور"]
-      : ["Booking Time", "Arrival Time"])
-      await expect(
-        tables.last().getByRole("rowheader", { name }),
-      ).toBeVisible();
+    await expect(tables.last().getByRole("rowheader")).toHaveText(
+      ar
+        ? ["الدور", "وقت الحجز", "وقت الحضور"]
+        : ["Position", "Booking Time", "Arrival Time"],
+    );
     const first = (await tables.first().boundingBox())!;
     const second = (await tables.last().boundingBox())!;
     expect(second.y).toBeGreaterThan(first.y + first.height);
@@ -177,24 +211,26 @@ for (const lang of ["ar", "en"] as const) {
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} verified guardian sees ordinary saved records and received results without approval`, async ({
+  test(`${lang} verified guardian sees received results without approval`, async ({
     page,
   }) => {
     await portal(page, { lang });
     const calls: string[] = [];
-    await page.route("**/api/v1/guardian/records?*", (route) =>
+    await page.route("**/api/v1/guardian/visits?*", (route) =>
       route.fulfill({
         json: {
           data: [
             {
-              id: "saved-note",
+              id: "visit-b",
               patientId: child.id,
-              visitId: "visit-a",
-              kind: "note",
-              status: "saved",
-              version: 2,
-              restricted: false,
-              body: { diagnosis: "Current saved finding" },
+              visitDate: "2026-11-10",
+              status: "completed",
+            },
+            {
+              id: "visit-a",
+              patientId: child.id,
+              visitDate: "2026-11-01",
+              status: "completed",
             },
           ],
         },
@@ -208,6 +244,8 @@ for (const lang of ["ar", "en"] as const) {
               id: "received-cbc",
               patientId: child.id,
               visitId: "visit-a",
+              // Captured in the later visit, where the history lists results.
+              resultVisitId: "visit-b",
               name: "Synthetic CBC",
               status: "resulted",
               version: 3,
@@ -243,9 +281,6 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     await expect(
-      page.getByText("Current saved finding", { exact: true }),
-    ).toBeVisible();
-    await expect(
       page.getByRole("button", {
         name: /Sign record|Review and approve|توقيع السجل|اعتماد النتيجة/,
       }),
@@ -256,13 +291,14 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
+    // Results are listed collapsed in the visit that captured them.
+    await page
+      .locator("summary")
+      .filter({ hasText: "Synthetic CBC" })
+      .click();
     await expect(
       page.getByText("Received result immediately available", { exact: true }),
     ).toBeVisible();
-    await page
-      .locator("summary")
-      .filter({ hasText: lang === "ar" ? "المرفقات" : "Attachments" })
-      .click();
     await expect(
       page.getByText("CBC-report.pdf", { exact: true }),
     ).toBeVisible();

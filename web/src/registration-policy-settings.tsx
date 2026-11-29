@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   CalendarCheck,
   CalendarRange,
   ChevronDown,
@@ -7,7 +6,7 @@ import {
   ListChecks,
   ShieldCheck,
 } from "lucide-react";
-import { Card, useApp } from "./ui";
+import { useApp } from "./ui";
 import "./registration-policy.css";
 
 const groups = [
@@ -207,24 +206,50 @@ export function RegistrationPolicySettings({
             </h2>
             {"showAdvanceDays" in group && (
               <div className="registration-policy-fields registration-policy-days">
-                {advanceDays.map(([key, arabic, english]) => (
-                  <label key={key} className="field">
-                    <span>{ar ? arabic : english}</span>
-                    <input
-                      type="number"
-                      name={key}
-                      min={0}
-                      max={3650}
-                      step={1}
-                      required
-                      value={value[key] ?? 0}
-                      disabled={disabled}
-                      onChange={(e) =>
-                        onChange({ ...value, [key]: e.target.valueAsNumber })
-                      }
-                    />
-                  </label>
-                ))}
+                {advanceDays.map(([key, arabic, english]) => {
+                  // The server refuses a maximum below the minimum; say so on
+                  // the field instead of after saving. 0 means no maximum.
+                  const min = value.minAdvanceDays ?? 0,
+                    max = value.maxAdvanceDays ?? 0;
+                  const rangeError =
+                    key === "maxAdvanceDays" && max > 0 && max < min
+                      ? ar
+                        ? "أقصى عدد أيام يجب ألا يقل عن أقل عدد أيام، أو اجعله 0 دون حد."
+                        : "Maximum days must not be less than minimum days, or set it to 0 for no limit."
+                      : "";
+                  return (
+                    <label key={key} className="field">
+                      <span>{ar ? arabic : english}</span>
+                      <input
+                        type="number"
+                        name={key}
+                        min={0}
+                        max={3650}
+                        step={1}
+                        required
+                        value={value[key] ?? 0}
+                        disabled={disabled}
+                        aria-invalid={rangeError ? true : undefined}
+                        aria-describedby={
+                          rangeError ? `${key}-range-error` : undefined
+                        }
+                        ref={(input) => input?.setCustomValidity(rangeError)}
+                        onChange={(e) =>
+                          onChange({ ...value, [key]: e.target.valueAsNumber })
+                        }
+                      />
+                      {rangeError && (
+                        <small
+                          id={`${key}-range-error`}
+                          className="field-error"
+                          role="alert"
+                        >
+                          {rangeError}
+                        </small>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             )}
             <div className="registration-policy-fields">
@@ -265,55 +290,5 @@ export function RegistrationPolicySettings({
         </div>
       </aside>
     </div>
-  );
-}
-
-const relatedSettings = [
-  [
-    "registration-sources",
-    "مصادر التسجيل والحجز",
-    "Registration & Booking Sources",
-  ],
-  ["hours", "أيام العمل والمواعيد والإجازات", "Workdays, hours and holidays"],
-  [
-    "visit-types",
-    "أنواع الزيارات والأسعار ومتطلباتها",
-    "Visit types, fees and requirements",
-  ],
-  [
-    "booking-capacity",
-    "السعة اليومية وحدود بوابة ولي الأمر",
-    "Daily Capacity and Guardian Limits",
-  ],
-  [
-    "vitals",
-    "القياسات ومتطلبات دخول غرفة الطبيب",
-    "Measurements and Room-Entry Requirements",
-  ],
-  ["payment-methods", "طرق الدفع", "Payment Methods"],
-  ["team", "الحسابات والصلاحيات", "Accounts & Access"],
-] as const;
-
-export function RegistrationPolicyLinks() {
-  const { lang, navigate } = useApp();
-  const ar = lang === "ar";
-  return (
-    <Card
-      className="registration-policy-links"
-      title={
-        ar
-          ? "إعدادات مرتبطة بالتسجيل والحجز"
-          : "Related Registration and Booking Settings"
-      }
-    >
-      <div className="registration-policy-link-grid">
-        {relatedSettings.map(([id, arabic, english]) => (
-          <button key={id} type="button" onClick={() => navigate?.(id)}>
-            <span>{ar ? arabic : english}</span>
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        ))}
-      </div>
-    </Card>
   );
 }

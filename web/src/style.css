@@ -324,9 +324,12 @@ fieldset {
     transform: rotate(360deg);
   }
 }
-.app-shell {
+.app-shell,
+.system-header[data-header-surface="guardian"] {
   --workspace-content-width: 1600px;
   --workspace-content-gutter: 34px;
+}
+.app-shell {
   display: flex;
   flex: 1;
   min-height: 100vh;
@@ -563,6 +566,15 @@ html[lang="ar"] .sidebar .brand-name {
 }
 .card-title h2 {
   min-width: 0;
+}
+.card-title-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.card-title-icon {
+  flex: none;
 }
 .card-title-heading {
   min-width: 0;
@@ -1177,7 +1189,8 @@ dd {
   display: none;
 }
 @media (max-width: 1180px) {
-  .app-shell {
+  .app-shell,
+  .system-header[data-header-surface="guardian"] {
     --workspace-content-gutter: 23px;
   }
   .sidebar {
@@ -1216,7 +1229,8 @@ dd {
   }
 }
 @media (max-width: 850px) {
-  .app-shell {
+  .app-shell,
+  .system-header[data-header-surface="guardian"] {
     --workspace-content-gutter: 18px;
   }
   .brand {

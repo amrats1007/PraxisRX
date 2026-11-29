@@ -34,16 +34,6 @@ export function usePatientVisitDetails(visits: Row[]) {
       ? "/staff/reception/intake-settings"
       : null,
   );
-  const now = useVisitRoomClock(visits);
-  return {
-    definitions: definitions.data,
-    loading: definitions.loading,
-    showMeasurements,
-    now,
-  };
-}
-
-export function useVisitRoomClock(visits: Row[]) {
   const [now, setNow] = useState(Date.now);
   const hasActiveRoomSession = visits.some(
     (visit) =>
@@ -66,7 +56,12 @@ export function useVisitRoomClock(visits: Row[]) {
       window.removeEventListener("focus", update);
     };
   }, [hasActiveRoomSession]);
-  return now;
+  return {
+    definitions: definitions.data,
+    loading: definitions.loading,
+    showMeasurements,
+    now,
+  };
 }
 
 export const PatientVisitDetails = memo(function PatientVisitDetails({
@@ -82,7 +77,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
   clinic: Row;
   definitions?: Row | null;
   showMeasurements: boolean;
-  now: number;
+  now?: number;
   guardian?: boolean;
   singleColumnBelow?: number;
 }) {
@@ -113,8 +108,9 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
       : visit.status === "cancelled" && lang === "ar"
         ? "ملغى"
         : receptionLabel(visit.status, lang);
-  const duration = roomDuration(visit, now);
-  const waitingDuration = roomWaitDuration(visitAt, visit.roomSessions || []);
+  const roomSessions = guardian ? [] : visit.roomSessions || [];
+  const duration = guardian ? "—" : roomDuration(visit, now ?? Date.now());
+  const waitingDuration = roomWaitDuration(visitAt, roomSessions);
   const timestamp = (value: string | null) =>
     hasVisitDetail(value) ? (
       <time dateTime={value!}>{date(value, lang)}</time>
@@ -141,11 +137,13 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
     [
       [
         lang === "ar" ? "حالة الزيارة" : "Visit Status",
-        visit.lifecycle === "closed"
-          ? lang === "ar"
-            ? "مغلقة"
-            : "Closed"
-          : `${lang === "ar" ? "مفتوحة" : "Open"} (${stage})`,
+        guardian
+          ? null
+          : visit.lifecycle === "closed"
+            ? lang === "ar"
+              ? "مغلقة"
+              : "Closed"
+            : `${lang === "ar" ? "مفتوحة" : "Open"} (${stage})`,
       ],
       [
         lang === "ar" ? "الدور" : "Position",
@@ -189,7 +187,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
           [waiting],
         ]
       : [[visitTime, waiting]];
-  const roomFields: VisitDetail[][] = (visit.roomSessions || []).map(
+  const roomFields: VisitDetail[][] = roomSessions.map(
     (session: Row): VisitDetail[] => [
       [
         lang === "ar" ? "دخول الغرفة" : "Room Entry",

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/workday"
 	"net/http"
@@ -463,4 +464,104 @@ func TestGuardianSourceComplaintSurvivesIntakeEdit(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBookingRequestRejectsSecondPendingRequestSameDay(t *testing.T) {
+	h := bookingRequestHarness(t)
+	body := func(patient, day string) string {
+		return `{"patientId":"` + patient + `","day":"` + day + `","visitType":"consult","priority":"normal","chiefComplaint":"Cough","notes":""}`
+	}
+	first := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "first")
+	code, out := h.call("guardian", "POST", "booking-requests", body("p", "2026-10-06"), "duplicate")
+	if code != 409 || out["error"].(map[string]any)["code"] != "patient_booking_request_same_day" {
+		t.Fatalf("duplicate same-day request: %d %v", code, out)
+	}
+	// Another day is still allowed.
+	if code, out := h.call("guardian", "POST", "booking-requests", body("p", "2026-10-07"), "other-day"); code != 200 {
+		t.Fatalf("other day: %d %v", code, out)
+	}
+	// Cancelling the first request frees its day.
+	if _, err := h.db.Exec(`UPDATE booking_requests SET status='cancelled' WHERE id=?`, first["id"]); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := h.call("guardian", "POST", "booking-requests", body("p", "2026-10-06"), "after-cancel"); code != 200 {
+		t.Fatalf("after cancel: %d %v", code, out)
+	}
+}
+
+func TestBookingRequestRejectedWhenConfirmedBookingSameDay(t *testing.T) {
+	h := bookingRequestHarness(t)
+	body := func(day string) string {
+		return `{"patientId":"p","day":"` + day + `","visitType":"consult","priority":"normal","chiefComplaint":"Cough","notes":""}`
+	}
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "first")
+	approved := h.post("booking-requests/"+request["id"].(string)+"/approve", `{"version":1}`, "approve", 200)["data"].(map[string]any)
+	code, out := h.call("guardian", "POST", "booking-requests", body("2026-10-06"), "same-day")
+	if code != 409 || out["error"].(map[string]any)["code"] != "patient_booking_same_day" {
+		t.Fatalf("request beside confirmed booking: %d %v", code, out)
+	}
+	// Cancelling the confirmed booking frees its day.
+	id := approved["appointment"].(map[string]any)["id"]
+	if _, err := h.db.Exec(`UPDATE appointments SET status='cancelled' WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := h.call("guardian", "POST", "booking-requests", body("2026-10-06"), "after-cancel"); code != 200 {
+		t.Fatalf("after cancel: %d %v", code, out)
+	}
+}
+
+func TestReceptionBookingRejectedWhenRequestPendingSameDay(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	requireBookingLimit(t, h, "POST", "appointments", patientBookingBody("p", "2026-10-06"), "reception", "patient_booking_request_same_day")
+	// Once the guardian cancels the request, reception may book that day.
+	if _, err := h.db.Exec(`UPDATE booking_requests SET status='cancelled' WHERE id=?`, request["id"]); err != nil {
+		t.Fatal(err)
+	}
+	h.post("appointments", patientBookingBody("p", "2026-10-06"), "after-cancel", 200)
+}
+
+func TestWalkInRejectedWhenRequestPendingToday(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	// The clinic has opened; the guardian's request for today is still pending.
+	h.e.Now = func() time.Time { return time.Date(2026, 10, 6, 9, 0, 0, 0, time.UTC) }
+	direct := `{"patientId":"p","visitType":"consult","priority":"normal"}`
+	requireBookingLimit(t, h, "POST", "visits", direct, "walk-in", "patient_booking_request_same_day")
+	if _, err := h.db.Exec(`UPDATE booking_requests SET status='cancelled' WHERE id=?`, request["id"]); err != nil {
+		t.Fatal(err)
+	}
+	h.post("visits", direct, "after-cancel", 200)
+}
+
+func TestGuardianReadsOnlyTheBookingRulesForRequests(t *testing.T) {
+	h := bookingRequestHarness(t)
+	code, out := h.call("guardian", "GET", "booking-rules", "", "")
+	rules, _ := out["data"].(map[string]any)
+	if code != 200 || rules["requestsDisabled"] != false || rules["urgentDisabled"] != false {
+		t.Fatal("guardian needs the default rules", code, out)
+	}
+	saveTestRegistrationPolicy(t, h, config.RegistrationPolicy{DisableBooking: true, DisableUrgent: true, RequireBookingComplaint: true, DisableSameDayBooking: true, MinAdvanceDays: 1, MaxAdvanceDays: 30, DisableCancellation: true})
+	code, out = h.call("guardian", "GET", "booking-rules", "", "")
+	rules, _ = out["data"].(map[string]any)
+	if code != 200 || rules["requestsDisabled"] != true || rules["urgentDisabled"] != true || rules["complaintRequired"] != true ||
+		rules["sameDayDisabled"] != true || rules["minAdvanceDays"] != float64(1) || rules["maxAdvanceDays"] != float64(30) {
+		t.Fatal("guardian must see the request rules", code, out)
+	}
+	// Staff-only rules stay with the clinic.
+	if _, leaked := rules["disableCancellation"]; leaked || len(rules) != 7 {
+		t.Fatal("guardian rules must hold only request rules", rules)
+	}
+}
+
+func TestStoppedBookingsStillAllowApprovingGuardianRequests(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	saveTestRegistrationPolicy(t, h, config.RegistrationPolicy{DisableBooking: true})
+	code, out := h.call("staff", "POST", "booking-requests/"+request["id"].(string)+"/approve", `{"version":1}`, "approve")
+	if code != 200 || out["data"].(map[string]any)["outcome"] != "approved" {
+		t.Fatal("a received guardian request must stay approvable", code, out)
+	}
+	// New reception bookings stay stopped.
+	requireBookingLimit(t, h, "POST", "appointments", patientBookingBody("q", "2026-10-08"), "new", "booking_disabled")
 }

@@ -50,7 +50,8 @@ type App struct {
 	updateRead          func() (*platform.UpdateBarrier, error)
 	policyDefaultsMu    sync.Mutex
 	policyDefaultsReady bool
-	notificationMu      sync.Mutex
+	notificationLocks   keyedLocks
+	staticGzip          staticGzip
 	certificateMu       sync.Mutex
 	certificateProvider *platform.TLSCertificateProvider
 	internet            *internetAccess
@@ -158,6 +159,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	documents.New(e, v).Register(a.mux, a.Auth.Middleware)
 	a.registerFiles()
 	a.registerMessages()
+	a.registerBookingRequestFiles()
 	a.registerOperations()
 	a.registerInternetAccess()
 	a.mux.HandleFunc("GET /api/v1/public/openapi", a.contract)
@@ -343,6 +345,9 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 	if info, err := fs.Stat(a.assets, name); err == nil && !info.IsDir() && name != "index.html" {
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			if a.staticGzip.serve(w, r, a.assets, name) {
+				return
+			}
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
@@ -661,6 +666,14 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	pulseCursor, pulseWake := a.messagePulses().cursor()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	// Full access resolution costs several queries. Every access, portal and
+	// policy change commits an outbox row, so it is repeated only when the outbox
+	// or the session row moves, with a periodic backstop; each tick still runs the
+	// one-query session check.
+	const revalidateEvery = 5 * time.Second
+	lastFingerprint, _, _ := a.Auth.SessionFingerprint(r, user.Portal)
+	lastAccessSeq := cursor
+	lastRevalidated := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
@@ -682,30 +695,42 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 				conn.Close(websocket.StatusTryAgainLater, "update maintenance")
 				return
 			}
-			if user.Portal == "guardian" && core.RequireGuardianPortal(ctx, a.Engine.DB) != nil {
-				conn.Close(websocket.StatusPolicyViolation, "portal unavailable")
-				return
-			}
-			current, _, err := a.Auth.SessionActor(r, user.Portal)
-			if err != nil || current.Restricted {
+			fingerprint, restricted, err := a.Auth.SessionFingerprint(r, user.Portal)
+			if err != nil || restricted {
 				conn.Close(websocket.StatusPolicyViolation, "session expired")
 				return
 			}
-			currentPolicies := true
-			if current.Portal == "guardian" {
-				currentPolicies, err = a.Auth.GuardianPoliciesAcknowledged(ctx, current.ID)
-				if err != nil {
+			var accessSeq int64
+			if err = a.Engine.DB.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM outbox").Scan(&accessSeq); err != nil {
+				return
+			}
+			if fingerprint != lastFingerprint || accessSeq != lastAccessSeq || time.Since(lastRevalidated) >= revalidateEvery {
+				if user.Portal == "guardian" && core.RequireGuardianPortal(ctx, a.Engine.DB) != nil {
+					conn.Close(websocket.StatusPolicyViolation, "portal unavailable")
 					return
 				}
-			}
-			if core.JSON(current.Permissions) != core.JSON(user.Permissions) || core.JSON(current.ApplicationLevels) != core.JSON(user.ApplicationLevels) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady {
-				b, _ := json.Marshal(Event{Action: "session.changed", Resource: current.ID, CreatedAt: core.Time(a.Engine.Now())})
-				if err = conn.Write(ctx, websocket.MessageText, b); err != nil {
+				current, _, err := a.Auth.SessionActor(r, user.Portal)
+				if err != nil || current.Restricted {
+					conn.Close(websocket.StatusPolicyViolation, "session expired")
 					return
 				}
+				currentPolicies := true
+				if current.Portal == "guardian" {
+					currentPolicies, err = a.Auth.GuardianPoliciesAcknowledged(ctx, current.ID)
+					if err != nil {
+						return
+					}
+				}
+				if core.JSON(current.Permissions) != core.JSON(user.Permissions) || core.JSON(current.ApplicationLevels) != core.JSON(user.ApplicationLevels) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady {
+					b, _ := json.Marshal(Event{Action: "session.changed", Resource: current.ID, CreatedAt: core.Time(a.Engine.Now())})
+					if err = conn.Write(ctx, websocket.MessageText, b); err != nil {
+						return
+					}
+				}
+				user = current
+				policiesReady = currentPolicies
+				lastFingerprint, lastAccessSeq, lastRevalidated = fingerprint, accessSeq, time.Now()
 			}
-			user = current
-			policiesReady = currentPolicies
 			if !policiesReady {
 				continue
 			}

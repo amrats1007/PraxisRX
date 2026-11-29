@@ -132,9 +132,11 @@ export function QueuePanel({
 }) {
   const { actor, lang, t, receptionAccessPending } = useApp();
   const sourceSettings = useRegistrationSources();
-  const cancelBlocked = registrationPolicyBlock(
-    useRegistrationPolicy(),
-    "cancel",
+  const policy = useRegistrationPolicy();
+  const cancelBlocked = registrationPolicyBlock(policy, "cancel", lang === "ar");
+  const editBlocked = registrationPolicyBlock(
+    policy,
+    "registrationEdit",
     lang === "ar",
   );
   const capabilities = receptionCapabilities(actor);
@@ -442,7 +444,12 @@ export function QueuePanel({
     const actionButton = (item: (typeof visitActions)[number]) => {
       const { action, ar, en, Icon } = item;
       const label = lang === "ar" ? ar : en;
-      const blocked = action === "cancel" ? cancelBlocked : "";
+      const blocked =
+        action === "cancel"
+          ? cancelBlocked
+          : action === "edit"
+            ? editBlocked
+            : "";
       const props = {
         type: "button" as const,
         className: `reception-menu-action${action === "cancel" ? " reception-icon-action-danger" : ""}`,

@@ -635,6 +635,7 @@ export function Badge({
 export function Card({
   title,
   subtitle,
+  icon,
   aside,
   children,
   className = "",
@@ -642,6 +643,7 @@ export function Card({
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
+  icon?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -651,6 +653,14 @@ export function Card({
   const administrative = useAdministrationDesign();
   const visibleTitle =
     typeof title === "string" && title === pageTitle ? undefined : title;
+  const heading = subtitle ? (
+    <div className="card-title-heading">
+      {visibleTitle && <h2>{visibleTitle}</h2>}
+      <p className="card-title-subtitle">{subtitle}</p>
+    </div>
+  ) : (
+    visibleTitle && <h2>{visibleTitle}</h2>
+  );
   return (
     <section
       className={`card ${administrative ? "admin-panel" : ""} ${className}`}
@@ -659,13 +669,15 @@ export function Card({
     >
       {(visibleTitle || subtitle || aside) && (
         <div className="card-title">
-          {subtitle ? (
-            <div className="card-title-heading">
-              {visibleTitle && <h2>{visibleTitle}</h2>}
-              <p className="card-title-subtitle">{subtitle}</p>
+          {icon && heading ? (
+            <div className="card-title-main">
+              <span className="card-title-icon" aria-hidden="true">
+                {icon}
+              </span>
+              {heading}
             </div>
           ) : (
-            visibleTitle && <h2>{visibleTitle}</h2>
+            heading
           )}
           {aside}
         </div>

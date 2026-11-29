@@ -61,6 +61,7 @@ import { ClinicalRoomList } from "./clinical-room-list";
 import { useDeviceClass, useFingerInput } from "./device-class";
 import { PageHeading, workspacePageDescription } from "./page-heading";
 import { ClinicalTabHistory } from "./clinical-tab-history";
+import { PatientFileClinical } from "./patient-file-clinical";
 import { MeasurementComparison } from "./measurement-comparison";
 import { VisitIntake } from "./visit-intake";
 import { GrowthPanel } from "./growth";
@@ -232,7 +233,8 @@ function ClinicalWorkspace({
   const [visitId, setVisit] = useState(
     guardian ? "" : workflowContext?.visitId || "",
   );
-  const readTabs = mayReadClinical
+  // Guardians read tests, prescriptions and follow-ups only.
+  const readTabs = mayReadClinical && !guardian
     ? [
         ...(doctor
           ? [
@@ -257,8 +259,9 @@ function ClinicalWorkspace({
   const followupTabs = [
     ...(mayWriteClinical ? ["vaccine"] : []),
     ...(mayReadTests ? ["test"] : []),
-    ...(mayWriteClinical ? ["prescription"] : []),
-    ...(mayWriteClinical ? ["followup"] : []),
+    // Guardians read every visit's prescriptions and follow-ups.
+    ...(mayWriteClinical || guardian ? ["prescription"] : []),
+    ...(mayWriteClinical || guardian ? ["followup"] : []),
   ];
   const baseTabs = [...readTabs, ...documentationTabs, ...followupTabs];
   const mayUseCustomTabs = !guardian && (mayReadClinical || mayWriteClinical);
@@ -689,8 +692,9 @@ function ClinicalWorkspace({
       ? prefix + "/print-artifacts?patientId=" + patientId
       : null,
   );
+  // Guardians read tests through the all-visits history below instead.
   const tests = useResource<Row[]>(
-    patientId && mayReadTests
+    patientId && mayReadTests && !guardian
       ? prefix + "/test-orders?patientId=" + patientId + "&limit=25"
       : null,
     doctor ? "all" : "append",
@@ -709,7 +713,7 @@ function ClinicalWorkspace({
     test: Stethoscope,
   };
   const navigationButtons = (
-    guardian ? ["records", "clinicalProfile", "test"] : availableTabs
+    guardian ? ["test", "prescription", "followup"] : availableTabs
   ).map((key) => {
     const configured = guardian
       ? undefined
@@ -1019,9 +1023,6 @@ function ClinicalWorkspace({
             )}
           </GuardianPatientSummary>
         )}
-        {guardian && patientId && (
-          <p className="callout">{t("savedRecordsVisible")}</p>
-        )}
         {!patientId && !doctor ? (
           guardian ? (
             <GuardianSelectionEmpty
@@ -1234,7 +1235,18 @@ function ClinicalWorkspace({
                             : "Select a visit to document this tab"}
                         </p>
                       ))}
-                    {mayReadTests && tab === "test" && (
+                    {guardian &&
+                      ["test", "prescription", "followup"].includes(tab) && (
+                        // Same all-visits history as the team's patient file.
+                        <div className="guardian-visit-history">
+                          <PatientFileClinical
+                            key={patientId + "|" + tab}
+                            patientId={patientId}
+                            tab={tab}
+                          />
+                        </div>
+                      )}
+                    {!guardian && mayReadTests && tab === "test" && (
                       <Tests
                         guardian={guardian}
                         patientId={patientId}

@@ -418,7 +418,7 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 			if in.Notes != nil {
 				notes = *in.Notes
 			}
-			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: source, Notes: notes, CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true, HolidayAction: holidays.DirectVisit})
+			ap, err := s.reserveTx(ctx, tx, a, appointmentInput{PatientID: in.PatientID, StartAt: in.SlotAt, VisitType: in.VisitType, Priority: in.Priority, Source: source, Notes: notes, CapacityOverride: in.CapacityOverride}, reservationOptions{WalkIn: true, HolidayAction: holidays.DirectVisit, BlockPendingRequest: true})
 			if err != nil {
 				return nil, err
 			}
@@ -1031,12 +1031,9 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 	for _, query := range []struct {
 		Key, SQL string
 		Args     []any
-	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments a WHERE a.status<>'cancelled' AND a.id IN " + bookingDayAppointmentIDsSQL, []any{day.Format("2006-01-02"), a, b}}, {"waiting", dashboardWaitingQuery(), nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions rs WHERE julianday(rs.exited_at)>=julianday(?) AND julianday(rs.exited_at)<julianday(?) AND NOT EXISTS(SELECT 1 FROM room_session_closures rc WHERE rc.session_id=rs.id)", []any{c, d}}, {"outstandingMinor", dashboardOutstandingSQL, nil}} {
+	}{{"patients", "SELECT COUNT(*) FROM patients WHERE canonical_id IS NULL", nil}, {"appointmentsToday", "SELECT COUNT(*) FROM appointments a WHERE a.status<>'cancelled' AND a.id IN " + bookingDayAppointmentIDsSQL, []any{day.Format("2006-01-02"), a, b}}, {"waiting", dashboardWaitingQuery(), nil}, {"inRoom", "SELECT COUNT(*) FROM room_sessions WHERE exited_at IS NULL", nil}, {"completedToday", "SELECT COUNT(*) FROM room_sessions rs WHERE julianday(rs.exited_at)>=julianday(?) AND julianday(rs.exited_at)<julianday(?) AND NOT EXISTS(SELECT 1 FROM room_session_closures rc WHERE rc.session_id=rs.id)", []any{c, d}}} {
 		var n int64
 		if query.Key == "patients" && workdayView {
-			continue
-		}
-		if query.Key == "outstandingMinor" && !showFinancials {
 			continue
 		}
 		if err = s.e.DB.QueryRowContext(ctx, query.SQL, query.Args...).Scan(&n); err != nil {
@@ -1047,18 +1044,15 @@ func (s *Service) dashboard(w http.ResponseWriter, r *http.Request) {
 		mark(query.Key)
 	}
 	if showFinancials {
-		for key, statement := range map[string]string{
-			"chargeOutstandingMinor": dashboardChargeOutstandingSQL,
-			"unallocatedCreditMinor": dashboardUnallocatedCreditSQL,
-		} {
-			var amount int64
-			if err := s.e.DB.QueryRowContext(ctx, statement).Scan(&amount); err != nil {
-				core.Fail(w, r, err)
-				return
-			}
-			out[key] = amount
-			mark(key)
+		ledger, err := s.dashboardLedger(ctx)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
 		}
+		out["outstandingMinor"] = ledger.Outstanding
+		out["chargeOutstandingMinor"] = ledger.ChargeOutstanding
+		out["unallocatedCreditMinor"] = ledger.UnallocatedCredit
+		mark("ledger")
 	}
 	patientDetails := "p.dob AS patient_dob,p.dob_estimated AS patient_dob_estimated,p.gender AS patient_gender,p.address AS patient_address,"
 	queue, err := rows(ctx, s.e.DB, "SELECT v.*,"+core.VisitLifecycleFields("v")+",p.name AS patient_name,"+patientDetails+patientNumberFields+" FROM "+core.OperationalVisitIDsSQL+" active CROSS JOIN visits v ON v.id=active.visit_id JOIN patients p ON p.id=v.patient_id WHERE "+core.OpenVisitSQL("v")+" AND (EXISTS(SELECT 1 FROM visit_lifecycle vl WHERE vl.visit_id=v.id AND vl.lifecycle='open') OR v.status IN ('waiting','in_room') OR (v.status='post_consultation' AND julianday(v.arrived_at)>=julianday(?) AND julianday(v.arrived_at)<julianday(?))) ORDER BY v.queue_order,v.slot_at,v.id LIMIT ? OFFSET ?", c, d, limit+1, offset)

@@ -17876,6 +17876,43 @@
         "description": "Read original booking requests without reserving time or quota. Staff use current review authority; guardians require their original verified binding."
       }
     },
+    "/api/v1/guardian/booking-rules": {
+      "get": {
+        "operationId": "GET_guardian_booking-rules",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Clinic booking rules for the guardian request form",
+        "description": "Read-only subset of the clinic's registration and booking policy that applies to a new guardian booking request (requests turned off, same-day and urgent requests, chief complaint, advance-day window), so the form can explain them before sending. Creating a request still enforces every rule.",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid stored configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/guardian/booking-requests": {
       "get": {
         "operationId": "GET_guardian_booking-requests",

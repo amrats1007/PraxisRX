@@ -72,8 +72,15 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 			core.Fail(w, r, err)
 			return
 		}
-		where += " AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND julianday(a.start_at)>=julianday(?) AND julianday(a.start_at)<julianday(?)))"
-		args = append(args, day, core.Time(start), core.Time(next))
+		// Same rows as booking_day=? OR (no position AND start_at in the civil day),
+		// written as an IN so the booking-day and start_at expression indexes apply.
+		// The substr bounds widen the day by two dates on each side, so they only
+		// narrow the scan; the julianday range still decides membership exactly.
+		where += ` AND a.id IN (SELECT appointment_id FROM appointment_booking_positions WHERE booking_day=?
+ UNION SELECT legacy.id FROM appointments legacy WHERE substr(legacy.start_at,1,19)>=? AND substr(legacy.start_at,1,19)<?
+ AND julianday(legacy.start_at)>=julianday(?) AND julianday(legacy.start_at)<julianday(?)
+ AND NOT EXISTS(SELECT 1 FROM appointment_booking_positions bp_legacy WHERE bp_legacy.appointment_id=legacy.id))`
+		args = append(args, day, start.UTC().AddDate(0, 0, -2).Format("2006-01-02"), next.UTC().AddDate(0, 0, 2).Format("2006-01-02"), core.Time(start), core.Time(next))
 	}
 	if f.FromTime != "" || f.ToTime != "" {
 		if start.IsZero() {
@@ -137,20 +144,21 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	// stable appointment ID. No read order issues a queue mutation.
 	bookingOrder := "CASE WHEN bp.booking_day IS NULL THEN 1 ELSE 0 END,bp.booking_day,bp.booking_order,CASE WHEN julianday(a.start_at) IS NULL THEN 1 ELSE 0 END,julianday(a.start_at),a.id"
 	ordering := map[string]string{"": bookingOrder, "slot": bookingOrder, "name": "p.name COLLATE NOCASE,a.id", "queue": bookingOrder, "arrival": "CASE WHEN julianday(COALESCE(v.arrived_at,a.arrived_at)) IS NULL THEN 1 ELSE 0 END,julianday(COALESCE(v.arrived_at,a.arrived_at))," + bookingOrder}[f.Sort]
-	const familyProjection = `WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id)`
-	detailsProjection := `SELECT a.*` + appointmentPaymentFields + `,bp.booking_day,bp.booking_order,p.name AS patient_name,p.dob,p.dob_estimated,f.root_id AS canonical_patient_id,
- COALESCE((SELECT gender FROM patients WHERE id=f.root_id),'unknown') AS gender,
- COALESCE((SELECT phone FROM patients WHERE id=f.root_id),'') AS phone,
+	// f is the canonical root of each row's patient, resolved per row rather than
+	// by materializing every patient family; a broken chain still yields NULL.
+	detailsProjection := `SELECT a.*` + appointmentPaymentFields + `,bp.booking_day,bp.booking_order,p.name AS patient_name,p.dob,p.dob_estimated,f.id AS canonical_patient_id,
+ COALESCE(f.gender,'unknown') AS gender,
+ COALESCE(f.phone,'') AS phone,
  CAST((SELECT number FROM patient_numbers WHERE patient_id=p.id) AS TEXT) AS patient_number,
- CAST((SELECT number FROM patient_numbers WHERE patient_id=f.root_id) AS TEXT) AS canonical_patient_number,
+ CAST((SELECT number FROM patient_numbers WHERE patient_id=f.id) AS TEXT) AS canonical_patient_number,
  v.id AS visit_id,v.queue_order,COALESCE(v.arrived_at,a.arrived_at) AS reception_arrived_at,
  CASE WHEN v.id IS NOT NULL THEN v.status WHEN a.status<>'cancelled' THEN 'expected' ELSE a.status END AS operating_status,
  CASE WHEN v.status='cancelled' THEN v.cancelled_at WHEN a.status='cancelled' THEN (SELECT created_at FROM audit WHERE action='appointment.cancel' AND resource=a.id ORDER BY julianday(created_at) DESC,id DESC LIMIT 1) END AS cancelled_at,` + visitTypeNamesSQL("a.visit_type")
-	const joinProjection = ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN family f ON f.id=p.id
+	joinProjection := ` FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN patients f ON f.id=(` + receptionCanonicalPatient + `)
  LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  LEFT JOIN visits v ON v.id=(SELECT linked.id FROM visits linked WHERE linked.appointment_id=a.id ORDER BY linked.created_at DESC,linked.id DESC LIMIT 1)
- LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id`
-	projection := familyProjection + " " + detailsProjection + joinProjection
+ LEFT JOIN visit_registration reg ON reg.visit_id=v.id LEFT JOIN patient_search_terms t ON t.patient_id=f.id`
+	projection := detailsProjection + joinProjection
 	limit, offset, err := core.ParsePage(r)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -163,7 +171,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	}
 	defer tx.Rollback()
 	if countsOnly {
-		counts, err := s.receptionBookingCounts(r, tx, a, f, familyProjection, joinProjection, where, args)
+		counts, err := s.receptionBookingCounts(r, tx, a, f, joinProjection, where, args)
 		if err == nil {
 			err = tx.Commit()
 		}
@@ -173,7 +181,7 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 	filterMoney := (f.Payment != "" && f.Payment != "all") || (f.Preparation != "" && f.Preparation != "all")
 	var candidates []map[string]any
 	if filterMoney {
-		candidates, err = rows(r.Context(), tx, familyProjection+" SELECT a.id,v.id AS visit_id"+appointmentPaymentFields+joinProjection+where+" ORDER BY "+ordering, args...)
+		candidates, err = rows(r.Context(), tx, "SELECT a.id,v.id AS visit_id"+appointmentPaymentFields+joinProjection+where+" ORDER BY "+ordering, args...)
 	} else {
 		// Preserve SQL paging for ordinary views; enrich only the returned page.
 		candidates, err = pageRows(w, r, tx, projection+where+" ORDER BY "+ordering, args...)
@@ -245,13 +253,13 @@ func (s *Service) receptionAppointments(w http.ResponseWriter, r *http.Request) 
 
 // Booking facets retain the day's other filters and exclude attended bookings,
 // independently of the selected status and the list's pagination.
-func (s *Service) receptionBookingCounts(r *http.Request, tx *sql.Tx, actor core.Actor, filters receptionFilters, family, joins, where string, args []any) (map[string]any, error) {
+func (s *Service) receptionBookingCounts(r *http.Request, tx *sql.Tx, actor core.Actor, filters receptionFilters, joins, where string, args []any) (map[string]any, error) {
 	where += " AND v.id IS NULL AND (a.status='scheduled' OR (a.status='cancelled' AND a.arrived_at IS NULL))"
 	filterMoney := (filters.Payment != "" && filters.Payment != "all") || (filters.Preparation != "" && filters.Preparation != "all")
 	if !filterMoney {
-		return one(r.Context(), tx, family+" SELECT COUNT(CASE WHEN a.status='scheduled' THEN 1 END) AS scheduled,COUNT(CASE WHEN a.status='cancelled' THEN 1 END) AS cancelled"+joins+where, args...)
+		return one(r.Context(), tx, "SELECT COUNT(CASE WHEN a.status='scheduled' THEN 1 END) AS scheduled,COUNT(CASE WHEN a.status='cancelled' THEN 1 END) AS cancelled"+joins+where, args...)
 	}
-	candidates, err := rows(r.Context(), tx, family+" SELECT a.id,a.status,v.id AS visit_id"+appointmentPaymentFields+joins+where, args...)
+	candidates, err := rows(r.Context(), tx, "SELECT a.id,a.status,v.id AS visit_id"+appointmentPaymentFields+joins+where, args...)
 	if err != nil {
 		return nil, err
 	}

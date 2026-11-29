@@ -29,7 +29,7 @@ export function PrescriptionRequestedTests({ record }: { record: Row }) {
   const emptySelection = selected?.size === 0;
   const orders = useResource<Row[]>(
     mayRead && linked && !emptySelection
-      ? `/${guardian ? "guardian" : "staff"}/test-orders?patientId=${encodeURIComponent(record.patientId)}&visitId=${encodeURIComponent(record.visitId)}`
+      ? `/${guardian ? "guardian" : "staff"}/test-orders?patientId=${encodeURIComponent(record.patientId)}&visitId=${encodeURIComponent(record.visitId)}${guardian ? "&requested=1" : ""}`
       : null,
     "all",
   );

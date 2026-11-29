@@ -139,10 +139,18 @@ func TestPatientBookingLimitApprovalAndDirectArrival(t *testing.T) {
 	for _, day := range []string{"2026-10-06", "2026-10-07"} {
 		t.Run(day, func(t *testing.T) {
 			h := bookingRequestHarness(t)
-			dailyBooking(t, h, day, 0, "booking")
-			// A pending guardian request is not a reservation and may still be
-			// submitted for review while the child has an actual booking.
+			// A pending guardian request is not a reservation: a booking made
+			// after it is sent is still rechecked when the clinic approves it.
+			// Reception can no longer book beside a pending same-day request, so
+			// the request is set aside while booking, as data saved earlier is.
 			request := createBookingRequest(t, h, "p", "2026-10-07T13:00:00+03:00", "request")
+			if _, err := h.db.Exec(`UPDATE booking_requests SET status='cancelled' WHERE id=?`, request["id"]); err != nil {
+				t.Fatal(err)
+			}
+			dailyBooking(t, h, day, 0, "booking")
+			if _, err := h.db.Exec(`UPDATE booking_requests SET status='pending' WHERE id=?`, request["id"]); err != nil {
+				t.Fatal(err)
+			}
 			approvalCode, arrivalCode := "patient_booking_pending", "patient_booking_same_day"
 			if day == "2026-10-07" {
 				approvalCode, arrivalCode = arrivalCode, approvalCode

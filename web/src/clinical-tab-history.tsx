@@ -114,8 +114,9 @@ export function ClinicalTabHistory({
   ordersResource: HistoryResource;
   allVisits?: boolean;
 }) {
-  const { lang } = useApp();
+  const { lang, actor } = useApp();
   const ar = lang === "ar";
+  const prefix = actor?.portal === "guardian" ? "/guardian" : "/staff";
   const [selected, setSelected] = useState<ClinicalHistoryEntry | null>(null);
   const kinds = historyKindsForTab(tab);
   const visitBased = tab === "visitIntake" || tab === "growth";
@@ -124,7 +125,7 @@ export function ClinicalTabHistory({
   );
   const records = useResource<Row[]>(
     kinds?.length
-      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=${kinds.join(",")}&limit=25`
+      ? `${prefix}/records?patientId=${encodeURIComponent(patientId)}&kind=${kinds.join(",")}&limit=25`
       : null,
     allVisits && tab !== "clinicalProfile" ? "append" : "all",
   );
@@ -274,7 +275,8 @@ export function useHistoryVisitMetadata(
   visits: Row[],
   items: Row[],
 ) {
-  const { refresh, epochs, accessRevision } = useApp();
+  const { refresh, epochs, accessRevision, actor } = useApp();
+  const guardian = actor?.portal === "guardian";
   const ids = [
     ...new Set(
       items
@@ -305,7 +307,9 @@ export function useHistoryVisitMetadata(
     void Promise.all(
       ids.map((id) =>
         api<Row[]>(
-          `/staff/visits?id=${encodeURIComponent(id)}`,
+          guardian
+            ? `/guardian/visits?patientId=${encodeURIComponent(patientId)}&id=${encodeURIComponent(id)}`
+            : `/staff/visits?id=${encodeURIComponent(id)}`,
           "GET",
           undefined,
           undefined,
@@ -358,8 +362,10 @@ export function ClinicalVisitDetails({
 } & (
   { inline: true; onClose?: never } | { inline?: false; onClose: () => void }
 )) {
-  const { lang, t } = useApp();
+  const { lang, t, actor } = useApp();
   const ar = lang === "ar";
+  const guardian = actor?.portal === "guardian";
+  const prefix = guardian ? "/guardian" : "/staff";
   const kinds = historyKindsForTab(tab);
   const visitBased = tab === "visitIntake" || tab === "growth";
   const query = `patientId=${encodeURIComponent(patientId)}&visitId=${encodeURIComponent(entry.visitId || "")}`;
@@ -371,19 +377,19 @@ export function ClinicalVisitDetails({
     !(tab === "test" && orderedResults && externalResults) &&
       entry.visitId &&
       kinds?.length
-      ? `/staff/records?${query}&kind=${kinds.join(",")}&limit=25`
+      ? `${prefix}/records?${query}&kind=${kinds.join(",")}&limit=25`
       : null,
     inline && tab !== "clinicalProfile" ? "append" : "all",
   );
   const orders = useResource<Row[]>(
     !orderedResults && entry.visitId && tab === "test"
-      ? `/staff/test-orders?${historyTestResults ? `patientId=${encodeURIComponent(patientId)}` : query}&limit=25`
+      ? `${prefix}/test-orders?${historyTestResults ? `patientId=${encodeURIComponent(patientId)}` : query}${guardian ? "&requested=1" : ""}&limit=25`
       : null,
     inline ? "append" : "all",
   );
   const exactVisit = useResource<Row[]>(
     entry.visitId && (visitBased || !entry.visit)
-      ? `/staff/visits?id=${encodeURIComponent(entry.visitId)}&patientId=${encodeURIComponent(patientId)}`
+      ? `${prefix}/visits?id=${encodeURIComponent(entry.visitId)}&patientId=${encodeURIComponent(patientId)}`
       : null,
   );
   const visit =
@@ -610,6 +616,7 @@ export function ClinicalVisitDetails({
                   <PatientExternalResult
                     id={parse(record.body).externalResultId}
                     attachmentsOnly
+                    guardian={guardian}
                   />
                 </>
               ) : tab === "diagnosis" ? (
@@ -633,6 +640,7 @@ export function ClinicalVisitDetails({
                   recordId={record.id}
                   readOnly
                   hideWhenEmpty
+                  guardian={guardian}
                 />
               )}
             </article>
@@ -685,6 +693,7 @@ export function ClinicalVisitDetails({
                   testOrderId={order.id}
                   readOnly
                   hideWhenEmpty
+                  guardian={guardian}
                 />
               </article>
             );

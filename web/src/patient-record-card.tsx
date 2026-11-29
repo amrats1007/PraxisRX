@@ -23,6 +23,7 @@ export function PatientRecordBody({
   separateHistoryLabels = false,
   fullTextValues = false,
   ensureFields = [],
+  hideRequestedTests = false,
 }: {
   record: Row;
   legacy?: boolean;
@@ -31,6 +32,8 @@ export function PatientRecordBody({
   separateHistoryLabels?: boolean;
   fullTextValues?: boolean;
   ensureFields?: readonly string[];
+  /** For views that list the visit's requested tests in their own section. */
+  hideRequestedTests?: boolean;
 }) {
   const { t, lang } = useApp();
   if (
@@ -106,7 +109,7 @@ export function PatientRecordBody({
             },
           ]}
         />
-        <PrescriptionRequestedTests record={record} />
+        {!hideRequestedTests && <PrescriptionRequestedTests record={record} />}
         <dl className="prescription-instructions">
           <dt>{t("instructions")}</dt>
           <dd dir="auto" {...emptyValueProps(body.instructions, lang)}>
@@ -304,20 +307,25 @@ export function PatientRecordCard({
 export function PatientExternalResult({
   id,
   attachmentsOnly = false,
+  guardian = false,
 }: {
   id: string;
   attachmentsOnly?: boolean;
+  guardian?: boolean;
 }) {
   const { actor, lang, notify } = useApp(),
     ar = lang === "ar",
-    allowed = [
-      "clinical.read",
-      "results.read",
-      "results.create",
-      "results.capture",
-    ].some((p) => hasPermission(actor, p));
+    prefix = guardian ? "/guardian" : "/staff",
+    allowed =
+      guardian ||
+      [
+        "clinical.read",
+        "results.read",
+        "results.create",
+        "results.capture",
+      ].some((p) => hasPermission(actor, p));
   const result = useResource<Row>(
-      allowed ? `/staff/external-results/${id}` : null,
+      allowed ? `${prefix}/external-results/${id}` : null,
     ),
     x = result.data,
     text = x ? resultText(x.result) : "";
@@ -349,7 +357,7 @@ export function PatientExternalResult({
                   key={file}
                   onClick={() =>
                     download(
-                      `/staff/attachments/${file}`,
+                      `${prefix}/attachments/${file}`,
                       `PraxisRX-upload-${file}`,
                     ).catch((e) => notify(e.message, true))
                   }

@@ -121,3 +121,41 @@ func TestRegistrationPolicyPreventsReorderingThroughBookingEditAndInsertion(t *t
 	requireBookingLimit(t, h, "POST", "appointments", insert, "insert-rank", "registration_action_disabled")
 	h.post("appointments", patientBookingBody(patient, "2026-10-07"), "append", 200)
 }
+
+func TestStoppedBookingsStillAllowEditingSavedBookings(t *testing.T) {
+	h := setup(t)
+	allowOpenVisitBookings(t, h)
+	id := dailyBooking(t, h, "2026-10-07", 0, "booking")["id"].(string)
+	saveTestRegistrationPolicy(t, h, config.RegistrationPolicy{DisableBooking: true})
+	// A new booking is refused...
+	code, out := h.call("staff", "POST", "appointments", patientBookingBody("q", "2026-10-08"), "new")
+	if code != 409 || out["error"].(map[string]any)["code"] != "booking_disabled" {
+		t.Fatal("new booking must stay stopped", code, out)
+	}
+	// ...but the saved booking can still be edited and moved.
+	if code, out := h.call("staff", "PUT", "appointments/"+id, dailyEditBody("2026-10-09", nil, 1), "edit"); code != 200 {
+		t.Fatal("editing a saved booking must stay allowed", code, out)
+	}
+}
+
+func TestStoppedBookingsStillAllowSwappingAndRestoring(t *testing.T) {
+	t.Run("swap", func(t *testing.T) {
+		h := setup(t)
+		allowOpenVisitBookings(t, h)
+		seedSwapAppointments(t, h)
+		saveTestRegistrationPolicy(t, h, config.RegistrationPolicy{DisableBooking: true})
+		if code, out := h.call("staff", "POST", "appointments/swap-source/swap", swapBody(1, 1), "swap"); code != 200 {
+			t.Fatal("swapping saved bookings must stay allowed", code, out)
+		}
+	})
+	t.Run("restore", func(t *testing.T) {
+		h := setup(t)
+		allowOpenVisitBookings(t, h)
+		id := dailyBooking(t, h, "2026-10-07", 0, "booking")["id"].(string)
+		h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Cannot attend"}`, "cancel", 200)
+		saveTestRegistrationPolicy(t, h, config.RegistrationPolicy{DisableBooking: true})
+		if code, out := h.call("staff", "POST", "appointments/"+id+"/restore", `{"version":2}`, "restore"); code != 200 {
+			t.Fatal("restoring a cancelled booking must stay allowed", code, out)
+		}
+	})
+}

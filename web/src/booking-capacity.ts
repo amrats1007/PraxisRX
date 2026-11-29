@@ -5,13 +5,15 @@ export async function bookWithCapacityConfirmation(
   path: string,
   body: Row,
   lang: Lang,
-  staff: boolean,
+  // Staff may confirm an override unless Registration & Booking Rules
+  // switched overrides off; then the full-day error is shown as is.
+  canOverride: boolean,
 ) {
   try {
     return await api(path, "POST", body);
   } catch (error) {
     if (
-      !staff ||
+      !canOverride ||
       !(error instanceof ApiError) ||
       error.code !== "daily_visit_limit" ||
       !window.confirm(

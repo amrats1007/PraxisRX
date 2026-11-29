@@ -175,7 +175,7 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
-			if err = s.requireReservationPolicy(ctx, tx, appointmentInput{PatientID: booking.row["patientId"].(string), Priority: booking.row["priority"].(string), ChiefComplaint: &complaint}, day, false); err != nil {
+			if err = s.requireReservationPolicy(ctx, tx, appointmentInput{PatientID: booking.row["patientId"].(string), Priority: booking.row["priority"].(string), ChiefComplaint: &complaint}, day, false, true); err != nil {
 				return nil, err
 			}
 			if err = s.requirePatientBooking(ctx, tx, booking.row["patientId"].(string), day, booking.row["id"].(string)); err != nil {

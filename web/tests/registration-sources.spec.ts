@@ -282,13 +282,13 @@ for (const lang of ["ar", "en"] as const)
       }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", {
+      page.getByRole("heading", {
         name: ar
-          ? "أيام العمل والمواعيد والإجازات"
-          : "Workdays, hours and holidays",
+          ? "إعدادات مرتبطة بالتسجيل والحجز"
+          : "Related Registration and Booking Settings",
         exact: true,
       }),
-    ).toBeEnabled();
+    ).toHaveCount(0);
     await edit.click();
     await shortcuts.getByRole("button", { name: bookingWindow }).press("Enter");
     await expect(
@@ -506,4 +506,30 @@ test("create-only arrival freezes the dispatched source across uncertain retry a
   expect(requests[1]).toEqual(requests[0]);
   expect(requests[0].body.source).toBe("phone");
   expect(secondary).toBe(0);
+});
+
+test("booking rules refuse a maximum below the minimum before saving", async ({
+  page,
+}) => {
+  const f = await settingsFixture(page, "en", false, "registration-policy");
+  const form = page.getByRole("form", { name: "Registration & Booking Rules" });
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator('[name="minAdvanceDays"]').fill("10");
+  await page.locator('[name="maxAdvanceDays"]').fill("5");
+  const message =
+    "Maximum days must not be less than minimum days, or set it to 0 for no limit.";
+  const fieldError = page.locator("#maxAdvanceDays-range-error");
+  await expect(fieldError).toHaveText(message);
+  await expect(page.locator('[name="maxAdvanceDays"]')).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(f.writes).toHaveLength(0);
+  // 0 means no maximum, so it is accepted beside any minimum.
+  await page.locator('[name="maxAdvanceDays"]').fill("0");
+  await expect(fieldError).toHaveCount(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.policy()).toMatchObject({ minAdvanceDays: 10, maxAdvanceDays: 0 });
 });

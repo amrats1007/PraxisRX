@@ -234,7 +234,6 @@ export const dictionary = {
     examination: "الفحص السريري",
     treatment: "الخطة العلاجية",
     treatment_plan: "خطة العلاج",
-    savedRecordsVisible: "تظهر السجلات المحفوظة والنتائج بعد التحقق من الربط.",
     language: "اللغة",
     theme: "المظهر",
     light: "فاتح",
@@ -374,8 +373,6 @@ export const dictionary = {
     examination: "Examination",
     treatment: "Treatment Plan",
     treatment_plan: "Treatment Plan",
-    savedRecordsVisible:
-      "Saved records and results appear after the guardian relationship is verified.",
     language: "Language",
     theme: "Appearance",
     light: "Light",

@@ -52,19 +52,9 @@ func TestGuardianVisitsListBoundVisitsAndVisibleContents(t *testing.T) {
 			t.Errorf("%s = %v, want %v", key, visit[key], want)
 		}
 	}
-	for _, key := range []string{"notes", "doctorNote", "observations", "observationHistory"} {
+	for _, key := range []string{"notes", "doctorNote", "observations", "observationHistory", "roomSessions"} {
 		if _, leaked := visit[key]; leaked {
 			t.Errorf("private visit field %s was returned", key)
-		}
-	}
-	sessions, _ := visit["roomSessions"].([]any)
-	if len(sessions) != 2 {
-		t.Fatal("expected paired room sessions", sessions)
-	}
-	for i, want := range []string{"2026-10-06T08:10:00Z", "2026-10-06T08:20:00Z"} {
-		session := sessions[i].(map[string]any)
-		if session["exitedAt"] != want || len(session) != 2 {
-			t.Errorf("room session %d = %v", i, session)
 		}
 	}
 

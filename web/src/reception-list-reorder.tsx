@@ -4,6 +4,10 @@ import { GripVertical, LoaderCircle, RefreshCw } from "lucide-react";
 import { ApiError } from "./api";
 import { useApp } from "./ui";
 import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
+import {
   commandAttempt,
   receptionCommandPermissions,
   type CommandAttempt,
@@ -105,6 +109,13 @@ export function useReceptionListReorder(options: Options) {
         ? "appointmentReorder"
         : "appointmentSwap",
     key = `list-reorder:${options.kind}`;
+  // A rule switched off in Registration & Booking Rules disables the handle
+  // and says why; the server still refuses the command on its own.
+  const policyBlocked = registrationPolicyBlock(
+    useRegistrationPolicy(),
+    positioned ? "reorder" : "swap",
+    ar,
+  );
   const owner = useRef(app.actor?.id).current;
   const allowed =
     !!app.actor &&
@@ -170,6 +181,7 @@ export function useReceptionListReorder(options: Options) {
     !anotherUnresolved &&
     !uncertain &&
     !recovery &&
+    !policyBlocked &&
     options.rows.length > 1;
   const identity = JSON.stringify([
     options.day,
@@ -449,7 +461,8 @@ export function useReceptionListReorder(options: Options) {
           type="button"
           className="reception-reorder-grip"
           aria-label={label}
-          data-tooltip={label}
+          data-tooltip={policyBlocked || label}
+          aria-description={policyBlocked || undefined}
           aria-describedby={instructions}
           aria-pressed={selection?.sourceId === id}
           disabled={!ready}

@@ -105,8 +105,8 @@ func (a *App) notificationVersions(ctx context.Context) ([]notificationVersion, 
 // before privacy projection (which may query SQL), including with one DB connection.
 // Cursor writes follow idempotent decision writes, so interruption only replays.
 func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64, error) {
-	a.notificationMu.Lock()
-	defer a.notificationMu.Unlock()
+	// Each account owns its cursor and decisions, so accounts never wait on each other.
+	defer a.notificationLocks.lock(user.ID)()
 	versions, err := a.notificationVersions(ctx)
 	if err != nil {
 		return 0, err

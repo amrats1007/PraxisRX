@@ -35,14 +35,15 @@ html {
 
 .system-header.topbar:is(
     [data-header-surface="admin"],
+    [data-header-surface="guardian"],
     [data-reception="true"],
     [data-doctor="true"]
   ) {
   padding-inline: max(
     var(--workspace-content-gutter),
     calc(
-      (100% - var(--workspace-content-width)) / 2 +
-        var(--workspace-content-gutter)
+      (var(--header-available-width, 100%) - var(--workspace-content-width)) /
+        2 + var(--workspace-content-gutter)
     )
   );
 }
@@ -399,6 +400,7 @@ html {
   }
   body:has(.app-shell[data-workspace="guardian"] > .sidebar)
     .system-header.topbar {
+    --header-available-width: calc(100% - var(--guardian-sidebar-width));
     width: auto;
     margin-inline-start: var(--guardian-sidebar-width);
   }

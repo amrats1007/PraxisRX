@@ -2,39 +2,36 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarCheck,
   CalendarDays,
   ClipboardList,
   Clock3,
   DoorOpen,
   ExternalLink,
-  FileText,
   FlaskConical,
   Hash,
   LogIn,
   LogOut,
-  Wallet,
+  Pill,
+  Syringe,
   type LucideIcon,
 } from "lucide-react";
-import { children, field, type Row } from "./api";
+import { children, type Row } from "./api";
 import { customTabRecordTitle } from "./clinical-tabs-model";
-import { Attachments } from "./communication";
 import { ExternalResultCard } from "./external-result-form";
 import { guardianFeatureAccess } from "./guardian-permissions";
+import { investigationCategoryLabel } from "./investigation-categories";
 import {
   GuardianPatientSummary,
   GuardianSelectionEmpty,
 } from "./guardian-patient-context";
-import { GuardianTestResult } from "./guardian-test-result";
 import { fileDate, fileTime } from "./patient-file-date";
 import { PatientName } from "./patient-name";
 import { PatientRecordBody } from "./patient-record-card";
-import {
-  PatientVisitDetails,
-  useVisitRoomClock,
-} from "./patient-visit-details";
+import { PatientVisitDetails } from "./patient-visit-details";
 import { visitTypeName } from "./patient-visit-type-name";
 import { ReceptionPagination } from "./reception-pagination";
-import { Badge, Card, State, money, useApp, useResource } from "./ui";
+import { Badge, Card, State, useApp, useResource } from "./ui";
 import { visitDateValue } from "./visit-date";
 import "./guardian-visits.css";
 
@@ -233,7 +230,6 @@ function GuardianVisitList({
     "page",
   );
   const items = visits.data || [];
-  const now = useVisitRoomClock(items);
   return (
     <State resource={{ ...visits, paginationMode: undefined, hasMore: false }}>
       {visits.data && items.length === 0 && (
@@ -261,7 +257,6 @@ function GuardianVisitList({
                     <PatientVisitDetails
                       visit={visit}
                       clinic={clinic}
-                      now={now}
                       guardian
                       showMeasurements={false}
                     />
@@ -312,7 +307,7 @@ function GuardianVisitDetails({
   clinic: Row;
   onBack: () => void;
 }) {
-  const { lang, t, actor } = useApp(),
+  const { lang, actor } = useApp(),
     ar = lang === "ar";
   const visitResource = useResource<Row[]>(
     "/guardian/visits?id=" +
@@ -329,16 +324,21 @@ function GuardianVisitDetails({
       "&limit=50"
     : "";
   const mayReadRecords = guardianFeatureAccess(actor, "guardian-records");
-  const mayReadPayments = guardianFeatureAccess(actor, "guardian-payments");
+  // Every record of the visit is needed to sort it into its section.
   const records = useResource<Row[]>(
     owner && mayReadRecords ? "/guardian/records" + scope : null,
+    "all",
   );
-  const tests = useResource<Row[]>(
-    owner && mayReadRecords ? "/guardian/test-orders" + scope : null,
+  const requested = useResource<Row[]>(
+    owner && mayReadRecords
+      ? "/guardian/test-orders" + scope + "&requested=1"
+      : null,
+    "all",
   );
-  const charges = useResource<Row[]>(
-    owner && mayReadPayments ? "/guardian/charges" + scope : null,
+  const requestedTests = (requested.data || []).filter(
+    (test) => test.status === "ordered" || test.status === "resulted",
   );
+  const grouped = groupVisitRecords(records.data || []);
   const back = (
     <button type="button" className="guardian-visit-back" onClick={onBack}>
       {ar ? (
@@ -364,142 +364,158 @@ function GuardianVisitDetails({
         )}
       </State>
       {visit && mayReadRecords && (
-        <Card
-          className="guardian-visit-section"
-          title={
-            <span className="guardian-visit-section-title">
-              <FileText size={18} aria-hidden="true" />
-              {ar ? "السجلات الطبية للزيارة" : "Medical Records for This Visit"}
-            </span>
-          }
-        >
-          <State
+        <>
+          <VisitRecordSection
+            icon={Syringe}
+            title={ar ? "التطعيمات" : "Vaccinations"}
+            empty={
+              ar
+                ? "لا توجد تطعيمات مسجلة في هذه الزيارة."
+                : "No vaccinations were recorded in this visit."
+            }
             resource={records}
-            moreLabel={ar ? "تحميل سجلات أخرى" : "Load More Records"}
+            records={grouped.vaccinations}
+          />
+          <VisitRecordSection
+            icon={Pill}
+            title={ar ? "الروشتة" : "Prescription"}
+            empty={
+              ar
+                ? "لا توجد روشتة مسجلة في هذه الزيارة."
+                : "No prescription was recorded in this visit."
+            }
+            resource={records}
+            records={grouped.prescriptions}
+          />
+          <Card
+            className="guardian-visit-section"
+            title={
+              <span className="guardian-visit-section-title">
+                <FlaskConical size={18} aria-hidden="true" />
+                {ar ? "الفحوصات المطلوبة" : "Requested Tests"}
+              </span>
+            }
           >
-            {(() => {
-              const shown = (records.data || []).filter(
-                (record) => record.kind !== "test_result",
-              );
-              return shown.length ? (
-                <div className="guardian-visit-records">
-                  {shown.map((record) => (
-                    <VisitRecord key={record.id} record={record} />
+            <State resource={requested}>
+              {requestedTests.length ? (
+                <ul className="guardian-visit-requested">
+                  {requestedTests.map((test) => (
+                    <li key={test.id}>
+                      <div>
+                        <h3>
+                          <bdi dir="auto">{test.name || "—"}</bdi>
+                        </h3>
+                        <p className="muted">
+                          {investigationCategoryLabel(
+                            String(test.category || "").trim() || "other",
+                            ar,
+                          )}
+                          {test.instructions ? " · " + test.instructions : ""}
+                        </p>
+                      </div>
+                      <Badge
+                        status={
+                          test.status === "resulted" ? "completed" : "pending"
+                        }
+                      >
+                        {test.status === "resulted"
+                          ? ar
+                            ? "ظهرت النتيجة"
+                            : "Result Ready"
+                          : ar
+                            ? "في انتظار النتيجة"
+                            : "Awaiting Result"}
+                      </Badge>
+                    </li>
                   ))}
-                </div>
-              ) : (
-                <p className="empty" data-empty-state="true">
-                  {ar
-                    ? "لا توجد سجلات طبية متاحة لهذه الزيارة."
-                    : "No medical records are available for this visit."}
-                </p>
-              );
-            })()}
-          </State>
-        </Card>
-      )}
-      {visit && mayReadRecords && (
-        <Card
-          className="guardian-visit-section"
-          title={
-            <span className="guardian-visit-section-title">
-              <FlaskConical size={18} aria-hidden="true" />
-              {ar ? "نتائج الفحوصات" : "Test Results"}
-            </span>
-          }
-        >
-          <State
-            resource={tests}
-            moreLabel={ar ? "تحميل فحوصات أخرى" : "Load More Tests"}
-          >
-            {(tests.data || []).length ? (
-              <ul className="guardian-visit-tests">
-                {(tests.data || []).map((test) => (
-                  <li key={test.id}>
-                    <h3>{test.name}</h3>
-                    {test.instructions && (
-                      <p className="muted">{test.instructions}</p>
-                    )}
-                    <Attachments
-                      patientId={owner}
-                      testOrderId={test.id}
-                      guardian
-                      readOnly
-                      hideWhenEmpty
-                    />
-                    <GuardianTestResult result={test.result} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty" data-empty-state="true">
-                {ar
-                  ? "لا توجد نتائج فحوصات متاحة لهذه الزيارة."
-                  : "No test results are available for this visit."}
-              </p>
-            )}
-          </State>
-        </Card>
-      )}
-      {visit && mayReadPayments && (
-        <Card
-          className="guardian-visit-section"
-          title={
-            <span className="guardian-visit-section-title">
-              <Wallet size={18} aria-hidden="true" />
-              {ar ? "رسوم الزيارة" : "Visit Charges"}
-            </span>
-          }
-        >
-          <State resource={charges}>
-            {(() => {
-              const items = (charges.data || []).filter(
-                (charge) => !charge.originalId,
-              );
-              return items.length ? (
-                <ul className="guardian-visit-charges">
-                  {items.map((charge) => {
-                    const outstanding = Number(
-                      field(charge, "outstandingMinor") || 0,
-                    );
-                    return (
-                      <li key={charge.id}>
-                        <span>{t(String(charge.description || ""))}</span>
-                        <strong>
-                          <bdi>
-                            {money(
-                              Number(field(charge, "amountMinor") || 0) +
-                                Number(field(charge, "adjustedMinor") || 0),
-                              lang,
-                            )}
-                          </bdi>
-                        </strong>
-                        <Badge
-                          status={outstanding > 0 ? "pending" : "completed"}
-                        >
-                          {outstanding > 0
-                            ? (ar ? "متبقي " : "Outstanding ") +
-                              money(outstanding, lang)
-                            : ar
-                              ? "مسدد"
-                              : "Paid"}
-                        </Badge>
-                      </li>
-                    );
-                  })}
                 </ul>
               ) : (
                 <p className="empty" data-empty-state="true">
                   {ar
-                    ? "لا توجد رسوم مسجلة لهذه الزيارة."
-                    : "There are no charges recorded for this visit."}
+                    ? "لا توجد فحوصات مطلوبة في هذه الزيارة."
+                    : "No tests were requested in this visit."}
                 </p>
-              );
-            })()}
-          </State>
-        </Card>
+              )}
+            </State>
+          </Card>
+          <VisitRecordSection
+            icon={CalendarCheck}
+            title={ar ? "المتابعة" : "Follow-up"}
+            empty={
+              ar
+                ? "لا توجد متابعة مسجلة في هذه الزيارة."
+                : "No follow-up was recorded in this visit."
+            }
+            resource={records}
+            records={grouped.followups}
+          />
+        </>
       )}
     </div>
+  );
+}
+
+const VACCINATION_KINDS = new Set([
+  "vaccination",
+  "vaccination_administration",
+  "vaccination_recommendation",
+  "vaccination_history",
+]);
+
+/** Split a visit's records into the sections a guardian looks for. */
+export function groupVisitRecords(records: Row[]) {
+  const out = {
+    vaccinations: [] as Row[],
+    prescriptions: [] as Row[],
+    followups: [] as Row[],
+  };
+  for (const record of records) {
+    // Test results are shown with their test, not as loose records.
+    if (record.kind === "test_result" || record.kind === "test_order") continue;
+    if (VACCINATION_KINDS.has(record.kind)) out.vaccinations.push(record);
+    else if (record.kind === "prescription") out.prescriptions.push(record);
+    else if (record.kind === "followup") out.followups.push(record);
+  }
+  return out;
+}
+
+function VisitRecordSection({
+  icon: Icon,
+  title,
+  empty,
+  resource,
+  records,
+}: {
+  icon: LucideIcon;
+  title: string;
+  empty: string;
+  resource: Parameters<typeof State>[0]["resource"];
+  records: Row[];
+}) {
+  return (
+    <Card
+      className="guardian-visit-section"
+      title={
+        <span className="guardian-visit-section-title">
+          <Icon size={18} aria-hidden="true" />
+          {title}
+        </span>
+      }
+    >
+      <State resource={resource}>
+        {records.length ? (
+          <div className="guardian-visit-records">
+            {records.map((record) => (
+              <VisitRecord key={record.id} record={record} />
+            ))}
+          </div>
+        ) : (
+          <p className="empty" data-empty-state="true">
+            {empty}
+          </p>
+        )}
+      </State>
+    </Card>
   );
 }
 
@@ -596,7 +612,7 @@ function VisitRecord({ record }: { record: Row }) {
         {customTabRecordTitle(record, ar) ||
           recordKindLabel(record.kind, t, ar)}
       </h3>
-      <PatientRecordBody record={record} legacy />
+      <PatientRecordBody record={record} legacy hideRequestedTests />
     </article>
   );
 }

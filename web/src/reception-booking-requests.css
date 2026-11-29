@@ -179,6 +179,11 @@
 .reception-request-notes bdi {
   white-space: pre-wrap;
 }
+.reception-request-notes .reception-request-test-results {
+  display: block;
+  color: var(--teal);
+  font-weight: 600;
+}
 .reception-followup-request dd.reception-request-type-change {
   flex-direction: column;
   align-items: flex-start;

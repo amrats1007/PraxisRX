@@ -187,6 +187,28 @@ func (s *Service) sessionForCredential(w http.ResponseWriter, a core.Actor, expe
 func (s *Service) SessionActor(r *http.Request, portal string) (core.Actor, string, error) {
 	return s.authenticate(r, portal)
 }
+
+// SessionFingerprint is the one-query check that a session is still usable. It
+// applies the same session, account, portal and expiry rules as authenticate,
+// without resolving application access. The fingerprint changes whenever any
+// session or account column authenticate reads changes.
+func (s *Service) SessionFingerprint(r *http.Request, portal string) (string, bool, error) {
+	c, err := r.Cookie(cookieName(portal))
+	if err != nil {
+		return "", false, core.E("unauthorized", 401)
+	}
+	var id, name, nameEn, userPortal, perms, csrf, expires, role, language, theme string
+	var active, restricted int
+	err = s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,COALESCE(u.name_en,''),u.portal,u.permissions,u.active,u.must_change,s.csrf,s.expires_at,COALESCE(w.workspace_role,''),u.language,u.theme FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE s.token_hash=?", digest(c.Value)).Scan(&id, &name, &nameEn, &userPortal, &perms, &active, &restricted, &csrf, &expires, &role, &language, &theme)
+	if err != nil || active != 1 || userPortal != portal {
+		return "", false, core.E("unauthorized", 401)
+	}
+	expiry, e := time.Parse(time.RFC3339Nano, expires)
+	if e != nil || !expiry.After(s.e.Now()) {
+		return "", false, core.E("unauthorized", 401)
+	}
+	return core.JSON([]string{id, name, nameEn, perms, csrf, expires, role, language, theme}), restricted == 1, nil
+}
 func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, string, error) {
 	c, err := r.Cookie(cookieName(portal))
 	if err != nil {

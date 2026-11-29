@@ -208,7 +208,8 @@ function ClinicalHistoryTestResult({
   patientId: string;
   showVisitDate?: boolean;
 }) {
-  const { lang } = useApp();
+  const { lang, actor } = useApp();
+  const guardian = actor?.portal === "guardian";
   const ar = lang === "ar";
   const text = savedResultText(order.result);
   const attachments = useClinicalTestAttachments({
@@ -216,6 +217,7 @@ function ClinicalHistoryTestResult({
     testOrderId: order.id,
     enabled: true,
     readOnly: true,
+    guardian,
   });
   return (
     <div
@@ -294,7 +296,8 @@ function ClinicalHistoryTestRequest({
   patientId?: string;
   showResult?: boolean;
 }) {
-  const { lang } = useApp();
+  const { lang, actor } = useApp();
+  const guardian = actor?.portal === "guardian";
   const ar = lang === "ar";
   const request = order || parse(record?.body) || {};
   const text = savedResultText(request.result);
@@ -353,6 +356,7 @@ function ClinicalHistoryTestRequest({
             testOrderId={order.id}
             readOnly
             hideWhenEmpty
+            guardian={guardian}
           />
         </div>
       )}
@@ -367,6 +371,8 @@ function HistoricalExternalResult({
   record: Row;
   patientId: string;
 }) {
+  const { actor } = useApp();
+  const guardian = actor?.portal === "guardian";
   const body = parse(record.body) || {};
   if (body.externalResultId)
     return (
@@ -375,6 +381,7 @@ function HistoricalExternalResult({
         recordId={record.id}
         clinical
         readOnly
+        guardian={guardian}
       />
     );
   const value = parse(body.result);
@@ -404,6 +411,7 @@ function HistoricalExternalResult({
       recordId={record.id}
       clinical
       readOnly
+      guardian={guardian}
       onSaved={() => {}}
     />
   );

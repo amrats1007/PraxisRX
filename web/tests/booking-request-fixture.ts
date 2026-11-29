@@ -15,6 +15,8 @@ export async function bookingRequestFixture(
     cancelAfterUncertain?: boolean;
     expireDuringApproval?: boolean;
     now?: string;
+    /** Guardian booking rules; unset keeps the form's pre-rules behavior. */
+    rules?: Record<string, unknown>;
     schedule?: {
       weeklyHours: { day: number; opens: string; closes: string }[];
     };
@@ -42,6 +44,7 @@ export async function bookingRequestFixture(
     guardianId: "guardian",
     guardianName: "محمد أحمد",
     startAt: options.expired ? "2030-01-13T09:00:00Z" : "2030-01-14T09:00:00Z",
+    dayOnly: !!options.guardian,
     visitType: "consult",
     priority: "normal",
     chiefComplaint: "Cough for two days",
@@ -272,6 +275,7 @@ export async function bookingRequestFixture(
         csrf: "synthetic-csrf",
         policiesAcknowledged: true,
       };
+    else if (path === "/guardian/booking-rules") data = options.rules ?? [];
     else if (path === "/guardian/children")
       data = { patients: [child], requests: [], patientsHasMore: false };
     else if (path.endsWith("/booking-requests/request")) data = booking;

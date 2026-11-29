@@ -7,6 +7,10 @@ import {
 } from "./visit-preparation-form";
 import { useApp } from "./ui";
 import { PatientName } from "./patient-name";
+import {
+  registrationPolicyBlock,
+  useRegistrationPolicy,
+} from "./registration-policy-access";
 
 export function ReceptionBookingRestore({
   row,
@@ -18,6 +22,12 @@ export function ReceptionBookingRestore({
   onSaved: () => void;
 }) {
   const { lang } = useApp();
+  const blocked = registrationPolicyBlock(
+    useRegistrationPolicy(),
+    "restore",
+    lang === "ar",
+  );
+  disabled = disabled || !!blocked;
   const day = receptionAppointmentDay(row);
   const read = (id: string) => {
     if (id !== row.id)
@@ -45,7 +55,12 @@ export function ReceptionBookingRestore({
     );
   };
   return (
-    <fieldset className="reception-visit-restore" disabled={disabled}>
+    <fieldset
+      className="reception-visit-restore"
+      disabled={disabled}
+      data-tooltip={blocked || undefined}
+      aria-description={blocked || undefined}
+    >
       <PreparationForm
         draftKey={`appointment-restore:${row.id}`}
         stage="appointment.restore"

@@ -32,15 +32,13 @@ html[data-theme="dark"] .registration-policy-intro {
   margin: 0;
 }
 
-.registration-policy-navigation,
-.registration-policy-link-grid {
+.registration-policy-navigation {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-3);
 }
 
-.registration-policy-navigation > button,
-.registration-policy-link-grid > button {
+.registration-policy-navigation > button {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -49,26 +47,17 @@ html[data-theme="dark"] .registration-policy-intro {
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.registration-policy-navigation > button {
   padding: var(--space-3);
   background: var(--admin-soft, var(--bg));
 }
 
-.registration-policy-navigation > button span,
-.registration-policy-link-grid > button span {
+.registration-policy-navigation > button span {
   flex: 1;
 }
 
-.registration-policy-navigation svg,
-.registration-policy-link-grid svg {
+.registration-policy-navigation svg {
   flex: none;
   color: var(--teal);
-}
-
-.registration-policy-link-grid:dir(rtl) svg {
-  transform: rotate(180deg);
 }
 
 .registration-policy-group {
@@ -159,4 +148,14 @@ html[data-theme="dark"] .registration-policy-intro {
   .registration-policy-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.registration-policy-days .field-error {
+  color: var(--danger);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.registration-policy-days input[aria-invalid="true"] {
+  border-color: var(--danger);
 }

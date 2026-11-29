@@ -66,7 +66,7 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		if err = s.requireReservationPolicy(ctx, tx, appointmentInput{PatientID: before["patientId"].(string), Priority: before["priority"].(string), ChiefComplaint: &complaint}, day, false); err != nil {
+		if err = s.requireReservationPolicy(ctx, tx, appointmentInput{PatientID: before["patientId"].(string), Priority: before["priority"].(string), ChiefComplaint: &complaint}, day, false, true); err != nil {
 			return nil, err
 		}
 		action, err := appointmentHolidayOrigin(ctx, tx, id)

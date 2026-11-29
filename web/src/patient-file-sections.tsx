@@ -216,23 +216,28 @@ export function PatientResultHistory({
 }) {
   const { actor, lang } = useApp(),
     ar = lang === "ar",
-    can = (p: string) => hasPermission(actor, p);
+    can = (p: string) => hasPermission(actor, p),
+    // Guardians read the same history through their bound-patient endpoints.
+    guardian = actor?.portal === "guardian",
+    prefix = guardian ? "/guardian" : "/staff";
   const query = `patientId=${encodeURIComponent(patientId)}${visitId ? "&visitId=" + encodeURIComponent(visitId) : ""}&limit=25`;
   const tests = useResource<Row[]>(
-    ["clinical.read", "clinical.write", "results.capture", "results.read"].some(
-      (permission) => resourceAccess(actor, permission),
-    )
-      ? `/staff/test-orders?${query}`
+    guardian ||
+      ["clinical.read", "clinical.write", "results.capture", "results.read"].some(
+        (permission) => resourceAccess(actor, permission),
+      )
+      ? `${prefix}/test-orders?${query}${guardian ? "&requested=1" : ""}`
       : null,
   );
   const external = useResource<Row[]>(
-    ["clinical.read", "results.capture", "results.read"].some((permission) =>
-      resourceAccess(actor, permission),
-    )
-      ? `/staff/external-results?${query}`
+    guardian ||
+      ["clinical.read", "results.capture", "results.read"].some((permission) =>
+        resourceAccess(actor, permission),
+      )
+      ? `${prefix}/external-results?${query}`
       : null,
   );
-  const canReadVisits = ["clinical.read", "visits.read"].some(can);
+  const canReadVisits = guardian || ["clinical.read", "visits.read"].some(can);
   const missingVisits = useHistoryVisitMetadata(
     patientId,
     visits,

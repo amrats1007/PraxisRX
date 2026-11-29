@@ -81,7 +81,10 @@ var receptionGuardianRequestsSQL = `, display_requests AS (
  'reason',r.reason,'appointmentId',COALESCE(a.id,''),'appointmentStatus',COALESCE(a.status,''),
  'appointmentStartAt',COALESCE(a.start_at,''),'appointmentBookingDay',COALESCE(bp.booking_day,''),
  'appointmentBookingOrder',bp.booking_order,'createdAt',r.created_at,'updatedAt',r.updated_at,
- 'canonicalPatientNumber',COALESCE(CAST(cn.number AS TEXT),''),'dayOnly',json(CASE WHEN r.day_only THEN 'true' ELSE 'false' END))
+ 'canonicalPatientNumber',COALESCE(CAST(cn.number AS TEXT),''),'dayOnly',json(CASE WHEN r.day_only THEN 'true' ELSE 'false' END),
+ 'testResults',json(COALESCE((SELECT json_group_array(json(x.item)) FROM (SELECT json_object('name',er.name,'category',er.category,'testDate',er.test_date,'source',er.source,'provider',er.provider,'result',er.result,
+ 'attachments',json(COALESCE((SELECT json_group_array(json(fx.item)) FROM (SELECT json_object('id',bf.id,'name',bf.name,'mediaType',bf.media_type,'size',bf.size) AS item FROM booking_request_files bf WHERE bf.result_id=er.id ORDER BY bf.created_at,bf.id) fx),'[]'))) AS item
+ FROM booking_request_external_results er WHERE er.request_id=r.id ORDER BY er.position) x),'[]')))
  FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
  JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id
  LEFT JOIN patient_numbers n ON n.patient_id=p.id
