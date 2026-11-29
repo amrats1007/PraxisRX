@@ -74,6 +74,7 @@ async function fixture(
     {
       ...base,
       id: "pending",
+      guardianReportedResult: "Synthetic result reported from home",
       visitId: "recent",
       visitDate: "2026-10-20T08:00:00Z",
       name: "Pending test",
@@ -99,6 +100,7 @@ async function fixture(
       id: "current-order",
       visitId: "current",
       name: "Current request",
+      guardianReportedResult: "Synthetic result for the current visit",
     },
     { ...base, id: "unlinked", name: "Unlinked test" },
   ];
@@ -439,11 +441,11 @@ for (const lang of ["ar", "en"])
     });
     const groups = section.locator("[data-result-visit-id]");
     await expect(groups).toHaveCount(3);
-    for (const [index, date] of [
-      "20/10/2026",
-      "18/10/2026",
-      "15/10/2026",
-    ].entries()) {
+    const expectedDates =
+      lang === "ar"
+        ? ["2026/10/20", "2026/10/18", "2026/10/15"]
+        : ["20/10/2026", "18/10/2026", "15/10/2026"];
+    for (const [index, date] of expectedDates.entries()) {
       await expect(groups.nth(index).locator("summary")).toContainText(date);
       await expect(groups.nth(index).locator("details")).not.toHaveAttribute(
         "open",
@@ -452,10 +454,10 @@ for (const lang of ["ar", "en"])
     await expect(groups.first().locator("summary")).toContainText("2");
     const counts = groups.first().locator(".visit-test-result-counts");
     await expect(counts.locator('[data-result-state="recorded"]')).toHaveText(
-      lang === "ar" ? "1 نتيجة مسجلة" : "1 Recorded result",
+      lang === "ar" ? "1 نتيجة مسجلة" : "1 Recorded Result",
     );
     await expect(counts.locator('[data-result-state="pending"]')).toHaveText(
-      lang === "ar" ? "1 بانتظار النتيجة" : "1 Awaiting result",
+      lang === "ar" ? "1 بانتظار النتيجة" : "1 Awaiting Result",
     );
     await groups.first().locator("summary").click();
     await expect(groups.first()).toContainText("Recorded Result");
@@ -464,19 +466,25 @@ for (const lang of ["ar", "en"])
     ).toHaveCount(2);
     await expect(
       groups.first().locator(".clinical-ordered-test-meta"),
-    ).not.toContainText(["20/10/2026", "20/10/2026"]);
+    ).not.toContainText([expectedDates[0], expectedDates[0]]);
     await expect(
       section.getByRole("heading", { name: "Unlinked test", exact: true }),
     ).toHaveCount(0);
     await expect(
       section.getByRole("heading", { name: "Current request", exact: true }),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole("region", {
-        name: lang === "ar" ? "طلبات فحوصات الزيارة" : "Visit Test Requests",
-      }),
-    ).toContainText("Current request");
+    const currentRequests = page.getByRole("region", {
+      name: lang === "ar" ? "طلبات فحوصات الزيارة" : "Visit Test Requests",
+    });
+    await expect(currentRequests).toContainText("Current request");
+    await expect(currentRequests).toContainText(
+      "Synthetic result for the current visit",
+    );
     const pending = groups.first().locator('[data-order-id="pending"]');
+    await expect(pending).toContainText(
+      lang === "ar" ? "نتيجة أرسلها ولي الأمر" : "Result Reported by Guardian",
+    );
+    await expect(pending).toContainText("Synthetic result reported from home");
     await pending.getByRole("textbox").fill("Unsent result");
     await pending.locator("input[type=file]").setInputFiles({
       name: "retained.pdf",

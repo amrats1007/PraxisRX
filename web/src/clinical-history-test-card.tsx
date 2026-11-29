@@ -1,4 +1,5 @@
 import { FileText, FlaskConical } from "lucide-react";
+import type { ReactNode } from "react";
 import { parse, type Row } from "./api";
 import { investigationCategoryLabel } from "./investigation-categories";
 import {
@@ -199,7 +200,7 @@ export function ClinicalHistoryTestGroups({
   );
 }
 
-function ClinicalHistoryTestResult({
+export function ClinicalHistoryTestResult({
   order,
   patientId,
   showVisitDate = false,
@@ -287,14 +288,18 @@ function ClinicalHistoryTestResult({
   );
 }
 
-function ClinicalHistoryTestRequest({
+export function ClinicalHistoryTestRequest({
   order,
   record,
   patientId,
   showResult = false,
+  statusBadge,
+  actions,
 }: ({ order: Row; record?: never } | { record: Row; order?: never }) & {
   patientId?: string;
   showResult?: boolean;
+  statusBadge?: ReactNode;
+  actions?: ReactNode;
 }) {
   const { lang, actor } = useApp();
   const guardian = actor?.portal === "guardian";
@@ -329,7 +334,14 @@ function ClinicalHistoryTestRequest({
             <bdi dir="auto">{request.instructions || request.notes || "—"}</bdi>
           </dd>
         </div>
+        {statusBadge && (
+          <div>
+            <dt>{ar ? "الحالة:" : "Status:"}</dt>
+            <dd>{statusBadge}</dd>
+          </div>
+        )}
       </dl>
+      {actions}
       {showResult && order && (
         <div className="clinical-history-test-saved-result clinical-ordered-test-result">
           <p className="muted">{resultStatusLabel(order.status, ar)}</p>

@@ -529,6 +529,18 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 	if a.Portal == "guardian" {
 		where = "a.patient_id IN (SELECT patient_id FROM bindings WHERE guardian_id=? AND revoked_at IS NULL AND verified_by<>'' AND verified_at<>'')"
 		args = append(args, a.ID)
+		if r.URL.Query().Get("bookingsOnly") == "true" {
+			// Direct registration also creates a staff appointment row. Older
+			// direct registrations used walk-in before storing an explicit origin.
+			where += ` AND a.status<>'cancelled'
+ AND NOT EXISTS (SELECT 1 FROM visits v LEFT JOIN visit_registration_origins o ON o.visit_id=v.id
+  WHERE v.appointment_id=a.id AND (o.origin='direct' OR (o.visit_id IS NULL AND a.source='walk-in'
+   AND NOT EXISTS (SELECT 1 FROM commands c WHERE c.actor_id=a.actor_id AND c.resource=a.patient_id
+    AND c.action='appointment.book' AND json_extract(c.response,'$.id')=a.id))))
+ AND (EXISTS (SELECT 1 FROM users creator WHERE creator.id=a.actor_id AND creator.portal='staff')
+  OR EXISTS (SELECT 1 FROM booking_requests r WHERE r.appointment_id=a.id AND r.patient_id=a.patient_id
+   AND r.guardian_id=a.actor_id AND r.status='approved'))`
+		}
 	}
 	if patient := r.URL.Query().Get("patientId"); patient != "" {
 		if a.Portal == "guardian" {

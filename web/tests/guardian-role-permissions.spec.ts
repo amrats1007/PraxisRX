@@ -398,6 +398,7 @@ test("guardian medical records show every visit's tests, prescriptions and follo
     "Tests",
     "Prescription",
     "Follow-Up",
+    "Vaccination",
   ]);
 
   await tabs.filter({ hasText: "Prescription" }).click();

@@ -158,6 +158,7 @@ func NewWithConfigDir(ctx context.Context, c platform.Runtime, assets fs.FS, con
 	clinic.New(e).Register(a.mux, a.Auth.Middleware)
 	documents.New(e, v).Register(a.mux, a.Auth.Middleware)
 	a.registerFiles()
+	a.registerGuardianTestSubmissionFiles()
 	a.registerMessages()
 	a.registerBookingRequestFiles()
 	a.registerOperations()

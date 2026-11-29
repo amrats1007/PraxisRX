@@ -15,6 +15,7 @@ import { fileDate } from "./patient-file-date";
 import { useClinicalTestAttachments } from "./clinical-test-attachments";
 import { makeReceptionAttempt, runReceptionAttempt } from "./reception-command";
 import type { CommandAttempt } from "./reception-state";
+import { GuardianSubmissionAttachments } from "./guardian-requested-test";
 
 type TestSaveProgress = {
   actorId?: string;
@@ -23,6 +24,32 @@ type TestSaveProgress = {
   resultAttempt?: CommandAttempt;
   signature?: string;
 };
+
+export function GuardianReportedTestResult({ order }: { order: Row }) {
+  const { lang } = useApp();
+  const result = order.guardianReportedResult;
+  const files = order.guardianResultAttachments || [];
+  if (!result && !files.length) return null;
+  return (
+    <div className="clinical-ordered-test-preview">
+      <strong>
+        {lang === "ar"
+          ? "نتيجة أرسلها ولي الأمر"
+          : "Result Reported by Guardian"}
+      </strong>
+      {result && (
+        <p className="preserve-lines clinical-result-text" dir="auto">
+          {result}
+        </p>
+      )}
+      <GuardianSubmissionAttachments
+        orderId={order.id}
+        files={files}
+        portal="staff"
+      />
+    </div>
+  );
+}
 
 export function ClinicalTestOrder({
   test,
@@ -334,6 +361,7 @@ export function ClinicalTestOrder({
           >
             <div className="clinical-saved-test-value">
               {preview}
+              {!guardian && <GuardianReportedTestResult order={test} />}
               {!savedResult && !compact && canReadAttachments && attachments}
               {resultForm}
             </div>

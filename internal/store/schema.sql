@@ -36,6 +36,24 @@ CREATE INDEX IF NOT EXISTS record_timeline ON records(patient_id,created_at);
 CREATE INDEX IF NOT EXISTS record_source_revision ON records(source_id,patient_id,kind,visit_id);
 CREATE TABLE IF NOT EXISTS record_restrictions(id TEXT PRIMARY KEY, record_id TEXT NOT NULL REFERENCES records(id), restricted INTEGER NOT NULL, reason TEXT NOT NULL, actor_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS test_orders(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), visit_id TEXT REFERENCES visits(id), name TEXT NOT NULL, category TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'ordered', result TEXT NOT NULL DEFAULT '', reviewed_by TEXT, reviewed_at TEXT, restricted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS guardian_test_submissions(
+  test_order_id TEXT PRIMARY KEY REFERENCES test_orders(id) ON DELETE CASCADE,
+  guardian_id TEXT NOT NULL,
+  result TEXT NOT NULL,
+  submitted_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS guardian_test_submission_files(
+  id TEXT PRIMARY KEY,
+  test_order_id TEXT NOT NULL REFERENCES test_orders(id) ON DELETE CASCADE,
+  guardian_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  media_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  blob_key TEXT NOT NULL UNIQUE,
+  linked INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS guardian_test_submission_files_order ON guardian_test_submission_files(test_order_id,guardian_id,linked,created_at,id);
 CREATE TABLE IF NOT EXISTS charges(id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patients(id), visit_id TEXT REFERENCES visits(id), appointment_id TEXT REFERENCES appointments(id), description TEXT NOT NULL, amount_minor INTEGER NOT NULL, original_id TEXT REFERENCES charges(id), reason TEXT NOT NULL DEFAULT '', actor_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS consultation_once ON charges(visit_id) WHERE description='consultation';
 -- Read-only historical proofs/foreign keys for confirmed receipts. No active

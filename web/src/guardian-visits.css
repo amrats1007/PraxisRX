@@ -64,41 +64,6 @@
 }
 
 /* Visit details */
-.guardian-visit-summary[data-status="cancelled"] {
-  border-inline-start-color: var(--danger);
-}
-.guardian-visit-summary[data-status="waiting"],
-.guardian-visit-summary[data-status="in_room"] {
-  border-inline-start-color: var(--warning-text);
-}
-.guardian-visit-summary header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-.guardian-visit-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-weight: 600;
-}
-.guardian-visit-date > svg,
-.guardian-visit-patient > svg,
-.guardian-visit-section-title > svg {
-  flex: 0 0 auto;
-  color: var(--teal);
-}
-.guardian-visit-patient {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
 .guardian-visit-back {
   display: inline-flex;
   align-items: center;
@@ -108,20 +73,52 @@
   border-radius: 999px;
 }
 .guardian-visit-summary {
-  display: grid;
-  gap: 14px;
-  padding: 18px 20px 20px;
+  --visit-accent: var(--teal);
+  min-width: 0;
+  padding-block: clamp(12px, 1.5vw, 18px);
+  padding-inline: clamp(14px, 2vw, 24px);
   border: 1px solid var(--hairline);
-  border-inline-start: 4px solid var(--teal);
+  border-inline-start: 4px solid var(--visit-accent);
   border-radius: 18px;
   background: var(--surface);
   box-shadow: var(--shadow);
   text-align: start;
 }
-.guardian-visit-summary header > div {
+.guardian-visit-summary[data-status="cancelled"] {
+  --visit-accent: var(--danger);
+}
+.guardian-visit-summary[data-status="waiting"],
+.guardian-visit-summary[data-status="in_room"] {
+  --visit-accent: var(--warning-text);
+}
+.guardian-visit-summary[data-status="closed"] {
+  --visit-accent: var(--muted);
+}
+.guardian-visit-summary > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.guardian-visit-identity {
   display: grid;
   gap: 6px;
   min-width: 0;
+}
+.guardian-visit-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.guardian-visit-date > svg,
+.guardian-visit-section-title > svg {
+  flex: 0 0 auto;
+  color: var(--teal);
 }
 .guardian-visit-summary h2 {
   margin: 0;
@@ -129,39 +126,10 @@
   font-size: var(--font-size-section);
   overflow-wrap: anywhere;
 }
-.guardian-visit-summary dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
-  gap: 8px;
+.guardian-visit-patient {
   margin: 0;
-}
-.guardian-visit-summary dl > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--tile);
-}
-.guardian-visit-summary dt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   color: var(--muted);
   font-size: var(--font-size-label);
-}
-.guardian-visit-summary dt > svg {
-  flex: 0 0 auto;
-  color: var(--teal);
-}
-.guardian-visit-summary dd {
-  margin: 0;
-  color: var(--text);
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .guardian-visit-section {
   margin: 0;
@@ -177,6 +145,22 @@
   align-items: center;
   gap: 8px;
 }
+.guardian-test-result-form > fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.guardian-test-result-form > fieldset > .wide {
+  grid-column: 1 / -1;
+}
+.guardian-test-result-form > fieldset > .wide:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .guardian-test-result-form > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .guardian-visit-records,
 .guardian-visit-tests,
 .guardian-visit-charges {
@@ -186,7 +170,6 @@
   padding: 0;
   list-style: none;
 }
-.guardian-visit-record,
 .guardian-visit-tests > li {
   display: grid;
   gap: 8px;
@@ -196,7 +179,6 @@
   border-radius: 14px;
   text-align: start;
 }
-.guardian-visit-record h3,
 .guardian-visit-tests h3 {
   margin: 0;
   color: var(--text);
@@ -217,46 +199,5 @@
 .guardian-visit-charges > li > span {
   flex: 1 1 10rem;
   min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 480px) {
-  .guardian-visit-summary {
-    padding: 14px;
-  }
-}
-
-/* Requested tests */
-.guardian-visit-requested {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.guardian-visit-requested li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--tile);
-  min-width: 0;
-}
-.guardian-visit-requested li > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.guardian-visit-requested h3 {
-  margin: 0;
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-.guardian-visit-requested p {
-  margin: 0;
   overflow-wrap: anywhere;
 }

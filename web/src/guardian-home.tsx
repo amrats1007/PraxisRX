@@ -215,7 +215,9 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
     canManageChildren ? "/guardian/children?limit=25" : null,
   );
   const appointments = useResource<Row[]>(
-    canBook ? "/guardian/appointments?day=" + day() + "&limit=25" : null,
+    canBook
+      ? "/guardian/appointments?day=" + day() + "&bookingsOnly=true&limit=25"
+      : null,
   );
   const bookingRequests = useResource<Row[]>(
     canBook ? "/guardian/booking-requests?status=pending&limit=25" : null,

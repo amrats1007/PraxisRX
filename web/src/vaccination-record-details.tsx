@@ -67,7 +67,9 @@ export function VaccinationRecordDetails({
       delete legacyBody[key];
     return (
       <div className="vaccination-record-details">
-        <PatientRecordBody record={{ ...record, body: legacyBody }} />
+        {Object.keys(legacyBody).length > 0 && (
+          <PatientRecordBody record={{ ...record, body: legacyBody }} />
+        )}
         {doseFields}
       </div>
     );

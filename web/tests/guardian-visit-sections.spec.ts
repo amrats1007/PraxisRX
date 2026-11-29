@@ -29,27 +29,68 @@ const record = (id: string, kind: string, body: object) => ({
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} guardian visit details group vaccination, prescription, requested tests and follow-up`, async ({
+  test(`${lang} guardian visit details show prescription, requested tests, vaccination and follow-up in order`, async ({
     page,
   }) => {
     const ar = lang === "ar";
     const testReads: string[] = [];
+    const visitRecordKinds: string[] = [];
+    let submittedResult = "";
+    let revision = "";
+    const report = { id: "report", name: "report.pdf" };
+    let attachments: (typeof report)[] = [];
     await guardianWorkspaceFixture(page, { lang });
     await page.route("**/api/v1/guardian/visits?**", (route) =>
       route.fulfill({ json: { data: [visit] } }),
     );
-    await page.route("**/api/v1/guardian/records?**", (route) =>
-      route.fulfill({
+    await page.route("**/api/v1/guardian/records?**", (route) => {
+      const kinds = new URL(route.request().url()).searchParams.get("kind");
+      if (kinds) visitRecordKinds.push(kinds);
+      return route.fulfill({
         json: {
           data: [
             record("vac", "vaccination", {
               vaccineName: "Sentinel Vaccine",
               doseAmount: 1,
               doseUnit: "ml",
+              administeredDate: "2026-10-12",
+            }),
+            record("scheduled-vac", "vaccination_administration", {
+              scheduleDose: {
+                nameAr: "لقاح تجريبي",
+                nameEn: "Scheduled Vaccine",
+                doseAr: "الجرعة الأولى",
+                doseEn: "First Dose",
+                doseAmount: 0.5,
+                doseUnit: "ml",
+                targetAge: { months: 2 },
+              },
+              fields: [],
+              answers: { administeredAt: "2026-10-11T22:00:00Z" },
+            }),
+            record("past-vac", "vaccination_history", {
+              fields: [],
+              answers: {
+                vaccineName: "Previously Received Vaccine",
+                administrationLocation: "outside",
+              },
+            }),
+            record("recommendation", "vaccination_recommendation", {
+              vaccineName: "Recommended Vaccine",
+            }),
+            record("outside-legacy", "vaccination", {
+              vaccineName: "Outside Legacy Vaccine",
+              administrationLocation: "outside",
             }),
             record("rx", "prescription", {
               medicines: [
-                { name: "Sentinel Syrup", amount: 5, unit: "ml", schedule: "daily" },
+                {
+                  name: "Sentinel Syrup",
+                  amount: 5,
+                  unit: "ml",
+                  schedule: "daily",
+                },
+                { name: "Second Medicine", dose: "One dose" },
               ],
               instructions: "Sentinel instructions",
             }),
@@ -59,8 +100,8 @@ for (const lang of ["ar", "en"] as const) {
             }),
           ],
         },
-      }),
-    );
+      });
+    });
     await page.route("**/api/v1/guardian/test-orders?**", (route) => {
       const url = new URL(route.request().url());
       testReads.push(url.search);
@@ -71,41 +112,210 @@ for (const lang of ["ar", "en"] as const) {
             ? [
                 {
                   id: "cbc",
+                  patientId: visit.patientId,
                   visitId: visit.id,
                   name: "Sentinel CBC",
                   category: "laboratory",
+                  instructions: "Sentinel test notes",
                   status: "ordered",
+                  guardianResultSubmitted: !!revision,
+                  guardianResultRevision: revision,
+                  guardianReportedResult: submittedResult,
+                  guardianResultAttachments: attachments,
                   createdAt: "2026-10-12T08:12:00Z",
+                },
+                {
+                  id: "esr",
+                  patientId: visit.patientId,
+                  name: "Sentinel ESR",
+                  status: "ordered",
                 },
               ]
             : [],
         },
       });
     });
+    await page.route(
+      "**/api/v1/guardian/test-orders/cbc/submission-files",
+      (route) => {
+        expect(route.request().method()).toBe("POST");
+        return route.fulfill({ json: { data: report } });
+      },
+    );
+    await page.route(
+      "**/api/v1/guardian/test-orders/cbc/submit-result",
+      (route) => {
+        expect(route.request().method()).toBe("POST");
+        const input = route.request().postDataJSON();
+        expect(input.revision).toBe(revision);
+        submittedResult = input.result;
+        revision = revision ? "second" : "first";
+        attachments = input.attachmentIds.includes(report.id) ? [report] : [];
+        return route.fulfill({
+          json: {
+            data: {
+              submitted: true,
+              revision,
+              guardianResultAttachments: attachments,
+            },
+          },
+        });
+      },
+    );
     await page.goto("/guardian/visits");
     await page
       .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
       .click();
 
+    const vaccinationTitle = ar ? "التطعيم" : "Vaccinations";
+    await expect(page.locator(".guardian-visit-section-title")).toHaveText([
+      ar ? "الروشتة" : "Prescription",
+      ar ? "الفحوصات المطلوبة" : "Requested Tests",
+      vaccinationTitle,
+      ar ? "المتابعة" : "Follow-up",
+    ]);
     const section = (name: string) =>
       page.locator(".guardian-visit-section").filter({
         has: page.locator(".guardian-visit-section-title", { hasText: name }),
       });
+    const vaccination = section(vaccinationTitle);
+    await expect(vaccination.getByText("Sentinel Vaccine")).toBeVisible();
     await expect(
-      section(ar ? "التطعيمات" : "Vaccinations").getByText("Sentinel Vaccine"),
+      vaccination.getByRole("heading", {
+        name: ar ? "لقاح تجريبي" : "Scheduled Vaccine",
+      }),
     ).toBeVisible();
+    await expect(
+      vaccination.locator(
+        '[data-record-kind="vaccination_administration"] > header',
+      ),
+    ).toHaveCount(0);
+    await expect(
+      vaccination.locator(".guardian-visit-records > article"),
+    ).toHaveCount(2);
+    expect(visitRecordKinds).toContain(
+      "vaccination,vaccination_administration,prescription,followup",
+    );
+    await expect(
+      vaccination.getByText(ar ? "2023/07/02" : "02/07/2023"),
+    ).toBeVisible();
+    await expect(
+      vaccination.getByText(ar ? "2026/10/12" : "12/10/2026", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      vaccination.locator('[data-field-id="dose.administeredDate"]'),
+    ).toHaveCount(0);
     const prescription = section(ar ? "الروشتة" : "Prescription");
-    await expect(prescription.getByText("Sentinel Syrup")).toBeVisible();
+    const medicines = prescription.getByRole("region", {
+      name: ar ? "أدوية الروشتة" : "Prescription Medicines",
+    });
+    await expect(medicines).toHaveCSS("border-top-style", "solid");
+    await expect(medicines).toHaveCSS("border-top-left-radius", "10px");
+    const table = medicines.getByRole("table");
+    await expect(
+      table.getByRole("cell", { name: "Sentinel Syrup" }),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("cell", { name: "Second Medicine" }),
+    ).toHaveCSS("padding", "14px 16px");
+    const [firstRow, secondRow] = await table
+      .locator("tbody tr")
+      .evaluateAll((rows) =>
+        rows.map((row) => getComputedStyle(row).backgroundColor),
+      );
+    expect(secondRow).not.toBe(firstRow);
+    await expect(prescription.getByText("Sentinel instructions")).toBeVisible();
     // Requested tests have their own section instead of repeating inside it.
     await expect(prescription.getByText("Sentinel CBC")).toHaveCount(0);
     const requested = section(ar ? "الفحوصات المطلوبة" : "Requested Tests");
-    await expect(requested.getByText("Sentinel CBC")).toBeVisible();
+    const cbc = requested
+      .locator("details")
+      .filter({ hasText: "Sentinel CBC" });
+    const esr = requested
+      .locator("details")
+      .filter({ hasText: "Sentinel ESR" });
     await expect(
-      requested.getByText(ar ? "في انتظار النتيجة" : "Awaiting Result"),
+      cbc.getByRole("heading", { name: /Sentinel CBC/ }),
     ).toBeVisible();
     await expect(
-      section(ar ? "المتابعة" : "Follow-up").getByText("Sentinel follow-up"),
+      requested.getByText("Sentinel test notes", { exact: true }),
     ).toBeVisible();
+    await expect(
+      cbc.getByText(ar ? "في انتظار النتيجة" : "Awaiting Result"),
+    ).toBeVisible();
+    await expect(
+      requested.getByRole("button", {
+        name: ar ? "إدخال النتيجة" : "Enter Result",
+      }),
+    ).toHaveCount(0);
+    const result = cbc.getByRole("textbox", {
+      name: ar ? "النتيجة" : "Result",
+    });
+    await expect(result).toBeHidden();
+    await cbc.locator("summary").click();
+    await esr.locator("summary").click();
+    await expect(result).toBeVisible();
+    await expect(esr.getByRole("textbox")).toBeVisible();
+    await esr.locator("summary").click();
+    await expect(esr.getByRole("textbox")).toBeHidden();
+    await result.fill("Synthetic result");
+    await cbc.getByLabel(ar ? "المرفقات" : "Attachments").setInputFiles({
+      name: report.name,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("mock report"),
+    });
+    const save = cbc.getByRole("button", {
+      name: ar ? "حفظ" : "Save",
+      exact: true,
+    });
+    await save.click();
+    await expect(cbc.getByText(report.name)).toBeVisible();
+    expect(submittedResult).toBe("Synthetic result");
+    await expect(
+      requested.getByText(
+        ar ? "أُرسلت النتيجة للعيادة" : "Result Sent to the Clinic",
+      ),
+    ).toBeVisible();
+    await cbc
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await expect(result).toHaveValue("Synthetic result");
+    await result.fill("Updated result");
+    await cbc
+      .getByRole("button", { name: ar ? "حذف المرفق" : "Delete Attachment" })
+      .click();
+    await save.click();
+    await expect(
+      cbc.getByText("Updated result", { exact: true }),
+    ).toBeVisible();
+    await expect(cbc.getByText(report.name)).toHaveCount(0);
+    await page.reload();
+    await page
+      .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
+      .click();
+    await cbc.locator("summary").click();
+    await expect(
+      cbc.getByText("Updated result", { exact: true }),
+    ).toBeVisible();
+    const followup = section(ar ? "المتابعة" : "Follow-up");
+    await expect(followup.getByText("Sentinel follow-up")).toBeVisible();
+    await expect(followup.locator('[data-record-field="notes"]')).toBeVisible();
+    await expect(followup.locator(".record-body")).toHaveCSS(
+      "margin-block-start",
+      "0px",
+    );
+    const innerFrame = (card: ReturnType<typeof section>) =>
+      card.locator(".guardian-visit-records > *");
+    const frameStyle = (card: ReturnType<typeof section>) =>
+      innerFrame(card)
+        .first()
+        .evaluate((frame) => {
+          const { border, borderRadius, padding } = getComputedStyle(frame);
+          return { border, borderRadius, padding };
+        });
+    const vaccinationFrame = await frameStyle(vaccination);
+    for (const card of [prescription, requested, followup])
+      expect(await frameStyle(card)).toEqual(vaccinationFrame);
     expect(testReads.some((query) => query.includes("requested=1"))).toBe(true);
     await expect(
       page.locator(".guardian-visit-section-title", {

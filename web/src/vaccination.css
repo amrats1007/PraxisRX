@@ -201,8 +201,6 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--teal-soft) 35%, var(--surface));
 }
-/* Vaccine name at the start, administration location at the opposite end of
-   the same row; the location wraps under the name only when space runs out. */
 .vaccination-record-summary h3 {
   flex: 1 1 auto;
   min-width: 0;
@@ -253,13 +251,13 @@
 .vaccination-record-timestamp time {
   unicode-bidi: isolate;
 }
-.vaccination-record-dialog .record-body {
+.vaccination-record-details .record-body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   min-width: 0;
 }
-.vaccination-record-dialog .record-body > div {
+.vaccination-record-details .record-body > div {
   min-width: 0;
   margin: 0;
   padding: 12px 14px;
@@ -268,20 +266,20 @@
   background: color-mix(in srgb, var(--bg) 30%, var(--surface));
   overflow-wrap: anywhere;
 }
-.vaccination-record-dialog .record-body > div > strong {
+.vaccination-record-details .record-body > div > strong {
   display: block;
   color: var(--muted);
   font-size: var(--font-size-small);
   font-weight: 500;
 }
-.vaccination-record-dialog .record-body > div > p {
+.vaccination-record-details .record-body > div > p {
   margin: 6px 0 0;
   color: var(--navy);
   font-size: var(--font-size-body);
   line-height: var(--line-body);
   font-weight: 600;
 }
-.vaccination-record-dialog
+.vaccination-record-details
   .record-body
   > :is(
     [data-field-id="vaccineName"],
@@ -291,33 +289,33 @@
   ) {
   grid-column: 1 / -1;
 }
-.vaccination-record-dialog
+.vaccination-record-details
   .record-body
   > :is([data-field-id="vaccineName"], [data-record-field="vaccineName"]) {
   padding: 16px;
   border-color: color-mix(in srgb, var(--teal) 30%, var(--border));
   background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
 }
-.vaccination-record-dialog
+.vaccination-record-details
   .record-body
   > :is([data-field-id="vaccineName"], [data-record-field="vaccineName"])
   > p {
   font-size: var(--font-size-section);
   font-weight: 700;
 }
-.vaccination-record-dialog
+.vaccination-record-details
   .record-body
   > [data-field-id="administrationLocation"] {
   border-color: color-mix(in srgb, var(--teal) 35%, var(--border));
   background: var(--teal-soft);
 }
-.vaccination-record-dialog
+.vaccination-record-details
   .record-body
   > [data-field-id="administrationLocation"]
   > p {
   color: var(--teal);
 }
-.vaccination-record-dialog .record-body > [data-field-type="textarea"] > p {
+.vaccination-record-details .record-body > [data-field-type="textarea"] > p {
   font-weight: 400;
 }
 .vaccination-registration-summary {

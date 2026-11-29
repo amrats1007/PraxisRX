@@ -324,8 +324,10 @@
   line-height: 1.8;
   white-space: pre-wrap;
 }
-.clinical-history-details .table-wrap,
-.clinical-history-details .record-body > .table-wrap {
+:is(.clinical-history-details, .clinical-history-dialog-prescription)
+  .table-wrap,
+:is(.clinical-history-details, .clinical-history-dialog-prescription)
+  .record-body > .table-wrap {
   max-width: 100%;
   min-width: 0;
   padding: 0;
@@ -334,27 +336,29 @@
   background: var(--surface);
   overscroll-behavior-inline: contain;
 }
-.clinical-history-details table {
+:is(.clinical-history-details, .clinical-history-dialog-prescription) table {
   margin: 0;
   font-size: 0.85rem;
 }
-.clinical-history-details thead {
+:is(.clinical-history-details, .clinical-history-dialog-prescription) thead {
   background: color-mix(in srgb, var(--teal-soft) 60%, var(--surface));
   color: var(--navy);
 }
-.clinical-history-details :is(th, td) {
+:is(.clinical-history-details, .clinical-history-dialog-prescription)
+  :is(th, td) {
   padding: 12px 14px;
   vertical-align: top;
   line-height: 1.8;
 }
-.clinical-history-details td {
+:is(.clinical-history-details, .clinical-history-dialog-prescription) td {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.clinical-history-details tbody tr:nth-child(even) {
+:is(.clinical-history-details, .clinical-history-dialog-prescription)
+  tbody tr:nth-child(even) {
   background: color-mix(in srgb, var(--bg) 30%, var(--surface));
 }
-.clinical-history-details [data-record-kind="prescription"] table {
+.clinical-history-dialog-prescription [data-record-kind="prescription"] table {
   min-width: 0;
   table-layout: fixed;
 }
@@ -553,7 +557,8 @@
 .clinical-history-dialog.clinical-history-content
   .clinical-history-detail-record
   > :is(.record-body, .examination-saved-fields):first-child,
-.clinical-history-dialog .clinical-history-measurements > dl:first-child {
+.clinical-history-dialog .clinical-history-measurements > dl:first-child,
+.guardian-visit-records [data-record-kind="followup"] > .record-body:first-child {
   margin-block-start: 0;
 }
 .clinical-history-content .medical-history-summary-field,

@@ -56,7 +56,7 @@ func rows(ctx context.Context, q queryer, statement string, args ...any) ([]map[
 			if b, ok := v.([]byte); ok {
 				v = string(b)
 			}
-			if c == "body" || c == "result" || c == "channel_snapshot" {
+			if c == "body" || c == "result" || c == "channel_snapshot" || c == "guardian_result_attachments" {
 				if str, ok := v.(string); ok && json.Valid([]byte(str)) {
 					var x any
 					json.Unmarshal([]byte(str), &x)
@@ -167,6 +167,8 @@ func (s *Service) Register(mux *http.ServeMux, mw core.Middleware) {
 const orderCols = "id,patient_id,visit_id,name,category,instructions,status,result,restricted,version,created_at"
 
 var staffOrderCols = orderCols + "," + core.TestResultVisitColumn +
+	",COALESCE((SELECT result FROM guardian_test_submissions WHERE test_order_id=test_orders.id),'') AS guardian_reported_result" +
+	guardianResultFilesColumn +
 	",COALESCE((SELECT " + core.VisitDateExpression("v") + " FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_date" +
 	",COALESCE((SELECT COALESCE(NULLIF(v.arrived_at,''),NULLIF(v.slot_at,''),v.created_at) FROM visits v WHERE v.id=test_orders.visit_id AND v.patient_id=test_orders.patient_id),'') AS visit_time"
 
@@ -274,6 +276,13 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 			columns := orderCols
 			if !guardian {
 				columns = staffOrderCols
+			} else if r.URL.Query().Get("requested") == "1" {
+				columns += ",EXISTS(SELECT 1 FROM guardian_test_submissions WHERE test_order_id=test_orders.id) AS guardian_result_submitted"
+				columns += ",(SELECT submitted_at FROM guardian_test_submissions WHERE test_order_id=test_orders.id AND guardian_id=? AND test_orders.status='ordered') AS guardian_result_revision"
+				columns += ",(SELECT result FROM guardian_test_submissions WHERE test_order_id=test_orders.id AND guardian_id=? AND test_orders.status='ordered') AS guardian_reported_result"
+				columns += ",CASE WHEN EXISTS(SELECT 1 FROM guardian_test_submissions WHERE test_order_id=test_orders.id AND guardian_id=? AND test_orders.status='ordered') THEN (" + guardianResultFilesSelect + ") ELSE '[]' END AS guardian_result_attachments"
+				owner := core.ActorFrom(r.Context()).ID
+				args = append([]any{owner, owner, owner}, args...)
 			}
 			out, err := pageRows(w, r, s.E.DB, "SELECT "+columns+" FROM test_orders WHERE "+where+" ORDER BY created_at DESC,id DESC", args...)
 			if guardian {
@@ -285,6 +294,7 @@ func (s *Service) registerClinical(mux *http.ServeMux, mw core.Middleware) {
 		})
 	}
 	s.route(mux, mw, "GET", "guardian/visits", "visits.read", true, s.guardianVisits)
+	s.route(mux, mw, "POST", "guardian/test-orders/{id}/submit-result", "", true, s.submitGuardianTestResult)
 	s.route(mux, mw, "POST", "staff/records", "clinical.write", false, s.createRecord)
 	s.route(mux, mw, "POST", "staff/visits/{id}/finish", "visits.finish", false, s.finish)
 	s.route(mux, mw, "POST", "staff/test-orders", "clinical.write", false, s.createOrder)

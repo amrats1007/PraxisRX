@@ -147,7 +147,7 @@ export const PatientVisitDetails = memo(function PatientVisitDetails({
       ],
       [
         lang === "ar" ? "الدور" : "Position",
-        position === undefined ? null : (
+        guardian || position === undefined ? null : (
           <bdi dir="ltr" data-queue-order={position}>
             {position}
           </bdi>

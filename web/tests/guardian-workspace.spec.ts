@@ -98,6 +98,12 @@ for (const lang of ["ar", "en"] as const) {
         patientId: child.id,
         patientName: child.name,
         bookingOrder: 31,
+        visitType: "consultation",
+        priority: "urgent",
+        status: "post_consultation",
+        arrivedAt: "2026-09-01T08:00:00Z",
+        consultationStartedAt: "2026-09-01T08:05:00Z",
+        consultationEndedAt: "2026-09-01T08:30:00Z",
         visitDate: "2026-09-01",
       },
       {
@@ -142,7 +148,6 @@ for (const lang of ["ar", "en"] as const) {
         ? [
             "نوع الزيارة",
             "أولوية الزيارة",
-            "الدور",
             "المصدر",
             "طريقة الدفع",
             "وقت التسجيل",
@@ -151,7 +156,6 @@ for (const lang of ["ar", "en"] as const) {
         : [
             "Visit Type",
             "Visit Priority",
-            "Position",
             "Source",
             "Payment Method",
             "Registration Time",
@@ -162,7 +166,6 @@ for (const lang of ["ar", "en"] as const) {
       newest.locator('time[datetime="2026-10-12T08:00:00Z"]'),
     ).toBeVisible();
     for (const value of [
-      "1",
       "Synthetic complaint",
       ar ? "تسجيل مباشر" : "Direct Reception",
       ar ? "غير مدفوع" : "Unpaid",
@@ -175,11 +178,8 @@ for (const lang of ["ar", "en"] as const) {
         /Private visit note|Private doctor note|القياسات والعلامات الحيوية|Measurements and Vital Signs/,
       ),
     ).toHaveCount(0);
-    await expect(tables.last().getByText("42", { exact: true })).toBeVisible();
     await expect(tables.last().getByRole("rowheader")).toHaveText(
-      ar
-        ? ["الدور", "وقت الحجز", "وقت الحضور"]
-        : ["Position", "Booking Time", "Arrival Time"],
+      ar ? ["وقت الحجز", "وقت الحضور"] : ["Booking Time", "Arrival Time"],
     );
     const first = (await tables.first().boundingBox())!;
     const second = (await tables.last().boundingBox())!;
@@ -190,13 +190,29 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button")
       .last();
     await next.click();
-    await expect(tables.getByText("31", { exact: true })).toBeVisible();
+    await expect(tables).toHaveAccessibleName(
+      ar ? "بيانات الزيارة · 2026/09/01" : "Visit Details · 01/09/2026",
+    );
     await expect(tables.getByText("Synthetic complaint")).toHaveCount(0);
 
     await page
       .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
       .click();
-    await expect(summary.getByText("31", { exact: true })).toBeVisible();
+    await expect(summary.getByText(child.name, { exact: true })).toBeVisible();
+    await expect(
+      summary.getByRole("heading", { name: ar ? "كشف" : "Consultation" }),
+    ).toBeVisible();
+    await expect(
+      summary.getByText(ar ? "2026/09/01" : "01/09/2026", { exact: true }),
+    ).toBeVisible();
+    await expect(summary.locator(".badge, dl")).toHaveCount(0);
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await summary.evaluate((card) => card.scrollWidth <= card.clientWidth),
+      ).toBe(true);
+    }
     await page
       .getByRole("button", { name: ar ? "كل الزيارات" : "All Visits" })
       .click();
@@ -205,7 +221,9 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: "Second Child", exact: true })
       .click();
     await expect(tables).toHaveCount(1);
-    await expect(tables.getByText("77", { exact: true })).toBeVisible();
+    await expect(tables).toHaveAccessibleName(
+      ar ? "بيانات الزيارة · 2026/10/08" : "Visit Details · 08/10/2026",
+    );
     await expect(tables.getByText("Synthetic complaint")).toHaveCount(0);
   });
 }
@@ -292,10 +310,7 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     // Results are listed collapsed in the visit that captured them.
-    await page
-      .locator("summary")
-      .filter({ hasText: "Synthetic CBC" })
-      .click();
+    await page.locator("summary").filter({ hasText: "Synthetic CBC" }).click();
     await expect(
       page.getByText("Received result immediately available", { exact: true }),
     ).toBeVisible();
@@ -535,7 +550,13 @@ async function portal(
 test("guardian home shows verified children, no addition requests and actual Cairo-day appointments", async ({
   page,
 }, testInfo) => {
+  const appointmentsRequest = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith("/guardian/appointments"),
+  );
   await portal(page);
+  expect(
+    new URL((await appointmentsRequest).url()).searchParams.get("bookingsOnly"),
+  ).toBe("true");
   const home = page.locator(".guardian-home");
   await expect(
     home.getByRole("heading", {
@@ -654,6 +675,67 @@ test("Back and Forward restore the child selected for each guardian records entr
   await page.goForward();
   await expect(page).toHaveURL(/\/guardian\/records$/);
   await expect(patient).toContainText("Second Child");
+});
+
+test("guardian medical records show vaccinations for the selected child", async ({
+  page,
+}) => {
+  test.slow();
+  await guardianWorkspaceFixture(page, {
+    path: "/guardian/children",
+    twoChildren: true,
+  });
+  await page.route("**/api/v1/guardian/records?**", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("kind")?.includes("vaccination_history")) {
+      await route.fulfill({
+        json: {
+          data:
+            query.get("patientId") === "synthetic-child"
+              ? [
+                  {
+                    id: "historical-dose",
+                    kind: "vaccination_history",
+                    createdAt: "2026-10-10T10:00:00Z",
+                    body: {
+                      vaccineName: "Synthetic Vaccine",
+                      doseLabel: "Dose 1",
+                      administeredDate: "2026-10-10",
+                    },
+                  },
+                ]
+              : [],
+        },
+      });
+    } else await route.fallback();
+  });
+
+  const care = page.getByRole("navigation", { name: "Patient Care Sections" });
+  const vaccination = care.getByRole("button", {
+    name: "Vaccination",
+    exact: true,
+  });
+  await page
+    .getByRole("button", { name: "Medical Records for Synthetic Child" })
+    .click();
+  await vaccination.click();
+  await expect(
+    page.getByText("Synthetic Vaccine", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Dose 1", { exact: true })).toBeVisible();
+  await expect(page.locator('time[datetime="2026-10-10"]')).toBeVisible();
+
+  await page.getByRole("button", { name: "Change Patient" }).click();
+  await page
+    .getByRole("button", { name: "Medical Records for Second Child" })
+    .click();
+  await vaccination.click();
+  await expect(
+    page.getByText("No vaccinations have been recorded for this patient."),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.getByText("Synthetic Vaccine", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("accounts page can be scoped to the selected child", async ({ page }) => {

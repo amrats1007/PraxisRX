@@ -7,6 +7,7 @@ import {
   ApplicationScope,
   useApplicationOperation,
 } from "./application-access";
+import { GuardianReportedTestResult } from "./clinical-test-order";
 import { investigationCategoryLabel } from "./investigation-categories";
 import { InvestigationPicker } from "./investigation-picker";
 import { Card, CommandForm, Field, useApp } from "./ui";
@@ -154,6 +155,7 @@ export function ClinicalVisitTestRequest({
           </div>
         )}
       </div>
+      <GuardianReportedTestResult order={order} />
       {!active && inlineError && <p role="alert">{inlineError}</p>}
       {active && (
         <ApplicationScope id="clinical">

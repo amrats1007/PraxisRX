@@ -7,7 +7,7 @@ import (
 	"github.com/misktech/praxisrx/internal/platform"
 )
 
-// Complete physical removals queued by schema migrations before serving users.
+// Complete queued physical removals before serving users.
 // Retained document references take priority even if an imported queue is stale.
 func deletePendingBlobs(ctx context.Context, db *sql.DB, vault *platform.Vault) error {
 	var exists int
@@ -34,7 +34,7 @@ func deletePendingBlobs(ctx context.Context, db *sql.DB, vault *platform.Vault) 
 	}
 	for _, key := range keys {
 		var referenced int
-		if err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM attachments WHERE blob_key=? UNION ALL SELECT 1 FROM print_artifacts WHERE blob_key=? UNION ALL SELECT 1 FROM public_assets WHERE blob_key=? UNION ALL SELECT 1 FROM print_paper_assets WHERE blob_key=? UNION ALL SELECT 1 FROM family_conversation_messages WHERE file_blob_key=?)`, key, key, key, key, key).Scan(&referenced); err != nil {
+		if err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM attachments WHERE blob_key=? UNION ALL SELECT 1 FROM print_artifacts WHERE blob_key=? UNION ALL SELECT 1 FROM public_assets WHERE blob_key=? UNION ALL SELECT 1 FROM print_paper_assets WHERE blob_key=? UNION ALL SELECT 1 FROM family_conversation_messages WHERE file_blob_key=? UNION ALL SELECT 1 FROM guardian_test_submission_files WHERE blob_key=?)`, key, key, key, key, key, key).Scan(&referenced); err != nil {
 			return err
 		}
 		if referenced == 0 {

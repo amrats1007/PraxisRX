@@ -545,17 +545,21 @@
 .file-history-entry p {
   margin-bottom: 0;
 }
-.patient-file .file-section table {
+:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+  table {
   min-width: 460px;
 }
-.patient-file .file-section :is(th, td) {
+:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+  :is(th, td) {
   padding: 14px 16px;
   font-size: var(--font-size-label);
 }
-.patient-file .file-section th {
+:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+  th {
   font-weight: 500;
 }
-.patient-file .file-section td {
+:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+  td {
   overflow-wrap: anywhere;
 }
 .file-test-result,

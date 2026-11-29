@@ -67,6 +67,16 @@ func TestPortableBackupRecoveryAndWrongPassphraseNoOverwrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	report, err := v.Put([]byte("guardian report"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO test_orders(id,patient_id,name,category,created_at) VALUES('order','p','CBC','lab','now');
+		INSERT INTO guardian_test_submissions(test_order_id,guardian_id,result,submitted_at) VALUES('order','guardian','','now');
+		INSERT INTO guardian_test_submission_files(id,test_order_id,guardian_id,name,media_type,size,blob_key,linked,created_at)
+		VALUES('report','order','guardian','report.pdf','application/pdf',15,?,1,'now')`, report); err != nil {
+		t.Fatal(err)
+	}
 	backup, err := NewBackup(core.New(db), v, dir, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -104,6 +114,9 @@ func TestPortableBackupRecoveryAndWrongPassphraseNoOverwrite(t *testing.T) {
 	b, err := restored.Get(blob)
 	if err != nil || string(b) != "immutable attachment" {
 		t.Fatalf("restored attachment %s %v", b, err)
+	}
+	if b, err = restored.Get(report); err != nil || string(b) != "guardian report" {
+		t.Fatalf("restored guardian report %s %v", b, err)
 	}
 	restoredDB, err := store.Open(ctx, filepath.Join(dest, "clinic.db"))
 	if err != nil {

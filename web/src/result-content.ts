@@ -10,6 +10,7 @@ export type StagedResultFile = {
   patientId: string;
   session: string;
   scope: string | null;
+  path: string;
   key: string;
   uploaded?: { id: string };
 };
@@ -34,6 +35,7 @@ export async function stageResultFiles(
   patientId: string,
   files: File[],
   attempts: Map<File, StagedResultFile>,
+  path = "/staff/attachments",
 ) {
   const ids: string[] = [];
   for (const file of files) {
@@ -49,12 +51,14 @@ export async function stageResultFiles(
         patientId,
         session: apiSessionIdentity(),
         scope: apiApplicationScope(),
+        path,
         key: crypto.randomUUID(),
       };
       attempts.set(file, attempt);
     }
     if (
       attempt.patientId !== patientId ||
+      attempt.path !== path ||
       attempt.session !== apiSessionIdentity()
     )
       throw new Error(
@@ -67,7 +71,7 @@ export async function stageResultFiles(
       body.append("patientId", patientId);
       body.append("file", file);
       attempt.uploaded = await api<{ id: string }>(
-        "/staff/attachments",
+        path,
         "POST",
         body,
         { "Idempotency-Key": attempt.key },

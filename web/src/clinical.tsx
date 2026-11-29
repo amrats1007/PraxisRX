@@ -61,7 +61,10 @@ import { ClinicalRoomList } from "./clinical-room-list";
 import { useDeviceClass, useFingerInput } from "./device-class";
 import { PageHeading, workspacePageDescription } from "./page-heading";
 import { ClinicalTabHistory } from "./clinical-tab-history";
+import { clinicalHistoryKinds } from "./clinical-tab-history-model";
 import { PatientFileClinical } from "./patient-file-clinical";
+import { VaccinationRecordDetails } from "./vaccination-record-details";
+import "./vaccination.css";
 import { MeasurementComparison } from "./measurement-comparison";
 import { VisitIntake } from "./visit-intake";
 import { GrowthPanel } from "./growth";
@@ -233,7 +236,6 @@ function ClinicalWorkspace({
   const [visitId, setVisit] = useState(
     guardian ? "" : workflowContext?.visitId || "",
   );
-  // Guardians read tests, prescriptions and follow-ups only.
   const readTabs = mayReadClinical && !guardian
     ? [
         ...(doctor
@@ -262,6 +264,7 @@ function ClinicalWorkspace({
     // Guardians read every visit's prescriptions and follow-ups.
     ...(mayWriteClinical || guardian ? ["prescription"] : []),
     ...(mayWriteClinical || guardian ? ["followup"] : []),
+    ...(guardian ? ["vaccine"] : []),
   ];
   const baseTabs = [...readTabs, ...documentationTabs, ...followupTabs];
   const mayUseCustomTabs = !guardian && (mayReadClinical || mayWriteClinical);
@@ -712,9 +715,7 @@ function ClinicalWorkspace({
     followup: CalendarDays,
     test: Stethoscope,
   };
-  const navigationButtons = (
-    guardian ? ["test", "prescription", "followup"] : availableTabs
-  ).map((key) => {
+  const navigationButtons = availableTabs.map((key) => {
     const configured = guardian
       ? undefined
       : resolvedTabs.find(
@@ -1246,6 +1247,15 @@ function ClinicalWorkspace({
                           />
                         </div>
                       )}
+                    {guardian && tab === "vaccine" && (
+                      <GuardianVaccinationHistory
+                        key={patientId}
+                        patientId={patientId}
+                        birthDate={
+                          patientOptions.find((p) => p.id === patientId)?.dob
+                        }
+                      />
+                    )}
                     {!guardian && mayReadTests && tab === "test" && (
                       <Tests
                         guardian={guardian}
@@ -1339,6 +1349,58 @@ function ClinicalWorkspace({
     </ApplicationScope>
   );
 }
+function GuardianVaccinationHistory({
+  patientId,
+  birthDate,
+}: {
+  patientId: string;
+  birthDate?: string;
+}) {
+  const { lang, t } = useApp();
+  const vaccinations = useResource<Row[]>(
+    `/guardian/records?patientId=${encodeURIComponent(patientId)}&kind=${clinicalHistoryKinds.vaccine.join(",")}&limit=25`,
+  );
+  return (
+    <State resource={vaccinations}>
+      {vaccinations.data?.length ? (
+        <div className="timeline">
+          {vaccinations.data.map((record) => {
+            const body = parse(record.body) || {};
+            const administered =
+              body.answers?.administeredDate ||
+              body.administeredDate ||
+              body.administeredAt;
+            return (
+              <Card
+                key={record.id}
+                title={t(
+                  record.kind === "vaccination" ? "vaccine" : record.kind,
+                )}
+                aside={
+                  administered && (
+                    <div className="guardian-record-meta">
+                      <time dateTime={administered}>
+                        {fileDate(administered, lang)}
+                      </time>
+                    </div>
+                  )
+                }
+              >
+                <VaccinationRecordDetails
+                  record={record}
+                  birthDate={birthDate}
+                />
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty context="clinicalLatestVaccination" />
+      )}
+    </State>
+  );
+}
+
 function FollowupDocumentation({
   patientId,
   visitId,

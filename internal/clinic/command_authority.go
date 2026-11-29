@@ -12,6 +12,8 @@ import (
 func authorizeGuardianCommand(ctx context.Context, q queryer, a core.Actor, action, resource string) error {
 	patient := resource
 	switch action {
+	case guardianTestSubmitAction:
+		return GuardianRequestedTestAccess(ctx, q, a, resource)
 	case "refund.request":
 		if err := q.QueryRowContext(ctx, "SELECT patient_id FROM payments WHERE id=?", resource).Scan(&patient); errors.Is(err, sql.ErrNoRows) {
 			return core.E("not_found", 404)

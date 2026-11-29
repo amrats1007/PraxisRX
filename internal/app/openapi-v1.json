@@ -15992,6 +15992,93 @@
         "x-permission": "clinical.read|clinical.write|results.capture"
       }
     },
+    "/api/v1/guardian/test-orders/{id}/submit-result": {
+      "post": {
+        "operationId": "POST__api_v1_guardian_test_orders_id_submit_result",
+        "tags": ["guardian"],
+        "summary": "Save or edit a guardian-reported result for a requested visit test",
+        "security": [{ "GuardianSession": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "maxLength": 128 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "result": { "type": "string", "maxLength": 4000 },
+                  "revision": { "type": "string", "description": "Current submission revision when editing" },
+                  "attachmentIds": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "type": "string", "format": "uuid" }, "description": "All staged or saved attachments to keep" }
+                },
+                "anyOf": [
+                  { "required": ["result"], "properties": { "result": { "minLength": 1 } } },
+                  { "required": ["attachmentIds"], "properties": { "attachmentIds": { "minItems": 1 } } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Saved submission revision and attachment metadata" },
+          "400": { "description": "Invalid result or command" },
+          "401": { "description": "Guardian authentication required" },
+          "403": { "description": "Guardian records access denied" },
+          "404": { "description": "Requested test unavailable to this guardian" },
+          "409": { "description": "Stale revision, another guardian's submission, or conflicting command" }
+        }
+      }
+    },
+    "/api/v1/guardian/test-orders/{id}/submission-files": {
+      "post": {
+        "operationId": "POST__api_v1_guardian_test_orders_id_submission_files",
+        "summary": "Stage a PDF or image for a guardian test submission",
+        "security": [{ "GuardianSession": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "maxLength": 128 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["file"], "properties": { "file": { "type": "string", "format": "binary" } } } } }
+        },
+        "responses": {
+          "200": { "description": "Staged attachment metadata" },
+          "400": { "description": "Invalid file or command" },
+          "404": { "description": "Pending test unavailable to this guardian" },
+          "409": { "description": "Staging limit or conflicting submission" }
+        }
+      }
+    },
+    "/api/v1/guardian/test-orders/{id}/submission-files/{file}": {
+      "get": {
+        "operationId": "GET__api_v1_guardian_test_orders_id_submission_files_file",
+        "summary": "Download a saved attachment from the guardian's own test submission",
+        "security": [{ "GuardianSession": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "file", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Saved report bytes" }, "404": { "description": "Attachment unavailable" } }
+      }
+    },
+    "/api/v1/staff/test-orders/{id}/submission-files/{file}": {
+      "get": {
+        "operationId": "GET__api_v1_staff_test_orders_id_submission_files_file",
+        "summary": "Download a saved attachment from a guardian-reported test result",
+        "security": [{ "StaffSession": [] }],
+        "x-permission": "clinical.read|clinical.write|results.capture",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "file", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Saved report bytes" }, "404": { "description": "Attachment unavailable" } }
+      }
+    },
     "/api/v1/guardian/test-orders/{id}": {
       "get": {
         "operationId": "GET__api_v1_guardian_test_orders_id",
