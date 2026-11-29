@@ -10,31 +10,6 @@ type AppointmentScheduleValue = {
   slotAt?: string;
 };
 
-type LinkedAppointmentScheduleValue = {
-  appointmentStartAt?: string;
-  appointmentBookingDay?: string;
-  appointmentBookingOrder?: number;
-};
-
-export function LinkedAppointmentSchedule({
-  appointment,
-  lang,
-}: {
-  appointment: LinkedAppointmentScheduleValue;
-  lang: Lang;
-}) {
-  return (
-    <AppointmentSchedule
-      appointment={{
-        startAt: appointment.appointmentStartAt,
-        bookingDay: appointment.appointmentBookingDay,
-        bookingOrder: appointment.appointmentBookingOrder,
-      }}
-      lang={lang}
-    />
-  );
-}
-
 export function AppointmentSchedule({
   appointment,
   lang,

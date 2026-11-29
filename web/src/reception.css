@@ -532,10 +532,6 @@
   }
 }
 
-.current-booking-state {
-  display: block;
-  margin-top: 6px;
-}
 .booking-review .toolbar {
   align-items: end;
 }

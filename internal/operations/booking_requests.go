@@ -80,9 +80,9 @@ func (in bookingRequestDecisionInput) adjusted() bool {
 
 // Version-one history preserves the immutable original identity. Reads and
 // commands never reinterpret a retained source as the canonical target.
-const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),coalesce(bp.booking_day,''),bp.booking_order,r.day_only,` + patientNumberFields + `
- FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
+const bookingRequestFrom = ` FROM booking_requests r JOIN booking_request_history origin ON origin.request_id=r.id AND origin.version=1 AND origin.patient_id=r.patient_id AND origin.guardian_id=r.guardian_id
  JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id`
+const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),coalesce(bp.booking_day,''),bp.booking_order,r.day_only,` + patientNumberFields + bookingRequestFrom
 
 func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, expirePending bool) (BookingRequest, error) {
 	var row BookingRequest
@@ -239,7 +239,12 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 		args = append(args, core.Time(start), core.Time(end))
 	}
 	now := s.e.Now()
-	if status := r.URL.Query().Get("status"); status != "" && status != "all" {
+	status := r.URL.Query().Get("status")
+	history := actor.Portal == "guardian" && status == "history"
+	if history {
+		where += " AND (r.status<>'pending' OR r.start_at<?)"
+		args = append(args, bookingRequestExpiryCutoff(now))
+	} else if status != "" && status != "all" {
 		switch status {
 		case "pending", "approved", "rejected", "cancelled", "expired":
 		default:
@@ -258,6 +263,14 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		core.Fail(w, r, err)
 		return
+	}
+	var total int
+	if history {
+		err = tx.QueryRowContext(r.Context(), "SELECT COUNT(*)"+bookingRequestFrom+" WHERE "+where, args...).Scan(&total)
+		if err != nil {
+			core.Fail(w, r, err)
+			return
+		}
 	}
 	args = append(args, limit+1, offset)
 	cursor, err := tx.QueryContext(r.Context(), bookingRequestSelect+" WHERE "+where+" ORDER BY r.start_at,r.id LIMIT ? OFFSET ?", args...)
@@ -292,6 +305,10 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	core.SetPageHeaders(w, limit, offset, more)
+	if history {
+		core.Handle(w, r, map[string]any{"requests": out, "total": total}, nil)
+		return
+	}
 	core.Handle(w, r, out, nil)
 }
 

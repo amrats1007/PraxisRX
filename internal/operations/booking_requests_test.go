@@ -330,6 +330,10 @@ func TestStaffMayApproveExpiredPendingBookingRequest(t *testing.T) {
 	if code != 200 || out["data"].(map[string]any)["effectiveStatus"] != "pending" {
 		t.Fatalf("exact start expired too soon: %d %v", code, out)
 	}
+	code, out = h.call("guardian", "GET", "booking-requests?status=history&limit=5", "", "")
+	if code != 200 || out["data"].(map[string]any)["total"] != float64(0) {
+		t.Fatalf("history included a pending request: %d %v", code, out)
+	}
 	h.e.Now = func() time.Time { return start.Add(time.Nanosecond) }
 	var commands, audit, events int
 	if err := h.db.QueryRow("SELECT (SELECT COUNT(*) FROM commands),(SELECT COUNT(*) FROM audit),(SELECT COUNT(*) FROM outbox)").Scan(&commands, &audit, &events); err != nil {
@@ -342,6 +346,19 @@ func TestStaffMayApproveExpiredPendingBookingRequest(t *testing.T) {
 	list := out["data"].([]any)
 	if len(list) != 1 || list[0].(map[string]any)["effectiveStatus"] != "expired" {
 		t.Fatalf("expired filter lost pending row: %v", list)
+	}
+	for _, offset := range []string{"0", "5"} {
+		code, out = h.call("guardian", "GET", "booking-requests?status=history&limit=5&offset="+offset, "", "")
+		if code != 200 {
+			t.Fatal(code, out)
+		}
+		history := out["data"].(map[string]any)
+		rows := history["requests"].([]any)
+		if history["total"] != float64(1) ||
+			(offset == "0" && (len(rows) != 1 || rows[0].(map[string]any)["effectiveStatus"] != "expired")) ||
+			(offset == "5" && len(rows) != 0) {
+			t.Fatalf("unexpected history at offset %s: %v", offset, history)
+		}
 	}
 	var c, a, e int
 	h.db.QueryRow("SELECT (SELECT COUNT(*) FROM commands),(SELECT COUNT(*) FROM audit),(SELECT COUNT(*) FROM outbox)").Scan(&c, &a, &e)

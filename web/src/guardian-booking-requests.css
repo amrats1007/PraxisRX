@@ -491,22 +491,18 @@
   gap: 8px 12px;
   min-width: 0;
 }
-.guardian-booking-request-day,
-.guardian-booking-requests .current-booking-state {
+.guardian-booking-request-day {
   display: flex;
   gap: 8px;
-}
-.guardian-booking-request-day > svg,
-.guardian-booking-requests .current-booking-state > svg {
-  flex: none;
-  color: var(--muted);
-}
-.guardian-booking-request-day {
   align-items: center;
   padding: 3px 10px;
   border: 1px solid var(--booking-hairline);
   border-radius: 999px;
   font-weight: 600;
+}
+.guardian-booking-request-day > svg {
+  flex: none;
+  color: var(--muted);
 }
 .guardian-booking-request-note {
   padding: 6px 12px;
@@ -515,18 +511,6 @@
   background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   color: var(--text);
   white-space: pre-line;
-}
-.guardian-booking-requests .current-booking-state {
-  align-items: flex-start;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--booking-tile);
-  font-size: var(--font-size-small);
-}
-.guardian-booking-requests .current-booking-state > svg {
-  margin-block-start: 3px;
-  color: var(--teal);
 }
 .guardian-booking-request-reason {
   color: var(--muted);

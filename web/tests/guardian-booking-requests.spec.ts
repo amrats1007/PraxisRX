@@ -171,7 +171,7 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
   const summary = history.locator("summary");
   await expect(history).not.toHaveAttribute("open", "");
   await expect(
-    summary.getByText("سجل طلبات حجز الزيارة", { exact: true }),
+    summary.getByText("سجل طلبات الحجز", { exact: true }),
   ).toBeVisible();
   await expect(
     history.getByText("اطّلع على حالة طلبات حجز الزيارة السابقة."),
@@ -201,15 +201,65 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
   expect(posts).toHaveLength(0);
 
   await cancelRequest.click();
-  await dialog.getByRole("textbox", { name: "السبب" }).fill("تغيّر الموعد المناسب");
+  const reason = "تغيّر الموعد المناسب";
+  await dialog.getByRole("textbox", { name: "السبب" }).fill(reason);
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(dialog).toBeHidden();
   expect(posts[0]).toMatchObject({
     path: "/guardian/booking-requests/request/cancel",
-    body: { reason: "تغيّر الموعد المناسب", version: 1 },
+    body: { reason, version: 1 },
   });
+  const cancelledRequest = history.getByRole("article");
+  const cancelledBadge = cancelledRequest.getByText("ملغي", { exact: true });
+  await expect(cancelledBadge).toBeVisible();
+  await expect(cancelledRequest.getByText(reason, { exact: true })).toHaveCount(
+    0,
+  );
+  await cancelledBadge.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(`سبب الألغاء: ${reason}`);
 });
+test("guardian booking history shows five requests per page", async ({
+  page,
+}) => {
+  await bookingRequestFixture(page, { guardian: true, arabic: true });
+  const past = Array.from({ length: 9 }, (_, index) => ({
+    id: `past-${index + 1}`,
+    patientName: `Patient ${index + 1}`,
+    startAt: "2030-01-13T09:00:00Z",
+    dayOnly: true,
+    effectiveStatus: "cancelled",
+  }));
+  await page.route("**/api/v1/guardian/booking-requests?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("status") !== "history") return route.fallback();
+    const limit = Number(query.get("limit"));
+    const offset = Number(query.get("offset") || 0);
+    return route.fulfill({
+      json: {
+        data: { requests: past.slice(offset, offset + limit), total: past.length },
+      },
+      headers: {
+        "X-Has-More": String(offset + limit < past.length),
+        "X-Page-Limit": String(limit),
+      },
+    });
+  });
+  await page.reload();
+  const history = page.locator(".guardian-booking-history");
+  await history.getByText("سجل طلبات الحجز", { exact: true }).click();
+  await expect(history.locator("summary bdi")).toHaveText("9");
+  await expect(history.getByRole("article")).toHaveCount(5);
+  await expect(history.getByText("Patient 1", { exact: true })).toBeVisible();
+  await history.locator(".pagination button").last().click();
+  await expect(history.getByRole("article")).toHaveCount(4);
+  await expect(history.getByText("Patient 6", { exact: true })).toBeVisible();
+  await expect(history.locator(".pagination button").last()).toBeDisabled();
+  await history.locator(".pagination button").first().click();
+  await expect(history.getByRole("article")).toHaveCount(5);
+  await expect(page.locator('article[data-status="pending"]')).toHaveCount(1);
+});
+
 test("approved legacy booking remains confirmed and cancellable", async ({
   page,
 }) => {

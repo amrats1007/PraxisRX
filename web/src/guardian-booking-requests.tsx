@@ -6,7 +6,6 @@ import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarCheck,
-  CalendarClock,
   CalendarDays,
   CalendarPlus,
   ChevronDown,
@@ -56,7 +55,6 @@ import {
 } from "./booking-test-results";
 import {
   AppointmentSchedule,
-  LinkedAppointmentSchedule,
   compareAppointmentSchedule,
 } from "./appointment-schedule";
 
@@ -338,7 +336,11 @@ export function GuardianBookingRequests({
   }, []);
   const linked = useResource<Row>("/guardian/children?limit=25"),
     requests = useResource<BookingRequest[]>(
-      "/guardian/booking-requests?limit=25",
+      "/guardian/booking-requests?status=pending&limit=25",
+    ),
+    history = useResource<{ requests: BookingRequest[]; total: number }>(
+      "/guardian/booking-requests?status=history&limit=5",
+      "page",
     ),
     appointments = useResource<Row[]>(
       "/guardian/appointments?day=" + confirmedDay + "&limit=25",
@@ -587,13 +589,14 @@ export function GuardianBookingRequests({
   const pending = (requests.data || []).filter(
     (row) => row.effectiveStatus === "pending",
   );
-  const past = (requests.data || []).filter(
-    (row) => row.effectiveStatus !== "pending",
-  );
+  const past = history.data?.requests ?? [];
+  const historyTotal = history.data?.total ?? 0;
   const requestRows = (rows: BookingRequest[]) => (
     <div className="guardian-booking-request-list">
       {rows.map((row) => {
         const type = visitTypeName(row.visitType);
+        const cancelled = row.effectiveStatus === "cancelled";
+        const cancellationReason = cancelled ? row.reason?.trim() : undefined;
         return (
           <article
             className="guardian-booking-request-item"
@@ -611,8 +614,21 @@ export function GuardianBookingRequests({
                   {ar ? "إلغاء طلب الحجز" : "Cancel Booking Request"}
                 </ActionButton>
               ) : (
-                <span className={`badge badge-${row.effectiveStatus}`}>
-                  {receptionLabel(row.effectiveStatus, lang)}
+                <span
+                  className={`badge badge-${row.effectiveStatus}`}
+                  data-tooltip={
+                    cancellationReason
+                      ? `${ar ? "سبب الألغاء" : "Cancellation Reason"}: ${cancellationReason}`
+                      : undefined
+                  }
+                  tabIndex={cancellationReason ? 0 : undefined}
+                >
+                  {receptionLabel(
+                    ar && row.effectiveStatus === "approved"
+                      ? "confirmed"
+                      : row.effectiveStatus,
+                    lang,
+                  )}
                 </span>
               )}
             </header>
@@ -658,17 +674,7 @@ export function GuardianBookingRequests({
               portal="guardian"
               className="guardian-booking-test-results"
             />
-            {row.appointmentId && (
-              <p className="current-booking-state">
-                <CalendarClock size={16} aria-hidden="true" />
-                <span>
-                  {ar ? "الموعد الحالي: " : "Current Appointment: "}
-                  {statusLabel(row.appointmentStatus || "")} ·{" "}
-                  <LinkedAppointmentSchedule appointment={row} lang={lang} />
-                </span>
-              </p>
-            )}
-            {row.reason && (
+            {!cancelled && row.reason && (
               <p className="guardian-booking-request-reason">{row.reason}</p>
             )}
           </article>
@@ -1092,68 +1098,66 @@ export function GuardianBookingRequests({
                 : "Track the requests you’ve sent that are still awaiting clinic review."
             }
           >
-            <State resource={requests}>
-              <details className="guardian-booking-disclosure" open>
-                <summary>
-                  <Hourglass size={16} aria-hidden="true" />
-                  <span>
-                    {ar ? "بانتظار مراجعة العيادة" : "Awaiting Clinic Review"}
+            <details className="guardian-booking-disclosure" open>
+              <summary>
+                <Hourglass size={16} aria-hidden="true" />
+                <span>
+                  {ar ? "بانتظار مراجعة العيادة" : "Awaiting Clinic Review"}
+                </span>
+                {pending.length > 0 && (
+                  <span className="guardian-booking-count" data-tone="pending">
+                    <bdi>{pending.length}</bdi>
                   </span>
-                  {pending.length > 0 && (
-                    <span className="guardian-booking-count" data-tone="pending">
-                      <bdi>{pending.length}</bdi>
-                    </span>
-                  )}
-                  <ChevronDown
-                    className="guardian-booking-disclosure-chevron"
-                    size={18}
-                    aria-hidden="true"
-                  />
-                </summary>
+                )}
+                <ChevronDown
+                  className="guardian-booking-disclosure-chevron"
+                  size={18}
+                  aria-hidden="true"
+                />
+              </summary>
+              <State resource={requests}>
                 {pending.length ? (
                   requestRows(pending)
                 ) : (
                   <p className="guardian-booking-empty">
-                    {requests.hasMore
-                      ? ar
-                        ? "لا توجد طلبات معلقة ضمن النتائج المعروضة. حمّل المزيد من الطلبات لمتابعة المراجعة."
-                        : "No pending requests in the loaded results. Load more requests to continue reviewing."
-                      : ar
-                        ? "لا توجد طلبات بانتظار المراجعة."
-                        : "No requests awaiting review."}
+                    {ar
+                      ? "لا توجد طلبات بانتظار المراجعة."
+                      : "No requests awaiting review."}
                   </p>
                 )}
-              </details>
-              <details className="guardian-booking-disclosure guardian-booking-history">
-                <summary>
-                  <History size={16} aria-hidden="true" />
-                  <span>
-                    {ar
-                      ? "سجل طلبات حجز الزيارة"
-                      : "Visit Booking Request History"}
+              </State>
+            </details>
+            <details className="guardian-booking-disclosure guardian-booking-history">
+              <summary>
+                <History size={16} aria-hidden="true" />
+                <span>{ar ? "سجل طلبات الحجز" : "Booking Request History"}</span>
+                {historyTotal > 0 && (
+                  <span className="guardian-booking-count">
+                    <bdi>{historyTotal}</bdi>
                   </span>
-                  {past.length > 0 && (
-                    <span className="guardian-booking-count">
-                      <bdi>{past.length}</bdi>
-                    </span>
-                  )}
-                  <ChevronDown
-                    className="guardian-booking-disclosure-chevron"
-                    size={18}
-                    aria-hidden="true"
-                  />
-                </summary>
+                )}
+                <ChevronDown
+                  className="guardian-booking-disclosure-chevron"
+                  size={18}
+                  aria-hidden="true"
+                />
+              </summary>
+              <State
+                resource={
+                  history.hasPrevious || history.hasMore
+                    ? history
+                    : { ...history, loadMore: undefined }
+                }
+              >
                 {past.length ? (
                   requestRows(past)
                 ) : (
                   <p className="guardian-booking-empty">
-                    {ar
-                      ? "لا توجد طلبات سابقة ضمن النتائج المحملة."
-                      : "No past requests in the loaded results."}
+                    {ar ? "لا توجد طلبات سابقة." : "No past requests."}
                   </p>
                 )}
-              </details>
-            </State>
+              </State>
+            </details>
           </Card>
         </div>
       </div>
@@ -1166,6 +1170,7 @@ export function GuardianBookingRequests({
             setCancel(null);
             appointments.reload();
             requests.reload();
+            history.reload();
           }}
         />
       )}

@@ -279,7 +279,15 @@ export async function bookingRequestFixture(
     else if (path === "/guardian/children")
       data = { patients: [child], requests: [], patientsHasMore: false };
     else if (path.endsWith("/booking-requests/request")) data = booking;
-    else if (path.endsWith("/booking-requests"))
+    else if (
+      path === "/guardian/booking-requests" &&
+      url.searchParams.get("status") === "history"
+    ) {
+      const requests = [booking].filter(
+        (row) => row.effectiveStatus !== "pending",
+      );
+      data = { requests, total: requests.length };
+    } else if (path.endsWith("/booking-requests"))
       data = [booking].filter(
         (r) =>
           !url.searchParams.get("status") ||
