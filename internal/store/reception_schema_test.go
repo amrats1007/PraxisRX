@@ -7,6 +7,41 @@ import (
 	"testing"
 )
 
+func TestBookingReportCategoryMigrationPreservesAttachments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.Replace(receptionSchema, "category TEXT NOT NULL CHECK(length(trim(category)) BETWEEN 1 AND 200)", "category TEXT NOT NULL CHECK(category IN ('laboratory','imaging','other'))", 1)
+	if _, err = old.Exec(Schema + legacy + `
+INSERT INTO schema_version VALUES(1,'old');
+INSERT INTO users(id,portal,username,name,password_hash,created_at) VALUES('g','guardian','g','Guardian','hash','old');
+INSERT INTO patients(id,name,created_at) VALUES('p','Patient','old');
+INSERT INTO booking_requests(id,patient_id,guardian_id,start_at,visit_type,priority,created_at,updated_at) VALUES('request','p','g','2026-12-01T10:00:00Z','consult','normal','old','old');
+INSERT INTO booking_request_external_results(id,request_id,position,name,category,created_at) VALUES('result','request',1,'Test','laboratory','old');
+INSERT INTO booking_request_files(id,patient_id,guardian_id,request_id,result_id,name,media_type,size,blob_key,created_at) VALUES('file','p','g','request','result','report.pdf','application/pdf',1,'blob','old');`); err != nil {
+		old.Close()
+		t.Fatal(err)
+	}
+	old.Close()
+	db, err := Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`UPDATE booking_request_external_results SET category='اختبارات الحساسية' WHERE id='result'`); err != nil {
+		t.Fatal(err)
+	}
+	var linked int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM booking_request_files f JOIN booking_request_external_results r ON r.id=f.result_id AND r.request_id=f.request_id WHERE f.id='file'`).Scan(&linked); err != nil || linked != 1 {
+		t.Fatalf("report attachment link: %d %v", linked, err)
+	}
+	if _, err := db.Exec(`UPDATE booking_request_files SET result_id='missing' WHERE id='file'`); err == nil {
+		t.Fatal("missing report accepted by the migrated attachment table")
+	}
+}
+
 func TestReceptionSchemaPreservesExistingSchemaOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.db")
 	old, err := sql.Open("sqlite", path)

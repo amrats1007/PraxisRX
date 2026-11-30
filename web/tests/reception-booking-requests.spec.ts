@@ -1392,83 +1392,183 @@ test("follow-up edit and cancel explain when the clinic switched them off", asyn
   expect(f.writes).toHaveLength(0);
 });
 
-test("reception reads the external test results a guardian reported", async ({
-  page,
-}) => {
-  const f = await requestsFixture(page, "en", true, true);
-  const guardianRequest = {
-    id: "guardian-results-request",
-    patientId: "p1",
-    patientName: f.patient.name,
-    guardianId: "g1",
-    guardianName: "Synthetic Guardian",
-    startAt: "2026-10-26T17:00:00Z",
-    dayOnly: true,
-    visitType: "exam",
-    priority: "normal",
-    chiefComplaint: "Portal request",
-    notes: "",
-    status: "pending",
-    effectiveStatus: "pending",
-    version: 1,
-    testResults: [
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} reception reads the external test results a guardian reported`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: ar ? 1440 : 390, height: 900 });
+    const f = await requestsFixture(page, lang, true, true);
+    const guardianRequest = {
+      id: "guardian-results-request",
+      patientId: "p1",
+      patientName: f.patient.name,
+      guardianId: "g1",
+      guardianName: "Synthetic Guardian",
+      startAt: "2026-10-26T17:00:00Z",
+      dayOnly: true,
+      visitType: "exam",
+      priority: "normal",
+      chiefComplaint: "Portal request",
+      notes: "Guardian booking note",
+      status: "pending",
+      effectiveStatus: "pending",
+      version: 1,
+      testResults: [
+        {
+          name: "Chest X-ray",
+          category: "imaging",
+          testDate: "2026-10-18",
+          source: "",
+          provider: "Scan Center",
+          result: "No consolidation",
+          attachments: [
+            {
+              id: "report",
+            name: "xray.png",
+            mediaType: "image/png",
+              size: 9,
+            },
+          ],
+        },
+        {
+          name: "Blood count",
+          result: "Report reviewed",
+        },
+      ],
+    };
+    f.setRows([
       {
-        name: "Chest X-ray",
-        category: "imaging",
-        testDate: "2026-10-18",
-        source: "",
-        provider: "Scan Center",
-        result: "No consolidation",
-        attachments: [
-          {
-            id: "report",
-            name: "xray.pdf",
-            mediaType: "application/pdf",
-            size: 9,
-          },
-        ],
+        ...f.followup,
+        id: guardianRequest.id,
+        source: "guardian_portal",
+        requestedDate: guardianRequest.startAt,
+        guardianRequest,
       },
-    ],
-  };
-  f.setRows([
-    {
-      ...f.followup,
-      id: guardianRequest.id,
-      source: "guardian_portal",
-      requestedDate: guardianRequest.startAt,
-      guardianRequest,
-    },
-  ]);
-  await page.goto("/staff/guardian-portal");
-  await page
-    .getByRole("tab", { name: "Booking Requests", exact: true })
-    .click();
-  const row = page.locator(".reception-followup-request");
-  await expect(row.getByText("External test results: 1")).toBeVisible();
-  await row
-    .getByRole("button", { name: "Complete Booking", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Register / Book Visit" });
-  const reported = dialog.getByRole("region", {
-    name: "External Test Results",
-  });
-  await expect(reported.getByText("Chest X-ray", { exact: true })).toBeVisible();
-  await expect(reported.getByText("No consolidation")).toBeVisible();
-  await expect(reported.getByText("Scan Center")).toBeVisible();
-  await expect(reported.getByText("As reported by the guardian")).toBeVisible();
-  await expect(reported.getByText("Imaging")).toBeVisible();
-  // Staff open the guardian's report through the staff file route.
-  await page.route(
-    "**/api/v1/staff/booking-requests/files/report",
-    (route) =>
+      {
+        ...f.followup,
+        id: "guardian-request-without-results",
+        source: "guardian_portal",
+        requestedDate: guardianRequest.startAt,
+        guardianRequest: {
+          ...guardianRequest,
+          id: "guardian-request-without-results",
+          notes: "No tests submitted",
+          testResults: [],
+        },
+      },
+    ]);
+    await page.goto("/staff/guardian-portal");
+    await page
+      .getByRole("tab", {
+        name: ar ? "طلبات الحجز" : "Booking Requests",
+        exact: true,
+      })
+      .click();
+    const rows = page.locator(".reception-followup-request");
+    const row = rows.filter({ hasText: "Guardian booking note" });
+    const noTests = rows.filter({ hasText: "No tests submitted" });
+    await expect(noTests).toBeVisible();
+    const resultLabel = ar ? "النتيجة" : "Result";
+    await expect(
+      noTests.getByRole("button", { name: resultLabel, exact: true }),
+    ).toHaveCount(0);
+    await expect(row.locator(".reception-request-notes dd")).toHaveText(
+      "Guardian booking note",
+    );
+    const resultButton = row.getByRole("button", {
+      name: resultLabel,
+      exact: true,
+    });
+    const testsLabel = ar ? "الفحوصات" : "Tests";
+    await expect(row.getByText(testsLabel, { exact: true })).toHaveCount(1);
+    if (ar) {
+      await expect(
+        page
+          .locator(".reception-request-list-header")
+          .getByText(testsLabel, { exact: true }),
+      ).toBeVisible();
+    }
+    await resultButton.press("Enter");
+    const reported = page.getByRole("dialog", {
+      name: ar ? "نتيجة الفحوصات" : "Test Results",
+      exact: true,
+    });
+    await expect(reported).toBeVisible();
+    await expect(
+      reported.getByText(f.patient.name, { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      reported.getByText("Chest X-ray", { exact: true }),
+    ).toBeVisible();
+    const result = reported.locator("li").filter({
+      has: page.getByText("Chest X-ray", { exact: true }),
+    });
+    await expect(
+      result.getByRole("heading", { name: resultLabel, exact: true }),
+    ).toBeVisible();
+    await expect(result.getByText("No consolidation")).toBeVisible();
+    await expect(reported.getByText("Scan Center")).toBeVisible();
+    await expect(
+      reported.getByText(
+        ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian",
+      ),
+    ).toBeVisible();
+    await expect(
+      reported.getByText(ar ? "أشعة" : "Imaging", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      reported.getByText("Blood count", { exact: true }),
+    ).toBeVisible();
+    await expect(reported.getByText("Report reviewed")).toBeVisible();
+    // Staff open the guardian's report through the staff file route.
+    await page.route("**/api/v1/staff/booking-requests/files/report", (route) =>
       route.fulfill({
-        body: "%PDF-1.4",
-        headers: { "Content-Type": "application/pdf" },
+        body: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/C6UAAAAASUVORK5CYII=",
+          "base64",
+        ),
+        contentType: "image/png",
       }),
-  );
-  const fileRead = page.waitForRequest(
-    "**/api/v1/staff/booking-requests/files/report",
-  );
-  await reported.getByRole("button", { name: /xray\.pdf/ }).click();
-  await fileRead;
-});
+    );
+    await expect(
+      result.getByRole("heading", {
+        name: ar ? "المرفقات" : "Attachments",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const attachment = result.locator("li").filter({ hasText: "xray.png" });
+    await expect(
+      attachment.getByRole("button", {
+        name: ar ? "تنزيل" : "Download",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const view = attachment.getByRole("button", {
+      name: ar ? "عرض" : "View",
+      exact: true,
+    });
+    await view.click();
+    const preview = page.getByRole("dialog", { name: "xray.png", exact: true });
+    await expect(preview.getByRole("img", { name: "xray.png" })).toBeVisible();
+    const close = ar ? "إغلاق" : "Close";
+    await preview.getByRole("button", { name: close, exact: true }).click();
+    await expect(view).toBeFocused();
+    await reported.getByRole("button", { name: close, exact: true }).click();
+    await expect(resultButton).toBeFocused();
+
+    await row
+      .getByRole("button", {
+        name: ar ? "استكمال الحجز" : "Complete Booking",
+        exact: true,
+      })
+      .click();
+    const booking = page.getByRole("dialog", {
+      name: ar ? "تسجيل/حجز زيارة" : "Register / Book Visit",
+    });
+    await expect(booking).toBeVisible();
+    await expect(booking.getByText("Chest X-ray", { exact: true })).toHaveCount(
+      0,
+    );
+  });
+}

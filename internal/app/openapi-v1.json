@@ -73,6 +73,16 @@
               "maximum": 10000000,
               "default": 0
             }
+          },
+          {
+            "name": "includeTestResults",
+            "in": "query",
+            "required": false,
+            "description": "Include the chief complaint, guardian request notes, and external test results from the signed-in guardian’s own approved booking request.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -17970,7 +17980,7 @@
           "guardian"
         ],
         "summary": "Clinic booking rules for the guardian request form",
-        "description": "Read-only subset of the clinic's registration and booking policy that applies to a new guardian booking request (requests turned off, same-day and urgent requests, chief complaint, advance-day window), so the form can explain them before sending. Creating a request still enforces every rule.",
+        "description": "Read-only subset of the clinic's registration and booking policy that applies to a new guardian booking request (requests turned off, same-day and urgent requests, chief complaint, advance-day window), so the form can explain them before sending. Creating a request still enforces every rule. The response includes investigationCategories, the clinic’s configured result categories and standard options.",
         "security": [
           {
             "GuardianSession": []
@@ -18401,6 +18411,219 @@
         },
         "x-permission": "",
         "description": "Read original booking requests without reserving time or quota. Staff use current review authority; guardians require their original verified binding."
+      },
+      "patch": {
+        "operationId": "PATCH_guardian_booking-requests_id",
+        "tags": [
+          "guardian"
+        ],
+        "summary": "Update your pending booking request",
+        "security": [
+          {
+            "GuardianSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BookingRequest"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Original resource or authorized projection unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version, idempotency or domain conflict clinic_holiday identifies the denied action and Cairo/operating day; staff may receive matching holiday names. No partial booking, attendance, request decision or financial change is committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "",
+        "description": "Updates a pending request in place with the current version and the original verified guardian binding. Omitted test results retain the existing reports. An empty list removes them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "visitType": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "urgent"
+                    ]
+                  },
+                  "chiefComplaint": {
+                    "type": "string"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "testResults": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "description": "Omit to keep submitted results. Attachment IDs may refer to reports already on this request or files staged for its patient by its guardian.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "category"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "A category from the guardian booking rules or an existing category on this request."
+                        },
+                        "testDate": {
+                          "type": "string",
+                          "description": "Clinic-local date in YYYY-MM-DD format or an empty string."
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "type": "string"
+                        },
+                        "attachmentIds": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "version",
+                  "day",
+                  "visitType",
+                  "priority"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/guardian/booking-requests/{id}/cancel": {

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { BookingTestResult } from "../src/reception-model";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 export async function bookingRequestFixture(
   page: Page,
@@ -15,6 +16,7 @@ export async function bookingRequestFixture(
     cancelAfterUncertain?: boolean;
     expireDuringApproval?: boolean;
     now?: string;
+    testResults?: BookingTestResult[];
     /** Guardian booking rules; unset keeps the form's pre-rules behavior. */
     rules?: Record<string, unknown>;
     schedule?: {
@@ -54,6 +56,7 @@ export async function bookingRequestFixture(
       options.expired && options.guardian ? "expired" : "pending",
     version: 1,
     createdAt: "2030-01-13T07:00:00Z",
+    testResults: options.testResults,
   };
   const appointment = {
     id: "legacy",
@@ -67,6 +70,10 @@ export async function bookingRequestFixture(
     source: "guardian",
     priceMinor: 15000,
     version: 1,
+    chiefComplaint: options.testResults ? booking.chiefComplaint : undefined,
+    guardianRequestNotes: options.testResults ? booking.notes : undefined,
+    notes: options.testResults ? "Reception notes" : undefined,
+    testResults: options.testResults,
   };
   const posts: { path: string; body: any; key: string }[] = [];
   const reads: string[] = [];
@@ -164,6 +171,31 @@ export async function bookingRequestFixture(
           ...body,
           status: "pending",
           effectiveStatus: "pending",
+        };
+        data = booking;
+      } else if (
+        path === "/guardian/booking-requests/request" &&
+        req.method() === "PATCH"
+      ) {
+        const files = new Map<
+          string,
+          NonNullable<BookingTestResult["attachments"]>[number]
+        >(
+          (booking.testResults as BookingTestResult[] | undefined)
+            ?.flatMap((entry) => entry.attachments ?? [])
+            .map((file) => [file.id, file]),
+        );
+        booking = {
+          ...booking,
+          ...body,
+          startAt: `${body.day}T09:00:00Z`,
+          version: booking.version + 1,
+          testResults: body.testResults.map(
+            (entry: BookingTestResult & { attachmentIds: string[] }) => ({
+              ...entry,
+              attachments: entry.attachmentIds.map((id) => files.get(id)),
+            }),
+          ),
         };
         data = booking;
       } else if (path.endsWith("/approve")) {

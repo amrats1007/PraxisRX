@@ -483,6 +483,34 @@ func TestGuardianSourceComplaintSurvivesIntakeEdit(t *testing.T) {
 	}
 }
 
+func TestGuardianUpdatesOwnPendingBookingRequest(t *testing.T) {
+	h := bookingRequestHarness(t)
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "original")
+	id := request["id"].(string)
+	path := "booking-requests/" + id
+	body := `{"version":1,"day":"2026-10-06","visitType":"consult","priority":"normal","chiefComplaint":"Updated complaint","notes":"Updated note"}`
+	code, out := h.call("guardian", "PATCH", path, body, "edit")
+	if code != 200 {
+		t.Fatalf("edit: %d %v", code, out)
+	}
+	edited := out["data"].(map[string]any)
+	if edited["id"] != id || edited["version"] != float64(2) || edited["status"] != "pending" || edited["notes"] != "Updated note" || edited["chiefComplaint"] != "Updated complaint" {
+		t.Fatalf("updated request: %v", edited)
+	}
+	if code, _ := h.call("guardian", "PATCH", path, body, "edit"); code != 200 {
+		t.Fatalf("retry: %d", code)
+	}
+	if code, _ := h.call("guardian", "PATCH", path, body, "stale-edit"); code != 409 {
+		t.Fatalf("stale edit: %d", code)
+	}
+	if code, out := h.call("guardian", "POST", path+"/cancel", `{"version":2,"reason":"Changed plans"}`, "cancel-edited"); code != 200 {
+		t.Fatalf("cancel: %d %v", code, out)
+	}
+	if code, _ := h.call("guardian", "PATCH", path, `{"version":3,"day":"2026-10-06","visitType":"consult","priority":"normal"}`, "edit-cancelled"); code != 409 {
+		t.Fatalf("edit cancelled: %d", code)
+	}
+}
+
 func TestBookingRequestRejectsSecondPendingRequestSameDay(t *testing.T) {
 	h := bookingRequestHarness(t)
 	body := func(patient, day string) string {

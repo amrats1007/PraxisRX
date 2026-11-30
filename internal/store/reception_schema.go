@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 	"github.com/misktech/praxisrx/internal/identity"
+	"strings"
 	"time"
 	_ "time/tzdata"
 )
@@ -15,6 +16,9 @@ var receptionSchema string
 
 func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []string) error {
 	if _, err := tx.ExecContext(ctx, receptionSchema); err != nil {
+		return err
+	}
+	if err := widenBookingReportCategories(ctx, tx); err != nil {
 		return err
 	}
 	if err := applyBookingRequestDayOnly(ctx, tx); err != nil {
@@ -98,4 +102,28 @@ func applyReceptionSchema(ctx context.Context, tx *sql.Tx, newlyNumbered []strin
 		}
 	}
 	return nil
+}
+
+func widenBookingReportCategories(ctx context.Context, tx *sql.Tx) error {
+	var definition string
+	if err := tx.QueryRowContext(ctx, `SELECT sql FROM sqlite_schema WHERE name='booking_request_external_results'`).Scan(&definition); err != nil {
+		return err
+	}
+	if !strings.Contains(definition, "category IN ('laboratory','imaging','other')") {
+		return nil
+	}
+	// Rebuild both tables together so SQLite keeps foreign keys enabled.
+	if _, err := tx.ExecContext(ctx, `ALTER TABLE booking_request_files RENAME TO old_booking_request_files;
+ALTER TABLE booking_request_external_results RENAME TO old_booking_request_external_results;
+DROP INDEX booking_request_files_result;`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, receptionSchema); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO booking_request_external_results SELECT * FROM old_booking_request_external_results;
+INSERT INTO booking_request_files SELECT * FROM old_booking_request_files;
+DROP TABLE old_booking_request_files;
+DROP TABLE old_booking_request_external_results;`)
+	return err
 }

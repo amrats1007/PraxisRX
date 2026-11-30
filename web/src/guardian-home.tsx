@@ -355,7 +355,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
               {canManageChildren && (
                 <button onClick={() => go("children")}>
                   <Users size={18} aria-hidden="true" />
-                  {arabic ? "المرضى وطلبات الإضافة" : "Patients and Requests"}
+                  {arabic ? "المرضى" : "Patients and Requests"}
                 </button>
               )}
             </div>
@@ -412,7 +412,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
               {canManageChildren && (
                 <Card
                   className="guardian-children-panel"
-                  title={arabic ? "المرضى المرتبطون بحسابك" : "Linked Patients"}
+                  title={arabic ? "المرضى المرتبطون" : "Linked Patients"}
                   aside={
                     <button
                       className="guardian-text-action"
@@ -501,7 +501,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                       onClick={() => go("appointments")}
                     >
                       {arabic
-                        ? "كل المواعيد والحجوزات"
+                        ? "كل المواعيد وطلبات الحجز"
                         : "All Appointments and Bookings"}
                       <Arrow size={15} aria-hidden="true" />
                     </button>

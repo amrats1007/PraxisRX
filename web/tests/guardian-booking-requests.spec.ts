@@ -36,7 +36,9 @@ test("guardian booking headers align both lines beside the section icon in Arabi
         .toBeCloseTo((title.y + subtitle.y + subtitle.height) / 2, 0);
       if (name !== "طلبات حجز الزيارة") {
         await expect.soft(header).toHaveCSS("border-bottom-width", "1px");
-        await expect.soft(header).toHaveCSS("border-bottom-color", dividerColor);
+        await expect
+          .soft(header)
+          .toHaveCSS("border-bottom-color", dividerColor);
       }
     }
   }
@@ -150,7 +152,7 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
     .getByRole("article");
   const cancelRequest = pendingRequest
     .locator("header")
-    .getByRole("button", { name: "إلغاء طلب الحجز", exact: true });
+    .getByRole("button", { name: "إلغاء الطلب", exact: true });
   await expect(pendingSummary).toBeVisible();
   await expect(pendingRequest).toBeVisible();
   await expect(
@@ -213,6 +215,9 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
   const cancelledRequest = history.getByRole("article");
   const cancelledBadge = cancelledRequest.getByText("ملغي", { exact: true });
   await expect(cancelledBadge).toBeVisible();
+  await expect(
+    cancelledRequest.getByRole("button", { name: "تعديل الطلب" }),
+  ).toHaveCount(0);
   await expect(cancelledRequest.getByText(reason, { exact: true })).toHaveCount(
     0,
   );
@@ -237,7 +242,10 @@ test("guardian booking history shows five requests per page", async ({
     const offset = Number(query.get("offset") || 0);
     return route.fulfill({
       json: {
-        data: { requests: past.slice(offset, offset + limit), total: past.length },
+        data: {
+          requests: past.slice(offset, offset + limit),
+          total: past.length,
+        },
       },
       headers: {
         "X-Has-More": String(offset + limit < past.length),
@@ -251,11 +259,13 @@ test("guardian booking history shows five requests per page", async ({
   await expect(history.locator("summary bdi")).toHaveText("9");
   await expect(history.getByRole("article")).toHaveCount(5);
   await expect(history.getByText("Patient 1", { exact: true })).toBeVisible();
-  await history.locator(".pagination button").last().click();
+  const pager = history.locator(".reception-pagination");
+  await expect(pager.locator("button svg")).toHaveCount(2);
+  await pager.locator("button").last().click();
   await expect(history.getByRole("article")).toHaveCount(4);
   await expect(history.getByText("Patient 6", { exact: true })).toBeVisible();
-  await expect(history.locator(".pagination button").last()).toBeDisabled();
-  await history.locator(".pagination button").first().click();
+  await expect(pager.locator("button").last()).toBeDisabled();
+  await pager.locator("button").first().click();
   await expect(history.getByRole("article")).toHaveCount(5);
   await expect(page.locator('article[data-status="pending"]')).toHaveCount(1);
 });
@@ -283,7 +293,9 @@ test("approved legacy booking remains confirmed and cancellable", async ({
 test("confirmed bookings use a date independent of the booking request", async ({
   page,
 }) => {
-  const { reads, posts } = await bookingRequestFixture(page, { guardian: true });
+  const { reads, posts } = await bookingRequestFixture(page, {
+    guardian: true,
+  });
   const requestDate = page.getByRole("textbox", { name: "Date", exact: true });
   const confirmedDate = page.getByRole("textbox", {
     name: "Confirmed Bookings Date",
@@ -302,8 +314,8 @@ test("confirmed bookings use a date independent of the booking request", async (
       reads.filter((path) => path.startsWith("/guardian/appointments?day=")),
     )
     .toEqual([
-      "/guardian/appointments?day=2030-01-14&limit=25",
-      "/guardian/appointments?day=2030-01-13&limit=25",
+      "/guardian/appointments?day=2030-01-14&bookingsOnly=true&limit=25&includeTestResults=true",
+      "/guardian/appointments?day=2030-01-13&bookingsOnly=true&limit=25&includeTestResults=true",
     ]);
   await expect(requestDate).toHaveValue("16/01/2030");
 
@@ -405,6 +417,9 @@ test("guardian can request today only until the clinic opens in Cairo", async ({
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].body.day).toBe("2030-01-16");
 
+  await expect(date).toHaveValue("");
+  await page.locator(".patient-picker select").selectOption("child");
+  await page.getByLabel("Visit Type", { exact: true }).selectOption("consult");
   await date.fill("14/01/2030");
   await date.press("Tab");
   await page.clock.fastForward(23 * 60 * 60 * 1_000);
@@ -461,12 +476,16 @@ test("guardian form applies same-day, urgent and complaint rules before sending"
     exact: true,
   });
   await expect(
-    page.getByText("The clinic does not take booking requests for the same day."),
+    page.getByText(
+      "The clinic does not take booking requests for the same day.",
+    ),
   ).toBeVisible();
   await expect(send).toBeDisabled();
   await page.getByRole("button", { name: /Earliest Allowed Day/ }).click();
   await expect(
-    page.getByText("The clinic does not take booking requests for the same day."),
+    page.getByText(
+      "The clinic does not take booking requests for the same day.",
+    ),
   ).toHaveCount(0);
   await expect(page.locator('input[value="urgent"]')).toBeDisabled();
   await expect(
@@ -500,4 +519,225 @@ test("guardian form flags a second pending request for the same patient and day"
   await expect(
     page.getByRole("button", { name: "Send Booking Request", exact: true }),
   ).toBeDisabled();
+});
+
+for (const kind of ["result", "attachments"] as const) {
+  test(`guardian booking result dialog fills its width with only ${kind}`, async ({ page }) => {
+    await bookingRequestFixture(page, {
+      guardian: true,
+      testResults: [{
+        name: "CBC",
+        category: "laboratory",
+        testDate: "",
+        source: "",
+        provider: "",
+        result: kind === "result" ? "Normal" : "",
+        attachments: kind === "attachments"
+          ? [{ id: "report", name: "a.pdf", mediaType: "application/pdf", size: 10 }]
+          : [],
+      }],
+    });
+    const request = page.locator('.guardian-booking-request-item[data-status="pending"]');
+    await request.getByRole("button", { name: "Result", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Test Result" });
+    const layout = dialog.locator(".booking-test-result-dialog-layout");
+    const content = layout.locator(kind === "result" ? "section > p" : "section > ul > li");
+    await expect(content).toBeVisible();
+    expect((await dialog.boundingBox())!.width).toBeCloseTo(640, 0);
+    const available = await layout.boundingBox();
+    const actual = await content.boundingBox();
+    expect(actual!.width).toBeCloseTo(available!.width, 0);
+  });
+}
+
+test("guardian edits a pending request and opens its test report on demand", async ({
+  page,
+}) => {
+  const { posts } = await bookingRequestFixture(page, {
+    guardian: true,
+    arabic: true,
+    legacy: true,
+    rules: { ...openRules, multipleSameDayAllowed: false, investigationCategories: ["اختبارات الحساسية"] },
+    testResults: [
+      {
+        name: "CBC",
+        category: "laboratory",
+        testDate: "2030-01-12",
+        source: "تقرير المعمل",
+        provider: "مختبر الاختبار",
+        result: "نتيجة الفحص للاختبار",
+        attachments: [
+          {
+            id: "report",
+            name: "cbc.png",
+            mediaType: "image/png",
+            size: 10,
+          },
+        ],
+      },
+    ],
+  });
+  const request = page.locator(
+    '.guardian-booking-request-item[data-status="pending"]',
+  );
+  await expect(
+    request.getByRole("button", { name: "إلغاء الطلب", exact: true }),
+  ).toBeVisible();
+  await expect(request.getByText("كما أبلغ بها ولي الأمر")).toHaveCount(0);
+  await expect(request.getByText("نتيجة الفحص للاختبار")).toHaveCount(0);
+  await expect(request.getByText("cbc.png")).toHaveCount(0);
+  const confirmed = page.locator(".guardian-confirmed-bookings");
+  await expect(confirmed.getByText("Cough for two days")).toBeVisible();
+  await expect(confirmed.getByText("Parent's original note")).toBeVisible();
+  await expect(confirmed.getByText("Reception notes")).toHaveCount(0);
+  for (const group of [request, confirmed]) {
+    await expect(group.locator(".booking-test-result-summary-text")).toContainText("تقرير المعمل · مختبر الاختبار");
+  }
+  await page.route("**/api/v1/guardian/booking-requests/files/report", (route) => route.fulfill({
+    contentType: "image/png",
+    body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/C6UAAAAASUVORK5CYII=", "base64"),
+  }));
+  await expect(request.locator(".booking-test-result-summary-text")).toHaveCSS(
+    "white-space",
+    "nowrap",
+  );
+  await request.getByRole("button", { name: "النتيجة", exact: true }).click();
+  const result = page.getByRole("dialog", { name: "نتيجة الفحص" });
+  await expect(result.getByText("نتيجة الفحص للاختبار")).toBeVisible();
+  expect((await result.boundingBox())!.width).toBeCloseTo(640, 0);
+  const reportLayout = result.locator(".booking-test-result-dialog-layout");
+  const [textPanel, attachmentsPanel] = await Promise.all(
+    (await reportLayout.locator(":scope > section").all()).map((section) =>
+      section.boundingBox(),
+    ),
+  );
+  expect(textPanel!.y).toBeCloseTo(attachmentsPanel!.y, 0);
+  expect(attachmentsPanel!.width / textPanel!.width).toBeCloseTo(2, 1);
+  expect(textPanel!.width + attachmentsPanel!.width + 16).toBeCloseTo(
+    (await reportLayout.boundingBox())!.width,
+    0,
+  );
+  await expect(result.getByText("CBC", { exact: true })).toHaveCount(0);
+  await expect(result.getByText("cbc.png")).toBeVisible();
+  await expect(result.getByRole("button", { name: "تنزيل" })).toBeVisible();
+  await result.getByRole("button", { name: "عرض" }).click();
+  const preview = page.getByRole("dialog", { name: "cbc.png" });
+  await expect(preview.getByRole("img", { name: "cbc.png" })).toBeVisible();
+  await preview.getByRole("button", { name: "إغلاق" }).click();
+  await expect(preview).toBeHidden();
+  await expect(result).toBeVisible();
+  await expect(result.getByRole("button", { name: "عرض" })).toBeFocused();
+  await result.getByRole("button", { name: "إغلاق" }).click();
+  await expect(result).toBeHidden();
+
+  const edit = page.locator(".guardian-booking-form-card");
+  const notes = edit.getByRole("textbox", { name: "ملاحظات", exact: true });
+  await notes.fill("مسودة طلب جديد");
+  await request
+    .getByRole("button", { name: "تعديل الطلب", exact: true })
+    .click();
+  await expect(
+    edit.getByRole("heading", { name: "تعديل الطلب", exact: true }),
+  ).toBeVisible();
+  await expect(edit.getByText("الفحص 1", { exact: true })).toHaveCount(0);
+  await expect(
+    edit.locator(".booking-test-result-attachment > small + ul").getByRole("button", {
+      name: "حذف المرفق cbc.png",
+    }),
+  ).toBeVisible();
+  await expect(
+    edit.getByRole("button", { name: "حذف الفحص", exact: true }),
+  ).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(
+    edit.getByRole("textbox", { name: "النتيجة", exact: true }),
+  ).toHaveValue("نتيجة الفحص للاختبار");
+  const editDate = edit.getByRole("textbox", { name: "التاريخ", exact: true });
+  await edit.getByRole("combobox", { name: "الفئة" }).selectOption("اختبارات الحساسية");
+  await expect(editDate).toHaveValue("2030/01/14");
+  await editDate.fill("2030/01/15");
+  await editDate.press("Tab");
+  await notes.fill("ملاحظة معدّلة");
+  await edit
+    .getByRole("button", { name: "حفظ التعديلات", exact: true })
+    .click();
+  await expect(request.getByText("ملاحظة معدّلة")).toBeVisible();
+  await expect(notes).toHaveValue("مسودة طلب جديد");
+  expect(posts[0]).toMatchObject({
+    path: "/guardian/booking-requests/request",
+    body: {
+      version: 1,
+      day: "2030-01-15",
+      notes: "ملاحظة معدّلة",
+      testResults: [{ name: "CBC", category: "اختبارات الحساسية", attachmentIds: ["report"] }],
+    },
+  });
+  await request.getByRole("button", { name: "النتيجة", exact: true }).click();
+  await expect(result.getByText("cbc.png")).toBeVisible();
+});
+
+test("guardian can rebook a cancelled request day and the form clears after sending", async ({
+  page,
+}) => {
+  const { posts } = await bookingRequestFixture(page, {
+    guardian: true,
+    arabic: true,
+    rules: { ...openRules, multipleSameDayAllowed: false },
+  });
+  const patient = page.locator(".patient-picker select");
+  const date = page.getByRole("textbox", { name: "التاريخ", exact: true });
+  const type = page.getByRole("combobox", { name: "نوع الزيارة", exact: true });
+  const send = page.getByRole("button", {
+    name: "إرسال طلب الحجز",
+    exact: true,
+  });
+  const duplicate = page.getByText(
+    "لديك طلب حجز لهذا المريض في اليوم نفسه بانتظار مراجعة العيادة.",
+    { exact: true },
+  );
+  const pending = page.locator(".guardian-booking-disclosure").first();
+
+  await patient.selectOption("child");
+  await type.selectOption("consult");
+  await expect(duplicate).toBeVisible();
+  await pending
+    .getByRole("button", { name: "إلغاء الطلب", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "إلغاء طلب الحجز" });
+  await dialog
+    .getByRole("textbox", { name: "السبب" })
+    .fill("تغيّر الموعد المناسب");
+  await dialog.getByRole("button", { name: "تأكيد الإلغاء" }).click();
+  await expect(duplicate).toHaveCount(0);
+  await expect(send).toBeEnabled();
+
+  await page.locator('input[value="urgent"]').check();
+  await send.click();
+  await expect(pending.getByRole("article")).toBeVisible();
+  expect(posts[1]).toMatchObject({
+    path: "/guardian/booking-requests",
+    body: {
+      patientId: "child",
+      day: "2030-01-14",
+      visitType: "consult",
+      priority: "urgent",
+    },
+  });
+  await expect(patient).toHaveValue("");
+  await expect(date).toHaveValue("");
+  await expect(type).toHaveValue("");
+  await expect(page.locator('input[value="normal"]')).toBeChecked();
+  await expect(duplicate).toHaveCount(0);
+  await expect(send).toBeDisabled();
+  await expect(
+    page.getByRole("textbox", { name: "تاريخ الحجوزات المؤكدة" }),
+  ).toHaveValue("2030/01/14");
+
+  await patient.selectOption("child");
+  await type.selectOption("consult");
+  await expect(duplicate).toHaveCount(0);
+  await expect(send).toBeDisabled();
+  await date.fill("2030/01/14");
+  await date.press("Tab");
+  await expect(duplicate).toBeVisible();
+  await expect(send).toBeDisabled();
 });

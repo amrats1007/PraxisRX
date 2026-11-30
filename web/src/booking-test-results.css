@@ -41,7 +41,7 @@
 .booking-test-result-entry-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
 .booking-test-result-fields {
@@ -64,7 +64,7 @@
 .booking-test-result-remove {
   min-height: 32px;
   padding: 4px 10px;
-  border-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--border));
   background: transparent;
   color: var(--danger);
 }
@@ -125,12 +125,91 @@
 .booking-test-result-title > small {
   color: var(--muted);
 }
-.booking-test-results li > p {
-  margin: 0;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+.booking-test-results .booking-test-result-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
-
+.booking-test-result-summary-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.booking-test-result-summary-text > small {
+  color: var(--muted);
+}
+.booking-test-result-summary > button {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: var(--text-sm, 0.875rem);
+}
+.booking-test-result-dialog-layout {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  gap: 16px;
+  align-items: start;
+}
+.booking-test-result-dialog-layout > section {
+  min-inline-size: 0;
+  max-inline-size: 32rem;
+}
+.booking-test-result-dialog .booking-test-result-dialog-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.booking-test-result-dialog .booking-test-result-dialog-layout > section {
+  max-inline-size: none;
+}
+@media (min-width: 700px) {
+  .booking-test-result-dialog-layout:has(> section + section) {
+    grid-template-columns: repeat(2, minmax(0, max-content));
+  }
+  .booking-test-result-dialog .booking-test-result-dialog-layout:has(> section + section) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+.booking-test-result-dialog-layout h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+.booking-test-result-dialog-layout :is(section > p, section > ul > li) {
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
+.booking-test-result-dialog-layout section > p {
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: var(--control-height);
+}
+.booking-test-result-dialog-layout section > ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-test-result-dialog-layout section > ul > li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.booking-test-result-dialog-layout .result-attachment-name {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.booking-test-result-dialog-layout .result-attachment-actions {
+  flex-wrap: nowrap;
+}
 /* Attachments: the same dashed drop area reception uses for its reports. */
 .booking-test-result-attachment {
   display: grid;
@@ -163,7 +242,7 @@
 .booking-test-result-source {
   color: var(--muted);
 }
-.booking-test-results li > .booking-test-result-files {
+.booking-test-result-files {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

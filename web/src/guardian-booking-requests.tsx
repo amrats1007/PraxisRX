@@ -43,8 +43,11 @@ import {
 } from "./holiday-availability";
 import {
   receptionLabel,
+  requestBookingDay,
   type BookingRequest,
+  type BookingTestResult,
 } from "./reception-model";
+import { ReceptionPagination } from "./reception-pagination";
 import {
   BookingTestResultsEditor,
   BookingTestResultsList,
@@ -302,6 +305,7 @@ export function GuardianBookingRequests({
     [complaint, setComplaint] = useState(""),
     [notes, setNotes] = useState(""),
     [testResults, setTestResults] = useState<BookingTestResultDraft[]>([]),
+    [editing, setEditing] = useState<BookingRequest | null>(null),
     [busy, setBusy] = useState(false),
     [uncertain, setUncertain] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback(),
@@ -310,8 +314,21 @@ export function GuardianBookingRequests({
   const attempt = useRef<CommandAttempt | undefined>(undefined),
     mounted = useRef(false),
     live = useRef(actor),
+    form = useRef<HTMLFormElement>(null),
     // Each attached file is uploaded once, even when sending is retried.
-    stagedFiles = useRef(new Map<File, { patientId: string; key: string; id?: string }>());
+    stagedFiles = useRef(
+      new Map<File, { patientId: string; key: string; id?: string }>(),
+    );
+  const newRequestDraft = useRef<{
+    patientId: string;
+    selectedDay: string;
+    visitType: string;
+    priority: string;
+    complaint: string;
+    notes: string;
+    testResults: BookingTestResultDraft[];
+    stagedFiles: typeof stagedFiles.current;
+  } | null>(null);
   live.current = actor;
   useEffect(() => {
     mounted.current = true;
@@ -343,7 +360,9 @@ export function GuardianBookingRequests({
       "page",
     ),
     appointments = useResource<Row[]>(
-      "/guardian/appointments?day=" + confirmedDay + "&limit=25",
+      "/guardian/appointments?day=" +
+        confirmedDay +
+        "&bookingsOnly=true&limit=25&includeTestResults=true",
     );
   const types = list(clinic.visitTypes);
   // The clinic's Registration & Booking Rules for new requests. The server
@@ -353,6 +372,8 @@ export function GuardianBookingRequests({
     rulesRead && typeof rulesRead.requestsDisabled === "boolean"
       ? rulesRead
       : undefined;
+  const requestsDisabled = !editing && !!rules?.requestsDisabled;
+  const originalDay = editing ? requestBookingDay(editing.startAt) : "";
   const holiday = useHolidayAvailability(
     "guardianRequest",
     selectedDay,
@@ -364,7 +385,10 @@ export function GuardianBookingRequests({
     false;
   const dayState = requestDayState(clinic, selectedDay, now);
   const dayBlocked =
-    holidayBlocked || dayState === "closed" || dayState === "past";
+    !selectedDay ||
+    holidayBlocked ||
+    dayState === "closed" ||
+    dayState === "past";
   const nextOpenDay =
     dayState === "closed" || dayState === "past"
       ? nextRequestDay(clinic, selectedDay, now)
@@ -377,7 +401,11 @@ export function GuardianBookingRequests({
   const maxDays = Number(rules?.maxAdvanceDays) || 0;
   const latestDay = maxDays > 0 ? shiftDay(today, maxDays) : "";
   const tooLate = !!rules && !!latestDay && selectedDay > latestDay;
-  const tooEarly = !!rules && dayState !== "past" && selectedDay < earliestDay;
+  const tooEarly =
+    !!rules &&
+    !!selectedDay &&
+    dayState !== "past" &&
+    selectedDay < earliestDay;
   const windowMessage = tooLate
     ? ar
       ? `لا تستقبل العيادة طلبات لأكثر من ${maxDays} يومًا مقدمًا.`
@@ -401,11 +429,12 @@ export function GuardianBookingRequests({
     (requests.data || []).some(
       (row) =>
         row.effectiveStatus === "pending" &&
+        row.id !== editing?.id &&
         row.patientId === patientId &&
         day(new Date(row.startAt)) === selectedDay,
     );
   const rulesBlocked =
-    !!rules?.requestsDisabled ||
+    requestsDisabled ||
     !!windowMessage ||
     duplicateRequest ||
     (urgentDisabled && priority === "urgent") ||
@@ -420,10 +449,20 @@ export function GuardianBookingRequests({
   const contextPatient = initialPatient ?? workflowContext?.patientId ?? "";
   const previousContext = useRef(contextPatient);
   useEffect(() => {
-    if (busy || uncertain || previousContext.current === contextPatient) return;
+    if (
+      busy ||
+      uncertain ||
+      editing ||
+      previousContext.current === contextPatient
+    )
+      return;
     previousContext.current = contextPatient;
     setPatient(contextPatient);
-  }, [contextPatient, busy, uncertain]);
+  }, [contextPatient, busy, uncertain, editing]);
+  useEffect(() => {
+    if (!editing) return;
+    form.current?.focus();
+  }, [editing]);
   // Context may identify a patient beyond the first loaded page. Resolve that
   // identity without silently choosing a different linked patient.
   useEffect(() => {
@@ -438,6 +477,52 @@ export function GuardianBookingRequests({
       linked.loadMore();
   }, [patientId, linked.data, linked.hasMore, linked.fetching, linked.error]);
   const selectedPatient = verified.find((row) => row.id === patientId);
+  const openEdit = (row: BookingRequest) => {
+    if (busy || uncertain || editing) return;
+    newRequestDraft.current = {
+      patientId,
+      selectedDay,
+      visitType,
+      priority,
+      complaint,
+      notes,
+      testResults,
+      stagedFiles: stagedFiles.current,
+    };
+    stagedFiles.current = new Map();
+    setEditing(row);
+    setPatient(row.patientId);
+    setDay(requestBookingDay(row.startAt));
+    setType(
+      types.some((type) => type.id === row.visitType && type.enabled !== false)
+        ? row.visitType
+        : "",
+    );
+    setPriority(row.priority);
+    setComplaint(row.chiefComplaint);
+    setNotes(row.notes);
+    setTestResults(
+      (row.testResults || []).map((entry) => ({
+        ...entry,
+        key: crypto.randomUUID(),
+        files: [],
+      })),
+    );
+    setError("");
+  };
+  const resetForm = () => {
+    const draft = newRequestDraft.current;
+    newRequestDraft.current = null;
+    setEditing(null);
+    setPatient(draft?.patientId ?? "");
+    setDay(draft?.selectedDay ?? "");
+    setType(draft?.visitType ?? "");
+    setPriority(draft?.priority ?? "normal");
+    setComplaint(draft?.complaint ?? "");
+    setNotes(draft?.notes ?? "");
+    setTestResults(draft?.testResults ?? []);
+    stagedFiles.current = draft?.stagedFiles ?? new Map();
+  };
   // Booking lists show the patient name only; the national ID stays on the
   // Patients page.
   const patientIdentity = (row: Row) => (
@@ -465,7 +550,7 @@ export function GuardianBookingRequests({
       (!exact &&
         (!selectedPatient ||
           !visitType ||
-          holidayBlocked ||
+          dayBlocked ||
           uncertain ||
           rulesBlocked ||
           testResultsBlocked))
@@ -474,8 +559,13 @@ export function GuardianBookingRequests({
     if (!exact) {
       const current = new Date();
       const currentDayState = requestDayState(clinic, selectedDay, current);
-      if (currentDayState === "cutoff") reportCutoff(current);
-      if (currentDayState !== "open") return;
+      if (currentDayState === "cutoff" && selectedDay !== originalDay)
+        reportCutoff(current);
+      if (
+        currentDayState !== "open" &&
+        !(currentDayState === "cutoff" && selectedDay === originalDay)
+      )
+        return;
     }
     // Attached report files are uploaded first; the request then links them.
     let reported: Awaited<ReturnType<typeof bookingTestResultsPayload>> = [];
@@ -498,16 +588,23 @@ export function GuardianBookingRequests({
     }
     const next = exact
       ? attempt.current
-      : commandAttempt(undefined, "/guardian/booking-requests", "POST", {
-          patientId,
-          // A day only: the clinic team chooses the time when it books.
-          day: selectedDay,
-          visitType,
-          priority,
-          chiefComplaint: complaint,
-          notes,
-          testResults: reported,
-        });
+      : commandAttempt(
+          undefined,
+          editing
+            ? `/guardian/booking-requests/${encodeURIComponent(editing.id)}`
+            : "/guardian/booking-requests",
+          editing ? "PATCH" : "POST",
+          {
+            ...(editing ? { version: editing.version } : { patientId }),
+            // A day only: the clinic team chooses the time when it books.
+            day: selectedDay,
+            visitType,
+            priority,
+            chiefComplaint: complaint,
+            notes,
+            testResults: reported,
+          },
+        );
     if (!next) {
       setBusy(false);
       return;
@@ -530,20 +627,37 @@ export function GuardianBookingRequests({
       if (!canContinue() || attempt.current !== next) return;
       attempt.current = undefined;
       setUncertain(false);
-      setComplaint("");
-      setNotes("");
-      setTestResults([]);
-      stagedFiles.current.clear();
+      resetForm();
       setNotice(
-        ar
-          ? "أُرسل الطلب للمراجعة؛ الموعد لم يتأكد بعد"
-          : "Request sent for review; the appointment is not confirmed yet",
+        editing
+          ? ar
+            ? "تم حفظ تعديلات الطلب"
+            : "Request changes saved"
+          : ar
+            ? "أُرسل الطلب للمراجعة؛ الموعد لم يتأكد بعد"
+            : "Request sent for review; the appointment is not confirmed yet",
       );
       changed();
       requests.reload();
     } catch (e) {
       if (canContinue() && attempt.current === next) {
-        if (e instanceof ApiError && e.code === "guardian_booking_cutoff")
+        if (
+          editing &&
+          e instanceof ApiError &&
+          (e.code === "conflict" || e.code === "booking_request_not_pending")
+        ) {
+          reportError(
+            ar
+              ? "تغيّر الطلب أثناء التعديل. افتح الطلب من القائمة مجددًا إذا كان لا يزال بانتظار المراجعة."
+              : "The request changed while you were editing it. Open it from the list again if it is still pending.",
+          );
+          resetForm();
+          requests.reload();
+          history.reload();
+        } else if (
+          e instanceof ApiError &&
+          e.code === "guardian_booking_cutoff"
+        )
           reportCutoff(new Date());
         else if (
           e instanceof ApiError &&
@@ -606,13 +720,23 @@ export function GuardianBookingRequests({
             <header>
               <strong>{patientIdentity(row)}</strong>
               {row.effectiveStatus === "pending" ? (
-                <ActionButton
-                  action="cancel"
-                  className="guardian-booking-cancel"
-                  onClick={() => setCancel({ row, request: true })}
-                >
-                  {ar ? "إلغاء طلب الحجز" : "Cancel Booking Request"}
-                </ActionButton>
+                <div className="guardian-booking-request-actions">
+                  <ActionButton
+                    action="edit"
+                    disabled={busy || uncertain || !!editing}
+                    onClick={() => openEdit(row)}
+                  >
+                    {ar ? "تعديل الطلب" : "Edit Request"}
+                  </ActionButton>
+                  <ActionButton
+                    action="cancel"
+                    className="guardian-booking-cancel"
+                    disabled={editing?.id === row.id}
+                    onClick={() => setCancel({ row, request: true })}
+                  >
+                    {ar ? "إلغاء الطلب" : "Cancel Request"}
+                  </ActionButton>
+                </div>
               ) : (
                 <span
                   className={`badge badge-${row.effectiveStatus}`}
@@ -684,9 +808,7 @@ export function GuardianBookingRequests({
   );
   const bookingPosition = (row: Row) => {
     const order = Number(row.bookingOrder);
-    return row.bookingDay && Number.isInteger(order) && order > 0
-      ? order
-      : 0;
+    return row.bookingDay && Number.isInteger(order) && order > 0 ? order : 0;
   };
   return (
     <div className="guardian-booking-requests">
@@ -708,21 +830,34 @@ export function GuardianBookingRequests({
         <Card
           className="guardian-booking-form-card"
           icon={<CalendarPlus size={22} />}
-          title={ar ? "طلب حجز زيارة" : "Request a Visit"}
+          title={
+            editing
+              ? ar
+                ? "تعديل الطلب"
+                : "Edit Request"
+              : ar
+                ? "طلب حجز زيارة"
+                : "Request a Visit"
+          }
           subtitle={
-            ar
-              ? "اختر المريض واليوم ونوع الزيارة، وسيؤكد فريق العيادة الموعد."
-              : "Choose the patient, day and visit type; the clinic team confirms the appointment."
+            editing
+              ? undefined
+              : ar
+                ? "اختر المريض واليوم ونوع الزيارة، وسيؤكد فريق العيادة الموعد."
+                : "Choose the patient, day and visit type; the clinic team confirms the appointment."
           }
         >
           <form
             className="form-grid"
+            key={editing?.id ?? "new"}
+            ref={form}
+            tabIndex={-1}
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
             }}
           >
-            {rules?.requestsDisabled && (
+            {requestsDisabled && (
               <p
                 className="callout warning wide guardian-booking-hint"
                 role="status"
@@ -736,9 +871,7 @@ export function GuardianBookingRequests({
               </p>
             )}
             <fieldset
-              disabled={
-                busy || uncertain || !online || !!rules?.requestsDisabled
-              }
+              disabled={busy || uncertain || !online || requestsDisabled}
             >
               <State
                 resource={{
@@ -748,19 +881,30 @@ export function GuardianBookingRequests({
                 }}
                 moreLabel={ar ? "تحميل مرضى إضافيين" : "Load More Patients"}
               >
-                <SelectPatient
-                  patients={verified}
-                  value={patientId}
-                  nameIcon={false}
-                  onChange={(id) => {
-                    setPatient(id);
-                    updateWorkflowContext?.({
-                      patientId: id,
-                      patientName: verified.find((p) => p.id === id)?.name,
-                      visitId: "",
-                    });
-                  }}
-                />
+                {editing ? (
+                  <label className="field">
+                    <span>{t("patient")}</span>
+                    <input
+                      aria-label={t("patient")}
+                      value={editing.patientName}
+                      readOnly
+                    />
+                  </label>
+                ) : (
+                  <SelectPatient
+                    patients={verified}
+                    value={patientId}
+                    nameIcon={false}
+                    onChange={(id) => {
+                      setPatient(id);
+                      updateWorkflowContext?.({
+                        patientId: id,
+                        patientName: verified.find((p) => p.id === id)?.name,
+                        visitId: "",
+                      });
+                    }}
+                  />
+                )}
                 {!verified.length && (
                   <p className="callout">
                     {ar
@@ -782,6 +926,7 @@ export function GuardianBookingRequests({
                 label={t("date")}
                 value={selectedDay}
                 onChange={(day) => setDay(day)}
+                allowExistingDay={originalDay}
                 required
               />
               <label className="field">
@@ -933,26 +1078,46 @@ export function GuardianBookingRequests({
               </label>
               <BookingTestResultsEditor
                 value={testResults}
+                categories={rulesRead?.investigationCategories}
                 onChange={setTestResults}
                 lang={lang}
                 today={today}
               />
-              <ActionButton
-                action="send"
-                primary
-                className="guardian-booking-submit"
-                type="submit"
-                busy={busy}
-                disabled={
-                  dayBlocked ||
-                  rulesBlocked ||
-                  testResultsBlocked ||
-                  !visitType ||
-                  !verified.some((p) => p.id === patientId)
-                }
-              >
-                {ar ? "إرسال طلب الحجز" : "Send Booking Request"}
-              </ActionButton>
+              <div className="guardian-booking-form-actions wide">
+                <ActionButton
+                  action={editing ? "save" : "send"}
+                  primary
+                  className="guardian-booking-submit"
+                  type="submit"
+                  busy={busy}
+                  disabled={
+                    dayBlocked ||
+                    rulesBlocked ||
+                    testResultsBlocked ||
+                    !visitType ||
+                    !verified.some((p) => p.id === patientId)
+                  }
+                >
+                  {editing
+                    ? ar
+                      ? "حفظ التعديلات"
+                      : "Save Changes"
+                    : ar
+                      ? "إرسال طلب الحجز"
+                      : "Send Booking Request"}
+                </ActionButton>
+                {editing && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      setError("");
+                    }}
+                  >
+                    {ar ? "إلغاء التعديل" : "Discard Changes"}
+                  </button>
+                )}
+              </div>
             </fieldset>
           </form>
         </Card>
@@ -990,8 +1155,12 @@ export function GuardianBookingRequests({
                       .map((row) => {
                         const type = visitTypeName(field(row, "visitType"));
                         const position = bookingPosition(row);
-                        const rowComplaint = String(field(row, "chiefComplaint"));
-                        const rowNotes = String(field(row, "notes"));
+                        const rowComplaint = String(
+                          field(row, "chiefComplaint"),
+                        );
+                        const rowNotes = String(
+                          row.guardianRequestNotes ?? field(row, "notes"),
+                        );
                         return (
                           <li key={row.id}>
                             <article
@@ -1024,7 +1193,9 @@ export function GuardianBookingRequests({
                                         size={16}
                                         aria-hidden="true"
                                       />
-                                      <bdi>{fileDate(row.bookingDay, lang)}</bdi>
+                                      <bdi>
+                                        {fileDate(row.bookingDay, lang)}
+                                      </bdi>
                                     </>
                                   ) : (
                                     <>
@@ -1068,7 +1239,9 @@ export function GuardianBookingRequests({
                               {rowComplaint && (
                                 <p className="guardian-booking-request-note">
                                   <strong>
-                                    {ar ? "الشكوى الرئيسية:" : "Chief Complaint:"}
+                                    {ar
+                                      ? "الشكوى الرئيسية:"
+                                      : "Chief Complaint:"}
                                   </strong>{" "}
                                   <bdi>{rowComplaint}</bdi>
                                 </p>
@@ -1079,6 +1252,12 @@ export function GuardianBookingRequests({
                                   <bdi>{rowNotes}</bdi>
                                 </p>
                               )}
+                              <BookingTestResultsList
+                                results={row.testResults as BookingTestResult[] | undefined}
+                                lang={lang}
+                                portal="guardian"
+                                className="guardian-booking-test-results"
+                              />
                             </article>
                           </li>
                         );
@@ -1130,7 +1309,9 @@ export function GuardianBookingRequests({
             <details className="guardian-booking-disclosure guardian-booking-history">
               <summary>
                 <History size={16} aria-hidden="true" />
-                <span>{ar ? "سجل طلبات الحجز" : "Booking Request History"}</span>
+                <span>
+                  {ar ? "سجل طلبات الحجز" : "Booking Request History"}
+                </span>
                 {historyTotal > 0 && (
                   <span className="guardian-booking-count">
                     <bdi>{historyTotal}</bdi>
@@ -1142,19 +1323,23 @@ export function GuardianBookingRequests({
                   aria-hidden="true"
                 />
               </summary>
-              <State
-                resource={
-                  history.hasPrevious || history.hasMore
-                    ? history
-                    : { ...history, loadMore: undefined }
-                }
-              >
+              <State resource={{ ...history, loadMore: undefined }}>
                 {past.length ? (
                   requestRows(past)
                 ) : (
                   <p className="guardian-booking-empty">
                     {ar ? "لا توجد طلبات سابقة." : "No past requests."}
                   </p>
+                )}
+                {(history.hasPrevious || history.hasMore) && (
+                  <ReceptionPagination
+                    page={history.page}
+                    hasPrevious={history.hasPrevious}
+                    hasMore={history.hasMore}
+                    loading={history.fetching || history.loadingMore}
+                    onPrevious={history.previousPage}
+                    onNext={history.loadMore}
+                  />
                 )}
               </State>
             </details>

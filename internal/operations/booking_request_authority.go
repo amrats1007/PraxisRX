@@ -114,7 +114,7 @@ func (s *Service) bookingRequestCommand(w http.ResponseWriter, r *http.Request, 
 			return err
 		}
 		if actor.Portal == "guardian" {
-			if action != "booking_request.cancel" || request.GuardianID != actor.ID {
+			if (action != "booking_request.cancel" && action != "booking_request.update") || request.GuardianID != actor.ID {
 				return core.E("not_found", 404)
 			}
 			return s.bookingGuardianAuthority(r.Context(), tx, request.GuardianID, request.PatientID)

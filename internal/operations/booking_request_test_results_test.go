@@ -1,8 +1,59 @@
 package operations
 
 import (
+	"encoding/json"
+	"net/http/httptest"
+	"reflect"
 	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
 )
+
+func TestGuardianUsesCatalogCategoriesAndSeesReportsOnConfirmedBooking(t *testing.T) {
+	h := bookingRequestHarness(t)
+	if _, err := h.db.Exec(`INSERT INTO settings(key,value,updated_at) VALUES('clinicalMasterData','{"investigationCategories":["اختبارات الحساسية"],"investigations":[{"category":"وظائف القلب"}]}','now')`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("guardian", "GET", "booking-rules", "", "")
+	want := []any{"laboratory", "imaging", "اختبارات الحساسية", "وظائف القلب", "other"}
+	if code != 200 || !reflect.DeepEqual(out["data"].(map[string]any)["investigationCategories"], want) {
+		t.Fatalf("guardian categories: %d %v", code, out)
+	}
+	code, out = h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","chiefComplaint":"Guardian complaint","notes":"Guardian notes","testResults":[{"name":"Test","category":"اختبارات الحساسية","result":"Reported"}]}`, "catalog-category")
+	if code != 200 {
+		t.Fatalf("request: %d %v", code, out)
+	}
+	id := out["data"].(map[string]any)["id"].(string)
+	h.post("booking-requests/"+id+"/approve", `{"version":1,"day":"2026-10-06","chiefComplaint":"Reception complaint","notes":"Reception notes"}`, "approve-category", 200)
+	const confirmedPath = "appointments?day=2026-10-06&bookingsOnly=true&includeTestResults=true"
+	code, out = h.call("guardian", "GET", confirmedPath, "", "")
+	if code != 200 {
+		t.Fatalf("confirmed booking: %d %v", code, out)
+	}
+	appointments := out["data"].([]any)
+	if len(appointments) != 1 {
+		t.Fatalf("confirmed bookings: %v", appointments)
+	}
+	booking := appointments[0].(map[string]any)
+	if booking["chiefComplaint"] != "Guardian complaint" || booking["guardianRequestNotes"] != "Guardian notes" {
+		t.Fatalf("original request details: %v", booking)
+	}
+	reports, _ := appointments[0].(map[string]any)["testResults"].([]any)
+	if len(reports) != 1 || reports[0].(map[string]any)["category"] != want[2] {
+		t.Fatalf("confirmed report: %v", appointments)
+	}
+	if _, err := h.db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,created_at) VALUES('other','guardian','other','Other','hash','now');
+INSERT INTO bindings(id,patient_id,guardian_id,relationship,verified_by,verified_at,evidence_note) VALUES('other-binding','p','other','parent','s','now','verified');`); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest("GET", "/api/v1/guardian/"+confirmedPath, nil)
+	response := httptest.NewRecorder()
+	h.mux.ServeHTTP(response, request.WithContext(core.WithActor(request.Context(), core.Actor{ID: "other", Portal: "guardian"})))
+	var other struct{ Data []map[string]any }
+	if err := json.Unmarshal(response.Body.Bytes(), &other); err != nil || response.Code != 200 || len(other.Data) != 1 || other.Data[0]["testResults"] != nil || other.Data[0]["chiefComplaint"] != nil || other.Data[0]["guardianRequestNotes"] != nil {
+		t.Fatalf("other guardian appointment projection: %d %v %v", response.Code, other.Data, err)
+	}
+}
 
 // A guardian may report external test results with a booking request, in the
 // shape reception records them. They are kept in order with the request and
@@ -68,6 +119,40 @@ func TestBookingRequestKeepsGuardianTestResults(t *testing.T) {
 	again := `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal","chiefComplaint":"Cough","testResults":[{"name":"CBC","category":"laboratory","attachmentIds":["report"]}]}`
 	if status, out = h.call("guardian", "POST", "booking-requests", again, "reuse-file"); status != 409 || out["error"].(map[string]any)["code"] != "booking_request_file_unavailable" {
 		t.Fatalf("reused file accepted: %d %v", status, out)
+	}
+}
+
+func TestGuardianUpdatesBookingRequestReports(t *testing.T) {
+	h := bookingRequestHarness(t)
+	if _, err := h.db.Exec(`INSERT INTO booking_request_files(id,patient_id,guardian_id,name,media_type,size,blob_key,created_at) VALUES
+		('keep','p','g','keep.pdf','application/pdf',10,'blob','2026-10-06T05:00:00Z'),
+		('remove','p','g','remove.pdf','application/pdf',10,'blob','2026-10-06T05:00:00Z'),
+		('other-patient','q','g','other.pdf','application/pdf',10,'blob','2026-10-06T05:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","testResults":[{"name":"CBC","category":"laboratory","attachmentIds":["keep","remove"]}]}`, "create-reports")
+	if code != 200 {
+		t.Fatalf("create request: %d %v", code, out)
+	}
+	path := "booking-requests/" + out["data"].(map[string]any)["id"].(string)
+	edit := func(key, attachments string) (int, map[string]any) {
+		return h.call("guardian", "PATCH", path, `{"version":1,"day":"2026-10-07","visitType":"consult","priority":"normal","testResults":[{"name":"Updated CBC","category":"laboratory","attachmentIds":`+attachments+`}]}`, key)
+	}
+	if code, out = edit("other-file", `["keep","other-patient"]`); code != 409 || out["error"].(map[string]any)["code"] != "booking_request_file_unavailable" {
+		t.Fatalf("unauthorized file: %d %v", code, out)
+	}
+	if code, out = edit("keep-file", `["keep"]`); code != 200 {
+		t.Fatalf("edit request: %d %v", code, out)
+	}
+	updated := out["data"].(map[string]any)
+	result := updated["testResults"].([]any)[0].(map[string]any)
+	files := result["attachments"].([]any)
+	if updated["startAt"].(string)[:10] != "2026-10-07" || result["name"] != "Updated CBC" || len(files) != 1 || files[0].(map[string]any)["id"] != "keep" {
+		t.Fatalf("edited request: %v", updated)
+	}
+	var removed int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM booking_request_files WHERE id='remove'`).Scan(&removed); err != nil || removed != 0 {
+		t.Fatalf("removed report: count=%d err=%v", removed, err)
 	}
 }
 

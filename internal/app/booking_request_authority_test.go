@@ -123,6 +123,29 @@ func bookingOutboxEvent(t *testing.T, app *App, action string) Event {
 	}
 	return event
 }
+
+func TestBookingRequestHTTPGuardianEditRequiresOriginalAccount(t *testing.T) {
+	app, doctor, guardian, id := bookingHTTPFixture(t)
+	other := fileActor(t, app, "other", "guardian", nil)
+	execFixture(t, app, "INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note) VALUES('other-binding','other','child','parent','doctor',?,'same child, another account')", core.Time(app.Engine.Now()))
+	execFixture(t, app, "INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) SELECT 'other',id,? FROM policies WHERE published=1", core.Time(app.Engine.Now()))
+	path := "/api/v1/guardian/booking-requests/" + id
+	var start string
+	if err := app.Engine.DB.QueryRow("SELECT start_at FROM booking_requests WHERE id=?", id).Scan(&start); err != nil {
+		t.Fatal(err)
+	}
+	body := core.JSON(map[string]any{"version": 1, "day": start[:10], "visitType": "consult", "priority": "normal", "notes": "Updated note"})
+	fileStatus(t, fileJSON(t, app, other, "PATCH", path, "edit", body), 404)
+	fileStatus(t, fileJSON(t, app, guardian, "PATCH", path, "edit", body), 200)
+	staff := fileJSON(t, app, doctor, "GET", "/api/v1/staff/booking-requests/"+id, "", "")
+	fileStatus(t, staff, 200)
+	if fileData(t, staff)["notes"] != "Updated note" {
+		t.Fatal("updated request was not visible to reception")
+	}
+	execFixture(t, app, "UPDATE bindings SET revoked_at=? WHERE id='binding'", core.Time(app.Engine.Now()))
+	fileStatus(t, fileJSON(t, app, guardian, "PATCH", path, "edit", body), 404)
+}
+
 func TestBookingRequestEventsAreScopedAndApprovalRefreshesDesk(t *testing.T) {
 	app, doctor, _, id := bookingHTTPFixture(t)
 	ctx := context.Background()

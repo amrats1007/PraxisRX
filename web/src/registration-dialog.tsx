@@ -1,4 +1,3 @@
-import { BookingTestResultsList } from "./booking-test-results";
 import { fileDate } from "./patient-file-date";
 import { stageResultFiles, resultContentMessage } from "./result-content";
 import type { StagedResultFile } from "./result-content";
@@ -2728,14 +2727,6 @@ function RegularRegistrationDialog({
               )}
             </section>
           )
-        )}
-        {!!guardianRequest?.testResults?.length && (
-          <BookingTestResultsList
-            results={guardianRequest.testResults}
-            lang={lang}
-            portal="staff"
-            className="registration-guardian-test-results wide"
-          />
         )}
         {!patientOnly && !visit && !registered && !editingBooking && (
           <details className="registration-intake-details">

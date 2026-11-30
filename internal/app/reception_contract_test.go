@@ -32,6 +32,7 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 		{"get", "staff/reception/visits/{id}/preparation", "queue.read|queue.manage|visits.manage|visits.intake|results.capture|payments.record|refunds.request|refunds.approve|refunds.execute|reports.read|clinical.read|clinical.write"},
 		{"put", "staff/reception/preferences", "queue.read|queue.manage|visits.manage|visits.intake|appointments.manage|results.capture|payments.record"},
 		{"post", "guardian/booking-requests", ""},
+		{"patch", "guardian/booking-requests/{id}", ""},
 		{"get", "staff/booking-requests", "appointments.review"},
 		{"post", "staff/booking-requests/{id}/approve", "appointments.review"},
 		{"get", "staff/patients/{id}/merge-preview", "patients.merge"},
@@ -49,7 +50,7 @@ func TestPublishedReceptionContractCoversCurrentWorkflow(t *testing.T) {
 			if operation.Permission != c.permission {
 				t.Fatalf("permission=%q want%q", operation.Permission, c.permission)
 			}
-			if c.method == "post" || c.method == "put" {
+			if c.method == "post" || c.method == "put" || c.method == "patch" {
 				if len(operation.RequestBody) == 0 {
 					t.Error("missing documented command body")
 				}

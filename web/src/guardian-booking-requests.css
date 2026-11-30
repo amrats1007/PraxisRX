@@ -98,7 +98,7 @@
 .guardian-booking-requests form > fieldset > .callout,
 .guardian-booking-requests form > fieldset > .guardian-priority-choice,
 .guardian-booking-requests form > fieldset > .pagination,
-.guardian-booking-requests form > fieldset > .guardian-booking-submit {
+.guardian-booking-requests form > fieldset > .guardian-booking-form-actions {
   grid-column: 1 / -1;
 }
 .guardian-booking-requests form textarea {
@@ -234,6 +234,19 @@
 }
 .guardian-booking-submit:not(:disabled) {
   box-shadow: 0 6px 16px color-mix(in srgb, var(--teal) 28%, transparent);
+}
+.guardian-booking-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.guardian-booking-form-actions > .guardian-booking-submit {
+  flex: 1;
+  margin-block-start: 0;
+}
+.guardian-booking-form-card form:focus {
+  outline: none;
 }
 
 /* ------------------------------------------------------------ Shared parts */
@@ -474,6 +487,14 @@
   justify-content: space-between;
   align-items: center;
 }
+.guardian-booking-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.guardian-booking-request-actions > button.system-action,
 .guardian-booking-request-item > header > button.system-action.guardian-booking-cancel {
   --action-height: 28px;
   margin-inline-start: auto;

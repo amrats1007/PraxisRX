@@ -65,8 +65,8 @@
   outline: 0;
 }
 .reception-followup-requests {
-  --request-columns: var(--request-base-columns) var(--request-notes-column,)
-    15rem;
+  --request-columns: var(--request-base-columns)
+    var(--request-guardian-columns,) 15rem;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -75,14 +75,14 @@
 }
 .reception-followup-requests[data-booked-columns] {
   --request-columns: var(--request-base-columns) minmax(7rem, 0.85fr)
-    minmax(3.5rem, 0.4fr) var(--request-notes-column,) 7rem;
+    minmax(3.5rem, 0.4fr) var(--request-guardian-columns,) 7rem;
 }
-.reception-followup-requests[data-guardian-notes] {
+.reception-followup-requests[data-guardian-columns] {
   --request-base-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr)
     minmax(0, 0.85fr);
-  --request-notes-column: minmax(6rem, 1.3fr);
+  --request-guardian-columns: minmax(6rem, 1.3fr) minmax(5rem, 0.55fr);
 }
-.reception-followup-requests[data-guardian-notes] time {
+.reception-followup-requests[data-guardian-columns] time {
   white-space: normal;
 }
 .reception-request-list-header,
@@ -179,10 +179,10 @@
 .reception-request-notes bdi {
   white-space: pre-wrap;
 }
-.reception-request-notes .reception-request-test-results {
-  display: block;
-  color: var(--teal);
-  font-weight: 600;
+.reception-request-tests button {
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: var(--font-size-control);
 }
 .reception-followup-request dd.reception-request-type-change {
   flex-direction: column;
@@ -301,6 +301,10 @@
 }
 @media (min-width: 1200px) {
   .reception-request-notes {
+    grid-column: -4 / -3;
+    grid-row: 1;
+  }
+  .reception-request-tests {
     grid-column: -3 / -2;
     grid-row: 1;
   }

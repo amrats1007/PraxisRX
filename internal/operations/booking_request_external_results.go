@@ -3,9 +3,12 @@ package operations
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
+	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 )
 
@@ -30,6 +33,54 @@ type BookingRequestFileRef struct {
 	Size      int64  `json:"size"`
 }
 
+// Only the guardian who submitted a request can see its details on a
+// confirmed booking. Other verified guardians can still see the appointment.
+func addGuardianAppointmentRequestDetails(ctx context.Context, q queryer, guardian string, appointments []map[string]any) error {
+	if len(appointments) == 0 {
+		return nil
+	}
+	byID := make(map[string]map[string]any, len(appointments))
+	args := []any{guardian}
+	for _, appointment := range appointments {
+		id := appointment["id"].(string)
+		byID[id] = appointment
+		args = append(args, id)
+	}
+	cursor, err := q.QueryContext(ctx, `SELECT r.id,r.appointment_id,r.chief_complaint,r.notes`+bookingRequestFrom+`
+ WHERE r.guardian_id=? AND r.status='approved' AND a.patient_id=r.patient_id AND a.actor_id=r.guardian_id AND a.source='guardian'
+ AND EXISTS(SELECT 1 FROM bindings b WHERE b.patient_id=r.patient_id AND b.guardian_id=r.guardian_id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'')
+ AND r.appointment_id IN (`+placeholders(len(appointments))+`)`, args...)
+	if err != nil {
+		return err
+	}
+	requests := []BookingRequest{}
+	for cursor.Next() {
+		var request BookingRequest
+		if err := cursor.Scan(&request.ID, &request.AppointmentID, &request.ChiefComplaint, &request.Notes); err != nil {
+			cursor.Close()
+			return err
+		}
+		requests = append(requests, request)
+	}
+	err = cursor.Err()
+	cursor.Close()
+	if err != nil {
+		return err
+	}
+	if err = loadBookingExternalResults(ctx, q, requests); err != nil {
+		return err
+	}
+	for _, request := range requests {
+		appointment := byID[request.AppointmentID]
+		appointment["chiefComplaint"] = request.ChiefComplaint
+		appointment["guardianRequestNotes"] = request.Notes
+		if len(request.TestResults) > 0 {
+			appointment["testResults"] = request.TestResults
+		}
+	}
+	return nil
+}
+
 type bookingExternalResultInput struct {
 	Name          string   `json:"name"`
 	Category      string   `json:"category"`
@@ -45,17 +96,54 @@ const (
 	maxBookingResultFiles     = 10
 )
 
-// Guardians choose among the built-in categories; the clinic's own catalog
-// categories are a staff concern.
-var bookingResultCategories = map[string]bool{"laboratory": true, "imaging": true, "other": true}
+func bookingResultCategories(ctx context.Context, q queryer) ([]string, error) {
+	var raw string
+	var catalog config.ClinicalMasters
+	if err := q.QueryRowContext(ctx, `SELECT value FROM settings WHERE key='clinicalMasterData'`).Scan(&raw); err == nil {
+		if err = json.Unmarshal([]byte(raw), &catalog); err != nil {
+			return nil, err
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	categories := []string{"laboratory", "imaging"}
+	seen := map[string]bool{"laboratory": true, "imaging": true, "other": true}
+	add := func(value string) {
+		if value = strings.TrimSpace(value); value != "" && !seen[value] {
+			seen[value] = true
+			categories = append(categories, value)
+		}
+	}
+	for _, category := range catalog.InvestigationCategories {
+		add(category)
+	}
+	for _, item := range catalog.Investigations {
+		add(item.Category)
+	}
+	return append(categories, "other"), nil
+}
 
 // cleanBookingExternalResults trims and checks the guardian's reported results.
 // Like reception capture, a result needs a test name and a category, and
 // states its outcome as text, attached report files, or both. A test date,
 // when given, is a real calendar day no later than today in clinic time.
-func cleanBookingExternalResults(in []bookingExternalResultInput, today string) ([]bookingExternalResultInput, error) {
+func cleanBookingExternalResults(ctx context.Context, q queryer, in []bookingExternalResultInput, today string, saved []BookingExternalResult) ([]bookingExternalResultInput, error) {
 	if len(in) > maxBookingExternalResults {
 		return nil, core.E("invalid_input", 400)
+	}
+	if len(in) == 0 {
+		return nil, nil
+	}
+	categories, err := bookingResultCategories(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make(map[string]bool, len(categories)+len(saved))
+	for _, category := range categories {
+		allowed[category] = true
+	}
+	for _, entry := range saved {
+		allowed[entry.Category] = true
 	}
 	seen := map[string]bool{}
 	out := make([]bookingExternalResultInput, 0, len(in))
@@ -66,7 +154,7 @@ func cleanBookingExternalResults(in []bookingExternalResultInput, today string) 
 		entry.Source = strings.TrimSpace(entry.Source)
 		entry.Provider = strings.TrimSpace(entry.Provider)
 		entry.Result = strings.TrimSpace(entry.Result)
-		if entry.Name == "" || len(entry.Name) > 200 || !bookingResultCategories[entry.Category] || len(entry.Source) > 200 || len(entry.Provider) > 200 || len(entry.Result) > 4000 || len(entry.TestDate) > 10 || len(entry.AttachmentIDs) > maxBookingResultFiles {
+		if entry.Name == "" || len(entry.Name) > 200 || !allowed[entry.Category] || len(entry.Category) > 200 || len(entry.Source) > 200 || len(entry.Provider) > 200 || len(entry.Result) > 4000 || len(entry.TestDate) > 10 || len(entry.AttachmentIDs) > maxBookingResultFiles {
 			return nil, core.E("invalid_input", 400)
 		}
 		for _, id := range entry.AttachmentIDs {
@@ -116,6 +204,34 @@ func saveBookingExternalResults(ctx context.Context, tx *sql.Tx, request, patien
 		}
 	}
 	return nil
+}
+
+// Replace the report rows in the same transaction as the request edit. Kept
+// files are relinked to the replacement rows; files on other requests remain
+// linked there and cannot be used by this edit.
+func replaceBookingExternalResults(ctx context.Context, tx *sql.Tx, request BookingRequest, stamp string, results []bookingExternalResultInput) error {
+	retained := make(map[string]bool)
+	for _, entry := range results {
+		for _, id := range entry.AttachmentIDs {
+			retained[id] = true
+		}
+	}
+	for _, entry := range request.TestResults {
+		for _, file := range entry.Attachments {
+			if !retained[file.ID] {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM booking_request_files WHERE request_id=? AND id=?`, request.ID, file.ID); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE booking_request_files SET request_id=NULL,result_id=NULL WHERE request_id=?`, request.ID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM booking_request_external_results WHERE request_id=?`, request.ID); err != nil {
+		return err
+	}
+	return saveBookingExternalResults(ctx, tx, request.ID, request.PatientID, request.GuardianID, stamp, results)
 }
 
 // loadBookingExternalResults fills each request's reported results in order,

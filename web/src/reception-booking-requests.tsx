@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowRight, Search, UsersRound } from "lucide-react";
 import type { Row } from "./api";
 import { ActionButton } from "./action-button";
 import { useApplicationOperation } from "./application-access";
+import { BookingTestResultsList } from "./booking-test-results";
+import Modal from "./modal";
 import { State, useApp, useResource } from "./ui";
 import { displayLocale } from "./i18n";
 import { PatientName } from "./patient-name";
@@ -39,6 +41,7 @@ export function ReceptionBookingRequests({
     [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<ReceptionBookingRequest | null>(null),
+    [resultsRequestId, setResultsRequestId] = useState<string | null>(null),
     [bookingAction, setBookingAction] = useState<{
       row: ReceptionBookingRequest;
       action: "edit" | "cancel";
@@ -61,6 +64,7 @@ export function ReceptionBookingRequests({
   }, [search]);
   const guardian = source === "guardian_portal";
   const notesLabel = ar ? "الملاحظات" : "Notes";
+  const testsLabel = ar ? "الفحوصات" : "Tests";
   const showBookingColumns = status === "booked";
   const listPath =
     (c.booking || c.review) && !receptionAccessPending
@@ -73,6 +77,10 @@ export function ReceptionBookingRequests({
     "page",
     { keepPreviousDataFor: listPath ?? undefined },
   );
+  const resultsRequest =
+    guardian && listPath
+      ? requests.data?.find((row) => row.id === resultsRequestId)
+      : undefined;
   const searchPending = search.trim() !== query || requests.showingPreviousData;
   const activeAction =
     !receptionAccessPending &&
@@ -207,7 +215,7 @@ export function ReceptionBookingRequests({
         <div
           className="reception-followup-requests"
           data-booked-columns={showBookingColumns || undefined}
-          data-guardian-notes={guardian || undefined}
+          data-guardian-columns={guardian || undefined}
           aria-busy={searchPending || undefined}
         >
           {!!requests.data?.length && (
@@ -222,7 +230,12 @@ export function ReceptionBookingRequests({
                   <span>{ar ? "الدور" : "Position"}</span>
                 </>
               )}
-              {guardian && <span>{notesLabel}</span>}
+              {guardian && (
+                <>
+                  <span>{notesLabel}</span>
+                  <span>{testsLabel}</span>
+                </>
+              )}
               <span>{ar ? "الإجراءات" : "Actions"}</span>
             </div>
           )}
@@ -316,24 +329,36 @@ export function ReceptionBookingRequests({
                   </>
                 )}
                 {guardian && (
-                  <div className="reception-request-notes">
-                    <dt>{notesLabel}</dt>
-                    <dd>
-                      <bdi>
-                        {(row.source === "guardian_portal" &&
-                          row.guardianRequest.notes?.trim()) ||
-                          "—"}
-                      </bdi>
-                      {row.source === "guardian_portal" &&
-                        !!row.guardianRequest?.testResults?.length && (
-                          <small className="reception-request-test-results">
-                            {ar
-                              ? `نتائج فحوصات خارجية: ${row.guardianRequest.testResults.length}`
-                              : `External test results: ${row.guardianRequest.testResults.length}`}
-                          </small>
+                  <>
+                    <div className="reception-request-notes">
+                      <dt>{notesLabel}</dt>
+                      <dd>
+                        <bdi>
+                          {(row.source === "guardian_portal" &&
+                            row.guardianRequest.notes?.trim()) ||
+                            "—"}
+                        </bdi>
+                      </dd>
+                    </div>
+                    <div className="reception-request-tests">
+                      <dt>{testsLabel}</dt>
+                      <dd>
+                        {row.source === "guardian_portal" &&
+                        row.guardianRequest?.testResults?.length ? (
+                          <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            disabled={receptionAccessPending || searchPending}
+                            onClick={() => setResultsRequestId(row.id)}
+                          >
+                            {ar ? "النتيجة" : "Result"}
+                          </button>
+                        ) : (
+                          "—"
                         )}
-                    </dd>
-                  </div>
+                      </dd>
+                    </div>
+                  </>
                 )}
               </dl>
               {row.bookingStatus === "pending" &&
@@ -444,6 +469,21 @@ export function ReceptionBookingRequests({
           )}
         </div>
       </State>
+      {resultsRequest?.source === "guardian_portal" &&
+        !!resultsRequest.guardianRequest?.testResults?.length && (
+          <Modal
+            title={ar ? "نتيجة الفحوصات" : "Test Results"}
+            closeLabel={ar ? "إغلاق" : "Close"}
+            onClose={() => setResultsRequestId(null)}
+            className="booking-test-result-dialog"
+          >
+            <BookingTestResultsList
+              results={resultsRequest.guardianRequest.testResults}
+              lang={lang}
+              portal="staff"
+            />
+          </Modal>
+        )}
       {activeAction && (
         <State resource={linkedBooking}>
           {appointmentAvailable ? (

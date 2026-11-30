@@ -13,7 +13,7 @@ func authorizeGuardianCommand(ctx context.Context, q queryer, a core.Actor, acti
 	patient := resource
 	switch action {
 	case "appointment.book", "patient.guardian_demographics", "booking_request.create":
-	case "booking_request.cancel":
+	case "booking_request.cancel", "booking_request.update":
 		if err := q.QueryRowContext(ctx, "SELECT patient_id FROM booking_requests WHERE id=? AND guardian_id=?", resource, a.ID).Scan(&patient); errors.Is(err, sql.ErrNoRows) {
 			return core.E("not_found", 404)
 		} else if err != nil {

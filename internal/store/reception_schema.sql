@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS booking_request_history(
 -- text, as attached report files, or both.
 CREATE TABLE IF NOT EXISTS booking_request_external_results(
  id TEXT PRIMARY KEY,request_id TEXT NOT NULL REFERENCES booking_requests(id),position INTEGER NOT NULL CHECK(position>0 AND position<=20),
- name TEXT NOT NULL CHECK(length(trim(name))>0),category TEXT NOT NULL CHECK(category IN ('laboratory','imaging','other')),
+ name TEXT NOT NULL CHECK(length(trim(name))>0),category TEXT NOT NULL CHECK(length(trim(category)) BETWEEN 1 AND 200),
  test_date TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',provider TEXT NOT NULL DEFAULT '',
  result TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,UNIQUE(request_id,position)
 );

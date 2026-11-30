@@ -14,7 +14,7 @@ export function resourceScope(path: string | null) {
     return "settings";
   if (/\/reception\/(?:visits|appointments)\/[^/]+\/refund/.test(path))
     return "finance";
-  if (path.includes("/clinical-master-data")) return "settings";
+  if (path.includes("/clinical-master-data") || path.includes("/booking-rules")) return "settings";
   if (path.includes("/growth-standards")) return "settings";
   if (path.includes("/registration-sources")) return "settings";
   if (path.includes("/payment-methods")) return "settings";

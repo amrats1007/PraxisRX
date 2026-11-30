@@ -289,7 +289,7 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 				if err != nil {
 					return nil, err
 				}
-				if err := requireNoPendingRequestOnDay(ctx, tx, root, day); err != nil {
+				if err := requireNoPendingRequestOnDay(ctx, tx, root, day, ""); err != nil {
 					return nil, err
 				}
 			}
@@ -585,6 +585,9 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		err = addPatientNationalIDs(r.Context(), s.e.DB, a, out)
+	}
+	if err == nil && a.Portal == "guardian" && r.URL.Query().Get("includeTestResults") == "true" {
+		err = addGuardianAppointmentRequestDetails(r.Context(), s.e.DB, a.ID, out)
 	}
 	if a.Portal == "guardian" {
 		for _, x := range out {

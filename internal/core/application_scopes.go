@@ -259,9 +259,9 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 		add("appointments")
 	case "appointment.swap", "appointment.reorder", "appointment.no_show", "booking_request.cancel":
 		add("appointments")
-	case "booking_request.create":
+	case "booking_request.create", "booking_request.update":
 		add("appointments")
-		if text("chiefComplaint") != "" {
+		if text("chiefComplaint") != "" || action == "booking_request.update" {
 			add("intake")
 		}
 	case "visit.arrive":

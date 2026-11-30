@@ -1,11 +1,14 @@
-import { Download, FlaskConical, Paperclip, Plus, Trash2, Upload } from "lucide-react";
-import { api, download } from "./api";
+import { FlaskConical, Plus, Trash2, Upload } from "lucide-react";
+import { useState } from "react";
+import { api } from "./api";
 import { fileDate } from "./patient-file-date";
 import { fieldPlaceholder } from "./field-placeholder";
 import { NumericDateInput } from "./numeric-date-input";
 import { RequiredMark } from "./required-mark";
-import { investigationCategoryLabel } from "./investigation-categories";
+import { investigationCategories, investigationCategoryLabel } from "./investigation-categories";
 import type { BookingTestResult } from "./reception-model";
+import Modal from "./modal";
+import { ResultAttachment } from "./result-attachment";
 import "./booking-test-results.css";
 
 /** The server accepts up to this many reported results per request. */
@@ -13,8 +16,6 @@ export const maxBookingTestResults = 20;
 const maxFilesPerResult = 10;
 const maxFileBytes = 25 * 1024 * 1024;
 const fileTypes = "application/pdf,image/jpeg,image/png,image/webp";
-/** Guardians choose among the built-in categories reception also offers. */
-const categories = ["laboratory", "imaging", "other"] as const;
 
 /** One result as the guardian is entering it, files not yet uploaded. */
 export type BookingTestResultDraft = {
@@ -26,6 +27,7 @@ export type BookingTestResultDraft = {
   provider: string;
   result: string;
   files: File[];
+  attachments?: BookingTestResult["attachments"];
 };
 
 export const emptyBookingTestResult = (): BookingTestResultDraft => ({
@@ -55,7 +57,8 @@ const started = (entry: BookingTestResultDraft) =>
     entry.source.trim() ||
     entry.provider.trim() ||
     entry.testDate ||
-    entry.files.length
+    entry.files.length ||
+    entry.attachments?.length
   );
 
 /**
@@ -69,7 +72,11 @@ export const bookingTestResultsIncomplete = (
     (entry) =>
       started(entry) &&
       (!entry.name.trim() ||
-        (!entry.result.trim() && !entry.files.length) ||
+        (!entry.result.trim() &&
+          !entry.files.length &&
+          !entry.attachments?.length) ||
+        entry.files.length + (entry.attachments?.length ?? 0) >
+          maxFilesPerResult ||
         badFiles(entry.files)),
   );
 
@@ -92,7 +99,7 @@ export async function bookingTestResultsPayload(
 ) {
   const out = [];
   for (const entry of entries.filter(started)) {
-    const attachmentIds: string[] = [];
+    const attachmentIds = (entry.attachments ?? []).map((file) => file.id);
     for (const file of entry.files) {
       let attempt = staged.get(file);
       if (!attempt || attempt.patientId !== patientId) {
@@ -133,11 +140,13 @@ export async function bookingTestResultsPayload(
  */
 export function BookingTestResultsEditor({
   value,
+  categories,
   onChange,
   lang,
   today,
 }: {
   value: BookingTestResultDraft[];
+  categories?: string[];
   onChange: (next: BookingTestResultDraft[]) => void;
   lang: string;
   today: string;
@@ -145,7 +154,9 @@ export function BookingTestResultsEditor({
   const ar = lang === "ar";
   const update = (key: string, patch: Partial<BookingTestResultDraft>) =>
     onChange(
-      value.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry)),
+      value.map((entry) =>
+        entry.key === key ? { ...entry, ...patch } : entry,
+      ),
     );
   const labels = {
     name: ar ? "اسم الفحص" : "Test Name",
@@ -167,24 +178,22 @@ export function BookingTestResultsEditor({
           ? "اختياري: سجّل نتائج تحاليل أو أشعة أُجريت خارج العيادة ليطّلع عليها الطبيب قبل الزيارة. أدخل النتيجة أو ارفع تقريرها."
           : "Optional: record results of lab tests or imaging done outside the clinic so the doctor can see them before the visit. Enter the result or upload its report."}
       </p>
-      {value.map((entry, index) => {
-        const number = index + 1;
+      {value.map((entry) => {
         const active = started(entry);
         const future = !!entry.testDate && entry.testDate > today;
         const needsContent =
-          active && !entry.result.trim() && !entry.files.length;
+          active &&
+          !entry.result.trim() &&
+          !entry.files.length &&
+          !entry.attachments?.length;
         return (
           <div
             className="booking-test-result-entry"
             key={entry.key}
             role="group"
-            aria-label={(ar ? "الفحص " : "Test ") + number}
+            aria-label={entry.name || (ar ? "بيانات الفحص" : "Test Details")}
           >
             <div className="booking-test-result-entry-header">
-              <strong>
-                {ar ? "الفحص " : "Test "}
-                <bdi>{number}</bdi>
-              </strong>
               <button
                 type="button"
                 className="booking-test-result-remove"
@@ -226,7 +235,7 @@ export function BookingTestResultsEditor({
                     update(entry.key, { category: e.target.value })
                   }
                 >
-                  {categories.map((category) => (
+                  {investigationCategories({ investigationCategories: categories }, entry.category).map((category) => (
                     <option key={category} value={category}>
                       {investigationCategoryLabel(category, ar)}
                     </option>
@@ -316,7 +325,36 @@ export function BookingTestResultsEditor({
                     ? "ملفات PDF أو صور، بحد أقصى 25 ميجابايت لكل ملف. يمكنك اختيار أكثر من مرفق."
                     : "PDF files or images, up to 25 MB each. You can select multiple attachments."}
                 </small>
-                {badFiles(entry.files) && (
+                {!!entry.attachments?.length && (
+                  <ul className="booking-test-result-files">
+                    {entry.attachments.map((file) => (
+                      <li key={file.id}>
+                        <button
+                          type="button"
+                          aria-label={`${ar ? "حذف المرفق" : "Remove Attachment"} ${file.name}`}
+                          onClick={() =>
+                            update(entry.key, {
+                              attachments: entry.attachments?.filter(
+                                (item) => item.id !== file.id,
+                              ),
+                            })
+                          }
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                          <bdi>{file.name}</bdi>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!!entry.files.length && (
+                  <small dir="auto">
+                    {entry.files.map((file) => file.name).join(", ")}
+                  </small>
+                )}
+                {(badFiles(entry.files) ||
+                  entry.files.length + (entry.attachments?.length ?? 0) >
+                    maxFilesPerResult) && (
                   <small className="booking-test-result-error" role="alert">
                     {fileSizeMessage(ar)}
                   </small>
@@ -347,7 +385,44 @@ export function BookingTestResultsEditor({
   );
 }
 
-/** Shows the external results a guardian reported with a booking request. */
+function BookingTestResultDetails({
+  entry,
+  ar,
+  portal,
+}: {
+  entry: BookingTestResult;
+  ar: boolean;
+  portal: "guardian" | "staff";
+}) {
+  return (
+    <div className="booking-test-result-dialog-layout">
+      {entry.result && (
+        <section>
+          <h3>{ar ? "النتيجة" : "Result"}</h3>
+          <p dir="auto">{entry.result}</p>
+        </section>
+      )}
+      {!!entry.attachments?.length && (
+        <section>
+          <h3>{ar ? "المرفقات" : "Attachments"}</h3>
+          <ul>
+            {entry.attachments.map((file) => (
+              <li key={file.id}>
+                <ResultAttachment
+                  path={`/${portal}/booking-requests/files/${encodeURIComponent(file.id)}`}
+                  label={file.name}
+                  filename={file.name}
+                  iconOnly
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export function BookingTestResultsList({
   results,
   lang,
@@ -359,8 +434,12 @@ export function BookingTestResultsList({
   portal: "guardian" | "staff";
   className?: string;
 }) {
+  const [shownResult, setShownResult] = useState<BookingTestResult | null>(
+    null,
+  );
   if (!results?.length) return null;
   const ar = lang === "ar";
+  const guardian = portal === "guardian";
   return (
     <section
       className={("booking-test-results " + className).trim()}
@@ -369,15 +448,45 @@ export function BookingTestResultsList({
       <h3>
         <FlaskConical size={15} aria-hidden="true" />
         {ar ? "نتائج فحوصات خارجية" : "External Test Results"}
-        <small>{ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian"}</small>
+        {!guardian && (
+          <small>
+            {ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian"}
+          </small>
+        )}
       </h3>
       <ul>
         {results.map((entry, index) => {
           const details = [
             entry.category && investigationCategoryLabel(entry.category, ar),
             entry.testDate && fileDate(entry.testDate, lang),
+            guardian && entry.source,
             entry.provider,
           ].filter(Boolean);
+          if (guardian) {
+            const summary = details.join(" · ");
+            return (
+              <li className="booking-test-result-summary" key={index}>
+                <span
+                  className="booking-test-result-summary-text"
+                  title={[entry.name, summary].filter(Boolean).join(" · ")}
+                >
+                  <strong>
+                    <bdi>{entry.name}</bdi>
+                  </strong>
+                  {summary && (
+                    <small>
+                      {details.map((detail, detailIndex) => (
+                        <span key={detailIndex}>{" · "}<bdi>{detail}</bdi></span>
+                      ))}
+                    </small>
+                  )}
+                </span>
+                <button type="button" aria-haspopup="dialog" onClick={() => setShownResult(entry)}>
+                  {ar ? "النتيجة" : "Result"}
+                </button>
+              </li>
+            );
+          }
           return (
             <li key={index}>
               <div className="booking-test-result-title">
@@ -401,36 +510,21 @@ export function BookingTestResultsList({
                   <bdi>{entry.source}</bdi>
                 </small>
               )}
-              {entry.result && (
-                <p>
-                  <bdi>{entry.result}</bdi>
-                </p>
-              )}
-              {!!entry.attachments?.length && (
-                <ul className="booking-test-result-files">
-                  {entry.attachments.map((file) => (
-                    <li key={file.id}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void download(
-                            `/${portal}/booking-requests/files/${encodeURIComponent(file.id)}`,
-                            file.name,
-                          )
-                        }
-                      >
-                        <Paperclip size={14} aria-hidden="true" />
-                        <bdi>{file.name}</bdi>
-                        <Download size={14} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <BookingTestResultDetails entry={entry} ar={ar} portal={portal} />
             </li>
           );
         })}
       </ul>
+      {shownResult && (
+        <Modal
+          title={ar ? "نتيجة الفحص" : "Test Result"}
+          closeLabel={ar ? "إغلاق" : "Close"}
+          onClose={() => setShownResult(null)}
+          className="booking-test-result-dialog"
+        >
+          <BookingTestResultDetails entry={shownResult} ar={ar} portal={portal} />
+        </Modal>
+      )}
     </section>
   );
 }
