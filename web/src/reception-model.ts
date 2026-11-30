@@ -244,7 +244,10 @@ export type FollowupBookingRequest = {
   visitType: string;
   visitTypeNameAr: string;
   visitTypeNameEn: string;
-  bookingStatus: "pending" | "booked";
+  // Guardian requests only: "expired" is still unbooked after its day's
+  // visits closed; "cancelled" was withdrawn by the guardian. Both are closed
+  // history, listed only under "all" and no longer bookable.
+  bookingStatus: "pending" | "booked" | "expired" | "cancelled";
   appointmentId: string;
   appointmentStatus: string;
   bookingDay: string;

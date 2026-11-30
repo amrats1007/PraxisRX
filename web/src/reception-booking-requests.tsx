@@ -2,7 +2,15 @@ import { NumericDateInput } from "./numeric-date-input";
 import { useOperationNotice } from "./operation-feedback";
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Search, UsersRound } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarX2,
+  FlaskConical,
+  Search,
+  UserX,
+  UsersRound,
+} from "lucide-react";
 import type { Row } from "./api";
 import { ActionButton } from "./action-button";
 import { useApplicationOperation } from "./application-access";
@@ -65,7 +73,8 @@ export function ReceptionBookingRequests({
   const guardian = source === "guardian_portal";
   const notesLabel = ar ? "الملاحظات" : "Notes";
   const testsLabel = ar ? "الفحوصات" : "Tests";
-  const showBookingColumns = status === "booked";
+  // "All" mixes booked and unbooked rows; unbooked ones show "—" there.
+  const showBookingColumns = status === "booked" || status === "all";
   const listPath =
     (c.booking || c.review) && !receptionAccessPending
       ? `/staff/reception/followups?status=${status}&limit=25&source=${source}${guardian ? "&includeGuardian=true" : ""}${day ? "&day=" + encodeURIComponent(day) : ""}`
@@ -161,6 +170,12 @@ export function ReceptionBookingRequests({
     row.bookingStatus === "booked" &&
     (row.appointmentStatus === "cancelled" ||
       row.appointmentStatus === "no_show");
+  // A request that will not become a visit: never booked (expired or
+  // cancelled by the guardian), or booked and then cancelled or missed.
+  const requestClosed = (row: ReceptionBookingRequest) =>
+    row.bookingStatus === "expired" ||
+    row.bookingStatus === "cancelled" ||
+    bookingEnded(row);
   return (
     <section
       className="reception-booking-requests"
@@ -215,6 +230,7 @@ export function ReceptionBookingRequests({
         <div
           className="reception-followup-requests"
           data-booked-columns={showBookingColumns || undefined}
+          data-all-statuses={status === "all" || undefined}
           data-guardian-columns={guardian || undefined}
           aria-busy={searchPending || undefined}
         >
@@ -243,6 +259,13 @@ export function ReceptionBookingRequests({
             <article
               className="reception-followup-request"
               data-source={row.source}
+              data-ended={
+                requestClosed(row)
+                  ? bookingEnded(row)
+                    ? row.appointmentStatus
+                    : row.bookingStatus
+                  : undefined
+              }
               key={`${row.source}:${row.id}`}
             >
               <div className="reception-request-patient">
@@ -281,13 +304,47 @@ export function ReceptionBookingRequests({
                 </div>
                 <div className="reception-request-date">
                   <dt>{ar ? "التاريخ المطلوب" : "Requested Date"}</dt>
-                  <dd>
+                  <dd
+                    className={
+                      row.bookingStatus === "expired" ||
+                      row.bookingStatus === "cancelled"
+                        ? "reception-request-booking-ended"
+                        : undefined
+                    }
+                  >
                     {row.requestedDate ? (
                       <time dateTime={row.requestedDate}>
                         {calendarDate(row.requestedDate)}
                       </time>
                     ) : (
                       <span>{ar ? "غير محدد" : "Not Specified"}</span>
+                    )}
+                    {row.bookingStatus === "expired" && (
+                      <small
+                        className="reception-request-expired"
+                        data-tooltip={
+                          ar
+                            ? "أُغلقت زيارات اليوم المطلوب قبل حجز الطلب"
+                            : "The requested day's visits closed before the request was booked"
+                        }
+                      >
+                        <CalendarX2 size={13} aria-hidden="true" />
+                        {receptionLabel("expired", lang)}
+                      </small>
+                    )}
+                    {row.bookingStatus === "cancelled" && (
+                      <small
+                        className="reception-request-cancelled"
+                        data-tooltip={
+                          row.source === "guardian_portal" &&
+                          row.guardianRequest.reason?.trim()
+                            ? `${ar ? "سبب الإلغاء" : "Cancellation Reason"}: ${row.guardianRequest.reason.trim()}`
+                            : undefined
+                        }
+                      >
+                        <CalendarX2 size={13} aria-hidden="true" />
+                        {receptionLabel("cancelled", lang)}
+                      </small>
                     )}
                   </dd>
                 </div>
@@ -315,6 +372,11 @@ export function ReceptionBookingRequests({
                         )}
                         {bookingEnded(row) && (
                           <small>
+                            {row.appointmentStatus === "no_show" ? (
+                              <UserX size={13} aria-hidden="true" />
+                            ) : (
+                              <CalendarX2 size={13} aria-hidden="true" />
+                            )}
                             {receptionLabel(row.appointmentStatus, lang)}
                           </small>
                         )}
@@ -472,7 +534,13 @@ export function ReceptionBookingRequests({
       {resultsRequest?.source === "guardian_portal" &&
         !!resultsRequest.guardianRequest?.testResults?.length && (
           <Modal
-            title={ar ? "نتيجة الفحوصات" : "Test Results"}
+            title={ar ? "نتائج فحوصات خارجية" : "External Test Results"}
+            titleIcon={<FlaskConical size={18} aria-hidden="true" />}
+            titleBadge={
+              <small>
+                {ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian"}
+              </small>
+            }
             closeLabel={ar ? "إغلاق" : "Close"}
             onClose={() => setResultsRequestId(null)}
             className="booking-test-result-dialog"

@@ -65,13 +65,16 @@ const receptionRequestColumns = `id,root_record_id,record_version,source,patient
 // Keep each origin's booking workflow and immutable guardian identity. The
 // combined projection is filtered and paginated once, before returning rows.
 // The embedded guardian request matches the booking-request detail, so the
-// review dialog knows a day-only request from a timed one.
+// review dialog knows a day-only request from a timed one. A pending request
+// whose start_at is before the one placeholder (bookingRequestExpiry) lapsed:
+// it reads 'expired'. Expired and guardian-cancelled requests leave the
+// pending list and show only under "all", as closed history.
 var receptionGuardianRequestsSQL = `, display_requests AS (
  SELECT ` + receptionRequestColumns + `,search_text,'' AS guardian_request FROM valid_requests
  UNION ALL
  SELECT r.id,'',r.version,'guardian_portal',r.patient_id,r.patient_id,p.name,
  COALESCE(CAST(n.number AS TEXT),''),'',r.created_at,'',r.start_at,r.visit_type,'','',
- CASE WHEN r.status='approved' THEN 'booked' ELSE 'pending' END,
+ CASE WHEN r.status='approved' THEN 'booked' WHEN r.status='cancelled' THEN 'cancelled' WHEN r.start_at<? THEN 'expired' ELSE 'pending' END,
  COALESCE(a.id,''),COALESCE(a.status,''),COALESCE(bp.booking_day,''),bp.booking_order,COALESCE(a.start_at,''),
  COALESCE(a.visit_type,''),` + visitTypeNamesAsSQL("a.visit_type", "appointment_visit_type") + `,` + receptionAppointmentActionableSQL + `,0,
  COALESCE(t.normalized_text,''),
@@ -91,10 +94,15 @@ var receptionGuardianRequestsSQL = `, display_requests AS (
  JOIN families f ON f.id=r.patient_id LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id
  LEFT JOIN patient_numbers cn ON cn.patient_id=f.root_id
  LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
- WHERE r.status IN ('pending','approved')
+ WHERE r.status IN ('pending','approved','cancelled')
 )`
 
 func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
+	// Guardian request expiry follows the active visit day; reconcile first.
+	if err := s.e.SyncWorkday(r.Context()); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	tx, err := s.e.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		core.Fail(w, r, err)
@@ -129,6 +137,14 @@ func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
 		table, columns = "display_requests", columns+",guardian_request"
 	}
 	where, args := "1=1", []any{}
+	if combined {
+		expiry, expiryErr := s.bookingRequestExpiry(r.Context(), tx, s.e.Now())
+		if expiryErr != nil {
+			core.Fail(w, r, expiryErr)
+			return
+		}
+		args = append(args, core.Time(expiry))
+	}
 	if source := r.URL.Query().Get("source"); source != "" && source != "all" {
 		if source != "doctor_followup" && source != "guardian_portal" {
 			core.Fail(w, r, core.E("invalid_input", 400))
@@ -138,7 +154,7 @@ func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
 		args = append(args, source)
 	}
 	if status != "all" {
-		if status != "pending" && status != "booked" {
+		if status != "pending" && status != "booked" && status != "expired" && status != "cancelled" {
 			core.Fail(w, r, core.E("invalid_input", 400))
 			return
 		}
@@ -181,6 +197,9 @@ func (s *Service) receptionFollowups(w http.ResponseWriter, r *http.Request) {
 			if err = json.Unmarshal([]byte(row["guardianRequest"].(string)), &request); err != nil {
 				core.Fail(w, r, err)
 				return
+			}
+			if row["bookingStatus"] == "expired" {
+				request.EffectiveStatus = "expired"
 			}
 			row["guardianRequest"] = request
 		} else {

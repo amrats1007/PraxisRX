@@ -95,10 +95,6 @@
 .booking-test-results > h3 > svg {
   color: var(--teal);
 }
-.booking-test-results > h3 > small {
-  color: var(--muted);
-  font-weight: 400;
-}
 .booking-test-results > ul {
   display: grid;
   gap: 6px;
@@ -116,14 +112,47 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--bg) 55%, var(--surface));
 }
-.booking-test-result-title {
+/*
+ * Every detail starts with its separator, and the row is pulled back by one
+ * separator width and clipped, so a detail that starts a line (the name, or
+ * one that wrapped) shows no separator and no leading space.
+ */
+.booking-test-result-meta {
+  overflow: hidden;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.booking-test-result-meta > div {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 10px;
+  gap: 2px 0;
+  margin-inline-start: -20px;
 }
-.booking-test-result-title > small {
+.booking-test-result-meta > div > small {
   color: var(--muted);
+}
+.booking-test-result-meta > div > ::before {
+  content: "·";
+  display: inline-block;
+  width: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 400;
+}
+.booking-test-result-meta-label {
+  font-weight: 600;
+}
+/* The window title keeps the guardian attribution quiet, as the list header did. */
+.booking-test-result-dialog .modal-heading h2 > small {
+  color: var(--muted);
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 400;
+}
+.booking-test-result-dialog .modal-title-icon {
+  margin-inline-end: 6px;
+  color: var(--teal);
 }
 .booking-test-results .booking-test-result-summary {
   display: flex;
@@ -169,6 +198,12 @@
   .booking-test-result-dialog .booking-test-result-dialog-layout:has(> section + section) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
+}
+/* Reception's list of reported results: the result sits above its attachments. */
+.booking-test-result-dialog
+  .booking-test-results
+  .booking-test-result-dialog-layout:has(> section + section) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .booking-test-result-dialog-layout h3 {
   margin: 0 0 8px;
@@ -238,9 +273,6 @@
   margin: 0;
   color: var(--danger);
   font-size: var(--text-sm, 0.875rem);
-}
-.booking-test-result-source {
-  color: var(--muted);
 }
 .booking-test-result-files {
   display: flex;

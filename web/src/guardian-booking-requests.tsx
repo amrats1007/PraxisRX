@@ -841,7 +841,9 @@ export function GuardianBookingRequests({
           }
           subtitle={
             editing
-              ? undefined
+              ? ar
+                ? "عدّل اليوم أو نوع الزيارة أو التفاصيل، وسيراجع فريق العيادة الطلب المعدّل."
+                : "Update the day, visit type or details; the clinic team reviews the updated request."
               : ar
                 ? "اختر المريض واليوم ونوع الزيارة، وسيؤكد فريق العيادة الموعد."
                 : "Choose the patient, day and visit type; the clinic team confirms the appointment."
@@ -882,14 +884,18 @@ export function GuardianBookingRequests({
                 moreLabel={ar ? "تحميل مرضى إضافيين" : "Load More Patients"}
               >
                 {editing ? (
-                  <label className="field">
-                    <span>{t("patient")}</span>
-                    <input
-                      aria-label={t("patient")}
-                      value={editing.patientName}
-                      readOnly
-                    />
-                  </label>
+                  // Same full-width wrapper as SelectPatient so the edit form
+                  // keeps the new-request layout (patient row, then date/type).
+                  <div className="patient-picker">
+                    <label className="field">
+                      <span>{t("patient")}</span>
+                      <input
+                        aria-label={t("patient")}
+                        value={editing.patientName}
+                        readOnly
+                      />
+                    </label>
+                  </div>
                 ) : (
                   <SelectPatient
                     patients={verified}

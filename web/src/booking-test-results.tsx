@@ -445,24 +445,31 @@ export function BookingTestResultsList({
       className={("booking-test-results " + className).trim()}
       aria-label={ar ? "نتائج فحوصات خارجية" : "External Test Results"}
     >
-      <h3>
-        <FlaskConical size={15} aria-hidden="true" />
-        {ar ? "نتائج فحوصات خارجية" : "External Test Results"}
-        {!guardian && (
-          <small>
-            {ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian"}
-          </small>
-        )}
-      </h3>
+      {/* Staff see this list inside a dialog whose title already says it. */}
+      {guardian && (
+        <h3>
+          <FlaskConical size={15} aria-hidden="true" />
+          {ar ? "نتائج فحوصات خارجية" : "External Test Results"}
+        </h3>
+      )}
       <ul>
         {results.map((entry, index) => {
-          const details = [
-            entry.category && investigationCategoryLabel(entry.category, ar),
-            entry.testDate && fileDate(entry.testDate, lang),
-            guardian && entry.source,
-            entry.provider,
-          ].filter(Boolean);
+          const fields = [
+            {
+              label: ar ? "الفئة" : "Category",
+              value:
+                entry.category &&
+                investigationCategoryLabel(entry.category, ar),
+            },
+            {
+              label: ar ? "تاريخ الفحص" : "Test Date",
+              value: entry.testDate && fileDate(entry.testDate, lang),
+            },
+            { label: ar ? "مصدر النتيجة" : "Result Source", value: entry.source },
+            { label: ar ? "جهة الفحص" : "Provider", value: entry.provider },
+          ].filter((field) => !!field.value);
           if (guardian) {
+            const details = fields.map((field) => field.value);
             const summary = details.join(" · ");
             return (
               <li className="booking-test-result-summary" key={index}>
@@ -489,27 +496,22 @@ export function BookingTestResultsList({
           }
           return (
             <li key={index}>
-              <div className="booking-test-result-title">
-                <strong>
-                  <bdi>{entry.name}</bdi>
-                </strong>
-                {!!details.length && (
-                  <small>
-                    {details.map((detail, i) => (
-                      <span key={i}>
-                        {i > 0 && " · "}
-                        <bdi>{detail}</bdi>
-                      </span>
-                    ))}
-                  </small>
-                )}
+              {/* Name, then each labelled detail; wraps when space runs out. */}
+              <div className="booking-test-result-meta">
+                <div>
+                  <strong>
+                    <bdi>{entry.name}</bdi>
+                  </strong>
+                  {fields.map((field) => (
+                    <small key={field.label}>
+                      <span className="booking-test-result-meta-label">
+                        {field.label}:
+                      </span>{" "}
+                      <bdi>{field.value}</bdi>
+                    </small>
+                  ))}
+                </div>
               </div>
-              {entry.source && (
-                <small className="booking-test-result-source">
-                  {ar ? "مصدر النتيجة: " : "Result Source: "}
-                  <bdi>{entry.source}</bdi>
-                </small>
-              )}
               <BookingTestResultDetails entry={entry} ar={ar} portal={portal} />
             </li>
           );

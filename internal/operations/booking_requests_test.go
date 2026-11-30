@@ -594,7 +594,11 @@ func TestGuardianReadsOnlyTheBookingRulesForRequests(t *testing.T) {
 		t.Fatal("guardian must see the request rules", code, out)
 	}
 	// Staff-only rules stay with the clinic.
-	if _, leaked := rules["disableCancellation"]; leaked || len(rules) != 7 {
+	// The eighth key lists the result categories the request form offers.
+	if _, ok := rules["investigationCategories"].([]any); !ok {
+		t.Fatal("guardian needs the investigation categories", rules)
+	}
+	if _, leaked := rules["disableCancellation"]; leaked || len(rules) != 8 {
 		t.Fatal("guardian rules must hold only request rules", rules)
 	}
 }

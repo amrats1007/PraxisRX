@@ -77,6 +77,12 @@
   --request-columns: var(--request-base-columns) minmax(7rem, 0.85fr)
     minmax(3.5rem, 0.4fr) var(--request-guardian-columns,) 7rem;
 }
+/* "All" mixes booked rows (icon actions) with pending ones, whose labelled
+ * "Complete Booking" button needs the wider actions column. */
+.reception-followup-requests[data-booked-columns][data-all-statuses] {
+  --request-columns: var(--request-base-columns) minmax(7rem, 0.85fr)
+    minmax(3.5rem, 0.4fr) var(--request-guardian-columns,) 11rem;
+}
 .reception-followup-requests[data-guardian-columns] {
   --request-base-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr)
     minmax(0, 0.85fr);
@@ -189,19 +195,54 @@
   align-items: flex-start;
   gap: 2px;
 }
+/* Shrinks to the date's width so the status badge centres beneath it. */
 .reception-followup-request dd.reception-request-booking-ended {
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
 }
 .reception-request-booking-ended > time {
   color: var(--muted);
+  font-weight: 500;
   text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--danger) 55%, transparent);
 }
+/* The visit's end state reads as a status badge, not loose red text. */
 .reception-request-booking-ended > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
+  border-radius: 999px;
   color: var(--danger);
+  background: var(--danger-soft);
   font-size: var(--font-size-small);
   font-weight: 600;
+  line-height: 1.5;
+}
+.reception-request-booking-ended > small > svg {
+  flex-shrink: 0;
+}
+/*
+ * A booked request whose visit was cancelled or missed: a danger edge and a
+ * faint tint set it apart, and its booking details step back.
+ */
+.reception-followup-request[data-ended] {
+  border-inline-start: 3px solid var(--danger);
+  padding-inline-start: 13px;
+  background: color-mix(in srgb, var(--danger-soft) 35%, var(--surface));
+}
+.reception-followup-request[data-ended]
+  :is(
+    .reception-request-visit-type,
+    .reception-request-date,
+    .reception-request-position
+  )
+  dd {
+  color: var(--muted);
+  font-weight: 500;
 }
 .reception-request-type-change > small {
   color: var(--muted);
@@ -438,5 +479,13 @@
 @media (max-width: 380px) {
   .reception-request-filters {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1199px) {
+  /* Cards keep the ended request's danger edge and tinted outline. */
+  .reception-followup-request[data-ended],
+  .reception-followup-request[data-ended]:last-child {
+    border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+    border-inline-start: 3px solid var(--danger);
   }
 }

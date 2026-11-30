@@ -83,7 +83,9 @@ const bookingRequestFrom = ` FROM booking_requests r JOIN booking_request_histor
  JOIN patients p ON p.id=r.patient_id JOIN users g ON g.id=r.guardian_id LEFT JOIN appointments a ON a.id=r.appointment_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id`
 const bookingRequestSelect = `SELECT r.id,r.patient_id,r.guardian_id,r.start_at,r.visit_type,r.priority,r.chief_complaint,r.notes,r.status,coalesce(r.appointment_id,''),r.reason,r.version,r.created_at,r.updated_at,p.name,g.name,coalesce(a.status,''),coalesce(a.start_at,''),coalesce(bp.booking_day,''),bp.booking_order,r.day_only,` + patientNumberFields + bookingRequestFrom
 
-func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, expirePending bool) (BookingRequest, error) {
+// expiry comes from bookingRequestExpiry: a pending request whose start_at is
+// before it has lapsed.
+func scanBookingRequest(scanner interface{ Scan(...any) error }, expiry time.Time, expirePending bool) (BookingRequest, error) {
 	var row BookingRequest
 	var canonicalNumber sql.NullString
 	var order sql.NullInt64
@@ -104,14 +106,46 @@ func scanBookingRequest(scanner interface{ Scan(...any) error }, now time.Time, 
 		if err != nil {
 			return row, err
 		}
-		if start.Before(now) {
+		if start.Before(expiry) {
 			row.EffectiveStatus = "expired"
 		}
 	}
 	return row, nil
 }
+
+// bookingRequestExpiry returns the instant before which a pending request's
+// start_at means it has lapsed. With automatic visit closure active, a request
+// lapses when its day's visits close: once the active visit day has moved past
+// the request's day. start_at always lies on the request's Cairo civil day, so
+// the cutoff is the first instant of the active visit day. Without automatic
+// closure, a request lapses at its stored time (the end of clinic hours).
+// Reads reconcile the workday before opening their transaction; commands do so
+// under the engine's write lock.
+func (s *Service) bookingRequestExpiry(ctx context.Context, q queryer, now time.Time) (time.Time, error) {
+	w, err := core.ReadWorkday(ctx, q, now)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if w != nil {
+		return clinicDay(w.Day)
+	}
+	// Requested times are validated to the whole five-minute grid and stored
+	// in canonical UTC. Ceil a fractional current second for a strict-before
+	// SQL filter: exact requested start remains pending; even one nanosecond
+	// later is expired.
+	cutoff := now.Truncate(time.Second)
+	if now.Nanosecond() != 0 {
+		cutoff = cutoff.Add(time.Second)
+	}
+	return cutoff, nil
+}
+
 func (s *Service) bookingRequest(ctx context.Context, q queryer, id string, now time.Time) (BookingRequest, error) {
-	row, err := scanBookingRequest(q.QueryRowContext(ctx, bookingRequestSelect+" WHERE r.id=?", id), now, core.ActorFrom(ctx).Portal != "staff")
+	expiry, err := s.bookingRequestExpiry(ctx, q, now)
+	if err != nil {
+		return BookingRequest{}, err
+	}
+	row, err := scanBookingRequest(q.QueryRowContext(ctx, bookingRequestSelect+" WHERE r.id=?", id), expiry, core.ActorFrom(ctx).Portal != "staff")
 	if err != nil {
 		return row, err
 	}
@@ -186,19 +220,12 @@ func (s *Service) bookingRequestReadTx(r *http.Request) (*sql.Tx, error) {
 	return tx, nil
 }
 
-// Requested times are validated to the whole five-minute grid and stored in
-// canonical UTC. Ceil a fractional current second for a strict-before SQL
-// filter: exact requested start remains pending; even one nanosecond later
-// is expired. Filtering happens BEFORE limit/offset, without floating dates.
-func bookingRequestExpiryCutoff(now time.Time) string {
-	cutoff := now.Truncate(time.Second)
-	if now.Nanosecond() != 0 {
-		cutoff = cutoff.Add(time.Second)
-	}
-	return core.Time(cutoff)
-}
-
 func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
+	// Expiry follows the active visit day; reconcile it before reading.
+	if err := s.e.SyncWorkday(r.Context()); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	tx, err := s.bookingRequestReadTx(r)
 	if err != nil {
 		core.Fail(w, r, err)
@@ -243,12 +270,17 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 		where += " AND r.start_at>=? AND r.start_at<?"
 		args = append(args, core.Time(start), core.Time(end))
 	}
-	now := s.e.Now()
+	expiry, err := s.bookingRequestExpiry(r.Context(), tx, s.e.Now())
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	// Filtering happens BEFORE limit/offset, without floating dates.
 	status := r.URL.Query().Get("status")
 	history := actor.Portal == "guardian" && status == "history"
 	if history {
 		where += " AND (r.status<>'pending' OR r.start_at<?)"
-		args = append(args, bookingRequestExpiryCutoff(now))
+		args = append(args, core.Time(expiry))
 	} else if status != "" && status != "all" {
 		switch status {
 		case "pending", "approved", "rejected", "cancelled", "expired":
@@ -261,7 +293,7 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 			args = append(args, status)
 		} else {
 			where += " AND CASE WHEN r.status='pending' AND r.start_at<? THEN 'expired' ELSE r.status END=?"
-			args = append(args, bookingRequestExpiryCutoff(now), status)
+			args = append(args, core.Time(expiry), status)
 		}
 	}
 	limit, offset, err := core.ParsePage(r)
@@ -285,7 +317,7 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []BookingRequest{}
 	for cursor.Next() {
-		row, scanErr := scanBookingRequest(cursor, now, actor.Portal != "staff")
+		row, scanErr := scanBookingRequest(cursor, expiry, actor.Portal != "staff")
 		if scanErr != nil {
 			cursor.Close()
 			core.Fail(w, r, scanErr)
@@ -318,6 +350,10 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) bookingRequestDetail(w http.ResponseWriter, r *http.Request) {
+	if err := s.e.SyncWorkday(r.Context()); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	tx, err := s.bookingRequestReadTx(r)
 	if err != nil {
 		core.Fail(w, r, err)

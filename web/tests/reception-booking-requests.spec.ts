@@ -554,11 +554,12 @@ for (const lang of ["ar", "en"])
         exact: true,
       },
     );
+    // "All" mixes booked and unbooked rows, so it keeps the booking columns.
     await bookingStatus.selectOption("all");
     await expect(row).toBeVisible();
-    await expect(headers).toHaveCount(5);
-    await expect(visitDate).toHaveCount(0);
-    await expect(position).toHaveCount(0);
+    await expect(headers).toHaveCount(7);
+    await expect(visitDate).toHaveCount(1);
+    await expect(position).toHaveCount(1);
     await bookingStatus.selectOption("booked");
     await expect(headers.nth(4)).toHaveText(
       ar ? "تاريخ الزيارة" : "Visit Date",
@@ -1491,7 +1492,9 @@ for (const lang of ["ar", "en"] as const) {
     }
     await resultButton.press("Enter");
     const reported = page.getByRole("dialog", {
-      name: ar ? "نتيجة الفحوصات" : "Test Results",
+      name: ar
+        ? "نتائج فحوصات خارجية كما أبلغ بها ولي الأمر"
+        : "External Test Results As reported by the guardian",
       exact: true,
     });
     await expect(reported).toBeVisible();
@@ -1509,11 +1512,6 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     await expect(result.getByText("No consolidation")).toBeVisible();
     await expect(reported.getByText("Scan Center")).toBeVisible();
-    await expect(
-      reported.getByText(
-        ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian",
-      ),
-    ).toBeVisible();
     await expect(
       reported.getByText(ar ? "أشعة" : "Imaging", { exact: true }),
     ).toBeVisible();
@@ -1572,3 +1570,70 @@ for (const lang of ["ar", "en"] as const) {
     );
   });
 }
+
+// "All" shows the booking columns beside the guardian columns; a pending
+// row's labelled "Complete Booking" button must still fit its actions column.
+test("all requests keep complete booking inside its row", async ({ page }) => {
+  const f = await requestsFixture(page, "ar", true, true);
+  const request = {
+    id: "guardian-pending",
+    patientId: "p1",
+    patientName: f.patient.name,
+    guardianId: "g1",
+    guardianName: "ولي أمر الاختبار",
+    startAt: "2026-10-26T09:00:00Z",
+    visitType: "exam",
+    priority: "normal",
+    chiefComplaint: "",
+    notes: "ملاحظة طويلة من ولي الأمر عن حالة المريض",
+    status: "pending",
+    effectiveStatus: "pending",
+    version: 1,
+  };
+  const pending = {
+    ...f.followup,
+    id: request.id,
+    source: "guardian_portal",
+    requestedDate: request.startAt,
+    guardianRequest: request,
+  };
+  f.setRows([
+    pending,
+    {
+      ...pending,
+      id: "guardian-booked",
+      bookingStatus: "booked",
+      appointmentId: "guardian-appointment",
+      bookingDay: "2026-10-26",
+      bookingOrder: 1,
+      guardianRequest: { ...request, id: "guardian-booked", status: "approved" },
+    },
+  ]);
+  await page.goto("/staff/guardian-portal");
+  await page.getByRole("tab", { name: "طلبات الحجز", exact: true }).click();
+  await page
+    .getByLabel("حالة الحجز", { exact: true })
+    .selectOption("all");
+  const row = page.locator(".reception-followup-request", {
+    has: page.getByRole("button", { name: "استكمال الحجز" }),
+  });
+  await expect(row).toHaveCount(1);
+  for (const width of [1920, 1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const button = await row
+      .getByRole("button", { name: "استكمال الحجز" })
+      .boundingBox();
+    const box = await row.boundingBox();
+    expect(button && box).toBeTruthy();
+    expect(button!.x).toBeGreaterThanOrEqual(box!.x);
+    expect(button!.x + button!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.screenshot({
+    path: test.info().outputPath("all-requests-actions.png"),
+  });
+});
