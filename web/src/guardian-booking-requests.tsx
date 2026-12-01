@@ -14,7 +14,6 @@ import {
   Clock3,
   History,
   Hourglass,
-  ListOrdered,
   Stethoscope,
   TriangleAlert,
 } from "lucide-react";
@@ -698,17 +697,6 @@ export function GuardianBookingRequests({
       </span>
     );
   };
-  const bookingPositionTag = (bookingDay: unknown, bookingOrder: unknown) => {
-    const order = Number(bookingOrder);
-    if (!bookingDay || !Number.isInteger(order) || order < 1) return null;
-    return (
-      <span className="guardian-booking-tag" data-tone="position">
-        <ListOrdered size={14} aria-hidden="true" />
-        {ar ? "دور الحجز" : "Position"}{" "}
-        <bdi dir="ltr">{order}</bdi>
-      </span>
-    );
-  };
   const pending = (requests.data || []).filter(
     (row) => row.effectiveStatus === "pending",
   );
@@ -719,14 +707,6 @@ export function GuardianBookingRequests({
       {rows.map((row) => {
         const type = visitTypeName(row.visitType);
         const priorityBadge = priorityTag(row.priority);
-        const positionBadge =
-          row.effectiveStatus === "approved" &&
-          row.appointmentStatus !== "cancelled"
-            ? bookingPositionTag(
-                row.appointmentBookingDay,
-                row.appointmentBookingOrder,
-              )
-            : null;
         const cancelled = row.effectiveStatus === "cancelled";
         const cancellationReason = cancelled ? row.reason?.trim() : undefined;
         return (
@@ -786,7 +766,7 @@ export function GuardianBookingRequests({
                   </span>
                 )}
               </p>
-              {(type || priorityBadge || positionBadge) && (
+              {(type || priorityBadge) && (
                 <p className="guardian-booking-tags">
                   {type && (
                     <span className="guardian-booking-tag">
@@ -795,7 +775,6 @@ export function GuardianBookingRequests({
                     </span>
                   )}
                   {priorityBadge}
-                  {positionBadge}
                 </p>
               )}
             </div>
@@ -1176,10 +1155,6 @@ export function GuardianBookingRequests({
                       .map((row) => {
                         const type = visitTypeName(field(row, "visitType"));
                         const priorityBadge = priorityTag(row.priority);
-                        const positionBadge = bookingPositionTag(
-                          row.bookingDay,
-                          row.bookingOrder,
-                        );
                         const rowComplaint = String(
                           field(row, "chiefComplaint"),
                         );
@@ -1227,7 +1202,7 @@ export function GuardianBookingRequests({
                                     </>
                                   )}
                                 </p>
-                                {(type || priorityBadge || positionBadge) && (
+                                {(type || priorityBadge) && (
                                   <p className="guardian-booking-tags">
                                     {type && (
                                       <span className="guardian-booking-tag">
@@ -1239,7 +1214,6 @@ export function GuardianBookingRequests({
                                       </span>
                                     )}
                                     {priorityBadge}
-                                    {positionBadge}
                                   </p>
                                 )}
                               </div>

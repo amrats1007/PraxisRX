@@ -546,6 +546,7 @@ export function ReceptionBookingRequests({
               results={resultsRequest.guardianRequest.testResults}
               lang={lang}
               portal="staff"
+              bare
             />
           </Modal>
         )}

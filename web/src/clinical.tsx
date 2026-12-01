@@ -61,7 +61,14 @@ import { ClinicalRoomList } from "./clinical-room-list";
 import { useDeviceClass, useFingerInput } from "./device-class";
 import { PageHeading, workspacePageDescription } from "./page-heading";
 import { ClinicalTabHistory } from "./clinical-tab-history";
-import { clinicalHistoryKinds } from "./clinical-tab-history-model";
+import {
+  ClinicalHistoryTimeline,
+  ClinicalHistoryTimelineEntry,
+} from "./clinical-history-timeline";
+import {
+  clinicVaccinationKinds,
+  isClinicVaccination,
+} from "./vaccination-model";
 import { PatientFileClinical } from "./patient-file-clinical";
 import { VaccinationRecordDetails } from "./vaccination-record-details";
 import "./vaccination.css";
@@ -1263,9 +1270,6 @@ function ClinicalWorkspace({
                       <GuardianVaccinationHistory
                         key={patientId}
                         patientId={patientId}
-                        birthDate={
-                          patientOptions.find((p) => p.id === patientId)?.dob
-                        }
                       />
                     )}
                     {!guardian && mayReadTests && tab === "test" && (
@@ -1361,53 +1365,40 @@ function ClinicalWorkspace({
     </ApplicationScope>
   );
 }
-function GuardianVaccinationHistory({
-  patientId,
-  birthDate,
-}: {
-  patientId: string;
-  birthDate?: string;
-}) {
-  const { lang, t } = useApp();
+function GuardianVaccinationHistory({ patientId }: { patientId: string }) {
   const vaccinations = useResource<Row[]>(
-    `/guardian/records?patientId=${encodeURIComponent(patientId)}&kind=${clinicalHistoryKinds.vaccine.join(",")}&limit=25`,
+    `/guardian/records?patientId=${encodeURIComponent(patientId)}&kind=${clinicVaccinationKinds.join(",")}&limit=25`,
+  );
+  const clinicVaccinations = (vaccinations.data || []).filter(
+    isClinicVaccination,
   );
   return (
     <State resource={vaccinations}>
-      {vaccinations.data?.length ? (
-        <div className="timeline">
-          {vaccinations.data.map((record) => {
+      {clinicVaccinations.length ? (
+        <ClinicalHistoryTimeline>
+          {clinicVaccinations.map((record) => {
             const body = parse(record.body) || {};
             const administered =
               body.answers?.administeredDate ||
               body.administeredDate ||
-              body.administeredAt;
+              body.answers?.administeredAt ||
+              body.administeredAt ||
+              "";
             return (
-              <Card
+              <ClinicalHistoryTimelineEntry
                 key={record.id}
-                title={t(
-                  record.kind === "vaccination" ? "vaccine" : record.kind,
-                )}
-                aside={
-                  administered && (
-                    <div className="guardian-record-meta">
-                      <time dateTime={administered}>
-                        {fileDate(administered, lang)}
-                      </time>
-                    </div>
-                  )
-                }
+                date={administered}
+                visitId={record.visitId}
               >
-                <VaccinationRecordDetails
-                  record={record}
-                  birthDate={birthDate}
-                />
-              </Card>
+                <article className="clinical-history-visit">
+                  <VaccinationRecordDetails record={record} guardian />
+                </article>
+              </ClinicalHistoryTimelineEntry>
             );
           })}
-        </div>
+        </ClinicalHistoryTimeline>
       ) : (
-        <Empty context="clinicalLatestVaccination" />
+        <Empty context="guardianClinicVaccinations" />
       )}
     </State>
   );

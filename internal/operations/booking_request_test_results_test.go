@@ -212,12 +212,24 @@ func TestVisitShowsGuardianReportedResultsAfterArrival(t *testing.T) {
 	if data["requestId"] != id || len(results) != 1 || results[0].(map[string]any)["name"] != "CBC" || len(results[0].(map[string]any)["attachments"].([]any)) != 1 {
 		t.Fatalf("visit results: %v", data)
 	}
-	code, out = h.call("staff", "GET", "booking-test-result-visits?patientId=p", "", "")
+	code, out = h.call("staff", "GET", "patients/p/booking-test-result-visits", "", "")
 	if visits, _ := out["data"].([]any); code != 200 || len(visits) != 1 || visits[0].(map[string]any)["visitId"] != visit["id"] {
 		t.Fatalf("result visits: %d %v", code, out)
 	}
-	if code, out = h.call("staff", "GET", "booking-test-result-visits?patientId=other", "", ""); code != 200 || len(out["data"].([]any)) != 0 {
+	if code, out = h.call("staff", "GET", "patients/other/booking-test-result-visits", "", ""); code != 404 {
 		t.Fatalf("other patient: %d %v", code, out)
+	}
+	// The guardian reads the results they sent, on the visit and in its list.
+	code, out = h.call("guardian", "GET", "visits/"+visit["id"].(string)+"/booking-test-results", "", "")
+	if code != 200 || len(out["data"].(map[string]any)["testResults"].([]any)) != 1 {
+		t.Fatalf("guardian visit results: %d %v", code, out)
+	}
+	code, out = h.call("guardian", "GET", "patients/p/booking-test-result-visits", "", "")
+	if visits, _ := out["data"].([]any); code != 200 || len(visits) != 1 {
+		t.Fatalf("guardian result visits: %d %v", code, out)
+	}
+	if code, out = h.call("guardian", "GET", "patients/other/booking-test-result-visits", "", ""); code != 404 {
+		t.Fatalf("guardian unbound patient: %d %v", code, out)
 	}
 	if code, out = h.call("staff", "GET", "visits/missing/booking-test-results", "", ""); code != 404 {
 		t.Fatalf("missing visit: %d %v", code, out)

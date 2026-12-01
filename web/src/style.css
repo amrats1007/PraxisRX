@@ -1596,7 +1596,7 @@ dd {
 }
 .attribution {
   border-top: 1px solid var(--border);
-  padding: 2px 34px;
+  padding: 6px 34px;
   text-align: start;
   color: var(--muted);
   font-size: var(--font-size-small);

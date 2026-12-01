@@ -35,7 +35,7 @@ export function PatientRecordBody({
   /** For views that list the visit's requested tests in their own section. */
   hideRequestedTests?: boolean;
 }) {
-  const { t, lang } = useApp();
+  const { t, lang, actor } = useApp();
   if (
     record.kind === "diagnosis" ||
     record.kind === "medical_examination" ||
@@ -138,7 +138,8 @@ export function PatientRecordBody({
         .filter(
           ([k]) =>
             !["tasks", "amendment", "provenance"].includes(k) &&
-            !(followup && ["typeNameAr", "typeNameEn"].includes(k)),
+            !(followup && ["typeNameAr", "typeNameEn"].includes(k)) &&
+            !(followup && k === "notes" && actor?.portal === "guardian"),
         )
         .map(([key, value]) => {
           const text =

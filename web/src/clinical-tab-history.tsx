@@ -120,7 +120,9 @@ export function ClinicalTabHistory({
 }) {
   const { lang, actor } = useApp();
   const ar = lang === "ar";
-  const prefix = actor?.portal === "guardian" ? "/guardian" : "/staff";
+  const guardian = actor?.portal === "guardian";
+  const guardianTimeline = guardian && allVisits;
+  const prefix = guardian ? "/guardian" : "/staff";
   const [selected, setSelected] = useState<ClinicalHistoryEntry | null>(null);
   const kinds = historyKindsForTab(tab);
   const visitBased = tab === "visitIntake" || tab === "growth";
@@ -216,7 +218,7 @@ export function ClinicalTabHistory({
     </article>
   );
   return (
-    <div className="clinical-history-section">
+    <div className={guardianTimeline ? undefined : "clinical-history-section"}>
       {!allVisits && (
         <header className="clinical-history-heading">
           <h3>
@@ -225,7 +227,12 @@ export function ClinicalTabHistory({
           </h3>
         </header>
       )}
-      <section className="clinical-previous-visits" aria-label={title}>
+      <section
+        className={
+          guardianTimeline ? "file-section-stack" : "clinical-previous-visits"
+        }
+        aria-label={title}
+      >
         <State resource={{ ...visitResource, hasMore: false }}>
           <State
             resource={visitBased ? visitResource : records}

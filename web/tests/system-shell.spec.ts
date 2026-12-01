@@ -1,9 +1,28 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 // Keep page.route fixtures authoritative when exercising the production shell.
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => {
+  await serveRegistrationBuild(page);
+  await page.routeWebSocket("**/api/v1/guardian/events", () => {});
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route("**/api/v1/guardian/children", (route) =>
+    route.fulfill({ json: { data: { patients: [], requests: [] } } }),
+  );
+});
 
-const policies = ["terms", "privacy", "refund"].flatMap((kind) =>
+const policies: {
+  id: string;
+  kind: string;
+  language: string;
+  title: string;
+  content: string;
+  version: number;
+  footer?: boolean;
+}[] = ["terms", "privacy", "refund"].flatMap((kind) =>
   ["ar", "en"].map((language) => ({
     id: kind + "-" + language,
     kind,
@@ -23,6 +42,7 @@ async function shell(
     lang?: "ar" | "en";
     dark?: boolean;
     setup?: boolean;
+    signedInGuardian?: boolean;
     path?: string;
     policies?: typeof policies;
   } = {},
@@ -47,6 +67,7 @@ async function shell(
         data: {
           clinic: { nameAr: "عيادة الاختبار", nameEn: "Test clinic" },
           policies: options.policies || policies,
+          guardianPortalEnabled: true,
         },
       },
     }),
@@ -57,12 +78,28 @@ async function shell(
     }),
   );
   await page.route("**/api/v1/guardian/auth/me", (route) =>
-    route.fulfill({
-      status: 401,
-      json: { error: { code: "unauthorized", message: "Sign In" } },
-    }),
+    options.signedInGuardian
+      ? route.fulfill({
+          json: {
+            data: {
+              actor: {
+                id: "synthetic-guardian",
+                portal: "guardian",
+                name: "Synthetic Guardian",
+                permissions: [],
+              },
+              policiesAcknowledged: true,
+            },
+          },
+        })
+      : route.fulfill({
+          status: 401,
+          json: { error: { code: "unauthorized", message: "Sign In" } },
+        }),
   );
-  await page.goto(options.path || "/");
+  await page.goto(
+    options.path || (options.signedInGuardian ? "/guardian/home" : "/"),
+  );
 }
 
 test("icon-only header controls remain accessible and retain choices across reload", async ({
@@ -113,7 +150,7 @@ test("icon-only header controls remain accessible and retain choices across relo
 });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} footer policies open published content from setup and login without leaving the form`, async ({
+  test(`${lang} setup and sign-in keep the footer attribution without policy links`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -122,8 +159,6 @@ for (const lang of ["ar", "en"] as const) {
       { setup: false, path: "/guardian" },
     ]) {
       await shell(page, { lang, dark: true, ...location });
-      const username = page.locator('input[name="username"]');
-      await username.fill("retained-draft");
       const footer = page.locator("footer.attribution");
       await expect(page.locator(".public-header .brand-name")).toHaveText(
         "PraxisRX",
@@ -178,54 +213,7 @@ for (const lang of ["ar", "en"] as const) {
           exact: true,
         }),
       ).toHaveAttribute("href", "https://misktech.vercel.app/");
-      // Each link reads as the clinic's published title, not the policy kind.
-      for (const kind of ["terms", "privacy", "refund"]) {
-        const label =
-          lang === "ar" ? "سياسة العيادة " + kind : "Clinic " + kind;
-        const link = footer.getByRole("button", { name: label, exact: true });
-        await link.scrollIntoViewIfNeeded();
-        const footerHeight = (await footer.boundingBox())!.height;
-        const pageHeight = await page.evaluate(
-          () => document.documentElement.scrollHeight,
-        );
-        await link.click();
-        await expect(link).toHaveAttribute("aria-expanded", "true");
-        const dialog = page.getByRole("dialog", {
-          name: lang === "ar" ? "سياسة العيادة " + kind : "Clinic " + kind,
-          exact: true,
-        });
-        await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveAttribute("aria-modal", "true");
-        await expect(dialog).toContainText(
-          lang === "ar"
-            ? "سياسة عربية منشورة " + kind
-            : "Published clinic policy " + kind,
-        );
-        const box = (await dialog.boundingBox())!;
-        expect(Math.abs(box.x + box.width / 2 - 195)).toBeLessThan(2);
-        expect(Math.abs(box.y + box.height / 2 - 422)).toBeLessThan(2);
-        expect((await footer.boundingBox())!.height).toBe(footerHeight);
-        expect(
-          await page.evaluate(() => document.documentElement.scrollHeight),
-        ).toBe(pageHeight);
-        const close = dialog.getByRole("button", {
-          name: lang === "ar" ? "إغلاق السياسة" : "Close Policy",
-          exact: true,
-        });
-        await expect(close).toBeFocused();
-        await page.keyboard.press("Shift+Tab");
-        await expect(dialog.locator(".modal-content")).toBeFocused();
-        await page.keyboard.press("Tab");
-        await expect(close).toBeFocused();
-        await expect(page).toHaveURL(
-          new RegExp(location.path === "/" ? "/$" : "/guardian$"),
-        );
-        await expect(username).toHaveValue("retained-draft");
-        await page.keyboard.press("Escape");
-        await expect(dialog).not.toBeVisible();
-        await expect(link).toHaveAttribute("aria-expanded", "false");
-        await expect(link).toBeFocused();
-      }
+      await expect(footer.locator(".footer-policy-links")).toHaveCount(0);
       const mainBox = await page.locator("main.public-main").boundingBox();
       const footerBox = await footer.boundingBox();
       // Gecko rounds adjacent fractional layout coordinates independently.
@@ -245,7 +233,7 @@ for (const lang of ["ar", "en"] as const) {
 test("an unpublished clinic policy is explained without fabricating policy text", async ({
   page,
 }) => {
-  await shell(page, { setup: true, policies: [] });
+  await shell(page, { signedInGuardian: true, policies: [] });
   const footer = page.locator("footer.attribution");
   await footer
     .getByRole("button", { name: "Privacy and Data Security", exact: true })
@@ -264,7 +252,11 @@ test("footer leaves out a published policy the clinic hid from it", async ({
     ...policy,
     footer: !(policy.kind === "privacy" && policy.language === "ar"),
   }));
-  await shell(page, { lang: "ar", policies: hiddenArabicPrivacy });
+  await shell(page, {
+    lang: "ar",
+    signedInGuardian: true,
+    policies: hiddenArabicPrivacy,
+  });
   const footer = page.locator("footer.attribution");
   await expect(
     footer.getByRole("button", { name: "سياسة العيادة terms", exact: true }),
@@ -284,7 +276,7 @@ test("footer leaves out a published policy the clinic hid from it", async ({
 });
 
 test("footer links read as the published policy titles", async ({ page }) => {
-  await shell(page, { lang: "ar" });
+  await shell(page, { lang: "ar", signedInGuardian: true });
   const links = page.locator("footer.attribution .footer-policy-links button");
   await expect(links).toHaveText([
     "سياسة العيادة terms",
@@ -294,6 +286,7 @@ test("footer links read as the published policy titles", async ({ page }) => {
   // A kind without a published version keeps its generic name.
   await shell(page, {
     lang: "ar",
+    signedInGuardian: true,
     policies: policies.filter((policy) => policy.kind !== "refund"),
   });
   await expect(links).toHaveText([
@@ -308,6 +301,7 @@ test("footer drops the policy links when every published policy is hidden", asyn
 }) => {
   await shell(page, {
     lang: "ar",
+    signedInGuardian: true,
     policies: policies.map((policy) => ({ ...policy, footer: false })),
   });
   const footer = page.locator("footer.attribution");
@@ -320,6 +314,7 @@ test("footer uses the published alternative language when the selected policy ha
 }) => {
   await shell(page, {
     lang: "ar",
+    signedInGuardian: true,
     policies: policies.filter((policy) => policy.language === "en"),
   });
   const footer = page.locator("footer.attribution");
@@ -350,7 +345,7 @@ test("long published policies scroll inside the modal and close by button or bac
     (_, index) => "Published policy paragraph " + index,
   ).join("\n\n");
   await shell(page, {
-    setup: true,
+    signedInGuardian: true,
     policies: policies.map((policy) => ({ ...policy, content: longContent })),
   });
   const trigger = page.getByRole("button", {
@@ -362,8 +357,16 @@ test("long published policies scroll inside the modal and close by button or bac
     name: "Clinic privacy",
     exact: true,
   });
+  const close = dialog.getByRole("button", { name: "Close Policy" });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(close).toBeFocused();
   await expect(dialog).toContainText("Published policy paragraph 79");
   const content = dialog.locator(".modal-content");
+  await page.keyboard.press("Shift+Tab");
+  await expect(content).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
   expect(
     await content.evaluate(
       (element) => element.scrollHeight > element.clientHeight,
@@ -375,12 +378,17 @@ test("long published policies scroll inside the modal and close by button or bac
   expect(
     await content.evaluate((element) => element.scrollTop),
   ).toBeGreaterThan(0);
-  await dialog.getByRole("button", { name: "Close Policy" }).click();
+  await close.click();
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.click();
   await expect(dialog).toBeVisible();
   await page.mouse.click(4, 4);
   await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toBeFocused();
 });

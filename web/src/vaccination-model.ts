@@ -154,6 +154,19 @@ export function vaccinationLocationLabel(
   if (location === "outside") return ar ? "خارج العيادة" : "Outside Clinic";
   return "—";
 }
+
+export const clinicVaccinationKinds = [
+  "vaccination",
+  "vaccination_administration",
+];
+
+export function isClinicVaccination(record: Row): boolean {
+  if (!clinicVaccinationKinds.includes(record.kind)) return false;
+  const location = vaccinationLocation(record);
+  // Legacy vaccination records can describe clinic administrations without a location.
+  return location === "clinic" || (record.kind === "vaccination" && !location);
+}
+
 export function vaccinationScheduleRows(
   rows: Row[],
   birthDate: string,

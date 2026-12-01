@@ -756,6 +756,18 @@ for (const lang of ["ar", "en"] as const)
     await expect(tab.locator(".visit-results-count")).toHaveText("1");
     await tab.click();
     const panel = page.locator("[data-guardian-reported-results]");
+    await expect(
+      panel.getByRole("heading", {
+        name: ar
+          ? /النتائج المسجلة بواسطة ولي الأمر/
+          : /Results Recorded by the Guardian/,
+      }),
+    ).toBeVisible();
+    const item = panel.locator(".booking-test-result-item > details");
+    await expect(item).not.toHaveAttribute("open");
+    await expect(panel.getByText("Hb 11.2")).toBeHidden();
+    await item.locator("summary").click();
+    await expect(panel.getByText("Hb 11.2")).toBeVisible();
     await expect(panel).toContainText("Guardian CBC");
     await expect(panel).toContainText("Hb 11.2");
     await expect(panel).toContainText("Mona Guardian");

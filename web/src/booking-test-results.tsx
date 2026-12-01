@@ -1,4 +1,4 @@
-import { FlaskConical, Plus, Trash2, Upload } from "lucide-react";
+import { FlaskConical, Plus, Trash2, Upload, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { api } from "./api";
 import { fileDate } from "./patient-file-date";
@@ -468,30 +468,34 @@ export function BookingTestResultsList({
   lang,
   portal,
   className = "",
+  expanded = false,
+  bare = false,
 }: {
   results?: BookingTestResult[];
   lang: string;
   portal: "guardian" | "staff";
   className?: string;
+  /** Guardians see full result cards instead of summary rows. */
+  expanded?: boolean;
+  /** Inside a window whose title already names them: no heading. */
+  bare?: boolean;
 }) {
   const [shownResult, setShownResult] = useState<BookingTestResult | null>(
     null,
   );
   if (!results?.length) return null;
   const ar = lang === "ar";
-  const guardian = portal === "guardian";
-  return (
-    <section
-      className={("booking-test-results " + className).trim()}
-      aria-label={ar ? "نتائج فحوصات خارجية" : "External Test Results"}
-    >
-      {/* Staff see this list inside a dialog whose title already says it. */}
-      {guardian && (
-        <h3>
-          <FlaskConical size={15} aria-hidden="true" />
-          {ar ? "نتائج فحوصات خارجية" : "External Test Results"}
-        </h3>
-      )}
+  const guardian = portal === "guardian" && !expanded;
+  // The guardian's own booking lists keep their original heading.
+  const title = guardian
+    ? ar
+      ? "نتائج فحوصات خارجية"
+      : "External Test Results"
+    : ar
+      ? "النتائج المسجلة بواسطة ولي الأمر"
+      : "Results Recorded by the Guardian";
+  const body = (
+    <>
       <ul>
         {results.map((entry, index) => {
           const fields = bookingTestResultFields(entry, lang);
@@ -528,10 +532,15 @@ export function BookingTestResultsList({
               </li>
             );
           }
+          // Each result starts closed and opens on its own.
           return (
-            <li key={index}>
-              <BookingTestResultMeta name={entry.name} fields={fields} />
-              <BookingTestResultDetails entry={entry} ar={ar} portal={portal} />
+            <li key={index} className="booking-test-result-item">
+              <details>
+                <summary>
+                  <BookingTestResultMeta name={entry.name} fields={fields} />
+                </summary>
+                <BookingTestResultDetails entry={entry} ar={ar} portal={portal} />
+              </details>
             </li>
           );
         })}
@@ -550,6 +559,43 @@ export function BookingTestResultsList({
           <BookingTestResultDetails entry={shownResult} ar={ar} portal={portal} />
         </Modal>
       )}
+    </>
+  );
+  if (bare)
+    return (
+      <section
+        className={("booking-test-results " + className).trim()}
+        aria-label={title}
+      >
+        {body}
+      </section>
+    );
+  return (
+    <section
+      className={("booking-test-results " + className).trim()}
+      data-guardian-recorded-results="true"
+      aria-label={title}
+    >
+      <h3>
+        <FlaskConical size={15} aria-hidden="true" />
+        {title}
+        {!guardian && (
+          <span className="booking-test-results-count">{results.length}</span>
+        )}
+      </h3>
+      {body}
     </section>
+  );
+}
+
+/** Heads the external results the clinic team captured itself. */
+export function TeamRecordedResultsHeading({ lang }: { lang: string }) {
+  return (
+    <h4 className="team-recorded-results-heading">
+      <UsersRound size={15} aria-hidden="true" />
+      {lang === "ar"
+        ? "النتائج المسجلة بواسطة الفريق"
+        : "Results Recorded by the Team"}
+    </h4>
   );
 }

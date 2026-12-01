@@ -64,6 +64,8 @@ export async function bookingRequestFixture(
     patientName: child.name,
     startAt: "2030-01-14T11:00:00Z",
     endAt: "2030-01-14T11:20:00Z",
+    bookingDay: "2030-01-14",
+    bookingOrder: 2,
     visitType: "consult",
     priority: "normal",
     status: "scheduled",

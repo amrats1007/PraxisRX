@@ -272,9 +272,7 @@ test("guardian booking history shows five requests per page", async ({
   const positionBadges = history.locator(
     '.guardian-booking-tag[data-tone="position"]',
   );
-  await expect(positionBadges).toHaveCount(1);
-  await expect(positionBadges).toHaveText("دور الحجز 3");
-  await expect(positionBadges.locator("svg")).toBeVisible();
+  await expect(positionBadges).toHaveCount(0);
   await expect(
     history.locator('.guardian-booking-tag[data-tone="urgent"]'),
   ).toHaveText("عاجل");
@@ -313,6 +311,9 @@ test("approved legacy booking remains confirmed and cancellable", async ({
   const priority = calendar.locator('.guardian-booking-tag[data-tone="normal"]');
   await expect(priority).toHaveText("Normal");
   await expect(priority.locator("svg")).toBeVisible();
+  await expect(
+    calendar.locator('.guardian-booking-tag[data-tone="position"]'),
+  ).toHaveCount(0);
   await calendar
     .getByRole("button", { name: "Cancel Appointment", exact: true })
     .click();
@@ -636,6 +637,10 @@ test("guardian edits a pending request and opens its test report on demand", asy
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/C6UAAAAASUVORK5CYII=", "base64"),
   }));
+  await expect(page.getByText("النتائج المسجلة بواسطة ولي الأمر")).toHaveCount(0);
+  await expect(
+    request.getByRole("heading", { name: "نتائج فحوصات خارجية", exact: true }),
+  ).toBeVisible();
   await expect(request.locator(".booking-test-result-summary-text")).toHaveCSS(
     "white-space",
     "nowrap",

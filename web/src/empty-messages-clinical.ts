@@ -211,6 +211,10 @@ export const clinicalEmptyMessages = {
     "لم تُسجّل تطعيمات للمريض.",
     "No vaccinations have been recorded for this patient.",
   ],
+  guardianClinicVaccinations: [
+    "لا توجد تطعيمات مسجّلة لهذا المريض داخل العيادة.",
+    "No in-clinic vaccinations have been recorded for this patient.",
+  ],
   patientChiefComplaints: [
     "لم تُسجل شكاوى للمريض.",
     "No complaints have been recorded for this patient.",

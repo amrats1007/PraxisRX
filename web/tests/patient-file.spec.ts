@@ -3194,8 +3194,8 @@ for (const lang of ["ar", "en"] as const)
             ).toHaveCSS("border-radius", "14px");
           if (section.kind === "treatment_plan")
             await expect(card.locator(".clinical-summary-full-text")).toHaveCSS(
-              "border-radius",
-              "14px",
+              "border-top-width",
+              "0px",
             );
         }
         await expectClinicalDetailTypography(cards.first());

@@ -13,7 +13,10 @@ import { VisitTestResultCounts } from "./visit-test-result-counts";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { fileDate } from "./patient-file-date";
 import { pendingVisitTestGroups } from "./test-order-history";
-import { BookingTestResultsList } from "./booking-test-results";
+import {
+  BookingTestResultsList,
+  TeamRecordedResultsHeading,
+} from "./booking-test-results";
 import type { BookingTestResult } from "./reception-model";
 import "./clinical-investigations.css";
 import "./visit-results.css";
@@ -312,6 +315,7 @@ export function VisitResults({
               )}
             </p>
           )}
+          {!!external.data?.length && <TeamRecordedResultsHeading lang={lang} />}
           {(external.data || []).map((x) => (
             <ExternalResultCard key={x.id} id={x.id} compact={compact} />
           ))}

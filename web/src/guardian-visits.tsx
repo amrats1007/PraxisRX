@@ -30,7 +30,10 @@ import { visitTypeName } from "./patient-visit-type-name";
 import { ReceptionPagination } from "./reception-pagination";
 import { Card, State, useApp, useResource } from "./ui";
 import { visitDateValue } from "./visit-date";
-import { vaccinationLocation } from "./vaccination-model";
+import {
+  clinicVaccinationKinds,
+  isClinicVaccination,
+} from "./vaccination-model";
 import { VaccinationRecordDetails } from "./vaccination-record-details";
 import "./clinical-tab-history.css";
 import "./guardian-booking-tags.css";
@@ -129,7 +132,6 @@ export function GuardianVisits({ clinic }: { clinic: Row }) {
             key={visitId}
             visitId={visitId}
             patientId={patientId}
-            patients={linked}
             clinic={clinic}
             onBack={() => openVisit(null)}
           />
@@ -246,13 +248,11 @@ function GuardianVisitList({
 function GuardianVisitDetails({
   visitId,
   patientId,
-  patients,
   clinic,
   onBack,
 }: {
   visitId: string;
   patientId: string;
-  patients: Row[];
   clinic: Row;
   onBack: () => void;
 }) {
@@ -265,7 +265,6 @@ function GuardianVisitDetails({
   );
   const visit = (visitResource.data || [])[0];
   const owner = visit?.patientId || "";
-  const birthDate = patients.find((patient) => patient.id === owner)?.dob;
   const scope = owner
     ? "?patientId=" +
       encodeURIComponent(owner) +
@@ -401,11 +400,7 @@ function GuardianVisitDetails({
                       <strong>{t(record.kind)}</strong>
                     </header>
                   )}
-                  <VaccinationRecordDetails
-                    record={record}
-                    birthDate={birthDate}
-                    guardian
-                  />
+                  <VaccinationRecordDetails record={record} guardian />
                 </article>
               ))}
           </VisitDataSection>
@@ -429,12 +424,8 @@ function GuardianVisitDetails({
   );
 }
 
-const VISIT_VACCINATION_KINDS = new Set([
-  "vaccination",
-  "vaccination_administration",
-]);
 const VISIT_RECORD_KINDS = [
-  ...VISIT_VACCINATION_KINDS,
+  ...clinicVaccinationKinds,
   "prescription",
   "treatment_plan",
   "followup",
@@ -448,12 +439,8 @@ function groupVisitRecords(records: Row[]) {
     followups: [] as Row[],
   };
   for (const record of records) {
-    if (VISIT_VACCINATION_KINDS.has(record.kind)) {
-      const location = vaccinationLocation(record);
-      // Legacy vaccination records describe clinic administrations without a location.
-      if (location === "clinic" || (record.kind === "vaccination" && !location))
-        out.vaccinations.push(record);
-    } else if (record.kind === "prescription") out.prescriptions.push(record);
+    if (isClinicVaccination(record)) out.vaccinations.push(record);
+    else if (record.kind === "prescription") out.prescriptions.push(record);
     // Only the plan's current saved version; corrections replace it.
     else if (record.kind === "treatment_plan") {
       if (record.status !== "superseded") out.treatmentPlans.push(record);

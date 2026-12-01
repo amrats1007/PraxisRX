@@ -624,14 +624,11 @@ for (const lang of ["ar", "en"] as const) {
     const list = page.locator(".guardian-today-list");
     const cards = list.getByRole("article");
     await expect(cards).toHaveCount(2);
-    await expect(cards.first().locator("[data-booking-order]")).toHaveText("2");
     const tags = cards.first().locator(".guardian-booking-tag");
     await expect(tags).toHaveText(
-      lang === "ar"
-        ? ["كشف", "عاجل", "دور الحجز 2"]
-        : ["Consultation", "Urgent", "Booking Position 2"],
+      lang === "ar" ? ["كشف", "عاجل"] : ["Consultation", "Urgent"],
     );
-    await expect(tags.locator("svg")).toHaveCount(3);
+    await expect(tags.locator("svg")).toHaveCount(2);
     await expect(tags.first()).toHaveCSS("border-radius", "999px");
     const normalPriority = cards.last().locator('[data-tone="normal"]');
     await expect(normalPriority).toHaveText(lang === "ar" ? "عادي" : "Normal");
@@ -784,7 +781,7 @@ test("Back and Forward restore the child selected for each guardian records entr
   await expect(patient).toContainText("Second Child");
 });
 
-test("guardian medical records show vaccinations for the selected child", async ({
+test("guardian medical records show only clinic vaccinations for the selected child", async ({
   page,
 }) => {
   test.slow();
@@ -792,26 +789,59 @@ test("guardian medical records show vaccinations for the selected child", async 
     path: "/guardian/children",
     twoChildren: true,
   });
+  const outsideVaccinations = [
+    {
+      id: "outside-legacy-dose",
+      kind: "vaccination",
+      body: {
+        vaccineName: "Outside Legacy Vaccine",
+        administrationLocation: "outside",
+      },
+    },
+    {
+      id: "historical-dose",
+      kind: "vaccination_history",
+      body: { vaccineName: "Previously Received Vaccine" },
+    },
+    {
+      id: "recommended-dose",
+      kind: "vaccination_recommendation",
+      body: { vaccineName: "Recommended Vaccine" },
+    },
+  ];
   await page.route("**/api/v1/guardian/records?**", async (route) => {
     const query = new URL(route.request().url()).searchParams;
-    if (query.get("kind")?.includes("vaccination_history")) {
+    if (query.get("kind") === "vaccination,vaccination_administration") {
       await route.fulfill({
         json: {
           data:
             query.get("patientId") === "synthetic-child"
               ? [
                   {
-                    id: "historical-dose",
-                    kind: "vaccination_history",
+                    id: "clinic-dose",
+                    kind: "vaccination_administration",
                     createdAt: "2026-10-10T10:00:00Z",
                     body: {
                       vaccineName: "Synthetic Vaccine",
                       doseLabel: "Dose 1",
                       administeredDate: "2026-10-10",
+                      answers: {
+                        vaccineType: "Synthetic Brand",
+                        lotNumber: "LOT-123",
+                      },
                     },
                   },
+                  {
+                    id: "legacy-dose",
+                    kind: "vaccination",
+                    body: {
+                      vaccineName: "Legacy Clinic Vaccine",
+                      lotNumber: "LOT-456",
+                    },
+                  },
+                  ...outsideVaccinations,
                 ]
-              : [],
+              : outsideVaccinations,
         },
       });
     } else await route.fallback();
@@ -829,16 +859,52 @@ test("guardian medical records show vaccinations for the selected child", async 
   await expect(
     page.getByText("Synthetic Vaccine", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Dose 1", { exact: true })).toBeVisible();
-  await expect(page.locator('time[datetime="2026-10-10"]')).toBeVisible();
-
+  await expect(
+    page.getByText("Legacy Clinic Vaccine", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Synthetic Brand", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("LOT-123", { exact: true })).toBeVisible();
+  await expect(page.getByText("LOT-456", { exact: true })).toBeVisible();
+  const timeline = page.getByRole("list", { name: "Visit Timeline" });
+  const entries = timeline.getByRole("listitem");
+  await expect(entries).toHaveCount(2);
+  await expect(
+    entries.first().locator('.clinical-history-date time[datetime="2026-10-10"]'),
+  ).toBeVisible();
+  await expect(entries.first().locator("time")).toHaveCount(1);
+  await expect(
+    timeline.getByRole("heading", { name: "Visit Vaccine Administration" }),
+  ).toHaveCount(0);
+  const administration = timeline.locator(
+    ".clinical-summary-vaccination-details",
+  );
+  await expect(administration.first().locator("dl")).toHaveCSS("display", "grid");
+  await expect(administration.first().locator("dd").first()).toHaveCSS(
+    "border-top-style",
+    "solid",
+  );
+  await expect(timeline.locator("dt")).toHaveText([
+    "Vaccine Type / Trade Name",
+    "Lot Number",
+    "Vaccine Type / Trade Name",
+    "Lot Number",
+  ]);
+  for (const { body } of outsideVaccinations) {
+    await expect(page.getByText(body.vaccineName, { exact: true })).toHaveCount(
+      0,
+    );
+  }
   await page.getByRole("button", { name: "Change Patient" }).click();
   await page
     .getByRole("button", { name: "Medical Records for Second Child" })
     .click();
   await vaccination.click();
   await expect(
-    page.getByText("No vaccinations have been recorded for this patient."),
+    page.getByText(
+      "No in-clinic vaccinations have been recorded for this patient.",
+    ),
   ).toBeVisible({ timeout: 15000 });
   await expect(
     page.getByText("Synthetic Vaccine", { exact: true }),

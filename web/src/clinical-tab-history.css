@@ -143,6 +143,13 @@
 .clinical-history-treatment-plan-dialog .clinical-summary-full-text {
   margin: 0;
 }
+.clinical-history-visit.clinical-history-treatment-plan-dialog
+  .clinical-summary-full-text {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 .clinical-history-diagnosis-dialog .clinical-history-complaint-details {
   display: grid;
   gap: 10px;

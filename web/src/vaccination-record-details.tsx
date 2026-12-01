@@ -24,7 +24,7 @@ export function VaccinationRecordDetails({
   record: Row;
   scheduleDose?: Row;
   birthDate?: string;
-  /** Guardians see only the administration fields: no dose details, section heading or notes. */
+  /** Shows the product and lot fields used in the guardian portal. */
   guardian?: boolean;
 }) {
   const { lang } = useApp(),
@@ -40,6 +40,44 @@ export function VaccinationRecordDetails({
     snapshot.nameAr ||
     snapshot.nameEn ||
     "—";
+  const location = vaccinationLocationLabel(record, ar);
+  const summary = (
+    <section
+      className="vaccination-record-summary"
+      aria-label={ar ? "بيانات التطعيم" : "Vaccination Details"}
+    >
+      <h3>{name}</h3>
+      {location !== "—" && (
+        <span className="vaccination-record-location">
+          <MapPin size={15} aria-hidden="true" />
+          {location}
+        </span>
+      )}
+    </section>
+  );
+  if (guardian)
+    return (
+      <div className="vaccination-record-details clinical-details-content">
+        {summary}
+        <ClinicalVaccinationDetails
+          fields={[
+            {
+              id: "vaccineType",
+              label: ar
+                ? "نوع التطعيم / الاسم التجاري"
+                : "Vaccine Type / Trade Name",
+              value: String(value("vaccineType") || "—"),
+            },
+            {
+              id: "lotNumber",
+              label: ar ? "رقم التشغيلة" : "Lot Number",
+              value: String(value("lotNumber") || "—"),
+            },
+          ]}
+        />
+      </div>
+    );
+
   const dose =
     snapshot[ar ? "doseAr" : "doseEn"] ||
     value("doseLabel") ||
@@ -50,7 +88,7 @@ export function VaccinationRecordDetails({
     ar,
   );
   const hasAmount = amount !== undefined && amount !== null && amount !== "";
-  const doseFields = guardian ? null : (
+  const doseFields = (
     <VaccinationDoseDetails
       dose={doseDetails}
       birthDate={birthDate}
@@ -78,7 +116,6 @@ export function VaccinationRecordDetails({
     );
   }
   const fields: Row[] = body.fields;
-  const location = vaccinationLocationLabel(record, ar);
   const summaryFields = new Set([
     "vaccineName",
     "doseLabel",
@@ -100,7 +137,7 @@ export function VaccinationRecordDetails({
     : ar
       ? "ملاحظات"
       : "Notes";
-  const hasNotes = !guardian && !!notes && notes !== "—";
+  const hasNotes = !!notes && notes !== "—";
   const administrationFields = (
     <ClinicalVaccinationDetails
       fields={details
@@ -137,30 +174,17 @@ export function VaccinationRecordDetails({
 
   return (
     <div className="vaccination-record-details">
-      <section
-        className="vaccination-record-summary"
-        aria-label={ar ? "بيانات التطعيم" : "Vaccination Details"}
-      >
-        <h3>{name}</h3>
-        {location !== "—" && (
-          <span className="vaccination-record-location">
-            <MapPin size={15} aria-hidden="true" />
-            {location}
-          </span>
-        )}
-      </section>
+      {summary}
       {doseFields}
       {(details.length > 0 || hasNotes) && (
         <section
           className="vaccination-record-section"
           aria-label={detailsLabel}
         >
-          {!guardian && (
-            <h3 className="vaccination-record-section-title">
-              <ClipboardList size={18} aria-hidden="true" />
-              {detailsLabel}
-            </h3>
-          )}
+          <h3 className="vaccination-record-section-title">
+            <ClipboardList size={18} aria-hidden="true" />
+            {detailsLabel}
+          </h3>
           {administrationFields}
         </section>
       )}

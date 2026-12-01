@@ -141,7 +141,11 @@ for (const lang of ["ar", "en"] as const) {
                 targetAge: { months: 2 },
               },
               fields: [],
-              answers: { administeredAt: "2026-10-11T22:00:00Z" },
+              answers: {
+                administeredAt: "2026-10-11T22:00:00Z",
+                vaccineType: "Scheduled Brand",
+                lotNumber: "SCHEDULED-LOT",
+              },
             }),
             record("past-vac", "vaccination_history", {
               fields: [],
@@ -245,6 +249,7 @@ for (const lang of ["ar", "en"] as const) {
     const vaccinationTitle = ar ? "التطعيم" : "Vaccinations";
     await expect(page.locator(".guardian-visit-section-title")).toHaveText([
       ar ? "الروشتة" : "Prescription",
+      ar ? "خطة العلاج" : "Treatment Plan",
       ar ? "الفحوصات المطلوبة" : "Requested Tests",
       vaccinationTitle,
       ar ? "المتابعة" : "Follow-up",
@@ -269,11 +274,23 @@ for (const lang of ["ar", "en"] as const) {
       vaccination.locator(".guardian-visit-records > article"),
     ).toHaveCount(2);
     expect(visitRecordKinds).toContain(
-      "vaccination,vaccination_administration,prescription,followup",
+      "vaccination,vaccination_administration,prescription,treatment_plan,followup",
     );
     await expect(
       vaccination.getByText(ar ? "2023/07/02" : "02/07/2023"),
-    ).toBeVisible();
+    ).toHaveCount(0);
+    const scheduled = vaccination.locator(
+      '[data-record-kind="vaccination_administration"]',
+    );
+    await expect(scheduled.locator("dt")).toHaveText(
+      ar
+        ? ["نوع التطعيم / الاسم التجاري", "رقم التشغيلة"]
+        : ["Vaccine Type / Trade Name", "Lot Number"],
+    );
+    await expect(scheduled.locator("dd")).toHaveText([
+      "Scheduled Brand",
+      "SCHEDULED-LOT",
+    ]);
     await expect(
       vaccination.getByText(ar ? "2026/10/12" : "12/10/2026", { exact: true }),
     ).toHaveCount(0);
@@ -374,7 +391,7 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     const followup = section(ar ? "المتابعة" : "Follow-up");
     await expect(followup.getByText("Sentinel follow-up")).toBeVisible();
-    await expect(followup.locator('[data-record-field="notes"]')).toBeVisible();
+    await expect(followup.locator('[data-record-field="notes"]')).toHaveCount(0);
     await expect(followup.locator(".record-body")).toHaveCSS(
       "margin-block-start",
       "0px",

@@ -302,7 +302,7 @@ test("record access works without patient management and does not fetch document
   ).toHaveCount(0);
 });
 
-test("guardian medical records show every visit's tests, prescriptions and follow-ups like the team patient file", async ({
+test("guardian medical records use the tests timeline layout for prescriptions, treatment plans and follow-ups", async ({
   page,
 }) => {
   const visits = [
@@ -349,13 +349,26 @@ test("guardian medical records show every visit's tests, prescriptions and follo
       },
     },
     {
+      id: "plan-new",
+      patientId: "role-child",
+      visitId: "visit-new",
+      kind: "treatment_plan",
+      status: "saved",
+      createdAt: "2026-11-20T09:35:00Z",
+      body: { instructions: "Read the synthetic treatment plan" },
+    },
+    {
       id: "fu-new",
       patientId: "role-child",
       visitId: "visit-new",
       kind: "followup",
       status: "saved",
       createdAt: "2026-11-20T09:40:00Z",
-      body: { date: "2026-12-01", notes: "Review the cough" },
+      body: {
+        type: "Growth Follow-Up",
+        targetDate: "2026-12-01",
+        notes: "Review the cough",
+      },
     },
   ];
   const orders = [
@@ -406,14 +419,47 @@ test("guardian medical records show every visit's tests, prescriptions and follo
     "Follow-Up",
   ]);
 
-  await tabs.filter({ hasText: "Prescription" }).click();
   const history = page.locator(".guardian-visit-history");
+  const timeline = history.getByRole("list", { name: "Visit Timeline" });
+  const timelineLayout = () =>
+    timeline.evaluate((list) => {
+      const panel = list
+        .closest(".guardian-visit-history")!
+        .getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      return [
+        bounds.left - panel.left,
+        bounds.right - panel.right,
+        bounds.top - panel.top,
+      ];
+    });
+  await tabs.filter({ hasText: "Tests" }).click();
+  await expect(history).toContainText("Synthetic Blood Count");
+  const testsTimelineLayout = await timelineLayout();
+
+  await tabs.filter({ hasText: "Prescription" }).click();
   await expect(history.locator(".clinical-history-visit")).toHaveCount(2);
   await expect(history).toContainText("Synthetic Syrup");
   await expect(history).toContainText("Older Drops");
+  expect(await timelineLayout()).toEqual(testsTimelineLayout);
+
+  await tabs.filter({ hasText: "Treatment Plan" }).click();
+  const treatmentPlan = history.locator(".clinical-summary-full-text");
+  await expect(treatmentPlan).toHaveText("Read the synthetic treatment plan");
+  await expect(treatmentPlan).toHaveCSS("border-top-width", "0px");
+  await expect(treatmentPlan).toHaveCSS("padding", "0px");
+  expect(await timelineLayout()).toEqual(testsTimelineLayout);
 
   await tabs.filter({ hasText: "Follow-Up" }).click();
-  await expect(history).toContainText("Review the cough");
+  const followup = history.locator('[data-record-kind="followup"]');
+  await expect(followup.locator('[data-record-field="type"]')).toContainText(
+    "Growth Follow-Up",
+  );
+  await expect(
+    followup.locator('[data-record-field="targetDate"]'),
+  ).toBeVisible();
+  await expect(followup.locator('[data-record-field="notes"]')).toHaveCount(0);
+  expect(await timelineLayout()).toEqual(testsTimelineLayout);
 
   await tabs.filter({ hasText: "Tests" }).click();
   await expect(history).toContainText("Synthetic Blood Count");

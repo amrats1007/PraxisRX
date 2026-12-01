@@ -1536,11 +1536,7 @@ function App() {
                     )}
                   </State>
                 </main>
-                <Attribution
-                  publicPage
-                  dark={dark}
-                  policies={clinic.policies}
-                />
+                <Attribution publicPage dark={dark} />
               </>
             ) : (
               <>
@@ -2023,11 +2019,12 @@ function Attribution({
 }) {
   const { lang, t, actor } = React.useContext(AppContext);
   const staffWorkspace = actor?.portal === "staff";
+  const showPolicyLinks = !publicPage && actor?.portal === "guardian";
   const [selected, setSelected] = useState<string | null>(null);
   const footerSystem = React.useRef<HTMLDivElement>(null);
   useLineSeparators(footerSystem, lang);
   const policies = useResource<Row[]>(
-    !staffWorkspace && selected ? "/public/policies" : null,
+    showPolicyLinks && selected ? "/public/policies" : null,
   );
   const policy =
     policies.data?.find(
@@ -2038,10 +2035,8 @@ function Attribution({
     privacy: t("privacy"),
     refund: t("refund"),
   };
-  // Before setup the clinic details are not loaded, so the footer reads the
-  // published policies itself to name its links.
   const listedPolicies = useResource<Row[]>(
-    !staffWorkspace && !publishedPolicies ? "/public/policies" : null,
+    showPolicyLinks && !publishedPolicies ? "/public/policies" : null,
   );
   const footerPolicies = publishedPolicies || listedPolicies.data;
   // The policy shown for a kind is the one in the interface language, else its
@@ -2090,7 +2085,7 @@ function Attribution({
             </span>
           </div>
         </div>
-        {!staffWorkspace && footerLinks.length > 0 && (
+        {showPolicyLinks && footerLinks.length > 0 && (
           <nav
             className="footer-policy-links"
             aria-label={lang === "ar" ? "سياسات العيادة" : "Clinic Policies"}
@@ -2130,7 +2125,7 @@ function Attribution({
             : ". All rights to the system are reserved."}
         </p>
       </div>
-      {!staffWorkspace && selected && (
+      {showPolicyLinks && selected && (
         <Modal
           id="clinic-footer-policy"
           title={policy?.title || footerLabel(selected)}

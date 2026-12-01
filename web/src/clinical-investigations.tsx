@@ -23,7 +23,10 @@ import {
 import { ResultHistoryCard } from "./result-history-card";
 import { VisitTestResultCounts } from "./visit-test-result-counts";
 import { fileDate } from "./patient-file-date";
-import { BookingTestResultsList } from "./booking-test-results";
+import {
+  BookingTestResultsList,
+  TeamRecordedResultsHeading,
+} from "./booking-test-results";
 import type { BookingTestResult } from "./reception-model";
 import "./clinical-investigations.css";
 import "./visit-results.css";
@@ -302,6 +305,9 @@ export function ClinicalInvestigations({
               >
                 <p>{emptyDataText(ar, "clinicalPatientExternalResults")}</p>
               </div>
+            )}
+            {!!external.data?.length && (
+              <TeamRecordedResultsHeading lang={lang} />
             )}
             {(external.data || []).map((result) => (
               <ExternalResultCard key={result.id} id={result.id} clinical />

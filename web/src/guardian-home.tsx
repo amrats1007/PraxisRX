@@ -13,7 +13,6 @@ import {
   Headset,
   HeartHandshake,
   Hourglass,
-  ListOrdered,
   ShieldCheck,
   Stethoscope,
   TriangleAlert,
@@ -521,10 +520,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                           const patient = linked.find(
                             (item) => item.id === appointment.patientId,
                           );
-                          const { bookingDay, bookingOrder, priority } =
-                            appointment;
-                          const hasBookingOrder =
-                            Number.isInteger(bookingOrder) && bookingOrder > 0;
+                          const { bookingDay, priority } = appointment;
                           const urgent = priority === "urgent";
                           return (
                             <li key={appointment.id}>
@@ -567,28 +563,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                                       {t(priority)}
                                     </span>
                                   )}
-                                  {bookingDay ? (
-                                    hasBookingOrder && (
-                                      <span
-                                        className="guardian-booking-tag"
-                                        data-tone="position"
-                                      >
-                                        <ListOrdered
-                                          size={14}
-                                          aria-hidden="true"
-                                        />
-                                        {arabic
-                                          ? "دور الحجز"
-                                          : "Booking Position"}{" "}
-                                        <bdi
-                                          dir="ltr"
-                                          data-booking-order={bookingOrder}
-                                        >
-                                          {bookingOrder}
-                                        </bdi>
-                                      </span>
-                                    )
-                                  ) : (
+                                  {!bookingDay && (
                                     <span
                                       className="guardian-booking-tag"
                                       data-tone="position"

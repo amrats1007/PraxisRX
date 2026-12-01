@@ -371,12 +371,17 @@ export function AppointmentsPanel({
           timeZone: "Africa/Cairo",
         }).format(new Date(value))
       : "—";
-  const shortDate = (value: string) =>
-    new Intl.DateTimeFormat(displayLocale(lang), {
-      day: "numeric",
-      month: "short",
+  const shortDate = (value: string) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
       timeZone: "Africa/Cairo",
-    }).format(new Date(value));
+    }).formatToParts(new Date(value));
+    const part = (type: string) =>
+      parts.find((item) => item.type === type)?.value || "";
+    return `${part("year")}/${part("month")}/${part("day")}`;
+  };
   const bookingTimeBadge = (row: Row) => {
     const label = ar ? "وقت الحجز" : "Booking Time";
     const recorded =

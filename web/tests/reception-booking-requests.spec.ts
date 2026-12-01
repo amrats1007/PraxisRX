@@ -1518,6 +1518,12 @@ for (const lang of ["ar", "en"] as const) {
     const result = reported.locator("li").filter({
       has: page.getByText("Chest X-ray", { exact: true }),
     });
+    // Each result starts as a closed card under the window's own title.
+    await expect(
+      reported.getByText("النتائج المسجلة بواسطة ولي الأمر"),
+    ).toHaveCount(0);
+    await expect(result.getByText("No consolidation")).toBeHidden();
+    await result.locator("summary").click();
     await expect(
       result.getByRole("heading", { name: resultLabel, exact: true }),
     ).toBeVisible();
@@ -1529,6 +1535,11 @@ for (const lang of ["ar", "en"] as const) {
     await expect(
       reported.getByText("Blood count", { exact: true }),
     ).toBeVisible();
+    await reported
+      .locator(".booking-test-result-item")
+      .filter({ hasText: "Blood count" })
+      .locator("summary")
+      .click();
     await expect(reported.getByText("Report reviewed")).toBeVisible();
     // Staff open the guardian's report through the staff file route.
     await page.route("**/api/v1/staff/booking-requests/files/report", (route) =>

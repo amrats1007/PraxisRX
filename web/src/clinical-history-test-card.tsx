@@ -11,7 +11,10 @@ import { emptyDataText } from "./i18n";
 import { emptyValueProps } from "./empty-value";
 import { State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
-import { BookingTestResultsList } from "./booking-test-results";
+import {
+  BookingTestResultsList,
+  TeamRecordedResultsHeading,
+} from "./booking-test-results";
 import type { BookingTestResult } from "./reception-model";
 import { Attachments } from "./communication";
 import { LocalizedDateTime } from "./localized-date-time";
@@ -34,11 +37,14 @@ export type ExternalResultsResource = ReturnType<
  */
 export function useGuardianBookingResults(visitId?: string) {
   const { actor } = useApp();
+  const guardian = actor?.portal === "guardian";
   const reported = useResource<{ testResults: BookingTestResult[] }>(
     visitId &&
-      actor?.portal !== "guardian" &&
-      ["clinical.read", "results.capture"].some((p) => hasPermission(actor, p))
-      ? `/staff/visits/${encodeURIComponent(visitId)}/booking-test-results`
+      (guardian ||
+        ["clinical.read", "results.capture"].some((p) =>
+          hasPermission(actor, p),
+        ))
+      ? `/${guardian ? "guardian" : "staff"}/visits/${encodeURIComponent(visitId)}/booking-test-results`
       : null,
   );
   return reported.data?.testResults || [];
@@ -50,8 +56,9 @@ export function GuardianBookingResults({
 }: {
   results: BookingTestResult[];
 }) {
-  const { lang } = useApp();
+  const { lang, actor } = useApp();
   const ar = lang === "ar";
+  const guardian = actor?.portal === "guardian";
   if (!results.length) return null;
   return (
     <section
@@ -63,7 +70,12 @@ export function GuardianBookingResults({
           : "Results Sent by the Guardian with the Booking Request"
       }
     >
-      <BookingTestResultsList results={results} lang={lang} portal="staff" />
+      <BookingTestResultsList
+        results={results}
+        lang={lang}
+        portal={guardian ? "guardian" : "staff"}
+        expanded
+      />
     </section>
   );
 }
@@ -74,11 +86,14 @@ export function GuardianBookingResults({
  */
 export function useGuardianResultVisitIds(patientId: string, enabled = true) {
   const { actor } = useApp();
+  const guardian = actor?.portal === "guardian";
   const visits = useResource<{ visitId: string }[]>(
     enabled &&
-      actor?.portal !== "guardian" &&
-      ["clinical.read", "results.capture"].some((p) => hasPermission(actor, p))
-      ? `/staff/booking-test-result-visits?patientId=${encodeURIComponent(patientId)}`
+      (guardian ||
+        ["clinical.read", "results.capture"].some((p) =>
+          hasPermission(actor, p),
+        ))
+      ? `/${guardian ? "guardian" : "staff"}/patients/${encodeURIComponent(patientId)}/booking-test-result-visits`
       : null,
   );
   return (visits.data || []).map((row) => row.visitId);
@@ -230,6 +245,7 @@ export function ClinicalHistoryTestGroups({
           moreLabel={ar ? "تحميل بقية السجلات" : "Load Remaining Records"}
         >
           <GuardianBookingResults results={guardianResults} />
+          {!!externalCount && <TeamRecordedResultsHeading lang={lang} />}
           {externalResults
             ? (externalResults.data || []).map((result) => (
                 <ExternalResultDetailsCard
