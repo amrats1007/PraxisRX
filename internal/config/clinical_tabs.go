@@ -14,11 +14,11 @@ var BuiltinClinicalTabs = []string{
 	"clinicalProfile",
 	"medicalExamination",
 	"diagnosis",
-	"treatmentPlan",
 	"growth",
 	"vaccine",
 	"test",
 	"prescription",
+	"treatmentPlan",
 	"followup",
 }
 

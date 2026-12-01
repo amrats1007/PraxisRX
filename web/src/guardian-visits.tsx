@@ -6,12 +6,14 @@ import {
   CalendarDays,
   ClipboardList,
   ExternalLink,
+  FilePenLine,
   FlaskConical,
   Pill,
+  Stethoscope,
   Syringe,
   type LucideIcon,
 } from "lucide-react";
-import { children, type Row } from "./api";
+import { children, parse, type Row } from "./api";
 import { ClinicalHistoryTestResult } from "./clinical-history-test-card";
 import { GuardianRequestedTest } from "./guardian-requested-test";
 import { guardianFeatureAccess } from "./guardian-permissions";
@@ -31,6 +33,7 @@ import { visitDateValue } from "./visit-date";
 import { vaccinationLocation } from "./vaccination-model";
 import { VaccinationRecordDetails } from "./vaccination-record-details";
 import "./clinical-tab-history.css";
+import "./guardian-booking-tags.css";
 import "./vaccination.css";
 import "./guardian-visits.css";
 
@@ -300,18 +303,22 @@ function GuardianVisitDetails({
   );
   return (
     <div className="guardian-visit-details">
-      {back}
-      <State resource={visitResource}>
-        {!visit ? (
-          <p className="callout" role="status">
-            {ar
-              ? "هذه الزيارة غير متاحة ضمن روابط حسابك الحالية."
-              : "This visit is unavailable in your account's current links."}
-          </p>
-        ) : (
-          <VisitSummary visit={visit} clinic={clinic} />
-        )}
-      </State>
+      <div className="guardian-visit-details-header">
+        {back}
+        <div>
+          <State resource={visitResource}>
+            {!visit ? (
+              <p className="callout" role="status">
+                {ar
+                  ? "هذه الزيارة غير متاحة ضمن روابط حسابك الحالية."
+                  : "This visit is unavailable in your account's current links."}
+              </p>
+            ) : (
+              <VisitSummary visit={visit} clinic={clinic} />
+            )}
+          </State>
+        </div>
+      </div>
       {visit && mayReadRecords && (
         <>
           <VisitDataSection
@@ -329,6 +336,20 @@ function GuardianVisitDetails({
             )}
           </VisitDataSection>
           <VisitDataSection
+            icon={FilePenLine}
+            title={ar ? "خطة العلاج" : "Treatment Plan"}
+            empty={
+              ar
+                ? "لا توجد خطة علاج مسجلة في هذه الزيارة."
+                : "No treatment plan was recorded in this visit."
+            }
+            resource={records}
+          >
+            {grouped.treatmentPlans.length > 0 && (
+              <VisitClinicalRecords records={grouped.treatmentPlans} />
+            )}
+          </VisitDataSection>
+          <VisitDataSection
             icon={FlaskConical}
             title={ar ? "الفحوصات المطلوبة" : "Requested Tests"}
             empty={
@@ -339,7 +360,7 @@ function GuardianVisitDetails({
             resource={requested}
           >
             {requestedTests.length > 0 && (
-              <div className="clinical-details-content clinical-history-detail-record clinical-history-test-dialog clinical-history-test-group">
+              <div className="clinical-details-content clinical-history-detail-record clinical-history-test-dialog visit-test-groups guardian-requested-tests">
                 {requestedTests.map((test) =>
                   test.status === "resulted" ? (
                     <ClinicalHistoryTestResult
@@ -383,6 +404,7 @@ function GuardianVisitDetails({
                   <VaccinationRecordDetails
                     record={record}
                     birthDate={birthDate}
+                    guardian
                   />
                 </article>
               ))}
@@ -414,6 +436,7 @@ const VISIT_VACCINATION_KINDS = new Set([
 const VISIT_RECORD_KINDS = [
   ...VISIT_VACCINATION_KINDS,
   "prescription",
+  "treatment_plan",
   "followup",
 ];
 
@@ -421,6 +444,7 @@ function groupVisitRecords(records: Row[]) {
   const out = {
     vaccinations: [] as Row[],
     prescriptions: [] as Row[],
+    treatmentPlans: [] as Row[],
     followups: [] as Row[],
   };
   for (const record of records) {
@@ -430,7 +454,10 @@ function groupVisitRecords(records: Row[]) {
       if (location === "clinic" || (record.kind === "vaccination" && !location))
         out.vaccinations.push(record);
     } else if (record.kind === "prescription") out.prescriptions.push(record);
-    else if (record.kind === "followup") out.followups.push(record);
+    // Only the plan's current saved version; corrections replace it.
+    else if (record.kind === "treatment_plan") {
+      if (record.status !== "superseded") out.treatmentPlans.push(record);
+    } else if (record.kind === "followup") out.followups.push(record);
   }
   return out;
 }
@@ -471,6 +498,12 @@ function VisitDataSection({
   );
 }
 
+// Follow-up notes are the clinic's own; guardians see only the type and date.
+function withoutFollowupNotes(record: Row): Row {
+  const { notes: _notes, ...body } = parse(record.body) || {};
+  return { ...record, body };
+}
+
 function VisitClinicalRecords({ records }: { records: Row[] }) {
   const { lang, t } = useApp();
   return records.map((record) => (
@@ -489,16 +522,27 @@ function VisitClinicalRecords({ records }: { records: Row[] }) {
                 ? lang === "ar"
                   ? "الروشتة"
                   : "Prescription"
-                : t("followup")}
+                : record.kind === "treatment_plan"
+                  ? lang === "ar"
+                    ? "خطة العلاج"
+                    : "Treatment Plan"
+                  : t("followup")}
             </strong>
             <LocalizedDateTime value={record.createdAt} lang={lang} />
           </header>
         )}
-        <PatientRecordBody
-          record={record}
-          ensureFields={record.kind === "followup" ? ["notes"] : undefined}
-          hideRequestedTests
-        />
+        {record.kind === "treatment_plan" ? (
+          <p className="preserve-lines" dir="auto">
+            {parse(record.body)?.instructions || "—"}
+          </p>
+        ) : (
+          <PatientRecordBody
+            record={
+              record.kind === "followup" ? withoutFollowupNotes(record) : record
+            }
+            hideRequestedTests
+          />
+        )}
       </div>
     </article>
   ));
@@ -508,6 +552,7 @@ function VisitSummary({ visit, clinic }: { visit: Row; clinic: Row }) {
   const { lang } = useApp(),
     ar = lang === "ar";
   const visitDate = visitDateValue(visit);
+  const visitType = visitTypeName(visit, clinic, ar);
   return (
     <section
       className="guardian-visit-summary"
@@ -515,18 +560,23 @@ function VisitSummary({ visit, clinic }: { visit: Row; clinic: Row }) {
       aria-label={ar ? "ملخص الزيارة" : "Visit Summary"}
     >
       <header>
-        <div className="guardian-visit-identity">
-          <h2>{visitTypeName(visit, clinic, ar)}</h2>
-          <p className="guardian-visit-patient">
-            <PatientName>{visit.patientName}</PatientName>
-          </p>
+        <h2>
+          <PatientName>{visit.patientName}</PatientName>
+        </h2>
+        <div className="guardian-booking-tags">
+          {visitType && (
+            <span className="guardian-booking-tag">
+              <Stethoscope size={14} aria-hidden="true" />
+              <bdi>{visitType}</bdi>
+            </span>
+          )}
+          <span className="guardian-booking-tag guardian-visit-date">
+            <CalendarDays size={14} aria-hidden="true" />
+            <time dateTime={visitDate || undefined} dir="ltr">
+              {fileDate(visitDate, lang)}
+            </time>
+          </span>
         </div>
-        <span className="guardian-visit-date">
-          <CalendarDays size={17} aria-hidden="true" />
-          <time dateTime={visitDate || undefined} dir="ltr">
-            {fileDate(visitDate, lang)}
-          </time>
-        </span>
       </header>
     </section>
   );

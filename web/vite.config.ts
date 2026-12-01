@@ -134,8 +134,31 @@ function pwaManifest(
   response.end(request.method === "HEAD" ? undefined : body);
 }
 
+// Chrome restores a duplicated tab (and Back/Forward after a discard) from its
+// HTTP cache without revalidating "no-cache" responses. Cached source modules
+// from an earlier edit session still import siblings by old "?t=" URLs, so the
+// tab ran two copies of ui.tsx (two AppContexts) and pages read a null
+// context. Development modules are never stored; hashed deps keep their cache.
+const developmentNoStore: Plugin = {
+  name: "praxisrx-development-no-store",
+  configureServer(server) {
+    server.middlewares.use((_request, response, next) => {
+      const setHeader = response.setHeader.bind(response);
+      response.setHeader = (name, value) =>
+        setHeader(
+          name,
+          name.toLowerCase() === "cache-control" && value === "no-cache"
+            ? "no-store"
+            : value,
+        );
+      next();
+    });
+  },
+};
+
 export default defineConfig({
   plugins: [
+    developmentNoStore,
     stylesheetOrderPlugin,
     react(),
     {

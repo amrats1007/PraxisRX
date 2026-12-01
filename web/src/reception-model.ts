@@ -259,6 +259,9 @@ export type FollowupBookingRequest = {
   appointmentVisitTypeNameEn?: string;
   appointmentActionable?: boolean;
   followupChanged: boolean;
+  // The doctor's follow-up notes (or the guardian's request notes); older
+  // servers omit it.
+  notes?: string;
 };
 export type ReceptionBookingRequest =
   | FollowupBookingRequest

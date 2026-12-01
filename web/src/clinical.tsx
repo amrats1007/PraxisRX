@@ -91,6 +91,7 @@ import {
   VaccineRevision,
 } from "./clinical-history";
 import { api, download, field, list, children, parse, type Row } from "./api";
+import { isTreatmentPlanLayout } from "./print-template-purpose";
 import {
   hasPermission,
   readWorkspaceLocation,
@@ -258,14 +259,20 @@ function ClinicalWorkspace({
           : []),
       ]
     : [];
-  const followupTabs = [
-    ...(mayWriteClinical ? ["vaccine"] : []),
-    ...(mayReadTests ? ["test"] : []),
-    // Guardians read every visit's prescriptions and follow-ups.
-    ...(mayWriteClinical || guardian ? ["prescription"] : []),
-    ...(mayWriteClinical || guardian ? ["followup"] : []),
-    ...(guardian ? ["vaccine"] : []),
-  ];
+  // Guardians read every visit's records in their own fixed order.
+  const followupTabs = guardian
+    ? [
+        "prescription",
+        "treatmentPlan",
+        ...(mayReadTests ? ["test"] : []),
+        "vaccine",
+        "followup",
+      ]
+    : [
+        ...(mayWriteClinical ? ["vaccine"] : []),
+        ...(mayReadTests ? ["test"] : []),
+        ...(mayWriteClinical ? ["prescription", "followup"] : []),
+      ];
   const baseTabs = [...readTabs, ...documentationTabs, ...followupTabs];
   const mayUseCustomTabs = !guardian && (mayReadClinical || mayWriteClinical);
   // The administrator's layout orders, renames and hides tabs for every user;
@@ -1237,7 +1244,12 @@ function ClinicalWorkspace({
                         </p>
                       ))}
                     {guardian &&
-                      ["test", "prescription", "followup"].includes(tab) && (
+                      [
+                        "test",
+                        "prescription",
+                        "treatmentPlan",
+                        "followup",
+                      ].includes(tab) && (
                         // Same all-visits history as the team's patient file.
                         <div className="guardian-visit-history">
                           <PatientFileClinical
@@ -2157,7 +2169,12 @@ function Record({
               }
               required
               options={(templates.data || [])
-                .filter((x) => x.status === "published")
+                .filter(
+                  (x) =>
+                    x.status === "published" &&
+                    (r.kind === "treatment_plan" ||
+                      !isTreatmentPlanLayout(parse(x.body))),
+                )
                 .map((x) => ({ value: x.id, label: x.name }))}
             />
           </CommandForm>

@@ -274,7 +274,8 @@ for (const lang of ["ar", "en"])
       requestedDate: guardianRequest.startAt,
       guardianRequest,
     };
-    f.setRows([f.followup, guardianRow]);
+    const doctorRow = { ...f.followup, notes: "Book after the lab results" };
+    f.setRows([doctorRow, guardianRow]);
     const approvals: any[] = [];
     const approvalScopes: string[] = [];
     await page.route(
@@ -285,7 +286,7 @@ for (const lang of ["ar", "en"])
           route.request().headers()["x-praxisrx-application"],
         );
         f.setRows([
-          f.followup,
+          doctorRow,
           {
             ...guardianRow,
             bookingStatus: "booked",
@@ -328,7 +329,16 @@ for (const lang of ["ar", "en"])
     const notesHeader = page
       .locator(".reception-request-list-header")
       .getByText(notesLabel, { exact: true });
-    await expect(notesHeader).toHaveCount(0);
+    // Doctor follow-ups show the doctor's notes; external tests are guardian-only.
+    await expect(notesHeader).toHaveCount(1);
+    await expect(
+      page
+        .locator(".reception-request-list-header")
+        .getByText(ar ? "الفحوصات" : "Tests", { exact: true }),
+    ).toHaveCount(0);
+    await expect(rows.nth(0).locator(".reception-request-notes dd")).toHaveText(
+      doctorRow.notes,
+    );
     expect(
       f.requests.some((path) => path.includes("includeGuardian=true")),
     ).toBe(false);
@@ -494,7 +504,7 @@ for (const lang of ["ar", "en"])
     const headers = page.locator(".reception-request-list-header > span");
     const visitDate = row.locator(".reception-request-visit-date");
     const position = row.locator(".reception-request-position");
-    await expect(headers).toHaveCount(5);
+    await expect(headers).toHaveCount(6);
     await expect(visitDate).toHaveCount(0);
     await expect(position).toHaveCount(0);
     await row
@@ -557,7 +567,7 @@ for (const lang of ["ar", "en"])
     // "All" mixes booked and unbooked rows, so it keeps the booking columns.
     await bookingStatus.selectOption("all");
     await expect(row).toBeVisible();
-    await expect(headers).toHaveCount(7);
+    await expect(headers).toHaveCount(8);
     await expect(visitDate).toHaveCount(1);
     await expect(position).toHaveCount(1);
     await bookingStatus.selectOption("booked");
@@ -708,7 +718,8 @@ for (const source of ["doctor_followup", "guardian_portal"] as const)
     const attendedRow = cards.filter({ hasText: attended.patientName });
     await expect(attendedRow).toBeVisible();
     await expect(attendedRow.getByRole("button")).toHaveCount(0);
-    if (guardian) await expect(futureRow).toContainText("Parent's booking note");
+    if (guardian)
+      await expect(futureRow).toContainText("Parent's booking note");
     await expect(
       pastRow.getByRole("button", { name: "Edit Visit" }),
     ).toBeVisible();
@@ -1426,8 +1437,8 @@ for (const lang of ["ar", "en"] as const) {
           attachments: [
             {
               id: "report",
-            name: "xray.png",
-            mediaType: "image/png",
+              name: "xray.png",
+              mediaType: "image/png",
               size: 9,
             },
           ],
@@ -1606,14 +1617,16 @@ test("all requests keep complete booking inside its row", async ({ page }) => {
       appointmentId: "guardian-appointment",
       bookingDay: "2026-10-26",
       bookingOrder: 1,
-      guardianRequest: { ...request, id: "guardian-booked", status: "approved" },
+      guardianRequest: {
+        ...request,
+        id: "guardian-booked",
+        status: "approved",
+      },
     },
   ]);
   await page.goto("/staff/guardian-portal");
   await page.getByRole("tab", { name: "طلبات الحجز", exact: true }).click();
-  await page
-    .getByLabel("حالة الحجز", { exact: true })
-    .selectOption("all");
+  await page.getByLabel("حالة الحجز", { exact: true }).selectOption("all");
   const row = page.locator(".reception-followup-request", {
     has: page.getByRole("button", { name: "استكمال الحجز" }),
   });

@@ -14,6 +14,7 @@ for (const id of [
   "vitals",
   "growth-standards",
   "medications",
+  "treatment-plans",
   "examination",
   "clinical-tabs",
   "medical-history",

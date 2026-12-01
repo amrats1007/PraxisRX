@@ -119,7 +119,7 @@ func settingsApplicationValue(key, id string, value any) any {
 	case "schedule":
 		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "holidayCalendar": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
 	case "clinicalMasterData":
-		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations"}
+		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
 	default:
 		return value
 	}

@@ -7,13 +7,16 @@ import {
   BriefcaseMedical,
   Cake,
   CalendarDays,
+  CircleCheck,
   Clock3,
   Hash,
   Headset,
   HeartHandshake,
   Hourglass,
+  ListOrdered,
   ShieldCheck,
   Stethoscope,
+  TriangleAlert,
   UserRound,
   Users,
   type LucideIcon,
@@ -25,13 +28,10 @@ import {
   clinicTime,
   clinicWeeklyHours,
 } from "./clinic-presentation";
-import { Badge, Card, day, State, time, useApp, useResource } from "./ui";
-import {
-  AppointmentSchedule,
-  compareAppointmentSchedule,
-} from "./appointment-schedule";
+import { Card, day, State, time, useApp, useResource } from "./ui";
+import { compareAppointmentSchedule } from "./appointment-schedule";
+import "./guardian-booking-tags.css";
 import "./guardian-home.css";
-import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import { PatientName, PatientNameIcon } from "./patient-name";
 import { receptionAge, receptionPatientReference } from "./reception-model";
 import { guardianRelationship } from "./guardian-relationship";
@@ -165,11 +165,9 @@ function GuardianClinicHours({ clinic, lang }: { clinic: Row; lang: Lang }) {
 function GuardianClinicServices({
   clinic,
   lang,
-  onBook,
 }: {
   clinic: Row;
   lang: Lang;
-  onBook?: () => void;
 }) {
   const arabic = lang === "ar";
   const name = (row: Row) => field(row, arabic ? "nameAr" : "nameEn");
@@ -177,7 +175,6 @@ function GuardianClinicServices({
     (service) => service.enabled && name(service),
   );
   if (!services.length) return null;
-  const Arrow = arabic ? ArrowLeft : ArrowRight;
   return (
     <Card
       className="guardian-clinic-services"
@@ -196,12 +193,6 @@ function GuardianClinicServices({
           </li>
         ))}
       </ul>
-      {onBook && (
-        <button className="guardian-text-action" onClick={onBook}>
-          {arabic ? "احجز زيارة" : "Book a Visit"}
-          <Arrow size={16} aria-hidden="true" />
-        </button>
-      )}
     </Card>
   );
 }
@@ -516,61 +507,103 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                     {today.length ? (
                       <ol className="guardian-today-list">
                         {today.map((appointment) => {
+                          const visitType = field(appointment, "visitType");
                           const type = list(clinic.visitTypes).find(
-                            (item) =>
-                              item.id === field(appointment, "visitType"),
+                            (item) => item.id === visitType,
                           );
+                          const typeName = type
+                            ? field(
+                                type,
+                                arabic ? "nameAr" : "nameEn",
+                                visitType,
+                              )
+                            : visitType;
                           const patient = linked.find(
                             (item) => item.id === appointment.patientId,
                           );
+                          const { bookingDay, bookingOrder, priority } =
+                            appointment;
+                          const hasBookingOrder =
+                            Number.isInteger(bookingOrder) && bookingOrder > 0;
+                          const urgent = priority === "urgent";
                           return (
                             <li key={appointment.id}>
                               <article>
-                                <div className="guardian-appointment-time">
-                                  {appointment.bookingDay ? (
-                                    <CalendarDays
-                                      size={18}
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Clock3 size={18} aria-hidden="true" />
+                                <h3>
+                                  <PatientName>
+                                    {field(
+                                      appointment,
+                                      "patientName",
+                                      patient?.name || t("patient"),
+                                    )}
+                                  </PatientName>
+                                </h3>
+                                <p className="guardian-booking-tags">
+                                  {typeName && (
+                                    <span className="guardian-booking-tag">
+                                      <Stethoscope
+                                        size={14}
+                                        aria-hidden="true"
+                                      />
+                                      {typeName}
+                                    </span>
                                   )}
-                                  {appointment.bookingDay ? (
-                                    <AppointmentSchedule
-                                      appointment={appointment}
-                                      lang={lang}
-                                    />
-                                  ) : (
-                                    <bdi>
-                                      {time(
-                                        appointment.startAt ||
-                                          appointment.slotAt,
-                                        lang,
+                                  {(urgent || priority === "normal") && (
+                                    <span
+                                      className="guardian-booking-tag"
+                                      data-tone={urgent ? "urgent" : "normal"}
+                                    >
+                                      {urgent ? (
+                                        <TriangleAlert
+                                          size={14}
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <CircleCheck
+                                          size={14}
+                                          aria-hidden="true"
+                                        />
                                       )}
-                                    </bdi>
+                                      {t(priority)}
+                                    </span>
                                   )}
-                                </div>
-                                <div className="guardian-appointment-body">
-                                  <h3>
-                                    <PatientName>
-                                      {field(
-                                        appointment,
-                                        "patientName",
-                                        patient?.name || t("patient"),
-                                      )}
-                                    </PatientName>
-                                  </h3>
-                                  <PatientNationalIdBadge patient={patient} />
-                                  <p>
-                                    {type
-                                      ? field(
-                                          type,
-                                          arabic ? "nameAr" : "nameEn",
-                                        )
-                                      : field(appointment, "visitType")}
-                                  </p>
-                                </div>
-                                <Badge>{appointment.status}</Badge>
+                                  {bookingDay ? (
+                                    hasBookingOrder && (
+                                      <span
+                                        className="guardian-booking-tag"
+                                        data-tone="position"
+                                      >
+                                        <ListOrdered
+                                          size={14}
+                                          aria-hidden="true"
+                                        />
+                                        {arabic
+                                          ? "دور الحجز"
+                                          : "Booking Position"}{" "}
+                                        <bdi
+                                          dir="ltr"
+                                          data-booking-order={bookingOrder}
+                                        >
+                                          {bookingOrder}
+                                        </bdi>
+                                      </span>
+                                    )
+                                  ) : (
+                                    <span
+                                      className="guardian-booking-tag"
+                                      data-tone="position"
+                                    >
+                                      <Clock3 size={14} aria-hidden="true" />
+                                      <bdi>
+                                        {time(
+                                          appointment.startAt ||
+                                            appointment.slotAt,
+                                          lang,
+                                        )}
+                                      </bdi>
+                                    </span>
+                                  )}
+                                </p>
                               </article>
                             </li>
                           );
@@ -669,11 +702,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
           {clinicInfo && (
             <div className="guardian-home-side">
               <GuardianClinicHours clinic={clinic} lang={lang} />
-              <GuardianClinicServices
-                clinic={clinic}
-                lang={lang}
-                onBook={canBook ? () => go("appointments") : undefined}
-              />
+              <GuardianClinicServices clinic={clinic} lang={lang} />
             </div>
           )}
         </div>

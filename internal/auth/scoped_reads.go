@@ -151,7 +151,7 @@ func scopedSetting(a core.Actor, key string, value any) (any, bool) {
 		}
 		// An investigation creator needs the shared version before their first
 		// owned field exists. Expose an empty projection, never denied siblings.
-		return out, len(out) > 0 || key == "clinicalMasterData" && core.ApplicationLevel(a, "investigations") >= 1
+		return out, len(out) > 0 || key == "clinicalMasterData" && (core.ApplicationLevel(a, "investigations") >= 1 || core.ApplicationLevel(a, "treatment-plans") >= 1)
 	}
 	apps := core.SettingsApplications(key, nil, value)
 	for _, app := range apps {

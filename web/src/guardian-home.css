@@ -408,22 +408,18 @@
 .guardian-today-list {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   margin: 0;
   padding: 0;
 }
 .guardian-today-list article {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "time status"
-    "body body";
-  gap: 10px 12px;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+  padding-inline: 16px;
   border: 1px solid var(--border);
   border-radius: var(--guardian-tile-radius);
   background: var(--surface);
@@ -437,45 +433,18 @@
   border-radius: 3px;
   background: var(--teal);
 }
-.guardian-appointment-time {
-  grid-area: time;
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: var(--teal-soft);
-  color: var(--teal);
-  font-size: var(--font-size-small);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.guardian-appointment-time > svg {
-  flex-shrink: 0;
-}
-.guardian-today-list article > .badge {
-  grid-area: status;
-  align-self: center;
-}
-.guardian-appointment-body {
-  grid-area: body;
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  min-width: 0;
-}
 .guardian-today-list h3 {
+  min-inline-size: 0;
+  max-inline-size: 45%;
   margin: 0;
   font-size: var(--font-size-section);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
-.guardian-today-list p {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  margin: 0;
+.guardian-today-list .guardian-booking-tags {
+  flex: 1;
+  justify-content: flex-end;
+  min-inline-size: 0;
 }
 .guardian-today-empty {
   padding: 14px 8px;
@@ -637,9 +606,6 @@
 .guardian-service-list li > svg {
   flex-shrink: 0;
   color: var(--teal);
-}
-.guardian-clinic-services > .guardian-text-action {
-  margin-top: 14px;
 }
 
 /* ------------------------------------------------------------- Help */

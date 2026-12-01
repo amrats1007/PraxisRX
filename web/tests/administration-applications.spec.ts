@@ -19,6 +19,7 @@ const applicationIds = [
   "vitals",
   "growth-standards",
   "medications",
+  "treatment-plans",
   "examination",
   "clinical-tabs",
   "medical-history",

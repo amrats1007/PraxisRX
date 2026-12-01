@@ -2,6 +2,7 @@ package clinic
 
 import (
 	"github.com/misktech/praxisrx/internal/core"
+	"strings"
 	"testing"
 )
 
@@ -25,25 +26,37 @@ func TestExternalResultCaptureNeedsNoDoctorOrder(t *testing.T) {
 		t.Fatal(code)
 	}
 }
-func TestExternalResultCorrectionRetainsSavedOriginalAndRestrictionChain(t *testing.T) {
+func TestExternalResultCorrectionOverwritesSavedResultAndKeepsRestriction(t *testing.T) {
 	h := setup(t)
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"CBC","category":"lab","result":{"value":4}}`, "capture")
 	_, out := h.call("staff", "GET", "external-results/"+id, "", "")
 	rec := out["data"].(map[string]any)["recordId"].(string)
 	child := h.create("external-results/"+id+"/correct", `{"version":1,"result":{"value":5}}`, "correct")
+	if child != id {
+		t.Fatal("correction created a new result", child, id)
+	}
 	h.expect("staff", "external-results/"+id+"/correct", `{"version":1,"result":{"value":6}}`, "stale", 409)
-	_, out = h.call("staff", "GET", "external-results/"+child, "", "")
-	childRec := out["data"].(map[string]any)["recordId"].(string)
-	h.savedRecord(childRec)
+	_, out = h.call("staff", "GET", "external-results/"+id, "", "")
+	data := out["data"].(map[string]any)
+	if data["recordId"] != rec || data["version"] != float64(2) || core.JSON(data["result"]) != `{"value":5}` {
+		t.Fatal("correction did not overwrite in place", data)
+	}
+	h.savedRecord(rec)
 	var body, status string
 	var signed any
+	var records int
 	h.db.QueryRow(`SELECT body,status,signed_by FROM records WHERE id=?`, rec).Scan(&body, &status, &signed)
-	if status != "superseded" || signed != nil || body == "" {
-		t.Fatal(body, status, signed)
+	h.db.QueryRow(`SELECT COUNT(*) FROM records WHERE kind='external_test_result'`).Scan(&records)
+	if status != "saved" || signed != nil || records != 1 || !strings.Contains(body, `"value":5`) {
+		t.Fatal(body, status, signed, records)
 	}
-	h.expectUpdate("records/"+childRec, `{"version":1,"body":{}}`, "generic-edit", 409)
-	h.legacyPrivateRecord(childRec, "private")
-	for _, path := range []string{"external-results/" + id, "external-results/" + child, "records/" + childRec} {
+	_, out = h.call("staff", "GET", "external-results?patientId=p", "", "")
+	if list := out["data"].([]any); len(list) != 1 {
+		t.Fatal("list shows more than the overwritten result", list)
+	}
+	h.expectUpdate("records/"+rec, `{"version":2,"body":{}}`, "generic-edit", 409)
+	h.legacyPrivateRecord(rec, "private")
+	for _, path := range []string{"external-results/" + id, "records/" + rec} {
 		code, out := h.call("guardian", "GET", path, "", "")
 		if code != 404 {
 			t.Fatal("restricted correction history leaked", path, code, out)

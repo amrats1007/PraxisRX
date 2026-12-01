@@ -51,6 +51,13 @@ func (a *App) masters(w http.ResponseWriter, r *http.Request) {
 	// Allergy sources are free text; retain legacy settings only in storage.
 	m.Allergens = nil
 	m.Investigations = filter(m.Investigations)
+	plans := []config.TreatmentPlanTemplate{}
+	for _, plan := range m.TreatmentPlans {
+		if plan.Enabled {
+			plans = append(plans, plan)
+		}
+	}
+	m.TreatmentPlans = plans
 	m.ExaminationFields = config.ActiveExaminationFields(m.ExaminationFields)
 	if m.ClinicalTabs != nil {
 		tabs := *m.ClinicalTabs

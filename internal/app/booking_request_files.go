@@ -16,12 +16,14 @@ import (
 // A guardian attaches report files to the external results of a booking
 // request. Each file is staged first, by its uploader for one linked patient,
 // and the request links it when sent. Only that guardian and the clinic staff
-// who review booking requests may read it.
+// who review booking requests may read it. Once reception records the
+// patient's arrival from that request, staff who read the visit's results
+// may read the files of its results too.
 func (a *App) registerBookingRequestFiles() {
 	mw := a.Auth.Middleware
 	a.mux.Handle("POST /api/v1/guardian/booking-requests/files", mw("", a.uploadBookingRequestFile))
 	a.mux.Handle("GET /api/v1/guardian/booking-requests/files/{id}", mw("", a.downloadBookingRequestFile))
-	a.mux.Handle("GET /api/v1/staff/booking-requests/files/{id}", mw(core.ReadPermissionEntry("appointments.review"), a.downloadBookingRequestFile))
+	a.mux.Handle("GET /api/v1/staff/booking-requests/files/{id}", mw(core.ReadPermissionEntry("appointments.review|clinical.read|results.capture"), a.downloadBookingRequestFile))
 }
 
 // Unsent files a guardian may hold at once; abandoned drafts stop there.
@@ -126,6 +128,15 @@ func bookingRequestFileAccess(r *http.Request, q core.AccessQueryer, user core.A
 		err = bookingRequestFilePatient(r, q, guardian, patient)
 	case "staff":
 		if !request.Valid {
+			err = core.E("not_found", 404)
+			break
+		}
+		if core.CanAny(user, core.ReadPermissionEntry("appointments.review")) {
+			break
+		}
+		// Results readers see only files of a request a visit was registered from.
+		var arrived bool
+		if err = q.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM visit_intake_sources s JOIN visits v ON v.id=s.visit_id WHERE s.request_id=? AND v.patient_id=?)`, request.String, patient).Scan(&arrived); err == nil && !arrived {
 			err = core.E("not_found", 404)
 		}
 	default:

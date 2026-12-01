@@ -383,6 +383,16 @@ export const administrationApplications: AdministrationApplication[] = [
     ["جدول التطعيمات", "Vaccination Schedule"],
   ),
   app(
+    "treatment-plans",
+    "clinical",
+    ["خطط العلاج الجاهزة", "Ready Treatment Plans"],
+    [
+      "خطط علاج مسجلة مسبقًا يختار منها الطبيب أثناء الكشف",
+      "Saved treatment plans the doctor can pick during the examination",
+    ],
+    ClipboardList,
+  ),
+  app(
     "diagnoses",
     "clinical",
     ["دليل التشخيصات", "Diagnosis Catalog"],

@@ -20,7 +20,10 @@ import {
   type ClinicalHistoryEntry,
 } from "./clinical-tab-history-model";
 import { visitDateValue } from "./visit-date";
-import { ClinicalHistoryTestGroups } from "./clinical-history-test-card";
+import {
+  ClinicalHistoryTestGroups,
+  useGuardianResultVisitIds,
+} from "./clinical-history-test-card";
 import {
   ClinicalHistoryTimeline,
   ClinicalHistoryTimelineEntry,
@@ -237,6 +240,11 @@ export function PatientResultHistory({
       ? `${prefix}/external-results?${query}`
       : null,
   );
+  // Visits whose guardian booking request carried test results; listed even
+  // when the visit has no other test data.
+  const guardianVisitIds = useGuardianResultVisitIds(patientId).filter(
+    (id) => !visitId || id === visitId,
+  );
   const canReadVisits = guardian || ["clinical.read", "visits.read"].some(can);
   const missingVisits = useHistoryVisitMetadata(
     patientId,
@@ -248,6 +256,7 @@ export function PatientResultHistory({
           ...(tests.data || []).map((order) => ({
             visitId: order.resultVisitId,
           })),
+          ...guardianVisitIds.map((id) => ({ visitId: id })),
         ]
       : [],
   );
@@ -292,11 +301,14 @@ export function PatientResultHistory({
         )
         .map((order) => String(order.resultVisitId)),
     ),
+    ...guardianVisitIds,
   ]
     .filter(
-      (visitId) =>
+      (visitId, index, all) =>
+        all.indexOf(visitId) === index &&
         !entries.some((entry) => entry.visitId === visitId) &&
-        previousVisitResultsFor(visitId).length > 0,
+        (previousVisitResultsFor(visitId).length > 0 ||
+          guardianVisitIds.includes(visitId)),
     )
     .map((visitId) => {
       const visit = visitIndex.get(visitId);
@@ -320,6 +332,7 @@ export function PatientResultHistory({
     return (
       <ClinicalHistoryTestGroups
         patientId={patientId}
+        visitId={entry.visitId || undefined}
         orders={entry.orders}
         records={entry.records}
         ordersResource={tests}

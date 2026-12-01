@@ -64,12 +64,18 @@
 }
 
 /* Visit details */
+.guardian-visit-details-header {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 1.5vw, 16px);
+}
 .guardian-visit-back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  justify-self: start;
   min-height: 40px;
+  padding-inline: clamp(8px, 2vw, 15px);
   border-radius: 999px;
 }
 .guardian-visit-summary {
@@ -96,40 +102,30 @@
 }
 .guardian-visit-summary > header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
+  gap: 12px;
 }
-.guardian-visit-identity {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
+.guardian-visit-summary .guardian-booking-tags {
+  flex: 1;
+  justify-content: flex-end;
+  min-inline-size: 0;
 }
 .guardian-visit-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--font-size-label);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.guardian-visit-date > svg,
+.guardian-visit-summary .guardian-booking-tag > svg,
 .guardian-visit-section-title > svg {
   flex: 0 0 auto;
   color: var(--teal);
 }
 .guardian-visit-summary h2 {
+  min-inline-size: 0;
+  max-inline-size: 45%;
   margin: 0;
   color: var(--text);
   font-size: var(--font-size-section);
   overflow-wrap: anywhere;
-}
-.guardian-visit-patient {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-label);
 }
 .guardian-visit-section {
   margin: 0;
@@ -156,7 +152,26 @@
 .guardian-test-result-form > fieldset > .wide:empty {
   display: none;
 }
+/* Result text and attachments side by side, both the same height. */
+.guardian-test-result-form > fieldset > .field:has(> textarea) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.guardian-test-result-form > fieldset > .field:has(> textarea) > textarea {
+  flex: 1 1 auto;
+  min-height: 120px;
+}
+.guardian-test-result-form > fieldset > .clinical-test-attachments {
+  grid-column: 2;
+  grid-row: 1;
+  align-content: end;
+}
 @media (max-width: 640px) {
+  .guardian-test-result-form > fieldset > .field:has(> textarea),
+  .guardian-test-result-form > fieldset > .clinical-test-attachments {
+    grid-column: auto;
+    grid-row: auto;
+  }
   .guardian-test-result-form > fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -200,4 +215,48 @@
   flex: 1 1 10rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Requested tests: one consistent stack of collapsible test cards. */
+.guardian-requested-tests {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.guardian-requested-tests .clinical-history-test-result {
+  min-width: 0;
+}
+.guardian-requested-tests :is(.visit-results-meta, .external-result-summary) {
+  font-size: var(--font-size-label);
+  line-height: var(--line-label);
+}
+.guardian-requested-tests .visit-results-meta strong,
+.guardian-requested-tests
+  .clinical-history-test-result
+  .visit-result-name
+  > h4 {
+  font-weight: 400;
+}
+.guardian-requested-tests .visit-result-name > h4 bdi {
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  /* Stack name and details so separators never start a wrapped line. */
+  .guardian-requested-tests .visit-result-name,
+  .guardian-requested-tests :is(.visit-results-meta, .external-result-summary) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .guardian-requested-tests
+    :is(.visit-results-meta, .external-result-summary)
+    > span::before {
+    content: none !important;
+  }
+  /* A closed card hides its Save/Edit action; don't keep an empty row for it. */
+  .guardian-requested-tests
+    .visit-result-details:not([open])
+    .external-result-heading-actions {
+    display: none;
+  }
 }

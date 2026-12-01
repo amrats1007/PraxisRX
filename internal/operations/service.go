@@ -171,6 +171,7 @@ func (s *Service) Register(m *http.ServeMux, mw core.Middleware) {
 	s.receptionRoutes(m, mw)
 	s.scheduling(m, mw)
 	s.bookingRequestRoutes(m, mw)
+	s.visitBookingResultRoutes(m, mw)
 	s.route(m, mw, "GET", "staff/reception/followups", "appointments.manage|appointments.review", s.receptionFollowups)
 	s.route(m, mw, "GET", "staff/reception/registration-policy", "appointments.manage|appointments.review|queue.manage|visits.manage|visits.intake|patients.read", s.receptionRegistrationPolicy)
 	s.visits(m, mw)

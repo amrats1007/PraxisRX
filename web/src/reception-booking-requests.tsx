@@ -246,12 +246,8 @@ export function ReceptionBookingRequests({
                   <span>{ar ? "الدور" : "Position"}</span>
                 </>
               )}
-              {guardian && (
-                <>
-                  <span>{notesLabel}</span>
-                  <span>{testsLabel}</span>
-                </>
-              )}
+              <span>{notesLabel}</span>
+              {guardian && <span>{testsLabel}</span>}
               <span>{ar ? "الإجراءات" : "Actions"}</span>
             </div>
           )}
@@ -390,18 +386,19 @@ export function ReceptionBookingRequests({
                     </div>
                   </>
                 )}
+                <div className="reception-request-notes">
+                  <dt>{notesLabel}</dt>
+                  <dd>
+                    <bdi>
+                      {row.notes?.trim() ||
+                        (row.source === "guardian_portal" &&
+                          row.guardianRequest.notes?.trim()) ||
+                        "—"}
+                    </bdi>
+                  </dd>
+                </div>
                 {guardian && (
                   <>
-                    <div className="reception-request-notes">
-                      <dt>{notesLabel}</dt>
-                      <dd>
-                        <bdi>
-                          {(row.source === "guardian_portal" &&
-                            row.guardianRequest.notes?.trim()) ||
-                            "—"}
-                        </bdi>
-                      </dd>
-                    </div>
                     <div className="reception-request-tests">
                       <dt>{testsLabel}</dt>
                       <dd>

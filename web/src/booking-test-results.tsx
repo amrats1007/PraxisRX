@@ -385,6 +385,46 @@ export function BookingTestResultsEditor({
   );
 }
 
+function bookingTestResultFields(entry: BookingTestResult, lang: string) {
+  const ar = lang === "ar";
+  return [
+    {
+      label: ar ? "الفئة" : "Category",
+      value: entry.category && investigationCategoryLabel(entry.category, ar),
+    },
+    {
+      label: ar ? "تاريخ الفحص" : "Test Date",
+      value: entry.testDate && fileDate(entry.testDate, lang),
+    },
+    { label: ar ? "مصدر النتيجة" : "Result Source", value: entry.source },
+    { label: ar ? "جهة الفحص" : "Provider", value: entry.provider },
+  ].filter((field) => !!field.value);
+}
+
+function BookingTestResultMeta({
+  name,
+  fields,
+}: {
+  name: string;
+  fields: ReturnType<typeof bookingTestResultFields>;
+}) {
+  return (
+    <div className="booking-test-result-meta">
+      <div>
+        <strong>
+          <bdi>{name}</bdi>
+        </strong>
+        {fields.map((field) => (
+          <small key={field.label}>
+            <span className="booking-test-result-meta-label">{field.label}:</span>{" "}
+            <bdi>{field.value}</bdi>
+          </small>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function BookingTestResultDetails({
   entry,
   ar,
@@ -454,23 +494,11 @@ export function BookingTestResultsList({
       )}
       <ul>
         {results.map((entry, index) => {
-          const fields = [
-            {
-              label: ar ? "الفئة" : "Category",
-              value:
-                entry.category &&
-                investigationCategoryLabel(entry.category, ar),
-            },
-            {
-              label: ar ? "تاريخ الفحص" : "Test Date",
-              value: entry.testDate && fileDate(entry.testDate, lang),
-            },
-            { label: ar ? "مصدر النتيجة" : "Result Source", value: entry.source },
-            { label: ar ? "جهة الفحص" : "Provider", value: entry.provider },
-          ].filter((field) => !!field.value);
+          const fields = bookingTestResultFields(entry, lang);
           if (guardian) {
-            const details = fields.map((field) => field.value);
-            const summary = details.join(" · ");
+            const summary = fields
+              .map((field) => `${field.label}: ${field.value}`)
+              .join(" · ");
             return (
               <li className="booking-test-result-summary" key={index}>
                 <span
@@ -482,8 +510,14 @@ export function BookingTestResultsList({
                   </strong>
                   {summary && (
                     <small>
-                      {details.map((detail, detailIndex) => (
-                        <span key={detailIndex}>{" · "}<bdi>{detail}</bdi></span>
+                      {fields.map((field) => (
+                        <span key={field.label}>
+                          {" · "}
+                          <span className="booking-test-result-meta-label">
+                            {field.label}:
+                          </span>{" "}
+                          <bdi>{field.value}</bdi>
+                        </span>
                       ))}
                     </small>
                   )}
@@ -496,22 +530,7 @@ export function BookingTestResultsList({
           }
           return (
             <li key={index}>
-              {/* Name, then each labelled detail; wraps when space runs out. */}
-              <div className="booking-test-result-meta">
-                <div>
-                  <strong>
-                    <bdi>{entry.name}</bdi>
-                  </strong>
-                  {fields.map((field) => (
-                    <small key={field.label}>
-                      <span className="booking-test-result-meta-label">
-                        {field.label}:
-                      </span>{" "}
-                      <bdi>{field.value}</bdi>
-                    </small>
-                  ))}
-                </div>
-              </div>
+              <BookingTestResultMeta name={entry.name} fields={fields} />
               <BookingTestResultDetails entry={entry} ar={ar} portal={portal} />
             </li>
           );
@@ -524,6 +543,10 @@ export function BookingTestResultsList({
           onClose={() => setShownResult(null)}
           className="booking-test-result-dialog"
         >
+          <BookingTestResultMeta
+            name={shownResult.name}
+            fields={bookingTestResultFields(shownResult, lang)}
+          />
           <BookingTestResultDetails entry={shownResult} ar={ar} portal={portal} />
         </Modal>
       )}

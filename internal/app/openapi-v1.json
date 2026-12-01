@@ -16833,7 +16833,7 @@
           "staff"
         ],
         "summary": "Doctor follow-up booking requests for reception",
-        "description": "Latest valid saved doctor follow-ups are visible immediately, including draft records and overdue dates. Returns operational booking details only, not clinical bodies. The latest revision replaces ancestors. A live linked appointment marks the request booked; cancellation returns it to pending. With includeGuardian=true, staff with current guardian-request read authority also receive pending and approved guardian portal requests in the same filtered and paginated list. Source is doctor_followup or guardian_portal; guardian rows include the original guardianRequest for the existing review and approval workflow. Search, status and Cairo civil date filters precede pagination. Reading never creates a request or appointment.",
+        "description": "Latest valid saved doctor follow-ups are visible immediately, including draft records and overdue dates. Returns operational booking details and the follow-up's notes only, not clinical bodies. The latest revision replaces ancestors. A live linked appointment marks the request booked; cancellation returns it to pending. With includeGuardian=true, staff with current guardian-request read authority also receive pending and approved guardian portal requests in the same filtered and paginated list. Source is doctor_followup or guardian_portal; guardian rows include the original guardianRequest for the existing review and approval workflow. Search, status and Cairo civil date filters precede pagination. Reading never creates a request or appointment.",
         "security": [
           {
             "StaffSession": []
@@ -17009,6 +17009,10 @@
                           },
                           "followupChanged": {
                             "type": "boolean"
+                          },
+                          "notes": {
+                            "type": "string",
+                            "description": "The doctor's follow-up notes, or the guardian's request notes."
                           }
                         }
                       }
@@ -24838,6 +24842,11 @@
               "widthMm": {
                 "type": "number"
               },
+              "purpose": {
+                "type": "string",
+                "enum": ["treatment_plan"],
+                "description": "Omitted for prescription templates. treatment_plan marks a template that prints only treatment plan records (409 template_purpose_mismatch for other records); its static title field repeats on every sheet."
+              },
               "preprinted": {
                 "type": "boolean",
                 "description": "Print clinical content on preprinted paper. The reference image is preview only."
@@ -24972,6 +24981,11 @@
               },
               "widthMm": {
                 "type": "number"
+              },
+              "purpose": {
+                "type": "string",
+                "enum": ["treatment_plan"],
+                "description": "Omitted for prescription templates. treatment_plan marks a template that prints only treatment plan records (409 template_purpose_mismatch for other records); its static title field repeats on every sheet."
               },
               "preprinted": {
                 "type": "boolean",

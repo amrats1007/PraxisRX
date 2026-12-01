@@ -152,6 +152,14 @@
     "administrationId": "medications"
   },
   {
+    "id": "treatment-plans",
+    "nameAr": "خطط العلاج الجاهزة",
+    "nameEn": "Ready Treatment Plans",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "treatment-plans"
+  },
+  {
     "id": "examination",
     "nameAr": "الفحص الطبى",
     "nameEn": "Medical Examination",

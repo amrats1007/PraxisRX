@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CalendarPlus,
   ChevronDown,
+  CircleCheck,
   ClipboardList,
   Clock3,
   History,
@@ -22,7 +23,6 @@ import { clinicWeeklyHours } from "./clinic-presentation";
 import {
   Card,
   State,
-  Badge,
   Empty,
   SelectPatient,
   day,
@@ -34,6 +34,7 @@ import Modal from "./modal";
 import { PatientName } from "./patient-name";
 import { NumericDateInput } from "./numeric-date-input";
 import "./guardian-booking-requests.css";
+import "./guardian-booking-tags.css";
 import { commandAttempt, type CommandAttempt } from "./reception-state";
 import { runReceptionAttempt } from "./reception-command";
 import {
@@ -687,19 +688,27 @@ export function GuardianBookingRequests({
       ? String(type[ar ? "nameAr" : "nameEn"] || type.nameAr || "")
       : "";
   };
-  // Guardians read "Arrived" about their own child, not the staff "they came".
-  const statusLabel = (status: string) =>
-    status === "arrived"
-      ? ar
-        ? "تم الحضور"
-        : "Arrived"
-      : receptionLabel(status, lang);
-  const urgentTag = (
-    <span className="guardian-booking-tag" data-tone="urgent">
-      <TriangleAlert size={14} aria-hidden="true" />
-      {t("urgent")}
-    </span>
-  );
+  const priorityTag = (priority: unknown) => {
+    if (priority !== "normal" && priority !== "urgent") return null;
+    const Icon = priority === "urgent" ? TriangleAlert : CircleCheck;
+    return (
+      <span className="guardian-booking-tag" data-tone={priority}>
+        <Icon size={14} aria-hidden="true" />
+        {t(priority)}
+      </span>
+    );
+  };
+  const bookingPositionTag = (bookingDay: unknown, bookingOrder: unknown) => {
+    const order = Number(bookingOrder);
+    if (!bookingDay || !Number.isInteger(order) || order < 1) return null;
+    return (
+      <span className="guardian-booking-tag" data-tone="position">
+        <ListOrdered size={14} aria-hidden="true" />
+        {ar ? "دور الحجز" : "Position"}{" "}
+        <bdi dir="ltr">{order}</bdi>
+      </span>
+    );
+  };
   const pending = (requests.data || []).filter(
     (row) => row.effectiveStatus === "pending",
   );
@@ -709,6 +718,15 @@ export function GuardianBookingRequests({
     <div className="guardian-booking-request-list">
       {rows.map((row) => {
         const type = visitTypeName(row.visitType);
+        const priorityBadge = priorityTag(row.priority);
+        const positionBadge =
+          row.effectiveStatus === "approved" &&
+          row.appointmentStatus !== "cancelled"
+            ? bookingPositionTag(
+                row.appointmentBookingDay,
+                row.appointmentBookingOrder,
+              )
+            : null;
         const cancelled = row.effectiveStatus === "cancelled";
         const cancellationReason = cancelled ? row.reason?.trim() : undefined;
         return (
@@ -768,7 +786,7 @@ export function GuardianBookingRequests({
                   </span>
                 )}
               </p>
-              {(type || row.priority === "urgent") && (
+              {(type || priorityBadge || positionBadge) && (
                 <p className="guardian-booking-tags">
                   {type && (
                     <span className="guardian-booking-tag">
@@ -776,7 +794,8 @@ export function GuardianBookingRequests({
                       {type}
                     </span>
                   )}
-                  {row.priority === "urgent" && urgentTag}
+                  {priorityBadge}
+                  {positionBadge}
                 </p>
               )}
             </div>
@@ -806,10 +825,6 @@ export function GuardianBookingRequests({
       })}
     </div>
   );
-  const bookingPosition = (row: Row) => {
-    const order = Number(row.bookingOrder);
-    return row.bookingDay && Number.isInteger(order) && order > 0 ? order : 0;
-  };
   return (
     <div className="guardian-booking-requests">
       {inlineError && <p role="alert">{inlineError}</p>}
@@ -1160,7 +1175,11 @@ export function GuardianBookingRequests({
                       .sort(compareAppointmentSchedule)
                       .map((row) => {
                         const type = visitTypeName(field(row, "visitType"));
-                        const position = bookingPosition(row);
+                        const priorityBadge = priorityTag(row.priority);
+                        const positionBadge = bookingPositionTag(
+                          row.bookingDay,
+                          row.bookingOrder,
+                        );
                         const rowComplaint = String(
                           field(row, "chiefComplaint"),
                         );
@@ -1185,11 +1204,7 @@ export function GuardianBookingRequests({
                                   >
                                     {ar ? "إلغاء الموعد" : "Cancel Appointment"}
                                   </ActionButton>
-                                ) : (
-                                  <Badge status={row.status}>
-                                    {statusLabel(row.status)}
-                                  </Badge>
-                                )}
+                                ) : null}
                               </header>
                               <div className="guardian-booking-request-meta">
                                 <p className="guardian-booking-request-day">
@@ -1212,9 +1227,7 @@ export function GuardianBookingRequests({
                                     </>
                                   )}
                                 </p>
-                                {(type ||
-                                  row.priority === "urgent" ||
-                                  position > 0) && (
+                                {(type || priorityBadge || positionBadge) && (
                                   <p className="guardian-booking-tags">
                                     {type && (
                                       <span className="guardian-booking-tag">
@@ -1225,20 +1238,8 @@ export function GuardianBookingRequests({
                                         {type}
                                       </span>
                                     )}
-                                    {row.priority === "urgent" && urgentTag}
-                                    {position > 0 && (
-                                      <span
-                                        className="guardian-booking-tag"
-                                        data-tone="position"
-                                      >
-                                        <ListOrdered
-                                          size={14}
-                                          aria-hidden="true"
-                                        />
-                                        {ar ? "دور الحجز" : "Position"}{" "}
-                                        <bdi dir="ltr">{position}</bdi>
-                                      </span>
-                                    )}
+                                    {priorityBadge}
+                                    {positionBadge}
                                   </p>
                                 )}
                               </div>

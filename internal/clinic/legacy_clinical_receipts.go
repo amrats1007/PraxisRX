@@ -75,7 +75,7 @@ func (s *Service) projectLegacyClinicalReceipt(ctx context.Context, action, reso
 		}
 		return one(ctx, tx, "SELECT "+orderCols+" FROM test_orders WHERE id=? AND patient_id=? AND COALESCE(visit_id,'')=? AND status IN ('ordered','resulted','cancelled')", textField(row, "id"), textField(row, "patientId"), textField(row, "visitId"))
 	case "external":
-		if action == "external.capture" && textField(row, "patientId") != resource || action == "external.correct" && textField(row, "sourceId") != resource {
+		if action == "external.capture" && textField(row, "patientId") != resource || action == "external.correct" && textField(row, "sourceId") != resource && textField(row, "id") != resource {
 			return nil, core.E("not_found", 404)
 		}
 		x, err := externalGet(ctx, tx, textField(row, "id"))

@@ -1,6 +1,8 @@
 .reception-booking-requests {
   --request-base-columns: minmax(10rem, 1.4fr) minmax(8rem, 1fr)
     minmax(5rem, 0.7fr) minmax(7rem, 0.85fr);
+  /* Doctor follow-ups add a notes column; guardian requests add tests too. */
+  --request-guardian-columns: minmax(8rem, 1.3fr);
   display: grid;
   min-width: 0;
   gap: 20px;
@@ -342,8 +344,11 @@
 }
 @media (min-width: 1200px) {
   .reception-request-notes {
-    grid-column: -4 / -3;
+    grid-column: -3 / -2;
     grid-row: 1;
+  }
+  .reception-followup-requests[data-guardian-columns] .reception-request-notes {
+    grid-column: -4 / -3;
   }
   .reception-request-tests {
     grid-column: -3 / -2;

@@ -122,9 +122,18 @@ func TestExternalResultEventsAndDownloadsUseCurrentAuthority(t *testing.T) {
 	out = fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+ext+"/correct", "correct", `{"version":1,"result":{"text":"Report result"},"reason":"correction"}`)
 	fileStatus(t, out, 200)
 	child := fileData(t, out)["id"].(string)
+	if child != ext {
+		t.Fatal("correction did not overwrite the saved result", child, ext)
+	}
+	// The overwritten result keeps its capture signal and adds the correction's.
 	events, _, err = a.eventList(t.Context(), g, 0)
-	if err != nil || len(events) != 1 || events[0].Action != "external.visibility.changed" || events[0].Resource != "child" {
+	if err != nil || len(events) != 2 {
 		t.Fatal("sanitized correction", events, err)
+	}
+	for _, event := range events {
+		if event.Action != "external.visibility.changed" || event.Resource != "child" {
+			t.Fatal("sanitized correction", events)
+		}
 	}
 	// Current medical downloads still require the original verified binding.
 	medical := filePNG(t, a, doctor, "current-medical-file", map[string]string{"externalResultId": child})

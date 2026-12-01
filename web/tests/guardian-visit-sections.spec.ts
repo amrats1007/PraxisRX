@@ -29,6 +29,81 @@ const record = (id: string, kind: string, body: object) => ({
 });
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} guardian visit summary aligns its back button, patient name and badges`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await guardianWorkspaceFixture(page, { lang });
+    await page.route("**/api/v1/guardian/visits?**", (route) =>
+      route.fulfill({ json: { data: [visit] } }),
+    );
+    await page.goto("/guardian/visits");
+    await page
+      .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
+      .click();
+
+    const summary = page.getByRole("region", {
+      name: ar ? "ملخص الزيارة" : "Visit Summary",
+    });
+    await expect(
+      summary.getByRole("heading", { name: child.name }),
+    ).toBeVisible();
+    await expect(summary.locator(".guardian-booking-tag")).toHaveText(
+      ar ? ["كشف", "2026/10/12"] : ["Consultation", "12/10/2026"],
+    );
+    const back = page.getByRole("button", {
+      name: ar ? "كل الزيارات" : "All Visits",
+      exact: true,
+    });
+    await expect(back).toBeVisible();
+    const viewport = page.viewportSize()!;
+    for (const width of [viewport.width, 390]) {
+      await page.setViewportSize({ ...viewport, width });
+      const layout = await summary.evaluate(async (card) => {
+        await document.fonts.ready;
+        return {
+          summaryCard: card.getBoundingClientRect().toJSON(),
+          backButton: card
+            .closest(".guardian-visit-details-header")!
+            .querySelector(".guardian-visit-back")!
+            .getBoundingClientRect()
+            .toJSON(),
+          name: card.querySelector("h2")!.getBoundingClientRect().toJSON(),
+          badges: card
+            .querySelector(".guardian-booking-tags")!
+            .getBoundingClientRect()
+            .toJSON(),
+          date: card
+            .querySelector(".guardian-visit-date")!
+            .getBoundingClientRect()
+            .toJSON(),
+        };
+      });
+      const { name, badges, date, summaryCard, backButton } = layout;
+      const centerDifference =
+        name.y + name.height / 2 - badges.y - badges.height / 2;
+      expect(Math.abs(centerDifference)).toBeLessThan(1);
+      if (ar) expect(badges.right).toBeLessThan(name.left);
+      else expect(name.right).toBeLessThan(badges.left);
+      expect(ar ? date.left : date.right).toBeCloseTo(
+        ar ? badges.left : badges.right,
+        0,
+      );
+      const cardCenter = summaryCard.top + summaryCard.height / 2;
+      const backCenter = backButton.top + backButton.height / 2;
+      expect(Math.abs(cardCenter - backCenter)).toBeLessThan(1);
+      if (ar) expect(backButton.left).toBeGreaterThan(summaryCard.right);
+      else expect(backButton.right).toBeLessThan(summaryCard.left);
+    }
+    await back.click();
+    await expect(summary).toBeHidden();
+    await expect(
+      page.getByRole("button", {
+        name: ar ? /^تفاصيل زيارة / : /^Visit Details /,
+      }),
+    ).toBeVisible();
+  });
+
   test(`${lang} guardian visit details show prescription, requested tests, vaccination and follow-up in order`, async ({
     page,
   }) => {

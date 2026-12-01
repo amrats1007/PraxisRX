@@ -142,6 +142,16 @@ for (const lang of ["ar", "en"] as const) {
       name: ar ? "ملخص الزيارة" : "Visit Summary",
     });
     await expect(tables).toHaveCount(2);
+    // The visits pager keeps the square arrows of the other lists: compact
+    // on desktop, full tap targets on phones (touch-admin.css).
+    const pagerArrows = page.locator(".reception-pagination button");
+    await expect(pagerArrows).toHaveCount(2);
+    const arrowSize = ar ? 44 : 28;
+    for (const arrow of await pagerArrows.all()) {
+      const box = (await arrow.boundingBox())!;
+      expect(box.width).toBeCloseTo(arrowSize, 0);
+      expect(box.height).toBeCloseTo(arrowSize, 0);
+    }
     const newest = tables.first();
     await expect(newest.getByRole("rowheader")).toHaveText(
       ar
@@ -324,6 +334,7 @@ for (const lang of ["ar", "en"] as const) {
 const child = {
   id: "synthetic-child",
   name: "Synthetic Child",
+  nationalId: "30000000000000",
   dob: "2023-05-02",
   gender: "female",
   phone: "+201000000001",
@@ -350,6 +361,7 @@ async function portal(
     childrenError?: boolean;
     more?: boolean;
     twoChildren?: boolean;
+    twoAppointments?: boolean;
     mustChangePassword?: boolean;
     policiesAcknowledged?: boolean;
     clinicInfo?: boolean;
@@ -376,6 +388,13 @@ async function portal(
       version: 1,
     },
   ];
+  const confirmedBooking = {
+    ...appointments[0],
+    id: "today-confirmed-booking",
+    bookingDay: "2026-10-12",
+    bookingOrder: 2,
+    priority: "urgent",
+  };
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/v1", "");
@@ -515,7 +534,9 @@ async function portal(
       data =
         options.empty || url.searchParams.get("day") !== "2026-10-12"
           ? []
-          : appointments;
+          : options.twoAppointments
+            ? [confirmedBooking, ...appointments]
+            : appointments;
     } else if (path === "/guardian/financial-summary") {
       data = {
         chargesMinor: 20000,
@@ -594,6 +615,90 @@ test("guardian home shows verified children, no addition requests and actual Cai
   ).toHaveCount(0);
 });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`today's appointment cards fill their own row on desktop and mobile (${lang})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await portal(page, { lang, twoAppointments: true });
+    const list = page.locator(".guardian-today-list");
+    const cards = list.getByRole("article");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first().locator("[data-booking-order]")).toHaveText("2");
+    const tags = cards.first().locator(".guardian-booking-tag");
+    await expect(tags).toHaveText(
+      lang === "ar"
+        ? ["كشف", "عاجل", "دور الحجز 2"]
+        : ["Consultation", "Urgent", "Booking Position 2"],
+    );
+    await expect(tags.locator("svg")).toHaveCount(3);
+    await expect(tags.first()).toHaveCSS("border-radius", "999px");
+    const normalPriority = cards.last().locator('[data-tone="normal"]');
+    await expect(normalPriority).toHaveText(lang === "ar" ? "عادي" : "Normal");
+    await expect(normalPriority.locator("svg")).toBeVisible();
+    const timedSlot = cards.last().locator('[data-tone="position"]');
+    await expect(timedSlot.locator("svg")).toBeVisible();
+    await expect(timedSlot.locator("bdi")).not.toBeEmpty();
+    await expect(list.locator('[data-field="nationalId"], .badge')).toHaveCount(
+      0,
+    );
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const geometry = await list.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const cards = [...element.querySelectorAll("article")];
+        const [first, second] = cards.map((card) => card.getBoundingClientRect());
+        return {
+          sideBySide: cards.every((card) => {
+            const name = card.querySelector("h3")!.getBoundingClientRect();
+            const badges = card
+              .querySelector(".guardian-booking-tags")!
+              .getBoundingClientRect();
+            const nameCenter = name.top + name.height / 2;
+            const badgesCenter = badges.top + badges.height / 2;
+            return (
+              (name.right < badges.left || badges.right < name.left) &&
+              Math.abs(nameCenter - badgesCenter) < 1
+            );
+          }),
+          badgesAtOppositeEdge: cards.every((card) => {
+            const group = card.querySelector(".guardian-booking-tags")!;
+            const groupBounds = group.getBoundingClientRect();
+            const badges = [...group.children].map((badge) =>
+              badge.getBoundingClientRect(),
+            );
+            const left = Math.min(...badges.map((badge) => badge.left));
+            const right = Math.max(...badges.map((badge) => badge.right));
+            const gap =
+              getComputedStyle(card).direction === "rtl"
+                ? left - groupBounds.left
+                : groupBounds.right - right;
+            return Math.abs(gap) < 1;
+          }),
+          leftOffsets: [first.left - bounds.left, second.left - bounds.left],
+          rightOffsets: [
+            first.right - bounds.right,
+            second.right - bounds.right,
+          ],
+          gap: second.top - first.bottom,
+          overflow: element.scrollWidth - element.clientWidth,
+        };
+      });
+      for (const offset of [
+        ...geometry.leftOffsets,
+        ...geometry.rightOffsets,
+      ]) {
+        expect(Math.abs(offset)).toBeLessThan(1);
+      }
+      expect(geometry.gap).toBeGreaterThan(0);
+      expect(geometry.overflow).toBe(0);
+      expect(geometry.sideBySide).toBe(true);
+      expect(geometry.badgesAtOppositeEdge).toBe(true);
+    }
+  });
+}
+
 test("guardian home shows the clinic week, services and child facts, and the menu offers the clinic email", async ({
   page,
 }) => {
@@ -615,6 +720,8 @@ test("guardian home shows the clinic week, services and child facts, and the men
   await expect(services.getByText("Disabled Service")).toHaveCount(0);
   // Visit types and prices belong to booking, not to the services list.
   await expect(services.getByText("Consultation")).toHaveCount(0);
+  // The services card lists services only; booking lives on its own page.
+  await expect(services.getByRole("button")).toHaveCount(0);
   const card = home.locator(".guardian-child-card");
   await expect(card.locator('[data-field="gender"] dd')).toHaveText("Female");
   await expect(card.locator('[data-field="relationship"] dd')).toHaveText(

@@ -421,3 +421,24 @@ func TestReceptionFollowupListShowsTheBookedVisitTypeAfterAnEdit(t *testing.T) {
 		}
 	}
 }
+
+func TestReceptionFollowupsIncludeDoctorNotes(t *testing.T) {
+	h := setup(t)
+	body := core.JSON(map[string]any{"type": "consult", "targetDate": "2026-10-08", "notes": "  Book the first slot after labs  ", "diagnosis": "private clinical text"})
+	if _, err := h.db.Exec(`INSERT INTO records(id,patient_id,kind,body,status,created_by,created_at) VALUES('noted','p','followup',?,'saved','s','2026-10-06T09:00:00Z')`, body); err != nil {
+		t.Fatal(err)
+	}
+	seedReceptionFollowup(t, h, "plain", "q", "", "saved", "2026-10-09")
+	code, out := h.call("staff", "GET", "reception/followups?source=doctor_followup&status=pending", "", "")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	notes := map[string]any{}
+	for _, entry := range out["data"].([]any) {
+		row := entry.(map[string]any)
+		notes[row["id"].(string)] = row["notes"]
+	}
+	if notes["noted"] != "Book the first slot after labs" || notes["plain"] != "" {
+		t.Fatal(notes)
+	}
+}

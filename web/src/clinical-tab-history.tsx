@@ -24,6 +24,9 @@ import { EncounterRecordBody } from "./encounter-record-body";
 import { ClinicalMeasurementDetails } from "./clinical-measurement-details";
 import {
   ClinicalHistoryTestGroups,
+  GuardianBookingResults,
+  useGuardianBookingResults,
+  useGuardianResultVisitIds,
   type ExternalResultsResource,
 } from "./clinical-history-test-card";
 import {
@@ -42,6 +45,7 @@ import {
 } from "./intake-measurements";
 import {
   clinicalHistoryEntries,
+  clinicalVisitTime,
   historyKindsForTab,
   clinicalHistoryRecordedAt,
   currentHistoryRecords,
@@ -129,18 +133,50 @@ export function ClinicalTabHistory({
       : null,
     allVisits && tab !== "clinicalProfile" ? "append" : "all",
   );
+  // All visits lists only visits with data; a visit whose only tests are the
+  // guardian's booking-request results joins it here.
+  const guardianVisitIds = useGuardianResultVisitIds(
+    patientId,
+    allVisits && tab === "test",
+  );
   const missingVisits = useHistoryVisitMetadata(patientId, visits, [
     ...(records.data || []),
     ...(tab === "test" ? ordersResource.data || [] : []),
+    ...guardianVisitIds.map((visitId) => ({ visitId })),
   ]);
-  const entries = clinicalHistoryEntries({
+  const knownVisits = [...visits, ...missingVisits.data];
+  const dataEntries = clinicalHistoryEntries({
     tab,
     currentVisit,
-    visits: [...visits, ...missingVisits.data],
+    visits: knownVisits,
     records: records.data || [],
     orders: ordersResource.data || [],
     includeEmptyVisits: !allVisits,
   });
+  // The same previous-visit rules apply; only visits without data are added.
+  const guardianEntries = guardianVisitIds.length
+    ? clinicalHistoryEntries({
+        tab,
+        currentVisit,
+        visits: knownVisits.filter((visit) =>
+          guardianVisitIds.includes(visit.id),
+        ),
+        records: [],
+        orders: [],
+        includeEmptyVisits: true,
+      }).filter(
+        (entry) =>
+          !dataEntries.some((known) => known.visitId === entry.visitId),
+      )
+    : [];
+  const entries = guardianEntries.length
+    ? [...dataEntries, ...guardianEntries].sort(
+        (a, b) =>
+          (Date.parse(clinicalVisitTime(b.visit) || b.date) || 0) -
+            (Date.parse(clinicalVisitTime(a.visit) || a.date) || 0) ||
+          a.id.localeCompare(b.id),
+      )
+    : dataEntries;
   const title = allVisits
     ? ar
       ? "بيانات جميع الزيارات"
@@ -238,7 +274,7 @@ export function ClinicalTabHistory({
                     className="clinical-history-strips"
                     dir={ar ? "rtl" : "ltr"}
                   >
-                    {[...visitEntries].reverse().map(strip)}
+                    {visitEntries.map(strip)}
                   </div>
                 )}
               </State>
@@ -448,6 +484,9 @@ export function ClinicalVisitDetails({
       },
       "test",
     );
+  const guardianResults = useGuardianBookingResults(
+    tab === "test" && inline ? entry.visitId : undefined,
+  );
   const DetailIcon = historyDetailIcons[tab] || History;
   const detailRecordTitle = (kind: string) =>
     kind === "prescription"
@@ -555,6 +594,7 @@ export function ClinicalVisitDetails({
       {tab === "test" && !inline ? (
         <ClinicalHistoryTestGroups
           patientId={patientId}
+          visitId={entry.visitId || undefined}
           records={detailRecords}
           orders={allOrders}
           recordsResource={records}
@@ -646,6 +686,9 @@ export function ClinicalVisitDetails({
             </article>
           ))}
         </State>
+      )}
+      {tab === "test" && inline && (
+        <GuardianBookingResults results={guardianResults} />
       )}
       {tab === "test" && inline && (
         <State

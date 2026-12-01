@@ -23,6 +23,8 @@ import {
 import { ResultHistoryCard } from "./result-history-card";
 import { VisitTestResultCounts } from "./visit-test-result-counts";
 import { fileDate } from "./patient-file-date";
+import { BookingTestResultsList } from "./booking-test-results";
+import type { BookingTestResult } from "./reception-model";
 import "./clinical-investigations.css";
 import "./visit-results.css";
 
@@ -47,6 +49,14 @@ export function ClinicalInvestigations({
       ? `/staff/external-results?patientId=${encodeURIComponent(patientId)}`
       : null,
   );
+  // Results the guardian reported with the booking request this visit was
+  // registered from, shown read-only beside the clinic's own records.
+  const guardianReported = useResource<{ testResults: BookingTestResult[] }>(
+    visitId && ["clinical.read", "results.capture"].some(can)
+      ? `/staff/visits/${encodeURIComponent(visitId)}/booking-test-results`
+      : null,
+  );
+  const guardianResults = guardianReported.data?.testResults || [];
   const [creating, setCreating] = useState(false);
   const captureButton = useRef<HTMLButtonElement>(null);
   const wasCreating = useRef(false);
@@ -268,7 +278,24 @@ export function ClinicalInvestigations({
         )}
         <State resource={external}>
           <div className="clinical-investigation-results clinical-external-results visit-test-groups">
-            {!external.data?.length && (
+            {!!guardianResults.length && (
+              <section
+                className="visit-results-guardian"
+                data-guardian-reported-results="true"
+                aria-label={
+                  ar
+                    ? "نتائج أرسلها ولي الأمر مع طلب الحجز"
+                    : "Results Sent by the Guardian with the Booking Request"
+                }
+              >
+                <BookingTestResultsList
+                  results={guardianResults}
+                  lang={lang}
+                  portal="staff"
+                />
+              </section>
+            )}
+            {!external.data?.length && !guardianResults.length && (
               <div
                 data-empty-state="true"
                 className="clinical-investigations-empty muted"

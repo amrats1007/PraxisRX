@@ -20,6 +20,7 @@ import {
   FileImage,
   FileText,
   LayoutTemplate,
+  ClipboardList,
   Plus,
   Printer,
   Trash2,
@@ -40,7 +41,9 @@ import { PrescriptionTestPicker } from "./prescription-test-picker";
 import { prescriptionDisplayLayout } from "./prescription-labels";
 import { PrescriptionPreview, prescriptionText } from "./prescription-paper";
 import {
+  isTreatmentPlanLayout,
   newPrescriptionLayout,
+  newTreatmentPlanLayout,
   prescriptionFlowDraft,
   PrintFormattingControls,
 } from "./print-formatting-controls";
@@ -76,7 +79,9 @@ export function PrintLayouts() {
     nameEn,
     instructions: ar ? "تعليمات تجريبية للفحص" : "Sample test instructions",
   }));
+  const treatmentPlan = isTreatmentPlanLayout(layout);
   const testsVisible =
+    !treatmentPlan &&
     layout?.prescriptionStyle?.tests &&
     layout.fields?.some((field: Row) => field.key === "tests" && field.visible);
   const tests = testsVisible
@@ -228,8 +233,21 @@ export function PrintLayouts() {
                 title: t("name"),
                 render: (row) => (
                   <span className="print-template-name">
-                    <FileText size={18} aria-hidden="true" />
+                    {isTreatmentPlanLayout(parse(row.body)) ? (
+                      <ClipboardList size={18} aria-hidden="true" />
+                    ) : (
+                      <FileText size={18} aria-hidden="true" />
+                    )}
                     <strong>{row.name}</strong>
+                    <small className="print-template-purpose">
+                      {isTreatmentPlanLayout(parse(row.body))
+                        ? ar
+                          ? "خطة علاج"
+                          : "Treatment Plan"
+                        : ar
+                          ? "روشتة"
+                          : "Prescription"}
+                    </small>
                   </span>
                 ),
               },
@@ -288,7 +306,25 @@ export function PrintLayouts() {
             }}
           >
             <Plus size={18} aria-hidden="true" />
-            {t("new")}
+            {ar ? "قالب روشتة جديد" : "New Prescription Template"}
+          </button>
+          <button
+            type="button"
+            className="print-template-new-treatment-plan"
+            disabled={
+              !applicationWritable || !hasOperation(actor, "printing.create")
+            }
+            onClick={() => {
+              setSelected(null);
+              setLayout(newTreatmentPlanLayout());
+              setName(ar ? "خطة العلاج" : "Treatment Plan");
+              setReady("");
+              setPaperFileName("");
+              setMedicines([]);
+            }}
+          >
+            <ClipboardList size={18} aria-hidden="true" />
+            {ar ? "قالب خطة علاج جديد" : "New Treatment Plan Template"}
           </button>
         </div>
       </Card>
@@ -297,7 +333,9 @@ export function PrintLayouts() {
           <span className="print-template-prompt-icon">
             <FileText size={24} aria-hidden="true" />
           </span>
-          <h2>{ar ? "اختر قالبًا للبدء" : "Choose a Template to Get Started"}</h2>
+          <h2>
+            {ar ? "اختر قالبًا للبدء" : "Choose a Template to Get Started"}
+          </h2>
           <p>
             {hasOperation(actor, "printing.create")
               ? ar
@@ -321,7 +359,13 @@ export function PrintLayouts() {
                   <div className="print-template-editor-title">
                     <h2>
                       {selected?.name ||
-                        (ar ? "قالب طباعة جديد" : "New Print Template")}
+                        (treatmentPlan
+                          ? ar
+                            ? "قالب خطة علاج جديد"
+                            : "New Treatment Plan Template"
+                          : ar
+                            ? "قالب طباعة جديد"
+                            : "New Print Template")}
                     </h2>
                     {selected && (
                       <span className="print-template-editor-revision">
@@ -383,7 +427,9 @@ export function PrintLayouts() {
               <div
                 className="print-template-delete-confirm"
                 role="alertdialog"
-                aria-label={ar ? "تأكيد حذف القالب" : "Confirm Template Deletion"}
+                aria-label={
+                  ar ? "تأكيد حذف القالب" : "Confirm Template Deletion"
+                }
               >
                 <p>
                   {selected.status === "published"
@@ -419,7 +465,10 @@ export function PrintLayouts() {
             <div className="print-template-designer">
               <div className="print-template-editor-column">
                 <CommandForm
-                  key={selected?.id || "new-preprinted"}
+                  key={
+                    selected?.id ||
+                    (treatmentPlan ? "new-treatment-plan" : "new-preprinted")
+                  }
                   editFirst={!!selected}
                   editKey={`${selected?.id}:${selected?.version}`}
                   reset={false}
@@ -464,70 +513,73 @@ export function PrintLayouts() {
                       onValue={setName}
                     />
                   </div>
-                  <div className="wide print-reference-upload">
-                    <h3>
-                      <FileImage size={19} aria-hidden="true" />
-                      {ar ? "ورق الروشتة" : "Prescription Paper"}
-                    </h3>
-                    <label className="field">
-                      <span>
+                  {/* Treatment plan templates need no paper reference image. */}
+                  {!treatmentPlan && (
+                    <div className="wide print-reference-upload">
+                      <h3>
+                        <FileImage size={19} aria-hidden="true" />
+                        {ar ? "ورق الروشتة" : "Prescription Paper"}
+                      </h3>
+                      <label className="field">
+                        <span>
+                          {ar
+                            ? "صورة روشتة الطبيب (PNG أو JPEG)"
+                            : "Physician paper image (PNG or JPEG)"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          disabled={uploading || !online}
+                          onChange={async (e) => {
+                            const control = e.currentTarget,
+                              file = control.files?.[0];
+                            if (!file) return;
+                            setUploading(true);
+                            try {
+                              const data = new FormData();
+                              data.append("file", file);
+                              const result = await api(
+                                "/staff/print-paper-assets",
+                                "POST",
+                                data,
+                              );
+                              setLayout((previous) => ({
+                                ...previous,
+                                preprinted: true,
+                                referenceAssetId: result.id,
+                              }));
+                              setPaperFileName(file.name);
+                            } catch (error) {
+                              control.value = "";
+                              notify((error as Error).message, true);
+                            } finally {
+                              setUploading(false);
+                            }
+                          }}
+                        />
+                      </label>
+                      {(paperFileName || layout.referenceAssetId) && (
+                        <p className="print-reference-file" dir="auto">
+                          <FileImage size={16} aria-hidden="true" />
+                          {paperFileName ? (
+                            <>
+                              {ar ? "الصورة المرفوعة: " : "Uploaded Image: "}
+                              <bdi>{paperFileName}</bdi>
+                            </>
+                          ) : ar ? (
+                            "تم رفع صورة ورق الروشتة"
+                          ) : (
+                            "A paper image is uploaded"
+                          )}
+                        </p>
+                      )}
+                      <p className="muted">
                         {ar
-                          ? "صورة روشتة الطبيب (PNG أو JPEG)"
-                          : "Physician paper image (PNG or JPEG)"}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg"
-                        disabled={uploading || !online}
-                        onChange={async (e) => {
-                          const control = e.currentTarget,
-                            file = control.files?.[0];
-                          if (!file) return;
-                          setUploading(true);
-                          try {
-                            const data = new FormData();
-                            data.append("file", file);
-                            const result = await api(
-                              "/staff/print-paper-assets",
-                              "POST",
-                              data,
-                            );
-                            setLayout((previous) => ({
-                              ...previous,
-                              preprinted: true,
-                              referenceAssetId: result.id,
-                            }));
-                            setPaperFileName(file.name);
-                          } catch (error) {
-                            control.value = "";
-                            notify((error as Error).message, true);
-                          } finally {
-                            setUploading(false);
-                          }
-                        }}
-                      />
-                    </label>
-                    {(paperFileName || layout.referenceAssetId) && (
-                      <p className="print-reference-file" dir="auto">
-                        <FileImage size={16} aria-hidden="true" />
-                        {paperFileName ? (
-                          <>
-                            {ar ? "الصورة المرفوعة: " : "Uploaded Image: "}
-                            <bdi>{paperFileName}</bdi>
-                          </>
-                        ) : ar ? (
-                          "تم رفع صورة ورق الروشتة"
-                        ) : (
-                          "A paper image is uploaded"
-                        )}
+                          ? "الصورة مرجع لورق الروشتة ولا تُطبع. تظهر تعديلات التنسيق مباشرة في المعاينة."
+                          : "The image is a paper reference and is not printed. Formatting changes appear live in the preview."}
                       </p>
-                    )}
-                    <p className="muted">
-                      {ar
-                        ? "الصورة مرجع لورق الروشتة ولا تُطبع. تظهر تعديلات التنسيق مباشرة في المعاينة."
-                        : "The image is a paper reference and is not printed. Formatting changes appear live in the preview."}
-                    </p>
-                  </div>
+                    </div>
+                  )}
                   <PrintFormattingControls
                     layout={layout}
                     onChange={setLayout}
@@ -539,19 +591,25 @@ export function PrintLayouts() {
                     {ar ? "بيانات المعاينة" : "Preview Examples"}
                   </h3>
                   <p className="muted">
-                    {ar
-                      ? "اختر أدوية وجرعات وفحوصات وتعليمات لتجربة التنسيق. الفحوصات أمثلة وهمية، وهذه البيانات مؤقتة ولا تُحفظ في القالب أو ملف مريض."
-                      : "Choose medicines, doses, requested tests and instructions to try the template. The tests are sample data. Examples are temporary and are not saved in the template or a patient record."}
+                    {treatmentPlan
+                      ? ar
+                        ? "اكتب نص خطة علاج تجريبيًا لتجربة التنسيق. النص مؤقت ولا يُحفظ في القالب أو ملف مريض."
+                        : "Type a sample treatment plan to try the formatting. The text is temporary and is not saved in the template or a patient record."
+                      : ar
+                        ? "اختر أدوية وجرعات وفحوصات وتعليمات لتجربة التنسيق. الفحوصات أمثلة وهمية، وهذه البيانات مؤقتة ولا تُحفظ في القالب أو ملف مريض."
+                        : "Choose medicines, doses, requested tests and instructions to try the template. The tests are sample data. Examples are temporary and are not saved in the template or a patient record."}
                   </p>
                   <State resource={catalog}>{null}</State>
                   <fieldset
                     disabled={!online || catalog.loading || !!catalog.error}
                   >
-                    <MedicineDosePicker
-                      all={catalog.data?.value?.medications || []}
-                      medicines={medicines}
-                      onChange={setMedicines}
-                    />
+                    {!treatmentPlan && (
+                      <MedicineDosePicker
+                        all={catalog.data?.value?.medications || []}
+                        medicines={medicines}
+                        onChange={setMedicines}
+                      />
+                    )}
                     {testsVisible && (
                       <PrescriptionTestPicker
                         tests={testExamples}
@@ -562,9 +620,13 @@ export function PrintLayouts() {
                     <Field
                       name="previewInstructions"
                       label={
-                        ar
-                          ? "تعليمات إضافية للروشتة"
-                          : "Additional Prescription Instructions"
+                        treatmentPlan
+                          ? ar
+                            ? "نص خطة علاج للمعاينة"
+                            : "Sample Treatment Plan Text"
+                          : ar
+                            ? "تعليمات إضافية للروشتة"
+                            : "Additional Prescription Instructions"
                       }
                       type="textarea"
                       defaultValue={instructions}
@@ -580,7 +642,13 @@ export function PrintLayouts() {
                 <div className="print-template-preview-heading">
                   <h3>
                     <Eye size={19} aria-hidden="true" />
-                    {ar ? "معاينة الروشتة" : "Prescription Preview"}
+                    {treatmentPlan
+                      ? ar
+                        ? "معاينة خطة العلاج"
+                        : "Treatment Plan Preview"
+                      : ar
+                        ? "معاينة الروشتة"
+                        : "Prescription Preview"}
                   </h3>
                   <span>{ar ? "معاينة مباشرة" : "Live Preview"}</span>
                 </div>
@@ -632,7 +700,9 @@ export function PrintLayouts() {
                         tests,
                         format: "pdf",
                       },
-                      "PraxisRX-prescription-test.pdf",
+                      treatmentPlan
+                        ? "PraxisRX-treatment-plan-test.pdf"
+                        : "PraxisRX-prescription-test.pdf",
                     ).catch((e) => notify(e.message, true))
                   }
                 >

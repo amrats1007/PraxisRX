@@ -113,7 +113,7 @@ test("unauthorized administrative deep link canonicalizes without administrative
   ).toBe(false);
 });
 
-test("dedicated administrator lands in administration with no operational navigation", async ({
+test("administrator signs in to the doctor workspace and can switch to administration", async ({
   page,
 }) => {
   await workspace(page, "admin", [
@@ -124,15 +124,20 @@ test("dedicated administrator lands in administration with no operational naviga
     "settings.manage",
     "reports.read",
   ]);
-  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page).toHaveURL(/\/staff\/dashboard\?workspace=doctor$/);
   await expect(page.locator(".sidebar")).toHaveCount(0);
-  const nav = page.locator(".doctor-app-cards");
-  await expect(
-    nav.getByRole("button", { name: "Patients", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Return to My Workspace", exact: true }),
-  ).toHaveCount(0);
+  await expect(page.locator(".doctor-home")).toBeVisible();
+  await page
+    .locator("header.system-header")
+    .getByRole("button", { name: "Switch Workspace", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Open administration workspace", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/staff\/admin$/);
+  await expect(page.locator(".administration-home")).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/\/staff\/admin$/);
 });
 
 test("administrative role without grants shows no protected resources", async ({

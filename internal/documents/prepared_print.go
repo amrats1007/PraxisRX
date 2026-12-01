@@ -53,10 +53,10 @@ func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput, now time
 	if actor.Portal != "staff" || !(actor.Can("records.read") || actor.Can("clinical.read")) {
 		return nil, core.E("forbidden", 403)
 	}
-	var patient, visit, body, status, name, dob, createdAt, physician string
+	var patient, visit, kind, body, status, name, dob, createdAt, physician string
 	var dobEstimated bool
 	var version int64
-	err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,COALESCE(r.visit_id,''),r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,r.created_at,coalesce(creator.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&patient, &visit, &body, &status, &version, &name, &dob, &dobEstimated, &createdAt, &physician)
+	err := tx.QueryRowContext(r.Context(), "SELECT r.patient_id,COALESCE(r.visit_id,''),r.kind,r.body,r.status,r.version,p.name,p.dob,p.dob_estimated,r.created_at,coalesce(creator.name,'') FROM records r JOIN patients p ON p.id=r.patient_id LEFT JOIN users creator ON creator.id=r.created_by WHERE r.id=? AND "+core.ExternalSavedRecord, r.PathValue("id")).Scan(&patient, &visit, &kind, &body, &status, &version, &name, &dob, &dobEstimated, &createdAt, &physician)
 	if err != nil {
 		return nil, err
 	}
@@ -75,6 +75,10 @@ func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput, now time
 	}
 	if t.Status != "published" {
 		return nil, core.E("published_template_required", 409)
+	}
+	// A treatment plan template has no medicine area, so it prints plans only.
+	if t.Body.Purpose == TreatmentPlanPurpose && kind != "treatment_plan" {
+		return nil, core.E("template_purpose_mismatch", 409)
 	}
 	var clinical map[string]any
 	if err = json.Unmarshal([]byte(body), &clinical); err != nil {

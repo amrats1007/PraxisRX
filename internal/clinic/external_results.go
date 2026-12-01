@@ -124,6 +124,9 @@ func (s *Service) externalRead(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, offset := 1, 0
 	if r.PathValue("id") == "" {
+		// Lists show each result once; copies retained by corrections made
+		// before results were overwritten in place stay out of view.
+		where += " AND x.status<>'superseded'"
 		var err error
 		limit, offset, err = core.ParsePage(r)
 		if err != nil {
@@ -201,9 +204,6 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 				return nil, core.E("conflict", 409)
 			}
 		}
-		sourceRecord := ""
-		sourceID := ""
-		restricted := false
 		if action == "correct" {
 			if old.Status != "captured" || len(in.Reason) > 2000 {
 				return nil, core.E("conflict", 409)
@@ -229,10 +229,6 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 			}
 			if in.Provider == "" {
 				in.Provider = old.Provider
-			}
-			sourceRecord, sourceID = old.RecordID, old.ID
-			if err = tx.QueryRowContext(ctx, "SELECT restricted FROM records WHERE id=?", sourceRecord).Scan(&restricted); err != nil {
-				return nil, err
 			}
 		}
 		if !validExternal(in) {
@@ -262,21 +258,30 @@ func (s *Service) externalWrite(w http.ResponseWriter, r *http.Request, action s
 		if err = visitPatient(ctx, tx, in.PatientID, in.VisitID); err != nil {
 			return nil, err
 		}
-		next := core.ID()
+		// A correction overwrites the saved result and its clinical record in
+		// place; no earlier copy is kept beside it.
+		next := id
+		if action == "capture" {
+			next = core.ID()
+		}
 		body := map[string]any{"externalResultId": next, "name": in.Name, "category": in.Category, "testDate": in.TestDate, "source": in.Source, "provider": in.Provider, "result": in.Result, "revisionReason": in.Reason, "attachmentIds": in.AttachmentIDs}
-		record, err := s.insertRecord(ctx, tx, a, recordInput{in.PatientID, in.VisitID, "external_test_result", json.RawMessage(core.JSON(body))}, sourceRecord)
-		if err != nil {
-			return nil, err
-		}
-		recordID := record["id"].(string)
-		if _, err = tx.ExecContext(ctx, "UPDATE records SET restricted=? WHERE id=?", restricted, recordID); err != nil {
-			return nil, err
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO external_results(id,patient_id,visit_id,name,category,test_date,source,provider,result,record_id,source_id,reason,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, next, in.PatientID, nullable(in.VisitID), in.Name, in.Category, in.TestDate, in.Source, in.Provider, string(in.Result), recordID, nullable(sourceID), in.Reason, a.ID, s.stamp()); err != nil {
-			return nil, err
-		}
 		if action == "correct" {
-			if _, err = tx.ExecContext(ctx, `UPDATE external_results SET status='superseded',version=version+1 WHERE id=? AND version=?`, id, in.Version); err != nil {
+			res, err := tx.ExecContext(ctx, `UPDATE external_results SET name=?,category=?,test_date=?,source=?,provider=?,result=?,reason=?,version=version+1 WHERE id=? AND version=? AND status='captured'`, in.Name, in.Category, in.TestDate, in.Source, in.Provider, string(in.Result), in.Reason, id, in.Version)
+			if err != nil {
+				return nil, err
+			}
+			if n, err := res.RowsAffected(); err != nil || n != 1 {
+				return nil, core.E("conflict", 409)
+			}
+			if _, err = tx.ExecContext(ctx, "UPDATE records SET body=?,version=version+1 WHERE id=? AND kind='external_test_result' AND status='saved'", core.JSON(body), old.RecordID); err != nil {
+				return nil, err
+			}
+		} else {
+			record, err := s.insertRecord(ctx, tx, a, recordInput{in.PatientID, in.VisitID, "external_test_result", json.RawMessage(core.JSON(body))}, "")
+			if err != nil {
+				return nil, err
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO external_results(id,patient_id,visit_id,name,category,test_date,source,provider,result,record_id,reason,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, next, in.PatientID, nullable(in.VisitID), in.Name, in.Category, in.TestDate, in.Source, in.Provider, string(in.Result), record["id"].(string), in.Reason, a.ID, s.stamp()); err != nil {
 				return nil, err
 			}
 		}

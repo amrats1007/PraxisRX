@@ -1,0 +1,13 @@
+/* Word import sits under the plan text, as a secondary way to fill it. */
+.treatment-plan-word-import > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.treatment-plan-word-import > span > svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.treatment-plan-word-import input[type="file"] {
+  max-width: 100%;
+}

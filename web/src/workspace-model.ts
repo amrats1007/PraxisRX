@@ -233,12 +233,17 @@ export function resolveWorkspaceLocation(
   actor: Actor,
   location: WorkspaceLocation,
 ): WorkspaceLocation {
+  const available = administratorWorkspaces(actor);
+  // Administrators open the team portal in the doctor workspace; the
+  // administration workspace stays one switch (or /staff/admin) away.
   const workspace =
-    location.surface === "work" &&
-    location.workspace &&
-    administratorWorkspaces(actor).includes(location.workspace)
-      ? location.workspace
-      : undefined;
+    location.surface !== "work"
+      ? undefined
+      : location.workspace && available.includes(location.workspace)
+        ? location.workspace
+        : !location.workspace && available.includes("doctor")
+          ? "doctor"
+          : undefined;
   const workRole = workspace || staffWorkspaceRole(actor);
   const surface: WorkspaceSurface =
     actor.portal === "guardian"

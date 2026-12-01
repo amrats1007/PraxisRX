@@ -14,6 +14,7 @@ import { ClinicWorkdaySettings } from "./clinic-workday-settings";
 import { ClinicHolidaySettings } from "./clinic-holiday-settings";
 import { NotificationSettings } from "./notification-settings";
 import { ClinicalTabsSettings } from "./clinical-tabs-settings";
+import { TreatmentPlanSettings } from "./treatment-plan-settings";
 import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
@@ -94,6 +95,7 @@ const applicationSettings: Record<string, string> = {
   vitals: "vitals",
   "growth-standards": "growthStandards",
   medications: "clinicalMasterData",
+  "treatment-plans": "clinicalMasterData",
   diagnoses: "clinicalMasterData",
   examination: "clinicalMasterData",
   "clinical-tabs": "clinicalMasterData",
@@ -318,6 +320,11 @@ export function Settings({
               (applicationId === "medications" ? (
                 <MedicationSettings
                   key={`medications:${actor?.id}`}
+                  values={r.data}
+                />
+              ) : applicationId === "treatment-plans" ? (
+                <TreatmentPlanSettings
+                  key={`treatment-plans:${actor?.id}`}
                   values={r.data}
                 />
               ) : applicationId === "vaccinations" ? (

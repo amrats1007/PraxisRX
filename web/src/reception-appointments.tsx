@@ -371,6 +371,12 @@ export function AppointmentsPanel({
           timeZone: "Africa/Cairo",
         }).format(new Date(value))
       : "—";
+  const shortDate = (value: string) =>
+    new Intl.DateTimeFormat(displayLocale(lang), {
+      day: "numeric",
+      month: "short",
+      timeZone: "Africa/Cairo",
+    }).format(new Date(value));
   const bookingTimeBadge = (row: Row) => {
     const label = ar ? "وقت الحجز" : "Booking Time";
     const recorded =
@@ -389,7 +395,9 @@ export function AppointmentsPanel({
       >
         <bdi>
           {recorded ? (
-            <time dateTime={row.createdAt}>{time(row.createdAt)}</time>
+            <time dateTime={row.createdAt}>
+              {shortDate(row.createdAt)} · {time(row.createdAt)}
+            </time>
           ) : (
             "—"
           )}

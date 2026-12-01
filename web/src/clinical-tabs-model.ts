@@ -102,14 +102,6 @@ export const builtinClinicalTabs: BuiltinClinicalTab[] = [
     descriptionEn: "Complaint and diagnosis",
   },
   {
-    id: "treatmentPlan",
-    nameAr: "خطة العلاج",
-    nameEn: "Treatment Plan",
-    icon: "pen",
-    descriptionAr: "تعليمات وخطة العلاج",
-    descriptionEn: "Treatment instructions and plan",
-  },
-  {
     id: "growth",
     nameAr: "النمو",
     nameEn: "Growth",
@@ -140,6 +132,14 @@ export const builtinClinicalTabs: BuiltinClinicalTab[] = [
     icon: "pill",
     descriptionAr: "الأدوية والجرعات",
     descriptionEn: "Medicines and doses",
+  },
+  {
+    id: "treatmentPlan",
+    nameAr: "خطة العلاج",
+    nameEn: "Treatment Plan",
+    icon: "pen",
+    descriptionAr: "تعليمات وخطة العلاج",
+    descriptionEn: "Treatment instructions and plan",
   },
   {
     id: "followup",

@@ -53,6 +53,9 @@ type Field struct {
 	textFormats     []prescriptionTextRange
 }
 type Layout struct {
+	// Purpose is "" for prescription templates or "treatment_plan" for
+	// templates that print only treatment plans.
+	Purpose           string             `json:"purpose,omitempty"`
 	Preprinted        bool               `json:"preprinted,omitempty"`
 	ReferenceAssetID  string             `json:"referenceAssetId,omitempty"`
 	FamilyID          string             `json:"familyId,omitempty"`
@@ -75,7 +78,14 @@ func DefaultLayout() Layout {
 	}
 	return l
 }
+
+// TreatmentPlanPurpose marks a template that prints treatment plans only.
+const TreatmentPlanPurpose = "treatment_plan"
+
 func (l Layout) Validate() error {
+	if l.Purpose != "" && l.Purpose != TreatmentPlanPurpose {
+		return fmt.Errorf("invalid template purpose")
+	}
 	if l.PrescriptionStyle != nil {
 		if err := l.PrescriptionStyle.validate(); err != nil {
 			return err

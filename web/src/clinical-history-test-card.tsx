@@ -9,7 +9,10 @@ import {
 } from "./external-result-form";
 import { emptyDataText } from "./i18n";
 import { emptyValueProps } from "./empty-value";
-import { State, useApp, type useResource } from "./ui";
+import { State, useApp, useResource } from "./ui";
+import { hasPermission } from "./workspace-model";
+import { BookingTestResultsList } from "./booking-test-results";
+import type { BookingTestResult } from "./reception-model";
 import { Attachments } from "./communication";
 import { LocalizedDateTime } from "./localized-date-time";
 import { fileDate } from "./patient-file-date";
@@ -25,8 +28,65 @@ export type ExternalResultsResource = ReturnType<
   typeof useResource<ExternalResult[]>
 >;
 
+/**
+ * Results the guardian reported with the booking request a visit was
+ * registered from; empty for other visits or staff who cannot read them.
+ */
+export function useGuardianBookingResults(visitId?: string) {
+  const { actor } = useApp();
+  const reported = useResource<{ testResults: BookingTestResult[] }>(
+    visitId &&
+      actor?.portal !== "guardian" &&
+      ["clinical.read", "results.capture"].some((p) => hasPermission(actor, p))
+      ? `/staff/visits/${encodeURIComponent(visitId)}/booking-test-results`
+      : null,
+  );
+  return reported.data?.testResults || [];
+}
+
+/** Read-only guardian-reported results, beside the clinic's own records. */
+export function GuardianBookingResults({
+  results,
+}: {
+  results: BookingTestResult[];
+}) {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  if (!results.length) return null;
+  return (
+    <section
+      className="visit-results-guardian"
+      data-guardian-reported-results="true"
+      aria-label={
+        ar
+          ? "نتائج أرسلها ولي الأمر مع طلب الحجز"
+          : "Results Sent by the Guardian with the Booking Request"
+      }
+    >
+      <BookingTestResultsList results={results} lang={lang} portal="staff" />
+    </section>
+  );
+}
+
+/**
+ * Visits of the patient whose guardian booking request carried test results,
+ * so history views can list a visit that has no other test data.
+ */
+export function useGuardianResultVisitIds(patientId: string, enabled = true) {
+  const { actor } = useApp();
+  const visits = useResource<{ visitId: string }[]>(
+    enabled &&
+      actor?.portal !== "guardian" &&
+      ["clinical.read", "results.capture"].some((p) => hasPermission(actor, p))
+      ? `/staff/booking-test-result-visits?patientId=${encodeURIComponent(patientId)}`
+      : null,
+  );
+  return (visits.data || []).map((row) => row.visitId);
+}
+
 export function ClinicalHistoryTestGroups({
   patientId,
+  visitId,
   records,
   orders,
   recordsResource,
@@ -38,6 +98,8 @@ export function ClinicalHistoryTestGroups({
   paginate = true,
 }: {
   patientId: string;
+  /** The visit shown; loads the results its guardian booking request carried. */
+  visitId?: string;
   records: Row[];
   orders: Row[];
   recordsResource: HistoryResource;
@@ -50,6 +112,7 @@ export function ClinicalHistoryTestGroups({
 }) {
   const { lang } = useApp();
   const ar = lang === "ar";
+  const guardianResults = useGuardianBookingResults(visitId);
   const requested = records.filter(
     (record) => record.kind !== "external_test_result",
   );
@@ -166,6 +229,7 @@ export function ClinicalHistoryTestGroups({
           }}
           moreLabel={ar ? "تحميل بقية السجلات" : "Load Remaining Records"}
         >
+          <GuardianBookingResults results={guardianResults} />
           {externalResults
             ? (externalResults.data || []).map((result) => (
                 <ExternalResultDetailsCard
@@ -184,7 +248,7 @@ export function ClinicalHistoryTestGroups({
                   patientId={patientId}
                 />
               ))}
-          {!externalCount && (
+          {!externalCount && !guardianResults.length && (
             <p className="muted" data-empty-state="true">
               {emptyDataText(
                 ar,

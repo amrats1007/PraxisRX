@@ -4882,6 +4882,14 @@ for (const lang of ["ar", "en"] as const)
     const ar = lang === "ar";
     const f = await fixture(page, {
       lang,
+      permissions: [
+        "patients.read",
+        "clinical.read",
+        "clinical.write",
+        "clinical.create",
+        "records.print",
+        "visits.finish",
+      ],
       summaryRecords: [
         {
           id: "editable-plan",
@@ -4899,6 +4907,22 @@ for (const lang of ["ar", "en"] as const)
       ],
     });
     let rejectFirstSave = true;
+    await page.route("**/api/v1/staff/print-templates", (route) =>
+      route.fulfill({
+        json: {
+          data: [{ id: "plan-template", name: "Plan", status: "published" }],
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/records/editable-plan/print", (route) =>
+      route.fulfill({ json: { data: { id: "plan-print" } } }),
+    );
+    await page.route("**/api/v1/staff/print-artifacts/plan-print", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<body><script>window.print = () => { document.body.dataset.printed = 'true'; };</script></body>",
+      }),
+    );
     await page.route("**/api/v1/staff/records/editable-plan", async (route) => {
       if (route.request().method() === "PUT" && rejectFirstSave) {
         rejectFirstSave = false;
@@ -4927,10 +4951,25 @@ for (const lang of ["ar", "en"] as const)
     await selectPlan();
     const plan = page.locator(".clinical-treatment-plan");
     const text = plan.getByRole("textbox");
-    const edit = plan.getByRole("button", {
+    const actions = plan.locator(".form-actions");
+    const edit = actions.getByRole("button", {
       name: ar ? "تعديل" : "Edit",
       exact: true,
     });
+    const print = actions.getByRole("button", {
+      name: ar ? "طباعة خطة العلاج" : "Print Treatment Plan",
+    });
+    await expect(edit).toBeEnabled();
+    await expect(print).toBeEnabled();
+    await print.click();
+    await expect(
+      plan.frameLocator("iframe").locator("body"),
+    ).toHaveAttribute("data-printed", "true");
+    await expect(
+      plan.getByRole("link", {
+        name: ar ? "فتح ملف الطباعة" : "Open Print Output",
+      }),
+    ).toHaveCount(0);
     for (const [index, instructions] of [
       "First corrected treatment plan",
       "Second corrected treatment plan",
@@ -4945,7 +4984,7 @@ for (const lang of ["ar", "en"] as const)
         .click();
       if (index === 0) {
         await expect(
-          page.getByText("Review the required data and try again", {
+          plan.getByText("Review the required data and try again", {
             exact: true,
           }),
         ).toBeVisible();
@@ -5804,11 +5843,11 @@ for (const lang of ["ar", "en"] as const)
             "التاريخ المرضى",
             "الفحص الطبى",
             "التشخيص",
-            "خطة العلاج",
             "النمو",
             "التطعيم",
             "الفحوصات",
             "الروشتة",
+            "خطة العلاج",
             "متابعة",
           ]
         : [
@@ -5816,11 +5855,11 @@ for (const lang of ["ar", "en"] as const)
             "Medical History",
             "Medical Examination",
             "Diagnosis",
-            "Treatment Plan",
             "Growth",
             "Vaccination",
             "Tests",
             "Prescription",
+            "Treatment Plan",
             "Follow-Up",
           ],
     );
@@ -11637,10 +11676,10 @@ for (const lang of ["ar", "en"] as const)
             ),
         )
         .toEqual([
-          "complete-old-4",
-          "complete-old-3",
-          "complete-old-2",
           "complete-old-1",
+          "complete-old-2",
+          "complete-old-3",
+          "complete-old-4",
         ]);
     }
     expect(requests).toContain("visits:4");

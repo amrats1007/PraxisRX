@@ -233,7 +233,11 @@ test("guardian booking history shows five requests per page", async ({
     patientName: `Patient ${index + 1}`,
     startAt: "2030-01-13T09:00:00Z",
     dayOnly: true,
-    effectiveStatus: "cancelled",
+    effectiveStatus: [0, 2, 3].includes(index) ? "approved" : "cancelled",
+    appointmentBookingDay: index < 4 ? "2030-01-13" : undefined,
+    appointmentBookingOrder: index < 4 && index !== 2 ? index + 3 : undefined,
+    appointmentStatus: index === 3 ? "cancelled" : "scheduled",
+    priority: index === 1 ? "urgent" : "normal",
   }));
   await page.route("**/api/v1/guardian/booking-requests?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
@@ -259,15 +263,42 @@ test("guardian booking history shows five requests per page", async ({
   await expect(history.locator("summary bdi")).toHaveText("9");
   await expect(history.getByRole("article")).toHaveCount(5);
   await expect(history.getByText("Patient 1", { exact: true })).toBeVisible();
+  const firstPriority = history
+    .getByRole("article")
+    .filter({ hasText: "Patient 1" })
+    .locator('.guardian-booking-tag[data-tone="normal"]');
+  await expect(firstPriority).toHaveText("عادي");
+  await expect(firstPriority.locator("svg")).toBeVisible();
+  const positionBadges = history.locator(
+    '.guardian-booking-tag[data-tone="position"]',
+  );
+  await expect(positionBadges).toHaveCount(1);
+  await expect(positionBadges).toHaveText("دور الحجز 3");
+  await expect(positionBadges.locator("svg")).toBeVisible();
+  await expect(
+    history.locator('.guardian-booking-tag[data-tone="urgent"]'),
+  ).toHaveText("عاجل");
   const pager = history.locator(".reception-pagination");
   await expect(pager.locator("button svg")).toHaveCount(2);
+  // The arrows are the same compact squares as the other list pagers.
+  for (const arrow of await pager.locator("button").all()) {
+    const box = (await arrow.boundingBox())!;
+    expect(box.width).toBeCloseTo(28, 0);
+    expect(box.height).toBeCloseTo(28, 0);
+  }
   await pager.locator("button").last().click();
   await expect(history.getByRole("article")).toHaveCount(4);
   await expect(history.getByText("Patient 6", { exact: true })).toBeVisible();
   await expect(pager.locator("button").last()).toBeDisabled();
   await pager.locator("button").first().click();
   await expect(history.getByRole("article")).toHaveCount(5);
-  await expect(page.locator('article[data-status="pending"]')).toHaveCount(1);
+  const pending = page.locator('article[data-status="pending"]');
+  await expect(pending).toHaveCount(1);
+  const pendingPriority = pending.locator(
+    '.guardian-booking-tag[data-tone="normal"]',
+  );
+  await expect(pendingPriority).toHaveText("عادي");
+  await expect(pendingPriority.locator("svg")).toBeVisible();
 });
 
 test("approved legacy booking remains confirmed and cancellable", async ({
@@ -279,6 +310,9 @@ test("approved legacy booking remains confirmed and cancellable", async ({
   });
   const calendar = page.locator(".guardian-confirmed-bookings");
   await expect(calendar.getByText("نورا محمد", { exact: true })).toBeVisible();
+  const priority = calendar.locator('.guardian-booking-tag[data-tone="normal"]');
+  await expect(priority).toHaveText("Normal");
+  await expect(priority.locator("svg")).toBeVisible();
   await calendar
     .getByRole("button", { name: "Cancel Appointment", exact: true })
     .click();
@@ -540,6 +574,11 @@ for (const kind of ["result", "attachments"] as const) {
     const request = page.locator('.guardian-booking-request-item[data-status="pending"]');
     await request.getByRole("button", { name: "Result", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Test Result" });
+    const metadata = dialog.locator(".booking-test-result-meta");
+    await expect(metadata).toContainText("CBC");
+    await expect(metadata).toContainText("Category: Laboratory");
+    await expect(metadata.locator("small")).toHaveCount(1);
+    await expect(metadata).toHaveCSS("border-bottom-width", "1px");
     const layout = dialog.locator(".booking-test-result-dialog-layout");
     const content = layout.locator(kind === "result" ? "section > p" : "section > ul > li");
     await expect(content).toBeVisible();
@@ -591,7 +630,7 @@ test("guardian edits a pending request and opens its test report on demand", asy
   await expect(confirmed.getByText("Parent's original note")).toBeVisible();
   await expect(confirmed.getByText("Reception notes")).toHaveCount(0);
   for (const group of [request, confirmed]) {
-    await expect(group.locator(".booking-test-result-summary-text")).toContainText("تقرير المعمل · مختبر الاختبار");
+    await expect(group.locator(".booking-test-result-summary-text")).toContainText("مصدر النتيجة: تقرير المعمل · جهة الفحص: مختبر الاختبار");
   }
   await page.route("**/api/v1/guardian/booking-requests/files/report", (route) => route.fulfill({
     contentType: "image/png",
@@ -606,18 +645,27 @@ test("guardian edits a pending request and opens its test report on demand", asy
   await expect(result.getByText("نتيجة الفحص للاختبار")).toBeVisible();
   expect((await result.boundingBox())!.width).toBeCloseTo(640, 0);
   const reportLayout = result.locator(".booking-test-result-dialog-layout");
+  const metadata = result.locator(".booking-test-result-meta");
+  await expect(metadata.getByText("CBC", { exact: true })).toBeVisible();
+  await expect(metadata).toContainText("الفئة: تحليل");
+  await expect(metadata).toContainText("تاريخ الفحص: 2030/01/12");
+  await expect(metadata).toContainText("مصدر النتيجة: تقرير المعمل");
+  await expect(metadata).toContainText("جهة الفحص: مختبر الاختبار");
+  await expect(metadata).toHaveCSS("border-bottom-width", "1px");
   const [textPanel, attachmentsPanel] = await Promise.all(
     (await reportLayout.locator(":scope > section").all()).map((section) =>
       section.boundingBox(),
     ),
   );
-  expect(textPanel!.y).toBeCloseTo(attachmentsPanel!.y, 0);
-  expect(attachmentsPanel!.width / textPanel!.width).toBeCloseTo(2, 1);
-  expect(textPanel!.width + attachmentsPanel!.width + 16).toBeCloseTo(
-    (await reportLayout.boundingBox())!.width,
-    0,
-  );
-  await expect(result.getByText("CBC", { exact: true })).toHaveCount(0);
+  // The result sits above its attachments, each spanning the window.
+  const layoutWidth = (await reportLayout.boundingBox())!.width;
+  const metadataPanel = (await metadata.boundingBox())!;
+  expect(metadataPanel.y + metadataPanel.height).toBeLessThan(textPanel!.y);
+  expect(metadataPanel.width).toBeCloseTo(layoutWidth, 0);
+  expect(attachmentsPanel!.y).toBeGreaterThan(textPanel!.y + textPanel!.height);
+  expect(textPanel!.x).toBeCloseTo(attachmentsPanel!.x, 0);
+  expect(textPanel!.width).toBeCloseTo(layoutWidth, 0);
+  expect(attachmentsPanel!.width).toBeCloseTo(layoutWidth, 0);
   await expect(result.getByText("cbc.png")).toBeVisible();
   await expect(result.getByRole("button", { name: "تنزيل" })).toBeVisible();
   await result.getByRole("button", { name: "عرض" }).click();

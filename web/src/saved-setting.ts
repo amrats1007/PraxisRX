@@ -33,6 +33,7 @@ export function hasSavedSetting(
     "daily-capacity": "dailyLimits",
     "portal-capacity": "portalLimits",
     medications: "medications",
+    "treatment-plans": "treatmentPlans",
     examination: "examinationFields",
     "clinical-tabs": "clinicalTabs",
     diagnoses: "diagnoses",

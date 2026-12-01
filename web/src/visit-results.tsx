@@ -13,6 +13,8 @@ import { VisitTestResultCounts } from "./visit-test-result-counts";
 import { ClinicalTestOrder } from "./clinical-test-order";
 import { fileDate } from "./patient-file-date";
 import { pendingVisitTestGroups } from "./test-order-history";
+import { BookingTestResultsList } from "./booking-test-results";
+import type { BookingTestResult } from "./reception-model";
 import "./clinical-investigations.css";
 import "./visit-results.css";
 export function VisitResults({
@@ -56,6 +58,19 @@ export function VisitResults({
             (visitId ? "&visitId=" + encodeURIComponent(visitId) : "")
         : null,
     ),
+    // Results the guardian reported with the booking request this visit was
+    // registered from; present once reception records the arrival.
+    guardianReported = useResource<{
+      guardianName: string;
+      testResults: BookingTestResult[];
+    }>(
+      allowed && visitId
+        ? "/staff/visits/" +
+            encodeURIComponent(visitId) +
+            "/booking-test-results"
+        : null,
+    ),
+    guardianResults = guardianReported.data?.testResults || [],
     [create, setCreate] = useState(false),
     [tab, setTab] = useState<"doctor" | "external">("doctor"),
     tabsId = useId();
@@ -107,7 +122,9 @@ export function VisitResults({
                   ? tests.data
                     ? doctorOrderCount
                     : undefined
-                  : external.data?.length;
+                  : external.data
+                    ? external.data.length + guardianResults.length
+                    : undefined;
               return (
                 <button
                   key={key}
@@ -267,8 +284,25 @@ export function VisitResults({
             </Card>
           </div>
         )}
+        {!!guardianResults.length && (
+          <section
+            className="visit-results-guardian"
+            data-guardian-reported-results="true"
+            aria-label={
+              ar
+                ? "نتائج أرسلها ولي الأمر مع طلب الحجز"
+                : "Results Sent by the Guardian with the Booking Request"
+            }
+          >
+            <BookingTestResultsList
+              results={guardianResults}
+              lang={lang}
+              portal="staff"
+            />
+          </section>
+        )}
         <State resource={external}>
-          {!external.data?.length && (
+          {!external.data?.length && !guardianResults.length && (
             <p data-empty-state="true" className="visit-results-empty">
               {emptyDataText(
                 ar,

@@ -90,7 +90,9 @@ export function ExternalResultForm({
         scope: [patientId, visitId, result?.id].join("|"),
         read: async (id) => {
           const x = await checkedExternalResult(id, patientId, visitId);
-          if (result && x.sourceId !== result.id)
+          // Corrections overwrite the result in place; older saves linked a
+          // new copy back to it.
+          if (result && x.id !== result.id && x.sourceId !== result.id)
             throw new Error(
               "Correction must be linked to this original result",
             );

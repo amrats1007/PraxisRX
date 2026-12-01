@@ -11,6 +11,7 @@ import { MedicineDosePicker } from "./prescription-inputs";
 import { PrescriptionTestPicker } from "./prescription-test-picker";
 import type { PrescriptionTestPrintOverrides } from "./prescription-print-options";
 import "./prescription.css";
+import { isTreatmentPlanLayout } from "./print-template-purpose";
 import { withDataLoading } from "./data-loading";
 import { ActionButton } from "./action-button";
 
@@ -189,7 +190,10 @@ function PrescriptionEditor({
     [printURL],
   );
   const published = (templates.data || []).filter(
-    (t) => t.status === "published" && parse(t.body)?.preprinted,
+    (t) =>
+      t.status === "published" &&
+      parse(t.body)?.preprinted &&
+      !isTreatmentPlanLayout(parse(t.body)),
   );
   const choseTemplate = useRef(!!body.templateId);
   useEffect(() => {

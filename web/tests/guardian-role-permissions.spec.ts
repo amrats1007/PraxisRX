@@ -282,7 +282,11 @@ test("record access works without patient management and does not fetch document
   await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
   await expect(
     page.locator(".guardian-record-tabs button[aria-pressed='true']"),
-  ).toHaveText("Tests");
+  ).toHaveText("Prescription");
+  await page
+    .locator(".guardian-record-tabs button")
+    .filter({ hasText: "Tests" })
+    .click();
   await expect(
     page.getByRole("heading", {
       name: "Export Clinical Timeline",
@@ -395,10 +399,11 @@ test("guardian medical records show every visit's tests, prescriptions and follo
   await page.getByLabel("Patient", { exact: true }).selectOption("role-child");
   const tabs = page.locator(".guardian-record-tabs button");
   await expect(tabs).toHaveText([
-    "Tests",
     "Prescription",
-    "Follow-Up",
+    "Treatment Plan",
+    "Tests",
     "Vaccination",
+    "Follow-Up",
   ]);
 
   await tabs.filter({ hasText: "Prescription" }).click();

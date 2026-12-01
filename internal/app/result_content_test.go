@@ -38,7 +38,10 @@ func TestExternalAttachmentOnlyCaptureAndLastReportGuard(t *testing.T) {
 	}
 	current := data["id"].(string)
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/attachments/"+id+"/remove", "remove-inherited-last", core.JSON(map[string]any{"patientId": "child", "externalResultId": current})), 400)
-	withText := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+current+"/correct", "add-text", `{"version":1,"result":{"text":"Normal"}}`)
+	if current != external {
+		t.Fatal("correction did not overwrite the saved result", current, external)
+	}
+	withText := fileJSON(t, a, doctor, "POST", "/api/v1/staff/external-results/"+current+"/correct", "add-text", `{"version":2,"result":{"text":"Normal"}}`)
 	fileStatus(t, withText, 200)
 	current = fileData(t, withText)["id"].(string)
 	fileStatus(t, fileJSON(t, a, doctor, "POST", "/api/v1/staff/attachments/"+id+"/remove", "remove-inherited-with-text", core.JSON(map[string]any{"patientId": "child", "externalResultId": current})), 200)

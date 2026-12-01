@@ -27,6 +27,7 @@ const styles = [
   "reception-dialogs.css",
   "clinical-investigations.css",
   "visit-results.css",
+  "booking-test-results.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),
@@ -39,6 +40,7 @@ async function fixture(
   permissions = ["*"],
   failUpload = false,
   commitUploadBeforeFailure = false,
+  guardianResults: any[] = [],
 ) {
   const base = {
     patientId: "original",
@@ -116,6 +118,18 @@ async function fixture(
         failOrderRead = false;
         return route.abort("failed");
       }
+      if (req.method() === "GET" && pathname.endsWith("/booking-test-results"))
+        return route.fulfill({
+          json: {
+            data: {
+              visitId: "current",
+              requestId: guardianResults.length ? "request" : "",
+              guardianName: guardianResults.length ? "Mona Guardian" : "",
+              submittedAt: "",
+              testResults: guardianResults,
+            },
+          },
+        });
       if (req.method() === "GET")
         return route.fulfill({
           json: {
@@ -715,3 +729,39 @@ test("create-only operators can save one report without text and replay a lost r
   );
   expect(writes[1].key).toBe(writes[0].key);
 });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} external tab shows results the guardian sent with the booking request`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const requests: string[] = [];
+    page.on("request", (req) => requests.push(new URL(req.url()).pathname));
+    await fixture(page, lang, ["results.capture"], false, false, [
+      {
+        name: "Guardian CBC",
+        category: "laboratory",
+        testDate: "2026-10-01",
+        source: "Hospital",
+        provider: "City Lab",
+        result: "Hb 11.2",
+        attachments: [
+          { id: "report", name: "cbc.pdf", mediaType: "application/pdf", size: 10 },
+        ],
+      },
+    ]);
+    const tab = page.getByRole("tab", {
+      name: ar ? /فحوصات خارجية/ : /External Test Results/,
+    });
+    await expect(tab.locator(".visit-results-count")).toHaveText("1");
+    await tab.click();
+    const panel = page.locator("[data-guardian-reported-results]");
+    await expect(panel).toContainText("Guardian CBC");
+    await expect(panel).toContainText("Hb 11.2");
+    await expect(panel).toContainText("Mona Guardian");
+    await expect(page.locator('[data-empty-state="true"]:visible')).toHaveCount(0);
+    expect(requests).toContain("/api/v1/staff/visits/current/booking-test-results");
+    await page.locator(".app-modal").screenshot({
+      path: test.info().outputPath(`guardian-results-${lang}.png`),
+    });
+  });

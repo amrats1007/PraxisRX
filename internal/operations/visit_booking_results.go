@@ -1,0 +1,103 @@
+package operations
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+
+	"github.com/misktech/praxisrx/internal/core"
+)
+
+// VisitBookingResults are the external test results a guardian reported with
+// the booking request a visit was registered from. They appear on the visit
+// once reception records the patient's arrival, read-only and apart from the
+// clinic's own external result records.
+type VisitBookingResults struct {
+	VisitID      string                  `json:"visitId"`
+	RequestID    string                  `json:"requestId"`
+	GuardianName string                  `json:"guardianName"`
+	SubmittedAt  string                  `json:"submittedAt"`
+	TestResults  []BookingExternalResult `json:"testResults"`
+}
+
+func (s *Service) visitBookingResultRoutes(m *http.ServeMux, mw core.Middleware) {
+	s.route(m, mw, "GET", "staff/visits/{id}/booking-test-results", "clinical.read|results.capture", s.visitBookingResults)
+	s.route(m, mw, "GET", "staff/booking-test-result-visits", "clinical.read|results.capture", s.bookingResultVisits)
+}
+
+// BookingResultVisit names a visit of the patient whose guardian booking
+// request carried external test results, so history views can list a visit
+// that has no other test data.
+type BookingResultVisit struct {
+	VisitID     string `json:"visitId"`
+	SubmittedAt string `json:"submittedAt"`
+}
+
+func (s *Service) bookingResultVisits(w http.ResponseWriter, r *http.Request) {
+	patient := r.URL.Query().Get("patientId")
+	if patient == "" {
+		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	rows, err := s.e.DB.QueryContext(r.Context(), `SELECT s.visit_id,s.submitted_at FROM visit_intake_sources s
+ JOIN visits v ON v.id=s.visit_id JOIN booking_requests b ON b.id=s.request_id AND b.patient_id=v.patient_id
+ WHERE v.patient_id=? AND EXISTS(SELECT 1 FROM booking_request_external_results e WHERE e.request_id=s.request_id)
+ ORDER BY s.submitted_at DESC,s.visit_id`, patient)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer rows.Close()
+	out := []BookingResultVisit{}
+	for rows.Next() {
+		var row BookingResultVisit
+		if err = rows.Scan(&row.VisitID, &row.SubmittedAt); err != nil {
+			core.Fail(w, r, err)
+			return
+		}
+		out = append(out, row)
+	}
+	if err = rows.Err(); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	core.Reply(w, 200, out)
+}
+
+func (s *Service) visitBookingResults(w http.ResponseWriter, r *http.Request) {
+	visit := r.PathValue("id")
+	tx, err := s.e.DB.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+	var exists bool
+	if err = tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM visits WHERE id=?)`, visit).Scan(&exists); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if !exists {
+		core.Fail(w, r, core.E("not_found", 404))
+		return
+	}
+	out := VisitBookingResults{VisitID: visit, TestResults: []BookingExternalResult{}}
+	err = tx.QueryRowContext(r.Context(), `SELECT s.request_id,COALESCE(g.name,''),s.submitted_at FROM visit_intake_sources s
+ JOIN visits v ON v.id=s.visit_id JOIN booking_requests b ON b.id=s.request_id AND b.patient_id=v.patient_id
+ LEFT JOIN users g ON g.id=s.guardian_id WHERE s.visit_id=?`, visit).Scan(&out.RequestID, &out.GuardianName, &out.SubmittedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		core.Reply(w, 200, out)
+		return
+	}
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	rows := []BookingRequest{{ID: out.RequestID}}
+	if err = loadBookingExternalResults(r.Context(), tx, rows); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	out.TestResults = rows[0].TestResults
+	core.Reply(w, 200, out)
+}

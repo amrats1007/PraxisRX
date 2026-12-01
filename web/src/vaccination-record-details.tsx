@@ -19,10 +19,13 @@ export function VaccinationRecordDetails({
   record,
   scheduleDose,
   birthDate = "",
+  guardian = false,
 }: {
   record: Row;
   scheduleDose?: Row;
   birthDate?: string;
+  /** Guardians see only the administration fields: no dose details, section heading or notes. */
+  guardian?: boolean;
 }) {
   const { lang } = useApp(),
     ar = lang === "ar";
@@ -47,7 +50,7 @@ export function VaccinationRecordDetails({
     ar,
   );
   const hasAmount = amount !== undefined && amount !== null && amount !== "";
-  const doseFields = (
+  const doseFields = guardian ? null : (
     <VaccinationDoseDetails
       dose={doseDetails}
       birthDate={birthDate}
@@ -97,7 +100,40 @@ export function VaccinationRecordDetails({
     : ar
       ? "ملاحظات"
       : "Notes";
-  const hasNotes = !!notes && notes !== "—";
+  const hasNotes = !guardian && !!notes && notes !== "—";
+  const administrationFields = (
+    <ClinicalVaccinationDetails
+      fields={details
+        .map((field) => ({
+          id: field.id,
+          label: examinationLabel(field, ar),
+          value:
+            field.type === "date"
+              ? fileDate(value(field.id), lang)
+              : field.id === "doseUnit"
+                ? vaccinationDoseUnitLabel(
+                    examinationAnswer(field, value(field.id), ar),
+                    ar,
+                  )
+                : examinationAnswer(field, value(field.id), ar),
+          date: field.type === "date",
+        }))
+        // Notes read like any other administration field: a label above
+        // a boxed value, placed last.
+        .concat(
+          hasNotes
+            ? [
+                {
+                  id: "notes",
+                  label: notesLabel,
+                  value: String(notes),
+                  date: false,
+                },
+              ]
+            : [],
+        )}
+    />
+  );
 
   return (
     <div className="vaccination-record-details">
@@ -119,41 +155,13 @@ export function VaccinationRecordDetails({
           className="vaccination-record-section"
           aria-label={detailsLabel}
         >
-          <h3 className="vaccination-record-section-title">
-            <ClipboardList size={18} aria-hidden="true" />
-            {detailsLabel}
-          </h3>
-          <ClinicalVaccinationDetails
-            fields={details
-              .map((field) => ({
-                id: field.id,
-                label: examinationLabel(field, ar),
-                value:
-                  field.type === "date"
-                    ? fileDate(value(field.id), lang)
-                    : field.id === "doseUnit"
-                      ? vaccinationDoseUnitLabel(
-                          examinationAnswer(field, value(field.id), ar),
-                          ar,
-                        )
-                      : examinationAnswer(field, value(field.id), ar),
-                date: field.type === "date",
-              }))
-              // Notes read like any other administration field: a label above
-              // a boxed value, placed last.
-              .concat(
-                hasNotes
-                  ? [
-                      {
-                        id: "notes",
-                        label: notesLabel,
-                        value: String(notes),
-                        date: false,
-                      },
-                    ]
-                  : [],
-              )}
-          />
+          {!guardian && (
+            <h3 className="vaccination-record-section-title">
+              <ClipboardList size={18} aria-hidden="true" />
+              {detailsLabel}
+            </h3>
+          )}
+          {administrationFields}
         </section>
       )}
     </div>

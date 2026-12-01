@@ -2,6 +2,23 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend-dev",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "scripts/start-dev-backend.ps1",
+        "-DataDirectory",
+        ".local/dev/accounts-20261015/clinic",
+        "-BackupDirectory",
+        ".local/dev/accounts-20261015/backups"
+      ],
+      "port": 8080,
+      "url": "http://127.0.0.1:8080"
+    },
+    {
       "name": "web-dev",
       "runtimeExecutable": "npm.cmd",
       "runtimeArgs": [

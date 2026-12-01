@@ -130,6 +130,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyClinicalTabsAccessUpgrade(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyTreatmentPlansAccessUpgrade(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyClinicCollectionIDs(ctx, tx); err != nil {
 		return fail(err)
 	}

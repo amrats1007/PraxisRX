@@ -25,7 +25,9 @@
 .family-workspace :is(input, select, textarea) {
   max-width: 100%;
 }
-.family-workspace :is(button, .button) {
+/* The list pager keeps its compact square arrows (reception-pagination.css). */
+.family-workspace
+  :is(button, .button):where(:not(.reception-pagination button)) {
   min-height: 44px;
 }
 .family-workspace

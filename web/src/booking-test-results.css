@@ -144,6 +144,9 @@
 .booking-test-result-meta-label {
   font-weight: 600;
 }
+.booking-test-result-dialog .booking-test-result-meta {
+  margin-block-end: 10px;
+}
 /* The window title keeps the guardian attribution quiet, as the list header did. */
 .booking-test-result-dialog .modal-heading h2 > small {
   color: var(--muted);
@@ -185,25 +188,25 @@
   min-inline-size: 0;
   max-inline-size: 32rem;
 }
-.booking-test-result-dialog .booking-test-result-dialog-layout {
+/* The result window and the clinic's read-only list stack full width. */
+:is(.booking-test-result-dialog, .booking-test-results)
+  .booking-test-result-dialog-layout {
   grid-template-columns: minmax(0, 1fr);
 }
-.booking-test-result-dialog .booking-test-result-dialog-layout > section {
+:is(.booking-test-result-dialog, .booking-test-results)
+  .booking-test-result-dialog-layout
+  > section {
   max-inline-size: none;
 }
 @media (min-width: 700px) {
   .booking-test-result-dialog-layout:has(> section + section) {
     grid-template-columns: repeat(2, minmax(0, max-content));
   }
-  .booking-test-result-dialog .booking-test-result-dialog-layout:has(> section + section) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  /* In the result window and the list the result sits above its attachments. */
+  :is(.booking-test-result-dialog, .booking-test-results)
+    .booking-test-result-dialog-layout:has(> section + section) {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-/* Reception's list of reported results: the result sits above its attachments. */
-.booking-test-result-dialog
-  .booking-test-results
-  .booking-test-result-dialog-layout:has(> section + section) {
-  grid-template-columns: minmax(0, 1fr);
 }
 .booking-test-result-dialog-layout h3 {
   margin: 0 0 8px;

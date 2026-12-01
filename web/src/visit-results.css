@@ -658,3 +658,8 @@
     padding: 14px 18px;
   }
 }
+.visit-results-guardian {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}

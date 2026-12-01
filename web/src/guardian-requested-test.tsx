@@ -149,120 +149,128 @@ export function GuardianRequestedTest({
         )
       }
     >
-      {showForm ? (
-        <CommandForm
-          key={revision}
-          className="guardian-test-result-form"
-          actionsTarget={actions}
-          showCancel={submitted}
-          onCancel={clearDraft}
-          errorMode="inline"
-          onSubmit={async ({ result: raw }) => {
-            const text = raw.trim();
-            if (!text && !files.length && !retained.length)
-              throw new Error(resultContentMessage(ar));
-            if (files.length + retained.length > 10)
-              throw new Error(
-                ar
-                  ? "يمكن إرفاق 10 ملفات بحد أقصى."
-                  : "You can attach up to 10 files.",
+      {/* Same body as external result cards: labels above, two columns. */}
+      <div className="clinical-ordered-test-result external-result-body">
+        {showForm ? (
+          <CommandForm
+            key={revision}
+            className="guardian-test-result-form"
+            actionsTarget={actions}
+            showCancel={submitted}
+            onCancel={clearDraft}
+            errorMode="inline"
+            onSubmit={async ({ result: raw }) => {
+              const text = raw.trim();
+              if (!text && !files.length && !retained.length)
+                throw new Error(resultContentMessage(ar));
+              if (files.length + retained.length > 10)
+                throw new Error(
+                  ar
+                    ? "يمكن إرفاق 10 ملفات بحد أقصى."
+                    : "You can attach up to 10 files.",
+                );
+              const session = apiSessionIdentity();
+              const uploaded = await stageResultFiles(
+                order.patientId,
+                files,
+                fileAttempts.current,
+                path + "/submission-files",
               );
-            const session = apiSessionIdentity();
-            const uploaded = await stageResultFiles(
-              order.patientId,
-              files,
-              fileAttempts.current,
-              path + "/submission-files",
-            );
-            if (session !== apiSessionIdentity())
-              throw new Error(
-                ar
-                  ? "تغيرت جلسة المستخدم. أعد فتح الفحص."
-                  : "The session changed. Reopen the test.",
+              if (session !== apiSessionIdentity())
+                throw new Error(
+                  ar
+                    ? "تغيرت جلسة المستخدم. أعد فتح الفحص."
+                    : "The session changed. Reopen the test.",
+                );
+              const input = {
+                result: text,
+                revision,
+                attachmentIds: [
+                  ...retained.map((file) => file.id),
+                  ...uploaded,
+                ],
+              };
+              const payload = JSON.stringify(input);
+              if (attempt.current?.payload !== payload)
+                attempt.current = { payload, key: crypto.randomUUID() };
+              const response = await api<Omit<Submission, "result">>(
+                path + "/submit-result",
+                "POST",
+                input,
+                { "Idempotency-Key": attempt.current.key },
               );
-            const input = {
-              result: text,
-              revision,
-              attachmentIds: [...retained.map((file) => file.id), ...uploaded],
-            };
-            const payload = JSON.stringify(input);
-            if (attempt.current?.payload !== payload)
-              attempt.current = { payload, key: crypto.randomUUID() };
-            const response = await api<Omit<Submission, "result">>(
-              path + "/submit-result",
-              "POST",
-              input,
-              { "Idempotency-Key": attempt.current.key },
-            );
-            if (session !== apiSessionIdentity()) return;
-            setSaved({
-              ...response,
-              result: text,
-              previousRevision: serverRevision,
-            });
-            clearDraft();
-            onSubmitted();
-          }}
-        >
-          <Field
-            name="result"
-            label={ar ? "النتيجة" : "Result"}
-            type="textarea"
-            dir="auto"
-            rows={4}
-            maxLength={4000}
-            defaultValue={result}
-          />
-          <div className="clinical-test-attachments">
-            <div className="external-result-attachment">
-              <label className="field">
-                <span>
-                  <Upload size={17} aria-hidden="true" />
-                  {ar ? "المرفقات" : "Attachments"}
-                </span>
-                <input
-                  type="file"
-                  multiple
-                  accept="application/pdf,image/jpeg,image/png,image/webp"
-                  onChange={(event) => {
-                    setFiles(Array.from(event.currentTarget.files || []));
-                    fileAttempts.current.clear();
-                  }}
-                />
-              </label>
-              <small>
-                {ar
-                  ? "ملفات PDF أو صور، حتى 25 ميجابايت لكل ملف."
-                  : "PDFs or images, up to 25 MB per file."}
-              </small>
+              if (session !== apiSessionIdentity()) return;
+              setSaved({
+                ...response,
+                result: text,
+                previousRevision: serverRevision,
+              });
+              clearDraft();
+              onSubmitted();
+            }}
+          >
+            <Field
+              name="result"
+              label={ar ? "النتيجة" : "Result"}
+              type="textarea"
+              dir="auto"
+              rows={4}
+              maxLength={4000}
+              defaultValue={result}
+            />
+            <div className="clinical-test-attachments">
+              <div className="external-result-attachment">
+                <label className="field">
+                  <span>
+                    <Upload size={17} aria-hidden="true" />
+                    {ar ? "المرفقات" : "Attachments"}
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="application/pdf,image/jpeg,image/png,image/webp"
+                    onChange={(event) => {
+                      setFiles(Array.from(event.currentTarget.files || []));
+                      fileAttempts.current.clear();
+                    }}
+                  />
+                </label>
+                <small>
+                  {ar
+                    ? "ملفات PDF أو صور، حتى 25 ميجابايت لكل ملف."
+                    : "PDFs or images, up to 25 MB per file."}
+                </small>
+              </div>
             </div>
-          </div>
-          <div className="wide">
+            <div className="wide">
+              <GuardianSubmissionAttachments
+                orderId={order.id}
+                files={retained}
+                portal="guardian"
+                onRemove={(id) => setRemoved([...removed, id])}
+              />
+            </div>
+          </CommandForm>
+        ) : (
+          <div className="clinical-saved-test-layout">
+            <div className="clinical-saved-test-value">
+              {!!result && (
+                <div className="clinical-ordered-test-preview">
+                  <strong>{ar ? "النتيجة" : "Result"}</strong>
+                  <p className="preserve-lines clinical-result-text" dir="auto">
+                    {result}
+                  </p>
+                </div>
+              )}
+            </div>
             <GuardianSubmissionAttachments
               orderId={order.id}
-              files={retained}
+              files={attachments}
               portal="guardian"
-              onRemove={(id) => setRemoved([...removed, id])}
             />
           </div>
-        </CommandForm>
-      ) : (
-        <div className="clinical-saved-test-layout">
-          {!!result && (
-            <div className="clinical-ordered-test-preview">
-              <strong>{ar ? "النتيجة" : "Result"}</strong>
-              <p className="preserve-lines clinical-result-text" dir="auto">
-                {result}
-              </p>
-            </div>
-          )}
-          <GuardianSubmissionAttachments
-            orderId={order.id}
-            files={attachments}
-            portal="guardian"
-          />
-        </div>
-      )}
+        )}
+      </div>
     </ResultHistoryCard>
   );
 }

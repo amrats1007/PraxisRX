@@ -1,6 +1,7 @@
 package clinic
 
 import (
+	"database/sql"
 	"github.com/misktech/praxisrx/internal/core"
 	"testing"
 )
@@ -157,7 +158,7 @@ func TestFirstResultInheritsExistingOrderRestriction(t *testing.T) {
 	}
 }
 
-func TestDirectExternalCorrectionWithoutReasonRetainsSourceAndFiles(t *testing.T) {
+func TestDirectExternalCorrectionWithoutReasonOverwritesInPlace(t *testing.T) {
 	h := setup(t)
 	id := h.create("external-results", `{"patientId":"p","visitId":"v","name":"Outside CBC","category":"lab","result":{"value":4}}`, "capture")
 	code, out := h.call("guardian", "GET", "external-results/"+id, "", "")
@@ -165,14 +166,20 @@ func TestDirectExternalCorrectionWithoutReasonRetainsSourceAndFiles(t *testing.T
 		t.Fatal(code, out)
 	}
 	child := h.create("external-results/"+id+"/correct", `{"version":1,"result":{"value":5}}`, "correct")
-	code, out = h.call("guardian", "GET", "external-results/"+child, "", "")
+	if child != id {
+		t.Fatal("correction created a new result", child, id)
+	}
+	code, out = h.call("guardian", "GET", "external-results/"+id, "", "")
 	if code != 200 || out["data"].(map[string]any)["status"] != "captured" {
 		t.Fatal(code, out)
 	}
-	var source, reason string
-	h.db.QueryRow(`SELECT source_id,reason FROM external_results WHERE id=?`, child).Scan(&source, &reason)
-	if source != id || reason == "" {
-		t.Fatal(source, reason)
+	var source sql.NullString
+	var reason string
+	var count int
+	h.db.QueryRow(`SELECT source_id,reason FROM external_results WHERE id=?`, id).Scan(&source, &reason)
+	h.db.QueryRow(`SELECT COUNT(*) FROM external_results`).Scan(&count)
+	if source.Valid || reason == "" || count != 1 {
+		t.Fatal(source, reason, count)
 	}
 }
 

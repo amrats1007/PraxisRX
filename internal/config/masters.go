@@ -58,6 +58,34 @@ type ClinicalMasters struct {
 	VaccinationRecommendationFields []ExaminationField   `json:"vaccinationRecommendationFields"`
 	VaccinationSchedule             *VaccinationSchedule `json:"vaccinationSchedule,omitempty"`
 	ClinicalTabs                    *ClinicalTabs        `json:"clinicalTabs,omitempty"`
+	// TreatmentPlans are ready-made plans a doctor may start a visit plan from.
+	TreatmentPlans []TreatmentPlanTemplate `json:"treatmentPlans,omitempty"`
+}
+
+// TreatmentPlanTemplate is an administrator-maintained treatment plan text.
+type TreatmentPlanTemplate struct {
+	ID           string `json:"id"`
+	NameAr       string `json:"nameAr"`
+	NameEn       string `json:"nameEn"`
+	Instructions string `json:"instructions"`
+	Enabled      bool   `json:"enabled"`
+}
+
+// MaxTreatmentPlanInstructions bounds one ready-made plan's text.
+const MaxTreatmentPlanInstructions = 20000
+
+func validTreatmentPlans(list []TreatmentPlanTemplate) bool {
+	if len(list) > 2000 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, v := range list {
+		if strings.TrimSpace(v.ID) == "" || len(v.ID) > 80 || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || len(v.NameAr) > 300 || len(v.NameEn) > 300 || strings.TrimSpace(v.Instructions) == "" || len(v.Instructions) > MaxTreatmentPlanInstructions {
+			return false
+		}
+		seen[v.ID] = true
+	}
+	return true
 }
 
 func (m ClinicalMasters) Valid() bool {
@@ -89,6 +117,9 @@ func (m ClinicalMasters) Valid() bool {
 		if !validMasterHierarchy(list) {
 			return false
 		}
+	}
+	if !validTreatmentPlans(m.TreatmentPlans) {
+		return false
 	}
 	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && ValidExaminationFields(m.VaccinationRecommendationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid()) && m.ClinicalTabs.Valid()
 }

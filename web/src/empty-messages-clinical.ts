@@ -107,6 +107,10 @@ export const clinicalEmptyMessages = {
     "لا توجد أدوية في الإعدادات.",
     "No medicines have been added to the settings.",
   ],
+  clinicalTreatmentPlanSettings: [
+    "لم تُضف خطط علاج جاهزة بعد.",
+    "No ready treatment plans have been added yet.",
+  ],
   clinicalInvestigationSettings: [
     "لم تُضف فحوصات إلى الدليل.",
     "No investigations have been added to the catalog.",

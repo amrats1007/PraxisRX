@@ -352,7 +352,8 @@
   white-space: pre-wrap;
 }
 .reception-visit-refunds > h3,
-.app-modal[id^="reception-"] .visit-preparation h3 {
+/* Guardian-reported results keep the label-sized headings of their own window. */
+.app-modal[id^="reception-"] .visit-preparation h3:not(.booking-test-results *) {
   font-size: var(--font-size-section);
 }
 .reception-visit-refunds .form-grid {

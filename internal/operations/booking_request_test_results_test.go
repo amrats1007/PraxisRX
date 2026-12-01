@@ -188,3 +188,38 @@ func TestBookingRequestRejectsInvalidTestResults(t *testing.T) {
 		t.Fatalf("invalid results still created %d requests", count)
 	}
 }
+
+// Once reception records the arrival from a guardian request, the results the
+// guardian reported with it are readable on the visit.
+func TestVisitShowsGuardianReportedResultsAfterArrival(t *testing.T) {
+	h := bookingRequestHarness(t)
+	if _, err := h.db.Exec(`INSERT INTO booking_request_files(id,patient_id,guardian_id,name,media_type,size,blob_key,created_at) VALUES('report','p','g','cbc.pdf','application/pdf',10,'blob','2026-10-06T05:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-06","visitType":"consult","priority":"normal","chiefComplaint":"Cough","testResults":[{"name":"CBC","category":"laboratory","result":"Hb 11.2","attachmentIds":["report"]}]}`, "visit-results")
+	if code != 200 {
+		t.Fatalf("request: %d %v", code, out)
+	}
+	id := out["data"].(map[string]any)["id"].(string)
+	approved := h.post("booking-requests/"+id+"/approve", `{"version":1,"day":"2026-10-06"}`, "approve-visit-results", 200)["data"].(map[string]any)
+	visit := h.post("visits", core.JSON(map[string]any{"patientId": "p", "appointmentId": approved["appointment"].(map[string]any)["id"]}), "arrive-visit-results", 200)["data"].(map[string]any)
+	code, out = h.call("staff", "GET", "visits/"+visit["id"].(string)+"/booking-test-results", "", "")
+	if code != 200 {
+		t.Fatalf("visit results: %d %v", code, out)
+	}
+	data := out["data"].(map[string]any)
+	results := data["testResults"].([]any)
+	if data["requestId"] != id || len(results) != 1 || results[0].(map[string]any)["name"] != "CBC" || len(results[0].(map[string]any)["attachments"].([]any)) != 1 {
+		t.Fatalf("visit results: %v", data)
+	}
+	code, out = h.call("staff", "GET", "booking-test-result-visits?patientId=p", "", "")
+	if visits, _ := out["data"].([]any); code != 200 || len(visits) != 1 || visits[0].(map[string]any)["visitId"] != visit["id"] {
+		t.Fatalf("result visits: %d %v", code, out)
+	}
+	if code, out = h.call("staff", "GET", "booking-test-result-visits?patientId=other", "", ""); code != 200 || len(out["data"].([]any)) != 0 {
+		t.Fatalf("other patient: %d %v", code, out)
+	}
+	if code, out = h.call("staff", "GET", "visits/missing/booking-test-results", "", ""); code != 404 {
+		t.Fatalf("missing visit: %d %v", code, out)
+	}
+}

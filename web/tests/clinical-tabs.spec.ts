@@ -178,10 +178,10 @@ test("doctor sees the administrator's tab order, names and custom tab", async ({
     "Measurements and Vital Signs",
     "Medical History",
     "Medical Examination",
-    "Treatment Plan",
     "Vaccination",
     "Tests",
     "Prescription",
+    "Treatment Plan",
     "Follow-Up",
   ]);
   await expect(
