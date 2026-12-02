@@ -19,6 +19,7 @@ import { ExaminationSettings } from "./examination-settings";
 import { VaccinationSettings } from "./vaccination-settings";
 import { SystemHealth } from "./system-health";
 import { InternetAccess } from "./internet-access";
+import { WorkflowModeSettings } from "./workflow-mode-settings";
 import { RegistrationSourcesSettings } from "./registration-sources-settings";
 import { RegistrationPolicyApplication } from "./registration-policy-application";
 import { PaymentMethodsSettings } from "./payment-methods-settings";
@@ -182,9 +183,12 @@ export function Settings({
       : [settingPermissions[selectedTab] || "settings.manage"];
   const canUseApplication =
     !applicationId ||
-    (["notifications", "system-health", "internet-access"].includes(
-      applicationId,
-    )
+    ([
+      "notifications",
+      "system-health",
+      "internet-access",
+      "workflow-mode",
+    ].includes(applicationId)
       ? administrationApplicationAllowed(
           actor,
           administrationApplication(applicationId)!,
@@ -212,6 +216,7 @@ export function Settings({
   if (applicationId === "notifications") return <NotificationSettings />;
   if (applicationId === "system-health") return <SystemHealth />;
   if (applicationId === "internet-access") return <InternetAccess />;
+  if (applicationId === "workflow-mode") return <WorkflowModeSettings />;
   return (
     <>
       {!applicationId && (

@@ -23,7 +23,8 @@ import "./reception-home.css";
 import "./home-app-cards.css";
 
 export function DoctorHome({ clinic }: { clinic: Row }) {
-  const { actor, lang } = useApp();
+  const { actor, lang, workspaceRole } = useApp();
+  const combined = workspaceRole === "clinician";
   const ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
   const capabilities = receptionCapabilities(actor);
@@ -101,7 +102,15 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
       <PageHeading
         className="doctor-home-intro"
         Icon={Stethoscope}
-        title={ar ? "مساحة الطبيب" : "Doctor Workspace"}
+        title={
+          combined
+            ? ar
+              ? "مساحة العيادة"
+              : "Clinic Workspace"
+            : ar
+              ? "مساحة الطبيب"
+              : "Doctor Workspace"
+        }
         description={
           ar
             ? "كل ما تحتاجه لمتابعة مرضاك اليوم"

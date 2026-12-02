@@ -83,6 +83,7 @@ export function PreparationForm({
   retryAction,
   beforeSubmit,
   actionControls,
+  trailingAction,
   onCancel,
   cancelCreate = false,
 }: {
@@ -122,6 +123,7 @@ export function PreparationForm({
   retryAction?: { label: ReactNode; className?: string };
   beforeSubmit?: () => Promise<unknown>;
   actionControls?: ReactNode;
+  trailingAction?: ReactNode;
   onCancel?: () => void;
   cancelCreate?: boolean;
 }) {
@@ -367,8 +369,11 @@ export function PreparationForm({
                 {adopt.id}
               </button>
             )}
-            {actionControls && (
-              <div className="form-actions">{actionControls}</div>
+            {(actionControls || trailingAction) && (
+              <div className="form-actions">
+                {actionControls}
+                {trailingAction}
+              </div>
             )}
           </div>
         ) : (
@@ -450,6 +455,7 @@ export function PreparationForm({
                       </PreparationSubmitButton>
                     )}
                     {cancelAction}
+                    {trailingAction}
                   </>,
                   submitTarget,
                 )
@@ -494,6 +500,7 @@ export function PreparationForm({
                     </PreparationSubmitButton>
                   )}
                   {cancelAction}
+                  {trailingAction}
                 </div>
               )}
             </form>

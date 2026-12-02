@@ -81,7 +81,7 @@ func TestStaffMessagesGuardianAvatarFollowsProfileChanges(t *testing.T) {
 		encoded, ok := strings.CutPrefix(avatar, "data:image/png;base64,")
 		photo, decodeErr := base64.StdEncoding.DecodeString(encoded)
 		cfg, err := png.DecodeConfig(bytes.NewReader(photo))
-		if !ok || decodeErr != nil || err != nil || cfg.Width != width || response.Header().Get("Cache-Control") != "private, no-store" {
+		if !ok || decodeErr != nil || err != nil || cfg.Width != width || response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("unexpected message avatar: width=%d, error=%v, headers=%v", cfg.Width, err, response.Header())
 		}
 	}

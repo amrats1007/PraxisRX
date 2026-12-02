@@ -63,7 +63,7 @@ func TestInitializeSystemRolesRetainsLegacyFullAdministratorInDoctorWorkspace(t 
 			var response struct {
 				Data []core.SystemRole `json:"data"`
 			}
-			if err := json.Unmarshal(catalog.Body.Bytes(), &response); err != nil || len(response.Data) != 4 {
+			if err := json.Unmarshal(catalog.Body.Bytes(), &response); err != nil || len(response.Data) != len(core.SystemRoleCatalog()) {
 				t.Fatalf("initialized role catalog unavailable: roles=%d error=%v", len(response.Data), err)
 			}
 			for _, role := range response.Data {
@@ -136,7 +136,7 @@ func TestInitializeSystemRolesRestoresFixedAdministratorAuthority(t *testing.T) 
 		t.Fatalf("initialization could not restore fixed administrator authority: %v", err)
 	}
 	var count int
-	if err := f.db.QueryRow("SELECT COUNT(*) FROM system_roles").Scan(&count); err != nil || count != 4 {
+	if err := f.db.QueryRow("SELECT COUNT(*) FROM system_roles").Scan(&count); err != nil || count != len(core.SystemRoleCatalog()) {
 		t.Fatalf("initialization did not configure the system roles: roles=%d error=%v", count, err)
 	}
 	var role string

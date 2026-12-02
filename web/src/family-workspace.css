@@ -433,6 +433,18 @@
 .guardian-records .timeline > .card {
   margin: 0;
 }
+.guardian-records .guardian-timeline-panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+@media (max-width: 760px) {
+  .guardian-records .guardian-timeline-panel {
+    padding: 12px;
+  }
+}
 .guardian-test-result {
   margin-block: 16px;
   padding: 15px 18px;

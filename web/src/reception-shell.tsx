@@ -3,7 +3,7 @@ import { loadingDataText } from "./i18n";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
-import { useActiveWorkspaceRole } from "./active-workspace";
+import { useWorkspaceShellRole } from "./active-workspace";
 import {
   readWorkspaceLocation,
   workspaceNavigation,
@@ -19,7 +19,7 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
     receptionAccessPending,
     workspaceLocation,
   } = useApp();
-  const role = useActiveWorkspaceRole();
+  const role = useWorkspaceShellRole();
   const location = workspaceLocation || readWorkspaceLocation();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;

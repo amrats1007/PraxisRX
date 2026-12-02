@@ -1,6 +1,5 @@
 .clinical-history-section {
   margin-block-start: 24px;
-  border-block-start: 1px solid var(--border, #e3e9ef);
 }
 .clinical-previous-visits {
   margin-block-start: 20px;
@@ -29,7 +28,7 @@
   font-size: 1rem;
 }
 .clinical-history-section > .clinical-history-heading {
-  margin-block-start: 14px;
+  padding-block-start: 15px;
 }
 .clinical-history-date {
   color: var(--muted);

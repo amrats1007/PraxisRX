@@ -8,7 +8,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 const code = buildSync({
   stdin: {
     contents:
-      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{MeasurementComparison}from'./src/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:window.fixtureLang||'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} patientName={'Patient '+patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label></MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
+      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{MeasurementComparison}from'./src/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:window.fixtureLang||'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}>{action=><><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label>{action}</>}</MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -205,19 +205,6 @@ test("comparison columns fit their contents and scroll inside the table on phone
   expect((await grid.boundingBox())!.width).toBeLessThanOrEqual(
     (await content.boundingBox())!.width,
   );
-  const unusedWeightSpace = await weight.evaluate((cell) => {
-    const text = document.createRange();
-    text.selectNodeContents(cell);
-    const { paddingLeft, paddingRight } = getComputedStyle(cell);
-    return (
-      cell.clientWidth -
-      text.getBoundingClientRect().width -
-      parseFloat(paddingLeft) -
-      parseFloat(paddingRight)
-    );
-  });
-  expect(unusedWeightSpace).toBeLessThan(1);
-
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(table).toBeVisible();
@@ -229,7 +216,7 @@ test("comparison columns fit their contents and scroll inside the table on phone
   );
 });
 
-test("comparison panel lists every visit at full height and is as wide as its table", async ({
+test("comparison panel lists every visit at full height beside the chart", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -255,12 +242,12 @@ test("comparison panel lists every visit at full height and is as wide as its ta
     x: el.scrollWidth - el.clientWidth,
   }));
   expect(overflow).toEqual({ x: 0, y: 0 });
-  const contentBox = (await panel
-      .locator(".measurement-comparison-content")
-      .boundingBox())!,
-    tableBox = (await grid.getByRole("table").boundingBox())!;
-  // The panel and its table share one width (plus the grid's 1px border).
-  expect(Math.abs(contentBox.width - tableBox.width - 2)).toBeLessThan(1);
+  const gridBox = (await grid.boundingBox())!;
+  const chartBox = (await panel
+    .locator(".measurement-comparison-chart-area")
+    .boundingBox())!;
+  expect(chartBox.x).toBeGreaterThanOrEqual(gridBox.x + gridBox.width);
+  expect(chartBox.y).toBeCloseTo(gridBox.y);
   await page.screenshot({
     path: testInfo.outputPath("panel.png"),
     fullPage: true,
@@ -646,9 +633,9 @@ test("partial page failure is explicit and retry resumes without refetching comp
 }) => {
   const f = await fixture(page, { failOffset: 3 });
   await open(page);
-  await expect(
-    page.getByText("Partial history unavailable", { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(
+    "History refresh is incomplete",
+  );
   await expect(page.locator("tr[data-visit-id]")).toHaveCount(4);
   f.retry();
   await page

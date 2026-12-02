@@ -68,6 +68,7 @@ export async function receptionFixture(
     paginateDay = false,
     applicationScopes,
     appointmentRows,
+    workflowMode,
   }: {
     permissions: string[];
     lang?: string;
@@ -79,6 +80,7 @@ export async function receptionFixture(
     paginateDay?: boolean;
     applicationScopes?: Record<string, Record<string, number>>;
     appointmentRows?: any[];
+    workflowMode?: "separate" | "combined";
   },
 ) {
   await page.addInitScript(
@@ -205,6 +207,7 @@ export async function receptionFixture(
           name: "Reception colleague",
           portal,
           workspaceRole: role,
+          ...(workflowMode ? { workflowMode } : {}),
           permissions,
           mustChangePassword: false,
           ...(applicationScopes

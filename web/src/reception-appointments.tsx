@@ -37,6 +37,11 @@ import {
   Undo2,
 } from "lucide-react";
 import {
+  canRegisterIntoRoom,
+  examinationContext,
+  registerAndEnterLabel,
+} from "./register-and-enter";
+import {
   ReceptionActionMenu,
   ReceptionBadgeStrip,
   ReceptionFact,
@@ -156,7 +161,9 @@ export function AppointmentsPanel({
   presentation?: ReceptionPresentation;
   tableNavigationTarget?: HTMLElement | null;
 }) {
-  const { actor, lang, t, receptionAccessPending, notify } = useApp();
+  const { actor, lang, t, receptionAccessPending, notify, navigate } = useApp();
+  // The combined workflow can admit a booked patient straight into the room.
+  const enterRoomDirectly = canRegisterIntoRoom(actor);
   const resourceTransition = useResourceTransition();
   const sourceSettings = useRegistrationSources();
   const c = receptionCapabilities(actor);
@@ -630,6 +637,71 @@ export function AppointmentsPanel({
             >
               {null}
             </PreparationForm>
+            {enterRoomDirectly && (
+              <PreparationForm
+                draftKey={`appointment-attendance-room:${row.id}`}
+                stage="visit.arrive"
+                section="arrival"
+                version={row.version}
+                path="/staff/visits"
+                label={<DoorOpen size={18} aria-hidden="true" />}
+                submitLabel={registerAndEnterLabel(ar)}
+                submitClassName="reception-icon-action reception-attendance-action"
+                newAttemptDisabled={
+                  attendanceHolidayBlocked ||
+                  !attendanceAvailable ||
+                  !attendanceDay ||
+                  receptionAppointmentDay(row) !== attendanceDay
+                }
+                newAttemptDisabledReason={
+                  attendanceHolidayBlocked
+                    ? ar
+                      ? "تسجيل الحضور غير مسموح خلال أجازة العيادة الحالية."
+                      : "Attendance is unavailable during the current clinic holiday."
+                    : attendanceDayMessage
+                }
+                beforeSubmit={() =>
+                  requireHolidayAvailability("attendance", "", lang)
+                }
+                retryAction={{
+                  label: <RotateCcw size={18} aria-hidden="true" />,
+                  className:
+                    "reception-icon-action reception-attendance-action",
+                }}
+                confirmation={{
+                  title: ar
+                    ? "تأكيد الحضور ودخول الغرفة"
+                    : "Confirm Attendance and Room Entry",
+                  subtitle: ar
+                    ? "إدخال المريض غرفة الكشف مباشرة"
+                    : "Admit the patient straight into the exam room",
+                  message: ar
+                    ? "هل تريد تسجيل حضور المريض وإدخاله غرفة الكشف الآن؟"
+                    : "Record this patient's attendance and admit them to the exam room now?",
+                  confirmLabel: registerAndEnterLabel(ar),
+                  disabled: fetching || !!r.error || receptionAccessPending,
+                }}
+                body={(v) => ({
+                  patientId: row.patientId,
+                  appointmentId: row.id,
+                  appointmentVersion: v.__version,
+                  enterRoom: true,
+                })}
+                onSaved={(visit) => {
+                  r.reload();
+                  navigate?.(
+                    "clinical",
+                    examinationContext(
+                      { ...visit, patientId: row.patientId },
+                      row.patientName,
+                    ),
+                  );
+                }}
+                onError={handleAttendanceError}
+              >
+                {null}
+              </PreparationForm>
+            )}
           </fieldset>
         )}
       <ReceptionActionMenu label={ar ? "مزيد من الإجراءات" : "More Actions"}>

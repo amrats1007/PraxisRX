@@ -378,8 +378,13 @@ for (const lang of ["ar", "en"] as const) {
       "setup-contact",
       "setup-hours",
       "setup-services",
+      "setup-workflow",
       "setup-admin",
     ]);
+    // The workflow mode is chosen during setup, with separate workspaces first.
+    expect(html).toContain('id="setup-workflow"');
+    expect(html).toContain('value="separate"');
+    expect(html).toContain('value="combined"');
     expect(html).toContain(
       lang === "ar" ? "شعار العيادة بالعربية" : "Clinic Slogan in Arabic",
     );

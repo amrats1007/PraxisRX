@@ -124,6 +124,11 @@ export function ApplicationScope({
   return <ScopeContext.Provider value={id}>{children}</ScopeContext.Provider>;
 }
 
+// Pages that run outside any single application, such as the reception desk,
+// clear an application inherited from an enclosing page.
+export function WithoutApplicationScope({ children }: { children: ReactNode }) {
+  return <ScopeContext.Provider value={null}>{children}</ScopeContext.Provider>;
+}
 export function ApplicationBoundary({
   id,
   children,

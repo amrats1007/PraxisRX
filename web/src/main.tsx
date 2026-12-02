@@ -107,6 +107,8 @@ import {
 import {
   activeWorkspaceRole,
   administratorWorkspaces,
+  clinicianPageRole,
+  type WorkRole,
   canUseAdministration,
   hasPermission,
   readWorkspaceLocation,
@@ -181,6 +183,9 @@ const PatientMerge = lazyPage("patient-merge", "PatientMerge", () =>
 );
 const Clinical = lazyPage("clinical", "Clinical", () =>
   import("./clinical").then((m) => ({ default: m.Clinical })),
+);
+const CombinedClinical = lazyPage("clinical", "CombinedClinical", () =>
+  import("./combined-clinical").then((m) => ({ default: m.CombinedClinical })),
 );
 const Results = lazyPage("clinical", "Results", () =>
   import("./clinical").then((m) => ({ default: m.Results })),
@@ -386,12 +391,16 @@ function App() {
     path[0] === "staff" ? "staff" : path[0] === "guardian" ? "guardian" : null;
   const location = actor ? resolveWorkspaceLocation(actor, view) : view;
   const workRole = activeWorkspaceRole(actor, location);
+  // In the combined clinic workspace each page runs as the workspace it
+  // comes from, so existing doctor and reception pages keep their behaviour.
+  const clinician = workRole === "clinician";
+  const pageRole = clinician ? clinicianPageRole(location) : workRole;
   const page = location.page;
   const administrative = location.surface === "admin";
   const reception =
-    actor?.portal === "staff" && workRole === "assistant" && !administrative;
+    actor?.portal === "staff" && pageRole === "assistant" && !administrative;
   const doctor =
-    actor?.portal === "staff" && workRole === "doctor" && !administrative;
+    actor?.portal === "staff" && pageRole === "doctor" && !administrative;
   const applicationScope = workspaceApplicationScope(actor, location, workRole);
   // Render sets the transport context before children can start resource reads.
   setApplicationScope(applicationScope);
@@ -459,7 +468,7 @@ function App() {
     acceptAuth,
     () => {
       setAccessRevision((value) => value + 1);
-      if (actor?.portal === "staff" && workRole === "assistant") {
+      if (actor?.portal === "staff" && pageRole === "assistant") {
         setReceptionAccessPending(true);
         return;
       }
@@ -717,7 +726,7 @@ function App() {
       setApplicationScope(workspaceApplicationScope(actor, next));
       const selected =
         ["patient-file", "patient-merge"].includes(next.page) ||
-        (activeWorkspaceRole(actor, next) === "doctor" &&
+        (["doctor", "clinician"].includes(activeWorkspaceRole(actor, next)) &&
           next.page === "clinical")
           ? null
           : historyContexts.current.get(target.state?.praxisrxEntry) || null;
@@ -768,8 +777,10 @@ function App() {
     active !== "dashboard" &&
     !actor?.mustChangePassword &&
     !policyReviewRequired;
+  // The combined clinic workspace keeps its clinical page (both tabs) mounted
+  // the same way, whichever tab is shown.
   const retainClinicalWorkspace =
-    doctor &&
+    (doctor || (clinician && !administrative)) &&
     !actor?.mustChangePassword &&
     ["clinical", "records"].includes(active);
   const ownsPageHeading =
@@ -778,7 +789,8 @@ function App() {
     (profileOpen ||
       (actor?.portal === "guardian" && active === "profile") ||
       (actor?.portal === "staff" && active === "dashboard") ||
-      (doctor && ["clinical", "records"].includes(active)) ||
+      ((doctor || (clinician && !administrative)) &&
+        ["clinical", "records"].includes(active)) ||
       (administrative && active !== "administration"));
   const surfaceTitle = workspaceTitle(actor, location.surface, lang, workRole);
   // Touch screens: a screen opened from another one (not a tab or home) gets
@@ -869,9 +881,11 @@ function App() {
     )
       return;
     if (!(await confirmLeaveSettings(lang))) return;
+    // Switching tabs of the combined clinical page keeps the open patient.
     const resetPatientSelection =
       ["patient-file", "patient-merge"].includes(next.page) ||
-      (doctor && destination === "clinical");
+      (doctor && !clinician && destination === "clinical") ||
+      (clinician && destination === "clinical" && page !== "clinical");
     const nextContext =
       selected || (resetPatientSelection ? null : workflowContext);
     startPageTransition(() => {
@@ -920,7 +934,7 @@ function App() {
           : {
               surface: "work",
               page: "dashboard",
-              workspace: target as "doctor" | "assistant",
+              workspace: target as WorkRole,
             }
         : administrative
           ? operationalLocation.current
@@ -929,7 +943,7 @@ function App() {
     const resetPatientSelection =
       administrator ||
       ["patient-file", "patient-merge"].includes(next.page) ||
-      (activeWorkspaceRole(actor, next) === "doctor" &&
+      (["doctor", "clinician"].includes(activeWorkspaceRole(actor, next)) &&
         next.page === "clinical");
     // Workspace homes are already in the shell. Commit the role/scope change
     // immediately; defer only first application loads inside that workspace.
@@ -1004,8 +1018,12 @@ function App() {
     applyPreferences,
     t,
     actor: pageActor,
+    // The signed-in account before page projection; the combined clinical page
+    // projects it separately for each of its tabs.
+    sessionActor: actor,
     applicationScope,
-    activeWorkspaceRole: workRole,
+    activeWorkspaceRole: pageRole,
+    workspaceRole: workRole,
     // Match presentation to the committed view while a destination suspends.
     workspaceLocation: location,
     online,
@@ -1103,7 +1121,7 @@ function App() {
     ? ShieldCheck
     : actor?.portal === "guardian"
       ? HeartPulse
-      : workRole === "doctor"
+      : workRole === "doctor" || clinician
         ? Stethoscope
         : UsersRound;
   const header = (
@@ -1188,7 +1206,7 @@ function App() {
                         lang,
                         target,
                       )
-                    : `Open ${target === "admin" ? "administration" : target === "doctor" ? "doctor" : "reception"} workspace`,
+                    : `Open ${target === "admin" ? "administration" : target === "doctor" ? "doctor" : target === "clinician" ? "clinic" : "reception"} workspace`,
               }))}
           />
         ) : (
@@ -1345,7 +1363,7 @@ function App() {
             icon:
               target === "admin"
                 ? ShieldCheck
-                : target === "doctor"
+                : target === "doctor" || target === "clinician"
                   ? Stethoscope
                   : UsersRound,
             onSelect: () => void switchWorkspace(target),
@@ -1443,7 +1461,7 @@ function App() {
         }
         active={active}
         doctorBadges={
-          location.surface === "work" && workRole === "doctor"
+          location.surface === "work" && (workRole === "doctor" || clinician)
             ? { scoped: !!actor.applicationScopesConfigured }
             : undefined
         }
@@ -1770,7 +1788,17 @@ function App() {
                             >
                               {/* The account page temporarily covers this workspace.
                                 Preserve its loaded resources, selected tab and draft. */}
-                              <Clinical clinic={clinic} hidden={profileOpen} />
+                              {clinician ? (
+                                <CombinedClinical
+                                  clinic={clinic}
+                                  hidden={profileOpen}
+                                />
+                              ) : (
+                                <Clinical
+                                  clinic={clinic}
+                                  hidden={profileOpen}
+                                />
+                              )}
                             </ApplicationScope>
                           )}
                           {actor.mustChangePassword ? (

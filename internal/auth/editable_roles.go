@@ -91,7 +91,7 @@ func (s *Service) createSystemRole(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if b.BaseRole != "doctor" && b.BaseRole != "assistant" {
+	if b.BaseRole != "doctor" && b.BaseRole != "assistant" && b.BaseRole != "clinician" {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}

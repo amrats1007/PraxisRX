@@ -5,70 +5,23 @@
   min-width: 0;
   align-items: start;
 }
-.measurement-comparison-toolbar {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: flex-end;
-}
-.measurement-comparison-toolbar button {
+.measurement-comparison-trigger {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-inline-start: auto;
   border-color: var(--teal);
   color: var(--teal);
+  line-height: var(--line-control);
+}
+.measurement-comparison-trigger > svg {
+  flex-shrink: 0;
 }
 .measurement-comparison-form {
   min-width: 0;
-  grid-column: 1;
 }
-@media (min-width: 900px) {
-  .measurement-comparison-layout:has(> .measurement-comparison-toolbar) {
-    grid-template-columns: minmax(0, 1fr) max-content;
-  }
-  .measurement-comparison-toolbar {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .measurement-comparison-form {
-    grid-row: 1;
-  }
-  /* The open panel is as wide as its table, so every column shows without
-     scrolling; the form keeps the rest of the row. */
-  .measurement-comparison-layout[data-open="true"] {
-    grid-template-columns: minmax(0, 1fr) fit-content(70%);
-    grid-template-rows: max-content minmax(0, 1fr);
-  }
-  .measurement-comparison-layout[data-open="true"]
-    > .measurement-comparison-form {
-    grid-row: 1 / span 2;
-  }
-  .measurement-comparison-layout[data-open="true"]
-    > .measurement-comparison-panel {
-    grid-column: 2;
-    grid-row: 2;
-    min-width: 360px;
-  }
-  /* A table narrower than the panel's floor stretches to its edges. */
-  .measurement-comparison-layout[data-open="true"]
-    > .measurement-comparison-panel
-    .measurement-comparison-grid {
-    width: auto;
-  }
-  .measurement-comparison-layout[data-open="true"]
-    > .measurement-comparison-panel
-    .measurement-comparison-grid
-    table {
-    min-width: 100%;
-  }
-  /* Only the table sets the panel's width; notices and the chart fill it. */
-  .measurement-comparison-layout[data-open="true"]
-    .measurement-comparison-content
-    > :not(.measurement-comparison-body),
-  .measurement-comparison-layout[data-open="true"]
-    .measurement-comparison-chart-area {
-    width: 0;
-    min-width: 100%;
-  }
+.measurement-comparison-form .form-actions {
+  --touch-form-action-flex: 0 0 auto;
 }
 .measurement-comparison-panel {
   min-width: 0;
@@ -134,19 +87,6 @@
 }
 .measurement-comparison-grid thead th:first-child {
   z-index: 3;
-}
-.measurement-comparison-panel .measurement-comparison-grid {
-  width: fit-content;
-}
-.measurement-comparison-panel .measurement-comparison-grid :is(table, th, td) {
-  min-width: 0;
-}
-.measurement-comparison-panel .measurement-comparison-grid tbody th,
-.measurement-comparison-panel .measurement-comparison-grid tbody td {
-  padding-block: 4px;
-  height: 36px;
-  line-height: 1.5;
-  vertical-align: middle;
 }
 .measurement-comparison-value {
   display: inline-flex;
@@ -377,16 +317,17 @@
   padding: 16px;
 }
 @media (max-width: 600px) {
-  .measurement-comparison-toolbar button {
-    font-size: var(--font-size-small);
+  .measurement-comparison-form .form-actions {
+    align-items: stretch;
   }
-}
-/* Beside the form, the chart sits under the fields instead of under the
-   table, so a long table does not leave empty space below the form. */
-.measurement-comparison-chart-slot {
-  min-width: 0;
-  margin-block-start: 8px;
-}
-.measurement-comparison-chart-slot:empty {
-  display: none;
+  :root .measurement-comparison-form .form-actions > button {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .measurement-comparison-trigger {
+    --touch-form-action-flex: 1 1 0;
+    font-size: var(--font-size-small);
+    min-inline-size: 0;
+    max-inline-size: max-content;
+  }
 }

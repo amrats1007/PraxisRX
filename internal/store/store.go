@@ -70,6 +70,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = backupBeforeMeasurementCatalog(ctx, db, path); err != nil {
 		return fail(err)
 	}
+	if err = applyClinicianRoleConstraints(ctx, db); err != nil {
+		return fail(err)
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fail(err)

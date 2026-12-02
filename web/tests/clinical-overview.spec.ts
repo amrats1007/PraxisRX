@@ -2639,6 +2639,40 @@ for (const lang of ["ar", "en"] as const)
       expect(f.runtimeErrors).toEqual([]);
     });
 
+test("doctor measurement chart stays visible while scrolling the visits table", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page, {
+    lang: "ar",
+    fullIntake: true,
+    previousVisits: Array.from({ length: 32 }, (_, index) => ({
+      id: `comparison-visit-${index}`,
+      patientId: "p1",
+      version: 1,
+      status: "completed",
+      arrivedAt: new Date(Date.UTC(2026, 8, index + 1, 8)).toISOString(),
+      observations: { weight: { value: 12 + index / 10, unit: "kg" } },
+    })),
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .getByRole("button", { name: "مقارنة القياسات", exact: true })
+    .click();
+
+  const panel = page.locator(".measurement-comparison-panel");
+  const table = panel.locator(".measurement-comparison-grid");
+  const chart = panel.locator(".measurement-comparison-chart-area");
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(33);
+  await rows.nth(17).evaluate((row) => row.scrollIntoView({ block: "start" }));
+
+  await expect
+    .poll(async () => (await table.boundingBox())!.y)
+    .toBeLessThan(0);
+  await expect(chart).toBeInViewport({ ratio: 1 });
+});
+
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1793])
     test(
@@ -2683,12 +2717,32 @@ for (const lang of ["ar", "en"] as const)
         ).toHaveCount(0);
         await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
         const form = page.locator(".measurement-comparison-form");
-        await page
-          .getByRole("button", { name: compareName, exact: true })
-          .waitFor();
-        await form
-          .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-          .click();
+        const compare = form.getByRole("button", {
+          name: compareName,
+          exact: true,
+        });
+        const edit = form.getByRole("button", {
+          name: ar ? "تعديل" : "Edit",
+          exact: true,
+        });
+        await expect(compare).toBeVisible();
+        const compareBounds = (await compare.boundingBox())!;
+        const editBounds = (await edit.boundingBox())!;
+        expect(Math.abs(compareBounds.y - editBounds.y)).toBeLessThan(8);
+        expect(
+          ar ? compareBounds.x < editBounds.x : compareBounds.x > editBounds.x,
+        ).toBe(true);
+        await edit.click();
+        const save = form.getByRole("button", {
+          name: ar ? "حفظ" : "Save",
+          exact: true,
+        });
+        await expect(save).toBeVisible();
+        const compareWhileEditing = (await compare.boundingBox())!;
+        const saveBounds = (await save.boundingBox())!;
+        expect(
+          Math.abs(compareWhileEditing.y - saveBounds.y),
+        ).toBeLessThan(8);
         const weight = form.locator('[name="weight"]');
         await weight.fill("20");
         await page
@@ -2709,11 +2763,28 @@ for (const lang of ["ar", "en"] as const)
         await expect(
           panel.locator(".measurement-comparison-content"),
         ).toHaveAttribute("aria-busy", "false");
+        const table = (await panel
+          .locator(".measurement-comparison-grid")
+          .boundingBox())!;
+        const chart = (await panel
+          .locator(".measurement-comparison-chart-area")
+          .boundingBox())!;
+        if (width === 390) {
+          expect(chart.y).toBeGreaterThanOrEqual(table.y + table.height);
+        } else {
+          expect(Math.abs(chart.y - table.y)).toBeLessThan(4);
+          expect(
+            ar
+              ? chart.x + chart.width <= table.x
+              : table.x + table.width <= chart.x,
+          ).toBe(true);
+        }
         await expect(panel.locator("tr[data-visit-id]")).toHaveCount(3);
-        const currentRow = await panel
-          .locator('tr[data-visit-id="v1"]')
-          .boundingBox();
-        expect(currentRow!.height).toBeLessThanOrEqual(40);
+        expect(
+          await panel
+            .locator(".measurement-comparison-grid")
+            .evaluate((grid) => grid.scrollHeight - grid.clientHeight),
+        ).toBeLessThanOrEqual(1);
         const closeComparison = () =>
           width === 1793
             ? page
@@ -2732,15 +2803,15 @@ for (const lang of ["ar", "en"] as const)
         ).toHaveCount(1);
         await expect(panel.locator("thead")).toContainText("retiredHistorical");
         if (width === 390) {
-          const scale = await panel
-            .locator("svg[viewBox]")
-            .last()
-            .evaluate(
-              (element: SVGSVGElement) =>
-                element.getBoundingClientRect().width /
-                element.viewBox.baseVal.width,
-            );
-          expect(scale).toBeGreaterThanOrEqual(0.95);
+          await expect
+            .poll(() =>
+              panel.locator(".comparison-chart-plot > svg").evaluate(
+                (element: SVGSVGElement) =>
+                  element.getBoundingClientRect().width /
+                  element.viewBox.baseVal.width,
+              ),
+            )
+            .toBeGreaterThanOrEqual(0.95);
         }
         expect(f.writes).toHaveLength(0);
         for (const theme of ["light", "dark"]) {
@@ -2762,13 +2833,6 @@ for (const lang of ["ar", "en"] as const)
                 .outputPath("comparison-layout-" + lang + "-" + theme + ".png"),
               animations: "disabled",
             });
-        }
-        if (width === 1793) {
-          const formBounds = (await form.boundingBox())!,
-            panelBounds = (await panel.boundingBox())!;
-          expect(
-            ar ? panelBounds.x < formBounds.x : panelBounds.x > formBounds.x,
-          ).toBe(true);
         }
         expect(
           await panel.evaluate(
@@ -2799,9 +2863,7 @@ for (const lang of ["ar", "en"] as const)
           ).toHaveCount(0);
           await form.getByRole("button", { name: "Edit", exact: true }).click();
         }
-        await form
-          .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
-          .click();
+        await save.click();
         await expect
           .poll(
             () =>
@@ -5165,6 +5227,52 @@ for (const lang of ["ar", "en"] as const)
       page.locator('.clinical-room-list [data-visit-id="v1"]'),
     ).toBeVisible();
   });
+
+test("doctor examination tabs omit the previous visits and examination save dividers", async ({
+  page,
+}) => {
+  await fixture(page, {
+    lang: "ar",
+    examinationFields: [
+      { id: "finding", type: "text", nameAr: "نتيجة الفحص", enabled: true },
+    ],
+  });
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  const panel = page.locator("#clinical-tab-panel");
+  const navigation = page.getByRole("navigation", {
+    name: "أقسام رعاية المريض",
+  });
+  const history = panel.getByRole("region", { name: "بيانات الزيارات السابقة" });
+  const examinationTab = "الفحص الطبى";
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const name of [
+      "القياسات والعلامات الحيوية",
+      "التاريخ المرضى",
+      examinationTab,
+      "التشخيص",
+      "خطة العلاج",
+      "الروشتة",
+      "متابعة",
+      "الفحوصات",
+    ]) {
+      const tab = navigation.getByRole("button", { name, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-pressed", "true");
+      await expect(panel).toHaveAttribute("aria-busy", "false");
+      await expect(history.locator("..")).toHaveCSS("border-top-width", "0px");
+      if (name === examinationTab) {
+        const actions = panel.locator(
+          ".medical-examination-card .record-action-row",
+        );
+        await expect(
+          actions.getByRole("button", { name: "حفظ", exact: true }),
+        ).toBeVisible();
+        await expect(actions).toHaveCSS("border-top-width", "0px");
+      }
+    }
+  }
+});
 
 for (const lang of ["ar", "en"] as const)
   test(`${lang} configured examination renders typed fields and preserves typed visit answers`, async ({

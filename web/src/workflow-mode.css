@@ -1,0 +1,68 @@
+.workflow-mode-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.workflow-mode-option {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.workflow-mode-option[data-selected] {
+  border-color: var(--primary, #145b70);
+  box-shadow: 0 0 0 1px var(--primary, #145b70);
+}
+.workflow-mode-option > svg {
+  color: var(--primary, #145b70);
+  margin-block-start: 2px;
+}
+.workflow-mode-option > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.workflow-mode-option input {
+  margin-block-start: 4px;
+}
+.workflow-mode-choice:disabled .workflow-mode-option {
+  cursor: default;
+  opacity: 0.7;
+}
+.workflow-mode-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.workflow-mode-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 14px 16px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft, var(--surface));
+}
+.workflow-mode-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--warning-border, var(--border));
+  background: var(--warning-soft, var(--surface));
+}
+.workflow-mode-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -209,7 +209,9 @@ export function ClinicalTabHistory({
       )}
       <section
         className={
-          guardianTimeline ? "file-section-stack" : "clinical-previous-visits"
+          guardianTimeline
+            ? "file-section-stack guardian-timeline-panel"
+            : "clinical-previous-visits"
         }
         aria-label={title}
       >

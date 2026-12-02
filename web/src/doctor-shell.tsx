@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useApp } from "./ui";
-import { useActiveWorkspaceRole } from "./active-workspace";
+import { useWorkspaceShellRole } from "./active-workspace";
 import {
   readWorkspaceLocation,
   workspaceNavigation,
@@ -13,12 +13,18 @@ import "./clinical-overview.css";
 
 export function DoctorApplications() {
   const { actor, lang, t, navigate, workspaceLocation } = useApp();
-  const role = useActiveWorkspaceRole();
+  const role = useWorkspaceShellRole();
   const { page } = workspaceLocation || readWorkspaceLocation();
   const ar = lang === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const descriptions: Record<string, [string, string]> = {
-    clinical: ["إجراء الكشف وتسجيل الزيارة", "Examine and document the visit"],
+    clinical:
+      role === "clinician"
+        ? [
+            "الحجز وتسجيل المرضى والكشف عليهم",
+            "Book, register and examine patients",
+          ]
+        : ["إجراء الكشف وتسجيل الزيارة", "Examine and document the visit"],
     patients: [
       "بحث وتسجيل وإدارة بيانات المرضى",
       "Find, register and manage patients",
@@ -30,6 +36,19 @@ export function DoctorApplications() {
     messages: [
       "محادثات أولياء الأمور مع فريق العيادة",
       "Conversations between guardians and the clinic team",
+    ],
+    // Reception applications that join the combined clinic workspace.
+    "booking-requests": [
+      "طلبات حجز متابعة الطبيب",
+      "Doctor follow-up booking requests",
+    ],
+    "guardian-portal": [
+      "حسابات أولياء الأمور وروابط الأطفال وطلبات الحجز",
+      "Guardian accounts, child links and booking requests",
+    ],
+    "patient-merge": [
+      "مراجعة السجلات المكررة ودمجها",
+      "Review and merge duplicate records",
     ],
   };
   return (

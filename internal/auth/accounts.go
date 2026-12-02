@@ -337,7 +337,7 @@ func dominates(a core.Actor, target core.Actor) bool {
 // Empty membership remains accepted only for legacy compatibility; effective
 // membership is inferred before a system role's shared authority is applied.
 func validWorkspaceRole(role string) bool {
-	return role == "" || role == "doctor" || role == "assistant" || role == "admin"
+	return role == "" || role == "doctor" || role == "assistant" || role == "clinician" || role == "admin"
 }
 func saveWorkspaceRole(tx *sql.Tx, id, role string) error {
 	if role == "" {

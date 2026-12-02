@@ -42,6 +42,16 @@ type visitInput struct {
 	// Kept for older clients and exact replays of their saved command payloads.
 	LateArrivalReason string `json:"lateArrivalReason"`
 	CapacityOverride  bool   `json:"capacityOverride,omitempty"`
+	// EnterRoom registers the patient straight into the exam room. It is
+	// accepted only in the combined workflow.
+	EnterRoom bool `json:"enterRoom,omitempty"`
+}
+
+// roomEntryInput keeps the stored payload of a regular entry identical to the
+// older versionInput; Direct is only present for a combined-workflow entry.
+type roomEntryInput struct {
+	Version int64 `json:"version"`
+	Direct  bool  `json:"direct,omitempty"`
 }
 
 func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
@@ -57,12 +67,12 @@ func (s *Service) visits(m *http.ServeMux, mw core.Middleware) {
 	s.route(m, mw, "POST", "staff/visits", "queue.manage|visits.manage", s.arrive)
 	s.route(m, mw, "POST", "staff/visits/{id}/observations", "visits.intake|clinical.write", s.observations)
 	s.route(m, mw, "POST", "staff/visits/{id}/room-entry", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
-		var in versionInput
+		var in roomEntryInput
 		if err := core.Decode(r, &in); err != nil {
 			core.Fail(w, r, err)
 			return
 		}
-		v, err := s.RoomEntry(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version)
+		v, err := s.roomEntry(r.Context(), core.ActorFrom(r.Context()), core.Key(r), r.PathValue("id"), in.Version, in.Direct)
 		handleOperationCommandResult(w, r, "visit.room_entry", v, err)
 	})
 	s.route(m, mw, "POST", "staff/visits/{id}/room-exit", "queue.manage|visits.manage", func(w http.ResponseWriter, r *http.Request) {
@@ -311,6 +321,13 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, "visit.arrive", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		a := core.ActorFrom(ctx)
+		skipIntake, err := directEntryAllowed(ctx, tx, in.EnterRoom)
+		if err != nil {
+			return nil, err
+		}
+		if in.EnterRoom && !receptionQueueManage(a) {
+			return nil, core.E("forbidden", 403)
+		}
 		if len(in.ChiefComplaint) > 0 || len(in.Observations) > 0 {
 			// These are new intake writes, not replay authorization. A confirmed
 			// retry can still receive its projected receipt after losing intake rights.
@@ -602,6 +619,13 @@ func (s *Service) arrive(w http.ResponseWriter, r *http.Request) {
 		if err = s.deactivateBookingPosition(ctx, tx, appointment); err != nil {
 			return nil, err
 		}
+		if in.EnterRoom {
+			// Registration and room entry commit together, so a failed entry
+			// never leaves a half-registered visit behind.
+			if _, err = s.enterRoomTx(ctx, tx, a, id, skipIntake); err != nil {
+				return nil, err
+			}
+		}
 		return registeredVisitRow(ctx, tx, id)
 	})
 }
@@ -698,6 +722,12 @@ func (s *Service) observations(w http.ResponseWriter, r *http.Request) {
 	})
 }
 func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, version int64) (any, error) {
+	return s.roomEntry(ctx, a, key, id, version, false)
+}
+
+// roomEntry with direct set is the combined workflow's entry that skips the
+// pre-examination intake requirements.
+func (s *Service) roomEntry(ctx context.Context, a core.Actor, key, id string, version int64, direct bool) (any, error) {
 	if a.Portal != "staff" {
 		return nil, core.E("forbidden", 403)
 	}
@@ -705,75 +735,101 @@ func (s *Service) RoomEntry(ctx context.Context, a core.Actor, key, id string, v
 		return nil, core.E("forbidden", 403)
 	}
 	ctx = receptionCommandAuthority(ctx, a, "queue.manage|visits.manage")
-	return s.e.Command(ctx, a, key, "visit.room_entry", id, versionInput{version}, func(tx *sql.Tx) (any, error) {
+	return s.e.Command(ctx, a, key, "visit.room_entry", id, roomEntryInput{version, direct}, func(tx *sql.Tx) (any, error) {
 		if err := core.Version(tx, ctx, "visits", id, version); err != nil {
 			return nil, err
 		}
-		var patient, status, required, body, complaint string
-		if err := tx.QueryRowContext(ctx, "SELECT patient_id,status,requirements,observations,chief_complaint FROM visits WHERE id=?", id).Scan(&patient, &status, &required, &body, &complaint); err != nil {
-			return nil, err
-		}
-		if status != "waiting" && status != "post_consultation" {
-			return nil, core.E("visit_not_waiting", 409)
-		}
-		if status == "post_consultation" {
-			root, err := canonicalPatient(ctx, tx, patient)
-			if err != nil {
-				return nil, err
-			}
-			var active int
-			if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE id<>? AND patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL(""), id, root).Scan(&active); err != nil {
-				return nil, err
-			}
-			if active > 0 {
-				return nil, core.E("patient_already_arrived", 409)
-			}
-		}
-		day, err := s.queueDay(ctx, tx)
+		skipIntake, err := directEntryAllowed(ctx, tx, direct)
 		if err != nil {
 			return nil, err
 		}
-		operatingDay, err := visitOperatingDay(ctx, tx, id)
-		if err != nil {
-			return nil, err
-		}
-		if operatingDay > day {
-			return nil, core.E("visit_operating_day_mismatch", 409)
-		}
-		warnings, err := s.roomEntryWarnings(ctx, tx, id, status)
-		if err != nil {
-			return nil, err
-		}
-		var keys []string
-		var values map[string]Measurement
-		if json.Unmarshal([]byte(required), &keys) != nil || json.Unmarshal([]byte(body), &values) != nil {
-			return nil, core.E("invalid_intake", 409)
-		}
-		if err := s.validateMeasurements(values); err != nil {
-			return nil, err
-		}
-		policy, err := loadRoomEntryIntakePolicy(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
-		if !intakeRequirementsMet(keys, values, complaint, policy) {
-			return nil, core.E("intake_incomplete", 409)
-		}
-		if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, core.Time(s.e.CommandTime(tx)), a.ID); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='in_room',version=version+1 WHERE id=?", id); err != nil {
-			return nil, err
-		}
-		result, err := visitRow(ctx, tx, id)
-		if err == nil && len(warnings) > 0 {
-			result["entryWarnings"] = warnings
-		}
-		return result, err
+		return s.enterRoomTx(ctx, tx, a, id, skipIntake)
 	})
+}
+
+// directEntryAllowed accepts a direct entry only in the combined workflow,
+// where measurements are recorded during the examination instead of before it.
+func directEntryAllowed(ctx context.Context, tx *sql.Tx, direct bool) (bool, error) {
+	if !direct {
+		return false, nil
+	}
+	mode, err := core.ReadWorkflowMode(ctx, tx)
+	if err != nil {
+		return false, err
+	}
+	if mode != core.WorkflowCombined {
+		return false, core.E("invalid_input", 400)
+	}
+	return true, nil
+}
+
+// enterRoomTx moves a waiting visit into the exam room inside the caller's
+// transaction. skipIntake bypasses the pre-examination intake requirements.
+func (s *Service) enterRoomTx(ctx context.Context, tx *sql.Tx, a core.Actor, id string, skipIntake bool) (map[string]any, error) {
+	var patient, status, required, body, complaint string
+	if err := tx.QueryRowContext(ctx, "SELECT patient_id,status,requirements,observations,chief_complaint FROM visits WHERE id=?", id).Scan(&patient, &status, &required, &body, &complaint); err != nil {
+		return nil, err
+	}
+	if status != "waiting" && status != "post_consultation" {
+		return nil, core.E("visit_not_waiting", 409)
+	}
+	if status == "post_consultation" {
+		root, err := canonicalPatient(ctx, tx, patient)
+		if err != nil {
+			return nil, err
+		}
+		var active int
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM visits WHERE id<>? AND patient_id IN "+staffPatientFamily+" AND status IN ('waiting','in_room') AND "+core.OpenVisitSQL(""), id, root).Scan(&active); err != nil {
+			return nil, err
+		}
+		if active > 0 {
+			return nil, core.E("patient_already_arrived", 409)
+		}
+	}
+	day, err := s.queueDay(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	operatingDay, err := visitOperatingDay(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if operatingDay > day {
+		return nil, core.E("visit_operating_day_mismatch", 409)
+	}
+	warnings, err := s.roomEntryWarnings(ctx, tx, id, status)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	var values map[string]Measurement
+	if json.Unmarshal([]byte(required), &keys) != nil || json.Unmarshal([]byte(body), &values) != nil {
+		return nil, core.E("invalid_intake", 409)
+	}
+	if err := s.validateMeasurements(values); err != nil {
+		return nil, err
+	}
+	policy, err := loadRoomEntryIntakePolicy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if !skipIntake && !intakeRequirementsMet(keys, values, complaint, policy) {
+		return nil, core.E("intake_incomplete", 409)
+	}
+	if err := s.removeWaitingQueuePosition(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO room_sessions(id,visit_id,entered_at,entered_by) VALUES(?,?,?,?)", core.ID(), id, core.Time(s.e.CommandTime(tx)), a.ID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE visits SET status='in_room',version=version+1 WHERE id=?", id); err != nil {
+		return nil, err
+	}
+	result, err := visitRow(ctx, tx, id)
+	if err == nil && len(warnings) > 0 {
+		result["entryWarnings"] = warnings
+	}
+	return result, err
 }
 
 func (s *Service) roomEntryWarnings(ctx context.Context, q queryer, id, status string) ([]string, error) {

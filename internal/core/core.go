@@ -33,6 +33,7 @@ type Actor struct {
 	Restricted                  bool                      `json:"mustChangePassword"`
 	Language                    string                    `json:"language,omitempty"`
 	Theme                       string                    `json:"theme,omitempty"`
+	WorkflowMode                string                    `json:"workflowMode,omitempty"`
 }
 
 func (a Actor) Can(p string) bool {

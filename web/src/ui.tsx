@@ -72,7 +72,11 @@ type Context = {
   theme?: "light" | "dark";
   t: T;
   actor: Actor | null;
+  sessionActor?: Actor | null;
   activeWorkspaceRole?: "doctor" | "assistant" | "admin";
+  // The displayed workspace; "clinician" for the combined clinic workspace,
+  // whose pages still run as doctor or reception via activeWorkspaceRole.
+  workspaceRole?: "doctor" | "assistant" | "clinician" | "admin";
   workspaceLocation?: WorkspaceLocation;
   applicationScope?: string | null;
   online: boolean;

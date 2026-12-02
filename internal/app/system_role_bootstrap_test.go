@@ -46,7 +46,7 @@ func TestAutomaticSystemRolesWaitForMaintenanceRelease(t *testing.T) {
 	if result := defaultPolicyGet(a, "/api/v1/health"); result.Code != http.StatusOK {
 		t.Fatalf("released startup failed: %d %s", result.Code, result.Body.String())
 	}
-	if n := defaultPolicyCount(t, a.Engine.DB, "SELECT COUNT(*) FROM system_roles"); n != 4 {
+	if n := defaultPolicyCount(t, a.Engine.DB, "SELECT COUNT(*) FROM system_roles"); n != len(core.SystemRoleCatalog()) {
 		t.Fatalf("first normal request did not automatically initialize all roles: %d", n)
 	}
 }

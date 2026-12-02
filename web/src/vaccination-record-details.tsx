@@ -24,7 +24,7 @@ export function VaccinationRecordDetails({
   record: Row;
   scheduleDose?: Row;
   birthDate?: string;
-  /** Shows the product and lot fields used in the guardian portal. */
+  /** Guardian portal view: a trimmed dose section (vaccine, dose, target age) and administration section (type, lot). */
   guardian?: boolean;
 }) {
   const { lang } = useApp(),
@@ -55,17 +55,45 @@ export function VaccinationRecordDetails({
       )}
     </section>
   );
-  if (guardian)
+  const dose =
+    snapshot[ar ? "doseAr" : "doseEn"] ||
+    value("doseLabel") ||
+    doseDetails[ar ? "doseAr" : "doseEn"];
+  if (guardian) {
+    const hasTargetAge =
+      !!doseDetails.targetAge ||
+      (doseDetails.age != null && !!vaccinationAgeUnits[doseDetails.ageUnit]);
     return (
       <div className="vaccination-record-details clinical-details-content">
         {summary}
-        <ClinicalVaccinationDetails
+        <VaccinationRecordSection
+          title={ar ? "بيانات الجرعة" : "Dose Details"}
+          fields={[
+            {
+              id: "dose.vaccineName",
+              label: ar ? "التطعيم" : "Vaccine",
+              value: String(name),
+            },
+            {
+              id: "dose.doseLabel",
+              label: ar ? "الجرعة" : "Dose",
+              value: String(dose || "—"),
+            },
+            {
+              id: "dose.targetAge",
+              label: ar ? "العمر المستهدف" : "Target Age",
+              value: hasTargetAge
+                ? vaccinationAgeLabel(doseDetails, ar, true)
+                : "—",
+            },
+          ]}
+        />
+        <VaccinationRecordSection
+          title={ar ? "بيانات الإعطاء" : "Administration Details"}
           fields={[
             {
               id: "vaccineType",
-              label: ar
-                ? "نوع التطعيم / الاسم التجاري"
-                : "Vaccine Type / Trade Name",
+              label: ar ? "نوع التطعيم" : "Vaccine Type",
               value: String(value("vaccineType") || "—"),
             },
             {
@@ -77,11 +105,8 @@ export function VaccinationRecordDetails({
         />
       </div>
     );
+  }
 
-  const dose =
-    snapshot[ar ? "doseAr" : "doseEn"] ||
-    value("doseLabel") ||
-    doseDetails[ar ? "doseAr" : "doseEn"];
   const amount = value("doseAmount") ?? doseDetails.doseAmount;
   const unit = vaccinationDoseUnitLabel(
     value("doseUnit") ?? doseDetails.doseUnit,
@@ -281,6 +306,24 @@ function VaccinationDoseDetails({
       <ClinicalVaccinationDetails
         fields={fields.map((field) => ({ ...field, id: "dose." + field.id }))}
       />
+    </section>
+  );
+}
+
+function VaccinationRecordSection({
+  title,
+  fields,
+}: {
+  title: string;
+  fields: { id: string; label: string; value: string }[];
+}) {
+  return (
+    <section className="vaccination-record-section" aria-label={title}>
+      <h3 className="vaccination-record-section-title">
+        <ClipboardList size={18} aria-hidden="true" />
+        {title}
+      </h3>
+      <ClinicalVaccinationDetails fields={fields} />
     </section>
   );
 }

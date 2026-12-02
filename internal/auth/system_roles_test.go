@@ -37,7 +37,7 @@ func TestSystemRoleCatalogAndSharedAuthority(t *testing.T) {
 	if err := json.Unmarshal(out.Body.Bytes(), &catalog); err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog.Data) != 4 || catalog.Data[0].ID != "doctor" || catalog.Data[3].ID != "guardian" || catalog.Data[1].Configured {
+	if len(catalog.Data) != len(core.SystemRoleCatalog()) || catalog.Data[0].ID != "doctor" || catalog.Data[len(catalog.Data)-1].ID != "guardian" || catalog.Data[1].Configured {
 		t.Fatalf("catalog %s", out.Body.String())
 	}
 	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/assistant", "save-assistant", `{"version":0,"levels":{"patients":1}}`), 200)

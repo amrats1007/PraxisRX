@@ -15,7 +15,8 @@ export type Actor = {
   applicationScopes?: Record<string, Record<string, number>>;
   applicationScopesConfigured?: boolean;
   applicationBaseLevels?: Record<string, number>;
-  workspaceRole?: "doctor" | "assistant" | "admin";
+  workspaceRole?: "doctor" | "assistant" | "clinician" | "admin";
+  workflowMode?: "separate" | "combined";
   roleNameAr?: string;
   roleNameEn?: string;
   language?: "ar" | "en";
@@ -209,7 +210,12 @@ export async function api<T = any>(
         );
       if (result.error?.code === "policy_acknowledgement_required")
         window.dispatchEvent(new CustomEvent("praxisrx-policies-required"));
-      if (result.error?.code === "unauthorized")
+      // An account outside the clinic's workflow mode is signed out the same way.
+      if (
+        result.error?.code === "unauthorized" ||
+        (result.error?.code === "workflow_role_disabled" &&
+          response.status === 401)
+      )
         window.dispatchEvent(
           new CustomEvent("praxisrx-unauthorized", {
             detail: { portal: path.split("/")[1] },

@@ -295,9 +295,9 @@ func assertPropagationCatalog(t *testing.T, f *authFixture, owner authClient) {
 	if err := json.Unmarshal(out.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	want := []struct{ id, name string }{{"doctor", "Doctor"}, {"assistant", "Reception"}, {"admin", "System Administrator"}, {"guardian", "Guardian"}}
+	want := []struct{ id, name string }{{"doctor", "Doctor"}, {"assistant", "Reception"}, {"clinician", "Doctor & Reception"}, {"admin", "System Administrator"}, {"guardian", "Guardian"}}
 	if len(response.Data) != len(want) {
-		t.Fatalf("catalog has %d roles, want exactly four", len(response.Data))
+		t.Fatalf("catalog has %d roles, want exactly %d", len(response.Data), len(want))
 	}
 	for index, role := range response.Data {
 		if role.ID != want[index].id || role.NameEn != want[index].name || !role.Configured || role.Version != 1 {

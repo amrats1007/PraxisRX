@@ -50,6 +50,7 @@ func SystemRoleCatalog() []SystemRole {
 	return []SystemRole{
 		{ID: "doctor", NameAr: "طبيب", NameEn: "Doctor", Description: "Shared clinical staff permissions", Applications: ApplicationCatalog()},
 		{ID: "assistant", NameAr: "استقبال", NameEn: "Reception", Description: "Shared reception staff permissions", Applications: ApplicationCatalog()},
+		{ID: "clinician", NameAr: "طبيب واستقبال", NameEn: "Doctor & Reception", Description: "Shared combined workflow permissions", Applications: ApplicationCatalog()},
 		{ID: "admin", NameAr: "مدير النظام", NameEn: "System Administrator", Description: "Shared system administration permissions", Applications: ApplicationCatalog()},
 		{ID: "guardian", NameAr: "ولي الأمر", NameEn: "Guardian", Description: "Shared guardian portal features; patient bindings remain required", Applications: GuardianApplicationCatalog()},
 	}
@@ -99,6 +100,15 @@ func DefaultSystemRoleLevels(id string) map[string]int {
 		levels["report-visits"] = 1
 		levels["report-queue"] = 1
 		levels["messages"] = 3
+	}
+	if id == "clinician" {
+		for _, base := range []string{"doctor", "assistant"} {
+			for app, level := range DefaultSystemRoleLevels(base) {
+				if level > levels[app] {
+					levels[app] = level
+				}
+			}
+		}
 	}
 	return levels
 }

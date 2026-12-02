@@ -231,8 +231,34 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	if err = core.ApplyApplicationAccess(r.Context(), s.e.DB, &a); err != nil {
 		return a, "", err
 	}
+	if err = s.workflowGate(r.Context(), a); err != nil {
+		if e, ok := err.(*core.Error); ok && e.Code == "workflow_role_disabled" {
+			return a, "", core.E("workflow_role_disabled", 401)
+		}
+		return a, "", err
+	}
 	a.Restricted = restricted == 1
 	return a, csrf, nil
+}
+
+// workflowGate rejects staff accounts whose role is outside the clinic's
+// active workflow mode. Guardians are never affected.
+func (s *Service) workflowGate(ctx context.Context, a core.Actor) error {
+	if a.Portal != "staff" {
+		return nil
+	}
+	mode, err := core.ReadWorkflowMode(ctx, s.e.DB)
+	if err != nil {
+		return err
+	}
+	role, err := core.EffectiveWorkspaceRole(ctx, s.e.DB, a.ID)
+	if err != nil {
+		return err
+	}
+	if !core.WorkflowAllowsRole(mode, role) {
+		return core.E("workflow_role_disabled", 403)
+	}
+	return nil
 }
 func (s *Service) csrf(r *http.Request, want string) bool {
 	if r.Method == "GET" || r.Method == "HEAD" {
@@ -381,6 +407,8 @@ func (s *Service) Register(m *http.ServeMux) {
 	m.Handle("POST /api/v1/staff/users/{id}/access", s.Middleware("users.manage", s.access))
 	m.Handle("GET /api/v1/staff/permissions", s.Middleware("users.manage", func(w http.ResponseWriter, r *http.Request) { core.Reply(w, 200, activePermissions()) }))
 	m.Handle("GET /api/v1/staff/settings", s.Middleware("settings.manage", s.settings))
+	m.Handle("GET /api/v1/staff/workflow-mode", s.Middleware("settings.manage", s.workflowMode))
+	m.Handle("PUT /api/v1/staff/workflow-mode", s.Middleware("settings.manage", s.saveWorkflowMode))
 	m.Handle("GET /api/v1/staff/growth-standards", s.Middleware("clinical.read|clinical.write|clinical.create|settings.manage", s.growthStandards))
 	m.Handle("GET /api/v1/staff/registration-sources", s.Middleware("patients.read|appointments.manage|visits.manage|queue.read|queue.manage|visits.intake|clinical.read|reports.read|settings.manage", s.registrationSources))
 	m.Handle("GET /api/v1/staff/payment-methods", s.Middleware("patients.read|appointments.read|appointments.create|appointments.manage|visits.read|visits.create|visits.manage|queue.read|queue.manage|visits.intake.read|visits.intake|refunds.read|reports.read|settings.read|settings.manage", s.paymentMethods))
@@ -413,6 +441,8 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		Clinic     config.Clinic   `json:"clinic"`
 		Schedule   config.Schedule `json:"schedule"`
 		Vitals     json.RawMessage `json:"vitals,omitempty"`
+		// The clinic's workflow; an omitted mode keeps separate workspaces.
+		WorkflowMode string `json:"workflowMode,omitempty"`
 	}
 	if err := core.Decode(r, &b); err != nil {
 		core.Fail(w, r, err)
@@ -433,6 +463,13 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		b.Schedule.Workday = &workday.Definition{ClosesAt: "06:00", ClosesNextDay: true}
 	}
 	if b.Clinic.Validate() != nil || strings.TrimSpace(b.Clinic.AddressEn) == "" || b.Schedule.Validate() != nil || strings.TrimSpace(b.DoctorName) == "" || !validUsername(b.Username) || (len(b.Vitals) > 0 && !validateSetting("vitals", b.Vitals)) {
+		core.Fail(w, r, core.E("configuration_required", 400))
+		return
+	}
+	if b.WorkflowMode == "" {
+		b.WorkflowMode = core.WorkflowSeparate
+	}
+	if !core.ValidWorkflowMode(b.WorkflowMode) {
 		core.Fail(w, r, core.E("configuration_required", 400))
 		return
 	}
@@ -483,6 +520,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) {
 		defaults["vitals"] = systemVitals
 		defaults["security"] = map[string]any{"sessionMinutes": 480, "guardianSessionMinutes": 480, "guardianPortalEnabled": false}
 		defaults["backup"] = map[string]any{"intervalMinutes": 15, "directory": s.opt.BackupDirectory, "r2Enabled": false}
+		defaults["workflow"] = core.WorkflowSetting{Mode: b.WorkflowMode}
 		for key, value := range defaults {
 			if _, err := tx.Exec("INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)", key, core.JSON(value), core.Time(s.e.Now())); err != nil {
 				return nil, err
@@ -531,6 +569,10 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 	}
 	json.Unmarshal([]byte(perms), &a.Permissions)
 	if err := core.ApplyApplicationAccess(r.Context(), s.e.DB, &a); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if err := s.workflowGate(r.Context(), a); err != nil {
 		core.Fail(w, r, err)
 		return
 	}

@@ -7,6 +7,7 @@ import {
   Settings,
   Stethoscope,
   ShieldCheck,
+  Workflow,
 } from "lucide-react";
 import { api } from "./api";
 import { LogoPicker, uploadClinicLogo } from "./branding";
@@ -29,6 +30,10 @@ import "./clinic-setup.css";
 import { ClinicEmailFields } from "./clinic-email-fields";
 import { clinicEmailValue } from "./clinic-email";
 import { PageHeading } from "./page-heading";
+import {
+  WorkflowModeChoice,
+  type WorkflowModeValue,
+} from "./workflow-mode-choice";
 
 function SetupSection({
   id,
@@ -74,6 +79,8 @@ export function Setup({
   const [phones, setPhones] = useState(() => clinicPhones());
   const [emails, setEmails] = useState([""]);
   const [services, setServices] = useState<ClinicServiceDraft[]>([]);
+  const [workflowMode, setWorkflowMode] =
+    useState<WorkflowModeValue>("separate");
   const [file, setFile] = useState<File | null>(null);
   const [activeSection, setActiveSection] = useState("setup-identity");
   const page = useRef<HTMLDivElement>(null);
@@ -122,6 +129,7 @@ export function Setup({
     ["setup-contact", ar ? "العنوان والتواصل" : "Address & Contacts"],
     ["setup-hours", ar ? "مواعيد العمل" : "Working Hours"],
     ["setup-services", ar ? "خدمات العيادة" : "Clinic Services"],
+    ["setup-workflow", ar ? "طريقة العمل" : "Workflow Mode"],
     ["setup-admin", ar ? "حساب المدير" : "Administrator Account"],
   ];
   return (
@@ -222,6 +230,7 @@ export function Setup({
                   services: clinicServices.length ? clinicServices : undefined,
                 },
                 schedule,
+                workflowMode,
               }),
             );
           }}
@@ -306,8 +315,24 @@ export function Setup({
             <ClinicServiceFields services={services} onChange={setServices} />
           </SetupSection>
           <SetupSection
-            id="setup-admin"
+            id="setup-workflow"
             title={sections[5][1]}
+            help={
+              ar
+                ? "اختر طريقة عمل فريق العيادة. يمكنك تغييرها لاحقًا من «سير العمل والسياسات» في مساحة الإدارة."
+                : "Choose how the clinic team works. You can change it later from Workflow & Policies in Administration."
+            }
+            icon={<Workflow size={22} />}
+          >
+            <WorkflowModeChoice
+              value={workflowMode}
+              onChange={setWorkflowMode}
+              ar={ar}
+            />
+          </SetupSection>
+          <SetupSection
+            id="setup-admin"
+            title={sections[6][1]}
             help={
               ar
                 ? "بيانات المدير وحساب الدخول الرئيسي بصلاحيات كاملة لجميع مساحات العمل."

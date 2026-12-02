@@ -1,0 +1,29 @@
+.combined-clinical {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.combined-clinical[hidden],
+.combined-clinical > [role="tabpanel"][hidden] {
+  display: none;
+}
+.combined-clinical-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.combined-clinical-tabs button {
+  flex: 1 1 160px;
+  min-width: 0;
+  justify-content: center;
+  gap: 8px;
+}
+.combined-clinical-tabs button[aria-selected="true"] {
+  color: var(--on-primary, #fff);
+  background: var(--primary, #145b70);
+  border-color: var(--primary, #145b70);
+}

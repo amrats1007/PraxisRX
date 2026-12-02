@@ -7,8 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
+import { Table2 } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
 import { State, useApp, useResource } from "./ui";
@@ -40,11 +39,10 @@ export function MeasurementComparison({
   children,
 }: {
   patientId: string;
-  patientName?: string;
   visit?: Row;
   draftKey: string;
   revision?: number;
-  children: ReactNode;
+  children: (comparisonAction: ReactNode) => ReactNode;
 }) {
   const { actor, lang, receptionDrafts, accessRevision } = useApp();
   const ar = lang === "ar";
@@ -64,9 +62,6 @@ export function MeasurementComparison({
     () => window.matchMedia("(min-width: 1200px)").matches,
   );
   const [, renderDraft] = useState(0);
-  // Beside the form, the chart sits under the fields so the panel holds only
-  // the table and the two columns stay close in height.
-  const [chartSlot, setChartSlot] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const open = permitted && openScope === scope;
@@ -99,41 +94,32 @@ export function MeasurementComparison({
       visit={visit}
       revision={revision}
       dirty={dirty}
-      chartTarget={wide ? chartSlot : null}
+      layout="split"
     />
   ) : null;
+  const comparisonAction = permitted && (
+    <button
+      ref={trigger}
+      className="measurement-comparison-trigger"
+      type="button"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(open ? null : scope);
+      }}
+    >
+      <Table2 size={18} aria-hidden="true" />
+      {ar ? "مقارنة القياسات" : "Compare Measurements"}
+    </button>
+  );
   return (
     <div
       className="measurement-comparison-layout"
-      data-open={open && wide}
       onChangeCapture={() => renderDraft((value) => value + 1)}
     >
-      {permitted && (
-        <div className="measurement-comparison-toolbar">
-          <button
-            ref={trigger}
-            type="button"
-            aria-expanded={open}
-            aria-controls={id}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              setOpen(open ? null : scope);
-            }}
-          >
-            <Table2 size={18} aria-hidden="true" />
-            {ar ? "مقارنة القياسات" : "Compare Measurements"}
-            {ar ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-          </button>
-        </div>
-      )}
       <div className="measurement-comparison-form">
-        {children}
-        {open && wide && (
-          <div
-            ref={setChartSlot}
-            className="measurement-comparison-chart-slot"
-          />
-        )}
+        {children(comparisonAction)}
       </div>
       {open &&
         (wide ? (
@@ -170,14 +156,11 @@ export function MeasurementComparisonContent({
   revision,
   dirty,
   layout = "stacked",
-  chartTarget,
 }: {
   patientId: string;
   visit?: Row;
   revision: number;
   dirty: boolean;
-  /** Renders the chart here instead of under the table. */
-  chartTarget?: HTMLElement | null;
   /** "split" lists every visit in one table with the chart beside it. */
   layout?: "stacked" | "split";
 }) {
@@ -405,7 +388,7 @@ export function MeasurementComparisonContent({
                 </table>
               </div>
             </div>
-            {chartTarget ? createPortal(chartArea, chartTarget) : chartArea}
+            {chartArea}
           </div>
         )
       )}

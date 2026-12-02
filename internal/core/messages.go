@@ -140,6 +140,8 @@ func init() {
 		{[]string{"attendance_exists", "attendance_cancel_required", "appointment_mismatch"}, "راجع الحضور المسجّل والزيارة المرتبطة قبل تعديل الموعد", "Review the recorded attendance and linked visit before changing this appointment"},
 		// Raised by direct registration, cancelled-visit restore and room entry,
 		// none of which edits an appointment.
+		{[]string{"workflow_role_disabled"}, "هذا الحساب غير متاح في طريقة العمل الحالية للعيادة. تواصل مع مدير النظام.", "This account is not available in the clinic's current workflow mode. Contact the system administrator."},
+		{[]string{"workflow_mode_self_lockout"}, "لا يمكن تغيير طريقة العمل لأن حسابك لن يتمكن من الدخول بعدها.", "The workflow mode cannot be changed because your own account would no longer be able to sign in."},
 		{[]string{"patient_already_arrived"}, "للمريض زيارة أخرى مفتوحة في الانتظار أو داخل غرفة الفحص؛ راجعها في قائمة الانتظار أولاً", "This patient already has another open visit waiting or in the exam room; review it in the waiting list first"},
 		{[]string{"record_not_current", "clinical_correction_required"}, "توجد نسخة أحدث من السجل؛ حدّث البيانات وحاول مجددًا", "A newer saved record exists. Refresh and try again"},
 		{[]string{"product_mismatch", "lot_expiry_conflict"}, "راجع المنتج ورقم التشغيلة وتاريخ الصلاحية", "Check the product, lot and expiry information"},

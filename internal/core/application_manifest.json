@@ -120,6 +120,14 @@
     "administrationId": "notifications"
   },
   {
+    "id": "workflow-mode",
+    "nameAr": "طريقة العمل",
+    "nameEn": "Workflow Mode",
+    "edit": "settings.manage",
+    "delete": "",
+    "administrationId": "workflow-mode"
+  },
+  {
     "id": "clinical-tabs",
     "nameAr": "عناصر الكشف على المرضى",
     "nameEn": "Patient Examination Items",

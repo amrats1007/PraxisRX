@@ -3,6 +3,16 @@ import { stageResultFiles, resultContentMessage } from "./result-content";
 import type { StagedResultFile } from "./result-content";
 import { useOperationFeedback } from "./operation-feedback";
 import { ActionButton } from "./action-button";
+import {
+  notifyOperationError,
+  operationErrorMessage,
+} from "./operation-errors";
+import {
+  canRegisterIntoRoom,
+  enterRoomDirectly,
+  examinationContext,
+  registerAndEnterLabel,
+} from "./register-and-enter";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +23,7 @@ import {
   CalendarDays,
   CalendarClock,
   CheckCircle2,
+  DoorOpen,
   Eraser,
   Search,
   UserRound,
@@ -161,6 +172,7 @@ function RegularRegistrationDialog({
       online,
       accessRevision,
       notify,
+      navigate,
     } = useApp(),
     ar = lang === "ar",
     c = receptionCapabilities(actor);
@@ -1439,7 +1451,30 @@ function RegularRegistrationDialog({
     revealInvalidField(input);
     input.reportValidity();
   };
-  const save = async () => {
+  // "Register and enter room" (combined workflow) finishes the registration,
+  // then admits the visit; a failed entry leaves it registered and waiting.
+  const enterRoomAfterSave = useRef(false);
+  const arrivedVisit = useRef<Row | null>(null);
+  const enterExaminationRoom = async (visit: Row) => {
+    try {
+      const entered = await enterRoomDirectly(visit);
+      navigate?.(
+        "clinical",
+        examinationContext(entered, draft.context.patientName),
+      );
+    } catch (e) {
+      notifyOperationError(
+        notify,
+        new Error(
+          (ar
+            ? "تم تسجيل المريض في قائمة الانتظار، وتعذر إدخاله الغرفة: "
+            : "The patient is registered in the waiting list but could not enter the room: ") +
+            operationErrorMessage(e),
+        ),
+      );
+    }
+  };
+  const save = async (enterRoom = false) => {
     if (
       flow.current ||
       busy ||
@@ -1452,6 +1487,8 @@ function RegularRegistrationDialog({
     )
       return;
     flow.current = true;
+    enterRoomAfterSave.current = enterRoom;
+    arrivedVisit.current = null;
     invalidField.current = null;
     setError("");
     try {
@@ -1644,6 +1681,7 @@ function RegularRegistrationDialog({
             );
       if (!saved || !ownsStage(stage)) return;
       if (mode === "arrival") {
+        arrivedVisit.current = saved;
         if (registrationMetadataNeedsSave(saved)) {
           const updated = await execute(
             "visit.registration",
@@ -1663,6 +1701,7 @@ function RegularRegistrationDialog({
             },
           );
           if (!updated || !ownsStage(stage)) return;
+          arrivedVisit.current = updated;
         }
       }
       if (
@@ -1842,6 +1881,12 @@ function RegularRegistrationDialog({
       }
       bookingEdit.end();
       complete();
+      if (
+        enterRoomAfterSave.current &&
+        mode === "arrival" &&
+        arrivedVisit.current
+      )
+        await enterExaminationRoom(arrivedVisit.current);
     } catch (e) {
       if (mounted.current) reportSaveError(e);
     } finally {
@@ -2232,6 +2277,35 @@ function RegularRegistrationDialog({
                       : "Save"}
           </ActionButton>
         )}
+        {!bookingEdit.locked &&
+          !patientOnly &&
+          !registered &&
+          mode === "arrival" &&
+          canRegisterIntoRoom(actor) && (
+            <ActionButton
+              busy={busy}
+              action="save"
+              icon={<DoorOpen size={17} aria-hidden="true" />}
+              className="registration-enter-room"
+              type="button"
+              disabled={
+                busy ||
+                !!uncertain ||
+                receptionAccessPending ||
+                !online ||
+                !applicationWritable("visits") ||
+                (creating && !applicationWritable("patients")) ||
+                (!creating && !draft.context.patientId) ||
+                !visitType ||
+                !sourceSettings.ready ||
+                !registrationSource ||
+                !!policyBlocked
+              }
+              onClick={() => void save(true)}
+            >
+              {registerAndEnterLabel(ar)}
+            </ActionButton>
+          )}
         {!requestLinked && !registered && !pinned && (
           <button
             type="button"

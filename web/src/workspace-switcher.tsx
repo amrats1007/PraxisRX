@@ -158,7 +158,7 @@ export function WorkspaceSwitcher({
           const Icon =
             target === "admin"
               ? ShieldCheck
-              : target === "doctor"
+              : target === "doctor" || target === "clinician"
                 ? Stethoscope
                 : UsersRound;
           return (

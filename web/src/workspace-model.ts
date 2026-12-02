@@ -38,13 +38,14 @@ import {
   visibleAdministrationApplications,
 } from "./administration-model";
 
-export type StaffWorkspaceRole = "doctor" | "assistant" | "admin";
+export type StaffWorkspaceRole = "doctor" | "assistant" | "clinician" | "admin";
+export type WorkRole = "doctor" | "assistant" | "clinician";
 export type WorkspaceSurface = "work" | "admin" | "guardian";
 export type WorkspaceLocation = {
   surface: WorkspaceSurface;
   page: string;
   section?: string;
-  workspace?: "doctor" | "assistant";
+  workspace?: WorkRole;
 };
 export type WorkspaceItem = {
   id: string;
@@ -54,6 +55,33 @@ export type WorkspaceItem = {
 
 export function hasPermission(actor: Actor | null, permission: string) {
   return hasOperation(actor, permission);
+}
+export function workflowMode(actor: Actor | null) {
+  return actor?.workflowMode === "combined" ? "combined" : "separate";
+}
+// Pages of the combined clinic workspace that come from the reception
+// workspace keep reception behaviour and their reception application scope.
+const receptionScopedPages = new Set([
+  "booking-requests",
+  "guardian-portal",
+  "patients",
+  "patient-file",
+  "patient-merge",
+  "messages",
+]);
+// The combined clinical page shows the reception desk on its "desk" tab.
+export function clinicianDeskSection(location: WorkspaceLocation) {
+  return location.page === "clinical" && location.section === "desk";
+}
+// Existing doctor and reception components keep their own behaviour inside the
+// combined workspace: each page runs as the workspace it comes from.
+export function clinicianPageRole(
+  location: WorkspaceLocation,
+): "doctor" | "assistant" {
+  return receptionScopedPages.has(location.page) ||
+    clinicianDeskSection(location)
+    ? "assistant"
+    : "doctor";
 }
 export function staffWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
   if (actor?.workspaceRole) return actor.workspaceRole;
@@ -144,6 +172,24 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
   ];
   return [{ id: "dashboard", icon: House }, ...items];
 }
+function clinicianNavigation(actor: Actor | null): WorkspaceItem[] {
+  const reception = receptionNavigation(actor).filter(
+    (item) => item.id !== "dashboard" && item.id !== "reception",
+  );
+  // The clinical application also hosts the reception desk, so either grant
+  // opens it; each tab still checks its own application.
+  const examination =
+    granted(projectApplicationActor(actor, "doctor/clinical"), clinical)
+      .length > 0;
+  const desk = receptionNavigation(actor).some(
+    (item) => item.id === "reception",
+  );
+  return [
+    { id: "dashboard", icon: House },
+    ...(examination || desk ? clinical : []),
+    ...reception,
+  ];
+}
 function granted(actor: Actor | null, items: WorkspaceItem[]) {
   return items.filter(
     (item) =>
@@ -151,12 +197,12 @@ function granted(actor: Actor | null, items: WorkspaceItem[]) {
       item.permissions.some((p) => resourceAccess(actor, p)),
   );
 }
-export function administratorWorkspaces(
-  actor: Actor | null,
-): ("doctor" | "assistant")[] {
+export function administratorWorkspaces(actor: Actor | null): WorkRole[] {
   if (actor?.portal !== "staff" || staffWorkspaceRole(actor) !== "admin")
     return [];
-  const result: ("doctor" | "assistant")[] = [];
+  if (workflowMode(actor) === "combined")
+    return clinicianNavigation(actor).length > 1 ? ["clinician"] : [];
+  const result: WorkRole[] = [];
   if (workspaceNavigation(actor, "work", "doctor").length > 1)
     result.push("doctor");
   if (receptionNavigation(actor).length > 1) result.push("assistant");
@@ -190,6 +236,7 @@ export function workspaceNavigation(
         ]
       : [];
   if (workRole === "admin") return [];
+  if (workRole === "clinician") return clinicianNavigation(actor);
   if (workRole === "assistant") return receptionNavigation(actor);
   return [
     { id: "dashboard", icon: House },
@@ -210,12 +257,15 @@ export function readWorkspaceLocation(): WorkspaceLocation {
   const path = window.location.pathname.split("/").filter(Boolean);
   const query = new URLSearchParams(window.location.search);
   const section = query.get("section") || undefined;
-  const workspace =
-    query.get("workspace") === "doctor"
+  const requested = query.get("workspace");
+  const workspace: WorkRole | undefined =
+    requested === "doctor"
       ? "doctor"
-      : query.get("workspace") === "reception"
+      : requested === "reception"
         ? "assistant"
-        : undefined;
+        : requested === "clinic"
+          ? "clinician"
+          : undefined;
   if (path[0] === "guardian")
     return { surface: "guardian", page: path[1] || "home" };
   if (path[1] === "admin")
@@ -302,7 +352,17 @@ export function resolveWorkspaceLocation(
     (receptionSection && !["intake", "results"].includes(receptionSection))
   )
     receptionSection = undefined;
-  const resolvedSection = reception ? receptionSection : section;
+  // The combined clinical page keeps its tab; other work pages have none.
+  const clinicianSection =
+    surface === "work" &&
+    workRole === "clinician" &&
+    page === "clinical" &&
+    location.section === "desk"
+      ? "desk"
+      : undefined;
+  const resolvedSection = reception
+    ? receptionSection
+    : clinicianSection || section;
   return {
     surface,
     page,
@@ -324,7 +384,11 @@ export function workspacePath(location: WorkspaceLocation) {
   if (location.surface === "work" && location.workspace)
     query.set(
       "workspace",
-      location.workspace === "doctor" ? "doctor" : "reception",
+      location.workspace === "doctor"
+        ? "doctor"
+        : location.workspace === "clinician"
+          ? "clinic"
+          : "reception",
     );
   return path + (query.size ? "?" + query.toString() : "");
 }
@@ -345,6 +409,11 @@ export function workspaceApplicationScope(
       : null;
   }
   if (location.surface !== "work") return null;
+  if (workRole === "clinician") {
+    if (location.page === "dashboard") return "clinic/dashboard";
+    if (clinicianDeskSection(location)) return "reception/reception";
+    return `${clinicianPageRole(location) === "assistant" ? "reception" : "doctor"}/${location.page}`;
+  }
   return `${workRole === "assistant" ? "reception" : "doctor"}/${location.page}`;
 }
 export function workspaceTitle(
@@ -357,6 +426,8 @@ export function workspaceTitle(
     return lang === "ar" ? "مساحة ولي الأمر" : "Guardian Workspace";
   if (surface === "admin")
     return lang === "ar" ? "مساحة الإدارة" : "Administration Workspace";
+  if (workRole === "clinician")
+    return lang === "ar" ? "مساحة العيادة" : "Clinic Workspace";
   return workRole === "doctor"
     ? lang === "ar"
       ? "مساحة الطبيب"

@@ -37,9 +37,17 @@ func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 			clients := []fileClient{}
 			connections := []*websocket.Conn{}
 			for _, id := range []string{"first-member", "second-member"} {
+				if role.ID == "clinician" {
+					// Each member signs in before its role is assigned.
+					execFixture(t, a, `DELETE FROM settings WHERE key='workflow'`)
+				}
 				client := fileActor(t, a, id, portal, nil)
 				if portal == "staff" {
 					execFixture(t, a, "INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES(?,?)", id, role.ID)
+					if role.ID == "clinician" {
+						// Clinician accounts sign in only in the combined workflow.
+						execFixture(t, a, `INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('workflow','{"mode":"combined"}',?)`, core.Now())
+					}
 				} else {
 					execFixture(t, a, "INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) SELECT ?,id,? FROM policies WHERE published=1", id, core.Now())
 				}

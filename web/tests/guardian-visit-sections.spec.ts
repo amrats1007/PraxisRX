@@ -271,7 +271,9 @@ for (const lang of ["ar", "en"] as const) {
         has: page.locator(".guardian-visit-section-title", { hasText: name }),
       });
     const vaccination = section(vaccinationTitle);
-    await expect(vaccination.getByText("Sentinel Vaccine")).toBeVisible();
+    await expect(
+      vaccination.getByRole("heading", { name: "Sentinel Vaccine" }),
+    ).toBeVisible();
     await expect(
       vaccination.getByRole("heading", {
         name: ar ? "لقاح تجريبي" : "Scheduled Vaccine",
@@ -294,12 +296,28 @@ for (const lang of ["ar", "en"] as const) {
     const scheduled = vaccination.locator(
       '[data-record-kind="vaccination_administration"]',
     );
-    await expect(scheduled.locator("dt")).toHaveText(
+    await expect(
+      scheduled.locator(".vaccination-record-section-title"),
+    ).toHaveText(
       ar
-        ? ["نوع التطعيم / الاسم التجاري", "رقم التشغيلة"]
-        : ["Vaccine Type / Trade Name", "Lot Number"],
+        ? ["بيانات الجرعة", "بيانات الإعطاء"]
+        : ["Dose Details", "Administration Details"],
     );
-    await expect(scheduled.locator("dd")).toHaveText([
+    const scheduledDose = scheduled.getByRole("region", {
+      name: ar ? "بيانات الجرعة" : "Dose Details",
+    });
+    await expect(scheduledDose.locator("dt")).toHaveText(
+      ar
+        ? ["التطعيم", "الجرعة", "العمر المستهدف"]
+        : ["Vaccine", "Dose", "Target Age"],
+    );
+    const scheduledAdministration = scheduled.getByRole("region", {
+      name: ar ? "بيانات الإعطاء" : "Administration Details",
+    });
+    await expect(scheduledAdministration.locator("dt")).toHaveText(
+      ar ? ["نوع التطعيم", "رقم التشغيلة"] : ["Vaccine Type", "Lot Number"],
+    );
+    await expect(scheduledAdministration.locator("dd")).toHaveText([
       "Scheduled Brand",
       "SCHEDULED-LOT",
     ]);

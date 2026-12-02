@@ -27,6 +27,7 @@ import {
   Syringe,
   UploadCloud,
   Users,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -415,6 +416,17 @@ export const administrationApplications: AdministrationApplication[] = [
       "Notification channels, recipients and rules",
     ],
     Bell,
+  ),
+  app(
+    "workflow-mode",
+    "workflow",
+    ["طريقة العمل", "Workflow Mode"],
+    [
+      "مساحتا الطبيب والاستقبال أو مساحة العيادة المدمجة",
+      "Separate doctor and reception workspaces or one combined clinic workspace",
+    ],
+    Workflow,
+    ["settings.manage"],
   ),
   app(
     "policies",

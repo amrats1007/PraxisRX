@@ -1,3 +1,4 @@
+import { canRegisterIntoRoom, examinationContext } from "./register-and-enter";
 import { ActionButton } from "./action-button";
 import { useState } from "react";
 import { ClipboardList, CreditCard } from "lucide-react";
@@ -32,8 +33,16 @@ export function VisitPreparation({
   focus: ReceptionVisitAction;
   onClose: () => void;
 }) {
-  const { actor, lang, receptionAccessPending, receptionDrafts, notify } =
-      useApp(),
+  const {
+      actor,
+      lang,
+      receptionAccessPending,
+      receptionDrafts,
+      notify,
+      navigate,
+    } = useApp(),
+    // The combined workflow admits directly and continues to the examination.
+    direct = canRegisterIntoRoom(actor),
     ar = lang === "ar",
     c = receptionCapabilities(actor),
     can = (p: string) => !!actor?.permissions.some((x) => x === "*" || x === p),
@@ -417,7 +426,10 @@ export function VisitPreparation({
               version={current.version}
               path={"/staff/visits/" + current.visitId + "/room-entry"}
               label={ar ? "دخول الغرفة" : "Enter Room"}
-              body={(v) => ({ version: v.__version })}
+              body={(v) => ({
+                version: v.__version,
+                ...(direct ? { direct: true } : {}),
+              })}
               onSaved={(result) => {
                 if (result.entryWarnings?.includes("out_of_turn"))
                   notify(
@@ -426,6 +438,14 @@ export function VisitPreparation({
                       : "Patient entered out of queue order",
                   );
                 onClose();
+                if (direct)
+                  navigate?.(
+                    "clinical",
+                    examinationContext(
+                      { ...result, patientId: current.patientId },
+                      current.patientName,
+                    ),
+                  );
               }}
             >
               <div className="wide reception-room-entry-copy">

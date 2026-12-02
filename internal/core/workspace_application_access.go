@@ -204,7 +204,8 @@ func ScopeActor(a Actor, scope string) (Actor, error) {
 			break
 		}
 	}
-	dashboard := scope == "doctor/dashboard" || scope == "reception/dashboard"
+	// The combined clinic workspace's home summarises both workspaces.
+	dashboard := scope == "doctor/dashboard" || scope == "reception/dashboard" || scope == "clinic/dashboard"
 	administrative := false
 	if strings.HasPrefix(scope, "administration/") {
 		id := strings.TrimPrefix(scope, "administration/")
@@ -241,7 +242,7 @@ func ScopeActor(a Actor, scope string) (Actor, error) {
 	if dashboard {
 		prefix := strings.Split(scope, "/")[0] + "/"
 		for candidate, levels := range scopes {
-			if strings.HasPrefix(candidate, prefix) {
+			if strings.HasPrefix(candidate, prefix) || prefix == "clinic/" && (strings.HasPrefix(candidate, "doctor/") || strings.HasPrefix(candidate, "reception/")) {
 				for id, level := range levels {
 					if level > 0 {
 						projected[id] = 1

@@ -244,20 +244,21 @@ function ClinicalWorkspace({
   const [visitId, setVisit] = useState(
     guardian ? "" : workflowContext?.visitId || "",
   );
-  const readTabs = mayReadClinical && !guardian
-    ? [
-        ...(doctor
-          ? [
-              "visitIntake",
-              "clinicalProfile",
-              "medicalExamination",
-              "diagnosis",
-              "treatmentPlan",
-            ]
-          : ["records", "clinicalProfile"]),
-        ...(doctor ? ["growth"] : []),
-      ]
-    : [];
+  const readTabs =
+    mayReadClinical && !guardian
+      ? [
+          ...(doctor
+            ? [
+                "visitIntake",
+                "clinicalProfile",
+                "medicalExamination",
+                "diagnosis",
+                "treatmentPlan",
+              ]
+            : ["records", "clinicalProfile"]),
+          ...(doctor ? ["growth"] : []),
+        ]
+      : [];
   const documentationTabs = mayWriteClinical
     ? [
         ...(!doctor || !mayReadClinical ? ["treatmentPlan"] : []),
@@ -1098,26 +1099,24 @@ function ClinicalWorkspace({
                         {visitId ? (
                           <MeasurementComparison
                             patientId={patientId}
-                            patientName={
-                              patientOptions.find(
-                                (patient) => patient.id === patientId,
-                              )?.name || activeVisit?.patientName
-                            }
                             visit={activeVisit}
                             draftKey={intakeDraftKey}
                             revision={comparisonRevision}
                           >
-                            <VisitIntake
-                              key={patientId + "|" + visitId}
-                              visitId={visitId}
-                              draftKey={intakeDraftKey}
-                              clinical
-                              clinicalSection="measurements"
-                              preparation={intakePreparation}
-                              onSaved={() =>
-                                setComparisonRevision((value) => value + 1)
-                              }
-                            />
+                            {(comparisonAction) => (
+                              <VisitIntake
+                                key={patientId + "|" + visitId}
+                                visitId={visitId}
+                                draftKey={intakeDraftKey}
+                                clinical
+                                clinicalSection="measurements"
+                                preparation={intakePreparation}
+                                trailingAction={comparisonAction}
+                                onSaved={() =>
+                                  setComparisonRevision((value) => value + 1)
+                                }
+                              />
+                            )}
                           </MeasurementComparison>
                         ) : (
                           <p className="muted">
@@ -1375,28 +1374,30 @@ function GuardianVaccinationHistory({ patientId }: { patientId: string }) {
   return (
     <State resource={vaccinations}>
       {clinicVaccinations.length ? (
-        <ClinicalHistoryTimeline>
-          {clinicVaccinations.map((record) => {
-            const body = parse(record.body) || {};
-            const administered =
-              body.answers?.administeredDate ||
-              body.administeredDate ||
-              body.answers?.administeredAt ||
-              body.administeredAt ||
-              "";
-            return (
-              <ClinicalHistoryTimelineEntry
-                key={record.id}
-                date={administered}
-                visitId={record.visitId}
-              >
-                <article className="clinical-history-visit">
-                  <VaccinationRecordDetails record={record} guardian />
-                </article>
-              </ClinicalHistoryTimelineEntry>
-            );
-          })}
-        </ClinicalHistoryTimeline>
+        <div className="guardian-timeline-panel">
+          <ClinicalHistoryTimeline>
+            {clinicVaccinations.map((record) => {
+              const body = parse(record.body) || {};
+              const administered =
+                body.answers?.administeredDate ||
+                body.administeredDate ||
+                body.answers?.administeredAt ||
+                body.administeredAt ||
+                "";
+              return (
+                <ClinicalHistoryTimelineEntry
+                  key={record.id}
+                  date={administered}
+                  visitId={record.visitId}
+                >
+                  <article className="clinical-history-visit">
+                    <VaccinationRecordDetails record={record} guardian />
+                  </article>
+                </ClinicalHistoryTimelineEntry>
+              );
+            })}
+          </ClinicalHistoryTimeline>
+        </div>
       ) : (
         <Empty context="guardianClinicVaccinations" />
       )}

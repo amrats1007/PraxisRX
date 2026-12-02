@@ -174,8 +174,11 @@ export function projectApplicationActor(
       0;
   } else if (scope.endsWith("/dashboard")) {
     const workspace = scope.split("/")[0];
+    // The combined clinic workspace's home summarises both workspaces.
+    const prefixes =
+      workspace === "clinic" ? ["doctor/", "reception/"] : [workspace + "/"];
     for (const [id, grants] of Object.entries(actor.applicationScopes || {}))
-      if (id.startsWith(workspace + "/"))
+      if (prefixes.some((prefix) => id.startsWith(prefix)))
         for (const resource of applicationScopeResources[id] || [])
           if (grants[resource] > 0) levels[resource] = 1;
   } else {

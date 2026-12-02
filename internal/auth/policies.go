@@ -143,6 +143,9 @@ func (s *Service) acknowledgePolicies(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) replySession(w http.ResponseWriter, r *http.Request, a core.Actor, csrf string, err error) {
+	if err == nil && a.Portal == "staff" {
+		a.WorkflowMode, err = core.ReadWorkflowMode(r.Context(), s.e.DB)
+	}
 	out := map[string]any{"actor": a, "csrf": csrf}
 	if err == nil && a.Portal == "staff" {
 		var access core.AccountApplicationAccess

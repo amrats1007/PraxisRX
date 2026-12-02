@@ -74,5 +74,4 @@
 .medical-examination-card .record-action-row:not(:empty) {
   margin-block-start: var(--space-4);
   padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--examination-border);
 }

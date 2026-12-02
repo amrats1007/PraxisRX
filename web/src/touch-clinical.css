@@ -86,7 +86,7 @@ html:is([data-device="phone"], [data-device="tablet"])
     .prescription-actions
   )
   :is(button, .button) {
-  flex: 1 1 0;
+  flex: var(--touch-form-action-flex, 1 1 0);
   min-height: 48px;
 }
 

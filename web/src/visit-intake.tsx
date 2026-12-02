@@ -86,6 +86,7 @@ export function VisitIntake({
   clinical = false,
   clinicalSection = "all",
   preparation,
+  trailingAction,
   onSaved,
 }: {
   visitId: string;
@@ -96,6 +97,7 @@ export function VisitIntake({
   clinical?: boolean;
   clinicalSection?: "all" | "complaint" | "measurements";
   preparation?: ReturnType<typeof useResource<Row>>;
+  trailingAction?: ReactNode;
   onSaved?: () => void;
 }) {
   const { actor, lang, t, receptionAccessPending, notify } = useApp(),
@@ -125,11 +127,16 @@ export function VisitIntake({
   const intake = r.data?.intake;
   if (!intake)
     return (
-      <p role={r.error ? "alert" : undefined} aria-busy={!r.error || undefined}>
-        {r.error || (
-          <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
+      <>
+        <p role={r.error ? "alert" : undefined} aria-busy={!r.error || undefined}>
+          {r.error || (
+            <ResourceLoadingText>{loadingDataText(ar)}</ResourceLoadingText>
+          )}
+        </p>
+        {r.error && trailingAction && (
+          <div className="form-actions">{trailingAction}</div>
         )}
-      </p>
+      </>
     );
   const observations = parse(intake.observations) || {},
     required = list(parse(intake.requirements));
@@ -451,6 +458,7 @@ export function VisitIntake({
             }
             formId={formId}
             submitTarget={submitTarget}
+            trailingAction={trailingAction}
             submitClassName="primary"
             draftKey={draftKey}
             stage="visit.intake"
@@ -636,6 +644,9 @@ export function VisitIntake({
             );
           })}
         />
+      )}
+      {!canMutate && trailingAction && (
+        <div className="form-actions">{trailingAction}</div>
       )}
       {!measurementsOnly && !clinical && (
         <details>

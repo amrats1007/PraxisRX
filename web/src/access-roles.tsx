@@ -32,7 +32,7 @@ import "./system-roles.css";
 
 export type SystemRole = {
   id: string;
-  baseRole?: "doctor" | "assistant" | "admin" | "guardian";
+  baseRole?: "doctor" | "assistant" | "clinician" | "admin" | "guardian";
   protected?: boolean;
   inUse?: boolean;
   nameAr: string;
@@ -47,9 +47,10 @@ export type SystemRole = {
   assignedAccounts: Row[];
 };
 
-const roleOrder = ["admin", "guardian", "doctor", "assistant"];
+const roleOrder = ["admin", "guardian", "clinician", "doctor", "assistant"];
 const roleIcons = {
   doctor: Stethoscope,
+  clinician: Stethoscope,
   assistant: Users,
   admin: ShieldCheck,
   guardian: UserRound,
@@ -257,13 +258,17 @@ function RoleDetails({
         ? ar
           ? "مساحة الاستقبال"
           : "Reception Workspace"
-        : workspace === "guardian"
+        : workspace === "clinician"
           ? ar
-            ? "بوابة ولي الأمر"
-            : "Guardian Portal"
-          : ar
-            ? "مساحة الإدارة"
-            : "Administration Workspace";
+            ? "مساحة العيادة (طبيب واستقبال)"
+            : "Clinic Workspace (Doctor & Reception)"
+          : workspace === "guardian"
+            ? ar
+              ? "بوابة ولي الأمر"
+              : "Guardian Portal"
+            : ar
+              ? "مساحة الإدارة"
+              : "Administration Workspace";
   const inUse = role.inUse ?? role.assignedAccounts.length > 0;
   const canDelete =
     mutable &&
@@ -604,6 +609,12 @@ function NewRole({
             {
               value: "assistant",
               label: ar ? "مساحة الاستقبال" : "Reception Workspace",
+            },
+            {
+              value: "clinician",
+              label: ar
+                ? "مساحة العيادة (طبيب واستقبال)"
+                : "Clinic Workspace (Doctor & Reception)",
             },
           ]}
         />

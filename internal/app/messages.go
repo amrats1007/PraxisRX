@@ -763,7 +763,6 @@ func (a *App) staffMessageAvatar(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "private, no-store")
 	core.Reply(w, 200, map[string]string{"avatar": avatar})
 }
 

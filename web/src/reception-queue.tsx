@@ -1,3 +1,4 @@
+import { canRegisterIntoRoom } from "./register-and-enter";
 import { DATE_TIME_SEPARATOR, formatDateTime } from "./date-time";
 import { fileDate } from "./patient-file-date";
 import { emptyDataText } from "./i18n";
@@ -515,6 +516,8 @@ export function QueuePanel({
               disabled={
                 receptionAccessPending ||
                 (!inRoom &&
+                  // The combined workflow records intake in the room.
+                  !canRegisterIntoRoom(actor) &&
                   !(
                     row.readiness?.canEnterRoom ??
                     (row.readiness?.preparationStatus == null ||

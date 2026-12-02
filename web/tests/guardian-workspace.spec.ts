@@ -209,11 +209,14 @@ for (const lang of ["ar", "en"] as const) {
       .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
       .click();
     await expect(summary.getByText(child.name, { exact: true })).toBeVisible();
+    // Date, visit type and priority read as tags beside the child's name.
+    await expect(summary.locator(".guardian-booking-tag")).toHaveText([
+      ar ? "2026/09/01" : "01/09/2026",
+      ar ? "كشف" : "Consultation",
+      ar ? "عاجلة" : "Urgent",
+    ]);
     await expect(
-      summary.getByRole("heading", { name: ar ? "كشف" : "Consultation" }),
-    ).toBeVisible();
-    await expect(
-      summary.getByText(ar ? "2026/09/01" : "01/09/2026", { exact: true }),
+      summary.locator(".guardian-visit-priority[data-tone='urgent']"),
     ).toBeVisible();
     await expect(summary.locator(".badge, dl")).toHaveCount(0);
 
@@ -852,10 +855,10 @@ test("guardian medical records show only clinic vaccinations for the selected ch
     .click();
   await vaccination.click();
   await expect(
-    page.getByText("Synthetic Vaccine", { exact: true }),
+    page.getByRole("heading", { name: "Synthetic Vaccine", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Legacy Clinic Vaccine", { exact: true }),
+    page.getByRole("heading", { name: "Legacy Clinic Vaccine", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Synthetic Brand", { exact: true }),
@@ -881,10 +884,24 @@ test("guardian medical records show only clinic vaccinations for the selected ch
     "solid",
   );
   await expect(timeline.locator("dt")).toHaveText([
-    "Vaccine Type / Trade Name",
+    "Vaccine",
+    "Dose",
+    "Target Age",
+    "Vaccine Type",
     "Lot Number",
-    "Vaccine Type / Trade Name",
+    "Vaccine",
+    "Dose",
+    "Target Age",
+    "Vaccine Type",
     "Lot Number",
+  ]);
+  await expect(
+    timeline.locator(".vaccination-record-section-title"),
+  ).toHaveText([
+    "Dose Details",
+    "Administration Details",
+    "Dose Details",
+    "Administration Details",
   ]);
   for (const { body } of outsideVaccinations) {
     await expect(page.getByText(body.vaccineName, { exact: true })).toHaveCount(
