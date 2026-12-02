@@ -209,7 +209,6 @@ export const administrationApplications: AdministrationApplication[] = [
           "Booking limits by day and visit type",
         ],
         Users,
-        "daily-capacity",
       ),
       section(
         "portal",
@@ -219,7 +218,6 @@ export const administrationApplications: AdministrationApplication[] = [
           "Daily and total online booking limits",
         ],
         CalendarDays,
-        "portal-capacity",
       ),
     ],
     [
@@ -552,11 +550,9 @@ export function administrationApplication(id: string) {
   );
 }
 export function administrationApplicationPermissionId(id: string) {
-  if (id === "booking-capacity") return "daily-capacity";
   return id === "collections" ? "report-finance" : id;
 }
 export function administrationApplicationPermissionIds(id: string) {
-  if (id === "booking-capacity") return ["daily-capacity", "portal-capacity"];
   return id === "team"
     ? ["team", "administrators"]
     : [administrationApplicationPermissionId(id)];

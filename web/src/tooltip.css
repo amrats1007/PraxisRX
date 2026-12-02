@@ -5,11 +5,7 @@
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-  /* The halo separates the hint from any border it lands on (e.g. flush with
-     a card's bottom edge), so its top edge never merges into that line. */
-  box-shadow:
-    0 0 0 3px var(--surface),
-    0 10px 30px color-mix(in srgb, var(--navy) 18%, transparent);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--navy) 18%, transparent);
   text-align: start;
   font-size: var(--font-size-label);
   line-height: 1.4;

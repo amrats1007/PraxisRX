@@ -35,3 +35,7 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+html:is([data-device="phone"], [data-device="tablet"]) .toast .toast-close {
+  width: 44px;
+  height: 44px;
+}

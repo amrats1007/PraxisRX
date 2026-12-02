@@ -169,6 +169,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyPolicyTitleRename(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyBookingCapacityMerge(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyClinicianRoleRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}

@@ -1,13 +1,17 @@
 import { emptyDataText } from "./i18n";
 import { useEffect, useState } from "react";
 import {
-  ArrowDown,
+  Building2,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Stethoscope,
+  TriangleAlert,
 } from "lucide-react";
 import type { Row } from "./api";
 import { State, useApp, useResource } from "./ui";
+import { useRegistrationSources } from "./registration-sources";
+import { ReceptionPagination } from "./reception-pagination";
 import { fileDate, fileDateTime } from "./patient-file-date";
 import { receptionLabel } from "./reception-model";
 import { visitDateValue } from "./visit-date";
@@ -62,6 +66,21 @@ function fileVisitDescription(visit: Row, clinic: Row, lang: string) {
     .join(" · ");
 }
 
+function visitTypeName(visit: Row, clinic: Row, ar: boolean) {
+  const type = (clinic.visitTypes || []).find(
+    (row: Row) => row.id === visit.visitType,
+  );
+  return (
+    type?.[ar ? "nameAr" : "nameEn"] ||
+    type?.nameAr ||
+    type?.nameEn ||
+    visit[ar ? "visitTypeNameAr" : "visitTypeNameEn"] ||
+    visit.visitTypeNameAr ||
+    visit.visitTypeNameEn ||
+    ""
+  );
+}
+
 export function PatientFileVisits({
   patientId,
   selectedVisitId,
@@ -75,14 +94,17 @@ export function PatientFileVisits({
   clinic: Row;
   onVisit: (visit: Row) => void;
 }) {
-  const { actor, lang, receptionAccessPending, accessRevision } = useApp();
+  const { actor, lang, receptionAccessPending, accessRevision, online } =
+    useApp();
   const ar = lang === "ar";
+  const sources = useRegistrationSources();
   const allowed =
     hasPermission(actor, "clinical.read") && !receptionAccessPending;
   const visits = useResource<Row>(
     allowed
-      ? `/staff/patient-visit-history?patientId=${encodeURIComponent(patientId)}&kind=all&context=clinical&limit=25`
+      ? `/staff/patient-visit-history?patientId=${encodeURIComponent(patientId)}&kind=all&context=clinical&limit=10`
       : null,
+    "page",
   );
   const items: Row[] = visits.data?.items || [];
   const listed = selectedVisitId
@@ -148,8 +170,9 @@ export function PatientFileVisits({
       ? [current, target]
       : [target]
     : [];
+  const firstPage = visits.page === 1;
   const options =
-    selected && !listed
+    selected && !listed && firstPage
       ? [
           selected,
           ...items.filter(
@@ -163,6 +186,7 @@ export function PatientFileVisits({
         ]
       : [...items];
   if (
+    firstPage &&
     current?.row &&
     !options.some(
       (row) => row.id === current.row?.id && row.kind === current.row?.kind,
@@ -211,20 +235,21 @@ export function PatientFileVisits({
   ]);
   if (!allowed) return null;
   const Chevron = ar ? ChevronLeft : ChevronRight;
+  const pageBusy = visits.loadingMore || visits.fetching;
   return (
     <div className="file-visits-layout" aria-busy={awaitingTarget || undefined}>
       <aside
         className="file-visits-list file-panel"
         aria-label={ar ? "تفاصيل الزيارات" : "Visit Details"}
       >
-        {!listed && selected && (
+        {!listed && selected && firstPage && (
           <p className="file-muted">
             {ar ? "الزيارة المختارة" : "Selected Visit"}
           </p>
         )}
         <State resource={{ ...exact, hasMore: false }}>{null}</State>
         <State resource={{ ...exactBooking, hasMore: false }}>{null}</State>
-        <State resource={{ ...visits, hasMore: false }}>
+        <State resource={{ ...visits, hasMore: false, loadMore: undefined }}>
           <div className="file-visit-options">
             {options.map((visit, index) => (
               <button
@@ -246,6 +271,30 @@ export function PatientFileVisits({
                     <CalendarDays size={16} aria-hidden="true" />
                     <bdi dir="ltr">{fileVisitDate(visit, lang)}</bdi>
                   </strong>
+                  <span className="file-visit-badges" aria-hidden="true">
+                    {visitTypeName(visit, clinic, ar) && (
+                      <span className="file-visit-badge" data-badge="type">
+                        <Stethoscope size={13} aria-hidden="true" />
+                        {visitTypeName(visit, clinic, ar)}
+                      </span>
+                    )}
+                    {visit.priority === "urgent" && (
+                      <span
+                        className="file-visit-badge"
+                        data-badge="priority"
+                        data-priority="urgent"
+                      >
+                        <TriangleAlert size={13} aria-hidden="true" />
+                        {ar ? "عاجلة" : "Urgent"}
+                      </span>
+                    )}
+                    {visit.source && (
+                      <span className="file-visit-badge" data-badge="source">
+                        <Building2 size={13} aria-hidden="true" />
+                        {sources.label(visit.source)}
+                      </span>
+                    )}
+                  </span>
                 </span>
                 <Chevron
                   className="file-visit-option-chevron"
@@ -260,16 +309,15 @@ export function PatientFileVisits({
               {emptyDataText(ar, "patientVisits")}
             </p>
           )}
-          {visits.hasMore && (
-            <button
-              type="button"
-              className="file-load-older"
-              disabled={visits.loadingMore}
-              onClick={visits.loadMore}
-            >
-              <ArrowDown size={17} aria-hidden="true" />
-              {ar ? "تحميل زيارات أقدم" : "Load Older Visits"}
-            </button>
+          {(visits.hasPrevious || visits.hasMore) && (
+            <ReceptionPagination
+              page={visits.page}
+              hasPrevious={visits.hasPrevious}
+              hasMore={visits.hasMore}
+              loading={pageBusy || !online}
+              onPrevious={visits.previousPage}
+              onNext={visits.loadMore}
+            />
           )}
         </State>
       </aside>

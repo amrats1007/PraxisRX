@@ -232,13 +232,15 @@ for (const lang of ["ar", "en"] as const)
       await expect(close).toHaveCount(1);
       await close.click();
       await expect(toast).toHaveCount(0);
-      await expect(form.locator('[data-phone-name="phone"]')).toHaveValue(phone);
+      await expect(form.locator('[data-phone-name="phone"]')).toHaveValue(
+        phone,
+      );
     }
   });
 
 for (const lang of ["ar", "en"] as const)
   for (const portal of ["staff", "guardian"] as const)
-    test(`${lang} ${portal} profile photo saves, survives reload, cancels and deletes`, async ({
+    test(`${lang} ${portal} profile photo saves on choose, survives reload and deletes to default`, async ({
       page,
     }) => {
       test.setTimeout(150000);
@@ -261,77 +263,51 @@ for (const lang of ["ar", "en"] as const)
           : route.fallback(),
       );
       const input = card.locator('input[type="file"]');
-      // The display-preference buttons reuse the same Save/Cancel wording, so
-      // the photo controls are addressed inside their own action row.
-      const photoActions = card.locator(".account-photo-actions");
-      const save = photoActions.getByRole("button", {
-        name: lang === "ar" ? "حفظ" : "Save",
-        exact: true,
-      });
-      const cancel = photoActions.getByRole("button", {
-        name: lang === "ar" ? "إلغاء" : "Cancel",
-        exact: true,
-      });
+      const camera = card.locator(".account-avatar-edit");
       const remove = card.getByRole("button", {
         name: lang === "ar" ? "حذف الصورة" : "Remove Photo",
         exact: true,
       });
-      await expect(save).toHaveCount(0);
-      await expect(cancel).toHaveCount(0);
+      const avatarWrites = () =>
+        f.writes.filter((w) => w.path.endsWith("/avatar"));
+      // Photo changes happen through the icons on the avatar only.
+      await expect(card.locator(".account-photo-actions")).toHaveCount(0);
+      await expect(remove).toHaveCount(0);
       await expect(card.locator(".account-identity-eyebrow")).toHaveCount(0);
       await expect(card.locator("dt")).toHaveCount(1);
       await expect(card.locator(".account-photo-help")).toHaveCount(0);
+      f.setAvatarFailure(true);
       await input.setInputFiles(photo);
-      await expect(save).toBeEnabled({ timeout: 15000 });
-      const cameraBox = (await card
-        .locator(".account-avatar-edit")
-        .boundingBox())!;
+      await expect(card.getByRole("alert")).toContainText(
+        "Photo save unavailable",
+      );
+      await expect(card.locator("img")).toHaveCount(0);
+      expect(f.profile.avatar).toBe("");
+      f.setAvatarFailure(false);
+      await input.setInputFiles(photo);
+      await expect
+        .poll(() => f.profile.avatar, { timeout: 15000 })
+        .toMatch(/^data:image\/jpeg;base64,/);
+      const saved = f.profile.avatar;
+      expect(avatarWrites().at(-1)?.body).toEqual({ avatar: saved });
+      await expect(card.locator("img")).toHaveAttribute("src", saved);
+      await expect(card.getByRole("alert")).toHaveCount(0);
+      await expect(remove).toBeEnabled();
+      const cameraBox = (await camera.boundingBox())!;
       const deleteBox = (await remove.boundingBox())!;
       expect(Math.abs(cameraBox.y - deleteBox.y)).toBeLessThan(2);
       expect(
         cameraBox.x + cameraBox.width <= deleteBox.x ||
           deleteBox.x + deleteBox.width <= cameraBox.x,
       ).toBe(true);
-      await expect(card.locator("img")).toBeVisible();
-      await cancel.click();
-      await expect(card.locator("img")).toHaveCount(0);
-      await input.setInputFiles(photo);
-      await expect(save).toBeEnabled({ timeout: 15000 });
-      f.setAvatarFailure(true);
-      await save.click();
-      await expect(card.getByRole("alert")).toHaveText(
-        "Photo save unavailable",
-      );
-      await expect(card.locator("img")).toBeVisible();
-      expect(f.profile.avatar).toBe("");
-      f.setAvatarFailure(false);
-      await save.click();
-      await expect(save).toHaveCount(0);
-      expect(f.profile.avatar).toMatch(/^data:image\/jpeg;base64,/);
-      const saved = f.profile.avatar;
-      expect(
-        f.writes.filter((w) => w.path.endsWith("/avatar")).at(-1)?.body,
-      ).toEqual({ avatar: saved });
       await page.reload();
       await page.locator(".account-button").click();
       await expect(card.locator("img")).toHaveAttribute("src", saved);
+      // Re-choosing the same photo does not write again.
+      const writesBefore = avatarWrites().length;
       await input.setInputFiles(photo);
-      await expect(save).toHaveCount(0);
-      localImage = Buffer.from(
-        await page.evaluate(() => {
-          const canvas = document.createElement("canvas");
-          canvas.width = canvas.height = 8;
-          const context = canvas.getContext("2d")!;
-          context.fillStyle = "#ff0000";
-          context.fillRect(0, 0, 8, 8);
-          return canvas.toDataURL("image/png").split(",")[1];
-        }),
-        "base64",
-      );
-      await input.setInputFiles({ ...photo, buffer: localImage });
-      await expect(save).toBeEnabled({ timeout: 15000 });
-      await cancel.click();
-      await expect(card.locator("img")).toHaveAttribute("src", saved);
+      await expect(camera).toBeEnabled({ timeout: 15000 });
+      expect(avatarWrites().length).toBe(writesBefore);
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(card).toBeInViewport();
       expect(
@@ -358,9 +334,11 @@ for (const lang of ["ar", "en"] as const)
       });
       await expect(card.getByRole("alert")).toBeVisible();
       await expect(card.locator("img")).toHaveAttribute("src", saved);
+      expect(avatarWrites().length).toBe(writesBefore);
       await remove.click();
       await expect.poll(() => f.profile.avatar).toBe("");
-      await expect(save).toHaveCount(0);
+      await expect(card.locator("img")).toHaveCount(0);
+      await expect(remove).toHaveCount(0);
       await page.reload();
       await page.locator(".account-button").click();
       await expect(card.locator("img")).toHaveCount(0);
@@ -681,7 +659,9 @@ test("background read failure and retry retain unsaved personal details", async 
   await page.locator('.account-profile [role="alert"] button').click();
   await expect(page.locator('.account-profile [role="alert"]')).toHaveCount(0);
   await expect(form.locator('[name="nameAr"]')).toHaveValue("Unsaved name");
-  await expect(form.locator('[data-phone-name="phone"]')).toHaveValue("01000000007");
+  await expect(form.locator('[data-phone-name="phone"]')).toHaveValue(
+    "01000000007",
+  );
 });
 
 test("an expired server session still signs out the profile", async ({

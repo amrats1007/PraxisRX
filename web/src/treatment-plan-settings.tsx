@@ -275,7 +275,7 @@ function TreatmentPlanSettingsEditor({
               actions={
                 <button
                   type="button"
-                  className="primary treatment-plan-add"
+                  className="primary admin-record-add"
                   disabled={
                     busy ||
                     !online ||

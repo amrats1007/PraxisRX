@@ -20,8 +20,8 @@ func TestHolidaySettingsApplicationsBelongOnlyToHours(t *testing.T) {
 		{"remove with null", `{"holidayCalendar":{"entries":[]},"visitTypes":[]}`, `{"holidayCalendar":null,"visitTypes":[]}`, []string{"hours"}},
 		{"same", `{"holidayCalendar":{"entries":[]},"visitTypes":[]}`, `{"holidayCalendar":{"entries":[]},"visitTypes":[]}`, nil},
 		{"catalog only", `{"holidayCalendar":{"entries":[]},"visitTypes":[]}`, `{"holidayCalendar":{"entries":[]},"visitTypes":[{"id":"exam"}]}`, []string{"visit-types"}},
-		{"capacity only", `{"holidayCalendar":{"entries":[]},"dailyLimits":[]}`, `{"holidayCalendar":{"entries":[]},"dailyLimits":[{"day":5}]}`, []string{"daily-capacity"}},
-		{"portal capacity only", `{"holidayCalendar":{"entries":[]},"portalLimits":{}}`, `{"holidayCalendar":{"entries":[]},"portalLimits":{"daily":5}}`, []string{"portal-capacity"}},
+		{"capacity only", `{"holidayCalendar":{"entries":[]},"dailyLimits":[]}`, `{"holidayCalendar":{"entries":[]},"dailyLimits":[{"day":5}]}`, []string{"booking-capacity"}},
+		{"portal capacity only", `{"holidayCalendar":{"entries":[]},"portalLimits":{}}`, `{"holidayCalendar":{"entries":[]},"portalLimits":{"daily":5}}`, []string{"booking-capacity"}},
 		{"mixed", `{"holidayCalendar":{"entries":[]},"visitTypes":[]}`, `{"holidayCalendar":{"entries":[{"id":"new"}]},"visitTypes":[{"id":"exam"}]}`, []string{"hours", "visit-types"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestHolidaySettingsScopedCommandRequiresItsActualHoursOperation(t *testing.
 				if _, err := db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('schedule',?,11,'now')`, tc.before); err != nil {
 					t.Fatal(err)
 				}
-				for _, sibling := range []string{"visit-types", "daily-capacity", "portal-capacity"} {
+				for _, sibling := range []string{"visit-types", "booking-capacity"} {
 					if _, err := db.Exec(`INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('holiday-editor',?,5)`, sibling); err != nil {
 						t.Fatal(err)
 					}

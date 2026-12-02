@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { children, field, list, parse, type Row } from "./api";
+import { useDeviceClass } from "./device-class";
 import { guardianPageAccess } from "./guardian-permissions";
 import { PatientName } from "./patient-name";
 import { patientNationalId } from "./patient-national-id-badge";
@@ -38,8 +39,37 @@ const factIcons: Record<string, LucideIcon> = {
 export function GuardianChildren(): ReactElement {
   const { t, lang, actor, navigate } = useApp(),
     ar = lang === "ar";
+  const phone = useDeviceClass() === "phone";
   const patients = useResource<Row>("/guardian/children?limit=25");
   const linked = children(patients.data);
+  const actions = [
+    { page: "records", label: t("records"), Icon: FileHeart },
+    { page: "visits", label: t("visits"), Icon: ClipboardList },
+    { page: "appointments", label: t("book"), Icon: CalendarDays },
+  ].filter(({ page }) => navigate && guardianPageAccess(actor, page));
+  const patientActions = (row: Row) =>
+    actions.length > 0 && (
+      <div className="guardian-child-actions">
+        {actions.map(({ page, label, Icon }) => (
+          <button
+            type="button"
+            key={page}
+            className={page === "records" ? "primary" : undefined}
+            aria-label={`${label} ${ar ? "للمريض" : "for"} ${row.name}`}
+            onClick={() =>
+              navigate?.(page, {
+                patientId: row.id,
+                patientName: row.name,
+                visitId: "",
+              })
+            }
+          >
+            <Icon size={16} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+    );
   const birthDate = (value: string) => fileDate(value, lang);
   const guardianChildFacts = (row: Row) => {
     const estimated = Boolean(row.dob && row.dobEstimated);
@@ -84,6 +114,7 @@ export function GuardianChildren(): ReactElement {
                       <PatientName>{row.name}</PatientName>
                     </h3>
                   </div>
+                  {phone && patientActions(row)}
                   <dl>
                     {guardianChildFacts(row).map(([key, label, value]) => {
                       const Icon = factIcons[key];
@@ -159,43 +190,7 @@ export function GuardianChildren(): ReactElement {
                       <p>{ar ? "لا توجد جهات اتصال" : "No contacts"}</p>
                     )}
                   </section>
-                  <div className="guardian-child-actions">
-                    {[
-                      { page: "records", label: t("records"), Icon: FileHeart },
-                      {
-                        page: "visits",
-                        label: t("visits"),
-                        Icon: ClipboardList,
-                      },
-                      {
-                        page: "appointments",
-                        label: t("book"),
-                        Icon: CalendarDays,
-                      },
-                    ]
-                      .filter(
-                        ({ page }) =>
-                          navigate && guardianPageAccess(actor, page),
-                      )
-                      .map(({ page, label, Icon }) => (
-                        <button
-                          type="button"
-                          key={page}
-                          className={page === "records" ? "primary" : undefined}
-                          aria-label={`${label} ${ar ? "للمريض" : "for"} ${row.name}`}
-                          onClick={() =>
-                            navigate?.(page, {
-                              patientId: row.id,
-                              patientName: row.name,
-                              visitId: "",
-                            })
-                          }
-                        >
-                          <Icon size={16} aria-hidden="true" />
-                          {label}
-                        </button>
-                      ))}
-                  </div>
+                  {!phone && patientActions(row)}
                 </article>
               ))}
             </div>

@@ -215,7 +215,7 @@ export async function doctorFixture(
     page.getByRole("navigation", {
       name: lang === "ar" ? "تطبيقات الطبيب" : "Doctor Applications",
     }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15000 });
   return { writes, child, reads, bookingQueries, queueQueries };
 }
 

@@ -75,8 +75,8 @@ func TestSystemwideCommandsKeepIndependentApplicationAuthority(t *testing.T) {
 	for _, field := range []struct{ key, field, owner string }{
 		{"schedule", "opens", "hours"},
 		{"schedule", "visitTypes", "visit-types"},
-		{"schedule", "dailyLimits", "daily-capacity"},
-		{"schedule", "portalLimits", "portal-capacity"},
+		{"schedule", "dailyLimits", "booking-capacity"},
+		{"schedule", "portalLimits", "booking-capacity"},
 		{"clinicalMasterData", "medications", "medications"},
 		{"clinicalMasterData", "diagnoses", "diagnoses"},
 		{"clinicalMasterData", "investigations", "investigations"},

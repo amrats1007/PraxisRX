@@ -39,7 +39,7 @@ func (a *App) managedApplicationEventWithApplications(ctx context.Context, user 
 		if event.Action == "settings.update" {
 			switch event.Resource {
 			case "schedule":
-				applications = []string{"hours", "visit-types", "daily-capacity", "portal-capacity"}
+				applications = []string{"hours", "visit-types", "booking-capacity"}
 			case "clinicalMasterData":
 				applications = []string{"medications", "diagnoses", "investigations", "examination", "clinical-tabs", "medical-history", "vaccinations", "treatment-plans"}
 			default:

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { TooltipPopup } from "./tooltip-popup";
 import { TOOLTIP_HOVER_DELAY } from "./tooltip-delay";
+import { prepareHints } from "./truncation-hint";
 
 type Hint = { anchor: Element; text: string };
 const textFor = (element: Element) => {
@@ -60,6 +61,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
     };
     const over = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
+      prepareHints(event.target);
       const anchor = triggerFor(event.target);
       if (
         !anchor ||
@@ -94,6 +96,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
         document.getElementById(id)?.contains(event.target)
       )
         return;
+      prepareHints(event.target);
       const anchor = triggerFor(event.target);
       // Menus and dialogs may transfer focus after a pointer click. That focus
       // must not reveal help for a control the pointer has never hovered.
@@ -121,6 +124,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
     const down = (event: PointerEvent) => {
       pointerFocus = event.pointerType !== "touch";
       if (event.pointerType !== "touch") return;
+      prepareHints(event.target);
       const anchor = triggerFor(event.target);
       if (!anchor) return;
       touch = { x: event.clientX, y: event.clientY };

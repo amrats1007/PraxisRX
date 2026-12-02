@@ -283,7 +283,9 @@ function App() {
   );
   const connection = connectivityPresentation(connectivity, lang);
   const online = connection.canSave;
-  const [pwaUpdate, setPWAUpdate] = useState<PWAUpdateState>({
+  const [pwaUpdate, setPWAUpdate] = useState<
+    PWAUpdateState & { dismissed?: boolean }
+  >({
     phase: "unknown",
   });
   const [refresh, setRefresh] = useState(0);
@@ -570,7 +572,11 @@ function App() {
     );
     let stopObserving = () => {};
     if ("serviceWorker" in navigator && import.meta.env.PROD)
-      stopObserving = registerPWAUpdates(navigator.serviceWorker, setPWAUpdate);
+      stopObserving = registerPWAUpdates(navigator.serviceWorker, (next) =>
+        setPWAUpdate((current) =>
+          current.phase === next.phase ? current : next,
+        ),
+      );
     return () => {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
@@ -1499,27 +1505,27 @@ function App() {
         moreActions={touchMoreActions}
       />
     ) : null;
+  let pwaNotice: string | undefined;
+  if (pwaUpdate.phase === "waiting-for-windows")
+    pwaNotice =
+      lang === "ar"
+        ? "تحديث التطبيق جاهز. احفظ عملك ثم أغلق جميع نوافذ التطبيق لتطبيقه عند الفتح التالي."
+        : "An app update is ready. Save your work and close all app windows; it will be applied the next time the app opens.";
+  else if (pwaUpdate.phase === "update-failed")
+    pwaNotice =
+      lang === "ar"
+        ? "تعذر تجهيز تحديث التطبيق. تظل النسخة الحالية متاحة؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
+        : "The app update could not be prepared. The current version remains available. Check connectivity and reopen after saving your work.";
+  else if (pwaUpdate.phase === "install-failed")
+    pwaNotice =
+      lang === "ar"
+        ? "تعذر تجهيز التطبيق للعمل دون اتصال. يمكنك متابعة العمل؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
+        : "The app could not be prepared for offline use. You can continue working; check connectivity and reopen after saving your work.";
   return (
     <AppContext.Provider value={context}>
-      {pwaUpdate.phase === "waiting-for-windows" && (
+      {device === "desktop" && pwaNotice && (
         <aside className="draft-recovery-notice" role="status">
-          {lang === "ar"
-            ? "تحديث التطبيق جاهز. احفظ عملك ثم أغلق جميع نوافذ التطبيق لتطبيقه عند الفتح التالي."
-            : "An app update is ready. Save your work and close all app windows; it will be applied the next time the app opens."}
-        </aside>
-      )}
-      {pwaUpdate.phase === "update-failed" && (
-        <aside className="draft-recovery-notice" role="status">
-          {lang === "ar"
-            ? "تعذر تجهيز تحديث التطبيق. تظل النسخة الحالية متاحة؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
-            : "The app update could not be prepared. The current version remains available. Check connectivity and reopen after saving your work."}
-        </aside>
-      )}
-      {pwaUpdate.phase === "install-failed" && (
-        <aside className="draft-recovery-notice" role="status">
-          {lang === "ar"
-            ? "تعذر تجهيز التطبيق للعمل دون اتصال. يمكنك متابعة العمل؛ راجع الاتصال ثم أعد فتح التطبيق بعد حفظ عملك."
-            : "The app could not be prepared for offline use. You can continue working; check connectivity and reopen after saving your work."}
+          {pwaNotice}
         </aside>
       )}
       <SystemTooltips lang={lang} />
@@ -1584,7 +1590,8 @@ function App() {
                   data-account={profileOpen || undefined}
                 >
                   {/* Guardians keep their menu on the profile page; staff profiles hide it. */}
-                  {(!profileOpen || actor.portal === "guardian") &&
+                  {!touchNavigation &&
+                    (!profileOpen || actor.portal === "guardian") &&
                     !administrative &&
                     !reception &&
                     !doctor && (
@@ -1899,13 +1906,24 @@ function App() {
                 </p>
               </Modal>
             )}
-            {toast && (
+            {toast ? (
               <Toast
                 message={toast.message}
                 error={toast.error}
                 onClose={() => setToast(null)}
               />
-            )}
+            ) : bootstrapped &&
+              device !== "desktop" &&
+              pwaNotice &&
+              !pwaUpdate.dismissed ? (
+              <Toast
+                message={pwaNotice}
+                error={pwaUpdate.phase !== "waiting-for-windows"}
+                onClose={() =>
+                  setPWAUpdate((current) => ({ ...current, dismissed: true }))
+                }
+              />
+            ) : null}
           </>
         </PaymentMethodsProvider>
       </RegistrationSourcesProvider>

@@ -88,8 +88,7 @@ const applicationSettings: Record<string, string> = {
   "registration-sources": "registrationSources",
   "registration-policy": "registrationPolicy",
   "payment-methods": "paymentMethods",
-  "daily-capacity": "schedule",
-  "portal-capacity": "schedule",
+  "booking-capacity": "schedule",
   team: "users",
   administrators: "users",
   security: "workflow",
@@ -460,7 +459,9 @@ export function Settings({
           ) : (
             <State resource={r}>{null}</State>
           )
-        ) : selectedTab === "schedule" && applicationId === "daily-capacity" ? (
+        ) : selectedTab === "schedule" &&
+          applicationId === "booking-capacity" &&
+          applicationSection !== "portal" ? (
           r.data ? (
             <DailyCapacitySettings
               key={`daily-capacity:${actor?.id}`}
@@ -566,6 +567,13 @@ function SettingEditor({
   const showIdentity = !clinicSection || clinicSection === "identity";
   const showServices = !clinicSection || clinicSection === "services";
   const showContact = !clinicSection || clinicSection === "contact";
+  // Daily and guardian portal capacity are two sections of one application.
+  const capacitySection =
+    applicationId === "booking-capacity"
+      ? applicationSection === "portal"
+        ? "portal"
+        : "daily"
+      : undefined;
   const application = applicationId
     ? administrationApplication(applicationId) ||
       administrationApplications.find((application) =>
@@ -788,7 +796,7 @@ function SettingEditor({
             value = { ...current };
             if (!applicationId || applicationId === "hours")
               value = { ...value, ...weeklyScheduleValue(days, lang) };
-            if (!applicationId || applicationId === "daily-capacity")
+            if (!applicationId || capacitySection === "daily")
               value = {
                 ...value,
                 dailyLimits: visitCapacityValue(
@@ -798,7 +806,7 @@ function SettingEditor({
                   lang,
                 ),
               };
-            if (!applicationId || applicationId === "portal-capacity")
+            if (!applicationId || capacitySection === "portal")
               value = {
                 ...value,
                 portalLimits: portalCapacityValue(
@@ -917,7 +925,7 @@ function SettingEditor({
                 />
               </AdministrationSection>
             )}
-            {(!applicationId || applicationId === "daily-capacity") && (
+            {(!applicationId || capacitySection === "daily") && (
               <WeeklyVisitCapacityEditor
                 days={days}
                 visitTypes={scheduleTypes}
@@ -925,7 +933,7 @@ function SettingEditor({
                 onChange={setCapacities}
               />
             )}
-            {(!applicationId || applicationId === "portal-capacity") && (
+            {(!applicationId || capacitySection === "portal") && (
               <PortalCapacityEditor
                 draft={portalCapacity}
                 visitTypes={scheduleTypes}

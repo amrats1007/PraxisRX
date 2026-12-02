@@ -260,10 +260,26 @@
 }
 
 /* Linked children */
+.guardian-children-panel {
+  container-type: inline-size;
+}
 .guardian-child-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  /* Two content-sized cards per row, centred; one per row when narrow. */
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  justify-content: center;
   gap: 14px;
+}
+/* A lone card on the last row sits in the middle instead of one column. */
+.guardian-child-grid > .guardian-child-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 100%;
+}
+@container (max-width: 560px) {
+  .guardian-child-grid {
+    grid-template-columns: minmax(0, max-content);
+  }
 }
 .guardian-child-card {
   position: relative;

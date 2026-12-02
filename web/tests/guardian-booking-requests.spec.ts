@@ -421,6 +421,46 @@ test("guardian requests a day without choosing a time; the clinic team sets it",
   await expect(send).toBeEnabled();
 });
 
+test("guardian sees the clinic closure as a toast only after pressing send", async ({
+  page,
+}) => {
+  const { posts } = await bookingRequestFixture(page, {
+    guardian: true,
+    arabic: true,
+    schedule: {
+      weeklyHours: [{ day: 3, opens: "02:00", closes: "10:00" }],
+    },
+  });
+  await page.locator(".patient-picker select").selectOption("child");
+  await page
+    .getByRole("combobox", { name: "نوع الزيارة", exact: true })
+    .selectOption("consult");
+  const date = page.getByRole("textbox", { name: "التاريخ", exact: true });
+  await date.fill("2030/01/15");
+  await date.press("Tab");
+  await expect(date).toHaveValue("2030/01/15");
+
+  const closedMessage = /العيادة لا تعمل في هذا اليوم/;
+  await expect(page.getByText(closedMessage)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /أقرب يوم عمل/ })).toHaveCount(0);
+
+  const send = page.getByRole("button", {
+    name: "إرسال طلب الحجز",
+    exact: true,
+  });
+  await send.click();
+  const toast = page.getByRole("alert").filter({ hasText: closedMessage });
+  await expect(toast).toBeVisible();
+  await expect(toast).toContainText("أقرب يوم عمل");
+  await expect(toast).toContainText("2030/01/16");
+  expect(posts).toHaveLength(0);
+
+  await date.fill("2030/01/16");
+  await date.press("Tab");
+  await send.click();
+  await expect.poll(() => posts[0]?.body.day).toBe("2030-01-16");
+});
+
 test("guardian can request today only until the clinic opens in Cairo", async ({
   page,
 }) => {

@@ -524,7 +524,7 @@ func (s *Service) createBookingRequest(w http.ResponseWriter, r *http.Request) {
 		if policy.DisableGuardianRequests {
 			return nil, core.E("registration_action_disabled", 409)
 		}
-		if err = s.requireReservationPolicy(r.Context(), tx, appointmentInput{PatientID: in.PatientID, Priority: in.Priority, ChiefComplaint: &in.ChiefComplaint}, start.In(workday.Location()).Format("2006-01-02"), false); err != nil {
+		if err = s.requireGuardianReservationPolicy(r.Context(), tx, appointmentInput{PatientID: in.PatientID, Priority: in.Priority, ChiefComplaint: &in.ChiefComplaint}, start.In(workday.Location()).Format("2006-01-02")); err != nil {
 			return nil, err
 		}
 		if !policy.AllowMultipleSameDayBookings {

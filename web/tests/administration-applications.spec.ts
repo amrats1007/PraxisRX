@@ -148,6 +148,15 @@ async function administration(
     lockControls?: boolean;
     closedMedicine?: boolean;
     vitalsCatalog?: boolean;
+    workflowMode?: {
+      mode: "separate" | "combined";
+      accounts: {
+        administrators: number;
+        staff: number;
+        separate: number;
+        combined: number;
+      };
+    };
   } = {},
 ) {
   await serveRegistrationBuild(page);
@@ -310,6 +319,8 @@ async function administration(
         roles: [],
         serverNow: "2026-10-23T10:00:00Z",
       };
+    else if (options.workflowMode && path.endsWith("/staff/workflow-mode"))
+      data = options.workflowMode;
     else if (path.endsWith("/staff/settings")) data = settings;
     else if (method === "PUT" && path.includes("/staff/settings/")) {
       const key = path.split("/").at(-1)!;
@@ -1235,7 +1246,7 @@ for (const lang of ["ar", "en"] as const)
     const ar = lang === "ar";
     const { requests, settings } = await administration(page, {
       lang,
-      levels: { "daily-capacity": 5, "portal-capacity": 5 },
+      levels: { "booking-capacity": 5 },
       scopesConfigured: true,
     });
     await expect(application(page, "daily-capacity")).toHaveCount(0);
@@ -1305,8 +1316,8 @@ for (const lang of ["ar", "en"] as const)
         .filter((request) => request.method === "PUT")
         .map((request) => request.scope),
     ).toEqual([
-      "administration/daily-capacity",
-      "administration/portal-capacity",
+      "administration/booking-capacity",
+      "administration/booking-capacity",
     ]);
     expect(settings.schedule).toEqual({
       ...schedule,
@@ -1351,63 +1362,29 @@ for (const lang of ["ar", "en"] as const)
   });
 
 for (const scenario of [
-  {
-    allowed: "daily",
-    denied: "portal",
-    levels: { "daily-capacity": 1, "portal-capacity": 0 },
-    label: "Daily Capacity",
-    editor: ".daily-capacity-settings",
-  },
-  {
-    allowed: "portal",
-    denied: "daily",
-    levels: { "daily-capacity": 0, "portal-capacity": 3 },
-    label: "Guardian Portal Booking",
-    editor: ".portal-capacity-editor",
-  },
+  { level: 1, editable: false },
+  { level: 3, editable: true },
 ])
-  test(`merged booking capacity keeps ${scenario.allowed} access independent from the denied section`, async ({
+  test(`merged booking capacity applies one level ${scenario.level} to both sections`, async ({
     page,
   }) => {
-    const { requests } = await administration(page, {
-      levels: scenario.levels,
-      path: `/staff/admin/booking-capacity?section=${scenario.denied}`,
+    await administration(page, {
+      levels: { "booking-capacity": scenario.level },
+      path: "/staff/admin/booking-capacity?section=daily",
     });
-    await expect(page.locator(".administration-app-header")).toBeVisible();
-    await expect(page.locator(scenario.editor)).toHaveCount(0);
-    expect(
-      requests.some((request) => request.path.endsWith("/staff/settings")),
-    ).toBe(false);
     const navigation = page.locator(".administration-app-navigation");
-    await expect(navigation.getByRole("button")).toHaveCount(2);
-    await navigation
-      .getByRole("button", { name: scenario.label, exact: true })
-      .click();
-    await expect(page.locator(scenario.editor)).toBeVisible();
+    await expect(navigation.getByRole("button")).toHaveCount(3);
+    await expect(page.locator(".daily-capacity-settings")).toBeVisible();
+    await page.getByRole("button", { name: "Sunday", exact: true }).click();
     const edit = page.getByRole("button", { name: "Edit", exact: true });
-    if (scenario.allowed === "daily") {
-      await page.getByRole("button", { name: "Sunday", exact: true }).click();
-      await expect(edit).toBeDisabled();
-    } else {
-      await expect(edit).toBeEnabled();
-      await edit.click();
-      await page
-        .getByRole("spinbutton", {
-          name: "Daily Limit for All Portal Bookings",
-          exact: true,
-        })
-        .fill("4");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect
-        .poll(
-          () => requests.filter((request) => request.method === "PUT").length,
-        )
-        .toBe(1);
-      expect(
-        requests.find((request) => request.method === "PUT")!.body.value
-          .dailyLimits,
-      ).toEqual(schedule.dailyLimits);
-    }
+    if (scenario.editable) await expect(edit).toBeEnabled();
+    else await expect(edit).toBeDisabled();
+    await navigation
+      .getByRole("button", { name: "Guardian Portal Booking", exact: true })
+      .click();
+    await expect(page.locator(".portal-capacity-editor")).toBeVisible();
+    if (scenario.editable) await expect(edit).toBeEnabled();
+    else await expect(edit).toBeDisabled();
   });
 
 test("daily-capacity saves preserve working hours, visit types and portal limits", async ({
@@ -1953,6 +1930,76 @@ for (const lang of ["ar", "en"] as const)
     });
   });
 
+test("Arabic workflow settings use the administration panel on desktop and mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await administration(page, {
+    lang: "ar",
+    path: "/staff/admin/workflow-mode",
+    workflowMode: {
+      mode: "separate",
+      // Five staff accounts open the reception workspace and none the clinic
+      // workspace, so all five would lose access in the combined workflow.
+      accounts: { administrators: 1, staff: 5, separate: 5, combined: 0 },
+    },
+  });
+  const panel = page.locator(".admin-panel").filter({
+    has: page.getByRole("group", { name: "طريقة العمل" }),
+  });
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  await expect(panel.locator(".card-title")).toHaveCount(0);
+  await expect(panel).toHaveCSS("border-top-width", "1px");
+  await expect(panel).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const group = panel.getByRole("group", { name: "طريقة العمل" });
+  const separate = group.getByRole("radio", {
+    name: /مساحتا الطبيب والاستقبال/,
+  });
+  const combined = group.getByRole("radio", { name: /مساحة العيادة المدمجة/ });
+  const save = panel.getByRole("button", { name: "حفظ" });
+  expect(
+    await save.evaluate((button) => {
+      const buttonEdge = button.getBoundingClientRect().right;
+      const actionsEdge = button.parentElement!.getBoundingClientRect().right;
+      return Math.abs(buttonEdge - actionsEdge);
+    }),
+  ).toBeLessThan(1);
+  await expect(separate).toBeChecked();
+  await expect(separate).toHaveAccessibleName(/الوضع الحالي/);
+  await expect(save).toBeDisabled();
+  await combined.check();
+  await expect(separate).toHaveAccessibleName(/الوضع الحالي/);
+  await expect(panel.getByRole("status")).toContainText("5");
+  await save.click();
+  const confirmation = page.getByRole("dialog", {
+    name: "تأكيد تغيير طريقة العمل",
+  });
+  await expect(confirmation).toContainText("مساحة العيادة المدمجة");
+  const impact = confirmation.locator(".workflow-mode-impact");
+  await expect(impact).toHaveAttribute("data-restricts-access", "true");
+  await expect(impact).toContainText("5");
+  const confirm = confirmation.getByRole("button", { name: "تأكيد التغيير" });
+  const cancel = confirmation.getByRole("button", {
+    name: "إلغاء",
+    exact: true,
+  });
+  await expect(confirm).toBeEnabled();
+  await cancel.click();
+  await expect(confirmation).toBeHidden();
+  await expect(combined).toBeChecked();
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(panel).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await save.click();
+  await expect(confirm).toBeInViewport();
+  await expect(cancel).toBeInViewport();
+  await cancel.click();
+  await expect(confirmation).toBeHidden();
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} diagnosis navigation shows a branch and all of its descendants in the table`, async ({
     page,
@@ -1983,6 +2030,11 @@ for (const lang of ["ar", "en"] as const) {
     const allDiagnoses = ar ? "كل التشخيصات" : "All Diagnoses";
     const rows = table.locator("tbody tr");
     await expect(rows).toHaveCount(4);
+    await expect(rows.locator(".admin-record-name strong")).toHaveText(
+      ar
+        ? ["1. · رئيسي", "1.1. · فرعي", "1.1.1. · نهائي", "2. · آخر"]
+        : ["1. · Main", "1.1. · Child", "1.1.1. · Leaf", "2. · Other"],
+    );
     await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
       allDiagnoses,
     );

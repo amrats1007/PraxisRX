@@ -84,7 +84,7 @@ func legacyApplicationScopes(ctx context.Context, a Actor, action, resource stri
 		// sibling. Its original value is unavailable, so include every owner.
 		switch resource {
 		case "schedule":
-			return []string{"hours", "visit-types", "daily-capacity", "portal-capacity"}, nil
+			return []string{"hours", "visit-types", "booking-capacity"}, nil
 		case "clinicalMasterData":
 			return []string{"medications", "diagnoses", "investigations", "examination", "clinical-tabs", "medical-history", "allergy-conditions", "vaccinations", "treatment-plans"}, nil
 		}

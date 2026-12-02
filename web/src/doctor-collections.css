@@ -67,7 +67,7 @@
   padding: 0.5rem 0.6rem;
   font-size: 0.8rem;
 }
-.collections-dates button {
+.collections-dates > button {
   font-size: 0.78rem;
   padding: 0.55rem 0.7rem;
 }
@@ -547,17 +547,17 @@
     width: 100%;
     align-items: end;
   }
-  .collections-dates label {
+  .collections-dates > label {
     display: grid;
     gap: 0.3rem;
-    flex: 1;
-    min-width: auto;
+    flex: 1 1 9.75rem;
+    min-width: 0;
   }
   .collections-dates input {
     width: 100%;
     font-size: 16px;
   }
-  .collections-dates button {
+  .collections-dates > button {
     flex-basis: 100%;
     justify-content: center;
   }

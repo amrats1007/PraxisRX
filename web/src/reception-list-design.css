@@ -213,10 +213,10 @@
   width: auto;
   max-width: 100%;
   flex-shrink: 0;
-  height: 28px;
-  min-height: 28px;
+  height: var(--date-touch-size, 28px);
+  min-height: var(--date-touch-size, 28px);
   padding: 3px 6px;
-  padding-inline-end: 2.5rem;
+  padding-inline-end: var(--date-touch-padding, 2.5rem);
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
@@ -232,7 +232,7 @@
     :is(.reception-booking-header-controls, .reception-queue-counts)
     .numeric-date-control
     > input.reception-list-date {
-    width: 138px;
+    width: calc(110px + var(--date-touch-size, 28px));
   }
 }
 
@@ -2036,7 +2036,7 @@
   .reception-booking-header-controls
   > .numeric-date-control
   > button {
-  height: 28px;
-  min-height: 28px;
+  height: var(--date-touch-size, 28px);
+  min-height: var(--date-touch-size, 28px);
   padding: 3px 6px;
 }

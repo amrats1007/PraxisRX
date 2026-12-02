@@ -28,6 +28,7 @@ import {
   type ApplicationAccess,
   accessCommand,
 } from "./application-levels";
+import { accountStatus } from "./account-status";
 import { staffWorkspaceRole } from "./workspace-model";
 import { SystemRolePermissions } from "./system-role-permissions";
 import type { SystemRole } from "./access-roles";
@@ -76,6 +77,16 @@ function workspaceLabel(role: string, ar: boolean) {
         admin: ar ? "مدير النظام" : "System Administrator",
       } as Record<string, string>
     )[role] || (ar ? "حساب سابق" : "Legacy Account")
+  );
+}
+function AccountStatus({ row, ar }: { row: Row; ar: boolean }) {
+  const { tone, label, description } = accountStatus(row, ar);
+  return description ? (
+    <span data-tooltip={description} aria-description={description}>
+      <AdministrationStatus tone={tone}>{label}</AdministrationStatus>
+    </span>
+  ) : (
+    <AdministrationStatus tone={tone}>{label}</AdministrationStatus>
   );
 }
 const accountRole = (account: Row) =>
@@ -318,19 +329,7 @@ export function AccountAccess({
                     {
                       key: "active",
                       title: t("status"),
-                      render: (row) => (
-                        <AdministrationStatus
-                          tone={row.active ? "success" : "danger"}
-                        >
-                          {row.active
-                            ? ar
-                              ? "نشط"
-                              : "Active"
-                            : ar
-                              ? "موقوف"
-                              : "Inactive"}
-                        </AdministrationStatus>
-                      ),
+                      render: (row) => <AccountStatus row={row} ar={ar} />,
                     },
                   ]
                 : [
@@ -347,41 +346,14 @@ export function AccountAccess({
                     {
                       key: "workspaceRole",
                       title: ar ? "الدور" : "Role",
-                      render: (row) => (
-                        <>
-                          {(ar ? row.roleNameAr : row.roleNameEn) ||
-                            workspaceLabel(accountRole(row), ar)}
-                          {/* Accounts keep their role when the workflow mode
-                            changes; only those with its workspace sign in. */}
-                          {row.workflowAvailable === false && (
-                            <>
-                              {" "}
-                              <AdministrationStatus tone="warning">
-                                {ar
-                                  ? "غير متاح في طريقة العمل الحالية"
-                                  : "Not available in the current workflow mode"}
-                              </AdministrationStatus>
-                            </>
-                          )}
-                        </>
-                      ),
+                      render: (row) =>
+                        (ar ? row.roleNameAr : row.roleNameEn) ||
+                        workspaceLabel(accountRole(row), ar),
                     },
                     {
                       key: "active",
                       title: t("status"),
-                      render: (row) => (
-                        <AdministrationStatus
-                          tone={row.active ? "success" : "danger"}
-                        >
-                          {row.active
-                            ? ar
-                              ? "نشط"
-                              : "Active"
-                            : ar
-                              ? "موقوف"
-                              : "Inactive"}
-                        </AdministrationStatus>
-                      ),
+                      render: (row) => <AccountStatus row={row} ar={ar} />,
                     },
                   ]
             }

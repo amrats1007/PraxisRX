@@ -53,7 +53,7 @@ func (s *Service) updateBookingRequest(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		if err = s.requireReservationPolicy(ctx, tx, appointmentInput{PatientID: input.PatientID, Priority: in.Priority, ChiefComplaint: &in.ChiefComplaint}, in.Day, false, true); err != nil {
+		if err = s.requireGuardianReservationPolicy(ctx, tx, appointmentInput{PatientID: input.PatientID, Priority: in.Priority, ChiefComplaint: &in.ChiefComplaint}, in.Day, true); err != nil {
 			return nil, err
 		}
 		if !policy.AllowMultipleSameDayBookings {

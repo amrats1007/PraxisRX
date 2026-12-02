@@ -288,14 +288,6 @@ html[data-theme="dark"] .message-search {
   color: var(--message-accent);
   font-weight: 700;
 }
-.message-inbox-children {
-  color: var(--message-chip-text);
-  font-size: 12px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .message-inbox-preview {
   color: var(--muted);
   overflow: hidden;
@@ -527,6 +519,12 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   font-size: 16px;
   font-weight: 800;
 }
+.message-thread-phone {
+  align-self: center;
+  flex: none;
+  gap: 5px;
+  white-space: nowrap;
+}
 .message-thread-title small {
   display: flex;
   flex-wrap: wrap;
@@ -702,8 +700,8 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   line-height: 1.6;
   font-size: 15px;
 }
-.message-child {
-  align-self: flex-start;
+.message-child,
+.message-thread-phone {
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
@@ -712,6 +710,9 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   color: var(--message-chip-text);
   font-size: 12px;
   font-weight: 700;
+}
+.message-child {
+  align-self: flex-start;
 }
 .message-row[data-direction="out"] .message-child {
   background: color-mix(in srgb, var(--message-on-out) 16%, transparent);
@@ -1188,14 +1189,9 @@ html[dir="rtl"] .message-send svg {
   .workspace-main.family-workspace:has(
       > .messages-app[data-portal="guardian"]
     ) {
-    display: flex;
-    flex-direction: column;
     padding-block-end: 20px;
   }
-  .messages-app[data-portal="guardian"] {
-    flex-grow: 1;
-  }
-  .messages-app[data-portal="staff"] {
+  .messages-app[data-portal] {
     height: calc(clamp(540px, 100dvh - 104px, 1200px) + 64px);
   }
   .message-composer:has(> .message-composer-context) {
@@ -1247,6 +1243,10 @@ html[dir="rtl"] .message-send svg {
   .messages-app[data-portal="staff"] .message-thread-header,
   .message-thread-title {
     gap: 6px;
+  }
+  .messages-app[data-portal="staff"] .message-thread-title {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
   .message-children {
     max-inline-size: 33%;

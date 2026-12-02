@@ -48,7 +48,10 @@ test("staff chat makes more room for the conversation and keeps the composer vis
       }),
   );
   await page.goto("/staff/messages");
-  await page.locator(".message-inbox-item").click();
+  const inboxItem = page.locator(".message-inbox-item");
+  await expect(inboxItem.getByText(guardian.name, { exact: true })).toBeVisible();
+  await expect(inboxItem.getByText(guardian.children[0].name)).toHaveCount(0);
+  await inboxItem.click();
   const header = page.locator(".message-thread-header");
   const avatars = page.locator(
     ".message-inbox-item img, .message-thread-header img",
@@ -84,10 +87,18 @@ test("staff chat makes more room for the conversation and keeps the composer vis
   await expect(patients.locator(".message-child")).toHaveText(
     guardian.children.map(({ name }) => name),
   );
-  await expect(header).not.toContainText(guardian.phone);
+  const phoneBadge = header.getByText(guardian.phone, { exact: true });
+  await expect(phoneBadge).toBeVisible();
+  await expect(phoneBadge).toHaveCSS("direction", "ltr");
   const headerBox = (await header.boundingBox())!;
   const nameBox = (await guardianName.boundingBox())!;
+  const phoneBox = (await phoneBadge.boundingBox())!;
   const patientsBox = (await patients.boundingBox())!;
+  expect(phoneBox.x + phoneBox.width).toBeLessThan(nameBox.x);
+  expect(phoneBox.y + phoneBox.height / 2).toBeCloseTo(
+    nameBox.y + nameBox.height / 2,
+    0,
+  );
   expect(patientsBox.y + patientsBox.height / 2).toBeCloseTo(
     nameBox.y + nameBox.height / 2,
     0,
@@ -122,6 +133,7 @@ test("staff chat makes more room for the conversation and keeps the composer vis
   await page.setViewportSize({ width: 390, height: 800 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(guardianName).toBeInViewport();
+  await expect(phoneBadge).toBeInViewport();
   expect(await patients.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
     true,
   );
@@ -201,7 +213,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(list).toBeHidden();
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    const gap = await page.locator(".messages-app").evaluate((app) => {
+    const app = page.locator('.messages-app[data-portal="guardian"]');
+    await expect(app).toHaveCSS("height", "860px");
+    expect(
+      (await page.locator(".message-scroll").boundingBox())!.height,
+    ).toBeGreaterThan(634);
+    const gap = await app.evaluate((app) => {
       const footer = document.querySelector(".workspace > .attribution")!;
       return (
         footer.getBoundingClientRect().top - app.getBoundingClientRect().bottom
@@ -219,6 +236,7 @@ for (const lang of ["ar", "en"] as const) {
     else expect(replyHours.x).toBeGreaterThan(team.x + team.width);
 
     const field = page.locator(".message-field");
+    await field.scrollIntoViewIfNeeded();
     await expect(field).toBeInViewport();
     const desktopSubject = (await subject.boundingBox())!;
     const desktopField = (await field.boundingBox())!;

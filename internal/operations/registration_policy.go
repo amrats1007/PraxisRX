@@ -91,6 +91,28 @@ func (s *Service) requireRegistrationAction(ctx context.Context, tx *sql.Tx, act
 	return nil
 }
 
+// guardianPolicyCodes rewords booking-rule refusals for guardians: they can
+// neither close a visit nor change administration settings, so the staff
+// instructions in the original messages do not apply to them.
+var guardianPolicyCodes = map[string]string{
+	"patient_open_visit":  "booking_request_open_visit",
+	"booking_disabled":    "booking_request_booking_disabled",
+	"booking_date_policy": "booking_request_date_policy",
+}
+
+// requireGuardianReservationPolicy applies the booking rules to a guardian's
+// request, returning guardian-facing codes for the refusals in guardianPolicyCodes.
+func (s *Service) requireGuardianReservationPolicy(ctx context.Context, tx *sql.Tx, in appointmentInput, day string, existing ...bool) error {
+	err := s.requireReservationPolicy(ctx, tx, in, day, false, existing...)
+	var coded *core.Error
+	if errors.As(err, &coded) {
+		if code, ok := guardianPolicyCodes[coded.Code]; ok {
+			return core.E(code, coded.Status)
+		}
+	}
+	return err
+}
+
 // existing marks an edit, swap or restore of a booking that is already saved: stopping new
 // bookings does not freeze it, while every other booking rule still applies.
 func (s *Service) requireReservationPolicy(ctx context.Context, tx *sql.Tx, in appointmentInput, day string, walkIn bool, existing ...bool) error {

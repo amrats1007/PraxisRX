@@ -22,7 +22,7 @@ import {
   type ExternalResultsResource,
 } from "./clinical-history-test-card";
 import {
-  PatientExternalResult,
+  ExternalResultRecordBody,
   PatientRecordBody,
 } from "./patient-record-card";
 import { Attachments } from "./communication";
@@ -47,7 +47,6 @@ import {
 import "./clinical-tab-history.css";
 import { isCustomClinicalTabKind } from "./clinical-tabs-model";
 import { resultStatusLabel } from "./result-history-card";
-import { resultText } from "./result-content";
 import {
   ClinicalHistoryTimeline,
   ClinicalHistoryTimelineEntry,
@@ -626,27 +625,7 @@ export function ClinicalVisitDetails({
               )}
               {record.kind === "external_test_result" &&
               parse(record.body)?.externalResultId ? (
-                <>
-                  <PatientRecordBody
-                    record={{
-                      ...record,
-                      body: Object.fromEntries(
-                        Object.entries(parse(record.body) || {}).filter(
-                          ([key, value]) =>
-                            !["externalResultId", "attachmentIds"].includes(
-                              key,
-                            ) &&
-                            !(key === "result" && !resultText(value).trim()),
-                        ),
-                      ),
-                    }}
-                  />
-                  <PatientExternalResult
-                    id={parse(record.body).externalResultId}
-                    attachmentsOnly
-                    guardian={guardian}
-                  />
-                </>
+                <ExternalResultRecordBody record={record} />
               ) : tab === "diagnosis" ? (
                 <EncounterRecordBody record={record} summaryDiagnosis />
               ) : (

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
@@ -8,6 +8,28 @@ import { designVisit, doctorFixture } from "./helpers/doctor-workspace-fixture";
 // Runs only in the touch device projects (iPhone/iPad on WebKit, Android
 // phone/tablet on Chromium); see playwright.config.ts. Every interaction is a
 // real tap so touch-only code paths run.
+const test = base.extend<{ offlineShellAvailable: boolean }>({
+  offlineShellAvailable: [true, { option: true }],
+  page: async ({ page, offlineShellAvailable }, use) => {
+    // These fixtures route requests inside the browser, so a real service
+    // worker cannot fetch the shell. Control registration without a server.
+    await page.addInitScript(
+      (available) => {
+        const registration = Object.assign(new EventTarget(), { active: {} });
+        Object.defineProperty(navigator, "serviceWorker", {
+          value: {
+            register: async () => {
+              if (!available) throw new Error("Offline shell unavailable");
+              return registration;
+            },
+          },
+        });
+      },
+      offlineShellAvailable,
+    );
+    await use(page);
+  },
+});
 test.use({ serviceWorkers: "block" });
 
 const expected = (page: Page) =>
@@ -75,9 +97,11 @@ async function expectFullMoreSheet(page: Page, ar: boolean) {
 // emulation drops the touch emulation (pointer: coarse), which turns the app
 // into its desktop layout for the rest of the test.
 async function shot(page: Page, name: string) {
+  await expect(page.locator("#startup-screen")).toBeHidden({ timeout: 15000 });
   await test.info().attach(name, {
     body: await page.screenshot({
       path: test.info().outputPath(`${name}.png`),
+      scale: "css",
     }),
     contentType: "image/png",
   });
@@ -104,6 +128,10 @@ test("reception queue shows every badge without paging arrows", async ({
     (await header.boundingBox())!,
   ];
   expect(countsBox.width).toBeGreaterThan(headerBox.width - 60);
+  const calendar = page.getByRole("button", { name: "فتح تقويم تاريخ الحجز" });
+  await expect(calendar).toBeVisible();
+  const target = (await calendar.boundingBox())!;
+  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
   await shot(page, "reception");
   await expectFullMoreSheet(page, true);
 });
@@ -117,19 +145,76 @@ test("guardian portal pages fit the screen", async ({ page }) => {
   await expect(page.locator("main")).toBeVisible();
   await expectTouchShell(page);
   await shot(page, "guardian-home");
-  for (const [label, name] of [
-    ["المرضى", "guardian-children"],
-    ["السجل", "guardian-records"],
-  ] as const) {
-    await page
-      .locator(".touch-nav")
-      .getByRole("button", { name: label, exact: true })
-      .tap();
-    await expect(page.locator("main")).toBeVisible();
-    await expectTouchShell(page);
-    await shot(page, name);
+  await touchTab(page, "المرضى").tap();
+  await expect(page.locator(".guardian-child-card")).toHaveCount(2);
+  await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
+  await expectTouchShell(page);
+  await shot(page, "guardian-children");
+  if (expected(page) === "phone") {
+    const records = page
+      .locator(".guardian-child-card")
+      .first()
+      .getByRole("button", { name: /^السجلات الطبية للمريض/ });
+    await expect(records).toBeInViewport({ ratio: 1 });
+    await records.tap();
+  } else {
+    await touchTab(page, "السجل").tap();
   }
+  await expect(page).toHaveURL(/\/guardian\/records/);
+  await expect(page.locator(".guardian-records")).toBeVisible();
+  await expectTouchShell(page);
+  await shot(page, "guardian-records");
   await expectFullMoreSheet(page, true);
+});
+
+test("guardian landscape uses the whole tablet without a sidebar", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(expected(page) === "phone", "Tablet rotation");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await guardianWorkspaceFixture(page, {
+    lang: browserName === "webkit" ? "en" : "ar",
+    path: "/guardian/records",
+  });
+  await expect(page.locator(".guardian-records")).toBeVisible();
+  for (const screen of [
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+  ]) {
+    await page.setViewportSize(screen);
+    await expectTouchShell(page);
+    for (const region of [
+      page.locator("header.system-header"),
+      page.locator(".app-shell > .workspace"),
+    ]) {
+      const box = (await region.boundingBox())!;
+      expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+      expect(box.width).toBeGreaterThanOrEqual(screen.width - 1);
+    }
+  }
+  await shot(page, "guardian-tablet-landscape");
+});
+
+test("guardian sign-in fields and submit fit the first screen on a small phone", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(expected(page) !== "phone", "Small phone");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await guardianWorkspaceFixture(page, {
+    lang: browserName === "webkit" ? "en" : "ar",
+    authenticated: false,
+  });
+  await expect(page.locator("#startup-screen")).toBeHidden();
+  const login = page.locator(".portal-login-card");
+  for (const control of [
+    "[name=username]",
+    "[name=password]",
+    "button[type=submit]",
+  ])
+    await expect(login.locator(control)).toBeInViewport({ ratio: 1 });
+  await shot(page, "guardian-phone-sign-in");
 });
 
 test("guardian booking request on touch asks for a day without a time grid", async ({
@@ -145,7 +230,68 @@ test("guardian booking request on touch asks for a day without a time grid", asy
   await expect(
     page.getByRole("button", { name: "إرسال طلب الحجز", exact: true }),
   ).toBeEnabled();
+  const historyCalendar = page.getByRole("button", {
+    name: "فتح تقويم تاريخ الحجوزات المؤكدة",
+  });
+  await expect(historyCalendar).toBeVisible();
+  const target = (await historyCalendar.boundingBox())!;
+  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
   await shot(page, "guardian-booking");
+});
+
+test("collection report range shows both complete dates on narrow phones", async ({
+  page,
+}) => {
+  test.skip(expected(page) !== "phone", "Narrow phone");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, {
+    lang: "ar",
+    role: "admin",
+    permissions: ["*"],
+    path: "/staff/admin/collections",
+  });
+  const dates = page
+    .getByRole("region", { name: "تقرير التحصيل والزيارات" })
+    .getByRole("textbox", { name: /^(من|إلى)$/ });
+  await expect(dates).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 568 });
+    for (const date of await dates.all()) {
+      const { available, textWidth } = await date.evaluate(
+        (input: HTMLInputElement) => {
+          const style = getComputedStyle(input);
+          const canvas = document.createElement("canvas");
+          const context = canvas.getContext("2d")!;
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          return {
+            available:
+              input.clientWidth -
+              parseFloat(style.paddingLeft) -
+              parseFloat(style.paddingRight),
+            textWidth: context.measureText(input.value).width,
+          };
+        },
+      );
+      expect(textWidth, "A complete date is set").toBeGreaterThan(60);
+      expect(
+        available,
+        `Space for the complete date at ${width}px`,
+      ).toBeGreaterThanOrEqual(textWidth);
+    }
+    if (width === 320) {
+      const calendars = page.getByRole("button", {
+        name: /^فتح تقويم (من|إلى)$/,
+      });
+      await expect(calendars).toHaveCount(2);
+      for (const calendar of await calendars.all()) {
+        const target = (await calendar.boundingBox())!;
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+      }
+      await shot(page, "reports-narrow-phone");
+    }
+  }
 });
 
 test("administration tabs are short and the More sheet lists every app", async ({
@@ -182,8 +328,8 @@ const touchTab = (page: Page, name: string) =>
   page.locator(".touch-nav").getByRole("button", { name, exact: true });
 
 /** The doctor in the room with a weight already taken and two more fields. */
-async function doctorInRoom(page: Page) {
-  await doctorFixture(page, { lang: "ar", visit: designVisit });
+async function doctorInRoom(page: Page, lang: "ar" | "en" = "ar") {
+  await doctorFixture(page, { lang, visit: designVisit });
   const fields = [
     { key: "weight", type: "number", unit: "kg", enabled: true },
     { key: "temperature", type: "number", unit: "°C", enabled: true },
@@ -208,6 +354,16 @@ async function doctorInRoom(page: Page) {
   );
 }
 
+async function selectRoomPatient(page: Page) {
+  const room = page.locator(
+    `.clinical-room-option[data-visit-id="${designVisit.id}"]`,
+  );
+  await expect(room).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
+  if ((await room.getAttribute("aria-pressed")) !== "true") await room.tap();
+  await expect(room).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+}
+
 test("doctor visit works like an app screen", async ({ page }) => {
   const phone = page.viewportSize()!.width < 600;
   await doctorInRoom(page);
@@ -229,12 +385,7 @@ test("doctor visit works like an app screen", async ({ page }) => {
     .getByRole("button", { name: "الكشف على المرضى", exact: true })
     .tap();
   await expect(back).toBeVisible();
-  await page
-    .locator(`.clinical-room-option[data-visit-id="${designVisit.id}"]`)
-    .tap();
-  await expect(
-    page.locator('.clinical-room-option[aria-pressed="true"]'),
-  ).toHaveAttribute("data-visit-id", designVisit.id);
+  await selectRoomPatient(page);
   // Every summary value is shown in full, never cut to one line.
   await expect(
     page.locator(".clinical-patient-summary").getByText("Routine follow-up"),
@@ -285,6 +436,58 @@ test("doctor visit works like an app screen", async ({ page }) => {
   await back.tap();
   await expect(page).toHaveURL(/\/staff\/dashboard$/);
   await expect(back).toHaveCount(0);
+});
+
+test("visit sections opens a distant clinical tab and returns focus to the chooser", async ({
+  page,
+  browserName,
+}) => {
+  const ar = browserName !== "webkit";
+  const title = ar ? "أقسام الكشف" : "Visit Sections";
+  const target = ar ? "الفحوصات" : "Tests";
+  await doctorInRoom(page, ar ? "ar" : "en");
+  await touchTab(page, ar ? "الكشف" : "Visit").tap();
+  await selectRoomPatient(page);
+  const sections = page.getByRole("button", { name: title, exact: true });
+  await sections.tap({ timeout: 7000 });
+  const chooser = page.getByRole("dialog", { name: title });
+  await expect(chooser).toBeVisible();
+  await shot(page, "visit-sections");
+  await chooser.getByRole("button", { name: target, exact: true }).tap();
+  await expect(chooser).toBeHidden();
+  await expect(sections).toBeFocused();
+  await expect(
+    page
+      .getByRole("navigation", {
+        name: ar ? "أقسام رعاية المريض" : "Patient Care Sections",
+      })
+      .getByRole("button", { name: target, exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test.describe("when offline preparation fails", () => {
+  test.use({ offlineShellAvailable: false });
+
+  test("the notice can be dismissed and keeps the current reception position", async ({
+    page,
+  }) => {
+    test.skip(expected(page) !== "phone", "Small touch view");
+    await page.clock.install();
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, { lang: "en", permissions: ["*"] });
+    const search = page.locator(".reception-patient-search");
+    await expect(search).toBeVisible();
+    const before = (await search.boundingBox())!.y;
+    await page.clock.runFor(14_100);
+    const notice = page.getByText(
+      "The app could not be prepared for offline use.",
+      { exact: false },
+    );
+    await expect(notice).toBeVisible();
+    expect((await search.boundingBox())!.y).toBeCloseTo(before, 0);
+    await page.getByRole("button", { name: "Dismiss Notification" }).tap();
+    await expect(notice).toBeHidden();
+  });
 });
 
 test("More closes from its close button, the backdrop, and the account row", async ({

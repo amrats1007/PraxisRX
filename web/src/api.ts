@@ -234,6 +234,9 @@ export async function api<T = any>(
             "direct_registration_disabled",
             "booking_date_policy",
             "patient_open_visit",
+            "booking_request_open_visit",
+            "booking_request_booking_disabled",
+            "booking_request_date_policy",
             "patient_registered_same_day",
             "patient_already_arrived",
             // A closed day is a schedule rule, not a record version conflict.

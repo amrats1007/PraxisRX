@@ -388,13 +388,9 @@ export function GuardianBookingRequests({
     holiday.data?.days?.find((entry) => entry.date === selectedDay)?.allowed ===
     false;
   const dayState = requestDayState(clinic, selectedDay, now);
-  const dayBlocked =
-    !selectedDay ||
-    holidayBlocked ||
-    dayState === "closed" ||
-    dayState === "past";
+  const dayBlocked = !selectedDay || holidayBlocked || dayState === "past";
   const nextOpenDay =
-    dayState === "closed" || dayState === "past"
+    dayState === "past"
       ? nextRequestDay(clinic, selectedDay, now)
       : undefined;
   const today = day(now);
@@ -538,11 +534,11 @@ export function GuardianBookingRequests({
     live.current.id === owner &&
     live.current.portal === "guardian" &&
     !live.current.mustChangePassword;
-  const reportCutoff = (current: Date) => {
+  const reportUnavailableDay = (message: string, current: Date) => {
     const nextDay = nextRequestDay(clinic, selectedDay, current);
     const nextDayLabel = ar ? "أقرب يوم عمل" : "Next open day";
     reportError(
-      bookingCutoffMessage(ar) +
+      message +
         (nextDay ? ` ${nextDayLabel}: ${fileDate(nextDay, lang)}` : ""),
     );
   };
@@ -563,8 +559,15 @@ export function GuardianBookingRequests({
     if (!exact) {
       const current = new Date();
       const currentDayState = requestDayState(clinic, selectedDay, current);
+      if (currentDayState === "closed")
+        reportUnavailableDay(
+          ar
+            ? "العيادة لا تعمل في هذا اليوم. اختر يومًا آخر لطلب الموعد."
+            : "The clinic is closed on this day. Choose another day to request an appointment.",
+          current,
+        );
       if (currentDayState === "cutoff" && selectedDay !== originalDay)
-        reportCutoff(current);
+        reportUnavailableDay(bookingCutoffMessage(ar), current);
       if (
         currentDayState !== "open" &&
         !(currentDayState === "cutoff" && selectedDay === originalDay)
@@ -662,7 +665,7 @@ export function GuardianBookingRequests({
           e instanceof ApiError &&
           e.code === "guardian_booking_cutoff"
         )
-          reportCutoff(new Date());
+          reportUnavailableDay(bookingCutoffMessage(ar), new Date());
         else if (
           e instanceof ApiError &&
           (e.code === "clinic_closed" || e.code === "past_appointment")
@@ -1000,7 +1003,7 @@ export function GuardianBookingRequests({
                       : "The clinic is on holiday on the selected day. Choose another day."}
                   </span>
                 </p>
-              ) : dayState === "closed" || dayState === "past" ? (
+              ) : dayState === "past" ? (
                 <div
                   className="callout warning wide guardian-booking-hint guardian-booking-day-closed"
                   role="status"
@@ -1008,13 +1011,9 @@ export function GuardianBookingRequests({
                   <TriangleAlert size={18} aria-hidden="true" />
                   <div>
                     <p>
-                      {dayState === "past"
-                        ? ar
-                          ? "انقضى اليوم المختار. اختر يومًا متاحًا لطلب الموعد."
-                          : "The selected day has passed. Choose an available day to request an appointment."
-                        : ar
-                          ? "العيادة لا تعمل في هذا اليوم. اختر يومًا آخر لطلب الموعد."
-                          : "The clinic is closed on this day. Choose another day to request an appointment."}
+                      {ar
+                        ? "انقضى اليوم المختار. اختر يومًا متاحًا لطلب الموعد."
+                        : "The selected day has passed. Choose an available day to request an appointment."}
                     </p>
                     {nextOpenDay && (
                       <button type="button" onClick={() => setDay(nextOpenDay)}>

@@ -255,10 +255,16 @@
   width: 8rem;
   margin-inline-start: auto;
 }
+html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date {
+  width: min(10rem, 100%);
+}
+.guardian-confirmed-date .numeric-date-control {
+  min-height: var(--date-touch-size, 0px);
+}
 .guardian-confirmed-date .numeric-date-control > input[type="text"] {
   height: 34px;
   min-height: 0;
-  padding: 4px 2.15rem 4px 12px;
+  padding: 4px var(--date-touch-padding, 2.15rem) 4px 12px;
   border: 1px solid color-mix(in srgb, var(--teal) 25%, transparent);
   border-radius: 999px;
   background: var(--teal-soft);
@@ -268,7 +274,7 @@
 }
 .guardian-confirmed-date .numeric-date-control > button {
   inset-block: 50% auto;
-  width: 2.15rem;
+  width: var(--date-touch-size, 2.15rem);
   height: 100%;
   border-radius: 999px;
   color: var(--teal);

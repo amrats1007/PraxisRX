@@ -26,7 +26,7 @@ import {
 } from "./intake-measurements";
 import { LocalizedDateTime } from "./localized-date-time";
 import {
-  PatientExternalResult,
+  ExternalResultRecordBody,
   PatientRecordBody,
 } from "./patient-record-card";
 import { fileDate } from "./patient-file-date";
@@ -519,9 +519,7 @@ function EventClinicalRecord({
           <div className="clinical-history-dialog-body">
             {record.data.kind === "external_test_result" &&
             parse(record.data.body)?.externalResultId ? (
-              <PatientExternalResult
-                id={parse(record.data.body).externalResultId}
-              />
+              <ExternalResultRecordBody record={record.data} />
             ) : (
               <PatientRecordBody
                 record={record.data}

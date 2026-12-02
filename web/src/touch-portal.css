@@ -22,18 +22,26 @@ html:is([data-device="phone"], [data-device="tablet"]) .slots button {
   white-space: nowrap;
 }
 
-/* Patient cards: actions in two even columns; an odd last action takes the
-   whole row instead of five full-width buttons stacked one per line. */
+/* Put the record shortcut next to the patient name, above the details. */
 html[data-device="phone"] .guardian-children .guardian-child-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: 0;
+  border-block-start: 0;
+  border-block-end: 1px solid var(--hairline);
 }
 
 html[data-device="phone"]
   .guardian-children
   .guardian-child-actions
-  > button:last-child:nth-child(odd) {
+  > :is(.primary, :only-child, .primary + button:last-child) {
   grid-column: 1 / -1;
+}
+
+html[data-device="phone"] .guardian-children .guardian-child-actions button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Clinic phone numbers and the map link are real tap targets. */

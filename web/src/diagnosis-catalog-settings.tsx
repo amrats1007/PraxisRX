@@ -468,7 +468,9 @@ export function DiagnosisCatalogSettings({
                     return (
                       <div className="admin-record-name">
                         <strong>
-                          <bdi>{number}.</bdi> <bdi>{name(item)}</bdi>
+                          <bdi>{number}.</bdi>
+                          {" · "}
+                          <bdi>{name(item)}</bdi>
                         </strong>
                         {duplicateNames.length > 0 && (
                           <small>

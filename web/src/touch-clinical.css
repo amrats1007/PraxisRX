@@ -3,19 +3,13 @@
  * Desktop never matches these selectors.
  */
 
-/* ---------- Visit sections: one swipeable strip pinned under the header ---------- */
+/* ---------- Visit sections: pinned strip with a direct section picker ---------- */
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
-  .clinical-workflow-tabs {
+  :is(.clinical-section-navigation, .clinical-tabbed-surface > .clinical-workflow-tabs) {
   position: sticky;
   inset-block-start: var(--system-header-height);
   z-index: 20;
-  flex-wrap: nowrap;
-  gap: 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
   margin-inline: calc(-1 * var(--workspace-content-gutter, 16px));
   padding: 10px var(--workspace-content-gutter, 16px);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
@@ -28,15 +22,73 @@ html:is([data-device="phone"], [data-device="tablet"])
 
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
+  .clinical-workflow-tabs {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
   .clinical-workflow-tabs
   > button {
   flex: none;
   min-height: 44px;
-  height: 44px;
   padding-inline: 14px;
   border-radius: 20px;
-  white-space: nowrap;
   scroll-snap-align: center;
+}
+
+.clinical-section-navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clinical-section-navigation > .clinical-workflow-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+}
+
+.clinical-section-picker {
+  flex: none;
+  min-height: 44px;
+  max-width: min(36%, 8rem);
+  padding: 5px 8px;
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+}
+
+.clinical-section-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 8px;
+}
+
+.clinical-section-options > button {
+  justify-content: flex-start;
+  min-height: 44px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.clinical-section-options > button[aria-pressed="true"] {
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-color: var(--teal);
+}
+
+.clinical-section-navigation button > svg,
+.clinical-section-options button > svg {
+  flex: none;
 }
 
 /* A clipping container would stop the strip and save bar from pinning. */
@@ -283,7 +335,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   html[data-device="tablet"]
     body:has(.touch-nav)
     .clinical-workspace:has(> .clinical-patient-panels)
-    .clinical-workflow-tabs {
+    :is(.clinical-section-navigation, .clinical-tabbed-surface > .clinical-workflow-tabs) {
     margin-inline: 0;
     border-radius: 14px;
   }

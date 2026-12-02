@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, LoaderCircle, Save, Trash2, UserRound } from "lucide-react";
+import { Camera, LoaderCircle, Trash2, UserRound } from "lucide-react";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
 
@@ -54,7 +54,6 @@ export function AccountAvatar({
   const { lang, online, notify } = useApp();
   const ar = lang === "ar";
   const [saved, setSaved] = useState(avatar);
-  const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -70,22 +69,14 @@ export function AccountAvatar({
     };
   }, []);
   const disabled = !writable || !online || busy;
-  const preview = draft ?? saved;
-  const discard = () => {
-    setDraft(null);
-    setError("");
-    if (input.current) input.current.value = "";
-  };
+  // Photos save as soon as they are chosen; removing one restores the
+  // default initial/icon without needing a replacement upload.
   const save = async (photo: string) => {
-    if (disabled || pending.current) return;
-    pending.current = true;
-    setBusy(true);
     setError("");
     try {
       const result = await api<Row>(path + "/avatar", "PUT", { avatar: photo });
       if (!active.current) return;
       setSaved(result.avatar);
-      discard();
       notify(
         result.avatar
           ? ar
@@ -105,6 +96,14 @@ export function AccountAvatar({
               ? "تعذر حفظ الصورة. حاول مجددًا."
               : "Could not save the photo. Try again.",
         );
+    }
+  };
+  const run = async (task: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await task();
     } finally {
       pending.current = false;
       if (active.current) setBusy(false);
@@ -114,20 +113,26 @@ export function AccountAvatar({
     <div className="account-photo-editor" aria-busy={busy}>
       <div className="account-identity-avatar-wrap">
         <div className="account-identity-avatar">
-          {preview ? (
+          {saved ? (
             <img
-              src={preview}
+              src={saved}
               alt={ar ? "صورة الحساب" : "Profile photo"}
               className="account-identity-avatar-img"
             />
           ) : (
             initial || <UserRound size={44} aria-hidden="true" />
           )}
+          {busy && (
+            <span className="account-avatar-busy" aria-hidden="true">
+              <LoaderCircle size={28} />
+            </span>
+          )}
         </div>
         <button
           type="button"
           className="account-avatar-edit"
           aria-label={ar ? "اختيار صورة الحساب" : "Choose Profile Photo"}
+          title={ar ? "تغيير الصورة" : "Change photo"}
           disabled={disabled}
           onClick={() => input.current?.click()}
         >
@@ -139,62 +144,45 @@ export function AccountAvatar({
           accept="image/png,image/jpeg,image/webp"
           hidden
           disabled={disabled}
-          onChange={async (event) => {
+          onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (!file || pending.current) return;
-            pending.current = true;
-            setBusy(true);
-            setError("");
-            try {
-              const prepared = await preparePhoto(file);
-              if (active.current)
-                setDraft(prepared === saved ? null : prepared);
-            } catch {
-              if (active.current)
-                setError(
-                  ar
-                    ? "اختر صورة PNG أو JPG أو WebP صالحة حتى 2 ميجابايت و16 مليون بكسل."
-                    : "Choose a valid PNG, JPG or WebP photo up to 2 MB and 16 million pixels.",
-                );
-            } finally {
-              pending.current = false;
-              if (active.current) setBusy(false);
-            }
+            if (!file || disabled) return;
+            void run(async () => {
+              setError("");
+              let prepared: string;
+              try {
+                prepared = await preparePhoto(file);
+              } catch {
+                if (active.current)
+                  setError(
+                    ar
+                      ? "اختر صورة PNG أو JPG أو WebP صالحة حتى 2 ميجابايت و16 مليون بكسل."
+                      : "Choose a valid PNG, JPG or WebP photo up to 2 MB and 16 million pixels.",
+                  );
+                return;
+              }
+              if (active.current && prepared !== saved) await save(prepared);
+            });
           }}
         />
-        {preview && (
+        {saved && (
           <button
             type="button"
             className="account-avatar-remove"
             aria-label={ar ? "حذف الصورة" : "Remove Photo"}
+            title={
+              ar
+                ? "حذف الصورة والرجوع للصورة الافتراضية"
+                : "Remove photo and use the default"
+            }
             disabled={disabled}
-            onClick={() => save("")}
+            onClick={() => void run(() => save(""))}
           >
             <Trash2 size={17} aria-hidden="true" />
           </button>
         )}
       </div>
-      {draft !== null && draft !== saved && (
-        <div className="account-photo-actions">
-          <button type="button" disabled={disabled} onClick={() => save(draft)}>
-            {busy ? (
-              <LoaderCircle size={16} aria-hidden="true" />
-            ) : (
-              <Save size={16} aria-hidden="true" />
-            )}
-            {ar ? "حفظ" : "Save"}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={discard}
-          >
-            {ar ? "إلغاء" : "Cancel"}
-          </button>
-        </div>
-      )}
       {error && (
         <p className="account-photo-error" role="alert">
           {error}

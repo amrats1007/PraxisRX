@@ -1223,7 +1223,7 @@ test("visit details sidebar opens a booking-only timeline without treating it as
   expect(f.posts).toEqual([]);
 });
 
-test("visit details sidebar appends combined pages while preserving equal ids across kinds", async ({
+test("visit details sidebar pages combined history while preserving equal ids across kinds", async ({
   page,
 }) => {
   const f = await fixture(page, { nativeTimers: true });
@@ -1248,30 +1248,39 @@ test("visit details sidebar appends combined pages while preserving equal ids ac
   await select(page);
   await page.getByRole("tab", { name: "Visit Details", exact: true }).click();
   const rows = page.locator(".file-visit-options button");
-  await expect(rows).toHaveCount(25);
+  const visitRow = page.locator(
+    '[data-history-kind="visit"][data-history-id="shared-id"]',
+  );
+  const bookingRow = page.locator(
+    '[data-history-kind="appointment"][data-history-id="shared-id"]',
+  );
+  const next = page.getByRole("button", { name: "Next Page", exact: true });
+  const previous = page.getByRole("button", {
+    name: "Previous Page",
+    exact: true,
+  });
+  await expect(rows).toHaveCount(10);
   await expect(
-    page.locator(
-      '[data-history-kind="appointment"][data-history-id="shared-id"]',
-    ),
-  ).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Load Older Visits", exact: true })
-    .click();
-  await expect(rows).toHaveCount(26);
-  await expect(
-    page.locator('[data-history-kind="visit"][data-history-id="shared-id"]'),
-  ).toHaveCount(1);
-  await expect(
-    page.locator(
-      '[data-history-kind="appointment"][data-history-id="shared-id"]',
-    ),
-  ).toHaveCount(1);
+    page.getByRole("button", { name: "Load Older Visits", exact: true }),
+  ).toHaveCount(0);
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(rows).toHaveCount(10);
+  await expect(bookingRow).toHaveCount(0);
+  await next.click();
+  await expect(rows).toHaveCount(6);
+  await expect(visitRow).toHaveCount(1);
+  await expect(bookingRow).toHaveCount(1);
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(rows).toHaveCount(10);
+  await expect(visitRow).toHaveCount(0);
   expect(
     f.reads.some(
       (path) =>
         path.startsWith("/staff/patient-visit-history?") &&
         path.includes("context=clinical") &&
-        path.includes("offset=25"),
+        path.includes("offset=20"),
     ),
   ).toBe(true);
   expect(f.posts).toEqual([]);
@@ -2193,9 +2202,7 @@ test("selected visit timeline paginates and refreshes without mixing older visit
   await expect(timeline.locator('[data-event-id="event-0"]')).toContainText(
     "Updated receptionist name",
   );
-  await page
-    .getByRole("button", { name: "Load Older Visits", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Next Page", exact: true }).click();
   await page
     .getByRole("button", {
       name: "View Visit 01/12/2029",
@@ -3591,7 +3598,9 @@ for (const lang of ["ar", "en"] as const)
         }),
       ).toBeVisible();
       await expect(
-        card.locator(".team-recorded-results-heading .booking-test-results-count"),
+        card.locator(
+          ".team-recorded-results-heading .booking-test-results-count",
+        ),
       ).toHaveText("1");
       await expect(card.locator(".team-recorded-results-heading")).toHaveCSS(
         "font-size",
@@ -6256,19 +6265,20 @@ test("clinical reader sees paged visits and historical record details without im
   ];
   await select(page);
   await page.getByRole("tab", { name: "Visit Details", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Load Older Visits", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Next Page", exact: true }).click();
   await expect
     .poll(() =>
       f.reads.some(
         (p) =>
           p.startsWith("/staff/patient-visit-history?") &&
           p.includes("context=clinical") &&
-          p.includes("offset=25"),
+          p.includes("offset=10"),
       ),
     )
     .toBe(true);
+  await page
+    .getByRole("button", { name: "Previous Page", exact: true })
+    .click();
   await page
     .getByRole("button", { name: /^View Visit / })
     .first()
@@ -6469,9 +6479,7 @@ test("selecting an older visit replaces the previous visit timeline", async ({
     exact: true,
   });
   await expect(timeline).toContainText("Current visit receptionist");
-  await page
-    .getByRole("button", { name: "Load Older Visits", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Next Page", exact: true }).click();
   await page
     .getByRole("button", {
       name: "View Visit 01/12/2029",
@@ -6551,9 +6559,7 @@ test("an older selected visit keeps its timeline and selected row after tabs and
   ];
   await select(page);
   await page.getByRole("tab", { name: "Visit Details", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Load Older Visits", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Next Page", exact: true }).click();
   await page
     .getByRole("button", {
       name: "View Visit 01/12/2029",

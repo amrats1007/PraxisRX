@@ -86,6 +86,9 @@
   margin: 12px 0;
   letter-spacing: -0.6px;
 }
+.portal-entry-short-title {
+  display: none;
+}
 .portal-entry .portal-entry-description {
   font-size: var(--font-size-small);
   line-height: var(--line-label);
@@ -208,47 +211,76 @@
   }
 }
 @media (max-width: 600px) {
+  .system-header.public-header:has(+ .public-main .portal-entry) {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .system-header.public-header:has(+ .public-main .portal-entry)
+    .system-header-identity {
+    flex-basis: 0;
+  }
+  .public-main:has(.portal-entry) {
+    padding-block-start: 16px;
+  }
   .portal-entry {
     margin-top: 0;
   }
   .portal-entry .portal-entry-grid {
     grid-template-columns: 1fr;
-    gap: 23px;
+    gap: 14px;
   }
   .portal-entry-story {
-    padding: 7px 0 0;
+    padding: 0;
   }
   .portal-clinic-identity {
-    margin-bottom: 20px;
-  }
-  .portal-entry .portal-entry-story h1 {
-    font-size: var(--font-size-page);
-    margin-top: 8px;
-  }
-  .portal-entry .portal-entry-description {
-    font-size: var(--font-size-small);
-  }
-  .portal-feature-list {
-    display: none;
-  }
-  .portal-entry .portal-login-card {
-    padding: 26px;
-  }
-}
-@media (max-width: 450px) {
-  .portal-clinic-identity {
-    gap: 12px;
+    gap: 10px;
+    margin-bottom: 0;
   }
   .portal-clinic-mark {
-    width: 72px;
-    height: 72px;
-    border-radius: 17px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .portal-clinic-mark > svg {
+    width: 24px;
+    height: 24px;
   }
   .portal-clinic-identity strong {
-    font-size: var(--font-size-display);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+    font-size: var(--font-size-section);
   }
-  .portal-clinic-identity .clinic-specialty {
+  .portal-entry .portal-entry-story h1 {
+    margin: 5px 0 0;
     font-size: var(--font-size-small);
+    color: var(--muted);
+    letter-spacing: normal;
+  }
+  .portal-entry-short-title {
+    display: inline;
+  }
+  .portal-clinic-identity .clinic-specialty,
+  .portal-entry-kicker,
+  .portal-entry-full-title,
+  .portal-entry .portal-entry-description,
+  .portal-feature-list,
+  .portal-login-intro {
+    display: none;
+  }
+  .portal-entry .portal-login-card:not(.portal-signup-card) {
+    padding: 16px;
+  }
+  .portal-login-heading {
+    margin-bottom: 12px;
+  }
+  .portal-entry .portal-login-card:not(.portal-signup-card) fieldset {
+    gap: 12px;
+  }
+  .portal-entry .portal-login-card:not(.portal-signup-card) .primary {
+    margin-top: 4px;
   }
 }
 

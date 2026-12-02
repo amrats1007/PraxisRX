@@ -290,13 +290,6 @@
   font-size: var(--font-size-small);
   color: var(--muted);
 }
-.patient-file[data-design="visits"] .file-load-older {
-  margin-top: 14px;
-  width: 100%;
-  background: var(--bg);
-  border-color: transparent;
-  min-height: 44px;
-}
 .file-visit-heading {
   display: flex;
   align-items: flex-start;
@@ -545,20 +538,32 @@
 .file-history-entry p {
   margin-bottom: 0;
 }
-:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+:is(
+    .patient-file .file-section,
+    .guardian-visit-section .record-body-prescription
+  )
   table {
   min-width: 460px;
 }
-:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+:is(
+    .patient-file .file-section,
+    .guardian-visit-section .record-body-prescription
+  )
   :is(th, td) {
   padding: 14px 16px;
   font-size: var(--font-size-label);
 }
-:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+:is(
+    .patient-file .file-section,
+    .guardian-visit-section .record-body-prescription
+  )
   th {
   font-weight: 500;
 }
-:is(.patient-file .file-section, .guardian-visit-section .record-body-prescription)
+:is(
+    .patient-file .file-section,
+    .guardian-visit-section .record-body-prescription
+  )
   td {
   overflow-wrap: anywhere;
 }
@@ -693,10 +698,6 @@
   }
   .file-visits-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .file-visits-list {
-    max-height: 430px;
-    overflow-y: auto;
   }
   .file-search-field {
     flex-basis: 100%;
@@ -1046,10 +1047,6 @@
   }
   .patient-file .file-visits-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .patient-file .file-visit-options {
-    max-height: 340px;
-    overflow: auto;
   }
 }
 @media (max-width: 700px) {

@@ -532,14 +532,15 @@ function PersonalDetails({
         {guardian && (
           <label className="field wide">
             <span>{ar ? "العنوان" : "Address"}</span>
-            <textarea
+            <input
+              type="text"
               name="address"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               autoComplete="street-address"
               placeholder={fieldPlaceholder(
                 ar ? "العنوان" : "Address",
-                "textarea",
+                "text",
               )}
             />
           </label>

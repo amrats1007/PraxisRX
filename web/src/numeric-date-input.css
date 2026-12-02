@@ -11,13 +11,13 @@
   flex: 1;
   min-width: 0;
   width: 100%;
-  padding-inline-end: 2.5rem;
+  padding-inline-end: var(--date-touch-padding, 2.5rem);
 }
 .numeric-date-control > button {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  width: 2.35rem;
+  width: var(--date-touch-size, 2.35rem);
   min-height: 0;
   display: inline-flex;
   align-items: center;
@@ -37,6 +37,18 @@
 .numeric-date-control > button:disabled {
   opacity: 0.55;
 }
+
+html:is([data-device="phone"], [data-device="tablet"]) .numeric-date-control {
+  --date-touch-size: 44px;
+  --date-touch-padding: 48px;
+}
+
+:where(html:is([data-device="phone"], [data-device="tablet"]))
+  .numeric-date-control
+  > input[type="text"] {
+  min-height: var(--date-touch-size);
+}
+
 /* .reception-booking-header-controls compact sizing lives in
    reception-list-design.css */
 .numeric-date-control > .numeric-date-native-picker {

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
+import { RefreshCw, ShieldAlert, ShieldCheck, UsersRound } from "lucide-react";
 import { ActionButton } from "./action-button";
-import { AdministrationSection } from "./administration-design";
 import { api } from "./api";
 import { notifyOperationError } from "./operation-errors";
 import Modal from "./modal";
-import { State, useApp, useResource } from "./ui";
+import { Card, State, useApp, useResource } from "./ui";
 import {
   WorkflowModeChoice,
+  workflowModeOptions,
   type WorkflowModeValue,
 } from "./workflow-mode-choice";
 
@@ -37,13 +38,37 @@ export function WorkflowModeSettings() {
   const ar = lang === "ar";
   const resource = useResource<WorkflowModeState>("/staff/workflow-mode");
   const current = resource.data;
-  const [choice, setChoice] = useState<WorkflowModeValue>("separate");
+  const [pendingChoice, setChoice] = useState<WorkflowModeValue>();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (current?.mode) setChoice(current.mode);
+    setChoice(undefined);
   }, [current?.mode]);
+  const choice = pendingChoice ?? current?.mode ?? "separate";
+  const changed = current != null && choice !== current.mode;
   const blocked = current ? blockedAccounts(choice, current.accounts) : 0;
+  const selectedTitle = workflowModeOptions(ar).find(
+    ({ id }) => id === choice,
+  )?.title;
+  const accountCounts = [
+    {
+      id: "separate",
+      label: ar
+        ? "تدخل بمساحتي الطبيب والاستقبال"
+        : "Doctor or reception workspace",
+      count: current?.accounts.separate ?? 0,
+    },
+    {
+      id: "combined",
+      label: ar ? "تدخل بمساحة العيادة" : "Clinic workspace",
+      count: current?.accounts.combined ?? 0,
+    },
+    {
+      id: "administrators",
+      label: ar ? "مدير" : "Administrator",
+      count: current?.accounts.administrators ?? 0,
+    },
+  ];
   const allowedLabel =
     choice === "combined"
       ? ar
@@ -52,6 +77,17 @@ export function WorkflowModeSettings() {
       : ar
         ? "مساحة الطبيب أو مساحة الاستقبال"
         : "the Doctor or Reception Workspace";
+  const accessSummary = ar
+    ? `بعد التغيير يدخل النظام الحسابات التي يمنحها دورها ${allowedLabel}، والمدير.`
+    : `After the change, accounts whose role grants ${allowedLabel} sign in, together with administrators.`;
+  const sessionSummary =
+    blocked > 0
+      ? ar
+        ? `سيُمنع ${blocked} من الحسابات الحالية من الدخول، وتُغلق جلساتها المفتوحة مع الاحتفاظ ببياناتها.`
+        : `${blocked} active accounts will lose access and their open sessions will close. Their data is kept.`
+      : ar
+        ? "لن تفقد أي حسابات فعّالة إمكانية الدخول."
+        : "All currently active accounts retain access.";
   const save = async () => {
     setBusy(true);
     try {
@@ -68,87 +104,128 @@ export function WorkflowModeSettings() {
   return (
     <State resource={resource}>
       {current && (
-        <AdministrationSection
-          className="workflow-mode-settings"
-          title={ar ? "طريقة عمل العيادة" : "Clinic Workflow Mode"}
-          description={
-            ar
-              ? "تحدد مساحات العمل المتاحة للفريق ومن يمكنه الدخول إلى النظام."
-              : "Decides the team's workspaces and who can sign in."
-          }
-        >
-          <WorkflowModeChoice
-            value={choice}
-            onChange={setChoice}
-            ar={ar}
-            disabled={busy}
-          />
-          <ul
-            className="workflow-mode-accounts"
-            aria-label={ar ? "الحسابات الفعّالة" : "Active Accounts"}
-          >
-            <li>
-              {ar
-                ? "تدخل بمساحتي الطبيب والاستقبال: "
-                : "Doctor or reception workspace: "}
-              {current.accounts.separate}
-            </li>
-            <li>
-              {ar ? "تدخل بمساحة العيادة: " : "Clinic workspace: "}
-              {current.accounts.combined}
-            </li>
-            <li>
-              {ar ? "مدير: " : "Administrator: "}
-              {current.accounts.administrators}
-            </li>
-          </ul>
-          {choice !== current.mode && (
-            <p className="workflow-mode-warning" role="status">
-              {ar
-                ? `بعد التغيير يدخل النظام الحسابات التي يمنحها دورها ${allowedLabel}، والمدير. سيُمنع ${blocked} من الحسابات الحالية من الدخول وتُغلق جلساتها المفتوحة، دون حذف بياناتها.`
-                : `After the change, accounts whose role grants ${allowedLabel} sign in, together with administrators. ${blocked} current accounts will be blocked and their open sessions closed; their data is kept.`}
-            </p>
-          )}
-          <div className="workflow-mode-actions">
-            <ActionButton
-              action="save"
-              type="button"
-              disabled={!online || busy || choice === current.mode}
-              onClick={() => setConfirming(true)}
-            >
-              {ar ? "حفظ" : "Save"}
-            </ActionButton>
+        <Card>
+          <div className="workflow-mode-settings">
+            <WorkflowModeChoice
+              value={choice}
+              onChange={setChoice}
+              ar={ar}
+              disabled={busy}
+              currentMode={current.mode}
+            />
+            <section aria-labelledby="workflow-mode-accounts-heading">
+              <h3
+                id="workflow-mode-accounts-heading"
+                className="workflow-mode-accounts-heading"
+              >
+                <UsersRound size={18} aria-hidden="true" />
+                {ar ? "الحسابات الفعّالة" : "Active accounts"}
+              </h3>
+              <ul
+                className="workflow-mode-accounts"
+                aria-labelledby="workflow-mode-accounts-heading"
+              >
+                {accountCounts.map(({ id, label, count }) => (
+                  <li key={id}>
+                    <span>{label}</span>
+                    <strong>{count}</strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <div>
+              <div role="status">
+                {changed && (
+                  <div
+                    className="workflow-mode-impact"
+                    data-restricts-access={blocked > 0 || undefined}
+                  >
+                    {blocked > 0 && (
+                      <ShieldAlert size={20} aria-hidden="true" />
+                    )}
+                    <div>
+                      <strong>
+                        {ar ? "أثر التغيير على الدخول" : "Impact on sign-in"}
+                      </strong>
+                      <p>
+                        {accessSummary} {sessionSummary}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="workflow-mode-actions">
+                <ActionButton
+                  action="save"
+                  type="button"
+                  disabled={!online || busy || !changed}
+                  onClick={() => setConfirming(true)}
+                >
+                  {ar ? "حفظ" : "Save"}
+                </ActionButton>
+              </div>
+            </div>
           </div>
-        </AdministrationSection>
+        </Card>
       )}
       {confirming && (
         <Modal
           id="workflow-mode-confirm"
+          className="workflow-mode-confirm"
           title={ar ? "تأكيد تغيير طريقة العمل" : "Confirm Workflow Change"}
           subtitle={
             ar
-              ? `سيُمنع ${blocked} من الحسابات من الدخول حتى تعود طريقة العمل الخاصة بها.`
-              : `${blocked} accounts will be blocked until their workflow mode returns.`
+              ? `الانتقال إلى «${selectedTitle}»`
+              : `Switch to ${selectedTitle}`
           }
-          closeLabel={ar ? "إلغاء" : "Cancel"}
+          closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => !busy && setConfirming(false)}
           footer={
-            <ActionButton
-              action="confirm"
-              type="button"
-              primary
-              busy={busy}
-              disabled={!online || busy}
-              onClick={() => void save()}
-            >
-              {ar ? "تأكيد التغيير" : "Confirm Change"}
-            </ActionButton>
+            <div className="workflow-mode-confirm-actions">
+              <ActionButton
+                action="cancel"
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirming(false)}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </ActionButton>
+              <ActionButton
+                action="confirm"
+                type="button"
+                primary
+                busy={busy}
+                disabled={!online || busy}
+                onClick={() => void save()}
+              >
+                {ar ? "تأكيد التغيير" : "Confirm Change"}
+              </ActionButton>
+            </div>
           }
         >
-          <p>
-            {ar
-              ? "تُعاد تهيئة مساحات العمل بعد الحفظ."
-              : "Workspaces reload after saving."}
+          <div
+            className="workflow-mode-impact"
+            data-restricts-access={blocked > 0 || undefined}
+          >
+            {blocked > 0 ? (
+              <ShieldAlert size={20} aria-hidden="true" />
+            ) : (
+              <ShieldCheck size={20} aria-hidden="true" />
+            )}
+            <div>
+              <strong>
+                {ar ? "أثر التغيير على الحسابات" : "Impact on accounts"}
+              </strong>
+              <p>{sessionSummary}</p>
+            </div>
+          </div>
+          <p className="workflow-mode-reload-note">
+            <RefreshCw size={16} aria-hidden="true" />
+            <span>
+              {ar
+                ? "تُعاد تهيئة مساحات العمل بعد الحفظ."
+                : "Workspaces reload after saving."}
+            </span>
           </p>
         </Modal>
       )}

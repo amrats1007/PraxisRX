@@ -381,14 +381,19 @@
   .report-period {
     padding: 16px;
   }
-  .report-period-form,
-  .report-export-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .report-period-form {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .report-period-form > .field {
+    flex: 1 1 9.75rem;
+  }
+  .report-period-form > button {
+    flex-basis: 100%;
   }
   .report-export-controls {
     grid-template-columns: minmax(0, 1fr);
   }
-  .report-period-form > button,
   .report-export-controls > button {
     grid-column: 1 / -1;
   }

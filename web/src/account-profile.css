@@ -37,24 +37,10 @@
   border-top: 3px solid var(--teal);
 }
 .account-photo-editor {
-  margin-bottom: 22px;
-}
-.account-photo-actions {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.account-photo-actions > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: var(--font-size-small);
-  white-space: normal;
+  margin-bottom: 10px;
 }
 .account-photo-error {
   margin: 10px 0 0;
@@ -83,13 +69,13 @@
   justify-content: center;
 }
 .account-identity-avatar {
-  position: static;
+  position: relative;
   display: inline-flex;
   justify-content: center;
   align-items: center;
   width: 120px;
   height: 120px;
-  margin: 6px 0 16px;
+  margin: 6px 0 4px;
   border-radius: 50%;
   background: var(--teal-soft);
   color: var(--navy);
@@ -99,6 +85,33 @@
   padding: 0;
   border: 4px solid var(--surface);
   box-shadow: 0 0 0 1px var(--border);
+}
+.account-avatar-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--teal);
+}
+.account-avatar-busy > svg {
+  animation: account-avatar-spin 0.9s linear infinite;
+}
+@keyframes account-avatar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-avatar-busy > svg {
+    animation: none;
+  }
+}
+.account-identity-avatar-wrap
+  > :is(.account-avatar-edit, .account-avatar-remove):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 .account-identity-avatar-img {
   width: 100%;
@@ -110,7 +123,7 @@
 .account-identity-avatar-wrap
   > :is(.account-avatar-edit, .account-avatar-remove) {
   position: absolute;
-  bottom: 20px;
+  bottom: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

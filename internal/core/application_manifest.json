@@ -48,17 +48,9 @@
     "administrationId": "payment-methods"
   },
   {
-    "id": "daily-capacity",
-    "nameAr": "سعة الحجز اليومية",
-    "nameEn": "Daily Capacity",
-    "edit": "settings.manage",
-    "delete": "settings.delete",
-    "administrationId": "booking-capacity"
-  },
-  {
-    "id": "portal-capacity",
-    "nameAr": "حجز بوابة ولي الأمر",
-    "nameEn": "Guardian Portal Booking",
+    "id": "booking-capacity",
+    "nameAr": "سعة الحجز",
+    "nameEn": "Booking Capacity",
     "edit": "settings.manage",
     "delete": "settings.delete",
     "administrationId": "booking-capacity"

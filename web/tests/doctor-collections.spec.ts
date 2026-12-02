@@ -277,7 +277,7 @@ test("date presets and invalid periods never silently load another range", async
       ),
     )
     .toBe(true);
-  await page.getByLabel("من", { exact: true }).fill("22/10/2026");
+  await page.getByLabel("من", { exact: true }).fill("2026/10/22");
   await page.getByRole("button", { name: "تطبيق الفترة", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("الفترة");
 });

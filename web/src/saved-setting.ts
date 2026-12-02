@@ -27,10 +27,13 @@ export function hasSavedSetting(
     // An empty owned partition is a saved configuration that disables it.
     return Array.isArray(fields);
   }
+  if (applicationId === "booking-capacity")
+    return (
+      value?.[section === "portal" ? "portalLimits" : "dailyLimits"] !==
+      undefined
+    );
   const fields: Record<string, string> = {
     "visit-types": "visitTypes",
-    "daily-capacity": "dailyLimits",
-    "portal-capacity": "portalLimits",
     medications: "medications",
     "treatment-plans": "treatmentPlans",
     examination: "examinationFields",

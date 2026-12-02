@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import type { Actor } from "../src/api";
+import { accountStatus } from "../src/account-status";
 import { projectApplicationActor } from "../src/permissions";
 import {
   applicationScopeLevel,
@@ -274,4 +275,22 @@ test.describe("combined clinic workspace in the browser", () => {
     ).toHaveCount(0);
     await expect(page.getByRole("tablist")).toHaveCount(0);
   });
+});
+
+test("account status names accounts outside the current workflow mode", () => {
+  expect(accountStatus({ active: true }, true)).toMatchObject({
+    tone: "success",
+    label: "نشط",
+  });
+  expect(
+    accountStatus({ active: true, workflowAvailable: false }, true),
+  ).toMatchObject({ tone: "warning", label: "غير متاح" });
+  expect(
+    accountStatus({ active: true, workflowAvailable: false }, false)
+      .description,
+  ).toMatch(/current workflow mode/);
+  // A suspended account stays suspended whatever the workflow mode.
+  expect(
+    accountStatus({ active: false, workflowAvailable: false }, true),
+  ).toMatchObject({ tone: "danger", label: "موقوف" });
 });

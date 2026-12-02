@@ -40,6 +40,7 @@ import { HolidayDateField } from "./holiday-availability";
 import {
   BarChart3,
   CalendarDays,
+  ChevronDown,
   ClipboardList,
   ClipboardPlus,
   FilePenLine,
@@ -59,6 +60,7 @@ import {
 } from "./clinical-investigations";
 import { ClinicalRoomList } from "./clinical-room-list";
 import { useDeviceClass, useFingerInput } from "./device-class";
+import Modal from "./modal";
 import { PageHeading, workspacePageDescription } from "./page-heading";
 import { ClinicalTabHistory } from "./clinical-tab-history";
 import {
@@ -431,6 +433,10 @@ function ClinicalWorkspace({
   // near the top; the whole summary is one tap away.
   const fingerInput = useFingerInput();
   const deviceClass = useDeviceClass();
+  const [sectionsOpen, setSectionsOpen] = useState(false);
+  const showSectionPicker =
+    !guardian && deviceClass !== "desktop" && availableTabs.length > 1;
+  const sectionPickerLabel = lang === "ar" ? "أقسام الكشف" : "Visit Sections";
   const foldSummary = fingerInput && deviceClass === "phone";
   const [summaryOpen, setSummaryOpen] = useState(false);
   useEffect(() => setSummaryOpen(false), [patientId]);
@@ -747,7 +753,10 @@ function ClinicalWorkspace({
         key={key}
         aria-pressed={tab === key}
         aria-controls={!guardian ? "clinical-tab-panel" : undefined}
-        onClick={() => selectTab(key)}
+        onClick={() => {
+          if (sectionsOpen) setSectionsOpen(false);
+          selectTab(key);
+        }}
       >
         <Icon size={18} aria-hidden="true" />
         <span>
@@ -788,6 +797,21 @@ function ClinicalWorkspace({
       </button>
     );
   });
+  const sectionNavigation = (
+    <nav
+      ref={tabNavigation}
+      className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
+      aria-label={lang === "ar" ? "أقسام رعاية المريض" : "Patient Care Sections"}
+    >
+      {guardian ? (
+        <div className="guardian-record-tabs">
+          <div>{navigationButtons}</div>
+        </div>
+      ) : (
+        navigationButtons
+      )}
+    </nav>
+  );
   return (
     <ApplicationScope
       id={
@@ -1051,21 +1075,40 @@ function ClinicalWorkspace({
           )
         ) : (
           <div className={guardian ? undefined : "clinical-tabbed-surface"}>
-            <nav
-              ref={tabNavigation}
-              className={guardian ? "tabs" : "tabs clinical-workflow-tabs"}
-              aria-label={
-                lang === "ar" ? "أقسام رعاية المريض" : "Patient Care Sections"
-              }
-            >
-              {guardian ? (
-                <div className="guardian-record-tabs">
-                  <div>{navigationButtons}</div>
-                </div>
-              ) : (
-                navigationButtons
-              )}
-            </nav>
+            {showSectionPicker ? (
+              <div className="clinical-section-navigation">
+                {sectionNavigation}
+                <button
+                  type="button"
+                  className="clinical-section-picker"
+                  aria-haspopup="dialog"
+                  aria-expanded={sectionsOpen}
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    setSectionsOpen(true);
+                  }}
+                >
+                  <span>{sectionPickerLabel}</span>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              sectionNavigation
+            )}
+            {showSectionPicker && sectionsOpen && !hidden && (
+              <Modal
+                title={sectionPickerLabel}
+                subtitle={
+                  lang === "ar"
+                    ? "اختر القسم الذي تريد فتحه في هذه الزيارة."
+                    : "Choose a section to open for this visit."
+                }
+                closeLabel={lang === "ar" ? "إغلاق" : "Close"}
+                onClose={() => setSectionsOpen(false)}
+              >
+                <div className="clinical-section-options">{navigationButtons}</div>
+              </Modal>
+            )}
             <ResourceLoadingBoundary
               transitionKey={`${patientId}|${visitId}|${tab}`}
               onReady={releaseTransitionHeight}

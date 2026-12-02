@@ -105,7 +105,7 @@ async function fixture(
           portal: "staff",
           workspaceRole: "admin",
           permissions: ["*"],
-          applicationLevels: { "daily-capacity": options.level ?? 5 },
+          applicationLevels: { "booking-capacity": options.level ?? 5 },
         },
         csrf: "fixture",
       };

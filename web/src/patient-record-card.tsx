@@ -14,6 +14,7 @@ import { vaccinationDoseUnitLabel } from "./vaccination-model";
 import { medicineName, medicineDoseText } from "./prescription-labels";
 import { prescriptionTextStyle } from "./prescription-text-format";
 import { PrescriptionRequestedTests } from "./prescription-requested-tests";
+import { investigationCategoryLabel } from "./investigation-categories";
 import "./prescription-record-body.css";
 export function PatientRecordBody({
   record,
@@ -226,6 +227,51 @@ export function PatientRecordBody({
     </div>
   );
 }
+/** An external test result record's details as labeled fields. */
+export function ExternalResultRecordBody({ record }: { record: Row }) {
+  const { lang } = useApp(),
+    ar = lang === "ar",
+    body = parse(record.body) || {},
+    text = resultText(body.result).trim();
+  const fields = [
+    { key: "name", label: ar ? "اسم الفحص" : "Test Name", value: body.name },
+    {
+      key: "category",
+      label: ar ? "الفئة" : "Category",
+      value: body.category && investigationCategoryLabel(body.category, ar),
+    },
+    {
+      key: "testDate",
+      label: ar ? "تاريخ الفحص" : "Test Date",
+      value: body.testDate && (
+        <bdi dir="ltr">{fileDate(body.testDate, lang)}</bdi>
+      ),
+    },
+    {
+      key: "source",
+      label: ar ? "مصدر النتيجة" : "Result Source",
+      value: body.source,
+    },
+    {
+      key: "provider",
+      label: ar ? "جهة الفحص" : "Provider",
+      value: body.provider,
+    },
+    { key: "result", label: ar ? "النتيجة" : "Result", value: text },
+  ].filter((field) => !!field.value);
+  return (
+    <div className="record-body record-body-external-result">
+      {fields.map((field) => (
+        <div key={field.key} data-record-field={field.key}>
+          <strong>{field.label}</strong>
+          <p className="preserve-lines" dir="auto">
+            {field.value}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
 export function PatientRecordCard({
   record,
   artifacts,
@@ -297,20 +343,16 @@ export function PatientRecordCard({
         )}
       {!artifacts && <More resource={issued} />}
       {footer && (
-        <div className="file-record-actions form-actions">
-          {footer}
-        </div>
+        <div className="file-record-actions form-actions">{footer}</div>
       )}
     </Card>
   );
 }
 export function PatientExternalResult({
   id,
-  attachmentsOnly = false,
   guardian = false,
 }: {
   id: string;
-  attachmentsOnly?: boolean;
   guardian?: boolean;
 }) {
   const { actor, lang, notify } = useApp(),
@@ -333,23 +375,19 @@ export function PatientExternalResult({
     <State resource={result}>
       {x && (
         <div className="patient-result-read">
-          {!attachmentsOnly && (
-            <>
-              <h4>{x.name}</h4>
-              <p>
-                {(
-                  {
-                    captured: ar ? "نتيجة محفوظة" : "Saved Result",
-                    superseded: ar
-                      ? "نتيجة سابقة لها تصحيح"
-                      : "Earlier Corrected Result",
-                  } as Record<string, string>
-                )[x.status] || x.status}{" "}
-                · {x.testDate || "—"} · {x.provider || x.source}
-              </p>
-              {!!text.trim() && <pre className="preserve-lines">{text}</pre>}
-            </>
-          )}
+          <h4>{x.name}</h4>
+          <p>
+            {(
+              {
+                captured: ar ? "نتيجة محفوظة" : "Saved Result",
+                superseded: ar
+                  ? "نتيجة سابقة لها تصحيح"
+                  : "Earlier Corrected Result",
+              } as Record<string, string>
+            )[x.status] || x.status}{" "}
+            · {x.testDate || "—"} · {x.provider || x.source}
+          </p>
+          {!!text.trim() && <pre className="preserve-lines">{text}</pre>}
           {x.attachmentIds?.length > 0 && (
             <div className="form-actions">
               {x.attachmentIds.map((file: string) => (

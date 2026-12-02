@@ -24,12 +24,14 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   Paperclip,
+  Phone,
   Search,
   SendHorizontal,
   Stethoscope,
   X,
 } from "lucide-react";
 import { api, applicationScopeHeaders, ApiError } from "./api";
+import { useDeviceClass } from "./device-class";
 import { displayLocale } from "./i18n";
 import { messagesScope, messagingLevel } from "./messages-access";
 import { useWorkspaceShellRole } from "./active-workspace";
@@ -1051,10 +1053,10 @@ function ConversationThread({
  */
 function useTouchFill() {
   const ref = useRef<HTMLDivElement>(null);
+  const device = useDeviceClass();
   useLayoutEffect(() => {
     const element = ref.current;
-    const device = document.documentElement.dataset.device;
-    if (!element || !device || device === "desktop") return;
+    if (!element || device === "desktop") return;
     const fit = () => {
       const tabBar = document.querySelector(".touch-nav");
       const bottom = tabBar ? tabBar.getBoundingClientRect().top : innerHeight;
@@ -1067,7 +1069,7 @@ function useTouchFill() {
       removeEventListener("resize", fit);
       element.style.height = "";
     };
-  }, []);
+  }, [device]);
   return ref;
 }
 
@@ -1266,7 +1268,7 @@ function StaffMessages() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder={
                 ar
-                  ? "ابحث بولي الأمر أو الطفل أو الهاتف"
+                  ? "ابحث بولي الأمر أو المريض أو الهاتف"
                   : "Search guardian, child or phone"
               }
               aria-label={ar ? "البحث في المحادثات" : "Search Conversations"}
@@ -1331,13 +1333,6 @@ function StaffMessages() {
                         {listTime(item.lastMessageAt, lang)}
                       </time>
                     </span>
-                    {item.guardian.children.length > 0 && (
-                      <small className="message-inbox-children">
-                        {item.guardian.children
-                          .map((child) => child.name)
-                          .join(ar ? "، " : ", ")}
-                      </small>
-                    )}
                     <span className="message-inbox-line">
                       <span className="message-inbox-preview" dir="auto">
                         {author}
@@ -1406,6 +1401,7 @@ function StaffMessages() {
           header={(detail) => {
             const guardian = detail?.guardian || selected;
             const name = personName(lang, guardian.name, guardian.nameEn);
+            const phone = guardian.phone?.trim();
             return (
               <header className="message-thread-header">
                 <button
@@ -1421,6 +1417,12 @@ function StaffMessages() {
                 <Avatar name={name} size="large" guardian={guardian} />
                 <div className="message-thread-title">
                   <strong title={name}>{name}</strong>
+                  {phone && (
+                    <span className="message-thread-phone">
+                      <Phone size={12} aria-hidden="true" />
+                      <bdi dir="ltr">{phone}</bdi>
+                    </span>
+                  )}
                   {!guardian.active && (
                     <small>
                       <span className="message-awaiting">

@@ -33,11 +33,13 @@ export function WorkflowModeChoice({
   onChange,
   ar,
   disabled = false,
+  currentMode,
 }: {
   value: WorkflowModeValue;
   onChange: (value: WorkflowModeValue) => void;
   ar: boolean;
   disabled?: boolean;
+  currentMode?: WorkflowModeValue;
 }) {
   return (
     <fieldset className="workflow-mode-choice wide" disabled={disabled}>
@@ -58,7 +60,12 @@ export function WorkflowModeChoice({
             onChange={() => onChange(id)}
           />
           <Icon size={22} aria-hidden="true" />
-          <span>
+          {id === currentMode && (
+            <span className="workflow-mode-current">
+              {ar ? "الوضع الحالي" : "Current mode"}
+            </span>
+          )}
+          <span className="workflow-mode-option-copy">
             <strong>{title}</strong>
             <small className="muted">{help}</small>
           </span>

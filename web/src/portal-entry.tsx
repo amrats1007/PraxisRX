@@ -147,13 +147,16 @@ export function PortalEntry({
           </div>
           <span className="portal-entry-kicker">{t(portal)}</span>
           <h1 id="portal-entry-title">
-            {guardian
-              ? arabic
-                ? "رعاية المريض، أقرب إليك"
-                : "The Patient’s Care, Closer to You"
-              : arabic
-                ? "ابدأ يومك في العيادة"
-                : "Start Your Clinic Day"}
+            <span className="portal-entry-full-title">
+              {guardian
+                ? arabic
+                  ? "رعاية المريض، أقرب إليك"
+                  : "The Patient’s Care, Closer to You"
+                : arabic
+                  ? "ابدأ يومك في العيادة"
+                  : "Start Your Clinic Day"}
+            </span>
+            <span className="portal-entry-short-title">{t(portal)}</span>
           </h1>
           <p className="portal-entry-description">
             {guardian
