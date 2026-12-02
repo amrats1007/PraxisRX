@@ -32,7 +32,7 @@ import {
 import { api, applicationScopeHeaders, ApiError } from "./api";
 import { displayLocale } from "./i18n";
 import { messagesScope, messagingLevel } from "./messages-access";
-import { useActiveWorkspaceRole } from "./active-workspace";
+import { useWorkspaceShellRole } from "./active-workspace";
 import { useApp, useResource } from "./ui";
 import "./messages.css";
 
@@ -1215,7 +1215,7 @@ function GuardianPicker({
 function StaffMessages() {
   const { lang, actor, applicationScope, online } = useApp();
   const ar = lang === "ar";
-  const role = useActiveWorkspaceRole();
+  const role = useWorkspaceShellRole();
   const level = messagingLevel(actor, messagesScope(role));
   const scope = applicationScope;
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");

@@ -131,7 +131,7 @@ func (s *Service) createAccount(w http.ResponseWriter, r *http.Request, guardian
 		if err != nil {
 			return nil, err
 		}
-		if a.ApplicationScope == "reception/guardian-portal" {
+		if core.GuardianPortalScope(a.ApplicationScope) {
 			fresh, err = core.ScopeActor(fresh, a.ApplicationScope)
 			if err != nil {
 				return nil, err
@@ -337,7 +337,7 @@ func dominates(a core.Actor, target core.Actor) bool {
 // Empty membership remains accepted only for legacy compatibility; effective
 // membership is inferred before a system role's shared authority is applied.
 func validWorkspaceRole(role string) bool {
-	return role == "" || role == "doctor" || role == "assistant" || role == "clinician" || role == "admin"
+	return role == "" || role == "doctor" || role == "assistant" || role == "admin"
 }
 func saveWorkspaceRole(tx *sql.Tx, id, role string) error {
 	if role == "" {
@@ -449,7 +449,7 @@ func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guar
 		if err != nil {
 			return nil, err
 		}
-		if a.ApplicationScope == "reception/guardian-portal" {
+		if core.GuardianPortalScope(a.ApplicationScope) {
 			fresh, err = core.ScopeActor(fresh, a.ApplicationScope)
 			if err != nil {
 				return nil, err

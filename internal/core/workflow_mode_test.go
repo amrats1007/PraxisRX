@@ -9,24 +9,59 @@ import (
 	"github.com/misktech/praxisrx/internal/store"
 )
 
-func TestWorkflowAllowsRole(t *testing.T) {
+func scopedActor(role string, scopes map[string]map[string]int) core.Actor {
+	return core.Actor{Portal: "staff", WorkspaceRole: role, ApplicationLevels: map[string]int{"patients": 3}, ApplicationScopes: scopes}
+}
+
+func TestWorkflowAdmitsAccountsByWorkspace(t *testing.T) {
+	doctor := scopedActor("doctor", map[string]map[string]int{"doctor/clinical": {"clinical": 3}})
+	reception := scopedActor("assistant", map[string]map[string]int{"reception/reception": {"visits": 3}})
+	clinic := scopedActor("doctor", map[string]map[string]int{"clinic/clinical": {"clinical": 3}})
+	both := scopedActor("doctor", map[string]map[string]int{"doctor/clinical": {"clinical": 3}, "clinic/patients": {"patients": 1}})
+	admin := scopedActor("admin", map[string]map[string]int{})
+	reports := scopedActor("assistant", map[string]map[string]int{"reception/reception": {"visits": 0}})
+	guardian := core.Actor{Portal: "guardian"}
 	cases := []struct {
-		mode, role string
-		want       bool
+		name  string
+		actor core.Actor
+		mode  string
+		want  bool
 	}{
-		{core.WorkflowSeparate, "doctor", true},
-		{core.WorkflowSeparate, "assistant", true},
-		{core.WorkflowSeparate, "admin", true},
-		{core.WorkflowSeparate, "clinician", false},
-		{core.WorkflowCombined, "clinician", true},
-		{core.WorkflowCombined, "admin", true},
-		{core.WorkflowCombined, "doctor", false},
-		{core.WorkflowCombined, "assistant", false},
-		{core.WorkflowCombined, "guardian", true},
+		{"doctor separate", doctor, core.WorkflowSeparate, true},
+		{"reception separate", reception, core.WorkflowSeparate, true},
+		{"clinic separate", clinic, core.WorkflowSeparate, false},
+		{"doctor combined", doctor, core.WorkflowCombined, false},
+		{"reception combined", reception, core.WorkflowCombined, false},
+		{"clinic combined", clinic, core.WorkflowCombined, true},
+		{"both separate", both, core.WorkflowSeparate, true},
+		{"both combined", both, core.WorkflowCombined, true},
+		{"admin separate", admin, core.WorkflowSeparate, true},
+		{"admin combined", admin, core.WorkflowCombined, true},
+		{"guardian combined", guardian, core.WorkflowCombined, true},
+		{"administration-only separate", reports, core.WorkflowSeparate, true},
+		{"administration-only combined", reports, core.WorkflowCombined, true},
 	}
 	for _, c := range cases {
-		if got := core.WorkflowAllowsRole(c.mode, c.role); got != c.want {
-			t.Errorf("%s/%s = %v, want %v", c.mode, c.role, got, c.want)
+		if got := core.WorkflowAllowsActor(c.mode, c.actor); got != c.want {
+			t.Errorf("%s = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A role's other levels never seed the clinic workspace; it is an explicit
+// choice in the role. Legacy accounts keep their own workspace.
+func TestClinicWorkspaceIsNeverSeeded(t *testing.T) {
+	seeded := core.Actor{Portal: "staff", WorkspaceRole: "doctor", ApplicationLevels: map[string]int{"patients": 5, "clinical": 5, "visits": 5, "messages": 5}}
+	if !core.WorkspaceGranted(seeded, "doctor") || core.WorkspaceGranted(seeded, core.ClinicWorkspace) {
+		t.Fatal("seeded scopes must open the doctor workspace and never the clinic workspace")
+	}
+	legacy := core.Actor{Portal: "staff", WorkspaceRole: "assistant", Permissions: []string{"*"}}
+	if !core.WorkspaceGranted(legacy, "reception") || core.WorkspaceGranted(legacy, core.ClinicWorkspace) || core.WorkflowAllowsActor(core.WorkflowCombined, legacy) {
+		t.Fatal("legacy accounts keep their reception workspace only")
+	}
+	for id, levels := range core.SeedAdministratorScopes(map[string]int{"clinical": 5}) {
+		if id == "clinic/clinical" && core.ApplicationScopeLevel(levels) != 5 {
+			t.Fatal("administrators hold the clinic workspace")
 		}
 	}
 }
@@ -48,43 +83,6 @@ func TestReadWorkflowModeDefaultsToSeparate(t *testing.T) {
 	}
 }
 
-func TestEffectiveWorkspaceRoleUsesCustomRoleBase(t *testing.T) {
-	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "c.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	for _, q := range []string{
-		`INSERT INTO users(id,portal,username,name,password_hash,permissions,created_at) VALUES('u','staff','u','U','x','[]','2026-12-02T00:00:00Z'),('w','staff','w','W','x','[]','2026-12-02T00:00:00Z')`,
-		`INSERT INTO system_role_definitions(id,base_role,name_ar,name_en,version,deleted) VALUES('custom1','clinician','مخصص','Custom',1,0)`,
-		`INSERT INTO system_role_memberships(user_id,role_id) VALUES('u','custom1')`,
-		`INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('u','clinician'),('w','clinician')`,
-	} {
-		if _, err = db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, id := range []string{"u", "w"} {
-		if role, err := core.EffectiveWorkspaceRole(context.Background(), db, id); err != nil || role != "clinician" {
-			t.Fatalf("%s: got %q %v", id, role, err)
-		}
-	}
-}
-
-func TestClinicianDefaultsUnionDoctorAndAssistant(t *testing.T) {
-	if _, ok := core.SystemRoleByID("clinician"); !ok {
-		t.Fatal("clinician missing from catalog")
-	}
-	got := core.DefaultSystemRoleLevels("clinician")
-	for _, base := range []string{"doctor", "assistant"} {
-		for app, level := range core.DefaultSystemRoleLevels(base) {
-			if got[app] < level {
-				t.Errorf("%s: clinician %d < %s %d", app, got[app], base, level)
-			}
-		}
-	}
-}
-
 func TestWorkflowModeApplicationIsCataloged(t *testing.T) {
 	for _, app := range core.ApplicationCatalog() {
 		if app.ID == "workflow-mode" {
@@ -94,16 +92,22 @@ func TestWorkflowModeApplicationIsCataloged(t *testing.T) {
 	t.Fatal("workflow-mode application missing")
 }
 
-func TestClinicDashboardScopeSummarisesBothWorkspaces(t *testing.T) {
-	a := core.Actor{Portal: "staff", ApplicationLevels: map[string]int{"patients": 3}, ApplicationScopes: map[string]map[string]int{
-		"doctor/clinical":     {"clinical": 3},
-		"reception/reception": {"payments": 3},
-	}}
+func TestClinicDashboardScopeSummarisesTheClinicWorkspace(t *testing.T) {
+	a := scopedActor("doctor", map[string]map[string]int{
+		"clinic/clinical":     {"clinical": 3, "payments": 3},
+		"reception/reception": {"refunds": 3},
+	})
 	projected, err := core.ScopeActor(a, "clinic/dashboard")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if projected.ApplicationLevels["clinical"] != 1 || projected.ApplicationLevels["payments"] != 1 {
+	if projected.ApplicationLevels["clinical"] != 1 || projected.ApplicationLevels["payments"] != 1 || projected.ApplicationLevels["refunds"] != 0 {
 		t.Fatalf("%v", projected.ApplicationLevels)
+	}
+}
+
+func TestClinicGuardianPortalOwnsGuardianAccountActions(t *testing.T) {
+	if !core.GuardianPortalScope("clinic/guardian-portal") || !core.GuardianPortalScope("reception/guardian-portal") || core.GuardianPortalScope("doctor/patients") {
+		t.Fatal("guardian portal scopes")
 	}
 }

@@ -40,7 +40,6 @@ export function AccountProfile({
       guardian: ar ? "ولي الأمر" : "Guardian",
       doctor: ar ? "الطبيب" : "Doctor",
       assistant: ar ? "الاستقبال" : "Reception",
-      clinician: ar ? "الطبيب والاستقبال" : "Doctor & Reception",
       admin: ar ? "الإدارة" : "Administration",
     }[role];
   const path = guardian ? "/guardian/profile" : "/staff/auth/profile";

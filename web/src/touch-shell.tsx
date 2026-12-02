@@ -87,11 +87,12 @@ export function touchTabLabel(id: string, lang: "ar" | "en", full: string) {
 function useDoctorBadges(
   enabled: boolean,
   scoped: boolean,
+  scope = "doctor/dashboard",
 ): Record<string, number> {
   const workday = useResource<Row>(
     enabled ? "/staff/dashboard?view=workday&limit=1" : null,
     "append",
-    { applicationScope: scoped ? "doctor/dashboard" : null },
+    { applicationScope: scoped ? scope : null },
   );
   const data = enabled ? workday.data : null;
   if (!data) return {};
@@ -283,7 +284,8 @@ export function TouchNavigation({
   label: string;
   badges?: Record<string, number | undefined>;
   /** Doctor workspace: show live waiting and in-room counts on its tabs. */
-  doctorBadges?: { scoped: boolean };
+  // scope: the home dashboard of the doctor or the combined clinic workspace.
+  doctorBadges?: { scoped: boolean; scope?: string };
   /** The current screen was opened from another one (back is available). */
   canGoBack?: boolean;
   onNavigate: (id: string) => void;
@@ -298,6 +300,7 @@ export function TouchNavigation({
   const live = useDoctorBadges(
     !!doctorBadges && items.some((item) => item.id === "dashboard"),
     !!doctorBadges?.scoped,
+    doctorBadges?.scope,
   );
   const counts: Record<string, number | undefined> = { ...live, ...badges };
   useEdgeSwipeBack(canGoBack, ar);

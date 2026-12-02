@@ -10,8 +10,9 @@ import { AppContext, useApp } from "./ui";
 import { clinicianDeskSection, readWorkspaceLocation } from "./workspace-model";
 import "./combined-clinical.css";
 
-// Each tab keeps the role and application access of the workspace it comes
-// from, whichever tab is shown, so neither remounts or loses its draft.
+// Each tab keeps the behaviour of the workspace it comes from and the clinic
+// workspace's clinical application, whichever tab is shown, so neither
+// remounts or loses its draft.
 function TabContext({
   role,
   scope,
@@ -94,7 +95,7 @@ export function CombinedClinical({
         aria-labelledby="combined-clinical-tab-desk"
         hidden={!desk}
       >
-        <TabContext role="assistant" scope="reception/reception">
+        <TabContext role="assistant" scope="clinic/clinical">
           <WithoutApplicationScope>
             <ReceptionShell>
               <ReceptionDesk clinic={clinic} />
@@ -108,7 +109,7 @@ export function CombinedClinical({
         aria-labelledby="combined-clinical-tab-examination"
         hidden={desk}
       >
-        <TabContext role="doctor" scope="doctor/clinical">
+        <TabContext role="doctor" scope="clinic/clinical">
           <Clinical clinic={clinic} />
         </TabContext>
       </div>

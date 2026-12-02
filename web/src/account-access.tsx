@@ -28,7 +28,7 @@ import {
   type ApplicationAccess,
   accessCommand,
 } from "./application-levels";
-import { staffWorkspaceRole, workflowMode } from "./workspace-model";
+import { staffWorkspaceRole } from "./workspace-model";
 import { SystemRolePermissions } from "./system-role-permissions";
 import type { SystemRole } from "./access-roles";
 import { seedApplicationScopes } from "./system-role-permission-groups";
@@ -73,20 +73,10 @@ function workspaceLabel(role: string, ar: boolean) {
       {
         doctor: ar ? "طبيب" : "Doctor",
         assistant: ar ? "استقبال" : "Reception",
-        clinician: ar ? "طبيب واستقبال" : "Doctor & Reception",
         admin: ar ? "مدير النظام" : "System Administrator",
       } as Record<string, string>
     )[role] || (ar ? "حساب سابق" : "Legacy Account")
   );
-}
-// Accounts keep their role when the clinic's workflow mode changes, but only
-// the roles of the active mode (and administrators) can sign in.
-export function workflowBlocksRole(
-  mode: "separate" | "combined",
-  role: string,
-) {
-  if (role === "admin" || role === "guardian") return false;
-  return mode === "combined" ? role !== "clinician" : role === "clinician";
 }
 const accountRole = (account: Row) =>
   staffWorkspaceRole({
@@ -115,8 +105,8 @@ function WorkspaceField({
     group === "administrators"
       ? ["admin"]
       : group === "team"
-        ? ["clinician", "doctor", "assistant"]
-        : ["clinician", "doctor", "assistant", "admin"];
+        ? ["doctor", "assistant"]
+        : ["doctor", "assistant", "admin"];
   const options = roles.length
     ? roles
         .filter((role) => {
@@ -361,10 +351,9 @@ export function AccountAccess({
                         <>
                           {(ar ? row.roleNameAr : row.roleNameEn) ||
                             workspaceLabel(accountRole(row), ar)}
-                          {workflowBlocksRole(
-                            workflowMode(actor),
-                            accountRole(row),
-                          ) && (
+                          {/* Accounts keep their role when the workflow mode
+                            changes; only those with its workspace sign in. */}
+                          {row.workflowAvailable === false && (
                             <>
                               {" "}
                               <AdministrationStatus tone="warning">
@@ -1191,9 +1180,7 @@ function AccountDetails({
           {null}
         </CommandForm>
       )}
-      {canEdit && (
-        <CredentialReissue key={selected.id} user={selected} />
-      )}
+      {canEdit && <CredentialReissue key={selected.id} user={selected} />}
     </Card>
   );
 }

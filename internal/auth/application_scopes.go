@@ -40,7 +40,7 @@ func requestApplicationActor(a core.Actor, r *http.Request) (core.Actor, error) 
 // Reception owns these guardian-only account actions inside its independent portal
 // application. Other account routes retain their global administration authority.
 func guardianPortalAccountRequest(r *http.Request) bool {
-	if r.Header.Get("X-PraxisRX-Application") != "reception/guardian-portal" || r.Method != http.MethodPost {
+	if !core.GuardianPortalScope(r.Header.Get("X-PraxisRX-Application")) || r.Method != http.MethodPost {
 		return false
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/staff/")

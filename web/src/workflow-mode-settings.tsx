@@ -10,9 +10,16 @@ import {
   type WorkflowModeValue,
 } from "./workflow-mode-choice";
 
+// Active staff accounts counted by the workflow modes they can sign in under.
+// Administrators sign in under both and are counted apart.
 type WorkflowModeState = {
   mode: WorkflowModeValue;
-  accounts: Record<"doctor" | "assistant" | "clinician" | "admin", number>;
+  accounts: {
+    administrators: number;
+    staff: number;
+    separate: number;
+    combined: number;
+  };
 };
 
 // Accounts that cannot sign in under a mode; administrators always can.
@@ -20,9 +27,7 @@ export function blockedAccounts(
   mode: WorkflowModeValue,
   accounts: WorkflowModeState["accounts"],
 ) {
-  return mode === "combined"
-    ? accounts.doctor + accounts.assistant
-    : accounts.clinician;
+  return accounts.staff - accounts[mode];
 }
 
 /** Administration application for switching between the separate doctor and
@@ -42,11 +47,11 @@ export function WorkflowModeSettings() {
   const allowedLabel =
     choice === "combined"
       ? ar
-        ? "طبيب واستقبال"
-        : "Doctor & Reception"
+        ? "مساحة العيادة"
+        : "the Clinic Workspace"
       : ar
-        ? "الطبيب والاستقبال"
-        : "Doctor and Reception";
+        ? "مساحة الطبيب أو مساحة الاستقبال"
+        : "the Doctor or Reception Workspace";
   const save = async () => {
     setBusy(true);
     try {
@@ -83,27 +88,25 @@ export function WorkflowModeSettings() {
             aria-label={ar ? "الحسابات الفعّالة" : "Active Accounts"}
           >
             <li>
-              {ar ? "طبيب: " : "Doctor: "}
-              {current.accounts.doctor}
+              {ar
+                ? "تدخل بمساحتي الطبيب والاستقبال: "
+                : "Doctor or reception workspace: "}
+              {current.accounts.separate}
             </li>
             <li>
-              {ar ? "استقبال: " : "Reception: "}
-              {current.accounts.assistant}
-            </li>
-            <li>
-              {ar ? "طبيب واستقبال: " : "Doctor & Reception: "}
-              {current.accounts.clinician}
+              {ar ? "تدخل بمساحة العيادة: " : "Clinic workspace: "}
+              {current.accounts.combined}
             </li>
             <li>
               {ar ? "مدير: " : "Administrator: "}
-              {current.accounts.admin}
+              {current.accounts.administrators}
             </li>
           </ul>
           {choice !== current.mode && (
             <p className="workflow-mode-warning" role="status">
               {ar
-                ? `بعد التغيير يدخل النظام حسابات «${allowedLabel}» والمدير فقط. سيُمنع ${blocked} من الحسابات الحالية من الدخول وتُغلق جلساتها المفتوحة، دون حذف بياناتها.`
-                : `After the change only ${allowedLabel} accounts and administrators can sign in. ${blocked} current accounts will be blocked and their open sessions closed; their data is kept.`}
+                ? `بعد التغيير يدخل النظام الحسابات التي يمنحها دورها ${allowedLabel}، والمدير. سيُمنع ${blocked} من الحسابات الحالية من الدخول وتُغلق جلساتها المفتوحة، دون حذف بياناتها.`
+                : `After the change, accounts whose role grants ${allowedLabel} sign in, together with administrators. ${blocked} current accounts will be blocked and their open sessions closed; their data is kept.`}
             </p>
           )}
           <div className="workflow-mode-actions">

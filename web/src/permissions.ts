@@ -92,8 +92,7 @@ const settingsResources = [
   "registration-sources",
   "registration-policy",
   "payment-methods",
-  "daily-capacity",
-  "portal-capacity",
+  "booking-capacity",
   "security",
   "vitals",
   "growth-standards",
@@ -174,11 +173,8 @@ export function projectApplicationActor(
       0;
   } else if (scope.endsWith("/dashboard")) {
     const workspace = scope.split("/")[0];
-    // The combined clinic workspace's home summarises both workspaces.
-    const prefixes =
-      workspace === "clinic" ? ["doctor/", "reception/"] : [workspace + "/"];
     for (const [id, grants] of Object.entries(actor.applicationScopes || {}))
-      if (prefixes.some((prefix) => id.startsWith(prefix)))
+      if (id.startsWith(workspace + "/"))
         for (const resource of applicationScopeResources[id] || [])
           if (grants[resource] > 0) levels[resource] = 1;
   } else {
@@ -270,8 +266,7 @@ for (const application of [
   "registration-sources",
   "registration-policy",
   "payment-methods",
-  "daily-capacity",
-  "portal-capacity",
+  "booking-capacity",
   "security",
   "system-health",
   "internet-access",

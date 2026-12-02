@@ -181,6 +181,12 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
+	mode, err := core.ReadWorkflowMode(r.Context(), tx)
+	if err != nil {
+		rows.Close()
+		core.Fail(w, r, err)
+		return
+	}
 	result := []map[string]any{}
 	a := core.ActorFrom(r.Context())
 	for rows.Next() {
@@ -233,6 +239,11 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		// their mutations. The current page's projected actor cannot describe
 		// authority over the target's other independently configured scopes.
 		row["canManage"] = accessDominates(a, target)
+		// Accounts keep their role when the workflow mode changes; this tells
+		// administrators which ones cannot sign in under the current mode.
+		if row["portal"] == "staff" {
+			row["workflowAvailable"] = core.WorkflowAllowsActor(mode, target)
+		}
 
 	}
 	visible := []map[string]any{}

@@ -3,43 +3,74 @@ package auth
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-type workflowModeState struct {
-	Mode     string         `json:"mode"`
-	Accounts map[string]int `json:"accounts"`
+// workflowAccounts counts active staff accounts by the workflow modes they can
+// sign in under. Administrators sign in under both and are counted apart.
+type workflowAccounts struct {
+	Administrators int `json:"administrators"`
+	Staff          int `json:"staff"`
+	Separate       int `json:"separate"`
+	Combined       int `json:"combined"`
 }
 
-// activeStaffRoles returns each active staff account's effective workspace role.
-func activeStaffRoles(ctx context.Context, q core.AccessQueryer) (map[string]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id FROM users WHERE portal='staff' AND active=1`)
+type workflowModeState struct {
+	Mode     string           `json:"mode"`
+	Accounts workflowAccounts `json:"accounts"`
+}
+
+// activeStaffAccounts loads every active staff account with its applied
+// application access, the same view sign-in uses.
+func activeStaffAccounts(ctx context.Context, q core.AccessQueryer) ([]core.Actor, error) {
+	rows, err := q.QueryContext(ctx, `SELECT u.id,u.portal,u.permissions,COALESCE(w.workspace_role,'') FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.portal='staff' AND u.active=1`)
 	if err != nil {
 		return nil, err
 	}
-	var ids []string
+	var out []core.Actor
 	for rows.Next() {
-		var id string
-		if err = rows.Scan(&id); err != nil {
+		var a core.Actor
+		var raw string
+		if err = rows.Scan(&a.ID, &a.Portal, &raw, &a.WorkspaceRole); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		ids = append(ids, id)
+		if err = json.Unmarshal([]byte(raw), &a.Permissions); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, a)
 	}
 	if err = rows.Close(); err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	for _, id := range ids {
-		role, err := core.EffectiveWorkspaceRole(ctx, q, id)
-		if err != nil {
+	for i := range out {
+		if err = core.ApplyApplicationAccess(ctx, q, &out[i]); err != nil {
 			return nil, err
 		}
-		out[id] = role
 	}
 	return out, nil
+}
+
+func countWorkflowAccounts(accounts []core.Actor) workflowAccounts {
+	var c workflowAccounts
+	for _, a := range accounts {
+		if a.WorkspaceRole == "admin" {
+			c.Administrators++
+			continue
+		}
+		c.Staff++
+		if core.WorkflowAllowsActor(core.WorkflowSeparate, a) {
+			c.Separate++
+		}
+		if core.WorkflowAllowsActor(core.WorkflowCombined, a) {
+			c.Combined++
+		}
+	}
+	return c
 }
 
 // Role-managed accounts also need the workflow-mode application; legacy
@@ -62,20 +93,16 @@ func (s *Service) workflowMode(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	roles, err := activeStaffRoles(ctx, s.e.DB)
+	accounts, err := activeStaffAccounts(ctx, s.e.DB)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	counts := map[string]int{"doctor": 0, "assistant": 0, "clinician": 0, "admin": 0}
-	for _, role := range roles {
-		counts[role]++
-	}
-	core.Reply(w, 200, workflowModeState{Mode: mode, Accounts: counts})
+	core.Reply(w, 200, workflowModeState{Mode: mode, Accounts: countWorkflowAccounts(accounts)})
 }
 
-// saveWorkflowMode switches the clinic's workflow. Accounts whose role does not
-// belong to the new mode keep their data but lose their open sessions.
+// saveWorkflowMode switches the clinic's workflow. Accounts without a
+// workspace of the new mode keep their data but lose their open sessions.
 func (s *Service) saveWorkflowMode(w http.ResponseWriter, r *http.Request) {
 	a := core.ActorFrom(r.Context())
 	if err := requireWorkflowAuthority(a, 3); err != nil {
@@ -95,23 +122,25 @@ func (s *Service) saveWorkflowMode(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "settings.workflow_mode", "workflow", b, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
-		roles, err := activeStaffRoles(ctx, tx)
+		accounts, err := activeStaffAccounts(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		if !core.WorkflowAllowsRole(b.Mode, roles[a.ID]) {
-			return nil, core.E("workflow_mode_self_lockout", 409)
+		for _, account := range accounts {
+			if account.ID == a.ID && !core.WorkflowAllowsActor(b.Mode, account) {
+				return nil, core.E("workflow_mode_self_lockout", 409)
+			}
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES('workflow',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`, core.JSON(core.WorkflowSetting{Mode: b.Mode}), core.Time(s.e.CommandTime(tx))); err != nil {
 			return nil, err
 		}
 		disabled := 0
-		for id, role := range roles {
-			if core.WorkflowAllowsRole(b.Mode, role) {
+		for _, account := range accounts {
+			if core.WorkflowAllowsActor(b.Mode, account) {
 				continue
 			}
 			disabled++
-			if _, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, id); err != nil {
+			if _, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, account.ID); err != nil {
 				return nil, err
 			}
 		}

@@ -1362,9 +1362,12 @@ for (const lang of ["ar", "en"] as const) {
       name: ar ? "المرضى" : "Patients",
       exact: true,
     });
-    await expect(patientFields).toHaveCount(2);
+    // Doctor, reception and clinic workspaces; the clinic workspace is an
+    // explicit choice and is never seeded from the role's other levels.
+    await expect(patientFields).toHaveCount(3);
     await expect(patientFields.nth(0)).toHaveValue("3");
     await expect(patientFields.nth(1)).toHaveValue("3");
+    await expect(patientFields.nth(2)).toHaveValue("");
     await details
       .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
       .click();
@@ -1382,6 +1385,11 @@ for (const lang of ["ar", "en"] as const) {
     expect(
       writes[0].body.applicationScopes["doctor/patient-file"],
     ).toMatchObject({ patients: 5, clinical: 5, refunds: 5 });
+    expect(writes[0].body.applicationScopes["clinic/clinical"]).toMatchObject({
+      patients: 0,
+      clinical: 0,
+      payments: 0,
+    });
     await details
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();

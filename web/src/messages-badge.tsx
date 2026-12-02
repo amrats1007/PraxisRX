@@ -1,12 +1,12 @@
 import { useApp, useResource } from "./ui";
-import { useActiveWorkspaceRole } from "./active-workspace";
+import { useWorkspaceShellRole } from "./active-workspace";
 import { messagesScope } from "./messages-access";
 import "./messages-badge.css";
 
 /** Unread guardian-message count shown beside the Messages navigation item. */
 export function MessagesNavBadge() {
   const { actor, lang } = useApp();
-  const role = useActiveWorkspaceRole();
+  const role = useWorkspaceShellRole();
   const guardian = actor?.portal === "guardian";
   const summary = useResource<{ unread: number }>(
     guardian ? "/guardian/messages/summary" : "/staff/messages/summary",

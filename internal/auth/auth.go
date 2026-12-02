@@ -241,8 +241,9 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	return a, csrf, nil
 }
 
-// workflowGate rejects staff accounts whose role is outside the clinic's
-// active workflow mode. Guardians are never affected.
+// workflowGate rejects staff accounts without a workspace of the clinic's
+// active workflow mode. It needs the actor's applied application access.
+// Guardians are never affected.
 func (s *Service) workflowGate(ctx context.Context, a core.Actor) error {
 	if a.Portal != "staff" {
 		return nil
@@ -251,11 +252,7 @@ func (s *Service) workflowGate(ctx context.Context, a core.Actor) error {
 	if err != nil {
 		return err
 	}
-	role, err := core.EffectiveWorkspaceRole(ctx, s.e.DB, a.ID)
-	if err != nil {
-		return err
-	}
-	if !core.WorkflowAllowsRole(mode, role) {
+	if !core.WorkflowAllowsActor(mode, a) {
 		return core.E("workflow_role_disabled", 403)
 	}
 	return nil

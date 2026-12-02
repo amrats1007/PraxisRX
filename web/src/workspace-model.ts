@@ -38,8 +38,11 @@ import {
   visibleAdministrationApplications,
 } from "./administration-model";
 
+// "clinician" is the combined clinic workspace. It is a workspace, not an
+// account role: accounts keep their doctor or reception role.
 export type StaffWorkspaceRole = "doctor" | "assistant" | "clinician" | "admin";
 export type WorkRole = "doctor" | "assistant" | "clinician";
+export type AccountWorkspaceRole = "doctor" | "assistant" | "admin";
 export type WorkspaceSurface = "work" | "admin" | "guardian";
 export type WorkspaceLocation = {
   surface: WorkspaceSurface;
@@ -60,7 +63,7 @@ export function workflowMode(actor: Actor | null) {
   return actor?.workflowMode === "combined" ? "combined" : "separate";
 }
 // Pages of the combined clinic workspace that come from the reception
-// workspace keep reception behaviour and their reception application scope.
+// workspace keep reception behaviour.
 const receptionScopedPages = new Set([
   "booking-requests",
   "guardian-portal",
@@ -83,7 +86,7 @@ export function clinicianPageRole(
     ? "assistant"
     : "doctor";
 }
-export function staffWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
+export function staffWorkspaceRole(actor: Actor | null): AccountWorkspaceRole {
   if (actor?.workspaceRole) return actor.workspaceRole;
   if (
     actor?.permissions.includes("*") ||
@@ -130,10 +133,14 @@ const guardian: WorkspaceItem[] = [
   { id: "finance", icon: Wallet },
   { id: "profile", icon: Settings },
 ];
-function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
+function receptionNavigation(
+  actor: Actor | null,
+  workspace: "reception" | "clinic" = "reception",
+): WorkspaceItem[] {
   const scoped = (page: string) =>
-    projectApplicationActor(actor, `reception/${page}`);
-  const deskActor = scoped("reception");
+    projectApplicationActor(actor, `${workspace}/${page}`);
+  // In the clinic workspace the clinical application hosts the desk.
+  const deskActor = scoped(workspace === "clinic" ? "clinical" : "reception");
   const c = receptionCapabilities(deskActor);
   const booking = receptionCapabilities(scoped("booking-requests"));
   const registry = receptionCapabilities(scoped("patients"));
@@ -166,24 +173,24 @@ function receptionNavigation(actor: Actor | null): WorkspaceItem[] {
     ...(merge.registryRead && merge.merge
       ? [{ id: "patient-merge", icon: GitMerge }]
       : []),
-    ...(messagingLevel(actor, "reception/messages") > 0
+    ...(messagingLevel(actor, `${workspace}/messages`) > 0
       ? [{ id: "messages", icon: MessagesSquare }]
       : []),
   ];
   return [{ id: "dashboard", icon: House }, ...items];
 }
+// The clinic workspace's applications come from the role's clinic workspace
+// grants, independent of its doctor and reception workspaces.
 function clinicianNavigation(actor: Actor | null): WorkspaceItem[] {
-  const reception = receptionNavigation(actor).filter(
+  const navigation = receptionNavigation(actor, "clinic");
+  const reception = navigation.filter(
     (item) => item.id !== "dashboard" && item.id !== "reception",
   );
-  // The clinical application also hosts the reception desk, so either grant
-  // opens it; each tab still checks its own application.
+  // The clinical application hosts the desk and the examination.
   const examination =
-    granted(projectApplicationActor(actor, "doctor/clinical"), clinical)
+    granted(projectApplicationActor(actor, "clinic/clinical"), clinical)
       .length > 0;
-  const desk = receptionNavigation(actor).some(
-    (item) => item.id === "reception",
-  );
+  const desk = navigation.some((item) => item.id === "reception");
   return [
     { id: "dashboard", icon: House },
     ...(examination || desk ? clinical : []),
@@ -208,6 +215,15 @@ export function administratorWorkspaces(actor: Actor | null): WorkRole[] {
   if (receptionNavigation(actor).length > 1) result.push("assistant");
   return result;
 }
+// The workspace an account works in: the combined workflow opens the clinic
+// workspace for every account except administrators, whose home is
+// administration; the separate workflow opens the account role's workspace.
+export function defaultWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
+  const role = staffWorkspaceRole(actor);
+  return workflowMode(actor) === "combined" && role !== "admin"
+    ? "clinician"
+    : role;
+}
 export function activeWorkspaceRole(
   actor: Actor | null,
   location: WorkspaceLocation,
@@ -216,12 +232,12 @@ export function activeWorkspaceRole(
     location.workspace &&
     administratorWorkspaces(actor).includes(location.workspace)
     ? location.workspace
-    : staffWorkspaceRole(actor);
+    : defaultWorkspaceRole(actor);
 }
 export function workspaceNavigation(
   actor: Actor | null,
   surface: WorkspaceSurface,
-  workRole = staffWorkspaceRole(actor),
+  workRole = defaultWorkspaceRole(actor),
 ): WorkspaceItem[] {
   if (actor?.portal === "guardian")
     return guardian.filter((item) => guardianPageAccess(actor, item.id));
@@ -294,7 +310,7 @@ export function resolveWorkspaceLocation(
         : !location.workspace && available.includes("doctor")
           ? "doctor"
           : undefined;
-  const workRole = workspace || staffWorkspaceRole(actor);
+  const workRole = workspace || defaultWorkspaceRole(actor);
   const surface: WorkspaceSurface =
     actor.portal === "guardian"
       ? "guardian"
@@ -409,18 +425,16 @@ export function workspaceApplicationScope(
       : null;
   }
   if (location.surface !== "work") return null;
-  if (workRole === "clinician") {
-    if (location.page === "dashboard") return "clinic/dashboard";
-    if (clinicianDeskSection(location)) return "reception/reception";
-    return `${clinicianPageRole(location) === "assistant" ? "reception" : "doctor"}/${location.page}`;
-  }
+  if (workRole === "clinician")
+    // One clinic application covers the clinical page's desk and examination.
+    return `clinic/${location.page}`;
   return `${workRole === "assistant" ? "reception" : "doctor"}/${location.page}`;
 }
 export function workspaceTitle(
   actor: Actor | null,
   surface: WorkspaceSurface,
   lang: "ar" | "en",
-  workRole = staffWorkspaceRole(actor),
+  workRole = defaultWorkspaceRole(actor),
 ) {
   if (surface === "guardian")
     return lang === "ar" ? "مساحة ولي الأمر" : "Guardian Workspace";

@@ -108,6 +108,40 @@ const workspaces: WorkspaceDefinition[] = [
     ],
   },
   {
+    // The combined clinic workspace. Its clinical application hosts both the
+    // reception desk and the examination.
+    id: "clinic",
+    nameAr: "مساحة العيادة",
+    nameEn: "Clinic Workspace",
+    applications: [
+      { id: "clinical", permissions: patientFiles.permissions },
+      {
+        id: "booking-requests",
+        permissions: [
+          "appointments",
+          "patients",
+          "guardians",
+          "visits",
+          "intake",
+        ],
+      },
+      {
+        id: "guardian-portal",
+        permissions: [
+          "patients",
+          "guardians",
+          "visits",
+          "appointments",
+          "intake",
+        ],
+      },
+      patientRegistry,
+      patientFiles,
+      { id: "patient-merge", permissions: ["patients", "guardians"] },
+      { id: "messages", permissions: ["messages"] },
+    ],
+  },
+  {
     id: "administration",
     nameAr: "مساحة الإدارة",
     nameEn: "Administration Workspace",
@@ -158,7 +192,8 @@ export function seedApplicationScopes(
         scope,
         saved?.[scope]
           ? applicationScopeLevel(saved[scope])
-          : configured
+          : // The clinic workspace is an explicit choice, never seeded.
+            configured || scope.startsWith("clinic/")
             ? 0
             : applicationScopeLevel(
                 Object.fromEntries(

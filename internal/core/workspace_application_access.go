@@ -28,7 +28,31 @@ func ApplicationScopeCatalog() []ApplicationScopeDefinition {
 		{"reception/patient-file", append([]string{}, files...)},
 		{"reception/patient-merge", []string{"patients", "guardians"}},
 		{"reception/messages", []string{"messages"}},
+		// The combined clinic workspace. Its clinical application hosts both the
+		// reception desk and the examination.
+		{"clinic/clinical", append([]string{}, files...)},
+		{"clinic/booking-requests", []string{"patients", "guardians", "appointments", "visits", "intake"}},
+		{"clinic/guardian-portal", []string{"patients", "guardians", "visits", "appointments", "intake"}},
+		{"clinic/patients", append([]string{}, patients...)},
+		{"clinic/patient-file", append([]string{}, files...)},
+		{"clinic/patient-merge", []string{"patients", "guardians"}},
+		{"clinic/messages", []string{"messages"}},
 	}
+}
+
+// ClinicWorkspace is the combined workflow's workspace. It is granted only by
+// an explicit choice in a role, never seeded from the role's other levels.
+const ClinicWorkspace = "clinic"
+
+// GuardianPortalScope reports the guardian portal application of the
+// reception or the clinic workspace, which owns guardian-only account actions.
+func GuardianPortalScope(scope string) bool {
+	return scope == "reception/guardian-portal" || scope == ClinicWorkspace+"/guardian-portal"
+}
+
+func scopeWorkspace(scope string) string {
+	workspace, _, _ := strings.Cut(scope, "/")
+	return workspace
 }
 
 // ApplicationScopeLevel is the single level an application grants. Saved
@@ -76,9 +100,23 @@ func IsOperationalApplication(id string) bool {
 }
 
 func SeedApplicationScopes(levels map[string]int) map[string]map[string]int {
+	return seedApplicationScopes(levels, false)
+}
+
+// SeedAdministratorScopes also opens the clinic workspace, which the fixed
+// administrator role holds like every other workspace.
+func SeedAdministratorScopes(levels map[string]int) map[string]map[string]int {
+	return seedApplicationScopes(levels, true)
+}
+
+func seedApplicationScopes(levels map[string]int, clinic bool) map[string]map[string]int {
 	out := map[string]map[string]int{}
 	for _, scope := range ApplicationScopeCatalog() {
 		level := 0
+		if !clinic && scopeWorkspace(scope.ID) == ClinicWorkspace {
+			out[scope.ID] = uniformApplicationScope(scope, 0)
+			continue
+		}
 		for _, id := range scope.Permissions {
 			if levels[id] > level {
 				level = levels[id]
@@ -205,7 +243,7 @@ func ScopeActor(a Actor, scope string) (Actor, error) {
 		}
 	}
 	// The combined clinic workspace's home summarises both workspaces.
-	dashboard := scope == "doctor/dashboard" || scope == "reception/dashboard" || scope == "clinic/dashboard"
+	dashboard := scope == "doctor/dashboard" || scope == "reception/dashboard" || scope == ClinicWorkspace+"/dashboard"
 	administrative := false
 	if strings.HasPrefix(scope, "administration/") {
 		id := strings.TrimPrefix(scope, "administration/")
@@ -242,7 +280,7 @@ func ScopeActor(a Actor, scope string) (Actor, error) {
 	if dashboard {
 		prefix := strings.Split(scope, "/")[0] + "/"
 		for candidate, levels := range scopes {
-			if strings.HasPrefix(candidate, prefix) || prefix == "clinic/" && (strings.HasPrefix(candidate, "doctor/") || strings.HasPrefix(candidate, "reception/")) {
+			if strings.HasPrefix(candidate, prefix) {
 				for id, level := range levels {
 					if level > 0 {
 						projected[id] = 1

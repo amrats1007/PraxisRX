@@ -12,16 +12,16 @@ export function workflowModeOptions(ar: boolean) {
         ? "مساحتا الطبيب والاستقبال"
         : "Doctor and Reception Workspaces",
       help: ar
-        ? "مساحة للطبيب ومساحة للاستقبال، يدخلهما حسابات الطبيب والاستقبال. يمر المريض بقائمة الانتظار والاستكمال قبل الكشف."
-        : "A doctor workspace and a reception workspace, used by doctor and reception accounts. Patients go through the waiting list and pre-examination intake.",
+        ? "مساحة للطبيب ومساحة للاستقبال. يدخل النظام الحسابات التي يمنحها دورها مساحة الطبيب أو مساحة الاستقبال. يمر المريض بقائمة الانتظار والاستكمال قبل الكشف."
+        : "A doctor workspace and a reception workspace. Accounts whose role grants the doctor or reception workspace sign in. Patients go through the waiting list and pre-examination intake.",
     },
     {
       id: "combined" as const,
       Icon: Stethoscope,
       title: ar ? "مساحة العيادة المدمجة" : "Combined Clinic Workspace",
       help: ar
-        ? "مساحة واحدة يجتمع فيها الحجز والتسجيل والكشف، ويُسجَّل المريض في غرفة الكشف مباشرة. يدخلها حسابات «طبيب واستقبال» فقط إلى جانب المدير."
-        : "One workspace for booking, registration and examination, where patients can be registered straight into the exam room. Only Doctor & Reception accounts and administrators sign in.",
+        ? "مساحة واحدة يجتمع فيها الحجز والتسجيل والكشف، ويُسجَّل المريض في غرفة الكشف مباشرة. يدخل النظام الحسابات التي يمنحها دورها «مساحة العيادة» من «إدارة الأدوار»، إلى جانب المدير."
+        : "One workspace for booking, registration and examination, where patients can be registered straight into the exam room. Accounts whose role grants the Clinic Workspace in Role Management sign in, together with administrators.",
     },
   ];
 }

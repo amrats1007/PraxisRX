@@ -70,9 +70,6 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = backupBeforeMeasurementCatalog(ctx, db, path); err != nil {
 		return fail(err)
 	}
-	if err = applyClinicianRoleConstraints(ctx, db); err != nil {
-		return fail(err)
-	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fail(err)
@@ -170,6 +167,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		return fail(err)
 	}
 	if err = applyPolicyTitleRename(ctx, tx); err != nil {
+		return fail(err)
+	}
+	if err = applyClinicianRoleRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
 	if err = applyJSONWriteGuards(ctx, tx); err != nil {

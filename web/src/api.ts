@@ -15,7 +15,7 @@ export type Actor = {
   applicationScopes?: Record<string, Record<string, number>>;
   applicationScopesConfigured?: boolean;
   applicationBaseLevels?: Record<string, number>;
-  workspaceRole?: "doctor" | "assistant" | "clinician" | "admin";
+  workspaceRole?: "doctor" | "assistant" | "admin";
   workflowMode?: "separate" | "combined";
   roleNameAr?: string;
   roleNameEn?: string;

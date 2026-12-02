@@ -4,8 +4,14 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import type { Actor } from "../src/api";
 import { projectApplicationActor } from "../src/permissions";
 import {
+  applicationScopeLevel,
+  applicationScopeResources,
+  seedApplicationScopes,
+} from "../src/system-role-permission-groups";
+import {
   activeWorkspaceRole,
   administratorWorkspaces,
+  defaultWorkspaceRole,
   clinicianPageRole,
   resolveWorkspaceLocation,
   staffWorkspaceRole,
@@ -15,20 +21,49 @@ import {
   workspaceTitle,
 } from "../src/workspace-model";
 
-const clinician: Actor = {
-  id: "c",
-  name: "Clinician",
+// Accounts keep their doctor or reception role; the combined workflow opens
+// the clinic workspace, whose applications come from the role's clinic grants.
+const doctor: Actor = {
+  id: "d",
+  name: "Doctor",
   portal: "staff",
-  workspaceRole: "clinician",
+  workspaceRole: "doctor",
   workflowMode: "combined",
   permissions: ["*"],
   mustChangePassword: false,
 };
-const admin: Actor = { ...clinician, id: "m", workspaceRole: "admin" };
+const admin: Actor = { ...doctor, id: "m", workspaceRole: "admin" };
+const clinicScopes = (
+  levels: Record<string, number>,
+): Record<string, Record<string, number>> => ({
+  "doctor/clinical": { clinical: 3 },
+  "reception/reception": { visits: 3, payments: 3 },
+  ...Object.fromEntries(
+    Object.entries(levels).map(([scope, level]) => [
+      `clinic/${scope}`,
+      { patients: level },
+    ]),
+  ),
+});
+const scopedDoctor = (levels: Record<string, number>): Actor => ({
+  ...doctor,
+  permissions: [],
+  applicationLevels: { patients: 3, clinical: 3, visits: 3, payments: 3 },
+  applicationScopesConfigured: true,
+  applicationScopes: clinicScopes(levels),
+});
 
-test("clinician navigation merges doctor and reception applications", () => {
-  expect(staffWorkspaceRole(clinician)).toBe("clinician");
-  const ids = workspaceNavigation(clinician, "work").map((item) => item.id);
+test("the combined workflow opens the clinic workspace for doctor and reception roles", () => {
+  expect(staffWorkspaceRole(doctor)).toBe("doctor");
+  expect(defaultWorkspaceRole(doctor)).toBe("clinician");
+  expect(defaultWorkspaceRole({ ...doctor, workspaceRole: "assistant" })).toBe(
+    "clinician",
+  );
+  expect(defaultWorkspaceRole({ ...doctor, workflowMode: "separate" })).toBe(
+    "doctor",
+  );
+  expect(defaultWorkspaceRole(admin)).toBe("admin");
+  const ids = workspaceNavigation(doctor, "work").map((item) => item.id);
   expect(ids).toEqual([
     "dashboard",
     "clinical",
@@ -39,6 +74,14 @@ test("clinician navigation merges doctor and reception applications", () => {
     "patient-merge",
     "messages",
   ]);
+});
+
+test("clinic workspace applications follow the role's clinic grants only", () => {
+  const ids = (actor: Actor) =>
+    workspaceNavigation(actor, "work", "clinician").map((item) => item.id);
+  expect(ids(scopedDoctor({ patients: 1 }))).toEqual(["dashboard", "patients"]);
+  // Doctor and reception workspace grants do not open clinic applications.
+  expect(ids(scopedDoctor({}))).toEqual(["dashboard"]);
 });
 
 test("combined pages run as the workspace they come from", () => {
@@ -53,44 +96,43 @@ test("combined pages run as the workspace they come from", () => {
   );
 });
 
-test("combined pages use the existing application scope of their origin", () => {
-  const scoped = { ...clinician, applicationScopesConfigured: true } as Actor;
+test("clinic workspace pages use clinic applications", () => {
+  const scoped = { ...doctor, applicationScopesConfigured: true } as Actor;
   const at = (page: string, section?: string) =>
     workspaceApplicationScope(scoped, { surface: "work", page, section });
-  expect(at("clinical")).toBe("doctor/clinical");
-  expect(at("clinical", "desk")).toBe("reception/reception");
-  expect(at("booking-requests")).toBe("reception/booking-requests");
-  expect(at("patients")).toBe("reception/patients");
+  expect(at("clinical")).toBe("clinic/clinical");
+  expect(at("clinical", "desk")).toBe("clinic/clinical");
+  expect(at("booking-requests")).toBe("clinic/booking-requests");
+  expect(at("patients")).toBe("clinic/patients");
   expect(at("dashboard")).toBe("clinic/dashboard");
 });
 
-test("the clinic dashboard scope summarises both workspaces", () => {
+test("the clinic dashboard scope summarises the clinic workspace only", () => {
   const projected = projectApplicationActor(
-    {
-      ...clinician,
-      permissions: [],
-      applicationLevels: { patients: 3 },
-      applicationScopesConfigured: true,
-      applicationScopes: {
-        "doctor/clinical": { clinical: 3 },
-        "reception/reception": { payments: 3 },
-      },
-    },
+    scopedDoctor({ "patient-file": 3 }),
     "clinic/dashboard",
   );
-  expect(projected?.applicationLevels?.clinical).toBe(1);
-  expect(projected?.applicationLevels?.payments).toBe(1);
+  expect(projected?.applicationLevels?.patients).toBe(1);
+  expect(projected?.applicationLevels?.clinical).toBe(0);
+  expect(projected?.applicationLevels?.payments).toBe(0);
+});
+
+test("the clinic workspace is a separate role section that is never seeded", () => {
+  expect(applicationScopeResources["clinic/clinical"]).toContain("payments");
+  const seeded = seedApplicationScopes({ patients: 3, clinical: 3 });
+  expect(applicationScopeLevel(seeded["doctor/clinical"])).toBe(3);
+  expect(applicationScopeLevel(seeded["clinic/clinical"])).toBe(0);
 });
 
 test("the clinical desk tab survives location resolution", () => {
-  const location = resolveWorkspaceLocation(clinician, {
+  const location = resolveWorkspaceLocation(doctor, {
     surface: "work",
     page: "clinical",
     section: "desk",
   });
   expect(location.section).toBe("desk");
   expect(
-    resolveWorkspaceLocation(clinician, {
+    resolveWorkspaceLocation(doctor, {
       surface: "work",
       page: "clinical",
       section: "other",
@@ -113,8 +155,11 @@ test("administrators see only the workspaces of the active mode", () => {
 });
 
 test("combined workspace title", () => {
-  expect(workspaceTitle(clinician, "work", "ar")).toBe("مساحة العيادة");
-  expect(workspaceTitle(clinician, "work", "en")).toBe("Clinic Workspace");
+  expect(workspaceTitle(doctor, "work", "ar")).toBe("مساحة العيادة");
+  expect(workspaceTitle(doctor, "work", "en")).toBe("Clinic Workspace");
+  expect(
+    workspaceTitle({ ...doctor, workflowMode: "separate" }, "work", "en"),
+  ).toBe("Doctor Workspace");
 });
 
 test.describe("combined clinic workspace in the browser", () => {
@@ -128,7 +173,7 @@ test.describe("combined clinic workspace in the browser", () => {
     await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
     const f = await receptionFixture(page, {
       permissions: ["*"],
-      role: workflowMode === "combined" ? "clinician" : "assistant",
+      role: "assistant",
       workflowMode,
       path:
         workflowMode === "combined"

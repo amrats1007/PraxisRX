@@ -1462,7 +1462,10 @@ function App() {
         active={active}
         doctorBadges={
           location.surface === "work" && (workRole === "doctor" || clinician)
-            ? { scoped: !!actor.applicationScopesConfigured }
+            ? {
+                scoped: !!actor.applicationScopesConfigured,
+                scope: clinician ? "clinic/dashboard" : "doctor/dashboard",
+              }
             : undefined
         }
         moreActive={profileOpen}

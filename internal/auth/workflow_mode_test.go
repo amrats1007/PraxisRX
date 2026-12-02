@@ -1,21 +1,47 @@
 package auth
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-// workflowFixture creates one signed-in account per staff workspace role.
+// workflowFixture creates one signed-in account for each workspace: doctor,
+// reception and administrator roles, and "clinic", whose custom role opens only
+// the combined clinic workspace.
 func workflowFixture(t *testing.T) (*authFixture, map[string]authClient) {
 	t.Helper()
 	f := fixture(t)
 	clients := map[string]authClient{}
-	for _, role := range []string{"doctor", "assistant", "clinician", "admin"} {
+	for _, role := range []string{"doctor", "assistant", "admin"} {
 		clients[role] = f.actor(role, "staff", []string{"*"})
 		if _, err := f.db.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES(?,?)", role, role); err != nil {
 			t.Fatal(err)
+		}
+	}
+	clients["clinic"] = f.actor("clinic", "staff", []string{})
+	statements := []string{
+		`INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('clinic','doctor')`,
+		`INSERT INTO system_role_definitions(id,base_role,name_ar,name_en,version,deleted) VALUES('clinic-role','doctor','العيادة','Clinic',1,0)`,
+		`INSERT INTO system_role_memberships(user_id,role_id) VALUES('clinic','clinic-role')`,
+	}
+	for _, id := range []string{"patients", "visits", "clinical"} {
+		statements = append(statements, `INSERT INTO custom_system_role_grants(role_id,application_id,level) VALUES('clinic-role','`+id+`',3)`)
+	}
+	for _, scope := range core.ApplicationScopeCatalog() {
+		level := "0"
+		if scope.ID == "clinic/clinical" {
+			level = "3"
+		}
+		for _, id := range scope.Permissions {
+			statements = append(statements, `INSERT INTO custom_system_role_scope_grants(role_id,scope_id,application_id,level) VALUES('clinic-role','`+scope.ID+`','`+id+`',`+level+`)`)
+		}
+	}
+	for _, q := range statements {
+		if _, err := f.db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
 		}
 	}
 	return f, clients
@@ -33,19 +59,19 @@ func signIn(f *authFixture, username string) (int, string) {
 	return out.Code, out.Body.String()
 }
 
-func TestSeparateWorkflowRejectsClinicianSignIn(t *testing.T) {
+func TestSeparateWorkflowRejectsClinicWorkspaceOnlyAccounts(t *testing.T) {
 	f, _ := workflowFixture(t)
-	for user, want := range map[string]int{"doctor": 200, "assistant": 200, "admin": 200, "clinician": 403} {
+	for user, want := range map[string]int{"doctor": 200, "assistant": 200, "admin": 200, "clinic": 403} {
 		if got, body := signIn(f, user); got != want {
 			t.Errorf("%s: %d want %d %s", user, got, want, body)
 		}
 	}
 }
 
-func TestCombinedWorkflowSignsInOnlyClinicianAndAdmin(t *testing.T) {
+func TestCombinedWorkflowSignsInOnlyClinicWorkspaceAndAdmin(t *testing.T) {
 	f, _ := workflowFixture(t)
 	setWorkflow(t, f, core.WorkflowCombined)
-	for user, want := range map[string]int{"doctor": 403, "assistant": 403, "admin": 200, "clinician": 200} {
+	for user, want := range map[string]int{"doctor": 403, "assistant": 403, "admin": 200, "clinic": 200} {
 		got, body := signIn(f, user)
 		if got != want {
 			t.Errorf("%s: %d want %d %s", user, got, want, body)
@@ -63,13 +89,13 @@ func TestOpenSessionIsRejectedOutsideItsWorkflow(t *testing.T) {
 	if out.Code != 401 || !strings.Contains(out.Body.String(), "workflow_role_disabled") {
 		t.Fatalf("%d %s", out.Code, out.Body.String())
 	}
-	wantStatus(t, f.request(clients["clinician"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
+	wantStatus(t, f.request(clients["clinic"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
 }
 
 func TestSessionCarriesWorkflowMode(t *testing.T) {
 	f, clients := workflowFixture(t)
 	setWorkflow(t, f, core.WorkflowCombined)
-	out := f.request(clients["clinician"], "GET", "/api/v1/staff/auth/me", "", "")
+	out := f.request(clients["clinic"], "GET", "/api/v1/staff/auth/me", "", "")
 	wantStatus(t, out, 200)
 	if actor := data(t, out)["actor"].(map[string]any); actor["workflowMode"] != core.WorkflowCombined {
 		t.Fatalf("actor %v", actor)
@@ -112,7 +138,7 @@ func TestAdministratorSwitchesWorkflowAndBlockedSessionsEnd(t *testing.T) {
 	if sessions != 0 {
 		t.Fatalf("%d blocked sessions remain", sessions)
 	}
-	wantStatus(t, f.request(clients["clinician"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
+	wantStatus(t, f.request(clients["clinic"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
 	wantStatus(t, f.request(clients["admin"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
 }
 
@@ -146,7 +172,27 @@ func TestWorkflowModeStateCountsAccounts(t *testing.T) {
 	wantStatus(t, out, 200)
 	state := data(t, out)
 	accounts := state["accounts"].(map[string]any)
-	if state["mode"] != "separate" || accounts["clinician"] != float64(1) || accounts["doctor"] != float64(1) || accounts["admin"] != float64(1) {
+	// doctor and reception sign in separately; only "clinic" in the combined mode.
+	if state["mode"] != "separate" || accounts["administrators"] != float64(1) || accounts["staff"] != float64(3) || accounts["separate"] != float64(2) || accounts["combined"] != float64(1) {
 		t.Fatalf("%v", state)
+	}
+}
+
+func TestAccountListMarksAccountsOutsideTheWorkflow(t *testing.T) {
+	f, clients := workflowFixture(t)
+	setWorkflow(t, f, core.WorkflowCombined)
+	out := f.request(clients["admin"], "GET", "/api/v1/staff/users", "", "")
+	wantStatus(t, out, 200)
+	var body struct {
+		Data []map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(out.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"doctor": false, "assistant": false, "clinic": true, "admin": true}
+	for _, row := range body.Data {
+		if expected, ok := want[row["id"].(string)]; ok && row["workflowAvailable"] != expected {
+			t.Errorf("%s: workflowAvailable=%v want %v", row["id"], row["workflowAvailable"], expected)
+		}
 	}
 }

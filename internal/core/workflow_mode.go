@@ -8,7 +8,7 @@ import (
 )
 
 // The clinic works either with separate doctor and reception workspaces or
-// with one combined clinic workspace used by doctor-and-reception accounts.
+// with one combined clinic workspace.
 const (
 	WorkflowSeparate = "separate"
 	WorkflowCombined = "combined"
@@ -40,34 +40,46 @@ func ReadWorkflowMode(ctx context.Context, q AccessQueryer) (string, error) {
 	return s.Mode, nil
 }
 
-// EffectiveWorkspaceRole maps an account to doctor, assistant, clinician,
-// admin or guardian. A custom role resolves to its base role.
-func EffectiveWorkspaceRole(ctx context.Context, q AccessQueryer, userID string) (string, error) {
-	id, err := ResolveSystemRoleID(ctx, q, userID)
-	if err != nil {
-		return "", err
+// WorkspaceGranted reports whether an account's role opens any application of
+// a workspace ("doctor", "reception" or "clinic"). Call it after
+// ApplyApplicationAccess. Accounts without role-managed applications keep the
+// workspace of their legacy role and never receive the clinic workspace.
+func WorkspaceGranted(a Actor, workspace string) bool {
+	if a.ApplicationLevels == nil {
+		switch workspace {
+		case "doctor":
+			return a.WorkspaceRole == "doctor"
+		case "reception":
+			return a.WorkspaceRole == "assistant"
+		}
+		return false
 	}
-	switch id {
-	case "doctor", "assistant", "clinician", "admin", "guardian":
-		return id, nil
+	scopes := a.ApplicationScopes
+	if scopes == nil {
+		scopes = SeedApplicationScopes(a.ApplicationLevels)
 	}
-	var base string
-	if err = q.QueryRowContext(ctx, `SELECT base_role FROM system_role_definitions WHERE id=?`, id).Scan(&base); err != nil {
-		return "", err
+	for id, levels := range scopes {
+		if scopeWorkspace(id) == workspace && ApplicationScopeLevel(levels) > 0 {
+			return true
+		}
 	}
-	return base, nil
+	return false
 }
 
-// WorkflowAllowsRole decides whether an account may sign in under a mode.
+// WorkflowAllowsActor decides whether a staff account may sign in under a
+// mode: the combined workflow admits accounts with the clinic workspace, the
+// separate workflow accounts with the doctor or reception workspace. Accounts
+// without any work workspace (administration-only accounts) are unaffected.
 // Administrators can always sign in so a clinic can never lock itself out,
 // and the guardian portal is independent of the staff workflow.
-func WorkflowAllowsRole(mode, role string) bool {
-	switch role {
-	case "admin", "guardian":
+func WorkflowAllowsActor(mode string, a Actor) bool {
+	if a.Portal != "staff" || a.WorkspaceRole == "admin" {
 		return true
-	case "clinician":
-		return mode == WorkflowCombined
-	default:
-		return mode != WorkflowCombined
 	}
+	separate := WorkspaceGranted(a, "doctor") || WorkspaceGranted(a, "reception")
+	clinic := WorkspaceGranted(a, ClinicWorkspace)
+	if mode == WorkflowCombined {
+		return clinic || !separate
+	}
+	return separate || !clinic
 }

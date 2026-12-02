@@ -18,7 +18,11 @@ const legacyMessagingPermissions = [
 ];
 
 export function messagesScope(workRole: string | undefined) {
-  return workRole === "assistant" ? "reception/messages" : "doctor/messages";
+  return workRole === "clinician"
+    ? "clinic/messages"
+    : workRole === "assistant"
+      ? "reception/messages"
+      : "doctor/messages";
 }
 
 /** 0 none, 1 read the inbox, 2 and above reply. */
